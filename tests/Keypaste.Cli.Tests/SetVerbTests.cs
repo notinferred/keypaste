@@ -292,7 +292,7 @@ public sealed class SetVerbTests : IDisposable
 
     [Theory]
     [InlineData("--type applies to --field", "--type", "secret")]
-    [InlineData("--field values are typed or piped, not generated", "--field", "KEY", "--generate")]
+    [InlineData("--field values are typed, piped or read from a file, not generated", "--field", "KEY", "--generate")]
     [InlineData("--field is given on its own; set --username, --url and --notes in another run", "--field", "KEY", "--url", "u")]
     [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--username", "u")]
     [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--generate")]

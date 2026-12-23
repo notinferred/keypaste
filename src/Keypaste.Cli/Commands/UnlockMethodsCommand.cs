@@ -143,6 +143,11 @@ internal static class UnlockMethodsCommand
                 return ExitCode.AuthFailed;
             }
 
+            if (PipedInput.RefusesMore(context, verb["keypaste ".Length..], VaultSession.OneLineMasterPassword))
+            {
+                return ExitCode.UsageError;
+            }
+
             result = vault.ChangeAccess(change, next.Password.Value, next.Confirmation.Value);
         }
         else

@@ -7,7 +7,7 @@ using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
 
-/// <summary>Sets one variable: <c>keypaste project set [project] &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;] [--type &lt;type&gt;]</c>.</summary>
+/// <summary>Sets one variable: <c>keypaste project set [project] &lt;KEY&gt;[=value] [--stage &lt;stage&gt;] [--entry &lt;entry&gt;] [--type &lt;type&gt;] [--value-file &lt;file&gt;]</c>.</summary>
 /// <remarks>
 /// <para>
 /// An existing variable is written where it lives; a new one becomes its own item in <c>env/&lt;project&gt;</c>, titled with its
@@ -16,7 +16,8 @@ namespace Keypaste.Cli.Commands;
 /// </para>
 /// <para>
 /// With a bare <c>KEY</c> the value is read the way every other secret is — hidden, or one line of
-/// stdin when piped, after the master password. The <c>KEY=value</c> form is accepted for
+/// stdin when piped, after the master password — and <c>--value-file</c> takes it whole from a file. Lines piped beyond the one
+/// read are refused (<see cref="PipedInput"/>). The <c>KEY=value</c> form is accepted for
 /// scripting; it puts the value in <c>argv</c>, where it is visible in the process list and in
 /// shell history, and it says so once on stderr. The warning is one line and names no value: it
 /// exists to be read the first time someone types this, not to be scrolled past.
@@ -36,7 +37,7 @@ internal static class ProjectSetCommand
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
     {
-        _project, _assignment, CliOptions.Stages, CliOptions.Entry, _type, GenerateOption.Options, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _project, _assignment, CliOptions.Stages, CliOptions.Entry, _type, ValueFile.Option, GenerateOption.Options, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -82,6 +83,16 @@ internal static class ProjectSetCommand
             return ExitCode.UsageError;
         }
 
+        var valueFile = line.GetValue(ValueFile.Option);
+
+        if (valueFile is not null && (inlineValue is not null || recipe is not null))
+        {
+            context.Refuse(inlineValue is not null
+                ? "keypaste project set: give a value or --value-file, not both"
+                : "keypaste project set: --value-file and --generate both give the value; use one");
+            return ExitCode.UsageError;
+        }
+
         if (!VaultLocator.TryResolve(line, context.Environment, out var path, out var locateError))
         {
             context.Refuse($"keypaste project set: {locateError}");
@@ -113,7 +124,16 @@ internal static class ProjectSetCommand
             type = parsed;
         }
 
+        var unread = ExitCode.Success;
+        using var fromFile = valueFile is null ? null : ValueFile.Read(context, "project set", valueFile, out unread);
+
+        if (unread != ExitCode.Success)
+        {
+            return unread;
+        }
+
         var profile = named;
+        var readsValue = inlineValue is null && recipe is null && fromFile is null;
 
         var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null, type);
         var json = line.GetValue(CliOptions.Json);
@@ -131,6 +151,11 @@ internal static class ProjectSetCommand
             if (recipe is { } wanted)
             {
                 return edit with { Value = NewSecret.Generated(wanted) };
+            }
+
+            if (fromFile is not null)
+            {
+                return edit with { Value = NewSecret.Of(new string(fromFile.Value)) };
             }
 
             // Prompted after the vault is reached, so the piped protocol stays one line per prompt, in
@@ -153,6 +178,7 @@ internal static class ProjectSetCommand
             (done, asked) => EditJson.Write(asked, json, done, Done(done, done.Project ?? project, profile, recipe, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
         {
             Folder = folderFile,
+            ForMoreInput = readsValue ? ValueFile.ForSeveralLines : null,
         };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
@@ -172,6 +198,11 @@ internal static class ProjectSetCommand
             }
 
             if (Read(context) is not { } full)
+            {
+                return ExitCode.UsageError;
+            }
+
+            if (PipedInput.RefusesMore(context, "project set", readsValue ? ValueFile.ForSeveralLines : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }

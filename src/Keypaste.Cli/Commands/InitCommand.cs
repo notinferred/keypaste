@@ -49,6 +49,11 @@ internal static class InitCommand
                 return ExitCode.AuthFailed;
             }
 
+            if (PipedInput.RefusesMore(context, "init", VaultSession.OneLineMasterPassword))
+            {
+                return ExitCode.UsageError;
+            }
+
             var outcome = VaultCreation.TryCreate(
                 claim,
                 path,

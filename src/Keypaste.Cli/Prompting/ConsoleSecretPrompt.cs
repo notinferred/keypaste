@@ -152,6 +152,9 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     }
 
     /// <inheritdoc/>
+    public bool HoldsMore() => !IsInteractive && _redirectedInput.ReadByte() >= 0;
+
+    /// <inheritdoc/>
     public string? ReadLine(string prompt)
     {
         if (IsInteractive)

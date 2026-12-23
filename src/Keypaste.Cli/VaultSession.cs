@@ -27,6 +27,9 @@ internal static class VaultSession
         "keypaste: a vault that also needs a YubiKey opens only in the desktop app; the CLI cannot ask a hardware key. "
         + "While the app has the vault open, `keypaste run` and edits such as `keypaste set` reach it there.";
 
+    /// <summary>What a verb that sets a master password says when standard input held more.</summary>
+    internal const string OneLineMasterPassword = "A master password is one line, given twice.";
+
     /// <summary>Opens the vault at <paramref name="path"/> to read, and runs <paramref name="body"/>, which cannot save it.</summary>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
     /// <param name="line">

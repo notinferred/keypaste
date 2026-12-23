@@ -29,6 +29,12 @@ internal interface ISecretPrompt
     /// <exception cref="OperationCanceledException">The question was withdrawn while waiting for a key.</exception>
     SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Whether redirected input holds anything past what was read, waiting until it does or ends. It takes the byte that says so,
+    /// so nothing is read after it.
+    /// </summary>
+    bool HoldsMore();
+
     /// <summary>Reads an ordinary, echoed line. Returns null at end of input.</summary>
     /// <param name="prompt">Shown to the user when interactive.</param>
     string? ReadLine(string prompt);

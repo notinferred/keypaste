@@ -26,6 +26,8 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ShareCommand
 {
+    private const string _oneLinePassphrase = "A passphrase is one line.";
+
     private static readonly TimeSpan _defaultTtl = TimeSpan.FromHours(24);
 
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item, or a kp:// reference, which names its own field");
@@ -264,7 +266,11 @@ internal static class ShareCommand
                 });
         }
 
-        var route = new OwnerRoute("share", Routed, RoutedDone) { Closed = OwnerEdit.ClosedOnShare("share", "no link was made") };
+        var route = new OwnerRoute("share", Routed, RoutedDone)
+        {
+            Closed = OwnerEdit.ClosedOnShare("share", "no link was made"),
+            ForMoreInput = typesPassphrase ? _oneLinePassphrase : null,
+        };
 
         var exit = VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -281,6 +287,11 @@ internal static class ShareCommand
 
             using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
             if (typesPassphrase && passphrase is null)
+            {
+                return ExitCode.UsageError;
+            }
+
+            if (PipedInput.RefusesMore(context, "share", typesPassphrase ? _oneLinePassphrase : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }

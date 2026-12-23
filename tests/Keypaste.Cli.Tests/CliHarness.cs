@@ -56,6 +56,9 @@ internal sealed class CliHarness : IDisposable
 
     internal FakeSecretPrompt Prompt { get; } = new();
 
+    /// <summary>What reads input instead of <see cref="Prompt"/>, for a test that pipes bytes through the real one.</summary>
+    internal ISecretPrompt? Input { get; set; }
+
     internal FakeClipboard Clipboard { get; } = new();
 
     internal FakeClearStrategy ClearStrategy { get; } = new();
@@ -138,7 +141,7 @@ internal sealed class CliHarness : IDisposable
         Stdout = Stdout,
         Stderr = stderr ?? Stderr,
         KeyDerivation = CheapKeyDerivation.Policy,
-        Prompt = Prompt,
+        Prompt = Input ?? Prompt,
         Clipboard = Clipboard,
         ClipboardClear = ClearStrategy,
         Environment = new FakeEnvironment(Environment),
@@ -299,6 +302,11 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
         IssuedSecrets.Add(buffer);
         return buffer;
     }
+
+    /// <summary>Drops what a run refused before it read, since each run of the command has an input of its own.</summary>
+    internal void Forget() => _answers.Clear();
+
+    public bool HoldsMore() => _answers.Count > 0;
 
     public string? ReadLine(string prompt)
     {

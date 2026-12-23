@@ -12,11 +12,30 @@ keypaste <command> [flags]
 |---|---|---|
 | `get` | Copies an item's password, or another field, to the clipboard, or prints it with `--reveal`. `--field` reads another field, such as `username`, `url`, `notes` or a custom field, and `--attachment <name> -o <file>` saves an attachment to a new file. | |
 | `show` | Shows an item's fields with each one's type, its attachments and tags; values with `--reveal`, a one-time code as its current code. | |
-| `set` | Creates an item, or changes its password or any other part. The password is asked for, read from standard input or generated with `--generate`, and never printed. `--username`, `--url` and `--notes` set those in one change; a new item asks for its password too, and an item already there only with `--password`. `--field` sets custom fields: a new one takes the type `--type` names, such as `text`, `secret`, `note`, `date` or `otp`, or the type keypaste guesses from its name and value, marked as a guess you confirm in the app; the type decides whether it is masked and protected, and an existing field keeps its own. `--attach <file>` adds or replaces an attachment, and creates the item holding it when it isn't there yet. `--generate` changes the vault only, so change the password at the site or provider too; it takes `generate`'s flags, which `keypaste generate --help` lists. | |
+| `set` | Creates an item, or changes its password or any other part. The password is asked for, read as one line from standard input, read from a file with [`--value-file`](#a-value-from-a-file) or generated with `--generate`, and never printed. `--username`, `--url` and `--notes` set those in one change; a new item asks for its password too, and an item already there only with `--password`. `--field` sets custom fields: a new one takes the type `--type` names, such as `text`, `secret`, `note`, `date` or `otp`, or the type keypaste guesses from its name and value, marked as a guess you confirm in the app; the type decides whether it is masked and protected, and an existing field keeps its own. `--attach <file>` adds or replaces an attachment, and creates the item holding it when it isn't there yet. `--generate` changes the vault only, so change the password at the site or provider too; it takes `generate`'s flags, which `keypaste generate --help` lists. | |
 | `rm` | Moves an item to the Trash, or deletes it when the vault has no Trash. `--field` removes one custom field and `--attachment` one attachment; history keeps both. | |
 | `ls` | Lists groups and items, or finds items holding each word of the text in their title, group, username, website or tags, listed by path: `ls <text>`. Several words, quoted or not, are one text, so `ls git hub` finds what `ls 'git hub'` finds. The text takes the app's search terms, such as `ls 'tag:work folder:"Work / AWS" git'`; see [Search](../desktop.md#search). | |
 | `generate` | Prints a password, 20 characters by default as `set --generate` makes one, or a passphrase with `--words N`; it is not stored. `--length`, `--no-upper`, `--no-lower`, `--no-digits`, `--no-symbols`, `--symbols <set>`, `--exclude <chars>`, `--no-lookalikes`, `--min-digits N` and `--min-symbols N` shape the password, and `--separator`, `--capitalize` and `--number` the passphrase, as they do on `set --generate`. `--rules '<rules>'` meets a site's rules written as its `passwordrules` attribute, such as `minlength: 12; required: digit;`, and `--site <domain>` the rules Apple's password-manager-resources lists for the site, bundled with keypaste; with either, only `--length` and `--no-lookalikes` go too. | |
 | `share` | Shares an item or one of its fields by an encrypted link that opens a set number of times; `ls`, `revoke` and `open` manage them. | [keypaste share](share.md) |
+
+### A value from a file
+
+`--value-file <file>` on `set` and `project set` saves what the file holds as the value, so a value of several lines, such as a private key, is saved whole:
+
+```sh
+keypaste set Work/server --value-file server.pem
+keypaste set Work/server --field 'Deploy key' --value-file deploy.pem
+keypaste project set shop TLS_KEY --value-file tls.pem
+```
+
+- A file of one line gives that line without the line break it ends with, as a token file does. A file of several lines is kept exactly, `CRLF` and its last line break included, since programs that read a key file need it there.
+- The file is UTF-8 text of at most 32 KiB. A byte order mark at its start is left out of the value. A file that is empty or blank, holds other control characters than tabs and line breaks, or isn't UTF-8 is refused; `set --attach` takes any file.
+- It can be a pipe, such as a shell's `<(command)`, but never standard input, where the master password is read from.
+- It gives one value, so it goes with one `--field`, and not with `--generate`, `--password`, `--attach` or `KEY=value`.
+- A type shown on one line, such as `text` or `url`, takes no value of several lines. A new field or variable gets a guessed type that keeps them.
+- keypaste only reads the file, which still holds the secret afterwards.
+
+Standard input gives one line for each value, after the master password when the vault isn't open in the app. When it holds more, `set`, `project set`, `share`, `init` and `unlock-methods` save nothing and exit 1, so a value is never cut to its first line. An input left open and silent for two seconds counts as finished.
 
 ## Projects
 

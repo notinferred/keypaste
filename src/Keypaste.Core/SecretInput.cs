@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Keypaste.Core;
 
 /// <summary>What became of an attempt to paste a secret.</summary>
@@ -112,6 +114,47 @@ public static class SecretInput
         destination.Append(text);
         return PasteOutcome.Pasted;
     }
+
+    /// <summary>Appends what a file holds to a buffer, if it is text: UTF-8 with no control character but line breaks and tabs.</summary>
+    /// <param name="file">The file's bytes.</param>
+    /// <param name="destination">The buffer to append to. Untouched unless the result is <see cref="PasteOutcome.Pasted"/>.</param>
+    /// <returns>What happened; bytes that aren't such text are refused whole, and a file of nothing but whitespace is empty.</returns>
+    /// <remarks>
+    /// A file of one line gives that line without the line break it ends with, as a copied token does. One of several lines is kept
+    /// exactly, its last line break included, because a key file is read by programs that need it there. A UTF-8 byte order mark
+    /// says how the file is written and is no part of the value.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="destination"/> is null.</exception>
+    public static PasteOutcome AcceptFile(ReadOnlySpan<byte> file, SecretBuffer destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+
+        var rest = file.StartsWith("\uFEFF"u8) ? file[3..] : file;
+        using var text = new SecretBuffer();
+        Span<char> decoded = stackalloc char[2];
+
+        while (!rest.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf8(rest, out var rune, out var read) != OperationStatus.Done)
+            {
+                decoded.Clear();
+                return PasteOutcome.Refused;
+            }
+
+            text.Append(decoded[..rune.EncodeToUtf16(decoded)]);
+            rest = rest[read..];
+        }
+
+        decoded.Clear();
+        var line = WithoutOneTrailingLineBreak(text.Value);
+
+        return AcceptLines(HasLines(line) ? text.Value : line, destination);
+    }
+
+    /// <summary>Whether a value holds more than one line.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>Whether it holds a line break, in any spelling.</returns>
+    public static bool HasLines(ReadOnlySpan<char> value) => value.IndexOfAny('\r', '\n') >= 0;
 
     /// <summary>
     /// Drops one trailing line break, in any of the three spellings, and no more than one.

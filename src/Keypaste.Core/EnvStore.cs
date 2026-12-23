@@ -337,7 +337,7 @@ public sealed class EnvStore(Vault vault)
                 AlsoIn = entry is null ? [] : entryAlso,
                 IsOwnItem = onOwnItem,
                 CreatesItem = entry is null,
-                Type = given ?? FieldTypeGuesser.Guess(key, value, isProtected: false),
+                Type = given ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false), value),
                 TypeGuessed = given is null,
             });
         }

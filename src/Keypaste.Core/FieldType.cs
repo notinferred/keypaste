@@ -392,6 +392,18 @@ public static class FieldTypes
         }
     }
 
+    /// <summary>Whether a field of this type takes a value of several lines: one whose value starts hidden, such as a Secret, a Private key or a Note.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Whether it does; any other type keeps one line.</returns>
+    public static bool TakesLines(FieldType type) => Of(type).StartsHidden;
+
+    /// <summary>The type a value is guessed: <paramref name="type"/>, or a Note for a value of several lines that a type shown on one line would cut.</summary>
+    /// <param name="type">The type guessed from the field's name and value.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The type to give it; a One-time code or a Passkey stays one, since a Note would release what it never does.</returns>
+    public static FieldType KeepingLines(FieldType type, string value) =>
+        TakesLines(type) || type is FieldType.OneTimeCode or FieldType.Passkey || !SecretInput.HasLines(value) ? type : FieldType.Note;
+
     /// <summary>Whether a <see cref="FieldType.Checkbox"/> field's value is checked.</summary>
     /// <param name="value">The value.</param>
     /// <returns><see langword="true"/> for <c>true</c> in any case, around any spaces; anything else is unchecked.</returns>
