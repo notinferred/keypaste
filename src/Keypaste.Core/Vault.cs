@@ -3786,54 +3786,66 @@ public sealed class Vault : IDisposable
         return outcome;
     }
 
-    /// <summary>Deletes one group with everything under it. Call <see cref="Save"/> to persist it.</summary>
+    /// <summary>Deletes one group and every group inside it. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="groupPath">The group to delete, slash-separated and excluding the root.</param>
-    /// <returns>
-    /// <see cref="GroupOutcome.Recycled"/> or <see cref="GroupOutcome.DeletedPermanently"/> for what happened,
-    /// and every reason it did not otherwise.
-    /// </returns>
+    /// <returns><see cref="GroupOutcome.Deleted"/>, or why nothing changed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="groupPath"/> is null.</exception>
+    /// <exception cref="VaultException">More than one group answers to that path.</exception>
+    public GroupOutcome DeleteGroup(string groupPath) => DeleteGroup(groupPath, out _);
+
+    /// <summary>Deletes one group and every group inside it, and says what <see cref="RestoreDeletedGroup"/> takes to undo it. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="groupPath">The group to delete, slash-separated and excluding the root.</param>
+    /// <param name="deleted">What was removed, or null when nothing changed.</param>
+    /// <returns><see cref="GroupOutcome.Deleted"/>, or why nothing changed.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="groupPath"/> is null.</exception>
     /// <exception cref="VaultException">More than one group answers to that path.</exception>
     /// <remarks>
     /// <para>
-    /// Where the vault has a recycle bin the whole group goes into it, as KeePassXC deletes one: every entry
-    /// keeps its identity, fields and history, <see cref="ReadRecycled"/> lists each, and
-    /// <see cref="RestoreRecycled"/> puts one back at the path it had, making again any group on the way the
-    /// vault no longer has. Like recycling an entry, this writes the file as KDBX 4.1.
+    /// The groups are gone for good, each with the file's own deletion record, so a merge or another app does not bring
+    /// them back. Each item goes loose into the recycle bin with its identity, fields and history;
+    /// <see cref="RestoreRecycled"/> then puts it in the root group, since the group it was in is gone. Like
+    /// recycling an entry, this writes the file as KDBX 4.1.
     /// </para>
     /// <para>
-    /// Without a recycle bin only an empty group is deleted, for good; one holding an item or a group is
-    /// <see cref="GroupOutcome.NotEmpty"/>. The env root, keypaste's own groups and a group holding the
-    /// recycle bin are <see cref="GroupOutcome.NameReserved"/>, and the bin itself is not a group this
-    /// reaches.
+    /// Without a recycle bin only an empty group is deleted; one holding an item or a group is
+    /// <see cref="GroupOutcome.NotEmpty"/>. Only a group <see cref="VaultFolders.IsFolder"/> calls a folder is deleted:
+    /// keypaste's own groups, the env root, a project's group and a group holding the recycle bin are
+    /// <see cref="GroupOutcome.NameReserved"/>, and the bin itself is not a group this reaches.
     /// </para>
     /// </remarks>
-    public GroupOutcome DeleteGroup(string groupPath)
+    public GroupOutcome DeleteGroup(string groupPath, out DeletedGroup? deleted)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(groupPath);
 
         List<EntryName> beneath = [];
-        return Change(
+        DeletedGroup? removed = null;
+        var outcome = Change(
             () =>
             {
                 beneath = Beneath(groupPath);
-                return _interop.DeleteGroup(groupPath);
+                return _interop.DeleteGroup(groupPath, out removed);
             },
-            deleted => deleted is GroupOutcome.Recycled or GroupOutcome.DeletedPermanently ? VaultEdit.Of(beneath) : null);
+            deleting => deleting == GroupOutcome.Deleted ? VaultEdit.Of(beneath) : null);
+        deleted = removed;
+        return outcome;
     }
 
-    /// <summary>Puts the group most recently deleted from this path back, with everything under it. Call <see cref="Save"/> to persist it.</summary>
-    /// <param name="groupPath">The path the group had when it was deleted.</param>
-    /// <returns><see cref="GroupOutcome.Restored"/>, or why nothing changed.</returns>
-    public GroupOutcome RestoreRecycledGroup(string groupPath)
+    /// <summary>Undoes a group's deletion: the group, the groups inside it and their items, each where it was. Call <see cref="Save"/> to persist it.</summary>
+    /// <param name="deleted">What the deletion removed.</param>
+    /// <returns>
+    /// <see cref="GroupOutcome.Restored"/>, or why nothing changed: the group's place is gone or taken, or one of its items is not in
+    /// the recycle bin any more.
+    /// </returns>
+    public GroupOutcome RestoreDeletedGroup(DeletedGroup deleted)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(groupPath);
+        ArgumentNullException.ThrowIfNull(deleted);
 
+        var path = string.Empty;
         return Change(
-            () => _interop.RestoreRecycledGroup(groupPath),
-            restored => restored == GroupOutcome.Restored ? VaultEdit.Of(Beneath(groupPath)) : null);
+            () => _interop.RestoreDeletedGroup(deleted, out path),
+            restored => restored == GroupOutcome.Restored ? VaultEdit.Of(Beneath(path)) : null);
     }
 
     /// <summary>Every live entry in the group at this path or under it, keypaste's own included.</summary>
@@ -4255,6 +4267,10 @@ public sealed class Vault : IDisposable
     /// </remarks>
     internal void AddGroupUnchecked(string parentGroupPath, string name) =>
         Change(() => _interop.AddGroupUnchecked(parentGroupPath, name));
+
+    /// <summary>Moves a whole group into the recycle bin, as KeePassXC deletes one. A test seam; keypaste itself puts no group there.</summary>
+    internal void RecycleGroupUnchecked(string groupPath) =>
+        Change(() => _interop.RecycleGroupUnchecked(groupPath));
 
     /// <summary>Everything in the recycle bin, or an empty list when there is nothing to recover.</summary>
     /// <remarks>

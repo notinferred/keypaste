@@ -366,46 +366,6 @@ public sealed class VaultOrganizeTests : IDisposable
             Assert.Single(edits).Entries);
     }
 
-    // ---------------------------------------------------------------- deleting a group
-
-    /// <summary>A group deleted where the vault has a bin goes into it whole, as KeePassXC deletes one, and a delete raises the file to 4.1.</summary>
-    [Fact]
-    public void DeleteGroup_PutsTheWholeGroupInTheBin_AndEveryItemInItIsRecoverable()
-    {
-        var path = NewVaultPath();
-        string before;
-
-        using (var vault = Seeded(path))
-        {
-            before = vault.EntryUuid(_token)!;
-            var edits = new List<VaultEdit>();
-            vault.Edited += (_, edit) => edits.Add(edit);
-
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("env/billing"));
-
-            Assert.Equal([_token, new EntryName("env/billing", "KEPT")], Assert.Single(edits).Entries);
-            Assert.Equal(0, vault.TombstoneCount);
-            vault.Save();
-        }
-
-        Assert.Equal(1, MinorVersion(path));
-
-        using var reopened = ClaimedVault.Open(path, MasterPassword);
-
-        Assert.DoesNotContain("env/billing", reopened.ReadGroupPaths());
-        Assert.Null(reopened.Find(_token));
-        Assert.Equal(
-            ["env/billing/KEPT", "env/billing/TOKEN"],
-            reopened.ReadRecycled().Select(row => $"{row.OriginalGroupPath}/{row.Title}").Order(StringComparer.Ordinal));
-
-        var token = reopened.ReadRecycled().Single(row => row.Title == "TOKEN");
-        Assert.Equal(RestoreOutcome.Restored, reopened.RestoreRecycled(token.Id));
-        Assert.Equal(before, reopened.EntryUuid(_token));
-        Assert.Equal(
-            new[] { "v2", "v1", string.Empty },
-            reopened.ReadHistory(_token)!.Select(revision => revision.Fields.Password));
-    }
-
     // ---------------------------------------------------------------- duplicating an entry
 
     [Fact]

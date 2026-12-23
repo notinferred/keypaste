@@ -577,17 +577,17 @@ public sealed class VaultRecycleBinTests : IDisposable
         Assert.True(vault.RecyclesDeletedEntries);
     }
 
-    // ---------------------------------------------------------------- a deleted group
+    // ---------------------------------------------------------------- a group another app or an earlier version recycled whole
 
     /// <summary>A group goes into the bin whole, and each item in it is listed with the path it had and when its group went.</summary>
     [Fact]
-    public void AnItemOfADeletedGroup_IsListedWithThePathItHad_AndIsLiveNowhere()
+    public void AnItemOfARecycledGroup_IsListedWithThePathItHad_AndIsLiveNowhere()
     {
         var clock = new ManualClock();
         using var vault = Servers(out _, clock: clock);
         clock.Advance(TimeSpan.FromMinutes(1));
 
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers");
 
         Assert.Equal(
             ["servers/db/B", "servers/web/A"],
@@ -602,13 +602,13 @@ public sealed class VaultRecycleBinTests : IDisposable
 
     /// <summary>Each item comes back at the path it had; a group on the way the vault no longer has is made again, once.</summary>
     [Fact]
-    public void RestoringItemsOfADeletedGroup_PutsEachBackAtItsPath_MakingItsGroupsOnce()
+    public void RestoringItemsOfARecycledGroup_PutsEachBackAtItsPath_MakingItsGroupsOnce()
     {
         var path = NewVaultPath();
 
         using (var vault = Servers(out _, path))
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+            vault.RecycleGroupUnchecked("servers");
             vault.Save();
         }
 
@@ -632,12 +632,12 @@ public sealed class VaultRecycleBinTests : IDisposable
 
     /// <summary>Where the group that held the deleted one is itself gone into the bin, nothing says where to make it again.</summary>
     [Fact]
-    public void AnItemWhoseDeletedGroupsParentIsGoneToo_ComesBackAtTheRoot()
+    public void AnItemWhoseRecycledGroupsParentIsGoneToo_ComesBackAtTheRoot()
     {
         using var vault = Servers(out _);
 
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers/web"));
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers/web");
+        vault.RecycleGroupUnchecked("servers");
 
         var row = vault.ReadRecycled().Single(recycled => recycled.Title == "A");
         Assert.Null(row.OriginalGroupPath);
@@ -647,10 +647,10 @@ public sealed class VaultRecycleBinTests : IDisposable
     }
 
     [Fact]
-    public void RestoringAnItemOfADeletedGroup_OntoANameTakenAgain_ComesBackBesideIt()
+    public void RestoringAnItemOfARecycledGroup_OntoANameTakenAgain_ComesBackBesideIt()
     {
         using var vault = Servers(out _);
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers");
         vault.AddEntry(new VaultEntry { Title = "A", Password = "new-value", GroupPath = "servers/web" });
 
         var row = vault.ReadRecycled().Single(recycled => recycled.Title == "A");
@@ -659,10 +659,10 @@ public sealed class VaultRecycleBinTests : IDisposable
     }
 
     [Fact]
-    public void AnItemOfADeletedGroup_IsPurgedLikeAnyOther()
+    public void AnItemOfARecycledGroup_IsPurgedLikeAnyOther()
     {
         using var vault = Servers(out _);
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("servers"));
+        vault.RecycleGroupUnchecked("servers");
 
         Assert.True(vault.PurgeRecycled(vault.ReadRecycled().Single(row => row.Title == "A").Id));
 
@@ -672,13 +672,13 @@ public sealed class VaultRecycleBinTests : IDisposable
 
     /// <summary>A group whose items were all restored stays in the bin, empty, and emptying the bin still takes it and is a change to save.</summary>
     [Fact]
-    public void EmptyingTheBin_TakesADeletedGroupLeftWithNoItem()
+    public void EmptyingTheBin_TakesARecycledGroupLeftWithNoItem()
     {
         var path = NewVaultPath();
 
         using var vault = Seeded(out _, path);
         vault.Save();
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("env/billing"));
+        vault.RecycleGroupUnchecked("env/billing");
         Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(Assert.Single(vault.ReadRecycled()).Id));
         vault.Save();
 
@@ -700,7 +700,7 @@ public sealed class VaultRecycleBinTests : IDisposable
             Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "empty", out _));
             vault.Save();
 
-            Assert.Equal(GroupOutcome.DeletedPermanently, vault.DeleteGroup("empty"));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("empty"));
             Assert.Equal(1, vault.TombstoneCount);
             Assert.Empty(vault.ReadRecycled());
             vault.Save();

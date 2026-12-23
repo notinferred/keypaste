@@ -237,13 +237,13 @@ public sealed class TrashTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
         Delete(context, "servers/production");
-        var write = context.Session.Write(vault => vault.DeleteGroup("servers"), outcome => outcome == GroupOutcome.Recycled);
+        var write = context.Session.Write(vault => vault.DeleteGroup("servers"), outcome => outcome == GroupOutcome.Deleted);
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
 
         using var trash = new TrashViewModel(context.Session, context.Countdown);
         var row = Assert.Single(trash.Rows);
         Assert.Null(row.OriginalGroupPath);
-        Assert.Equal("from a group that is gone", row.Origin);
+        Assert.Equal("from a deleted folder", row.Origin);
         Assert.Contains(row.Origin, row.ToString(), StringComparison.Ordinal);
         trash.Selected = row;
         trash.RestoreCommand.Press();
@@ -294,7 +294,13 @@ public sealed class TrashTests : IDisposable
     {
         using (var context = new UnlockedScreens(_vaultPath, _master, envSets: true))
         {
-            var write = context.Session.Write(vault => vault.DeleteGroup("servers"), outcome => outcome == GroupOutcome.Recycled);
+            var write = context.Session.Write(
+                vault =>
+                {
+                    vault.RecycleGroupUnchecked("servers");
+                    return true;
+                },
+                recycled => recycled);
 
             Assert.Equal(WriteOutcome.Saved, write.Outcome);
 
@@ -907,7 +913,7 @@ public sealed class TrashTests : IDisposable
             Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.RemoveEntry(EntryName.Parse(path)), outcome => outcome == DeletionOutcome.Recycled).Outcome);
         }
 
-        Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.DeleteGroup("gone"), outcome => outcome == GroupOutcome.Recycled).Outcome);
+        Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.DeleteGroup("gone"), outcome => outcome == GroupOutcome.Deleted).Outcome);
 
         using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Rows.ToList().ForEach(trash.SelectedRows.Add);

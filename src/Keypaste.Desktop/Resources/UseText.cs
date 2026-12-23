@@ -909,6 +909,19 @@ internal static class UseText
     /// <summary>What a moved vault's notice says of the tools repointed to it: "Cursor now reaches this vault in its new place.".</summary>
     internal static string NowReachThisVault(int count, string tools) => string.Format(CultureInfo.CurrentCulture, Form(count, Strings.NowReachesThisVaultOne, Strings.NowReachesThisVault), tools);
 
+    /// <summary>What deleting a folder does, as its question says it: "The folder is deleted, with the folder Work / AWS inside it. Its 3 items go to Trash."</summary>
+    /// <param name="items">How many items it and the folders inside it hold.</param>
+    /// <param name="inside">How many folders are inside it.</param>
+    /// <param name="folders">Their names.</param>
+    internal static string DeletingFolder(int items, int inside, string folders)
+    {
+        var deleted = inside == 0 ? Strings.TheFolderIsDeleted : string.Format(CultureInfo.CurrentCulture, Strings.TheFolderIsDeletedValue, WithFoldersInside(inside, folders));
+        return items == 0 ? $"{deleted} {Strings.ItHoldsNoItems}" : $"{deleted} {Plural(items, Strings.ItsItemGoesToTrash, Strings.ItsItemsGoToTrash)}";
+    }
+
+    /// <summary>"Deleted the folder. Its 3 items are in Trash."</summary>
+    internal static string DeletedFolder(int items) => items == 0 ? Strings.DeletedTheFolder : $"{Strings.DeletedTheFolder} {Plural(items, Strings.ItsItemIsInTrash, Strings.ItsItemsAreInTrash)}";
+
     /// <summary>The folders a deleted folder holds, as its question names them: "with the folder AWS inside it".</summary>
     internal static string WithFoldersInside(int count, string folders) => string.Format(CultureInfo.CurrentCulture, Form(count, Strings.WithFoldersInsideOne, Strings.WithFoldersInside), folders);
 

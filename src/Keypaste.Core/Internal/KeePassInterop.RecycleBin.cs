@@ -230,7 +230,7 @@ internal sealed partial class KeePassInterop
         foreach (PwEntry entry in group.Entries.Where(entry => entry.Strings.Get(Projects.ProjectRecords.IdField) is null))
         {
             rows.Add(new RecycledEntry(
-                RecycledEntryId.FromUuidHex(entry.Uuid.ToHexString()),
+                IdentityOf(entry),
                 ReadField(entry, PwDefs.TitleField),
                 OriginalPlaceOf(entry, bin)?.Path,
                 DeletedAt(entry, bin))

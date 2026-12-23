@@ -181,7 +181,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.True(entries.MoveChosenAsync("Personal").Finish());
 
         // An empty folder's deletion touches no item, so the move's Undo is still offered.
-        Assert.Equal(GroupOutcome.Recycled, _session.Unlocked.DeleteGroup("Solo"));
+        Assert.Equal(GroupOutcome.Deleted, _session.Unlocked.DeleteGroup("Solo"));
         Assert.True(entries.CanUndo);
         entries.UndoCommand.Press();
 

@@ -134,10 +134,10 @@ public sealed class UndoTests : IDisposable
     public void A_group_is_not_restored_over_one_that_took_its_name()
     {
         var vault = _session.Unlocked!;
-        Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("other"));
+        Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("other", out var deleted));
         Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "other", out _));
 
-        Assert.Equal(GroupOutcome.DestinationOccupied, vault.RestoreRecycledGroup("other"));
+        Assert.Equal(GroupOutcome.DestinationOccupied, vault.RestoreDeletedGroup(deleted!));
     }
 
     private void Make(string change)

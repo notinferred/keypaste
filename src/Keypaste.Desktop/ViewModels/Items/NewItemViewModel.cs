@@ -129,11 +129,17 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal string LocationLine => Folder.Length > 0 ? $"{Strings.Folders} › {Folder}"
         : VaultName is { } vault ? $"{vault} › {Strings.NoFolder}" : Strings.NoFolder;
 
-    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in; empty for No folder.</summary>
+    /// <summary>The group path of the folder the list showed as the form opened, which the item is saved in; empty for No folder. It follows the folder's rename and deletion.</summary>
     internal string Folder
     {
         get => _folder;
-        init => _folder = value;
+        set
+        {
+            if (SetProperty(ref _folder, value))
+            {
+                OnPropertyChanged(nameof(LocationLine));
+            }
+        }
     }
 
     /// <summary>The name of the vault it is saved in while several are open; null while there is no other.</summary>

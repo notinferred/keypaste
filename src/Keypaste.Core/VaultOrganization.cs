@@ -96,18 +96,26 @@ public enum GroupOutcome
     /// <summary>The group is in its new parent, under the name it had, with everything under it.</summary>
     Moved = 9,
 
-    /// <summary>The group is in the recycle bin with everything under it, and each item in it can be restored.</summary>
-    Recycled = 10,
-
-    /// <summary>The group held nothing and the vault has no recycle bin, so it is gone for good.</summary>
-    DeletedPermanently = 11,
+    /// <summary>The group and every group inside it are gone for good, and each item they held is in the recycle bin, in no group.</summary>
+    Deleted = 10,
 
     /// <summary>The vault has no recycle bin and the group holds items or groups, which a delete would destroy for good.</summary>
-    NotEmpty = 12,
+    NotEmpty = 11,
 
     /// <summary>The destination is the group itself or a group inside it.</summary>
-    DestinationInside = 13,
+    DestinationInside = 12,
 
     /// <summary>The group is back where it was deleted from, with everything under it.</summary>
-    Restored = 14,
+    Restored = 13,
+}
+
+/// <summary>What <see cref="Vault.DeleteGroup(string, out DeletedGroup?)"/> removed, for <see cref="Vault.RestoreDeletedGroup"/> to put back; it holds no value.</summary>
+public abstract class DeletedGroup
+{
+    private protected DeletedGroup()
+    {
+    }
+
+    /// <summary>The items the group and the groups inside it held, as the recycle bin now lists them.</summary>
+    public abstract IReadOnlyList<RecycledEntryId> Items { get; }
 }

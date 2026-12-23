@@ -99,30 +99,63 @@ public sealed class OrganizeTests
     }
 
     [Fact]
-    public void KeePassXC_finds_a_group_keypaste_deleted_in_its_recycle_bin_and_an_item_of_it_restored_where_it_was()
+    public void KeePassXC_reads_a_vault_whose_folder_keypaste_deleted_with_the_items_loose_in_its_recycle_bin()
     {
         using var file = new KeePassXcVault();
         using (var vault = file.Create())
         {
             vault.AddEntry(new VaultEntry { GroupPath = "shelf/drawer", Title = "LETTER", Password = "letter-value" });
             vault.Save();
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("shelf"));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("shelf"));
             vault.Save();
         }
 
-        Assert.Contains("Recycle Bin/shelf/drawer/LETTER", Tree(file));
-        var shelf = KeePassXcCli.Export(file.Path_).Descendants("Group").Single(group => (string?)group.Element("Name") == "shelf");
-        Assert.NotNull(shelf.Element("PreviousParentGroup"));
+        var tree = Tree(file);
+        Assert.Contains("Recycle Bin/LETTER", tree);
+        Assert.DoesNotContain(tree, line => line.Contains("shelf", StringComparison.Ordinal) || line.Contains("drawer", StringComparison.Ordinal));
+        Assert.Equal(["letter-value"], KeePassXcCli.Show(file.Path_, "Recycle Bin/LETTER", "Password"));
+        Assert.Equal(2, KeePassXcCli.Export(file.Path_).Descendants("DeletedObject").Count());
 
         using (var vault = file.Open())
         {
             var letter = Assert.Single(vault.ReadRecycled(), row => row.Title == "LETTER");
-            Assert.Equal("shelf/drawer", letter.OriginalGroupPath);
-            Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(letter.Id));
+            Assert.Equal(RestoreOutcome.RestoredToRoot, vault.RestoreRecycled(letter.Id));
             vault.Save();
         }
 
-        Assert.Equal(["letter-value"], KeePassXcCli.Show(file.Path_, "shelf/drawer/LETTER", "Password"));
+        Assert.Equal(["letter-value"], KeePassXcCli.Show(file.Path_, "LETTER", "Password"));
+    }
+
+    /// <summary>
+    /// KeePassXC reads the deletion records of a folder and the one inside it, and its merge with a copy from before leaves the item in Trash, once.
+    /// Its merge applies no deletion record, its own included, so it adds the folders again, empty.
+    /// </summary>
+    [Fact]
+    public void KeePassXC_reads_a_deleted_folders_records_and_its_merge_keeps_the_item_in_Trash()
+    {
+        using var file = new KeePassXcVault();
+        var before = file.Path_ + ".before.kdbx";
+        string[] folders;
+        using (var vault = file.Create())
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "shelf/drawer", Title = "LETTER", Password = "letter-value" });
+            vault.Save();
+            File.Copy(file.Path_, before);
+            folders = [.. KeePassXcCli.Export(file.Path_).Descendants("Group")
+                .Where(group => group.Element("Name")!.Value is "shelf" or "drawer").Select(group => group.Element("UUID")!.Value)];
+            Thread.Sleep(TimeSpan.FromSeconds(1.1));
+            Assert.Equal(GroupOutcome.Deleted, vault.DeleteGroup("shelf"));
+            vault.Save();
+        }
+
+        var records = KeePassXcCli.Export(file.Path_).Descendants("DeletedObject").Select(record => record.Element("UUID")!.Value);
+        Assert.Equal(2, folders.Length);
+        Assert.Equal(folders.Order(StringComparer.Ordinal), records.Order(StringComparer.Ordinal));
+
+        KeePassXcCli.Run("merge", "-s", file.Path_, before);
+
+        Assert.Equal("Recycle Bin/LETTER", Assert.Single(Tree(file), line => line.EndsWith("LETTER", StringComparison.Ordinal)));
+        Assert.Equal(["letter-value"], KeePassXcCli.Show(file.Path_, "Recycle Bin/LETTER", "Password"));
     }
 
     private static string[] Tree(KeePassXcVault file) => KeePassXcCli.Run("ls", file.Path_, "-R", "-f").Split('\n');

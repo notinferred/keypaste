@@ -432,7 +432,7 @@
 
   <!-- What a drag would land on (ctl:DropCue, A21): the target framed 6 inside by a 2 px accent ring on the selection's tint, the table radius, and a
        toast low in the frame, centred on it as the window's width allows (the cue sets where), with the drop's icon in the accent before what
-       dropping does. -->
+       dropping does. A list's row is framed in the row's own shape, as its selection fills it, under the toast. -->
   <ControlTheme x:Key="{x:Type ctl:DropCue}" TargetType="ctl:DropCue">
     <Setter Property="CaptionRoom" Value="{DynamicResource KpDropCaptionRoom}" />
     <Setter Property="CaptionLift" Value="{DynamicResource KpDropCaptionLift}" />
@@ -441,7 +441,7 @@
         <Panel>
           <Panel Margin="{TemplateBinding FrameMargin}" Width="{TemplateBinding FrameWidth}" Height="{TemplateBinding FrameHeight}"
                  HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Border Name="DropFrame" Margin="{DynamicResource KpDropFrameInset}" CornerRadius="{DynamicResource KpRadiusTable}" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
+            <Border Name="DropFrame" BorderThickness="{DynamicResource KpDropFrameStroke}" BorderBrush="{DynamicResource KpAccent}" Background="{DynamicResource KpSel}" />
           </Panel>
           <ctl:ToastBox Classes="cue" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="{TemplateBinding CaptionMargin}"
                         Icon="{TemplateBinding Icon}" Message="{TemplateBinding Caption}" />
@@ -455,6 +455,17 @@
         </Panel>
       </ControlTemplate>
     </Setter>
+    <Style Selector="^ /template/ Border#DropFrame">
+      <Setter Property="Margin" Value="{DynamicResource KpDropFrameInset}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusTable}" />
+    </Style>
+    <Style Selector="^:row">
+      <Setter Property="CaptionLift" Value="{DynamicResource KpDropRowCaptionLift}" />
+    </Style>
+    <Style Selector="^:row /template/ Border#DropFrame">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+    </Style>
     <!-- Over a whole vault screen (A01): the window's fainter wash, and the caption by the pointer, 12 right of and under it. -->
     <Style Selector="^.window /template/ Border#DropFrame">
       <Setter Property="Background" Value="{DynamicResource KpDropWindowFill}" />
