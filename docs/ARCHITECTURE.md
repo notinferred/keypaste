@@ -212,6 +212,7 @@ Paths are in `src/Keypaste.Core/`.
 | Opening at login, and Linux's `keypaste:` link handler | `Login/` |
 | `keypaste` on a terminal's PATH | `Linking/` |
 | Removing what keypaste added to this computer: AI tools, browser manifests, the terminal link, Open at login and Linux's `keypaste:` link handler, for the app's Help › Uninstall keypaste… and `keypaste uninstall` | `Removal/ComputerRemoval.cs` |
+| Removing keypaste itself once it has quit, by the way it was installed, and then its files in `~/.keypaste` (`AppRemoval.cs`), which of the names there are keypaste's (`HomeContents.cs`), and Windows' record of the installer (`WindowsInstallerRecord.cs`) | `Removal/` |
 | Connecting AI tools | `Clients/` |
 | `keypaste doctor` checks | `Health/` |
 | Last used and release ledger | `Activity/` |

@@ -277,6 +277,14 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         removal.AskCommand.Press();
     }
 
+    /// <summary>Says over the unlock screen that the app could not be removed.</summary>
+    internal void ShowAppStayed()
+    {
+        Removal?.Dispose();
+        Removal = ComputerRemoval();
+        Removal?.ShowAppStayed();
+    }
+
     /// <summary>Whether the selected vault has backups that keypaste's saves left beside it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(OffersRestore), nameof(OffersRestoreLink))]

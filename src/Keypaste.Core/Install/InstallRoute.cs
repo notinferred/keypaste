@@ -138,9 +138,13 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
     ];
 
     /// <summary>Homebrew's record of its keypaste cask, under each prefix Homebrew installs to by default.</summary>
-    /// <remarks>The cask's app updates itself as any installed copy, so its record decides only the command that removes it.</remarks>
+    /// <remarks>
+    /// The cask's app updates itself as any installed copy, so its record decides only the command that removes it, and only for the
+    /// copy where the cask puts it: a copy elsewhere, beside the cask's, is not Homebrew's to remove.
+    /// </remarks>
     internal static IReadOnlyList<string> CaskRecords { get; } = ["/opt/homebrew/Caskroom/keypaste", "/usr/local/Caskroom/keypaste"];
 
+    private const string _caskApp = "/Applications/keypaste.app";
     private const string _caskRemoval = "brew uninstall --cask keypaste";
 
     /// <summary>The package database rpm keeps, asked which package owns the program.</summary>
@@ -201,7 +205,7 @@ public sealed record InstallRoute(InstalledBy By, UpdateTarget? SelfUpdate, stri
 
         if (UpdateTarget.Find(platform, place.Architecture, place.ProcessPath, place.AppDirectory, place.AppImage, place.AppDir, place.LocalAppData) is { } target)
         {
-            var cask = target.Kind == UpdateKind.MacBundle && CaskRecords.Any(probe.Exists);
+            var cask = target.Kind == UpdateKind.MacBundle && target.InstalledPath.EndsWith(_caskApp, StringComparison.Ordinal) && CaskRecords.Any(probe.Exists);
             return new InstallRoute(InstalledBy.App, target, null) { RemoveCommand = cask ? _caskRemoval : null };
         }
 

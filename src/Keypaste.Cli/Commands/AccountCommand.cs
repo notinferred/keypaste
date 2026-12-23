@@ -160,6 +160,21 @@ internal static class AccountCommand
             : Refuse(context, change.Message, ExitCode.InternalError);
     });
 
+    /// <summary>Ends this computer's sign-in on the service as keypaste is uninstalled; offline the service can't be told, and the sign-in still goes with keypaste's folder.</summary>
+    internal static void SignOutToUninstall(CliContext context)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            _ = Signing(context, signIn => signIn.SignOutAsync(everywhere: false, limit.Token).GetAwaiter().GetResult().Ok ? ExitCode.Success : ExitCode.InternalError);
+        }
+        catch (OperationCanceledException)
+        {
+            // The service did not answer in time.
+        }
+    }
+
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
     private static int Signing(CliContext context, Func<AccountSignIn, int> body)
     {

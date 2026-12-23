@@ -97,6 +97,74 @@ public sealed class UninstallVerbTests : IDisposable
     }
 
     [Fact]
+    public void Where_keypaste_can_remove_itself_it_lists_its_folder_and_itself_and_removes_both()
+    {
+        SetUpEverything();
+        File.WriteAllText(Path.Combine(Home, "notes.txt"), "the person's");
+        var removal = Removes(exitCode: 0, everyone: true);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall"));
+
+        Assert.Equal(
+            [
+                $"  folder           your settings, agent rules and activity log, in {Home}",
+                "  app              keypaste itself",
+                $"  leaves           {Path.Combine(Home, "notes.txt")}: keypaste didn't put it there",
+                "  keeps            your vaults and their backups",
+                "",
+                "This removes keypaste for everyone who uses this computer.",
+                "",
+                "",
+                "keypaste is removed from this computer.",
+            ],
+            Lines(_harness.Out)[5..]);
+        Assert.Equal(["Remove these 7 from this computer? [y/N] "], _harness.Prompt.PromptsSeen);
+        Assert.Equal("0", Assert.Single(removal.Runs)[4]);
+        Assert.Contains(Home, removal.Runs[0]);
+        Assert.True(removal.MarkedBefore, "the removal ran without the mark that lets it go on");
+    }
+
+    [Theory]
+    [InlineData(4, "Not finished: keypaste could not remove itself, so {0} stays too. Run `sudo apt purge keypaste`.")]
+    [InlineData(1, "Not finished: keypaste could not remove itself, so {0} stays too. Run `sudo apt purge keypaste`.")]
+    [InlineData(5, "Not finished: keypaste is removed, but {0} could not be moved to the Trash. Delete it by hand; a vault you keep there is yours to move first.")]
+    public void What_the_removal_of_itself_left_is_said(int exitCode, string expected)
+    {
+        Removes(exitCode);
+        _harness.Route = new InstallRoute(InstalledBy.Apt, null, null) { RemoveCommand = "sudo apt purge keypaste" };
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall"));
+
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.InvariantCulture, expected, Home), Lines(_harness.Out)[^1]);
+    }
+
+    [Fact]
+    public void With_yes_keypaste_and_its_folder_stay_since_the_installers_that_run_it_remove_keypaste_themselves()
+    {
+        SetUpEverything();
+        var removal = Removes(exitCode: 0);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall", "--yes"));
+
+        Assert.Empty(removal.Runs);
+        Assert.Contains($"  keeps            your vaults, their backups and {Home}", Lines(_harness.Out));
+        Assert.EndsWith("Delete the files you unpacked from keypaste's archive to finish.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Itself_stays_while_anything_else_could_not_be_removed()
+    {
+        SetUpEverything();
+        _link.Answer = new CliLinkResult(CliLinkOutcome.Cancelled);
+        var removal = Removes(exitCode: 0);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall"));
+
+        Assert.Empty(removal.Runs);
+        Assert.False(UninstalledMark.IsLeft(Home), "an unfinished removal left the mark");
+    }
+
+    [Fact]
     public void No_to_the_question_changes_nothing()
     {
         var cursor = SetUpEverything();
@@ -356,6 +424,40 @@ public sealed class UninstallVerbTests : IDisposable
         _login.Entry = LoginEntry.Keypaste;
         Assert.True(_links.KeepCurrent());
         return cursor;
+    }
+
+    // A package's way, whose helper every system can be asked for; nothing runs it.
+    private RecordedHelper Removes(int exitCode, bool everyone = false)
+    {
+        var helper = new RecordedHelper(exitCode, Home);
+        var nowhere = Path.Combine(_harness.Directory, "nowhere");
+        _harness.AppRemoval = AppRemoval.Find(
+            new InstallRoute(InstalledBy.Apt, null, null),
+            new RemovalPlace(KeypasteProgram.Cli, Path.Combine(nowhere, "keypaste"), nowhere, null, string.Empty, _ => true, _ => false, () => null, () => everyone));
+        _harness.Runner = helper;
+        _harness.Prompt.Interactive = true;
+        _harness.Prompt.Enqueue("y");
+        return helper;
+    }
+
+    /// <summary>Records what would remove keypaste and answers with one exit code; every other program is missing.</summary>
+    private sealed class RecordedHelper(int exitCode, string home) : IProcessRunner
+    {
+        internal List<string[]> Runs { get; } = [];
+
+        internal bool MarkedBefore { get; private set; }
+
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            if (fileName != "/bin/sh")
+            {
+                return new ProcessResult(ToolFound: false, ExitCode: -1, string.Empty, string.Empty);
+            }
+
+            Runs.Add([fileName, .. arguments]);
+            MarkedBefore = UninstalledMark.IsLeft(home);
+            return new ProcessResult(ToolFound: true, exitCode, string.Empty, string.Empty);
+        }
     }
 
     /// <summary>The app beside the command, answering every question about one kind of key with one exit code, and recording each action.</summary>

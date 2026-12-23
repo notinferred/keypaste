@@ -77,6 +77,9 @@ public sealed class InstallRouteTests
         Assert.Equal("brew uninstall --cask keypaste", Route(KeypasteProgram.App, Mac("/Applications/keypaste.app/Contents/MacOS/keypaste-app"), record).RemoveCommand);
         Assert.Equal("brew uninstall --cask keypaste", Route(KeypasteProgram.Cli, Mac("/Applications/keypaste.app/Contents/MacOS/keypaste"), record).RemoveCommand);
         Assert.Null(Route(KeypasteProgram.App, Mac("/Applications/keypaste.app/Contents/MacOS/keypaste-app")).RemoveCommand);
+
+        // A copy put elsewhere is not the one Homebrew would remove.
+        Assert.Null(Route(KeypasteProgram.App, Mac("/Users/maya/Downloads/keypaste.app/Contents/MacOS/keypaste-app"), record).RemoveCommand);
     }
 
     [Theory]

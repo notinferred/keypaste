@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// Holds a <see cref="ScrollViewer"/> and, when what it scrolls is taller than its room, ends it between two lines, so before it is
-/// scrolled no line of text or icon is cut in half at the bottom edge.
+/// scrolled no line of text or icon is cut in half at the bottom edge. A long one is a Tab stop, so the keyboard scrolls it.
 /// </summary>
 internal sealed class WholeLines : Decorator
 {
@@ -23,6 +23,11 @@ internal sealed class WholeLines : Decorator
         if (change.ExtentDelta != default)
         {
             InvalidateArrange();
+        }
+
+        if (Child is ScrollViewer scroller && ReferenceEquals(change.Source, scroller))
+        {
+            scroller.Focusable = scroller.Extent.Height > scroller.Viewport.Height + _rounding;
         }
     });
 

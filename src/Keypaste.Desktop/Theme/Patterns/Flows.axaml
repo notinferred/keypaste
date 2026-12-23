@@ -65,6 +65,9 @@
   <Style Selector="Grid.removal-row > TextBlock.reason">
     <Setter Property="Margin" Value="{StaticResource KpRemovalReasonMargin}" />
   </Style>
+  <Style Selector="ItemsControl > ContentPresenter:nth-last-child(n+2) > Grid.removal-row > TextBlock.reason">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalReasonAboveRowMargin}" />
+  </Style>
   <Style Selector="TextBlock.removal-caption">
     <Setter Property="Margin" Value="{StaticResource KpRemovalCaptionMargin}" />
   </Style>

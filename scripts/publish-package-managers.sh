@@ -273,9 +273,9 @@ $cask_package
       trash:  "~/Library/Preferences/com.keypaste.app.plist"
 
   caveats <<~EOS
-    Before \`brew uninstall --cask keypaste\`, use Help › Uninstall keypaste… in the app, or run
-    \`keypaste uninstall\`, to take keypaste out of your AI tools, your browsers and Open at login.
-    Your vaults and ~/.keypaste stay.
+    To remove all of keypaste, use Help › Uninstall keypaste… in the app, or run \`keypaste uninstall\`:
+    it takes keypaste out of your AI tools and your browsers and runs this cask's uninstall itself.
+    \`brew uninstall --cask keypaste\` alone leaves those. Your vaults stay.
   EOS
 end
 RUBY
@@ -324,8 +324,9 @@ class Keypaste < Formula
 
   def caveats
     <<~EOS
-      Before \`brew uninstall keypaste\`, run \`keypaste uninstall\` to take keypaste out of your
-      AI tools and your browsers. Your vaults and ~/.keypaste stay.
+      To remove all of keypaste, run \`keypaste uninstall\`: it takes keypaste out of your AI tools
+      and your browsers and runs this formula's uninstall itself. \`brew uninstall keypaste\` alone
+      leaves those. Your vaults stay.
     EOS
   end
 
@@ -586,9 +587,9 @@ CURL
   has "$cask" 'zap script: {'
   has "$cask" "args:       [\"-c\", 'for k in \"\$@\"; do [ -x \"\$k\" ] && exec \"\$k\" uninstall --yes; done; exit 0', \"sh\","
   # shellcheck disable=SC2016 # the backquotes are the caveat's own.
-  has "$cask" 'Before `brew uninstall --cask keypaste`, use Help › Uninstall keypaste… in the app, or run'
+  has "$cask" 'To remove all of keypaste, use Help › Uninstall keypaste… in the app, or run `keypaste uninstall`:'
   # shellcheck disable=SC2016 # the backquotes are the caveat's own.
-  has "$formula" 'Before `brew uninstall keypaste`, run `keypaste uninstall` to take keypaste out of your'
+  has "$formula" 'To remove all of keypaste, run `keypaste uninstall`: it takes keypaste out of your AI tools'
   for n in 3 4 5 8; do has "$formula" "sha256 \"$(digest "$n")\""; done
   has "$formula" 'url "https://dl.example.test/v#{version}/keypaste-#{version}-osx-x64.tar.gz"'
   if grep -qF 'depends_on arch: :arm64' "$cask" "$formula"; then echo "FAIL: a release with Intel's files still requires Apple silicon" >&2; failed=1; fi

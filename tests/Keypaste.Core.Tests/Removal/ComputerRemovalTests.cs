@@ -102,6 +102,20 @@ public sealed class ComputerRemovalTests : IDisposable
     }
 
     [Fact]
+    public void The_settings_file_kept_from_before_keypaste_is_named_with_its_tool_and_stays()
+    {
+        var cursor = Seed(Cursor, _holdingKeypaste);
+        File.WriteAllText(cursor + ".keypaste-backup", "before keypaste");
+        var removal = Removal(new RecordingLink(CliLinkState.Absent), new RecordingLogin(LoginEntry.None));
+
+        var plan = removal.Plan();
+        removal.Remove(plan);
+
+        Assert.Equal([new ToolOriginal("Cursor", McpConfigFile.BackupPath(cursor))], plan.Originals);
+        Assert.Equal("before keypaste", File.ReadAllText(cursor + ".keypaste-backup"));
+    }
+
+    [Fact]
     public void A_browser_another_program_answers_and_a_link_keypaste_did_not_write_are_never_listed()
     {
         PlantOther(HostBrowser.Edge);

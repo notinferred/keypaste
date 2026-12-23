@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
@@ -255,7 +256,8 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// Help › Uninstall keypaste…: the menu entry, the dialog over the unlock screen with every vault locked, then over the
-    /// window, listing what it would remove, and what it says when the link stays.
+    /// window, at the normal and the smallest size: where the whole of keypaste goes, where the app is left for the person, what it says when
+    /// the link stays, and when the app could not be removed.
     /// </summary>
     private static void DrawRemoval(DemoVault demo, string output)
     {
@@ -275,28 +277,37 @@ internal static partial class ScreenDrawing
         var program = Path.Combine(demo.Home, "app", OperatingSystem.IsWindows() ? "keypaste.exe" : "keypaste");
         Directory.CreateDirectory(Path.GetDirectoryName(program)!);
         File.WriteAllText(program, string.Empty);
+        var home = Path.Combine(demo.Home, ".keypaste");
+        Directory.CreateDirectory(home);
         var registryRoot = $@"Software\keypaste-tests\{Guid.NewGuid():n}";
+
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
 
         try
         {
+            // The dialog writes the home folder as ~, read from HOME on macOS and Linux.
+            Environment.SetEnvironmentVariable("HOME", demo.Home);
             var places = HostPlaces.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform, registryRoot);
             var hosts = new BrowserHosts(places, OperatingSystem.IsWindows() ? new RegistryHostKeys() : null, new HostProgram(program));
             hosts.TurnOn(HostBrowser.Chrome);
 
             var link = FakeCliLink.At(CliLinkState.ThisCopy, location: "/usr/local/bin/keypaste", answer: new CliLinkResult(CliLinkOutcome.Cancelled));
-            ComputerRemovalViewModel Removal() => new(
+            ComputerRemovalViewModel Removal(bool whole) => new(
                 () => new ComputerRemoval(machine, new NothingRuns()) { Browsers = hosts, TerminalLink = link, Login = new RecordingLoginItem() },
-                Path.Combine(demo.Home, ".keypaste"),
-                new InstallRoute(InstalledBy.Unknown, null, null),
+                home,
+                new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, "/Applications/keypaste.app"), null),
                 TimeProvider.System,
                 () => { },
                 () => { },
                 () => { },
                 [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")],
-                signedIn: true);
+                signedIn: true)
+            {
+                App = whole ? new RecordedRemoval().App() : null,
+            };
 
             using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
-            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = Removal })
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = () => Removal(whole: true) })
             {
                 var window = Show(new UnlockView { DataContext = unlock });
                 unlock.AskRemoval();
@@ -305,19 +316,46 @@ internal static partial class ScreenDrawing
                 window.Close();
             }
 
-            using var shell = new RenderedShell(computerRemoval: Removal);
+            var whole = true;
+            using var shell = new RenderedShell(computerRemoval: () => Removal(whole));
             shell.Window.UseMenuButton(AppMenu.Flyout(shell.Commands.AppMenu, shell.Commands.Menus));
             SaveHelpMenu(shell.Window, output, "04i-help-uninstall-keypaste");
 
             shell.Shell.AskRemoval();
             Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
-            Save(shell.Window, output, "04f-uninstall-over-the-window");
+            SaveBoth("04f-uninstall-over-the-window");
 
             Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
-            Save(shell.Window, output, "04g-uninstall-unfinished");
+            SaveBoth("04g-uninstall-unfinished");
+
+            shell.Shell.Removal!.CloseCommand.Execute(null);
+            whole = false;
+            shell.Shell.AskRemoval();
+            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            SaveBoth("04j-uninstall-what-is-left");
+
+            shell.Shell.Removal!.CancelCommand.Execute(null);
+            whole = true;
+            shell.Shell.AskRemoval();
+            Until(() => shell.Shell.Removal?.Stage == RemovalStage.Confirming);
+            shell.Shell.Removal!.ShowAppStayed();
+            SaveBoth("04k-uninstall-app-stayed");
+
+            void SaveBoth(string name)
+            {
+                var (width, height) = (shell.Window.Width, shell.Window.Height);
+                shell.Window.Height = _height * InterfaceZoom.Factor;
+                Save(shell.Window, output, name);
+                shell.Window.Width = 720 * InterfaceZoom.Factor;
+                shell.Window.Height = 520 * InterfaceZoom.Factor;
+                Save(shell.Window, output, name + "-720");
+                (shell.Window.Width, shell.Window.Height) = (width, height);
+            }
         }
         finally
         {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
+
             if (OperatingSystem.IsWindows())
             {
                 Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(registryRoot, throwOnMissingSubKey: false);

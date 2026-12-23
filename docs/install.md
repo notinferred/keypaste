@@ -12,7 +12,7 @@ brew install notinferred/keypaste/keypaste
 
 [Homebrew](https://brew.sh) installs `keypaste` on your `PATH`, and `brew upgrade keypaste` updates it. For the desktop app, which includes the command, run `brew install --cask notinferred/keypaste/keypaste` instead.
 
-To remove the command, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with `brew uninstall keypaste`; for the app, [its steps](help/uninstall-keypaste.md#on-a-mac-with-homebrew) end with `brew uninstall --cask keypaste`.
+To remove the command, or the app, follow [Uninstall keypaste](help/uninstall-keypaste.md), which removes Homebrew's record of it too.
 
 Without Homebrew, on Apple Silicon; from 1.1.0, an Intel Mac substitutes `osx-x64` for `osx-arm64` in all three filenames:
 
@@ -34,7 +34,7 @@ A Mac's `PATH` leaves out `~/.local/bin`, so a terminal can't find `keypaste` un
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
 ```
 
-To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with deleting `keypaste` and `libargon2.1.dylib` from `~/.local/bin`.
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#by-hand), which ends with deleting `keypaste` and `libargon2.1.dylib` from `~/.local/bin`.
 
 ## Linux
 
@@ -44,7 +44,7 @@ x64 and arm64.
 brew install notinferred/keypaste/keypaste
 ```
 
-[Homebrew](https://brew.sh) installs `keypaste` alone, on x64 and arm64, and `brew upgrade keypaste` updates it. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with `brew uninstall keypaste`.
+[Homebrew](https://brew.sh) installs `keypaste` alone, on x64 and arm64, and `brew upgrade keypaste` updates it. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md), which removes Homebrew's record of it too.
 
 ### Ubuntu and Debian
 
@@ -64,7 +64,7 @@ sudo curl -fsSLo /etc/apt/sources.list.d/keypaste.sources https://dl.keypaste.co
 sudo apt update && sudo apt install keypaste
 ```
 
-To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-ubuntu-or-debian) to remove the package, its source and key.
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md) to remove the package, its source and key.
 
 ### Fedora
 
@@ -77,7 +77,7 @@ sudo dnf install keypaste
 
 dnf asks once whether to import keypaste's repository key: accept it only if the fingerprint it shows is `B7B828BFC6A72D4E39CB8B8672C6AE44B93394E3`.
 
-To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-fedora) to remove the package, its source and key.
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md) to remove the package, its source and key.
 
 ### Without a package manager
 
@@ -99,7 +99,7 @@ Many distributions put `~/.local/bin` on `PATH` at your next login once the fold
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile
 ```
 
-To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with deleting `~/.local/bin/keypaste`.
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#by-hand), which ends with deleting `~/.local/bin/keypaste`.
 
 ## Windows
 
@@ -112,7 +112,7 @@ scoop install keypaste/keypaste
 
 [Scoop](https://scoop.sh) installs `keypaste` on your `PATH`, and `scoop update keypaste` updates it. For the desktop app, which includes the command, run `scoop install keypaste/keypaste-app` instead. Scoop's copy of the app shows no notifications, since Windows shows them only for the Start menu entry the installer from [keypaste.com](https://keypaste.com/download/) adds.
 
-To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#on-windows-with-scoop), which ends with `scoop uninstall keypaste`, or `scoop uninstall keypaste-app` for the app.
+To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md), which removes Scoop's record of it too.
 
 Without Scoop, on x64; from 1.1.0, Windows on Arm substitutes `win-arm64` for `win-x64` in the filename:
 
@@ -126,7 +126,7 @@ if ((Get-FileHash $a -Algorithm SHA256).Hash -eq $want) { Expand-Archive $a -Des
 ```
 <!-- /install:windows -->
 
-Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#the-command-alone), which ends with deleting both files.
+Put the extracted files in a directory on your `PATH`, keeping `argon2.dll` beside `keypaste.exe`. To remove it, follow [Uninstall keypaste](help/uninstall-keypaste.md#by-hand), which ends with deleting both files.
 
 ## Loading a folder's variables into your terminal
 

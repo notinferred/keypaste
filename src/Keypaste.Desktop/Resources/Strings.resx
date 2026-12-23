@@ -1189,6 +1189,17 @@
   <data name="VaultAndItsBackupsValue" xml:space="preserve"><value>{0} and its backups</value></data>
   <data name="YourVaultsAndTheirBackups" xml:space="preserve"><value>Your vaults and their backups</value></data>
   <data name="YourKeypasteAccount" xml:space="preserve"><value>Your keypaste account</value></data>
+  <data name="YourSettingsAgentRulesAndActivityLog" xml:space="preserve"><value>Your settings, agent rules and activity log</value></data>
+  <data name="YourComputerAsksForAnAdministratorsPassword" xml:space="preserve"><value>Your computer asks for an administrator's password.</value></data>
+  <data name="ThisRemovesKeypasteForEveryone" xml:space="preserve"><value>This removes keypaste for everyone who uses this computer.</value></data>
+  <data name="TheKeypasteApp" xml:space="preserve"><value>The keypaste app</value></data>
+  <data name="ItCouldntBeRemoved" xml:space="preserve"><value>It couldn't be removed.</value></data>
+  <data name="ItStaysUntilTheRestIsRemoved" xml:space="preserve"><value>It stays until the rest is removed.</value></data>
+  <data name="OriginalSettingsOfValue" xml:space="preserve"><value>The original settings of {0}</value></data>
+  <data name="CopiedBeforeKeypastesFirstChange" xml:space="preserve"><value>Copied before keypaste's first change.</value></data>
+  <data name="NOtherFiles" xml:space="preserve"><value>{0} other files</value></data>
+  <data name="KeypasteDidntPutItThere" xml:space="preserve"><value>keypaste didn't put it there.</value></data>
+  <data name="KeypasteDidntPutThemThere" xml:space="preserve"><value>keypaste didn't put them there.</value></data>
   <data name="AndValueMore" xml:space="preserve"><value>and {0} more</value></data>
   <data name="TheKeypasteCommand" xml:space="preserve"><value>The keypaste command</value></data>
   <data name="MacOSAsksForAnAdministratorsPassword" xml:space="preserve"><value>macOS asks for an administrator's password.</value></data>

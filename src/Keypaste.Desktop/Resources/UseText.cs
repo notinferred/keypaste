@@ -220,6 +220,15 @@ internal static class UseText
     /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
     internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
 
+    /// <summary>What a removal leaves in keypaste's folder when it is too much to name.</summary>
+    internal static string OtherFiles(int count) => string.Format(CultureInfo.CurrentCulture, Strings.NOtherFiles, Count(count));
+
+    /// <summary>Why a removal leaves what is in keypaste's folder.</summary>
+    internal static string KeypasteDidntPutThere(int count) => count == 1 ? Strings.KeypasteDidntPutItThere : Strings.KeypasteDidntPutThemThere;
+
+    /// <summary>The copies of AI tools' settings a removal leaves: <c>The original settings of Cursor and VS Code</c>.</summary>
+    internal static string OriginalSettingsOf(string tools) => string.Format(CultureInfo.CurrentCulture, Strings.OriginalSettingsOfValue, tools);
+
     /// <summary>What removes keypaste itself after a removal, the way this copy was installed.</summary>
     internal static string FinishRemoval(InstallRoute route) => route.LastRemovalStep switch
     {

@@ -406,7 +406,28 @@ Every command is also in the menus.
 
 ## Removing keypaste
 
-Help › Uninstall keypaste…, which also works from the unlock screen with every vault locked, lists what keypaste added to this computer and what stays, your vaults and your keypaste account, and removes what it added once you agree. The list shows three lines and counts the rest, which pointing at the count names. It removes keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login, on Windows keypaste's Windows Hello key, on Linux the handler for `keypaste:` links and the AppImage's entry in the applications menu with its icons, and on a Mac the Touch ID keys an earlier keypaste left in the keychain, under any `KEYPASTE_HOME`, if it quit unexpectedly. It removes only what keypaste wrote: a login entry, link handler or menu entry you wrote yourself at keypaste's place is listed as left alone. Where Settings once moved another `keypaste` aside to link its own, it puts that one back. It says what it couldn't remove or check, and then quits; a Windows Hello or Touch ID key it couldn't check is listed as left, since it opens nothing alone. Browser fill is removed rather than turned off, so installing keypaste again sets it up again. Once it finishes, an AI tool, a terminal or a browser no longer starts keypaste until you open it yourself. From a terminal, quit the app first and run `keypaste uninstall`, which lists and removes the same things, Touch ID keys through the app installed with it, and asks once, or not at all with `--yes`; it exits 2 when anything is left or couldn't be checked, a key aside. It ends by naming the command that removes keypaste the way it was installed, such as `sudo apt purge keypaste`.
+Help › Uninstall keypaste…, which also works from the unlock screen with every vault locked, lists what goes and what stays, and removes it once you agree. The list shows three lines and counts the rest, which pointing at the count names; the line for your settings, agent rules and activity log always shows.
+
+It first removes what keypaste added to this computer: keypaste in each AI tool, browser fill in each browser, the keypaste command's link, Open at login, on Windows keypaste's Windows Hello key, on Linux the handler for `keypaste:` links and the AppImage's entry in the applications menu with its icons, and on a Mac the Touch ID keys an earlier keypaste left in the keychain, under any `KEYPASTE_HOME`, if it quit unexpectedly. It removes only what keypaste wrote: a login entry, link handler or menu entry you wrote yourself at keypaste's place is listed as left alone. Where Settings once moved another `keypaste` aside to link its own, it puts that one back. Browser fill is removed rather than turned off, so installing keypaste again sets it up again.
+
+Then keypaste signs this computer out of keypaste.com, quits and removes itself:
+
+| Installed | What removes keypaste |
+|---|---|
+| On a Mac, from the disk image | The app goes to the Trash |
+| With Homebrew, the app or the command | `brew uninstall`, so Homebrew's record goes too |
+| On Windows, from the installer or winget | Windows' own uninstall |
+| With Scoop | `scoop uninstall` |
+| With apt or dnf | The package manager, with keypaste's source and key; your computer asks for an administrator's password once keypaste has quit |
+| From the AppImage | The AppImage goes to the Trash |
+
+What keypaste wrote in `~/.keypaste` goes last, once keypaste is gone. Your settings, the agents' rules and the activity log go to the Trash in one folder named "keypaste settings and activity log", or to the Recycle Bin on Windows; the sign-in, unsent crash reports, locks and downloads are deleted. Where other people use this computer and keypaste is installed for them too, the list says that removing it removes it for everyone.
+
+These always stay: your vaults and their backups, your key files, your keypaste account, the original of each AI tool's settings file that keypaste kept beside it, and any file in `~/.keypaste` that keypaste didn't write. A folder you named with `KEYPASTE_HOME` stays too, without keypaste's files.
+
+keypaste can't remove itself from an unpacked archive, a disk image, a Mac folder your account can't change, or a copy whose package manager it can't find. There `~/.keypaste` stays too, and the list says what is left to do. If a password is cancelled or a step fails, keypaste opens again and says what is left; what it already removed stays removed. If you open keypaste before the removal began, the removal stops. Once keypaste has finished, an AI tool, a terminal or a browser no longer starts it until you open it yourself.
+
+From a terminal, quit the app first and run `keypaste uninstall`. It lists and removes the same things, keypaste itself included, and asks once; Touch ID keys go through the app installed with it. With `--yes` it asks nothing and removes only what keypaste added outside its folder: keypaste and `~/.keypaste` stay, since the Windows installer, Scoop and Homebrew's `--zap` run it that way while they remove keypaste themselves, and its last line names the command that does it, such as `sudo apt purge keypaste`. It exits 2 when anything is left or couldn't be checked, except a Windows Hello or Touch ID key it couldn't check, which is listed as left, since it opens nothing alone.
 
 [Uninstall keypaste](help/uninstall-keypaste.md) gives the steps for each way of installing keypaste, in order, and what stays.
 

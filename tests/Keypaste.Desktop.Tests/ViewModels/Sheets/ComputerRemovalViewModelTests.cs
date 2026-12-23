@@ -23,6 +23,9 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
     private readonly RecordingLoginItem _login = new();
     private readonly List<string> _happened = [];
     private readonly FixedClock _clock = new(new DateTimeOffset(2026, 3, 4, 5, 6, 7, TimeSpan.Zero));
+    private static readonly RemovalRow _folder = new("folder", "Your settings, agent rules and activity log");
+
+    private readonly RecordedRemoval _launcher = new();
     private InstallRoute _route = new(InstalledBy.Archive, null, null);
 
     public void Dispose() => Directory.Delete(_home, recursive: true);
@@ -38,7 +41,8 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal([new RemovalRow("terminal", "The keypaste command", FakeCliLink.Location, Typed: "keypaste"), new RemovalRow("play", "Open at login")], screen.Removed);
         Assert.Equal("Remove keypaste from this computer?", screen.Title);
         Assert.Equal("Your vault files stay.", screen.VaultsStay);
-        Assert.Equal([new RemovalRow("file", "Your vaults and their backups")], screen.Stays);
+        Assert.Equal([new RemovalRow("file", "Your vaults and their backups"), _folder with { Place = HomeFolder.Shorten(Kept) }], screen.Stays);
+        Assert.Equal("Then delete the files you unpacked from keypaste's archive.", screen.Finish);
         Assert.False(screen.AskCommand.CanExecute(null));
 
         screen.CancelCommand.Execute(null);
@@ -281,9 +285,166 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         await screen.AskCommand.ExecuteAsync(null);
 
         Assert.Equal("Your vault file stays.", screen.VaultsStay);
-        RemovalRow[] stays = [new("file", "Personal and its backups", HomeFolder.Shorten(vault)), new("user", "Your keypaste account")];
-        Assert.Equal(signedIn ? stays : stays[..1], screen.Stays);
+        RemovalRow[] stays = [new("file", "Personal and its backups", HomeFolder.Shorten(vault)), new("user", "Your keypaste account"), _folder with { Place = HomeFolder.Shorten(Kept) }];
+        Assert.Equal(signedIn ? stays : [stays[0], stays[2]], screen.Stays);
     }
+
+    /// <summary>Where keypaste can remove the app, its folder goes on a line of its own, never counted with the rest, and nothing is left to do by hand.</summary>
+    [Fact]
+    public async Task The_settings_rules_and_activity_log_are_named_on_their_own_line_whatever_else_goes()
+    {
+        var cursor = McpClientCatalog.Find("cursor")!.Configuration!.PathOn(Machine)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(cursor)!);
+        File.WriteAllText(cursor, """{"mcpServers": {"keypaste": {"command": "k"}}}""");
+        using var screen = Whole(_link, new RecordingHelloKey());
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal(["plug", "terminal", "play", "folder", "ellipsis"], screen.Removed.Select(row => row.Icon));
+        Assert.Equal(_folder with { Place = HomeFolder.Shorten(Kept) }, screen.Removed[3]);
+        Assert.Equal("keypaste's Windows Hello key", screen.Removed[4].Rest);
+        Assert.Equal(["Your vaults and their backups"], screen.Stays.Select(row => row.Text));
+        Assert.Null(screen.Finish);
+    }
+
+    [Fact]
+    public async Task The_sign_in_is_ended_before_the_app_quits_into_its_own_removal()
+    {
+        using var screen = Whole(_link);
+        await screen.AskCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(["stopped setting up browsers", "signed out", "quit to be removed"], _happened);
+        Assert.True(UninstalledMark.IsLeft(Kept), "without the mark the removal would find keypaste opened again");
+    }
+
+    [Fact]
+    public async Task Staying_when_quitting_asks_about_something_else_puts_the_removal_away_and_lets_requests_start_keypaste()
+    {
+        using var screen = Whole(_link, stays: true);
+        await screen.AskCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal((RemovalStage.Idle, false), (screen.Stage, screen.IsOpen));
+        Assert.False(UninstalledMark.IsLeft(Kept));
+        Assert.Equal("started setting up browsers", _happened[^1]);
+    }
+
+    [Fact]
+    public async Task With_nothing_added_the_app_and_its_folder_can_still_be_removed()
+    {
+        _login.Entry = LoginEntry.None;
+        using var screen = Whole(link: null);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal(RemovalStage.Confirming, screen.Stage);
+        Assert.Equal(["folder"], screen.Removed.Select(row => row.Icon));
+    }
+
+    [Fact]
+    public async Task What_could_not_be_removed_keeps_the_app_and_its_folder_and_says_so()
+    {
+        using var screen = Whole(FakeCliLink.At(CliLinkState.ThisCopy, answer: new CliLinkResult(CliLinkOutcome.Cancelled)));
+        await screen.AskCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(["terminal", "app-window", "folder"], screen.NotRemoved.Select(row => row.Icon));
+        Assert.Equal("It stays until the rest is removed.", screen.NotRemoved[1].Reason);
+        Assert.Equal(["stopped setting up browsers"], _happened);
+        Assert.False(UninstalledMark.IsLeft(Kept));
+    }
+
+    /// <summary>The app started again after its removal failed: what is left, the step that finishes it, and browsers set up again only once the person stays.</summary>
+    [Fact]
+    public void An_app_that_could_not_be_removed_says_what_is_left_and_how_to_finish()
+    {
+        _route = new InstallRoute(InstalledBy.Apt, null, null) { RemoveCommand = "sudo apt purge keypaste" };
+        using var screen = Whole(_link);
+
+        screen.ShowAppStayed();
+
+        Assert.Equal(RemovalStage.Unfinished, screen.Stage);
+        Assert.Equal([new RemovalRow("app-window", "The keypaste app", Reason: "It couldn't be removed."), _folder with { Place = HomeFolder.Shorten(Kept) }], screen.NotRemoved);
+        Assert.Equal("Then remove keypaste itself by running: sudo apt purge keypaste", screen.Finish);
+
+        screen.CloseCommand.Execute(null);
+
+        Assert.Equal(["started setting up browsers"], _happened);
+        Assert.Null(screen.Finish);
+    }
+
+    [Fact]
+    public async Task What_keypaste_did_not_put_in_its_folder_and_the_AI_tools_first_settings_are_named_as_staying()
+    {
+        var cursor = McpClientCatalog.Find("cursor")!.Configuration!.PathOn(Machine)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(cursor)!);
+        File.WriteAllText(cursor + ".keypaste-backup", "{}");
+        Directory.CreateDirectory(Kept);
+        File.WriteAllText(Path.Combine(Kept, "Work.kdbx"), "vault");
+        using var screen = Whole(_link);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal(
+            [
+                new RemovalRow("file", "Work.kdbx", HomeFolder.Shorten(Kept), "keypaste didn't put it there."),
+                new RemovalRow("file", "The original settings of Cursor", screen.Stays[2].Place, "Copied before keypaste's first change."),
+            ],
+            screen.Stays.Skip(1));
+        Assert.EndsWith("mcp.json.keypaste-backup", screen.Stays[2].Place, StringComparison.Ordinal);
+
+        for (var extra = 0; extra < 3; extra++)
+        {
+            File.WriteAllText(Path.Combine(Kept, $"note{extra}.txt"), string.Empty);
+        }
+
+        using var many = Whole(_link);
+        await many.AskCommand.ExecuteAsync(null);
+        Assert.Equal(("4 other files", "keypaste didn't put them there."), (many.Stays[1].Text, many.Stays[1].Reason));
+        Assert.Contains("Work.kdbx", many.Stays[1].Rest, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, "Your computer asks for an administrator's password.")]
+    [InlineData(false, null)]
+    public async Task A_package_says_who_must_allow_it_and_that_everyone_loses_keypaste(bool package, string? asks)
+    {
+        using var screen = Whole(link: null, app: _launcher.App(package, everyone: package));
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal((asks, package), (screen.AsksForAdministrator, screen.RemovesForEveryone));
+    }
+
+    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null) => new(
+        () => new ComputerRemoval(Machine, new NothingRuns()) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
+        Kept,
+        _route,
+        _clock,
+        () => _happened.Add("stopped setting up browsers"),
+        () => _happened.Add("started setting up browsers"),
+        () => _happened.Add("quit"))
+    {
+        App = app ?? _launcher.App(),
+        SignOut = () =>
+        {
+            _happened.Add("signed out");
+            return Task.CompletedTask;
+        },
+        QuitThenRemove = stayed =>
+        {
+            _happened.Add("quit to be removed");
+
+            if (stays)
+            {
+                stayed();
+            }
+        },
+    };
 
     private McpClientMachine Machine => McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home : name is "APPDATA" ? Path.Combine(_home, "AppData", "Roaming") : name is "XDG_CONFIG_HOME" ? Path.Combine(_home, ".config") : null, McpClientMachine.CurrentPlatform);
 

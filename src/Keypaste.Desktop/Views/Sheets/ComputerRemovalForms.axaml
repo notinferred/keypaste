@@ -17,7 +17,7 @@
         <ctl:KpIcon Icon="{Binding Icon}" />
         <TextBlock Grid.Column="1" Classes.muted="{Binding IsRest}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding Typed}" Text="{Binding Text}" AutomationProperties.HelpText="{Binding Rest}" />
         <TextBlock Grid.Column="2" Classes="place" Text="{Binding Place}" ToolTip.Tip="{Binding Place}" IsVisible="{Binding HasPlace}" />
-        <TextBlock Grid.Row="1" Grid.Column="1" Classes="reason" Text="{Binding Reason}" IsVisible="{Binding HasReason}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="reason" Text="{Binding Reason}" IsVisible="{Binding HasReason}" />
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
@@ -28,7 +28,7 @@
     <!-- DESIGN's Confirmation form: one boxed statement, what is removed and what stays, then Cancel and the action named for it. -->
     <Grid Name="RemovalForm" RowDefinitions="*,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
       <ctl:WholeLines>
-        <ScrollViewer Classes="sheets-scroll">
+        <ScrollViewer Classes="sheets-scroll" AutomationProperties.Name="{Binding Title}">
           <StackPanel>
             <ctl:Note Classes="sheets-spaced removal-stays">
               <DockPanel>
@@ -38,9 +38,16 @@
             </ctl:Note>
             <TextBlock Classes="removal-label label" Text="{x:Static res:Strings.RemovalRemovedLabel}" />
             <ItemsControl Name="RemovalList" ItemsSource="{Binding Removed}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
-            <TextBlock Name="RemovalAdministrator" Classes="removal-caption" Text="{x:Static res:Strings.MacOSAsksForAnAdministratorsPassword}" IsVisible="{Binding AsksForAdministrator}" />
+            <TextBlock Name="RemovalAdministrator" Classes="removal-caption" Text="{Binding AsksForAdministrator}" IsVisible="{Binding AsksForAdministrator, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Name="RemovalForEveryone" Classes="removal-caption" Text="{x:Static res:Strings.ThisRemovesKeypasteForEveryone}" IsVisible="{Binding RemovesForEveryone}" />
             <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalStaysLabel}" />
             <ItemsControl Name="RemovalStays" ItemsSource="{Binding Stays}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
+            <ctl:Note Name="RemovalFinish" Classes="sheets-spaced removal-stays" IsVisible="{Binding Finish, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <DockPanel>
+                <ctl:KpIcon DockPanel.Dock="Left" Icon="trash" />
+                <TextBlock Classes="note-text" Text="{Binding Finish}" />
+              </DockPanel>
+            </ctl:Note>
           </StackPanel>
         </ScrollViewer>
       </ctl:WholeLines>
@@ -57,7 +64,7 @@
     </StackPanel>
     <Grid Name="RemovalUnfinished" RowDefinitions="*,Auto" IsVisible="{Binding IsUnfinished}" ctl:ShowInView.OnShow="True">
       <ctl:WholeLines>
-        <ScrollViewer Classes="sheets-scroll">
+        <ScrollViewer Classes="sheets-scroll" AutomationProperties.Name="{Binding Title}">
           <StackPanel>
             <StackPanel Classes="removal-guide">
               <TextBlock Text="{x:Static res:Strings.RemoveTheRestByHand}" />
@@ -66,6 +73,12 @@
             </StackPanel>
             <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalLeftLabel}" />
             <ItemsControl Name="RemovalLeft" ItemsSource="{Binding NotRemoved}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
+            <ctl:Note Name="RemovalLeftFinish" Classes="sheets-spaced removal-stays" IsVisible="{Binding AppStayed}">
+              <DockPanel>
+                <ctl:KpIcon DockPanel.Dock="Left" Icon="trash" />
+                <TextBlock Classes="note-text" Text="{Binding Finish}" />
+              </DockPanel>
+            </ctl:Note>
           </StackPanel>
         </ScrollViewer>
       </ctl:WholeLines>

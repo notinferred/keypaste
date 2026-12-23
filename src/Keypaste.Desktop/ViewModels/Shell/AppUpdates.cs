@@ -523,7 +523,8 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         return true;
     }
 
-    private void Drop()
+    /// <summary>Forgets a ready update and removes what it left beside the app and in keypaste's folder.</summary>
+    internal void Drop()
     {
         _staged = null;
         _updater?.ClearStaging();

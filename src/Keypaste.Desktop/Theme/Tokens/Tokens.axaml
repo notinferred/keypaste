@@ -816,6 +816,8 @@
   <Thickness x:Key="KpRemovalNextLabelMargin">0,14,0,7</Thickness>
   <Thickness x:Key="KpRemovalCaptionMargin">0,7,0,0</Thickness>
   <Thickness x:Key="KpRemovalReasonMargin">0,4,0,0</Thickness>
+  <!-- A reason stands nearer its own row than the next one. -->
+  <Thickness x:Key="KpRemovalReasonAboveRowMargin">0,4,0,8</Thickness>
   <!-- A foot link's words at the foot of its 20 px target. -->
   <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
 

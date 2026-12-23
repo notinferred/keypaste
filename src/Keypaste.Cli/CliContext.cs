@@ -120,6 +120,9 @@ internal sealed class CliContext
     /// <summary>How this copy was installed, which <c>update</c> names; a test gives its own.</summary>
     internal Func<InstallRoute> InstallRoute { get; init; } = () => Core.Install.InstallRoute.ForThisProcess(KeypasteProgram.Cli);
 
+    /// <summary>What removes keypaste itself, by how it was installed, or null when keypaste can't; none unless the real program's context names it, so no test removes a program.</summary>
+    internal Func<InstallRoute, AppRemoval?> AppRemoval { get; init; } = _ => null;
+
     /// <summary>The running version <c>update</c> reports and compares; a test gives one it cannot read.</summary>
     internal string RunningVersion { get; init; } = CoreInfo.Version;
 
@@ -178,6 +181,7 @@ internal sealed class CliContext
             WindowsHelloKey = () => WindowsHelloKeyThroughApp.ForThisProcess(processRunner),
             TouchIdKeys = () => TouchIdKeysThroughApp.ForThisProcess(processRunner),
             ClosedApp = Core.Ownership.ClosedApp.ForThisProcess,
+            AppRemoval = route => Core.Removal.AppRemoval.ForThisProcess(route, KeypasteProgram.Cli),
             KeyDerivation = KeyDerivationPolicy.Production,
         };
     }
