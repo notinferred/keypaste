@@ -3137,10 +3137,6 @@ internal static partial class ScreenDrawing
         Save(window, output, "46b-env-replace");
         project.CancelReplaceCommand.Press();
 
-        project.Environments.Single(environment => environment.Name == "staging").Members[^1].Remove.Press();
-        Save(window, output, "47-env-remove-entry");
-        project.CancelTagChangeCommand.Press();
-
         // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
         project.SelectedProfile = "qa";
         Save(window, output, "41h-env-empty-stage");

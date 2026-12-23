@@ -1,5 +1,6 @@
 using Keypaste.Core.Processes;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -15,6 +16,9 @@ internal sealed record ProjectConnections
 
     /// <summary>Told a project and the stage renamed or removed, by its old name, or null once the whole project is deleted, so the approver ends terminals' grants to load it.</summary>
     internal Action<string, string?>? EndTerminalGrants { get; init; }
+
+    /// <summary>Says an outcome in the window's toast with a button that takes it back; none says it without one.</summary>
+    internal Action<string, ToastAction>? OfferUndo { get; init; }
 
     /// <summary>How the window asks "Discard …?" before something loses what was typed: the draft, what discards it, then what keeps it; none to lose it unasked.</summary>
     internal Action<string, Action, Action?>? AskDiscard { get; init; }

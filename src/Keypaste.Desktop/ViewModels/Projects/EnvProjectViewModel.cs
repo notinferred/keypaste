@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
@@ -126,7 +125,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
         CancelTagChangeCommand = new RelayCommand(CancelTagChange, () => PendingTagChange is not null);
 
-        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); })
+        _screenChanged = imported is null ? ReloadWithProjects : () => { imported(); _projectsChanged(); };
+        Folder = new ProjectFolderViewModel(session, name, picker, report, _announce, KeysOf, _screenChanged)
         {
             Git = git,
             SelectedStage = () => SelectedProfile,
@@ -315,6 +315,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             }
         }
     }
+
+    // Reads the whole screen again, whichever project it shows by then.
+    private readonly Action _screenChanged;
 
     // A renamed stage is still the one a variable was typed for.
     private bool _renamingSelected;
@@ -574,9 +577,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal Func<string?> ReplaceDraft => () =>
         IsReplacing && ReplacementValue.HasValue && !ReplacementValue.IsGenerated ? "this new value" : null;
 
-    /// <summary>What Return does on the tag change's confirmation: nothing when the change takes keys away, which is its danger form.</summary>
-    internal ICommand? TagChangeReturnCommand => TagChangeAdds ? ConfirmTagChangeCommand : null;
-
     internal AsyncRelayCommand ConfirmRemoveCommand { get; }
 
     internal RelayCommand CancelRemoveCommand { get; }
@@ -640,8 +640,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The tag change waiting for the person's answer, as the entry pane asks it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TagChangeReturnCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirmingTagChange), nameof(TagChangeLines), nameof(TagChangeAdds), nameof(TagChangeAction), nameof(IsFormOpen))]
+    [NotifyPropertyChangedFor(nameof(IsConfirmingTagChange), nameof(TagChangeLines), nameof(TagChangeAction), nameof(IsFormOpen))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmTagChangeCommand), nameof(CancelTagChangeCommand))]
     internal partial ProjectTagChange? PendingTagChange { get; private set; }
 
@@ -665,13 +664,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         return change.Protects ? [adds, Resources.Strings.AgentsAreAskedEveryTimeForAProtectedStage] : [adds];
     }
 
-    internal bool TagChangeAdds => PendingTagChange?.Adding ?? false;
-
-    internal string TagChangeAction => PendingTagChange is { ShownStage: { } stage } change
-        ? change.Adding
-            ? $"Add to {stage}"
-            : $"Remove from {stage}"
-        : string.Empty;
+    internal string TagChangeAction => PendingTagChange is { ShownStage: { } stage } ? $"Add to {stage}" : string.Empty;
 
     /// <summary>Writes the pending tag change.</summary>
     internal AsyncRelayCommand ConfirmTagChangeCommand { get; }
@@ -728,7 +721,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             .. listing.Variables
                 .Zip(listing.Sources)
                 .Where(pair => single.Contains(pair.Second.Key))
-                .Select(pair => new EnvVariableRow(this, pair.Second, pair.First.Value.Length, SelectedProfile, ids.GetValueOrDefault(pair.Second.Key))),
+                .Select(pair => (pair.First, pair.Second, Follows: Followed(vault, pair.Second)))
+                .Select(found => new EnvVariableRow(this, found.Second, found.First.Value.Length, SelectedProfile, ids.GetValueOrDefault(found.Second.Key))
+                {
+                    Follows = found.Follows,
+                    ItemIcon = IconOf(vault, found.Follows?.Item ?? found.Second.Entry),
+                }),
         ];
 
         _catalog = ProjectCatalog.Read(vault);
@@ -793,7 +791,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                     column.Name,
                     KeysOn(vault, entry, Name),
                     Elsewhere(entry, column.Name),
-                    new RelayCommand(() => BeginRemoveEntry(entry, column.Name)))
+                    new AsyncRelayCommand(() => TakeOutAsync(entry, column.Name)))
                 {
                     FollowsAnother = index > 0,
                 })],
@@ -836,16 +834,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             matrixRows.TryAdd(matrixRow.Key, matrixRow);
         }
 
-        List<EnvKeyRow> rows = [.. keys.Select(key => new EnvKeyRow(key, [.. profiles.Select(profile => Cell(key, profile.Name))], SelectedProfile))];
-        var common = rows
-            .Select(row => row.Selected)
-            .Where(cell => cell.Sources.Count == 1)
-            .GroupBy(cell => cell.Sources[0], StringComparer.Ordinal)
-            .OrderByDescending(held => held.Count())
-            .ThenBy(held => held.Key, StringComparer.Ordinal)
-            .FirstOrDefault();
-
-        Rows = [.. rows.Select(row => row with { CommonSource = common?.Key })];
+        Rows = [.. keys.Select(key => Sourced(new EnvKeyRow(key, [.. profiles.Select(profile => Cell(key, profile.Name))], SelectedProfile)))];
 
         Columns =
         [
@@ -881,11 +870,13 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 Sources = [.. sources.Select(EntryName.Shown)],
                 SourceTitles = [.. sources.Select(TitleOf)],
                 Also = sources is [var only] ? Elsewhere(only, profile) : [],
+                IsOwn = sources.Count > 0 && sources.All(IsOwn),
                 Picked = known?.Picked ?? false,
                 Holders = known is { Holders: { Count: > 1 } holders }
                     ? [.. holders.Select((holder, index) => new EnvPickChoice(
                         TitleOf(holder.Source.Entry),
                         known.HolderOrigins.ElementAtOrDefault(index) ?? string.Empty,
+                        known.Picked && sources is [var answers] && answers == holder.Source.Entry,
                         new AsyncRelayCommand(() => PickItemAsync(new EnvClash(Name, profile, key, holders), index))))]
                     : [],
             };
@@ -1641,57 +1632,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        Preview(vault, chosen.Entry, [tag], adding: true);
+        Preview(vault, chosen.Entry, tag);
     }
 
-    /// <summary>Asks to take an entry out of an environment by every tag of its own that puts it there; the entry and its fields stay.</summary>
-    private void BeginRemoveEntry(EntryName entry, string environment)
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
-        {
-            _report("The vault is locked. Unlock it, then try again.");
-            return;
-        }
-
-        IsAddingProfile = false;
-        Removing = null;
-        CancelReplaceQuietly();
-        CloseEntryForms();
-
-        IReadOnlyList<string> tags;
-
-        try
-        {
-            tags =
-            [
-                .. (vault.Tags(entry) ?? []).Where(tag => ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member } read
-                    && string.Equals(read.Project, Name, StringComparison.Ordinal)
-                    && string.Equals(read.Environment, environment, StringComparison.Ordinal)),
-            ];
-        }
-        catch (VaultException e)
-        {
-            _report(e.Message);
-            return;
-        }
-
-        if (tags.Count == 0)
-        {
-            _report($"{EntryName.Shown(entry)} is no longer in {DisplayName}/{EntryNameSanitizer.Sanitize(environment).Text}. Check the list, then try again.");
-            Reload();
-            return;
-        }
-
-        Preview(vault, entry, tags, adding: false);
-    }
-
-    private void Preview(Vault vault, EntryName entry, IReadOnlyList<string> tags, bool adding)
+    private void Preview(Vault vault, EntryName entry, string tag)
     {
         try
         {
-            PendingTagChange = ProjectTagChange.Preview(vault, entry, tags, adding);
+            PendingTagChange = ProjectTagChange.Preview(vault, entry, [tag], adding: true);
             _report(null);
         }
         catch (VaultException e)
@@ -1719,14 +1667,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         var environment = EntryNameSanitizer.SanitizePath(change.Environment ?? string.Empty).Text;
         var save = Setup.PrepareSave();
         var write = await save.WriteAsync(
-            vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags),
+            vault => vault.AddTag(change.Entry, change.Tags[0]),
             DroppedEdit.Of(_session.Identity, change.Entry)).ConfigureAwait(true);
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {
-            _report(change.Adding
-                ? $"{entry} is already in {environment} or no longer in this vault, so nothing was written. Check the list, then try again."
-                : $"{entry} is no longer in {environment}, so nothing was written. Check the list, then try again.");
+            _report($"{entry} is already in {environment} or no longer in this vault, so nothing was written. Check the list, then try again.");
             CloseEntryForms();
             Reload();
             return;
@@ -1741,10 +1687,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CloseEntryForms();
         _report(null);
         await Setup.SavedAsync(save).ConfigureAwait(true);
-        _announce(change.Adding
-            ? $"Added {entry} to {environment}."
-            : $"Removed {entry} from {environment}. The item and its fields are kept.",
-            ToastTone.Success);
+        _announce($"Added {entry} to {environment}.", ToastTone.Success);
         Reload();
         _projectsChanged();
     }

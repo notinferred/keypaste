@@ -39,40 +39,57 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     /// <summary>Whether the value is drawn, masked or shown.</summary>
     internal bool HasValue => !IsMissingHere;
 
-    /// <summary>The item holding most of the stage's variables, which no row names.</summary>
-    internal string? CommonSource { get; init; }
+    /// <summary>Where a Reference variable leads, "Resend › Test key"; null for a value of its own.</summary>
+    internal string? Follows { get; init; }
 
-    /// <summary>The item the value comes from, by title, where it is not the one most of the stage's values are on, or how many items hold it.</summary>
-    internal string From => HasPicker ? string.Empty : (Selected.Sources, Selected.SourceTitles) switch
+    /// <summary>
+    /// Where the value comes from, after its dots: the item and field a reference leads to, the item it lives on, or that several items
+    /// hold it with different values; empty for a value typed in the project.
+    /// </summary>
+    internal string Source => Follows ?? Selected switch
     {
-        (_, []) => string.Empty,
-        ([var path], _) when path == CommonSource => string.Empty,
-        (_, [var only]) => only,
-        (_, var several) => UseText.Items(several.Count),
-    };
-
-    /// <summary>"From Stripe" under the name, where the value is not on the item most of the stage's values are on; empty otherwise.</summary>
-    internal string FromNote => From.Length > 0 ? UseText.FromItem(From) : string.Empty;
-
-    /// <summary>Whether anything shows under the name: the item it comes from, or which of several items answers.</summary>
-    internal bool HasDetail => FromNote.Length > 0 || HasPicker;
-
-    /// <summary>Whether several items hold it with different values, so the row says which answers and lets the person change it.</summary>
-    internal bool HasPicker => Selected.Picked || Selected.Clashes;
-
-    /// <summary>"You picked Stripe (test) of 2 items", or that the person has to pick one before a run can use it.</summary>
-    internal string PickNote => Selected switch
-    {
-        { Picked: true, SourceTitles: [var chosen] } => $"You picked {chosen} of {UseText.Items(Selected.Holders.Count)} holding it",
-        { Clashes: true } => $"{UseText.Items(Selected.Holders.Count)} hold it with different values; pick the one {EntryNameSanitizer.Sanitize(Stage).Text} uses",
+        { Clashes: true } => UseText.HeldWithDifferentValues(Selected.Holders.Count),
+        { IsOwn: true } => string.Empty,
+        { SourceTitles: [var only] } => only,
+        { SourceTitles: { Count: > 1 } several } => UseText.Items(several.Count),
         _ => string.Empty,
     };
+
+    internal bool HasSource => Source.Length > 0;
+
+    /// <summary>Whether no run can use the value until the person says which item answers.</summary>
+    internal bool NeedsPick => Selected.Clashes;
+
+    /// <summary>Whether several items hold it with different values, so its menu changes which one answers.</summary>
+    internal bool HasPicker => Selected.Picked || Selected.Clashes;
+
+    /// <summary>Opens the item the value comes from; null when it is typed in the project or several hold it.</summary>
+    internal RelayCommand? Open { get; init; }
+
+    /// <summary>"Open Resend".</summary>
+    internal string OpenLabel { get; init; } = string.Empty;
+
+    /// <summary>The icon of the item it opens.</summary>
+    internal string? OpenIcon { get; init; }
+
+    /// <summary>Takes the item out of the stage, the item and its fields kept; null for a value typed in the project.</summary>
+    internal IAsyncRelayCommand? TakeOut { get; init; }
+
+    internal bool CanOpen => Open is not null;
+
+    internal bool CanTakeOut => TakeOut is not null;
+
+    /// <summary>Whether its ⋯ menu has anything to offer.</summary>
+    internal bool HasMenu => HasPicker || CanOpen || CanTakeOut;
 
     /// <summary>The items the person may pick from.</summary>
     internal IReadOnlyList<EnvPickChoice> Holders => Selected.Holders;
 
     /// <summary>The items by path, and the other stages one item serves, for the tooltip and the screen reader.</summary>
     internal string FromTip => Selected.FullSourceNote;
+
+    /// <summary>What a screen reader calls its ⋯ menu.</summary>
+    internal string MenuName => UseText.MoreActionsFor(DisplayKey);
 
     /// <summary>What a screen reader hears for the value.</summary>
     internal string Spoken => Selected.Spoken;

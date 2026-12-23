@@ -78,18 +78,21 @@ public sealed class EnvProfilesTests : IDisposable
         var row = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
 
         Assert.True(row.HasPicker);
-        Assert.Equal("2 items hold it with different values; pick the one dev uses", row.PickNote);
+        Assert.True(row.NeedsPick);
+        Assert.Equal("2 items hold it with different values", row.Source);
+        Assert.DoesNotContain(row.Holders, holder => holder.IsChosen);
         Assert.Equal("Payments · supplied by claude-code; a model has seen it", row.Holders.Single(holder => holder.Title == "Payments").Shown);
         Assert.All(row.Holders.Where(holder => holder.Title != "Payments"), holder => Assert.Equal(holder.Title, holder.Shown));
         ((IAsyncRelayCommand)row.Holders.Single(holder => holder.Title == "Payments").Pick).Press();
 
         var picked = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
         Assert.True(picked.Selected.Picked);
-        Assert.Equal("You picked Payments of 2 items holding it", picked.PickNote);
+        Assert.Equal("Payments", picked.Source);
+        Assert.Equal(["Payments"], picked.Holders.Where(holder => holder.IsChosen).Select(holder => holder.Title));
         Assert.Equal(EnvCellState.Set, picked.Selected.State);
 
         ((IAsyncRelayCommand)picked.Holders.Single(holder => holder.Title != "Payments").Pick).Press();
-        Assert.StartsWith("You picked ", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").PickNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("Payments", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").Holders.Where(holder => holder.IsChosen).Select(holder => holder.Title));
         Assert.Single(ProjectRecords.Find(_session.Unlocked!, "acme-api")!.Picks);
 
         var picks = File.ReadAllLines(KeypasteHome.AuditPath(_fixture.Home)).Where(line => line.Contains("\"tool\":\"pick_variable_item\"", StringComparison.Ordinal)).ToList();
@@ -303,8 +306,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.True(database.HasValue);
         Assert.Equal(Mask.Stored, database.Selected.Label);
         Assert.DoesNotContain("same as", database.Selected.Tip, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(database.From);
-        Assert.Empty(database.FromNote);
+        Assert.Empty(database.Source);
         Assert.Equal("Missing in dev and staging", project.Rows.Single(row => row.Key == "SENTRY_DSN").MissingNote);
     }
 
@@ -328,8 +330,7 @@ public sealed class EnvProfilesTests : IDisposable
         var database = project.Rows.Single(row => row.Key == "DATABASE_URL");
         Assert.Equal("DATABASE_URL", database.Variable?.Key);
         Assert.False(database.IsFlagged);
-        Assert.Empty(database.From);
-        Assert.Empty(database.FromNote);
+        Assert.Empty(database.Source);
 
         // Set value puts the name in the add row and gives its Value the keyboard; the value is typed or pasted there.
         var asked = project.Paste.ValueFocusRequests;
@@ -399,14 +400,12 @@ public sealed class EnvProfilesTests : IDisposable
         var cells = project.Rows.Single(row => row.Key == "STRIPE_KEY").Cells;
         Assert.Equal(["services/Stripe · also staging, billing/dev", "services/Stripe · also dev, billing/dev", ""], cells.Select(cell => cell.FullSourceNote));
         var stripeRow = project.Rows.Single(row => row.Key == "STRIPE_KEY");
-        Assert.Equal("Stripe", stripeRow.From);
-        Assert.Equal("From Stripe", stripeRow.FromNote);
+        Assert.Equal("Stripe", stripeRow.Source);
         Assert.Equal("services/Stripe · also staging, billing/dev", stripeRow.FromTip);
         Assert.Equal("Missing in prod", stripeRow.MissingNote);
 
         var named = project.Rows.Single(row => row.Key == "DATABASE_URL");
-        Assert.Empty(named.From);
-        Assert.Empty(named.FromNote);
+        Assert.Empty(named.Source);
         Assert.Equal("env/acme-api/variables", named.FromTip);
         Assert.Equal(Mask.Stored + ", from env/acme-api/variables", named.Spoken);
         Assert.Contains("env/acme-api/variables", named.Selected.Tip, StringComparison.Ordinal);
@@ -500,20 +499,9 @@ public sealed class EnvProfilesTests : IDisposable
         var project = Open(screen);
 
         project.Environments[0].Members.Single(member => member.Entry == mail).Remove.Press();
-        Assert.Equal(
-            ["Removing env:acme-api, env:acme-api:dev takes services/Mail out of acme-api/dev.", "Leaving acme-api/dev: MAIL_KEY."],
-            project.TagChangeLines);
-        Assert.Equal("Remove from dev", project.TagChangeAction);
-
-        var before = File.ReadAllBytes(_fixture.Path_);
-        project.CancelTagChangeCommand.Press();
-        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
-
-        project.Environments[0].Members.Single(member => member.Entry == mail).Remove.Press();
-        project.ConfirmTagChangeCommand.Press();
 
         Assert.Null(screen.Error);
-        Assert.Equal("Removed services/Mail from acme-api/dev. The item and its fields are kept.", screen.Notice);
+        Assert.Equal("Took Mail out of dev. The item and its fields stay.", screen.Notice);
         Assert.DoesNotContain(mail, project.Environments[0].Members.Select(member => member.Entry));
         Assert.DoesNotContain("MAIL_KEY", project.Variables.Select(row => row.Key));
         using var saved = ClaimedVault.Open(_fixture.Path_, TempVault.Password);

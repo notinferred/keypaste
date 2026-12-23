@@ -1179,6 +1179,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
                     EndTerminalGrants = (project, stage) => EndShellGrants(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
+                    OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),

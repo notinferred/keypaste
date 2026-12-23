@@ -91,7 +91,7 @@ internal static class Program
         "       env-import <vault> <project> <environment> <file>\n" +
         "       env-export <vault> <project> <environment> <file>\n" +
         "       env-entry-add <vault> <project> <environment> <entry-path> [--decline]\n" +
-        "       env-entry-rm <vault> <project> <environment> <entry-path> [--decline]\n" +
+        "       env-entry-rm <vault> <project> <environment> <entry-path>\n" +
         "       projects <vault>\n" +
         "       delete <vault> <entry-path>\n" +
         "       export <vault> <destination>\n" +
@@ -168,8 +168,7 @@ internal static class Program
                 ["env-export", var vault, var project, var environment, var file] => await driver.ExportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
                 ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry, decline: false).ConfigureAwait(true),
                 ["env-entry-add", var vault, var project, var environment, var entry, "--decline"] => await driver.AddEnvEntryAsync(vault, project, environment, entry, decline: true).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry, decline: false).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry, "--decline"] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry, decline: true).ConfigureAwait(true),
+                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["projects", var vault] => await driver.ListProjectsAsync(vault).ConfigureAwait(true),
                 ["delete", var vault, var entry] => await driver.DeleteAsync(vault, entry).ConfigureAwait(true),
                 ["export", var vault, var destination] => await driver.ExportAsync(vault, destination).ConfigureAwait(true),
@@ -571,13 +570,13 @@ internal sealed class Driver(string home)
             return AnswerTagChange(screen, open, decline) ?? Did($"added {entry} to {project}/{environment}");
         });
 
-    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry, bool decline) =>
+    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
             var member = Listed(open, environment).Members.SingleOrDefault(row => row.Display == entry)
                 ?? throw new DriverException($"'{entry}' is not listed in {project}/{environment}");
             Press(member.Remove, "Remove");
-            return AnswerTagChange(screen, open, decline) ?? Did($"removed {entry} from {project}/{environment}");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {entry} from {project}/{environment}");
         });
 
     /// <summary>Prints what the Projects screen lists for every project: environments, entries, where each value lives, and the tags it ignores.</summary>

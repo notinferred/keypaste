@@ -524,7 +524,6 @@
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
   <data name="ChangeTag" xml:space="preserve"><value>Change tag</value></data>
   <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
-  <data name="FromValue" xml:space="preserve"><value>From {0}</value></data>
   <data name="ValueHasNoVariablesToAddToValue" xml:space="preserve"><value>{0} has no variables to add to {1}.</value></data>
   <data name="ValueAddsValueToValue" xml:space="preserve"><value>{0} adds {1} to {2}.</value></data>
   <data name="ValuesTagValueIsntAStageName" xml:space="preserve"><value>{0}'s tag {1} isn't a stage name.</value></data>
@@ -1192,7 +1191,7 @@
   <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
-  <data name="PickedForStage" xml:space="preserve"><value>Change which item</value></data>
+  <data name="ChangeWhichItem" xml:space="preserve"><value>Change which item</value></data>
   <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
   <data name="StopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}?</value></data>
@@ -1694,4 +1693,8 @@
   <data name="TheirItemsStay" xml:space="preserve"><value>their items stay</value></data>
   <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
+  <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
+  <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
+  <data name="TookOutValue" xml:space="preserve"><value>Took {0} out of {1}. The item and its fields stay.</value></data>
+  <data name="CouldNotPutBackValue" xml:space="preserve"><value>{0} is no longer where it was, so it was not put back.</value></data>
 </root>

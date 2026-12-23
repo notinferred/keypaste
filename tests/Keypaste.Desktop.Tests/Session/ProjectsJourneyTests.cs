@@ -110,8 +110,8 @@ public sealed class ProjectsJourneyTests
                 var names = AutomationNames(main);
                 Assert.Contains("web", names);
                 Assert.Contains("billing", names);
-                Assert.Contains("From Stripe", names);
-                Assert.DoesNotContain("From Mail", names);
+                Assert.Contains("Stripe", names);
+                Assert.Contains("Mail", names);
                 Assert.Contains("Add stage", names);
                 Assert.Contains("Odd's tag Prod isn't a stage name.", names);
                 Assert.DoesNotContain("Run in a terminal", names);
@@ -132,13 +132,8 @@ public sealed class ProjectsJourneyTests
                 Assert.Null(screen.Error);
                 Assert.Contains("env:billing:staging", Saved(vault, queue));
 
-                // Mail taken out of dev, kept with its field; declined first.
+                // Mail taken out of dev, kept with its field, at once.
                 Press(main, ByName<Button>(main, "Remove Mail from dev"));
-                Assert.Contains("Leaving billing/dev: MAIL_KEY.", AutomationNames(main));
-                AccentElements.AssertOne(main, null, "taking an entry out, asked, whose Remove is the danger tint");
-                Unchanged(vault, () => Press(main, Named<Button>(main, "CancelTagChange")));
-                Press(main, ByName<Button>(main, "Remove Mail from dev"));
-                Press(main, Named<Button>(main, "ConfirmTagChange"));
                 Assert.Null(screen.Error);
                 Assert.Empty(Saved(vault, mail));
                 Assert.NotNull(unlocked.ReadField(mail, "MAIL_KEY"));

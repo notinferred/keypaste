@@ -523,23 +523,7 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:EnvKeyRow">
-                                <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Classes.has-notes="{Binding HasDetail}" Label="{Binding DisplayKey}">
-                                  <ctl:FieldRow.Detail>
-                                    <StackPanel Classes="variable-notes" IsVisible="{Binding HasDetail}">
-                                      <!-- Several items hold it: which one answers, picked by the person here or in a run's prompt, and a menu to change it. -->
-                                      <StackPanel Classes="pick-line" IsVisible="{Binding HasPicker}">
-                                        <TextBlock Name="PickNote" Classes="size-11 muted" Text="{Binding PickNote}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                        <Button Name="ChangePick" Classes="link size-11" Content="{x:Static res:Strings.PickedForStage}" VerticalAlignment="Center">
-                                          <Button.Flyout>
-                                            <MenuFlyout ItemsSource="{Binding Holders}" ItemContainerTheme="{StaticResource CommandItem}" />
-                                          </Button.Flyout>
-                                        </Button>
-                                      </StackPanel>
-                                      <!-- The item a value lives on, only where it is not the one most of the stage's values are on. -->
-                                      <TextBlock Classes="size-11 muted" Text="{Binding FromNote}" IsVisible="{Binding FromNote.Length}" TextWrapping="Wrap"
-                                                 ToolTip.Tip="{Binding FromTip}" />
-                                    </StackPanel>
-                                  </ctl:FieldRow.Detail>
+                                <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}">
                                   <Panel VerticalAlignment="Center" ToolTip.Tip="{Binding Selected.Tip}">
                                     <ContentControl Content="{Binding Variable}" IsVisible="{Binding HasVariable}">
                                       <ContentControl.ContentTemplate>
@@ -550,12 +534,18 @@
                                                                Subject="{Binding DisplayKey}"
                                                                CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
                                                                AutomationProperties.AutomationId="{Binding Key, StringFormat='CopyVariable:{0}'}">
-                                              <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
-                                              <ctl:RevealedValue Source="{Binding}"
-                                                                 MaskedLength="{x:Static pres:Mask.StoredDots}"
-                                                                 HugsShownValue="True"
-                                                                 VerticalAlignment="Center"
-                                                                 RevealBackground="{DynamicResource KpSel}" />
+                                              <ctl:CopyableValue.More>
+                                                <projects:VariableMenu DataContext="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext)}" x:DataType="vm:EnvKeyRow" IsVisible="{Binding HasMenu, FallbackValue=False}" />
+                                              </ctl:CopyableValue.More>
+                                              <WrapPanel Classes="sourced">
+                                                <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
+                                                <ctl:RevealedValue Source="{Binding}"
+                                                                   MaskedLength="{x:Static pres:Mask.StoredDots}"
+                                                                   HugsShownValue="True"
+                                                                   VerticalAlignment="Center"
+                                                                   RevealBackground="{DynamicResource KpSel}" />
+                                                <projects:VariableSource DataContext="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext)}" x:DataType="vm:EnvKeyRow" IsVisible="{Binding HasSource, FallbackValue=False}" />
+                                              </WrapPanel>
                                             </ctl:CopyableValue>
                                             <!-- Edited in place, as an item's field is: a masked input on its line, empty until typed, then Generate, Cancel and Save. -->
                                             <StackPanel Classes="edit-in-row" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True"
@@ -606,14 +596,21 @@
                                     </ContentControl>
                                     <!-- A value two items hold has no one value to copy or reveal; the item pane edits each. It draws a stored value's mask in the
                                          mask's look, and like every mask it is no text a screen reader reads out. -->
-                                    <ctl:RevealedValue MaskedLength="{x:Static pres:Mask.StoredDots}" VerticalAlignment="Center">
-                                      <ctl:RevealedValue.IsVisible>
+                                    <ctl:FieldCell Classes="words">
+                                      <ctl:FieldCell.IsVisible>
                                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                                           <Binding Path="HasValue" />
                                           <Binding Path="!HasVariable" />
                                         </MultiBinding>
-                                      </ctl:RevealedValue.IsVisible>
-                                    </ctl:RevealedValue>
+                                      </ctl:FieldCell.IsVisible>
+                                      <ctl:FieldCell.Actions>
+                                        <projects:VariableMenu IsVisible="{Binding HasMenu}" />
+                                      </ctl:FieldCell.Actions>
+                                      <WrapPanel Classes="sourced">
+                                        <ctl:RevealedValue MaskedLength="{x:Static pres:Mask.StoredDots}" VerticalAlignment="Center" />
+                                        <projects:VariableSource IsVisible="{Binding HasSource}" />
+                                      </WrapPanel>
+                                    </ctl:FieldCell>
                                     <!-- Not set in this stage: a click sets it, and where another stage holds it the row says which. -->
                                     <Button Classes="ghost not-set" Command="{Binding Selected.Act}" IsVisible="{Binding IsMissingHere}"
                                             AutomationProperties.Name="{Binding DisplayKey, StringFormat={x:Static res:Strings.SetAValueForValue}}">
@@ -789,7 +786,7 @@
                     </StackPanel>
                   </ctl:Card>
                   <!-- What a tag change reaches, asked before it is written, as the item pane asks it. -->
-                  <ctl:Card Classes="outline" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding TagChangeReturnCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
+                  <ctl:Card Classes="outline" IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmTagChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
                     <StackPanel Classes="form-body">
                       <ItemsControl ItemsSource="{Binding TagChangeLines}">
                         <ItemsControl.ItemTemplate>
@@ -801,8 +798,7 @@
                       <StackPanel Classes="form-buttons">
                         <Button Name="CancelTagChange" Classes="ghost" Content="{x:Static res:Strings.Cancel}"
                                 Command="{Binding CancelTagChangeCommand}" />
-                        <Button Name="ConfirmTagChange" Classes.danger="{Binding !TagChangeAdds}" Classes.primary="{Binding TagChangeAdds}"
-                                Content="{Binding TagChangeAction}" Command="{Binding ConfirmTagChangeCommand}" />
+                        <Button Name="ConfirmTagChange" Classes="primary" Content="{Binding TagChangeAction}" Command="{Binding ConfirmTagChangeCommand}" />
                       </StackPanel>
                     </StackPanel>
                   </ctl:Card>

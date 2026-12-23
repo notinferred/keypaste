@@ -41,8 +41,7 @@ public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
         await project.ConfirmTagChangeCommand.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
-        project.Environments[0].Members.Single(member => member.Entry == stripe).Remove.Execute(null);
-        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
+        await project.Environments[0].Members.Single(member => member.Entry == stripe).Remove.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));

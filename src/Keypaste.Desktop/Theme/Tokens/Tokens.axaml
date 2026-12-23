@@ -1064,9 +1064,7 @@
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
-  <x:Double x:Key="KpVariableNotesSpacing">2</x:Double>
-  <Thickness x:Key="KpVariableNotesMargin">0,2,0,0</Thickness>
-  <x:Double x:Key="KpPickLineSpacing">6</x:Double>
+  <x:Double x:Key="KpValueSourceSpacing">12</x:Double>
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
   <x:Double x:Key="KpNewStageNameWidth">200</x:Double>

@@ -395,9 +395,6 @@ internal static class UseText
 
     internal static string MovedIntoStage(string keys, string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.MovedValueIntoValue, keys, item, stage);
 
-    /// <summary>"From .env.staging", the From column's heading naming the item most variables come from.</summary>
-    internal static string FromItem(string item) => string.Format(CultureInfo.CurrentCulture, Strings.FromValue, item);
-
     /// <summary>What adding an item with no variables to a stage does.</summary>
     internal static string NoVariablesToAdd(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueHasNoVariablesToAddToValue, item, stage);
 
@@ -736,6 +733,21 @@ internal static class UseText
 
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
+
+    /// <summary>"More actions for RESEND_API_KEY", a variable's ⋯ menu to a screen reader.</summary>
+    internal static string MoreActionsFor(string name) => string.Format(CultureInfo.CurrentCulture, Strings.MoreActionsForValue, name);
+
+    /// <summary>"Open Resend".</summary>
+    internal static string OpenNamed(string item) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, item);
+
+    /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
+    internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
+
+    /// <summary>"Took Resend out of dev. The item and its fields stay."</summary>
+    internal static string TookOut(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutValue, item, stage);
+
+    /// <summary>What Undo says when the item it would put back is gone.</summary>
+    internal static string CouldNotPutBack(string item) => string.Format(CultureInfo.CurrentCulture, Strings.CouldNotPutBackValue, item);
 
     /// <summary>"Remove the prod stage?"</summary>
     internal static string RemoveStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveStageValue, stage);

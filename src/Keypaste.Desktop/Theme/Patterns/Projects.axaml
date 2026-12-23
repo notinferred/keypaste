@@ -12,9 +12,8 @@
       Border.project-command           the command and its Copy button, together in the code chip
       StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
       ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
-      ctl:FieldRow.has-notes            a variable's row with a note under its name, which alone keeps the room for it
-      StackPanel.variable-notes         what shows under a variable's name: which item answers, or where its value lives, 2 apart
-      StackPanel.pick-line              which of several items answers, and the menu that changes it, 6 apart
+      TextBlock.value-source            where a variable's value comes from, after its dots in a WrapPanel.sourced; warn where no run can use it
+                                        until one of several items is picked
       Button.not-set                    Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
       StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.projects-form-row            an input or a question and its buttons, 8 apart
@@ -121,20 +120,23 @@
     <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
   </Style>
 
-  <!-- A row with nothing under its name keeps no room for it, so every row is an item's 38. -->
-  <Style Selector="ctl|FieldRow.variable-row:not(.has-notes) /template/ ContentPresenter#Detail">
-    <Setter Property="IsVisible" Value="False" />
+  <!-- A value and where it comes from, 12 after its dots, or under a shown value that fills the row. -->
+  <Style Selector="WrapPanel.sourced">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpValueSourceSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="StackPanel.variable-notes">
-    <Setter Property="Spacing" Value="{StaticResource KpVariableNotesSpacing}" />
-    <Setter Property="Margin" Value="{StaticResource KpVariableNotesMargin}" />
+  <Style Selector="TextBlock.value-source">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="StackPanel.pick-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpPickLineSpacing}" />
+  <Style Selector="TextBlock.value-source.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <Style Selector="Button.not-set">
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Padding" Value="{StaticResource KpValueCellPadding}" />
     <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />

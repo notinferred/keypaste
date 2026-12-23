@@ -6,7 +6,7 @@
   <Style Selector="ctl|FieldRow, :is(Control).action-row, ListBox.history > ListBoxItem">
     <Setter Property="ctl:HoverActions.Active" Value="False" />
   </Style>
-  <Style Selector="ctl|FieldRow:pointerover, ctl|FieldRow:focus-within,
+  <Style Selector="ctl|FieldRow:pointerover, ctl|FieldRow:focus-within, ctl|FieldRow.menu-open,
                    ctl|FieldCell:pointerover, ctl|FieldCell:focus-within, ctl|FieldCell:copied,
                    :is(Control).action-row:pointerover, :is(Control).action-row:focus-within,
                    ListBox.history > ListBoxItem:pointerover, ListBox.history > ListBoxItem:focus-within,
@@ -37,6 +37,10 @@
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
   </Style>
+  <Style Selector="Button.hover-button.more">
+    <Setter Property="Width" Value="{StaticResource KpHoverButtonSize}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
   <Style Selector="Button.hover-button:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
@@ -47,6 +51,10 @@
   </Style>
   <Style Selector="Button.hover-button:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  </Style>
+  <Style Selector="Button.hover-button:flyout-open /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
   <Style Selector="ctl|FieldCell:copied Button.hover-button#CopyButton:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />

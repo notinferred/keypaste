@@ -109,6 +109,7 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _notesMenu;
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _itemVariableMenu;
     private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
     private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
     private readonly IReadOnlyList<AppMenuEntry> _reportMenu;
@@ -352,7 +353,9 @@ internal sealed class AppCommands : IShellMenus
         var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Icon = "link", Tip = () => Variable()?.Reference };
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand) with { Icon = "pencil" };
         var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand) with { Icon = "trash", IsDestructive = true };
-        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove) with { Icon = "minus", IsDestructive = true };
+        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove) with { Icon = "minus" };
+        var openVariableItem = Routed(Strings.OpenItem, () => Target<EnvKeyRow>()?.Open, open => open) with { Icon = "external-link", Says = () => Target<EnvKeyRow>()?.OpenLabel ?? Strings.OpenItem };
+        var takeOutVariable = Routed(Strings.TakeOutOfThisStage, () => Target<EnvKeyRow>()?.TakeOut, takeOut => takeOut) with { Icon = "minus" };
         var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
         var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
         var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand) with { Icon = "file-input" };
@@ -434,6 +437,7 @@ internal sealed class AppCommands : IShellMenus
         _notesMenu = [Routed(Strings.CopyValueMenu, () => Items() is not null ? Target<BuiltInField>() : null, field => field.CopyValueCommand!) with { Icon = "copy" }, typeAndRules];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
+        _itemVariableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, openVariableItem, takeOutVariable, _line, removeVariable];
         _memberMenu = [removeMember];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
@@ -829,6 +833,8 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_browserHostMenu, row);
             case EntryAttachmentRow when Items() is not null:
                 return Bound(_attachmentMenu, row);
+            case EnvKeyRow { Variable: not null, CanTakeOut: true } when Project() is not null:
+                return Bound(_itemVariableMenu, row);
             case EnvKeyRow { Variable: not null } when Project() is not null:
             case EnvVariableRow when Project() is not null:
                 return Bound(_variableMenu, row);

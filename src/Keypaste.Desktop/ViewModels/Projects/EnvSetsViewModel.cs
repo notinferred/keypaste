@@ -393,6 +393,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 ShellHookNeedsLink = _connections.ShellHookNeedsLink,
                 EndTerminalGrants = _connections.EndTerminalGrants,
                 AskDiscard = _connections.AskDiscard,
+                OpenItem = _openItem,
+                OfferUndo = _connections.OfferUndo,
                 Renamed = renamed =>
                 {
                     RefreshProjects();
