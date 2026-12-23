@@ -41,6 +41,7 @@ public sealed class DesktopEnvApprovalTests
             Assert.Equal("dev", Text(window, "ProfileText"));
             Assert.Equal(["DEPLOY_KEY"], KeyNameBlocks(window).Select(block => block.Text));
             Assert.Equal("deploy --to \"staging area\"", Text(window, "CommandText"));
+            Assert.Equal("keypaste can't check the command.", Text(window, "WarningText"));
             Assert.EndsWith("work", Text(window, "DirectoryText"), StringComparison.Ordinal);
 
             await app.ArmAsync();

@@ -64,8 +64,8 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
     /// <summary>What allowing does, in one plain line.</summary>
     internal string Consequence => $"{Named} gets {Values} in its environment.";
 
-    /// <summary>What the person checks before allowing, on its own line.</summary>
-    internal string Warning { get; } = "keypaste can't check the command. Allow only a run you started.";
+    /// <summary>That the command is the runner's claim, on its own line.</summary>
+    internal string Warning { get; } = "keypaste can't check the command.";
 
     /// <inheritdoc/>
     internal override bool HasDetails => true;
