@@ -15,8 +15,6 @@
       <StackPanel Grid.Column="2" Classes="strip-links">
         <Button Name="UpdateNoticeWhatsNew" Classes="link" Content="{x:Static res:Strings.WhatsNew}"
                 IsVisible="{Binding NoticeOffersWhatsNew}" Command="{Binding WhatsNewCommand}" />
-        <Button Name="UpdateNoticeDisable" Classes="link" Content="{x:Static res:Strings.DisableAutomaticUpdates}"
-                IsVisible="{Binding NoticeOffersDisable}" Command="{Binding DisableAutomaticUpdatesCommand}" />
         <Button Name="UpdateNoticeUpdateNow" Classes="link" Content="{x:Static res:Strings.UpdateNow}"
                 IsVisible="{Binding NoticeOffersUpdateNow}" Command="{Binding UpdateCommand}" />
       </StackPanel>

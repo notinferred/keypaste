@@ -823,7 +823,6 @@
   <data name="InstallUpdatesHelp" xml:space="preserve"><value>Installs a checked update when you quit keypaste, once 48 hours have passed since keypaste found it and if dl.keypaste.com still offers it. Off by default, so only Update now installs.</value></data>
   <data name="UpdateNow" xml:space="preserve"><value>Update now</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
-  <data name="DisableAutomaticUpdates" xml:space="preserve"><value>Disable automatic updates</value></data>
   <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
   <data name="OpenKeypasteCom" xml:space="preserve"><value>Open keypaste.com</value></data>
   <data name="UpdatedToValue" xml:space="preserve"><value>Updated to {0}.</value></data>

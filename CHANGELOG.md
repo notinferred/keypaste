@@ -222,6 +222,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Extra lines on Connect:** The sheet no longer has Copy setup prompt, here or in the Agents menu, the sentence naming the file Connect edits, since the lines and their file are shown above it, or Link it in Settings, which is in Settings › General. It still says when connecting replaces a narrower `--expose`, and once connected that a copy of the file was kept. To have an AI tool preview its own setup, ask it to run `keypaste setup --tool <id> --dry-run`.
 - **Always allow's extra words on a card:** The line under a card's answers alone says what Always allow keeps and for how long. The button's tooltip, the notice shown once after updating from 1.0.0 and, under Details, why Always allow isn't offered are gone; [Approvals](docs/approvals.md) says when it is offered, and Agents › Every agent sets how long it lasts.
 - **A terminal edit's advice:** The card for a change from a terminal says only that any program you run could have sent it, no longer to allow only a change you made.
+- **Disable automatic updates on the update strip:** The strip offers What's new and Update now; Settings › About › Install updates automatically turns automatic installs off, as before.
 - **High contrast:** The app no longer turns to a high-contrast palette when the system asks for more contrast, and Settings › General's Accessibility no longer lists Increase contrast; the app is dark only, as the design specifies.
 
 ### Fixed

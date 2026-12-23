@@ -66,7 +66,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         // The preferences the app was composed from, not a second read of the same file: what is
         // shown here is what is in force.
         _settings = preferences.Current;
-        _preferences.Changed += FollowInstallUpdates;
         _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
 
@@ -820,20 +819,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Zeroes whatever the access form holds; the shell calls this on lock and on leaving.</summary>
     public void Dispose()
     {
-        _preferences.Changed -= FollowInstallUpdates;
         Access.Dispose();
         BrowserFill?.Dispose();
         Account?.Dispose();
-    }
-
-    // The update notice's Disable automatic updates turns the switch off behind this screen, which must not save it back on.
-    private void FollowInstallUpdates(object? sender, EventArgs e)
-    {
-        if (_settings.InstallUpdatesAutomatically != _preferences.Current.InstallUpdatesAutomatically)
-        {
-            _settings = _settings with { InstallUpdatesAutomatically = _preferences.Current.InstallUpdatesAutomatically };
-            OnPropertyChanged(nameof(InstallUpdates));
-        }
     }
 
     private void ChooseAgentVault(string path)

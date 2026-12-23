@@ -357,7 +357,6 @@ public static class Strings
     public static string Digits => Manager.GetString("Digits", CultureInfo.CurrentUICulture)!;
     public static string DigitsLower => Manager.GetString("DigitsLower", CultureInfo.CurrentUICulture)!;
     public static string DigitsRange => Manager.GetString("DigitsRange", CultureInfo.CurrentUICulture)!;
-    public static string DisableAutomaticUpdates => Manager.GetString("DisableAutomaticUpdates", CultureInfo.CurrentUICulture)!;
     public static string Discard => Manager.GetString("Discard", CultureInfo.CurrentUICulture)!;
     public static string DisconnectAskedValue => Manager.GetString("DisconnectAskedValue", CultureInfo.CurrentUICulture)!;
     public static string DisconnectLabel => Manager.GetString("DisconnectLabel", CultureInfo.CurrentUICulture)!;

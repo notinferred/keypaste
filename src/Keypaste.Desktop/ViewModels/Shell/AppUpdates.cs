@@ -81,7 +81,6 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         GetInstallerCommand = new RelayCommand(OpenDownloadPage, () => OffersInstaller);
         OpenUpdateSiteCommand = new RelayCommand(OpenDownloadPage, () => ShowsResult && _state == UpdateState.Refused && Web is not null);
         WhatsNewCommand = new RelayCommand(OpenWhatsNew, () => WhatsNewVersion is not null);
-        DisableAutomaticUpdatesCommand = new RelayCommand(() => InstallsAutomatically = false, () => InstallsAutomatically);
         DismissNoticeCommand = new RelayCommand(() =>
         {
             _noticeDismissed = true;
@@ -118,9 +117,6 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     internal RelayCommand WhatsNewCommand { get; }
 
-    /// <summary>The notice's Disable automatic updates: turns Install updates automatically off, leaving Update now.</summary>
-    internal RelayCommand DisableAutomaticUpdatesCommand { get; }
-
     internal RelayCommand DismissNoticeCommand { get; }
 
     internal UpdateState State
@@ -137,19 +133,6 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     /// <summary>Whether the check at launch and every 24 hours is scheduled, as Settings' switch last said.</summary>
     internal bool ChecksAutomatically => _checksAutomatically;
-
-    /// <summary>Settings › About's Install updates automatically, which the notice's Disable automatic updates turns off.</summary>
-    internal bool InstallsAutomatically
-    {
-        get => _preferences.Current.InstallUpdatesAutomatically;
-        set
-        {
-            if (value != _preferences.Current.InstallUpdatesAutomatically)
-            {
-                _preferences.Update(_preferences.Current with { InstallUpdatesAutomatically = value });
-            }
-        }
-    }
 
     /// <summary>Whether this copy can update itself, so Settings offers the switches and Check now.</summary>
     internal bool CanUpdateItself => _updater is not null;
@@ -262,9 +245,6 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     /// <summary>Whether the notice offers Update now, as its last link.</summary>
     internal bool NoticeOffersUpdateNow => IsReady && OffersUpdateNow;
-
-    /// <summary>Whether the notice offers Disable automatic updates: a ready update while a quit would install it.</summary>
-    internal bool NoticeOffersDisable => IsReady && InstallsAutomatically;
 
     /// <summary>Whether the notice offers What's new.</summary>
     internal bool NoticeOffersWhatsNew => _state is not UpdateState.Refused && WhatsNewVersion is not null;
@@ -643,7 +623,6 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         MoveToApplicationsCommand.NotifyCanExecuteChanged();
         WhatsNewCommand.NotifyCanExecuteChanged();
         OpenUpdateSiteCommand.NotifyCanExecuteChanged();
-        DisableAutomaticUpdatesCommand.NotifyCanExecuteChanged();
         Changed?.Invoke();
     }
 
