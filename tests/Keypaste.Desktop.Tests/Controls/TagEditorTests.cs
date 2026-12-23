@@ -54,6 +54,8 @@ public sealed class TagEditorTests
             Assert.Equal(-6, chip.TranslatePoint(new Point(chip.Bounds.Width, 0), Input(input))!.Value.X, 0.5);
             Assert.True(input.IsKeyboardFocusWithin);
             Assert.InRange(row.Bounds.Height, 20, cell.Height - 16);
+            var name = row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label" && text.TemplatedParent == row);
+            Assert.Equal(Middle(chip), Middle(name), 1.0);
 
             var label = CheckLabel();
             var template = row.Template;
@@ -62,6 +64,8 @@ public sealed class TagEditorTests
             row.Template = template;
             WindowInput.Drain();
             Assert.NotSame(label, CheckLabel());
+
+            double Middle(Control part) => part.TranslatePoint(new Point(0, part.Bounds.Height / 2), row)!.Value.Y;
 
             TextBlock CheckLabel()
             {
@@ -80,7 +84,7 @@ public sealed class TagEditorTests
             Assert.Equal("billing · prod, protected", AutomationProperties.GetName(project));
             Assert.Contains("mono", project.Classes);
             Assert.Contains(project.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "env:billing:prod");
-            Assert.Contains(project.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon == "shield-check" && icon.IsEffectivelyVisible);
+            Assert.DoesNotContain(project.GetVisualDescendants().OfType<KpIcon>(), icon => icon.Icon != "x" && icon.IsEffectivelyVisible);
             var remove = Assert.Single(project.GetVisualDescendants().OfType<Button>());
             Assert.Equal("Remove the tag billing · prod", AutomationProperties.GetName(remove));
             Assert.True(remove.Focus(NavigationMethod.Tab));

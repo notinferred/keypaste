@@ -376,6 +376,9 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.False(plain.IsProtected);
         Assert.Null(plain.Tip);
 
+        // Details' Projects says the project the item is in. The malformed tag puts it in none, so only the Tags row can show it.
+        Assert.Equal(["finance", "env:billing:Prod"], detail.RowTags.Select(chip => chip.Tag).OrderDescending(StringComparer.Ordinal));
+
         Assert.Null(project.RemoveCommand);
         detail.EditCommand.Press();
         detail.DraftTags.Single(chip => chip.Tag == "env:billing:prod").RemoveCommand!.Press();

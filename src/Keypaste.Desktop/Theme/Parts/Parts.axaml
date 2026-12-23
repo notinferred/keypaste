@@ -823,7 +823,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <WrapPanel Margin="{StaticResource KpTagEditorInset}" ItemSpacing="{StaticResource KpTableLabelGap}" LineSpacing="{StaticResource KpTableLabelGap}">
-          <ItemsControl Name="DraftTags" Classes="tags" ItemsSource="{TemplateBinding Tags}">
+          <ItemsControl Name="DraftTags" Classes="tags" Margin="{StaticResource KpDraftTagsMargin}" ItemsSource="{TemplateBinding Tags}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="presentation:EntryTagChip">
                 <ctl:TagChip Classes="item-tag removable action-row" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
@@ -835,8 +835,7 @@
                         <ctl:KpIcon Classes="small" Icon="x" />
                       </Button>
                     </ctl:HoverActions>
-                    <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Icon="shield-check" IsVisible="{Binding IsProtected}" />
-                    <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
+                    <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Margin="{StaticResource KpTagMarkMargin}" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
                     <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                 </ctl:TagChip>

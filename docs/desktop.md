@@ -183,7 +183,7 @@ In a plain value, a click places the cursor, a double-click selects a word and a
 - **Custom fields.** Add field, after the last field, starts an empty row in place, its name ready to type; it starts hidden until it has a name. A field being edited shows its [type](#field-types) as a chip, and its ⋯ holds Generate, Move up, Move down and Remove. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
 - **Delete a field.** The Delete key (Backspace on a Mac) on a field that holds the keyboard, and not being edited, asks "Delete <field>?" first. Once deleted, the notice offers Undo, and the field stays in the item's history.
 - **One-time code.** Paste a site's setup key or `otpauth://` link, and the item shows the live code.
-- **Tags.** Edit opens the tags with the fields, and Add tag in ⋯ adds one: type it and press Return. A project tag such as `env:billing:prod` shows as its project and stage. The tag box offers every tag the vault's items carry.
+- **Tags.** Edit opens the tags with the fields, and Add tag in ⋯ adds one: type it and press Return. An item's Tags row leaves out a project tag such as `env:billing:prod`, which Details shows under Projects; Edit lists it as written. The tag box offers every tag the vault's items carry.
 - **Rotate.** Replaces the password with a generated one and keeps the old one in history. It changes the vault only, not the credential at its provider.
 
 #### Field types

@@ -464,22 +464,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(ChipTags), nameof(HasChipTags), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
+    [NotifyPropertyChangedFor(nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
 
     /// <summary>
-    /// The tags the Tags row draws, each as written, a project's after the rest: all but a card's or an identity's, which its kind says, and a
-    /// project's variables' own project, which Location says.
+    /// The tags the Tags row draws: all but a project's, which Details' Projects says, and a card's or an identity's, which its kind says. A malformed
+    /// project tag stays, as it puts the item in no project and nothing else would show it.
     /// </summary>
-    internal IReadOnlyList<EntryTagChip> RowTags => [.. Tags.Where(chip => !IsKindTag(chip.Tag) && !(IsProjectItem && chip.IsEnvTag)).OrderBy(chip => chip.IsEnvTag)];
+    internal IReadOnlyList<EntryTagChip> RowTags => [.. Tags.Where(chip => !IsKindTag(chip.Tag) && !chip.IsProject)];
 
     internal bool HasRowTags => RowTags.Count > 0;
-
-    /// <summary>The tags the Tags row draws: all but a project's, which its Environments line names once, and a card's or an identity's, which its kind says.</summary>
-    internal IReadOnlyList<EntryTagChip> ChipTags => [.. Tags.Where(chip => !Environments.Any(row => ReferenceEquals(row.Tag, chip)) && !IsKindTag(chip.Tag))];
-
-    /// <summary>Whether the tags row shows: a tag other than a project's.</summary>
-    internal bool HasChipTags => ChipTags.Count > 0;
 
     /// <summary>What leaving would lose: the first form here holding what was typed; null when none does, or while a change here is being saved, which lands whether or not the pane stays.</summary>
     internal string? UnsavedDraft =>
@@ -601,7 +595,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The project environments the item's own tags put it in, for the Environments card.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEnvironments), nameof(ChipTags), nameof(HasChipTags))]
+    [NotifyPropertyChangedFor(nameof(ShowsEnvironments))]
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
 
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
