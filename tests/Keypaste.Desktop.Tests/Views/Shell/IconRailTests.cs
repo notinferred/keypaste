@@ -89,9 +89,49 @@ public sealed class IconRailTests
 
         // The counts are hidden, and a project or folder gives way to its group's icon.
         Assert.DoesNotContain(rail.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible);
-        Assert.All(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.DataContext is ProjectRow), row => Assert.False(row.IsVisible));
+        Assert.Contains(shell.Shell.SidebarRows, row => row is ProjectRow);
+        Assert.DoesNotContain(shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>(), row => row.DataContext is ProjectRow or FolderRow);
         Assert.True(Bounds(shell, FootRow(shell, DestinationKind.Settings)).Bottom > shell.Root.Bounds.Height - 24);
         Assert.Equal(WindowChrome.TitleBarHeight, Bounds(shell, rail).Y);
+    });
+
+    /// <summary>Counting the vault again after a change draws the rail's rows afresh, with nothing where the projects and folders are left out and each group still set apart.</summary>
+    [Fact]
+    public Task The_rail_keeps_its_places_together_when_the_sidebar_is_counted_again() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rail-again-", vault =>
+        {
+            foreach (var folder in new[] { "Home", "Personal", "Work" })
+            {
+                vault.AddEntry(new VaultEntry { Title = "one", Password = "p", GroupPath = folder });
+            }
+        });
+        shell.Window.Width = 720;
+        shell.Window.Height = 520;
+        var before = Icons();
+        Assert.Equal(5, before.Length);
+
+        for (var added = 1; added <= 3; added++)
+        {
+            var title = $"added {added}";
+            shell.Session.Write(
+                vault =>
+                {
+                    vault.AddEntry(new VaultEntry { Title = title, Password = "p", GroupPath = "Work" });
+                    return true;
+                },
+                made => made);
+            shell.Settle();
+            Assert.Equal(before, Icons());
+        }
+
+        string[] Icons()
+        {
+            shell.Frame();
+            return [.. shell.Named<ListBox>("RailNav").GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsVisible)
+                .OrderBy(row => Bounds(shell, row).Y)
+                .Select(row => $"{row.GetVisualDescendants().OfType<KpIcon>().SingleOrDefault()?.Icon ?? "blank"} at {Bounds(shell, row).Y}, keyboard {row.Focusable}")];
+        }
     });
 
     [Fact]

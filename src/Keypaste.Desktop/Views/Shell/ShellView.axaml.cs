@@ -288,13 +288,9 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
     internal IShellMenus? Commands { get; init; }
 
-    /// <summary>The rail draws a place's icon only: the projects and folders under their labels give way to the labels, and each label starts a group.</summary>
-    private static void OnRailRowPrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        e.Container.Classes.Set("away", e.Container.DataContext is ProjectRow or FolderRow);
+    /// <summary>On the rail, each label starts a group.</summary>
+    private static void OnRailRowPrepared(object? sender, ContainerPreparedEventArgs e) =>
         e.Container.Classes.Set("gap", e.Container.DataContext is SectionRow);
-        e.Container.Focusable = e.Container.DataContext is PlaceRow or SectionRow;
-    }
 
     /// <summary>A label cannot be chosen, so a press on it selects nothing; a button beside it, Projects' +, takes its own press.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
