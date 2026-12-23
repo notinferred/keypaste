@@ -146,7 +146,7 @@ internal sealed partial class ShellViewModel
         var sight = prompt.Ask == FolderAsk.Rename ? RenameSightNote(prompt.Vault, prompt.GroupPath, name) : null;
         var path = string.Empty;
         DeletedGroup? deleted = null;
-        var write = await session.WriteAsync(
+        var write = await session.WriteOrTakeBackAsync(
             vault => prompt.Ask switch
             {
                 FolderAsk.New => vault.CreateGroup(string.Empty, name, out path),
@@ -230,7 +230,7 @@ internal sealed partial class ShellViewModel
         OnPropertyChanged(nameof(NewItemHeading));
     }
 
-    /// <summary>Reports a folder's deletion with Undo, in the toast from any screen and as ⌘Z on Items.</summary>
+    /// <summary>Reports a folder's deletion with Undo, in the notice from any screen and as ⌘Z on Items.</summary>
     private void OfferFolderBack(VaultSection vault, DeletedGroup deleted)
     {
         foreach (var item in deleted.Items)
@@ -238,17 +238,30 @@ internal sealed partial class ShellViewModel
             vault.Session.NotePersonDeleted(item);
         }
 
-        EntriesInView?.HoldFolderUndo(deleted, vault.Session, () => FollowFolders(vault));
-        ShowToast(UseText.DeletedFolder(deleted.Items.Count), ToastTone.Success, new ToastAction(Strings.Undo, () => Forget(PutFolderBackAsync(vault, deleted))));
+        bool Reverse(Vault open) => open.RestoreDeletedGroup(deleted) == GroupOutcome.Restored;
+        var offer = OfferFoldersUndo(vault.Session, UseText.DeletedFolder(deleted.Items.Count), Reverse);
+        EntriesInView?.HoldFoldersUndo(Reverse, vault.Session, () => FollowFolders(vault), offer);
     }
 
-    private async Task PutFolderBackAsync(VaultSection vault, DeletedGroup deleted)
+    /// <summary>Reports a move or a folder's deletion with an Undo that works from any screen.</summary>
+    /// <returns>The notice's Undo, which goes once the change is undone another way.</returns>
+    private ToastAction OfferFoldersUndo(AppVaultSession session, string said, Func<Vault, bool> reverse)
     {
-        var write = await vault.Session.WriteAsync(open => open.RestoreDeletedGroup(deleted), outcome => outcome == GroupOutcome.Restored).ConfigureAwait(true);
+        var offer = FoldersUndo(session, reverse);
+        ShowToast(said, ToastTone.Success, offer);
+        return offer;
+    }
+
+    private ToastAction FoldersUndo(AppVaultSession session, Func<Vault, bool> reverse) =>
+        new(Strings.Undo, () => Forget(UndoFoldersAsync(session, reverse)));
+
+    private async Task UndoFoldersAsync(AppVaultSession session, Func<Vault, bool> reverse)
+    {
+        var write = await session.WriteOrTakeBackAsync(reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {
-            ShowToast(problem, ToastTone.Warning);
+            ShowToast(problem, ToastTone.Warning, write.Outcome == WriteOutcome.Locked ? null : FoldersUndo(session, reverse));
             return;
         }
 
@@ -258,7 +271,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        FollowFolders(vault);
+        FollowFolders(SectionOf(session));
     }
 
     /// <summary>

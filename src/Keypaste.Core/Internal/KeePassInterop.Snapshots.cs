@@ -90,7 +90,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// What any edit can change, taken before one: every entry, where it sits and a copy of it, every
-    /// group and its times, the tombstones and where the recycle bin is.
+    /// group, where it sits, its name and its times, the tombstones and where the recycle bin is.
     /// </summary>
     /// <returns>What <see cref="Restore(VaultSnapshot)"/> puts back.</returns>
     internal VaultSnapshot Checkpoint()
@@ -105,6 +105,7 @@ internal sealed partial class KeePassInterop
             entries,
             new HashSet<PwGroup>(groups, ReferenceEqualityComparer.Instance),
             [.. groups.Select(group => new GroupTimes(group, group.LastModificationTime, group.LastAccessTime, group.UsageCount))],
+            [.. groups.Skip(1).Select(group => new GroupPlace(group, group.ParentGroup, group.ParentGroup.Groups.IndexOf(group), group.Name, group.LocationChanged, group.PreviousParentGroup))],
             [.. _database.DeletedObjects],
             _database.RecycleBinUuid,
             _database.RecycleBinChanged);
@@ -134,6 +135,21 @@ internal sealed partial class KeePassInterop
     internal void Restore(VaultSnapshot checkpoint)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // Parents first and siblings in order, so each finds its parent back and its index right.
+        foreach (GroupPlace held in checkpoint.Places)
+        {
+            if (!ReferenceEquals(held.Group.ParentGroup, held.Parent) || held.Parent.Groups.IndexOf(held.Group) < 0)
+            {
+                held.Group.ParentGroup?.Groups.Remove(held.Group);
+                held.Parent.AddGroup(held.Group, true, false);
+                PutAt(held.Parent.Groups, held.Group, held.Index);
+            }
+
+            held.Group.Name = held.Name;
+            held.Group.LocationChanged = held.Moved;
+            held.Group.PreviousParentGroup = held.PreviousParent;
+        }
 
         HashSet<PwEntry> known = new(checkpoint.Entries.Select(held => held.Entry), ReferenceEqualityComparer.Instance);
 
@@ -198,6 +214,7 @@ internal sealed partial class KeePassInterop
     /// <param name="Entries">Every entry, the recycled ones included.</param>
     /// <param name="Groups">Every group then.</param>
     /// <param name="Times">Every group's times then.</param>
+    /// <param name="Places">Where every group but the root sat then, and its name, each parent before its children.</param>
     /// <param name="Deleted">The vault's tombstones then.</param>
     /// <param name="RecycleBin">The recycle bin's UUID then, zero when there was none.</param>
     /// <param name="RecycleBinChanged">When the recycle bin last changed then.</param>
@@ -205,6 +222,7 @@ internal sealed partial class KeePassInterop
         IReadOnlyList<EntrySnapshot> Entries,
         IReadOnlySet<PwGroup> Groups,
         IReadOnlyList<GroupTimes> Times,
+        IReadOnlyList<GroupPlace> Places,
         IReadOnlyList<PwDeletedObject> Deleted,
         PwUuid RecycleBin,
         DateTime RecycleBinChanged);
@@ -214,4 +232,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>One group's times as they were.</summary>
     internal sealed record GroupTimes(PwGroup Group, DateTime Modified, DateTime Accessed, ulong Used);
+
+    /// <summary>One group's place and name as they were.</summary>
+    internal sealed record GroupPlace(PwGroup Group, PwGroup Parent, int Index, string Name, DateTime Moved, PwUuid PreviousParent);
 }

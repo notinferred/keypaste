@@ -4,10 +4,12 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -562,5 +564,280 @@ public sealed class FolderChangesTests
         shell.Tap(shell.Named<Button>("ConfirmFolder"));
         shell.Settle();
         Assert.Equal(30, shell.Session.Unlocked!.ReadRecycled().Count);
+    });
+
+    private static string BackupFolder(RenderedShell shell) => VaultBackups.DirectoryFor(shell.Session.VaultPath!);
+
+    /// <summary>Makes the vault's next save fail: the first one after an unlock keeps a copy, and a file stands where the copies' folder goes.</summary>
+    private static void RefuseSaves(RenderedShell shell)
+    {
+        if (Directory.Exists(BackupFolder(shell)))
+        {
+            Directory.Delete(BackupFolder(shell), recursive: true);
+        }
+
+        File.WriteAllText(BackupFolder(shell), "not a folder");
+
+        // Opened afresh, so its next save is the first.
+        Assert.Equal(ReloadOutcome.Reloaded, shell.Session.Reload().Outcome);
+        shell.Settle();
+    }
+
+    private static void AllowSaves(RenderedShell shell) => File.Delete(BackupFolder(shell));
+
+    /// <summary>What the vault's file holds: each item by its place, then "Trash" and what is there.</summary>
+    private static string[] Saved(RenderedShell shell)
+    {
+        var copy = Path.Combine(shell.Home, "read-back.kdbx");
+        File.Copy(shell.Session.VaultPath!, copy, overwrite: true);
+        using var vault = ClaimedVault.Open(copy, RenderedShell.Master);
+        return
+        [
+            .. vault.ReadEntries().Select(entry => $"{entry.GroupPath}/{entry.Title}").Order(StringComparer.Ordinal),
+            .. vault.ReadGroupPaths().Order(StringComparer.Ordinal),
+            .. vault.ReadRecycled().Select(row => $"Trash/{row.Title}").Order(StringComparer.Ordinal),
+        ];
+    }
+
+    private static void SaveSomethingElse(RenderedShell shell)
+    {
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(vault => vault.SetFields(new EntryName("Personal", "bank"), [new FieldWrite("PIN", "1")]), _ => true).Outcome);
+        shell.Settle();
+    }
+
+    /// <summary>A folder change whose save fails is taken back whole: the window is as before, no later save makes the change, and it can be made again.</summary>
+    [Theory]
+    [InlineData("delete", false)]
+    [InlineData("delete", true)]
+    [InlineData("rename", false)]
+    [InlineData("rename", true)]
+    [InlineData("make", false)]
+    [InlineData("make", true)]
+    public Task A_folder_change_whose_save_fails_changes_nothing_now_or_later(string change, bool retries) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        shell.Window.Width = 1280;
+        shell.Frame();
+        shell.Tap(Folder(shell, "Work"));
+        shell.Tap(Item(shell, "console"));
+        var (list, folders, saved) = (List(shell), Folders(shell), Saved(shell));
+        RefuseSaves(shell);
+
+        switch (change)
+        {
+            case "delete":
+                shell.Shell.DeleteFolder((FolderRow)Folder(shell, "Work").DataContext!);
+                break;
+            case "rename":
+                shell.Shell.RenameFolder((FolderRow)Folder(shell, "Work").DataContext!);
+                shell.Shell.FolderPrompt!.Name = "Job";
+                break;
+            default:
+                shell.Shell.NewFolder(null);
+                shell.Shell.FolderPrompt!.Name = "Made";
+                break;
+        }
+
+        shell.Shell.FolderPrompt!.ConfirmCommand.Execute(null);
+        shell.Settle();
+
+        Assert.False(string.IsNullOrEmpty(shell.Shell.FolderPrompt?.Problem));
+        Assert.Equal(folders, Folders(shell));
+        Assert.Equal(list, List(shell));
+        Assert.Equal("Folders › Work", Location(shell));
+        Assert.False(shell.Session.HasUnsaved);
+        AllowSaves(shell);
+
+        if (retries)
+        {
+            shell.Shell.FolderPrompt!.ConfirmCommand.Execute(null);
+            shell.Settle();
+            Assert.False(shell.Shell.HasFolderPrompt);
+            Assert.Equal(
+                change switch { "delete" => ["Personal 1"], "rename" => ["Job 2", "Job / AWS 1", "Personal 1"], _ => ["Made", "Personal 1", "Work 2", "Work / AWS 1"] },
+                Folders(shell));
+            Assert.NotEqual(saved, Saved(shell));
+
+            if (change == "delete")
+            {
+                Undo(shell);
+                Assert.Equal(saved, Saved(shell));
+            }
+        }
+        else
+        {
+            shell.Shell.FolderPrompt!.CancelCommand.Execute(null);
+            SaveSomethingElse(shell);
+            Assert.Equal(saved, Saved(shell));
+            Assert.Equal(folders, Folders(shell));
+        }
+    });
+
+    /// <summary>A move whose save fails is taken back whole too, and the same move then works.</summary>
+    [Fact]
+    public Task A_move_whose_save_fails_changes_nothing_now_or_later() => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        shell.Window.Width = 1280;
+        shell.Frame();
+        shell.Tap(Item(shell, "console"));
+        var (list, folders, saved) = (List(shell), Folders(shell), Saved(shell));
+        RefuseSaves(shell);
+
+        _ = Items(shell).MoveChosenAsync("Personal");
+        shell.Settle();
+
+        Assert.False(string.IsNullOrEmpty(Items(shell).Error));
+        Assert.Equal(folders, Folders(shell));
+        Assert.Equal(list, List(shell));
+        AllowSaves(shell);
+        SaveSomethingElse(shell);
+        Assert.Equal(saved, Saved(shell));
+
+        Move(shell, "Move to…", "console", "Personal");
+        Assert.Contains("Personal/console", Saved(shell));
+    });
+
+    /// <summary>An Undo whose save fails leaves the change made, says so, and can be pressed again, from the notice and by its key.</summary>
+    [Theory]
+    [InlineData("move", false)]
+    [InlineData("move", true)]
+    [InlineData("delete", false)]
+    [InlineData("delete", true)]
+    public Task An_Undo_whose_save_fails_can_be_tried_again(string change, bool byKey) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        shell.Window.Width = 1280;
+        var saved = Saved(shell);
+
+        if (change == "move")
+        {
+            Move(shell, "Move to…", "console", "Personal");
+        }
+        else
+        {
+            Delete(shell, "Work");
+        }
+
+        var (folders, after) = (Folders(shell), Saved(shell));
+        var file = File.ReadAllBytes(shell.Session.VaultPath!);
+        File.WriteAllText(shell.Session.VaultPath!, "not a vault");
+
+        void Press()
+        {
+            if (byKey)
+            {
+                Items(shell).UndoCommand.Execute(null);
+            }
+            else
+            {
+                Assert.Single(shell.Shell.Toasts.Shown).ActCommand.Execute(null);
+            }
+
+            shell.Settle();
+        }
+
+        Press();
+        Assert.True(byKey ? Items(shell).Error is not null : Assert.Single(shell.Shell.Toasts.Shown) is { IsWarning: true, HasOffer: true });
+        Assert.Equal(folders, Folders(shell));
+        File.WriteAllBytes(shell.Session.VaultPath!, file);
+        Assert.Equal(after, Saved(shell));
+
+        Press();
+        Assert.Null(Items(shell).Error);
+        Assert.Equal(saved, Saved(shell));
+        Assert.Equal(["Personal 1", "Work 2", "Work / AWS 1"], Folders(shell));
+    });
+
+    /// <summary>A move's notice still undoes it once another screen is shown, and after coming back to a new Items.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_moves_Undo_works_after_leaving_Items(bool comesBack) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        shell.Window.Width = 1280;
+        var saved = Saved(shell);
+        Move(shell, "Move to…", "console", "Personal");
+        shell.Show<TrashViewModel>(DestinationKind.Trash);
+
+        if (comesBack)
+        {
+            shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        }
+
+        Assert.Single(shell.Shell.Toasts.Shown).ActCommand.Execute(null);
+        shell.Settle();
+
+        Assert.Equal(saved, Saved(shell));
+        Assert.Equal(["Personal 1", "Work 2", "Work / AWS 1"], Folders(shell));
+    });
+
+    /// <summary>⌘Z on Items takes away the notice whose Undo it did, which could then only refuse.</summary>
+    [Theory]
+    [InlineData("move")]
+    [InlineData("delete")]
+    public Task Undo_by_its_key_takes_the_notice_with_it(string change) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        shell.Window.Width = 1280;
+
+        if (change == "move")
+        {
+            Move(shell, "Move to…", "console", "Personal");
+        }
+        else
+        {
+            Delete(shell, "Work");
+        }
+
+        Assert.Single(shell.Shell.Toasts.Shown);
+        Items(shell).UndoCommand.Execute(null);
+        shell.Settle();
+
+        Assert.Empty(shell.Shell.Toasts.Shown);
+        Assert.Equal(["Personal 1", "Work 2", "Work / AWS 1"], Folders(shell));
+    });
+
+    /// <summary>An item moved out of the folder in view under an unsaved edit keeps the edit through another folder's rename or deletion, whether or not the list already holds it only in place.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public Task An_unsaved_edit_on_an_item_only_held_in_the_list_survives_a_folder_change(bool renames, bool heldAlready) => HeadlessSession.On(() =>
+    {
+        using var shell = Shell();
+        shell.Window.Width = 1280;
+        shell.Frame();
+        shell.Tap(Folder(shell, "Personal"));
+        shell.Tap(Item(shell, "bank"));
+        var pane = Items(shell).Detail!;
+        pane.EditCommand.Execute(null);
+        pane.DraftUsername = "typed";
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(vault => vault.MoveEntry(new EntryName("Personal", "bank"), string.Empty, out _), _ => true).Outcome);
+        shell.Settle();
+
+        if (heldAlready)
+        {
+            Items(shell).Reload();
+            Assert.Same(pane, Items(shell).Detail);
+        }
+
+        if (renames)
+        {
+            Rename(shell, "Work", "Job");
+        }
+        else
+        {
+            Delete(shell, "Work");
+        }
+
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.Same(pane, Items(shell).Detail);
+        Assert.Equal("typed", pane.DraftUsername);
+        pane.SaveCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal("typed", shell.Session.Unlocked!.ReadEntries().Single(entry => entry.Title == "bank").Username);
     });
 }

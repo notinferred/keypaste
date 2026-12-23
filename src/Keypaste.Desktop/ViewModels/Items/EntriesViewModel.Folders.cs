@@ -209,7 +209,7 @@ internal sealed partial class EntriesViewModel
 
         CloseOtherForms();
         var note = SightNote(moving, groupPath);
-        var write = await session.WriteAsync(
+        var write = await session.WriteOrTakeBackAsync(
             vault =>
             {
                 // Every refusal is found before anything moves, so a move is all or none; two items of one title cannot share the folder.
@@ -254,34 +254,23 @@ internal sealed partial class EntriesViewModel
         var moves = write.Value!.Moved;
         Error = null;
         FollowPlaces();
-        var undo = HoldUndo(vault => MoveBack(vault, moves), () => FollowPlaces(), session);
+        bool Reverse(Vault vault) => MoveBack(vault, moves);
         var said = moves.Count == 1 ? $"Moved to {DestinationName(groupPath)}." : $"Moved {UseText.Items(moves.Count)} to {DestinationName(groupPath)}.";
-        OfferInToast?.Invoke(
-            note is null ? said : $"{said} {note}",
-            new ToastAction(Strings.Undo, () =>
-            {
-                if (ReferenceEquals(_undo, undo))
-                {
-                    UndoCommand.Execute(null);
-                }
-            }));
+        var offer = OfferFoldersUndo?.Invoke(session, note is null ? said : $"{said} {note}", Reverse);
+        HoldFoldersUndo(Reverse, session, () => FollowPlaces(), offer);
         FoldersChanged?.Invoke(session);
         return true;
     }
 
-    internal Action<string, ToastAction>? OfferInToast { get; init; }
+    /// <summary>Reports a move in a notice whose Undo works from any screen; the shell shows it and answers that Undo.</summary>
+    internal Func<AppVaultSession, string, Func<Vault, bool>, ToastAction>? OfferFoldersUndo { get; init; }
 
-    /// <summary>Keeps the last change's undo for ⌘Z, its report being in a toast.</summary>
-    private Undoable HoldUndo(Func<Vault, bool> reverse, Action show, AppVaultSession session)
-    {
-        var undo = new Undoable(reverse, show, Vault: session);
-        Offer(undo, null);
-        return undo;
-    }
+    /// <summary>Takes away the notice offering an Undo already done.</summary>
+    internal Action<ToastAction>? WithdrawOffer { get; init; }
 
-    /// <summary>Keeps the undo of a folder's deletion, which the shell makes and shows, for ⌘Z here.</summary>
-    internal void HoldFolderUndo(DeletedGroup deleted, AppVaultSession session, Action show) =>
-        HoldUndo(vault => vault.RestoreDeletedGroup(deleted) == GroupOutcome.Restored, show, session);
+    /// <summary>Keeps the undo of a move or a folder's deletion for ⌘Z here, its report being in a notice.</summary>
+    internal void HoldFoldersUndo(Func<Vault, bool> reverse, AppVaultSession session, Action show, ToastAction? offer) =>
+        Offer(new Undoable(reverse, show, Vault: session, InNotice: offer), null);
 
     /// <summary>The folder whose item this screen has an unsaved edit or a new item's draft in, or null while it holds neither.</summary>
     internal (AppVaultSession Vault, string GroupPath)? DraftPlace =>
@@ -311,9 +300,8 @@ internal sealed partial class EntriesViewModel
             form.Folder = Followed(form.Folder, from, to) ?? string.Empty;
         }
 
-        var drafting = UnsavedDraft is not null;
-        _pinned = drafting ? _pinned : null;
-        ReadList(holdsOpenItem: drafting);
+        _pinned = null;
+        ReadList(holdsOpenItem: UnsavedDraft is not null);
     }
 
     /// <summary>The path a folder beneath <paramref name="from"/> has once that folder is at <paramref name="to"/>, or null once it is deleted.</summary>

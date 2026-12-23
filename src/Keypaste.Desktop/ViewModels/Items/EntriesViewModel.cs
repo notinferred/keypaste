@@ -1432,15 +1432,22 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        var write = await (last.Vault ?? _session).WriteAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
+        var write = await (last.Vault ?? _session).WriteOrTakeBackAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {
+            // Trying ended the offer, as any write does, and it was taken back, so it can be tried again.
+            Offer(last, Notice);
             Error = problem;
             return;
         }
 
         Offer(null, null);
+
+        if (last.InNotice is { } offer)
+        {
+            WithdrawOffer?.Invoke(offer);
+        }
 
         if (write.Outcome != WriteOutcome.Saved)
         {
@@ -1614,5 +1621,5 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false);
+    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false, ToastAction? InNotice = null);
 }

@@ -2005,6 +2005,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         WritingAsync(() => Write(edit, changed));
 
     /// <summary>
+    /// <see cref="WriteAsync{T}"/>, whose edit is taken back out of the open vault when no save could write it, so nothing it did reaches a later
+    /// save and the person can simply ask again: <see cref="WriteResult{T}.Unwritten"/> is never set.
+    /// </summary>
+    /// <typeparam name="T">What the edit returns.</typeparam>
+    /// <param name="edit">The edit, given the open vault; it runs off the caller's thread, so it reads nothing the window owns.</param>
+    /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
+    /// <returns>What happened.</returns>
+    internal Task<WriteResult<T>> WriteOrTakeBackAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
+        WritingAsync(() => WriteMerging(UnlockedNow, edit, changed, lockApart: false, takesBack: true));
+
+    /// <summary>
     /// Runs <paramref name="work"/>, which saves through <see cref="Write{T}(Func{Vault, T}, Func{T, bool})"/> one or more times,
     /// as <see cref="WriteAsync{T}"/> runs one write: on the thread pool, after the writes started before it, with <see cref="IsWriting"/> set until it returns.
     /// </summary>
@@ -2192,7 +2203,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>Writes under the edit gate, and merges another program's save when it refused the save, answering a merged edit as saved.</summary>
-    private WriteResult<T> WriteMerging<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart)
+    private WriteResult<T> WriteMerging<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart, bool takesBack = false)
     {
         ArgumentNullException.ThrowIfNull(edit);
         ArgumentNullException.ThrowIfNull(changed);
@@ -2202,8 +2213,23 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         lock (_editGate)
         {
-            written = WriteTo(open, edit, changed);
+            (Vault Vault, VaultCheckpoint Checkpoint, IReadOnlyList<EntryName> Unsaved)? before = null;
+            written = WriteTo(
+                open,
+                vault =>
+                {
+                    before = takesBack ? (vault, vault.Checkpoint(), Unsaved) : null;
+                    return edit(vault);
+                },
+                changed);
             merging = written.Outcome == WriteOutcome.ChangedOnDisk ? MergeNow(again: true) : Merging.None;
+
+            // Under the gate still, so no other save can write the edit first.
+            if (before is { } held && written.Unwritten && merging.Result is not { Merged: true })
+            {
+                TakeBack(held.Vault, held.Checkpoint, held.Unsaved);
+                written = written with { Unwritten = false };
+            }
         }
 
         Finish(merging, lockApart);
@@ -2217,6 +2243,26 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return written.Unwritten
             ? written with { Outcome = WriteOutcome.Saved, Unwritten = false }
             : written with { Merged = true };
+    }
+
+    /// <summary>Puts the open vault, and what it holds unsaved, back as they were before an edit no save could write.</summary>
+    private void TakeBack(Vault vault, VaultCheckpoint checkpoint, IReadOnlyList<EntryName> unsaved)
+    {
+        lock (_unsavedGate)
+        {
+            ForgetUnsaved();
+            _unsaved.AddRange(unsaved);
+            _unsavedNames.UnionWith(unsaved);
+        }
+
+        try
+        {
+            vault.Restore(checkpoint);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Locked meanwhile: the copy holding the edit is gone, and nothing wrote it.
+        }
     }
 
     private static WriteResult<T> WriteTo<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed)
