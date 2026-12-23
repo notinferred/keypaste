@@ -448,7 +448,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The template's own custom fields drawn above the username, such as a card's Number or a database's Port.</summary>
     internal IReadOnlyList<NewItemCustomField> PresetCustomFields => [.. CustomFields.Where(custom => custom.IsPreset && !custom.Trails)];
 
-    /// <summary>The template's own custom fields drawn under the password, such as a database's SSL mode, DATABASE_URL and Access.</summary>
+    /// <summary>The template's own custom fields drawn under the password, such as a database's SSL mode and DATABASE_URL.</summary>
     internal IReadOnlyList<NewItemCustomField> TrailCustomFields => [.. CustomFields.Where(custom => custom.IsPreset && custom.Trails)];
 
     /// <summary>The fields the person added, under Custom fields.</summary>

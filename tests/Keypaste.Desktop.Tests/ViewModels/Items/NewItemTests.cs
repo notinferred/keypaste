@@ -144,8 +144,7 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal("PostgreSQL", form.Engine?.Name);
         Assert.False(form.ShowsOneTimeCode);
         Assert.Equal([NewItemViewModel.PortField, NewItemViewModel.DatabaseField], form.PresetCustomFields.Select(field => field.Name));
-        Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField, NewItemViewModel.AccessField], form.TrailCustomFields.Select(field => field.Name));
-        Assert.True(form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).IsMultiline);
+        Assert.Equal([DatabaseEngines.SslModeField, DatabaseEngines.UrlField], form.TrailCustomFields.Select(field => field.Name));
 
         form.GenerateCommand.Execute(null);
         form.Host = "db.acme.internal";
@@ -158,20 +157,27 @@ public sealed class NewItemTests : IDisposable
 
         form.Engine = DatabaseEngines.Named("PostgreSQL");
         form.PresetCustomFields.Single(field => field.Name == NewItemViewModel.PortField).Value = "5432";
-        form.TrailCustomFields.Single(field => field.Name == NewItemViewModel.AccessField).Value = "read/write on billing\nno DDL";
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "billing db"));
         Assert.Equal(PasswordGenerator.DefaultLength, item.Entry.Password.Length);
         Assert.True(item.Entry.Password.All(char.IsAsciiLetterOrDigit), "a database's generated password is URL-safe");
         Assert.Equal("PostgreSQL", item.Read(DatabaseEngines.EngineField));
-        Assert.Equal("read/write on billing\nno DDL", item.Read(NewItemViewModel.AccessField));
+        Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.AccessField);
         Assert.Equal("postgresql://{USERNAME}:{PASSWORD}@{S:Host}:{S:Port}/{S:Database}", item.Read(DatabaseEngines.UrlField));
         Assert.Contains(new EntryField(DatabaseEngines.UrlField, true, false), item.Fields);
         Assert.DoesNotContain(item.Fields, field => field.Name == NewItemViewModel.ConnectionStringField);
         Assert.Equal(
             $"postgresql://app_rw:{item.Entry.Password}@db.acme.internal:5432/billing",
             _session.Unlocked!.FillPlaceholders(new EntryName(string.Empty, "billing db"), item.Read(DatabaseEngines.UrlField))!.Value);
+
+        // What its user may do is written in the saved item's Edit.
+        var saved = _entries.Detail!;
+        saved.EditCommand.Press();
+        var access = saved.EditedTrailFields.Single(row => row.Name == NewItemViewModel.AccessField);
+        Type(access.Value, "read/write on billing");
+        saved.SaveCommand.Press();
+        Assert.Equal("read/write on billing", Reopened(new EntryName(string.Empty, "billing db")).Read(NewItemViewModel.AccessField));
     }
 
     [Fact]

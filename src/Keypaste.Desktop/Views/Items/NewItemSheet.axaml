@@ -200,7 +200,7 @@
                     </StackPanel>
                   </ctl:FieldRow>
 
-                  <!-- A template's fields that follow the password: a database's SSL mode, the DATABASE_URL built from the fields, and Access. -->
+                  <!-- A template's fields that follow the password: a database's SSL mode and the DATABASE_URL built from the fields. -->
                   <ItemsControl x:Name="NewItemTrailFields" ItemsSource="{Binding TrailCustomFields}" IsVisible="{Binding TrailCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>

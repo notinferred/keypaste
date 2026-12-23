@@ -98,7 +98,7 @@ internal sealed record TemplateChoice(ItemTemplate Template, string Label, strin
         [
             new(DatabaseEngines.SslModeField, false, "require"), new(NewItemViewModel.OptionsField, true, StartsInForm: false),
             new(DatabaseEngines.UrlField, true, IsBuilt: true), new(NewItemViewModel.ConnectionStringField, true, StartsInForm: false),
-            new(NewItemViewModel.AccessField, false, IsMultiline: true),
+            new(NewItemViewModel.AccessField, false, StartsInForm: false, IsMultiline: true),
         ],
         _ => [],
     };
