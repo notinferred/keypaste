@@ -595,17 +595,17 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         return (string.Join(UseText.DetailSeparator, parts), marks);
     }
 
-    /// <summary>Where an item is, under its title while typing: its vault across vaults, its project, "in" its folder, or nothing for No folder.</summary>
+    /// <summary>Where an item is, under its title while typing: its vault across vaults, a variable's stages, its project, "in" its folder, or nothing for No folder.</summary>
     private string Whereabouts(EntryRow item) =>
-        Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? item.VaultName
+        Scope == SearchScope.AllVaults && item.VaultName.Length > 0 ? (item.IsVariable ? item.StageLine + UseText.DetailSeparator : string.Empty) + item.VaultName
         : ProjectOf(item) is { } project ? project
         : FolderOf(item) is { Length: > 0 } folder ? UseText.InFolder(folder)
         : string.Empty;
 
-    /// <summary>Where an item is, at the end of its row under Last used: its project or its folder.</summary>
+    /// <summary>Where an item is, at the end of its row under Last used: a variable's stages, its project or its folder.</summary>
     private static string PlaceName(EntryRow item) => ProjectOf(item) ?? FolderOf(item);
 
-    private static string? ProjectOf(EntryRow item) => item.Project.Length > 0 ? EntryNameSanitizer.Sanitize(item.Project).Text : null;
+    private static string? ProjectOf(EntryRow item) => item.IsVariable ? item.StageLine : item.Project.Length > 0 ? EntryNameSanitizer.Sanitize(item.Project).Text : null;
 
     private static string FolderOf(EntryRow item) => VaultFolders.IsFolder(item.GroupPath) ? VaultFolders.NameOf(item.GroupPath) : string.Empty;
 

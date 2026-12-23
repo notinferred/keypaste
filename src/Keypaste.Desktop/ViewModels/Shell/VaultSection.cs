@@ -42,6 +42,9 @@ internal sealed class VaultSection
 
     internal int CountOf(ItemPlace place) => _counts.GetValueOrDefault(place);
 
+    /// <summary>How many items a search of the vault can find: every one, the project variables All items leaves out included.</summary>
+    internal int SearchableCount { get; private set; }
+
     // Two group paths name by name, so a folder's own folders follow it before the next folder.
     private static int ComparePaths(string left, string right)
     {
@@ -79,6 +82,7 @@ internal sealed class VaultSection
     internal void Count()
     {
         _counts.Clear();
+        SearchableCount = 0;
         _counted = null;
         Projects = [];
         Folders = [];
@@ -93,10 +97,17 @@ internal sealed class VaultSection
 
         try
         {
-            var tags = EntriesViewModel.TagsByName(vault);
+            var variables = EntriesViewModel.VariablesByItem(vault);
 
             foreach (var entry in vault.ReadEntries())
             {
+                SearchableCount++;
+
+                if (variables.ContainsKey((entry.Uuid!, EntryName.Of(entry))))
+                {
+                    continue;
+                }
+
                 var kind = EntryKinds.Of(entry);
 
                 foreach (var place in ItemPlaces.InOrder.Where(place => ItemPlaces.Holds(place, kind)))
@@ -121,6 +132,7 @@ internal sealed class VaultSection
         catch (ObjectDisposedException)
         {
             _counts.Clear();
+            SearchableCount = 0;
             Projects = null;
             Folders = [];
             SmartGroups = [];

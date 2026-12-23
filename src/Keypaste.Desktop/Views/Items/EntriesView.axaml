@@ -552,7 +552,29 @@
                         <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
                     </Panel>
-                    <TextBlock x:Name="ItemSubtitle" Classes="item-sub" Classes.mono="{Binding IsProjectItem}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="ItemSubtitle" Classes="item-sub" Classes.mono="{Binding IsProjectItem}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsVariable}" />
+                    <!-- A project variable: its kind, then each stage it is in, which opens that stage in Projects. -->
+                    <Grid x:Name="VariableLine" Classes="variable-line" ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding IsVariable}">
+                      <TextBlock Classes="item-sub" Text="{Binding KindLabel}" />
+                      <TextBlock Grid.Column="1" Classes="item-sub" Text="{x:Static res:UseText.DetailSeparator}" />
+                      <ItemsControl x:Name="VariableStages" Grid.Column="2" ItemsSource="{Binding Environments}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <WrapPanel />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:EnvironmentRow">
+                            <Grid ColumnDefinitions="*,Auto">
+                              <Button Classes="link stage" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Stage}" AutomationProperties.Name="{Binding Stage}">
+                                <TextBlock Text="{Binding Stage}" TextTrimming="CharacterEllipsis" />
+                              </Button>
+                              <TextBlock Grid.Column="1" Classes="item-sub separator" Text="{x:Static res:UseText.DetailSeparator}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Grid>
                     <TextBlock x:Name="TitleProblem"
                                Classes="caption danger"
                                TextWrapping="Wrap"
@@ -1305,7 +1327,9 @@
                                          Text="{Binding Status}"
                                          IsVisible="{Binding !IsProtected}"
                                          TextWrapping="Wrap" />
-                              <TextBlock Classes="value mono" Text="{Binding Stage}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                              <Button Classes="link stage" Command="{Binding OpenCommand}" ToolTip.Tip="{Binding Tag.Tip, FallbackValue={x:Null}}" AutomationProperties.Name="{Binding Stage}">
+                                <TextBlock Text="{Binding Stage}" TextTrimming="CharacterEllipsis" />
+                              </Button>
                             </DockPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>

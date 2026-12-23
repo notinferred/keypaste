@@ -119,8 +119,14 @@ public static class EnvConvention
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(title);
 
-        return IsEnvNamedField(name) || (Names(title, name) && IsAnyVariableName(name));
+        return IsEnvNamedField(name) || IsTitledVariable(name, title);
     }
+
+    /// <summary>Whether an item's title names one of its fields as the variable the item is for, as keypaste titles a variable's own item.</summary>
+    /// <param name="name">The field's name.</param>
+    /// <param name="title">The item's title.</param>
+    /// <returns>Whether the item is titled with the variable the field holds.</returns>
+    internal static bool IsTitledVariable(string name, string title) => Names(title, name) && IsAnyVariableName(name);
 
     /// <summary>Whether a title names a field: the field's name, or that name followed by <c> (n)</c>, as a second item for it is titled when the first holds the name.</summary>
     private static bool Names(string title, string name) =>

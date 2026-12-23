@@ -6,6 +6,7 @@
     Items' item pane (Views/Items/EntriesView): the open item's header, its field rows, the password's health line and Details.
     Classes:
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
+      Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) for each stage it is in
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
       ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
       Grid.health              the password's health line under the rows: its icon, words and the one way to change it
@@ -88,6 +89,16 @@
   <Style Selector="TextBlock.item-sub.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+  </Style>
+  <!-- A project variable's line: each stage's link at the line's own size and height, so the header is as tall as any other item's. -->
+  <Style Selector="Grid.variable-line Button.link.stage">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpLineHeightMeta}" />
+    <Setter Property="Height" Value="{StaticResource KpLineHeightMeta}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Grid.variable-line ContentPresenter:nth-last-child(1) TextBlock.separator">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
   <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
   <Style Selector="Button.favorite > ctl|KpIcon">
@@ -299,6 +310,9 @@
   </Style>
   <Style Selector="DockPanel.stage-line">
     <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="DockPanel.stage-line > Button.link.stage">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
   <Style Selector="DockPanel.stage-line > :is(Control).after">
     <Setter Property="Margin" Value="{StaticResource KpDetailsLineAfter}" />

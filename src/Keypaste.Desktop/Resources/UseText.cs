@@ -1013,7 +1013,7 @@ internal static class UseText
     internal static string SearchScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchScopeValue, scope);
 
     /// <summary>What joins the parts of a suggestion's second line.</summary>
-    internal const string DetailSeparator = " · ";
+    public const string DetailSeparator = " · ";
 
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
@@ -1038,6 +1038,16 @@ internal static class UseText
 
     /// <summary>The folder a search found an item by, such as "in Work".</summary>
     internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InFolderValue, folder);
+
+    /// <summary>A project's stage as a line names it, such as "billing › prod".</summary>
+    internal static string ProjectStage(ProjectMembership stage) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ProjectStageValue, EntryNameSanitizer.Sanitize(stage.Project).Text, EntryNameSanitizer.Sanitize(stage.Environment).Text);
+
+    /// <summary>Every stage a variable is in on one line, each project named once, such as "billing › dev, prod · shop › dev".</summary>
+    internal static string ProjectStages(IEnumerable<ProjectMembership> stages) =>
+        string.Join(DetailSeparator, stages
+            .GroupBy(stage => stage.Project, StringComparer.Ordinal)
+            .Select(project => ProjectStage(project.First()) + string.Concat(project.Skip(1).Select(stage => ", " + EntryNameSanitizer.Sanitize(stage.Environment).Text))));
 
     /// <summary>The tags a search found an item by, such as "tag work" or "tags work, aws".</summary>
     internal static string MatchedTags(IEnumerable<string> tags)

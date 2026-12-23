@@ -30,7 +30,7 @@
                   <Button x:Name="SortMenu"
                           Grid.Column="1"
                           Classes="ghost sm list-menu"
-                          IsVisible="{Binding !ListEmptyIsVaultEmpty}"
+                          IsVisible="{Binding ShowsListMenus}"
                           ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}">
                     <AutomationProperties.Name>
                       <MultiBinding StringFormat="{}{0}, {1}">
@@ -51,7 +51,7 @@
                 <!-- The design's kinds row: 36 high, its words in the body size. -->
                 <Button x:Name="KindMenu"
                         Classes="ghost kinds-menu"
-                        IsVisible="{Binding !ListEmptyIsVaultEmpty}"
+                        IsVisible="{Binding ShowsListMenus}"
                         AutomationProperties.Name="{Binding KindTitle}">
                   <StackPanel>
                     <TextBlock Text="{Binding KindTitle}" />
@@ -122,15 +122,15 @@
                                          VerticalAlignment="Center"
                                          TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <!-- What tells it from another item of its title, under its name; never a password or a field's value. -->
+                        <!-- What tells it from another item of its title, or which stages a variable is in, under its name; never a password or a field's value. -->
                         <ctl:MatchText Name="RowTell"
                                        Grid.Row="1"
                                        Grid.Column="1"
-                                       Classes="caption row-tell" TextWrapping="NoWrap"
+                                       Classes="caption row-tell" Classes.mono="{Binding IsVariable}" TextWrapping="NoWrap"
                                        IsVisible="{Binding TellsBelow}"
-                                       Whole="{Binding SecondLine}"
-                                       Spans="{Binding SecondLineMarks}"
-                                       ToolTip.Tip="{Binding SecondLine}"
+                                       Whole="{Binding BelowLine}"
+                                       Spans="{Binding BelowLineMarks}"
+                                       ToolTip.Tip="{Binding BelowLine}"
                                        TextTrimming="CharacterEllipsis" />
                         <!-- The accent's dot while Security found a problem with the password; a result's folder or vault in its badge. -->
                         <StackPanel Grid.Column="2" Grid.RowSpan="2" Classes="row-marks">

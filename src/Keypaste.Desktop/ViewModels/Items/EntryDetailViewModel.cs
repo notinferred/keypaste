@@ -601,7 +601,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
 
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
-    internal bool ShowsEnvironments => Environments.Count > 0 && !IsProjectItem;
+    internal bool ShowsEnvironments => Environments.Count > 0 && (IsVariable || !IsProjectItem);
 
     /// <summary>
     /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
@@ -1251,7 +1251,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
-    internal string KindLabel => EntryKinds.Label(Kind);
+    internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
+
+    /// <summary>Whether the item is a project variable of its own (<see cref="VariableItem"/>), whose stages stand under its title and in Details in its folder's place.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(KindIcon), nameof(IsMachineTitle), nameof(Subtitle), nameof(HasLocationLine), nameof(ShowsEnvironments))]
+    internal partial bool IsVariable { get; private set; }
+
+    /// <summary>Opens one of the item's stages in Projects; the shell's.</summary>
+    internal Action<ProjectMembership>? OpenStage { get; init; }
 
     /// <summary>Whether the item is a project's variables, whose pane holds its variables and Details alone, as the main window draws it.</summary>
     internal bool IsProjectItem => Kind == EntryKind.Project;
@@ -1290,7 +1298,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         : Location.Length > 0 ? Location
         : Strings.NoFolder;
 
-    internal bool HasLocationLine => LocationLine.Length > 0;
+    internal bool HasLocationLine => !IsVariable && LocationLine.Length > 0;
 
     /// <summary>Each group down to this entry.</summary>
     internal string Location => string.Join(" › ", _groupPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(group => EntryNameSanitizer.Sanitize(group).Text));
@@ -1413,7 +1421,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool IsUnnamed => UnnamedItem.IsUnnamed(_title);
 
     /// <summary>Whether the title is a machine name, which the header draws in the monospace as the list does.</summary>
-    internal bool IsMachineTitle => EntryRow.IsMachineTitle(DisplayTitle);
+    internal bool IsMachineTitle => IsVariable || EntryRow.IsMachineTitle(DisplayTitle);
 
     /// <summary>The path as the pane draws it.</summary>
     internal string DisplayPath => EntryNameSanitizer.SanitizePath(_entryPath).Text;
@@ -1720,6 +1728,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         TypeAndRules = null;
         Loosening = null;
         Environments = [];
+        IsVariable = false;
         DraftTag = string.Empty;
         NewPassword.Dispose();
         History.Dispose();
@@ -1934,7 +1943,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
-            Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
+            var stages = (vault.VariableStages(Name) ?? []).ToList();
+            IsVariable = stages.Count > 0;
+            Environments = [.. (_session.ReadEnvironments(vault, Name) ?? [])
+                .Select(environment => (Read: environment, Stage: new ProjectMembership(environment.Project, environment.Environment)))
+                .OrderBy(environment => stages.IndexOf(environment.Stage))
+                .Select(environment => new EnvironmentRow(environment.Read, Tags) { OpenCommand = new RelayCommand(() => OpenStage?.Invoke(environment.Stage)) })];
             Origins = [.. vault.FieldOrigins(Name).Where(origin => origin.Kind == FieldOrigin.Supplied)
                 .Select(origin => $"{EntryNameSanitizer.Sanitize(origin.Field, CredentialFields.MaximumFieldLength).Text}: {origin.Shown}")];
             ReadTotp(vault);

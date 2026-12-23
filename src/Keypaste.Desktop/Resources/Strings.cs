@@ -899,6 +899,7 @@ public static class Strings
     public static string OneStage => Manager.GetString("OneStage", CultureInfo.CurrentUICulture)!;
     public static string OneTimeCode => Manager.GetString("OneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string OneUserOnThisServer => Manager.GetString("OneUserOnThisServer", CultureInfo.CurrentUICulture)!;
+    public static string OnlyProjectVariables => Manager.GetString("OnlyProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string OnlyThese => Manager.GetString("OnlyThese", CultureInfo.CurrentUICulture)!;
     public static string Open => Manager.GetString("Open", CultureInfo.CurrentUICulture)!;
     public static string OpenAFileEllipsis => Manager.GetString("OpenAFileEllipsis", CultureInfo.CurrentUICulture)!;
@@ -974,6 +975,7 @@ public static class Strings
     public static string ProjectNameControlCharacters => Manager.GetString("ProjectNameControlCharacters", CultureInfo.CurrentUICulture)!;
     public static string ProjectRecordUnmatchedFix => Manager.GetString("ProjectRecordUnmatchedFix", CultureInfo.CurrentUICulture)!;
     public static string ProjectSection => Manager.GetString("ProjectSection", CultureInfo.CurrentUICulture)!;
+    public static string ProjectStageValue => Manager.GetString("ProjectStageValue", CultureInfo.CurrentUICulture)!;
     public static string ProjectTagsDropped => Manager.GetString("ProjectTagsDropped", CultureInfo.CurrentUICulture)!;
     public static string ProjectVariables => Manager.GetString("ProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string Projects => Manager.GetString("Projects", CultureInfo.CurrentUICulture)!;
@@ -1497,6 +1499,7 @@ public static class Strings
     public static string ValueStaysBecauseValue => Manager.GetString("ValueStaysBecauseValue", CultureInfo.CurrentUICulture)!;
     public static string ValueUsersOnThisServer => Manager.GetString("ValueUsersOnThisServer", CultureInfo.CurrentUICulture)!;
     public static string ValuesTagValueIsntAStageName => Manager.GetString("ValuesTagValueIsntAStageName", CultureInfo.CurrentUICulture)!;
+    public static string Variable => Manager.GetString("Variable", CultureInfo.CurrentUICulture)!;
     public static string VariableCount => Manager.GetString("VariableCount", CultureInfo.CurrentUICulture)!;
     public static string VariableCountOne => Manager.GetString("VariableCountOne", CultureInfo.CurrentUICulture)!;
     public static string VariablesBecameItems => Manager.GetString("VariablesBecameItems", CultureInfo.CurrentUICulture)!;

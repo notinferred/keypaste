@@ -96,6 +96,8 @@ public sealed class RestoredRevisionIsVisibleToTheCliTests
 
     private static EntryDetailViewModel Select(Screen screen, string title)
     {
+        // A variable is left out of All items, so it is found as a person finds it, by a search.
+        screen.Model.Search = title;
         screen.Model.Selected = screen.Model.Rows.Single(row => row.Title == title);
 
         var detail = screen.Model.Detail!;

@@ -1366,7 +1366,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferInToast = (message, undo) => ShowToast(message, ToastTone.Success, undo), SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1839,6 +1839,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Opens Projects on one stage of a project of <paramref name="session"/>'s vault.</summary>
+    private void OpenStage(ProjectMembership stage, AppVaultSession session) => Leave(() =>
+    {
+        ShowProject(stage.Project, SectionOf(session));
+
+        if (Content is EnvSetsViewModel { OpenProject: { } open } && string.Equals(open.Name, stage.Project, StringComparison.Ordinal))
+        {
+            open.SelectedProfile = stage.Environment;
+        }
+    });
+
     private void ShowProject(string project, VaultSection? vault = null)
     {
         if (vault is not null && vault != _itemsVault)
@@ -1877,7 +1888,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (Content is EntriesViewModel entries)
             {
-                entries.Selected = entries.Rows.FirstOrDefault(row => row.Is(name));
+                entries.ShowItem(name, vault);
 
                 if (changePassword)
                 {

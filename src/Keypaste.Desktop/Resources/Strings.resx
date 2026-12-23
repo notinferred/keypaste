@@ -1401,6 +1401,9 @@
   <data name="Import" xml:space="preserve"><value>Import</value></data>
   <data name="NoAIToolIsConnectedYet" xml:space="preserve"><value>No AI tool is connected yet</value></data>
   <data name="NoItemsYet" xml:space="preserve"><value>No items yet</value></data>
+  <data name="OnlyProjectVariables" xml:space="preserve"><value>This vault holds only project variables, listed in Projects</value></data>
+  <data name="Variable" xml:space="preserve"><value>Variable</value></data>
+  <data name="ProjectStageValue" xml:space="preserve"><value>{0} › {1}</value></data>
   <data name="NoResultsForValue" xml:space="preserve"><value>No results for ‘{0}’</value></data>
   <data name="NoItemsInValue" xml:space="preserve"><value>No items in {0}</value></data>
   <data name="NoItemsMatchThisSavedSearch" xml:space="preserve"><value>No items match this saved search</value></data>

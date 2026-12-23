@@ -157,6 +157,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title)
         {
             VaultTitle = home.Title,
+            FindsVariables = true,
             Place = scope == SearchScope.ThisFolder ? _place : ItemPlace.All,
             Folder = scope == SearchScope.ThisFolder ? _folder : null,
             SmartGroup = scope == SearchScope.ThisFolder ? _smartGroup : null,
