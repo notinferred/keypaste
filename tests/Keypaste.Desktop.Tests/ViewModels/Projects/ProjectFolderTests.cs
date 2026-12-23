@@ -355,7 +355,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.DoesNotContain("git history", review.DeleteWarning, StringComparison.Ordinal);
     }
 
-    /// <summary>Import .env… opens in the environment's folder, where a dialog that hides dot-files can still be pointed at the folder itself.</summary>
+    /// <summary>Import .env… opens in the environment's folder, where a dialog that offers folders too can be pointed at the folder itself.</summary>
     [Fact]
     public async Task The_pickers_open_in_the_linked_folder_and_a_folder_offers_its_dotenv_files()
     {
@@ -374,15 +374,7 @@ public sealed class ProjectFolderTests : IDisposable
         _picker.DotEnvPath = _folder;
         await project.Folder.ChooseFileCommand.ExecuteAsync(null);
         Assert.Equal([".env", ".env.staging"], project.Folder.ReviewFiles);
-        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
-        project.Folder.CancelMoveCommand.Press();
-
-        _picker.DotEnvFolder = _folder;
-        await project.Folder.ChooseFolderOfFileCommand.ExecuteAsync(null);
-
-        Assert.Equal(_folder, _picker.StartedIn);
         Assert.True(project.Folder.IsReviewingMove);
-        Assert.Equal([".env", ".env.staging"], project.Folder.ReviewFiles);
         Assert.Equal(".env", project.Folder.ReviewFileName);
         Assert.Equal("dev", project.Folder.ReviewStage);
 
@@ -642,10 +634,10 @@ public sealed class ProjectFolderTests : IDisposable
     [Fact]
     public async Task A_folder_with_no_dotenv_says_so_and_reviews_nothing()
     {
-        _picker.DotEnvFolder = _folder;
+        _picker.DotEnvPath = _folder;
         var project = Mapped(out var screen);
 
-        await project.Folder.ChooseFolderOfFileCommand.ExecuteAsync(null);
+        await project.Folder.ChooseFileCommand.ExecuteAsync(null);
 
         Assert.False(project.Folder.IsReviewingMove);
         Assert.StartsWith("There is no .env in", screen.Error, StringComparison.Ordinal);

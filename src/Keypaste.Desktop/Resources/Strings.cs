@@ -548,7 +548,6 @@ public static class Strings
     public static string HasField => Manager.GetString("HasField", CultureInfo.CurrentUICulture)!;
     public static string HelpMenu => Manager.GetString("HelpMenu", CultureInfo.CurrentUICulture)!;
     public static string Hidden => Manager.GetString("Hidden", CultureInfo.CurrentUICulture)!;
-    public static string HiddenFilesValue => Manager.GetString("HiddenFilesValue", CultureInfo.CurrentUICulture)!;
     public static string HiddenFromBrowserFill => Manager.GetString("HiddenFromBrowserFill", CultureInfo.CurrentUICulture)!;
     public static string HiddenFromBrowserFillByItsFolder => Manager.GetString("HiddenFromBrowserFillByItsFolder", CultureInfo.CurrentUICulture)!;
     public static string Hide => Manager.GetString("Hide", CultureInfo.CurrentUICulture)!;
@@ -582,7 +581,6 @@ public static class Strings
     public static string ImportFileValue => Manager.GetString("ImportFileValue", CultureInfo.CurrentUICulture)!;
     public static string ImportFromAnotherApp => Manager.GetString("ImportFromAnotherApp", CultureInfo.CurrentUICulture)!;
     public static string ImportFromAnotherAppLabel => Manager.GetString("ImportFromAnotherAppLabel", CultureInfo.CurrentUICulture)!;
-    public static string ImportFromFolderLabel => Manager.GetString("ImportFromFolderLabel", CultureInfo.CurrentUICulture)!;
     public static string ImportIntoValue => Manager.GetString("ImportIntoValue", CultureInfo.CurrentUICulture)!;
     public static string ImportLinksFolderValue => Manager.GetString("ImportLinksFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ImportPlaintextWarning => Manager.GetString("ImportPlaintextWarning", CultureInfo.CurrentUICulture)!;

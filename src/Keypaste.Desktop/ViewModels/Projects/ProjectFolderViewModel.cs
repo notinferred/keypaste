@@ -3,7 +3,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -71,7 +70,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && CanConvert);
         ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null, LeavesEverythingOut: false });
         ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
-        ChooseFolderOfFileCommand = new AsyncRelayCommand(ChooseFolderOfFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
         BeginUndoCommand = new RelayCommand(BeginUndo, () => UndoRecord is not null && !IsReviewingUndo);
         ConfirmUndoCommand = new AsyncRelayCommand(ConfirmUndoAsync, () => IsReviewingUndo && _undo is { Refusal: null });
@@ -145,15 +143,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>Import .env…: a file from anywhere, reviewed with its two choices.</summary>
     internal AsyncRelayCommand ChooseFileCommand { get; }
-
-    /// <summary>Import from folder…: a folder chosen where a dialog hides dot-files, its .env and .env.* files offered.</summary>
-    internal AsyncRelayCommand ChooseFolderOfFileCommand { get; }
-
-    /// <summary>The line under Import .env… saying how to show hidden files, where the platform's dialog hides them; empty elsewhere.</summary>
-    /// <remarks>macOS's panel shows them, as keypaste opens it, and Windows does not hide dot-files.</remarks>
-    internal string HiddenFilesHint { get; } = DrawnSystem.Current == DesktopSystem.Linux ? UseText.HiddenFilesWithKeys(ShortcutText.Chord("H")) : string.Empty;
-
-    internal bool HasHiddenFilesHint => HiddenFilesHint.Length > 0;
 
     /// <summary>Import and keep the file: the values go into the stage and the file stays exactly as it is.</summary>
     internal AsyncRelayCommand ImportKeepCommand { get; }
@@ -322,14 +311,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         else
         {
             ReviewFile(path);
-        }
-    }
-
-    private async Task ChooseFolderOfFileAsync()
-    {
-        if (_picker is not null && await _picker.PickDotEnvFolderAsync(Folder).ConfigureAwait(true) is { } folder)
-        {
-            BeginFolder(folder);
         }
     }
 

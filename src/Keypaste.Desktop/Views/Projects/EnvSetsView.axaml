@@ -247,17 +247,6 @@
                         <MenuItem Name="ProjectExportEnv" Header="{x:Static res:Strings.ExportEnvKeypasteLabel}" Command="{Binding Copy.ExportReferencesCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="download" /></MenuItem.Icon>
                         </MenuItem>
-                        <Separator />
-                        <MenuItem Name="ProjectImportEnv" Header="{x:Static res:Strings.ImportEnvLabel}" Command="{Binding Folder.ChooseFileCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="file-input" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Name="ProjectImportFolder" Header="{x:Static res:Strings.ImportFromFolderLabel}" Command="{Binding Folder.ChooseFolderOfFileCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="folder-input" /></MenuItem.Icon>
-                        </MenuItem>
-                        <MenuItem Name="HiddenFilesHint" Header="{Binding Folder.HiddenFilesHint}" IsEnabled="False" IsVisible="{Binding Folder.HasHiddenFilesHint}" />
-                        <MenuItem Name="ProjectPasteEnv" Header="{x:Static res:Strings.PasteDotEnvLabel}" Command="{Binding Paste.PasteCommand}">
-                          <MenuItem.Icon><ctl:KpIcon Icon="clipboard-check" /></MenuItem.Icon>
-                        </MenuItem>
                         <MenuItem Name="ProjectUndoImport" Header="{x:Static res:Strings.UndoImportLabel}" Command="{Binding Folder.BeginUndoCommand}" IsVisible="{Binding Folder.OffersUndo}">
                           <MenuItem.Icon><ctl:KpIcon Icon="restore" /></MenuItem.Icon>
                         </MenuItem>

@@ -188,7 +188,7 @@ public sealed class ProjectsJourneyTests
                 Assert.True(unlocked.Fields(Own("NEW_KEY"))!.Single(field => field.Name == "NEW_KEY").IsProtected);
 
                 // A .env from anywhere imported, its file kept as it was, after its review.
-                ChooseFromMore(main, "ProjectImportEnv");
+                project.Folder.ChooseFileCommand.Press();
                 await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review");
                 AssertOneRevealed(main, Named<Button>(main, "ConfirmMove"), "the import's review");
                 Press(main, Named<Button>(main, "ImportKeep"));
@@ -225,7 +225,7 @@ public sealed class ProjectsJourneyTests
                 Unchanged(vault, () => Press(main, ByCommand(main, project.Folder.CancelMoveCommand)));
                 Assert.True(offer.IsEffectivelyVisible);
 
-                // Dismiss the discovery, then choose the very same file from the project's menu.
+                // Dismiss the discovery, then choose the very same file with Project › Import .env….
                 var dismiss = ByCommand(main, project.Folder.DismissCommand);
                 Assert.Equal("Dismiss", AutomationProperties.GetName(dismiss));
                 Unchanged(vault, () => Press(main, dismiss));
@@ -234,7 +234,7 @@ public sealed class ProjectsJourneyTests
                 Assert.False(project.Folder.OffersMove);
                 Assert.True(project.Folder.ChooseFileCommand.CanExecute(null));
                 picker.DotEnvPath = source;
-                Unchanged(vault, () => ChooseFromMore(main, "ProjectImportEnv"));
+                Unchanged(vault, () => project.Folder.ChooseFileCommand.Press());
                 await Until(() => project.Folder.IsReviewingMove, () => screen.Error ?? "no review after dismissal");
                 Assert.Equal(PathIdentity.Canonical(billingDirectory), picker.StartedIn);
                 Assert.Equal(beforeImport, File.ReadAllBytes(source));
@@ -304,12 +304,6 @@ public sealed class ProjectsJourneyTests
         Press(window, Named<Button>(window, "ProjectMore"));
         var menu = Assert.IsAssignableFrom<MenuFlyout>(Named<Button>(window, "ProjectMore").Flyout);
         var entry = menu.Items.OfType<MenuItem>().Single(candidate => candidate.Name == item);
-        if (item == "ProjectImportEnv")
-        {
-            Assert.Equal("Import .env…", entry.Header);
-            Assert.True(entry.IsEffectivelyVisible && entry.IsEffectivelyEnabled);
-        }
-
         entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         menu.Hide();
         WindowInput.Drain();

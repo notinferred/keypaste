@@ -1021,9 +1021,6 @@ internal static class UseText
     /// <summary>Why an export can't come in while the vault has its folder twice, and what to do.</summary>
     internal static string FolderNamedMoreThanOnce(string folder, int count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderNamedMoreThanOnceValue, count, folder);
 
-    /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
-    internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);
-
     /// <summary>The search field's accessible name, with the scope the hidden pill would name.</summary>
     internal static string SearchWithScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithScopeValue, scope);
 
