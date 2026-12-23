@@ -1,19 +1,18 @@
 name: ci
 
 on:
-  # Every run tests what the plan says the change can affect. Only a version tag's run blocks anything: it is the
-  # release's evidence, runs every job, the tools jobs included, and signs the desktop candidates release.yml takes. A
-  # task branch's push runs nothing; a dispatch on it checks its final commit, planned against its merge-base. A release
-  # branch's push tests what the whole release affects on every runner, as a warning, so a failure shows the day its
-  # change lands; the release branch merges into main without waiting, and main's push runs nothing again. main's
-  # weekly schedule signs its packages between releases.
+  # Every run tests what the plan says the change can affect. A version tag's run is the release's evidence: it runs
+  # every job, the tools jobs included, and signs the desktop candidates release.yml takes. A task branch's push runs
+  # nothing; its pull request into main, or a dispatch on it, tests its change. A release branch's push tests what the
+  # whole release affects on every runner, so a failure shows the day its change lands. A pull request into main merges
+  # once its ci ok passes, and main's push runs nothing again. main's weekly schedule signs its packages between releases.
   push:
     branches: ['release/**']
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
-  # Only a pull request into main is tested. A fork's or Dependabot's runs everything; a release branch's reports its
-  # push run's verdict (see plan).
+  # Only a pull request into main is tested. A task branch's runs what its change affects, a fork's or Dependabot's runs
+  # everything, and a release branch's reports its push run's verdict (see plan).
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -70,13 +69,14 @@ jobs:
   # Every job needs only plan, or nothing, so a failure in one never hides another's verdict, but those that take another
   # job's output: package's targets and aot-keepassxc's binary.
   # plan decides which areas the change can affect (scripts/plan-areas.txt), and each job runs only for its own. A
-  # release branch's push and a dispatch on a task branch compare with its merge-base, on every runner; a tag-tier or
-  # signing dispatch and every other event plan everything, because a release counts only a ci run that skipped none.
+  # release branch's push, a task branch's pull request and a dispatch on one compare with a merge-base, on every
+  # runner; a tag-tier or signing dispatch and every other event plan everything, because a release counts only a ci run
+  # that skipped none.
   # A release branch's pull request into main tests nothing itself: the branch's push run already tested the same
   # commit, so plan and checks skip, every job that needs plan skips with it, and ci ok mirrors the push run's verdict.
   # A fork's or Dependabot's pull request has no push run, so it runs everything.
   plan:
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -98,7 +98,7 @@ jobs:
       signed_packages: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'schedule' && github.ref == 'refs/heads/main') }}
       # Whether the change touched what a setup step reads, so ci ok calls a failed setup step a regression.
       setup: ${{ steps.plan.outputs.setup }}
-      # False only for a task branch's plan, which ci no longer runs: a local plan tests the backend on Linux alone.
+      # False only for a local plan, which tests the backend on Linux alone; every run here gets true.
       every_runner: ${{ steps.plan.outputs.every_runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -112,6 +112,7 @@ jobs:
         shell: bash
         env:
           PLAN_EVERYTHING: ${{ inputs.tag_tier || inputs.signing_rehearsal }}
+          PLAN_TASK_PULL_REQUEST: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') }}
         run: bash scripts/verify.sh plan
 
       - name: Check whether the Alpine CLI is in the build
@@ -1051,17 +1052,16 @@ jobs:
         shell: bash
         run: bash scripts/verify.sh tools
 
-  # Finds the push run that tested a release branch's pull request's commit. When there is none, ci ok is skipped rather
-  # than failed: its verdict would only say a run is missing, which the push run's own ci ok already decides.
+  # Finds the push run that tested a release branch's pull request's commit. When there is none, ci ok fails,
+  # since a skipped check would read as a pass for a commit nothing tested.
   push-run:
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 40
     permissions:
       actions: read
     outputs:
       run_id: ${{ steps.find.outputs.run_id }}
-      found: ${{ steps.find.outputs.found }}
     steps:
       - name: Find the push run for the same commit
         id: find
@@ -1086,39 +1086,34 @@ jobs:
             echo "::error::gh api $1 failed 10 times in a row" >&2
             return 1
           }
-          # The push and the pull request's event arrive together, so the push run may not be listed yet; a branch
+          # GitHub can deliver a push event minutes late, so this waits up to 30 minutes for the push run; a branch
           # pushed again at the same commit has several, and the latest decides.
           run_id=''
-          for _ in $(seq 20); do
+          for _ in $(seq 120); do
             run_id="$(api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=$HEAD_REF&head_sha=$HEAD_SHA&per_page=100" \
               --jq '.workflow_runs | max_by(.created_at) | .id // empty')"
             [ -n "$run_id" ] && break
             sleep 15
           done
           if [ -z "$run_id" ]; then
-            echo "::notice::no ci push run for $HEAD_SHA, so ci ok is skipped; push the branch again to start one"
-            echo found=false >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::no ci push run for $HEAD_SHA after 30 minutes; if it has appeared since, rerun this run's failed jobs, otherwise push a new commit"
+            exit 1
           fi
-          echo found=true >> "$GITHUB_OUTPUT"
           echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
 
   # The one check a pull request needs green: a skipped job passes, and any other result does not. It runs on a cancelled
-  # run too and fails it, since a skipped required check would pass a commit nothing finished checking. An advisory job
+  # run too and fails it, since a skipped check would pass a commit nothing finished checking. An advisory job
   # (continue-on-error) reads as success here when it fails, and ci-verdict.sh labels its failure as a warning; a
   # cancelled job fails ci ok whichever it is, since nothing finished checking it.
   # On a pull request whose push run tested its commit, every other job skips and ci ok waits for that run and reports
-  # its ci ok, so both ci ok checks on the commit agree whichever one the ruleset reads; the wait is bounded by the push
+  # its ci ok, so both ci ok checks on the commit agree; the wait is bounded by the push
   # run's own longest path.
-  # A task branch's pull request into main has no push run to report, since ci runs on no task branch's push, so ci ok
-  # skips there with every other job rather than failing for a run that was never meant to exist; so does a release
-  # branch's pull request whose push run push-run did not find.
   ok:
     name: ci ok
-    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
+    if: always()
     needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, aot-musl, targets, desktop, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') && 120 || 3 }}
     # Reading the run's jobs and their annotations, to label each failure.
     permissions:
       contents: read
@@ -1128,7 +1123,7 @@ jobs:
       KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
     steps:
       - name: Report the push run's ci ok for the same commit
-        if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') && needs.push-run.result == 'success' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1222,7 +1217,7 @@ jobs:
           KEYPASTE_SETUP_CHANGED: ${{ needs.plan.outputs.setup }}
           KEYPASTE_VERDICT: ${{ steps.verdict.outcome }}
           KEYPASTE_RUN_ATTEMPT: ${{ github.run_attempt }}
-          KEYPASTE_BASE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+          KEYPASTE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash scripts/ci-verdict.sh "$GITHUB_RUN_ID" .github/workflows/ci.yml
 
   # On main's schedule only, so a branch's failure opens no issue: one open issue per advisory job, labelled

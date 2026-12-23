@@ -17,17 +17,19 @@
 # never implies it, and a run that plans everything without comparing never sets it. every_runner is false only for a
 # branch push or --base, which tests the backend on Linux alone, as a local plan before a push does; every ci event
 # runs on every runner. packaging is true for a desktop change too, since the package jobs build the desktop, except in
-# a branch's plan, local or a dispatched check, which packages only when what the package jobs read beyond it changed.
+# a branch's plan, local, dispatched or its pull request's, which packages only when what the package jobs read beyond it changed.
 #
 # What a run compares with follows GITHUB_EVENT_NAME and GITHUB_REF, and a run outside Actions counts as a branch push:
 #   - a branch push: the merge-base with origin/main, so a push whose run a later push cancelled is still covered, or
 #     with the origin/release/* branch it came from, so a branch into a release does not count that release as its own;
 #   - a dispatch on any other branch than main or a release branch, the check of a branch's final commit: the same
 #     merge-base, but on every runner; PLAN_EVERYTHING=true, set by a tag-tier or signing dispatch, plans everything;
-#   - a release branch's push: the merge-base with origin/main too, but on every runner, so each run warns about the
+#   - a task branch's pull request into main, which PLAN_TASK_PULL_REQUEST=true names: the merge-base with origin/main,
+#     planned as that check is;
+#   - a release branch's push: the merge-base with origin/main too, but on every runner, so each run tests the
 #     whole release;
-#   - a tag, a pull request, the schedule and a dispatch on main or a release branch: everything, since a release counts
-#     only a run that skipped none, so what the table misses shows within a week and before any release.
+#   - a tag, any other pull request, the schedule and a dispatch on main or a release branch: everything, since a release
+#     counts only a run that skipped none, so what the table misses shows within a week and before any release.
 # --base names the commit to compare with instead; --paths reads the changed paths from a file instead of git.
 set -euo pipefail
 
@@ -181,11 +183,16 @@ run_plan() {
       workflow_dispatch:refs/heads/*)
         if [ "${PLAN_EVERYTHING:-}" = true ]; then plan_everything "this dispatch asks for what a tag's run does"; fi
         mode=check ;;
-      *) plan_everything "only a push or a branch's check compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
+      pull_request:*)
+        if [ "${PLAN_TASK_PULL_REQUEST:-}" != true ]; then
+          plan_everything "a fork's or Dependabot's pull request has no other run"
+        fi
+        mode=pull why="the merge-base with origin/main" ;;
+      *) plan_everything "only a push, a pull request or a branch's check compares with an earlier commit, and this is a ${GITHUB_EVENT_NAME} run" ;;
     esac
   fi
   if [ "$mode" = branch ]; then every_runner=false; fi
-  if [ "$mode" = branch ] || [ "$mode" = check ]; then desktop_packages=false; fi
+  case "$mode" in branch|check|pull) desktop_packages=false ;; esac
 
   if [ -n "$paths_file" ]; then
     [ -f "$paths_file" ] || bad_usage "no paths file at $paths_file"
@@ -193,7 +200,7 @@ run_plan() {
   else
     if [ -n "$base" ]; then
       compare="$(git rev-parse --verify --quiet "$base^{commit}")" || bad_usage "--base $base names no commit here"
-    elif [ "$mode" = release ]; then
+    elif [ "$mode" = release ] || [ "$mode" = pull ]; then
       compare="$(git merge-base origin/main HEAD 2>/dev/null)" || plan_everything "this clone has no merge-base with origin/main"
     else
       find_branch_base || plan_everything "this clone has no merge-base with origin/main"
@@ -310,8 +317,12 @@ selftest() {
   check 'a release script plans the scripts' scripts branch scripts/publish-release.sh docs/RELEASE.md
   check 'a path no rule names plans everything' full branch README.md notes/new-file.txt
 
+  echo src/Keypaste.Desktop/App.axaml.cs > "$work/pull-paths"
   check "a tag's run plans everything on every runner" 'full every_runner' plan_paths push refs/tags/v1.0.0 README.md
-  check 'a pull request plans everything on every runner' 'full every_runner' plan_paths pull_request refs/pull/1/merge README.md
+  check "a fork's or Dependabot's pull request plans everything on every runner" 'full every_runner' plan_paths pull_request refs/pull/1/merge README.md
+  check "a task branch's pull request plans its change on every runner, and packages nothing for the desktop" \
+    'backend desktop extension every_runner' \
+    env PLAN_TASK_PULL_REQUEST=true GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/1/merge bash "$SELF" --paths "$work/pull-paths"
   check 'the schedule plans everything on every runner' 'full every_runner' plan_paths schedule refs/heads/main README.md
   check 'a dispatch on main plans everything on every runner' 'full every_runner' plan_paths workflow_dispatch refs/heads/main README.md
   check 'a dispatch on a release branch plans everything on every runner' 'full every_runner' \
@@ -410,6 +421,11 @@ selftest() {
   echo main-change >> "$repo/README.md"
   g commit -qam 'off main'
   base_case 'a branch off main compares with main, though a release is ahead' origin/main origin/main
+  g checkout -q --detach origin/main
+  g merge -q --no-ff -m merge task/off-main
+  in_pull() { (cd "$repo" && PLAN_TASK_PULL_REQUEST=true GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/1/merge bash "$SELF"); }
+  check "a pull request's merge commit counts only the branch's change" 'docs_only every_runner' in_pull
+  g checkout -q task/off-main
   g update-ref refs/remotes/origin/release/9.9.9 origin/main
   base_case 'a release branch level with main leaves main the base' origin/main origin/main
   g update-ref -d refs/remotes/origin/main

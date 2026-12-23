@@ -39,7 +39,7 @@ branch="$(git symbolic-ref --short -q HEAD)" || die 'HEAD is detached; check out
 case "$branch" in
   dependabot/*) die "ci starts no run for a push to $branch; its pull request's run tests it" ;;
   release/*) ;;
-  *) die "ci starts no run for a push to $branch; a task branch merges into its release branch once bash scripts/verify.sh prepush passes" ;;
+  *) die "ci starts no run for a push to $branch; its pull request into main starts one, and one into a release branch merges once bash scripts/verify.sh prepush passes" ;;
 esac
 [ -z "$(git status --porcelain)" ] || die 'the tree has uncommitted or untracked files; commit first; the runner tests the pushed commit'
 
