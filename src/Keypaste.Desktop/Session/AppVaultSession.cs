@@ -2203,21 +2203,29 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         lock (_editGate)
         {
             (Vault Vault, VaultCheckpoint Checkpoint, IReadOnlyList<EntryName> Unsaved)? before = null;
-            written = WriteTo(
-                open,
-                vault =>
-                {
-                    before = (vault, vault.Checkpoint(), Unsaved);
-                    return edit(vault);
-                },
-                changed,
-                out edited);
-            merging = written.Outcome == WriteOutcome.ChangedOnDisk ? MergeNow(again: true) : Merging.None;
+            var kept = false;
 
-            // Under the gate still, so no other save can write the edit first.
-            if (before is { } held && written.Outcome is WriteOutcome.ChangedOnDisk or WriteOutcome.Failed && merging.Result is not { Merged: true })
+            try
             {
-                TakeBack(held.Vault, held.Checkpoint, held.Unsaved);
+                written = WriteTo(
+                    open,
+                    vault =>
+                    {
+                        before = (vault, vault.Checkpoint(), Unsaved);
+                        return edit(vault);
+                    },
+                    changed,
+                    out edited);
+                merging = written.Outcome == WriteOutcome.ChangedOnDisk ? MergeNow(again: true) : Merging.None;
+                kept = written.Outcome is not (WriteOutcome.ChangedOnDisk or WriteOutcome.Failed) || merging.Result is { Merged: true };
+            }
+            finally
+            {
+                // Under the gate still, so no other save can write the edit first; an exception of any kind leaves with nothing of it in the vault.
+                if (!kept && before is { } held)
+                {
+                    TakeBack(held.Vault, held.Checkpoint, held.Unsaved);
+                }
             }
         }
 

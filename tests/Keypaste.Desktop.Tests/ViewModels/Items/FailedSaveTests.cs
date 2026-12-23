@@ -227,6 +227,38 @@ public sealed class FailedSaveTests : IDisposable
         }
     }
 
+    /// <summary>A change that stops on an exception keypaste did not expect is taken back as a refused one is, and the exception reaches the caller as it was thrown.</summary>
+    [Theory]
+    [InlineData("the edit")]
+    [InlineData("what is asked of it")]
+    [InlineData("the queue's edit")]
+    [InlineData("an edit of this unlock")]
+    public async Task A_change_an_exception_stopped_is_in_no_later_save(string where)
+    {
+        var before = Shape();
+        var thrown = new InvalidOperationException("stopped half way");
+        bool HalfWay(Vault vault)
+        {
+            vault.AddEntry(new VaultEntry { Title = "half made" });
+            vault.AddTag(_example, "half made");
+            return where == "what is asked of it" ? true : throw thrown;
+        }
+
+        var caught = await Assert.ThrowsAsync<InvalidOperationException>(async () => _ = where switch
+        {
+            "what is asked of it" => _session.Write(HalfWay, _ => throw thrown),
+            "the queue's edit" => await _session.WriteAsync(HalfWay, made => made),
+            "an edit of this unlock" => _session.WriteFor(_session.Lifetime!, HalfWay, made => made),
+            _ => _session.Write(HalfWay, made => made),
+        });
+
+        Assert.Same(thrown, caught);
+        Assert.Equal(before, OpenShape());
+        Assert.False(_session.HasUnsaved);
+        Assert.Equal(WriteOutcome.Saved, _session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "later", GroupPath = "elsewhere" }); return true; }, added => added).Outcome);
+        Assert.Equal(before, Shape());
+    }
+
     // One line for each item outside the folder the unrelated save writes to: its own values, its tags, its attachments, its revisions and whether it is left out.
     private static string Shape(Vault vault) => string.Join('\n', vault.ReadEntries()
         .Where(entry => entry.GroupPath != "elsewhere")
