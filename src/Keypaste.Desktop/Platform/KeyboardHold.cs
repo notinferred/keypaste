@@ -60,7 +60,7 @@ internal sealed class KeyboardHold
         };
         window.Closed += (_, _) => Rest();
 
-        // A key comes only to the window that holds the keyboard, so none waits for the next look.
+        // A key is a reason to look now, and on a system that may never say who has the keyboard it is the answer.
         window.AddHandler(InputElement.KeyDownEvent, (_, _) => LookAtKey(), RoutingStrategies.Tunnel);
         window.AddHandler(InputElement.TextInputEvent, (_, _) => LookAtKey(), RoutingStrategies.Tunnel);
     }
@@ -81,6 +81,14 @@ internal sealed class KeyboardHold
     {
         ArgumentNullException.ThrowIfNull(element);
         element.SetValue(IsElsewhereProperty, value);
+    }
+
+    /// <summary>Looks now, and as often again as when the window was just told it is active, for a press the keyboard usually follows.</summary>
+    /// <returns>Whether what is typed lands in the window.</returns>
+    internal bool LookOften()
+    {
+        _activeSince = _clock.GetTimestamp();
+        return Look();
     }
 
     /// <summary>Looks now at who has the keyboard.</summary>

@@ -333,6 +333,26 @@ public sealed class UnlockCardTests
         }, keyboard);
     }
 
+    /// <summary>However long the card has waited for its click, the keyboard that follows it is noticed at once, so no letter is lost.</summary>
+    [Fact]
+    public Task A_press_after_a_long_wait_is_followed_closely()
+    {
+        var keyboard = new FakeWindowKeyboard { Gives = false };
+        return WithCard((card, form, clock) =>
+        {
+            clock.Advance(KeyboardHold.Settled + KeyboardHold.SlowPoll);
+            WindowInput.Drain();
+            PressRow(card);
+            keyboard.Gives = true;
+            clock.Advance(KeyboardHold.Poll);
+            WindowInput.Drain();
+
+            AssertReady(card);
+            WindowInput.Type(card, TempVault.Password);
+            Assert.Equal(TempVault.Password.Length, form.MaskedLength);
+        }, keyboard);
+    }
+
     /// <summary>A press as the card appears may have been meant for what it covers, so it counts for nothing, then or later.</summary>
     [Fact]
     public Task A_press_in_the_first_second_gives_nothing_early() => WithCard((card, form, clock) =>

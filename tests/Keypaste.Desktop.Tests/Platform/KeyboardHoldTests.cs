@@ -130,7 +130,7 @@ public sealed class KeyboardHoldTests
 
     /// <summary>
     /// Some window managers never tell a window it is active, so a key that reaches it is the only sign it has the keyboard; the box stays ready
-    /// until the window is told it lost it. A Mac's own answer is current, so there a key proves nothing.
+    /// until the window is told it lost it. A Mac's and Windows's own answer is current, so there a key proves nothing, one that comes late included.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -154,6 +154,10 @@ public sealed class KeyboardHoldTests
         Assert.False(hold.IsHeld);
         window.Close();
     });
+
+    /// <summary>Windows can hand over a key queued before the person went to another app, so there a key only has it asked again.</summary>
+    [Fact]
+    public void Only_on_Linux_is_a_key_proof_by_itself() => Assert.Equal(OperatingSystem.IsLinux(), new SystemWindowKeyboard().KeysProveIt);
 
     /// <summary>A system that keeps the keyboard elsewhere may do so for as long as the window is up, so it is asked less once the keyboard would have come.</summary>
     [Fact]

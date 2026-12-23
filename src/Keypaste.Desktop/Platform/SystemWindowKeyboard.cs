@@ -14,7 +14,8 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
     private const uint _mouseActivate = 0x0021;
     private const uint _pointerActivate = 0x024B;
 
-    public bool KeysProveIt => true;
+    // Windows can hand over a key it queued before another window came in front, but says at once which one that is; a Linux desktop may never say.
+    public bool KeysProveIt => OperatingSystem.IsLinux();
 
     public void Show(Window card, Action beforeClickTakesIt)
     {

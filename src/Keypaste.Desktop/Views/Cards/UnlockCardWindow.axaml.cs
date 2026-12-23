@@ -191,7 +191,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         e.Handled = true;
         _rowPressedAt = _clock.GetTimestamp();
 
-        if (_hold.Look())
+        if (_hold.LookOften())
         {
             Arm();
         }
