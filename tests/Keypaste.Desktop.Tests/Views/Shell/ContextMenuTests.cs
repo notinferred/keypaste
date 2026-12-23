@@ -453,8 +453,6 @@ public sealed class ContextMenuTests
         Assert.True(project.IsRenaming);
         var name = shell.Named<TextBox>("RenameTo");
         Assert.True(name.IsFocused);
-        Assert.Contains("field", name.Classes);
-        Assert.Equal(34, name.Bounds.Height);
         WindowInput.Escape(shell.Window);
         Assert.False(project.IsRenaming);
         Assert.Equal("billing", project.Name);

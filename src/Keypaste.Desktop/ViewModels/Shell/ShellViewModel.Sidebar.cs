@@ -7,6 +7,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -798,12 +799,13 @@ internal sealed partial class ShellViewModel
 
         rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         rows.Add(new SectionRow(ItemPlace.Environments));
-        rows.AddRange(_projects);
+        var renaming = (Content as EnvSetsViewModel)?.RenamingProject;
+        rows.AddRange(_projects.Select(project => string.Equals(project.Name, renaming?.Name, StringComparison.Ordinal) ? project with { Renaming = renaming } : project));
 
-        // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's.
+        // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's; so does one whose rename is being saved.
         if (_openProject is { } open && !_projects.Any(project => string.Equals(project.Name, open, StringComparison.Ordinal)))
         {
-            rows.Add(new ProjectRow(open, 0));
+            rows.Add(new ProjectRow(open, 0) { Renaming = renaming });
         }
 
         if (vault.Folders.Count > 0)

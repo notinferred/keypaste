@@ -1070,8 +1070,7 @@
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
   <x:Double x:Key="KpNewStageNameWidth">200</x:Double>
-  <x:Double x:Key="KpProjectRenameMinWidth">240</x:Double>
-  <x:Double x:Key="KpProjectRenameMaxWidth">320</x:Double>
+  <Thickness x:Key="KpProjectNameTitleMargin">8,0,0,0</Thickness>
   <x:Double x:Key="KpFolderListSpacing">4</x:Double>
   <x:Double x:Key="KpFolderPathMaxWidth">420</x:Double>
   <x:Double x:Key="KpPasteReviewWidth">740</x:Double>

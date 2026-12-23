@@ -120,7 +120,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         BeginRenameSelectedStageCommand = new RelayCommand(() => BeginRenameStage(SelectedProfile), () => !string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal));
         ConfirmRenameStageCommand = new AsyncRelayCommand(ConfirmRenameStageAsync, () => IsRenamingStage && _stageRename is not null);
         CancelRenameStageCommand = new RelayCommand(CancelRenameStage, () => IsRenamingStage);
-        ConfirmRenameCommand = new AsyncRelayCommand(ConfirmRenameAsync, () => IsRenaming && RenameProblem is null && _rename is not null);
+        ConfirmRenameCommand = new AsyncRelayCommand(ConfirmRenameAsync, () => IsRenaming && RenameProblem is null);
         CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming);
         BeginDeleteCommand = new RelayCommand(BeginDelete);
         ConfirmDeleteCommand = new AsyncRelayCommand(ConfirmDeleteAsync, () => IsConfirmingDelete);
@@ -554,7 +554,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What leaving would lose: the first form here holding what was typed, or null.</summary>
     internal string? UnsavedDraft => EditingDraft ?? Setup.Draft;
 
-    private string? EditingDraft => ProfileDraft() ?? Paste.Draft() ?? ReplaceDraft();
+    private string? EditingDraft => ProfileDraft() ?? RenameDraft ?? Paste.Draft() ?? ReplaceDraft();
+
+    private string? RenameDraft => IsRenaming && RenameTo.Trim() is { Length: > 0 } typed && !string.Equals(typed, Name, StringComparison.Ordinal) ? "this new name" : null;
 
     // A first import can finish this choice in place. Any other work still goes through the discard question.
     internal ProjectFolderChoice? PendingDrop =>
@@ -1022,7 +1024,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Told once the environment is deleted, for the screen to leave it.</summary>
     internal Action? Deleted { get; init; }
 
-    /// <summary>Whether Rename… waits for a new name.</summary>
+    /// <summary>Whether the project's new name is being typed where its name reads: its sidebar row, or its title over the rail.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFormOpen))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmRenameCommand), nameof(CancelRenameCommand))]
@@ -1041,10 +1043,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
     }
 
-    /// <summary>What renaming does, a line each, before it is written; empty until a usable name is typed.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> RenameLines { get; private set; } = [];
-
     /// <summary>Why the name typed cannot be used, or null; nothing while the box is empty.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRenameProblem))]
@@ -1052,17 +1050,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal partial string? RenameProblem { get; private set; }
 
     internal bool HasRenameProblem => RenameProblem is not null;
-
-    /// <summary>"Update 3 references in ~/code/acme/.env.keypaste", when the folder's reference file names the environment; empty otherwise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersReferenceUpdate))]
-    internal partial string ReferenceUpdate { get; private set; } = string.Empty;
-
-    internal bool OffersReferenceUpdate => ReferenceUpdate.Length > 0;
-
-    /// <summary>Whether the folder's references follow the rename; on by default.</summary>
-    [ObservableProperty]
-    internal partial bool UpdatesReferences { get; set; } = true;
 
     internal RelayCommand BeginRenameCommand { get; }
 
@@ -1271,11 +1258,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _renameTo = Name;
         OnPropertyChanged(nameof(RenameTo));
         _rename = null;
-        RenameLines = [];
         RenameProblem = null;
-        UpdatesReferences = true;
-        var references = Folder.ReferencePath is { } path ? PlanReferences(vault => (ProjectReferenceRename.Plan(vault, path, Name, Name + "-", out var planned), planned)).Count : 0;
-        ReferenceUpdate = references > 0 && Folder.ReferencePath is { } shown ? UseText.UpdateReferences(references, ProjectFolderViewModel.ShownPath(shown)) : string.Empty;
         IsRenaming = true;
         RenameFocusRequests++;
         _report(null);
@@ -1290,7 +1273,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (!IsRenaming || read.Vault is not { } vault || renamed.Length == 0 || string.Equals(renamed, Name, StringComparison.Ordinal))
         {
             _rename = null;
-            RenameLines = [];
             RenameProblem = null;
             ConfirmRenameCommand.NotifyCanExecuteChanged();
             return;
@@ -1298,7 +1280,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         var rename = ProjectRename.Preview(vault, Name, renamed);
         _rename = rename.Refusal is null ? rename : null;
-        RenameLines = rename.Refusal is null ? rename.Describe() : [];
         RenameProblem = rename.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + "." : null;
         ConfirmRenameCommand.NotifyCanExecuteChanged();
     }
@@ -1307,6 +1288,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         if (_rename is not { } rename)
         {
+            // Return on the name it has leaves it as it is.
+            if (string.Equals(RenameTo.Trim(), Name, StringComparison.Ordinal))
+            {
+                CancelRename();
+            }
+
             return;
         }
 
@@ -1322,7 +1309,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         var problems = new List<string>();
 
-        if (OffersReferenceUpdate && UpdatesReferences && Folder.ReferencePath is { } path
+        if (Folder.ReferencePath is { } path
             && PlanReferences(vault => (ProjectReferenceRename.Plan(vault, path, Name, rename.Renamed, out var planned), planned)) is { Count: > 0 } renamedFile
             && !ProjectReferenceRename.TryWrite(path, renamedFile.Text, out var error))
         {
@@ -1339,7 +1326,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         IsRenaming = false;
         _rename = null;
-        RenameLines = [];
         RenameProblem = null;
     }
 

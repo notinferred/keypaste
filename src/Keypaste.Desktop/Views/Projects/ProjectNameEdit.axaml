@@ -1,0 +1,23 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.ProjectNameEdit"
+             x:DataType="vm:EnvProjectViewModel">
+
+  <!-- A project renamed where its name reads: Return saves, Escape keeps the name it has, and what is wrong with the name typed reads under it. Its label stays, since a field is named by a label a person sees. -->
+  <Grid Classes="project-name" ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto,Auto"
+        ctl:FormKeys.Confirm="{Binding ConfirmRenameCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelRenameCommand, FallbackValue={x:Null}}">
+    <TextBlock Classes="label" Text="{x:Static res:Strings.ProjectName}" />
+    <ctl:KpIcon Classes="place-icon" Icon="box" VerticalAlignment="Center" />
+    <TextBox Name="RenameTo" Classes="field mono" VerticalAlignment="Center"
+             Text="{Binding RenameTo, FallbackValue={x:Null}}"
+             DataValidationErrors.HasErrors="{Binding HasRenameProblem, FallbackValue=False}"
+             ctl:FocusOn.Requests="{Binding RenameFocusRequests, FallbackValue=0}"
+             AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+    <TextBlock Name="RenameProblem" Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasRenameProblem, FallbackValue=False}"
+               Text="{Binding RenameProblem, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding RenameProblem, FallbackValue={x:Null}}" />
+  </Grid>
+
+</UserControl>

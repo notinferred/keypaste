@@ -96,6 +96,13 @@
       <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter, ^.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
       </Style>
+      <!-- A project's row while its name is typed in it: as high as its label, its input and what is wrong with the name, with no fill, since the edit line marks it. -->
+      <Style Selector="^.editing">
+        <Setter Property="Height" Value="NaN" />
+      </Style>
+      <Style Selector="^.editing /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
     </ControlTheme>
     <!-- Security, Agents and Settings at the sidebar's foot say their state in their name and tooltip: Agents' mark and how many wait, Security's count. -->
     <ControlTheme x:Key="SidebarFootRow" TargetType="ListBoxItem" BasedOn="{StaticResource SidebarRow}">

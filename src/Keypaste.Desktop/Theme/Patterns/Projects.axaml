@@ -22,7 +22,8 @@
       TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
       WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart
-      TextBox.stage-input               a new stage's name, 200 wide; rename-input a project's new name, 240 to 320
+      TextBox.stage-input               a new stage's name, 200 wide
+      Grid.project-name                 a project's new name typed where its name reads, under its label; in-title on its view puts the label before it on the title's line
       StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
@@ -227,9 +228,49 @@
   <Style Selector="TextBox.stage-input">
     <Setter Property="Width" Value="{StaticResource KpNewStageNameWidth}" />
   </Style>
-  <Style Selector="TextBox.rename-input">
-    <Setter Property="MinWidth" Value="{StaticResource KpProjectRenameMinWidth}" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpProjectRenameMaxWidth}" />
+  <!-- The label over the input, both where the name reads; in the title over the rail, before it on one line. -->
+  <Style Selector="Grid.project-name > TextBlock.label">
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="Grid.project-name > ctl|KpIcon">
+    <Setter Property="Grid.Row" Value="1" />
+  </Style>
+  <Style Selector="Grid.project-name > TextBox.field">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+    <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+  </Style>
+  <!-- In the danger text on the chosen row too, whose captions take the row's ink. -->
+  <Style Selector="Grid.project-name > TextBlock.caption">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="Grid.Row" Value="2" />
+    <Setter Property="Grid.Column" Value="1" />
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Grid.project-name">
+    <Setter Property="MinHeight" Value="{DynamicResource KpBarHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpProjectNameTitleMargin}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Grid.project-name > ctl|KpIcon">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Grid.project-name > TextBlock.label">
+    <Setter Property="Grid.Row" Value="1" />
+    <Setter Property="Grid.ColumnSpan" Value="1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="{DynamicResource KpPlaceIconMargin}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Grid.project-name > TextBox.field">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
+    <Setter Property="Grid.Column" Value="2" />
+    <Setter Property="Grid.ColumnSpan" Value="1" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Grid.project-name > TextBlock.caption">
+    <Setter Property="Grid.Column" Value="2" />
+    <Setter Property="Grid.ColumnSpan" Value="1" />
   </Style>
   <Style Selector="StackPanel.folder-list">
     <Setter Property="Spacing" Value="{StaticResource KpFolderListSpacing}" />

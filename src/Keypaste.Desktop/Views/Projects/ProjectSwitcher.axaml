@@ -2,13 +2,15 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
              x:Class="Keypaste.Desktop.Views.Projects.ProjectSwitcher"
              x:DataType="vm:EnvSetsViewModel">
 
   <!-- The open project's name with ⌄, whose menu opens another project where the sidebar lists none. -->
   <StackPanel Classes="list-head title-menu">
-    <Panel Height="{DynamicResource KpBarHeight}">
+    <projects:ProjectNameEdit Classes="in-title" DataContext="{Binding RenamingProject}" IsVisible="{Binding $parent[projects:ProjectSwitcher].((vm:EnvSetsViewModel)DataContext).RenamingProject, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+    <Panel IsVisible="{Binding RenamingProject, Converter={x:Static ObjectConverters.IsNull}}" Height="{DynamicResource KpBarHeight}">
       <Button Name="ProjectMenu" Classes="ghost title-menu" ToolTip.Tip="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}">
         <AutomationProperties.Name>
           <MultiBinding StringFormat="{}{0}, {1}">

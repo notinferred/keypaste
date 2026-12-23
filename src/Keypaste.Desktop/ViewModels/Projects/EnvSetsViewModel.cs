@@ -119,7 +119,10 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
             if (SetProperty(ref _open, value))
             {
+                previous?.PropertyChanged -= OnOpenProjectChanged;
+                value?.PropertyChanged += OnOpenProjectChanged;
                 OnPropertyChanged(nameof(HasOpenProject));
+                OnPropertyChanged(nameof(RenamingProject));
                 OnPropertyChanged(nameof(IsEmpty));
                 OnPropertyChanged(nameof(ShowsStages));
                 // Disposed on the way out: it holds a reveal slot and a table read from an open
@@ -130,6 +133,17 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     }
 
     internal bool HasOpenProject => _open is not null;
+
+    /// <summary>The open project while its new name is typed where its name reads, or null.</summary>
+    internal EnvProjectViewModel? RenamingProject => _open is { IsRenaming: true } renaming ? renaming : null;
+
+    private void OnOpenProjectChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EnvProjectViewModel.IsRenaming))
+        {
+            OnPropertyChanged(nameof(RenamingProject));
+        }
+    }
 
     /// <summary>Whether there is no project to show, open, in the vault or being made.</summary>
     internal bool IsEmpty => !HasProjects && !HasOpenProject && !IsAdding;

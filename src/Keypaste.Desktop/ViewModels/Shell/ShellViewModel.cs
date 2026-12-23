@@ -1473,7 +1473,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnProjectsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(EnvSetsViewModel.OpenProject) or nameof(EnvSetsViewModel.IsAdding) && sender is EnvSetsViewModel projects)
+        if (e.PropertyName is nameof(EnvSetsViewModel.OpenProject) or nameof(EnvSetsViewModel.IsAdding) or nameof(EnvSetsViewModel.RenamingProject) && sender is EnvSetsViewModel projects)
         {
             FollowOpenProject(projects);
         }

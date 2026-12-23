@@ -297,11 +297,14 @@
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
-                    <ctl:KpIcon Classes="place-icon" Icon="box" />
-                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
-                  </Grid>
+                  <Panel>
+                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                      <ctl:KpIcon Classes="place-icon" Icon="box" />
+                      <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
+                    </Grid>
+                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
+                  </Panel>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:FolderRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">

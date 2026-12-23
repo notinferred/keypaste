@@ -492,31 +492,6 @@
                   </StackPanel>
                 </ctl:Card>
 
-                <!-- Rename…: the new name, what it changes, and the folder's references, written only on Rename. -->
-                <ctl:Card Name="RenameForm" IsVisible="{Binding IsRenaming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmRenameCommand}" ctl:FormKeys.Cancel="{Binding CancelRenameCommand}">
-                  <StackPanel Classes="form-body">
-                    <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.RenameProject}" />
-                    <TextBlock Classes="label" Text="{x:Static res:Strings.NewName}" />
-                    <TextBox Name="RenameTo" Classes="field mono rename-input" DataValidationErrors.HasErrors="{Binding HasRenameProblem}" Text="{Binding RenameTo}" HorizontalAlignment="Left"
-                             ctl:FocusOn.Requests="{Binding RenameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.NewName}" />
-                    <TextBlock Classes="caption danger" TextWrapping="Wrap" IsVisible="{Binding HasRenameProblem}" Text="{Binding RenameProblem}" ctl:Announcer.Says="{Binding RenameProblem}" />
-                    <ItemsControl ItemsSource="{Binding RenameLines}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                          <TextBlock Classes="caption projects-form-line" Text="{Binding}" TextWrapping="Wrap" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <CheckBox Name="RenameReferences" IsChecked="{Binding UpdatesReferences}" Content="{Binding ReferenceUpdate}" IsVisible="{Binding OffersReferenceUpdate}" />
-                    <StackPanel Classes="form-buttons">
-                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRenameCommand}" />
-                      <Button Name="ConfirmRename" Classes="primary" Content="{x:Static res:Strings.Rename}" Command="{Binding ConfirmRenameCommand}" />
-                    </StackPanel>
-                  </StackPanel>
-                </ctl:Card>
-
-
-
                 <StackPanel Classes="project-page" IsVisible="{Binding ShowingKeys}" ctl:PasteAnywhere.Command="{Binding Paste.PasteCommand}">
                   <!-- A stage with no variable: how to give it one. -->
                   <Panel Classes="no-variables" IsVisible="{Binding ShowsEmptyStage}">

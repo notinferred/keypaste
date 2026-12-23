@@ -68,6 +68,7 @@ internal sealed partial class ShellView : UserControl
         nav.ContainerPrepared += OnPlaceRowPrepared;
         rail.ContainerPrepared += OnPlaceRowPrepared;
         rail.ContainerPrepared += OnRailRowPrepared;
+        nav.ContainerPrepared += (_, e) => e.Container.Classes.Set("editing", e.Container.DataContext is ProjectRow { IsRenaming: true });
         rail.AddHandler(PointerPressedEvent, OnRailFoldersPressed, RoutingStrategies.Tunnel);
         rail.AddHandler(TappedEvent, OnPlaceTapped);
         nav.AddHandler(TappedEvent, OnPlaceTapped);
@@ -256,6 +257,28 @@ internal sealed partial class ShellView : UserControl
                 }
             },
             DispatcherPriority.Loaded);
+
+    /// <summary>A project's name being typed keeps the keyboard when the row holding it is made again or the rail replaces it, and hands it to the project once it is saved or left.</summary>
+    private void KeepFocusOnProjectName()
+    {
+        if (_lastFocused is not Control { Name: "RenameTo" or "ProjectMenu" }
+            || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true })
+        {
+            return;
+        }
+
+        var name = this.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible);
+        var next = name.FirstOrDefault(control => control.Name == "RenameTo") ?? name.FirstOrDefault(control => control.Name == "ProjectMenu");
+
+        if (next is null)
+        {
+            FocusChosenRow();
+        }
+        else
+        {
+            GiveFocus(next, NavigationMethod.Directional);
+        }
+    }
 
     // Focusing a control that already holds focus adds its focus adorner a second time and throws.
     private static void GiveFocus(Control? control, NavigationMethod method)
@@ -635,6 +658,7 @@ internal sealed partial class ShellView : UserControl
         }
 
         _heldInSidebar = null;
+        KeepFocusOnProjectName();
         var row = new[] { PlacesList, FootList }
             .Select(list => list.Items.FirstOrDefault(row => ShellViewModel.IsSamePlace(row, held.Row)) is { } same ? list.ContainerFromItem(same) : null)
             .FirstOrDefault(row => row is not null);
@@ -686,6 +710,7 @@ internal sealed partial class ShellView : UserControl
                 {
                     this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
                     this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailRow;
+                    KeepFocusOnProjectName();
                 },
                 DispatcherPriority.Loaded);
         }
