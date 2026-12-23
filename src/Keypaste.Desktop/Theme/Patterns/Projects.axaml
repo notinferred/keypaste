@@ -227,8 +227,8 @@
   <Style Selector="Border.name-line.wrong">
     <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
-  <!-- The name being typed is marked by its line, so its icon isn't the chosen row's. -->
-  <Style Selector="Border.name-line > Grid > ctl|KpIcon">
+  <!-- A stage being named is marked by its line, so its icon isn't the chosen row's; the open project's stays, as it is still the place in view. -->
+  <Style Selector=":is(UserControl).in-row Border.name-line > Grid > ctl|KpIcon">
     <Setter Property="TextElement.Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="Border.name-line > Grid > TextBox.bare">

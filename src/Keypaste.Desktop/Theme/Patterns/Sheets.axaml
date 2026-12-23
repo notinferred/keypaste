@@ -30,7 +30,7 @@
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
       TextBlock.sheets-amount           a boxed row's count of what an import brings, at the value's end
-      Grid.sheets-lands                 an item and where it lands, as a group's row, its name TextBlock.words when it is words; StackPanel.sheets-loss an item left out and why
+      Grid.sheets-lands                 an item and where it lands, as a group's row, its name TextBlock.words when it is words, TextBlock.path when it is a folder's path; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
       StackPanel.sheets-options         Import's kinds of file, 2 apart, 16 under the sub line: each 40 high, a RadioButton.radio-row
                                         on the selection fill once chosen, its Grid.sheets-option the kind in words and its extensions in the
@@ -316,6 +316,9 @@
   <Style Selector="Grid.sheets-lands > TextBlock.words">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="Grid.sheets-lands > TextBlock.path">
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
   </Style>
   <Style Selector="Grid.sheets-lands > TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />

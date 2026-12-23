@@ -747,7 +747,7 @@
                 <Border Classes="boxed-row flush">
                   <Grid Classes="sheets-lands" ColumnDefinitions="Auto,*,Auto">
                     <ctl:KpIcon Icon="{Binding Icon}" />
-                    <TextBlock Grid.Column="1" Classes="lands" Classes.words="{Binding !IsName}" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="lands" Classes.words="{Binding !IsName}" Classes.path="{Binding IsPath}" Text="{Binding Name}" ToolTip.Tip="{Binding Tip}" />
                     <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
                   </Grid>
                 </Border>

@@ -205,11 +205,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The variables, masked.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Count))]
     internal partial IReadOnlyList<EnvVariableRow> Variables { get; private set; } = [];
-
-    /// <summary>How many variables this project holds.</summary>
-    internal int Count => Variables.Count;
 
     /// <summary>Told once the run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
     internal Action? RunCommandCopied { get; init; }

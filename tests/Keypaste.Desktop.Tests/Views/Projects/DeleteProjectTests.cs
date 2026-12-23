@@ -1,7 +1,10 @@
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Shell;
@@ -27,11 +30,34 @@ public sealed class DeleteProjectTests
 
         Assert.True(shell.Named<Button>("CancelRemoval").IsFocused);
         Assert.Equal(["dev", "work"], project.Removal!.Rows.Select(row => Path.GetFileName(row.Name)));
+        var path = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Text == project.Removal.Rows[^1].Name && text.Classes.Contains("lands"));
+        Assert.Equal((TextTrimming.PrefixCharacterEllipsis, path.Text), (path.TextTrimming, ToolTip.GetTip(path)));
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
         shell.Settle();
 
         Assert.Empty(Names(shell.Session));
         Assert.Empty(Links(shell));
+    });
+
+    /// <summary>A stage that lacks a variable, in view when Delete is chosen, doesn't make the project look smaller than what goes.</summary>
+    [Theory]
+    [InlineData("dev")]
+    [InlineData("prod")]
+    public Task The_sheet_counts_every_stages_variables_whichever_is_in_view(string stage) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-delete-counts-", vault =>
+        {
+            ProjectVariables.Set(vault, "shop", "dev", "PORT", "80");
+            ProjectVariables.Set(vault, "shop", "prod", "PORT", "443");
+            ProjectVariables.Set(vault, "shop", "prod", "SENTRY_DSN", "dsn");
+        });
+        var screen = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        screen.OpenCommand.Press("shop");
+        screen.OpenProject!.SelectedProfile = stage;
+
+        screen.OpenProject.BeginDeleteCommand.Press();
+
+        Assert.Equal("2 stages, 2 variables", screen.OpenProject.Removal!.Rows[0].Amount);
     });
 
     /// <summary>A vault that keeps no Trash loses the typed values for good, so the sheet says so.</summary>

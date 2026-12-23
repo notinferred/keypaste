@@ -44,8 +44,8 @@ internal sealed partial class EnvProjectViewModel
             UseText.DeleteEnvironment(DisplayName),
             deletion.Recycles || deletion.ToTrash.Count == 0 ? Strings.DeleteProjectStatement : Strings.DeleteProjectErasingStatement,
             [
-                new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Count)),
-                .. Seal.AllowedFolders.Select(folder => new ProjectRemovalRow("folder", folder.Shown, Strings.LinkedFolder)),
+                new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Rows.Count)),
+                .. Seal.AllowedFolders.Select(folder => new ProjectRemovalRow("folder", folder.Shown, Strings.LinkedFolder) { IsPath = true }),
                 .. Unprotected(deletion.Loosened),
             ],
             UseText.DeleteNamed(DisplayName),

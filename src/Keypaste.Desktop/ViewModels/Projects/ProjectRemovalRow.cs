@@ -8,4 +8,10 @@ internal sealed record ProjectRemovalRow(string Icon, string Name, string Amount
 {
     /// <summary>Whether the name is one the vault or the disk holds, drawn in the monospace, rather than words.</summary>
     internal bool IsName { get; init; } = true;
+
+    /// <summary>Whether the name is a folder's path, which keeps its end when it is too long.</summary>
+    internal bool IsPath { get; init; }
+
+    /// <summary>The whole path, shown when it is pointed at.</summary>
+    internal string? Tip => IsPath ? Name : null;
 }
