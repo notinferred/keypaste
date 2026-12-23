@@ -12,6 +12,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -232,6 +233,66 @@ public sealed class ProjectVariablesDrawnTests
                 items.DeleteCommand.ExecuteAsync(null).Finish();
                 RenderedShell.Drain();
                 Assert.Equal(["github"], shell.Session.Unlocked!.ReadRecycled().Select(item => item.Title).Where(title => title != "variables"));
+                break;
+        }
+    });
+
+    /// <summary>
+    /// Back by keyboard, where the item stands alone, goes from a variable to the list's first item, as the variable has no row there; in an
+    /// empty list it goes to what the list offers, or to the sidebar's place when it offers nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("items")]
+    [InlineData("variables")]
+    [InlineData("search")]
+    public Task Back_by_keyboard_always_leaves_something_focused(string holds) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-variables-", vault =>
+        {
+            OwnItem(vault);
+
+            if (holds == "variables")
+            {
+                Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(string.Empty, "github"), out _));
+            }
+        });
+        shell.Window.Width = 720;
+        shell.Window.Height = 520;
+
+        // An empty result opens no item, so there the pane that hides is New item's form.
+        if (holds == "search")
+        {
+            shell.Shell.SearchBar.Run("nothing-has-this");
+            Assert.IsType<EntriesViewModel>(shell.Shell.Content).BeginAddCommand.Execute(null);
+        }
+        else
+        {
+            shell.Show<EntriesViewModel>(DestinationKind.Entries);
+            shell.Shell.OpenEntry(_stripe with { Uuid = shell.Session.Unlocked!.EntryUuid(_stripe) }, shell.Session);
+        }
+
+        RenderedShell.Drain();
+        var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        var back = shell.Named<Button>("BackToList");
+        Assert.True(back.Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.Null(items.Detail);
+        var focused = Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.True(focused.IsEffectivelyVisible);
+
+        switch (holds)
+        {
+            case "items":
+                Assert.Same(items.Rows[0], Assert.IsType<ListBoxItem>(focused).DataContext);
+                break;
+            case "variables":
+                Assert.Same(shell.Shell.Place(ItemPlace.All), Assert.IsType<ListBoxItem>(focused).DataContext);
+                break;
+            default:
+                Assert.Equal("ClearSearch", focused.Name);
                 break;
         }
     });

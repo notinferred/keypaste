@@ -263,6 +263,30 @@ public sealed class EntryActivityRowsTests
         }
     }
 
+    /// <summary>An agent's globs match the title the vault holds, so the warning a rename gives names that one, whatever the page shows a variable by.</summary>
+    [Fact]
+    public async Task A_variables_rename_warning_names_the_title_agents_see()
+    {
+        await using var app = await App.StartAsync();
+        var vault = app.Authority.Session.Unlocked!;
+        Assert.Null(new EnvStore(vault).Set("billing", "dev", "STRIPE_KEY", "sk-test").Refusal);
+        Assert.Null(new EnvStore(vault).Set("billing", "prod", "STRIPE_KEY", "sk-live").Refusal);
+        vault.Save();
+
+        await using (await app.AttachBridgeAsync(TempVault.Agent))
+        {
+            using var screen = app.Screen();
+            screen.Entries.Search = "STRIPE_KEY (2)";
+            screen.Entries.Selected = Assert.Single(screen.Entries.Rows);
+            var detail = screen.Entries.Detail!;
+            Assert.Equal("STRIPE_KEY", detail.DisplayTitle);
+            detail.EditCommand.Press();
+            detail.DraftTitle = "STRIPE_LIVE_KEY";
+
+            Assert.StartsWith("ci-probe sees STRIPE_KEY (2) by its title", detail.RenameAgentNote, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task TheAgentAccessCard_ListsClientsNewestFirst()
     {

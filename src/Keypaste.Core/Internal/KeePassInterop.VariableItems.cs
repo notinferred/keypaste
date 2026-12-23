@@ -41,7 +41,7 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        return items;
+        return VariableItem.ToldApart(items);
     }
 
     /// <summary>The one live item with this name as the project variable of its own it is, or null for any other item or none.</summary>
@@ -49,7 +49,10 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? VariableItemOf(found.Entry, name.GroupPath) : null;
+        // What names it depends on the vault's other variables, so it is taken from their list.
+        return Locate(name) is { } found && PathOf(found.Group) is { } path && VariableItemOf(found.Entry, path) is { Name: var own }
+            ? ReadVariableItems().FirstOrDefault(item => item.Name == own && string.Equals(item.Name.Uuid, own.Uuid, StringComparison.Ordinal))
+            : null;
     }
 
     private static VariableItem? VariableItemOf(PwEntry entry, string groupPath)

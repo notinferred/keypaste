@@ -229,6 +229,49 @@ public sealed class VariableItemTests : IDisposable
         Assert.Equal(both[..1], Read());
     }
 
+    /// <summary>The number goes only while the stages tell two of a name apart: in one stage each keeps its title, read in the list or alone.</summary>
+    [Fact]
+    public void Two_of_a_name_in_the_same_stages_keep_their_stored_titles()
+    {
+        Set("billing", "prod", "TOKEN");
+        Set("billing", "staging", "TOKEN");
+        var second = new EntryName("env/billing", "TOKEN (2)");
+        Assert.Equal(["TOKEN", "TOKEN", "TOKEN"], Shown());
+
+        Assert.True(_vault.RemoveTags(second, ["env:billing:prod"]));
+        Assert.True(_vault.AddTag(second, "env:billing"));
+        Assert.Equal(["TOKEN", "TOKEN (2)", "TOKEN"], Shown());
+
+        // One more stage tells them apart again, and the same stages in another order do not.
+        Assert.True(_vault.AddTag(second, "env:shop"));
+        Assert.Equal(["TOKEN", "TOKEN", "TOKEN"], Shown());
+        Assert.True(_vault.RemoveTags(_token, ["env:billing"]));
+        Assert.True(_vault.AddTag(_token, "env:shop"));
+        Assert.True(_vault.AddTag(_token, "env:billing"));
+        Assert.Equal(["TOKEN", "TOKEN (2)", "TOKEN"], Shown());
+    }
+
+    /// <summary>An item of the same title in Trash, or one that is no variable, takes no name from a variable.</summary>
+    [Fact]
+    public void Only_another_live_variable_keeps_the_number()
+    {
+        Set("billing", "prod", "TOKEN");
+        var second = new EntryName("env/billing", "TOKEN (2)");
+        Assert.True(_vault.RemoveTags(second, ["env:billing:prod"]));
+        Assert.True(_vault.AddTag(second, "env:billing"));
+        Assert.Equal(["TOKEN", "TOKEN (2)"], Shown());
+
+        Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(_token, out _));
+        Assert.Equal(["TOKEN"], Shown());
+    }
+
+    private List<string> Shown() =>
+        [.. _vault.ReadVariableItems().Select(item =>
+        {
+            Assert.Equal(item.Variable, _vault.ReadVariableItem(item.Name)!.Variable);
+            return item.Variable;
+        })];
+
     private List<string> Read(Vault? vault = null) =>
         [.. (vault ?? _vault).ReadVariableItems().Select(item => $"{item.Name.GroupPath}/{item.Name.Title} {string.Join(' ', item.Stages)}")];
 

@@ -539,7 +539,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     internal string? RenameAgentNote =>
         IsEditing && DraftTitle.Trim() != _editOpenedWith.Title && SeeingByName is { Count: > 0 } agents
-            ? $"{string.Join(", ", agents)} sees {DisplayTitle} by its title; renaming it can hide it from {string.Join(", ", agents)}."
+            ? $"{string.Join(", ", agents)} sees {UnnamedItem.Shown(Title, Url, Username)} by its title; renaming it can hide it from {string.Join(", ", agents)}."
             : null;
 
     /// <summary>The person's own custom fields while the item is edited, in the order the item lists them and then the ones the edit adds.</summary>

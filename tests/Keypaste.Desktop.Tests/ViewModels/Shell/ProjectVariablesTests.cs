@@ -444,6 +444,58 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal(UseText.MovedToTrash("API_TOKEN (billing › prod)"), items.Notice);
     }
 
+    /// <summary>Two of a name in one stage would read the same wherever they are named, so each keeps the title the vault holds.</summary>
+    [Fact]
+    public async Task Two_variables_of_a_name_in_one_stage_never_read_the_same()
+    {
+        var second = new EntryName("env/billing", "API_TOKEN (2)");
+        Write(_personal, vault => vault.RemoveTags(second, ["env:billing:prod"]) && vault.AddTag(second, "env:billing"));
+        using var shell = Shell();
+        shell.SearchBar.IsFocused = true;
+        shell.SearchBar.Text = "api_token";
+        Assert.Equal(["API_TOKEN (2), billing › dev", "API_TOKEN, billing › dev"], shell.SearchBar.Suggestions.Where(row => row.Kind == SuggestionKind.Item).Select(row => row.ToString()).Order(StringComparer.Ordinal));
+
+        shell.SearchBar.Run("api_token");
+        var items = Items(shell);
+        Assert.Equal(["API_TOKEN", "API_TOKEN (2)"], items.Rows.Select(row => row.DisplayTitle).Order(StringComparer.Ordinal));
+
+        foreach (var title in new[] { "API_TOKEN", "API_TOKEN (2)" })
+        {
+            items.Selected = items.Rows.Single(row => row.Title == title);
+            Assert.Equal(title, items.Detail!.DisplayTitle);
+            Assert.Equal($"Move {title} (billing › dev) to…", items.MoveTitle);
+            Assert.Equal($"Delete {title} (billing › dev) for good?", items.DeletePrompt);
+        }
+
+        await items.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(UseText.MovedToTrash("API_TOKEN (2) (billing › dev)"), items.Notice);
+        Assert.Equal("API_TOKEN", Assert.Single(items.Rows).DisplayTitle);
+    }
+
+    /// <summary>History compares what is stored: a variable shown without its number has not changed its title, and one whose number alone changed has.</summary>
+    [Fact]
+    public void History_says_a_variables_title_changed_only_when_the_stored_one_did()
+    {
+        var second = new EntryName("env/billing", "API_TOKEN (2)");
+        Write(_personal, vault => vault.UpdateEntry(vault.Find(second)! with { Notes = "rotate in May" }));
+        Assert.Equal((false, Strings.Notes), Earlier("api_token (2)"));
+
+        Write(_personal, vault => vault.RenameEntry(second, "API_TOKEN (3)", out _) == OrganizeOutcome.Renamed);
+        Assert.Equal((true, $"{Strings.Title}, {Strings.Notes}"), Earlier("api_token (3)"));
+
+        (bool TitleDiffers, string Changes) Earlier(string search)
+        {
+            using var shell = Shell();
+            shell.SearchBar.Run(search);
+            var items = Items(shell);
+            items.Selected = Assert.Single(items.Rows);
+            var history = items.Detail!.History;
+            history.ToggleCommand.Execute(null);
+            var newest = history.Rows[0];
+            return (newest.TitleDiffers, newest.Changes);
+        }
+    }
+
     [Fact]
     public void An_item_a_person_titled_keeps_the_title()
     {

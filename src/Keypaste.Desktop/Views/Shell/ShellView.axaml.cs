@@ -468,7 +468,7 @@ internal sealed partial class ShellView : UserControl
     }
 
     /// <summary>Gives the keyboard to the sidebar's chosen row.</summary>
-    private void FocusChosenRow()
+    internal void FocusChosenRow()
     {
         var rail = _shell is { ShowsRail: true };
         var chosen = (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? this.FindControl<ListBox>(rail ? "RailNav" : "Nav")!.ContainerFromItem(row)
