@@ -59,6 +59,7 @@ You can also let the way you installed keypaste remove it. These keep the `.keyp
 - **`keypaste uninstall` says keypaste is open.** Quit keypaste, then run it again.
 - **keypaste opens again and says it couldn't remove all of it.** The password was cancelled or a step failed. Uninstall again, or remove what it lists [by hand](#by-hand).
 - **keypaste is gone and its settings or activity log are still there.** A file another program holds open can't go, and keypaste is no longer there to say so. Look in the `.keypaste` folder in your home folder: the files, or a folder named "keypaste settings and activity log", may be left. Move anything of yours out, then delete them.
+- **An AI tool "could not be started".** The tool is still connected to keypaste, but its installation is broken. Reinstall the tool, or delete keypaste's entry from its settings file, then uninstall keypaste again.
 - **`keypaste uninstall` says "Not finished".** Remove what it names by hand, as [the full details](../desktop.md#when-the-app-is-already-gone) say.
 - **keypaste is already deleted, or is 1.0.1 or earlier,** which has no **Help › Uninstall keypaste…**. Remove its parts [by hand](../desktop.md#when-the-app-is-already-gone).
 

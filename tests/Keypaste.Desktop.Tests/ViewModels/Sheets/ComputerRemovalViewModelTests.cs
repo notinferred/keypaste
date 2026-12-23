@@ -111,6 +111,28 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(["stopped setting up browsers", "started setting up browsers"], _happened);
     }
 
+    /// <summary>Opening starts no AI tool; one whose command doesn't start is in the list, and once the person removes, still connected with why, and keypaste stays.</summary>
+    [Fact]
+    public async Task An_AI_tool_that_does_not_start_is_listed_and_said_to_be_still_connected()
+    {
+        var tools = new Agents.FakeTools(_home).ClaudeCode(connected: true);
+        tools.Runner.DoesNotStart = "claude";
+        using var screen = Whole(link: null, tools: tools);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Contains(new RemovalRow("Claude Code", "Disconnected"), screen.Rows);
+        Assert.Empty(tools.Runner.Calls);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(RemovalStage.Unfinished, screen.Stage);
+        Assert.Equal(new RemovalRow("Claude Code", "Still connected", Reason: "Claude Code could not be started."), screen.NotRemoved[0]);
+        Assert.Equal(["claude mcp remove --scope user keypaste"], tools.Runner.Calls);
+        Assert.Equal(["stopped setting up browsers"], _happened);
+        Assert.False(UninstalledMark.IsLeft(Kept));
+    }
+
     [Fact]
     public async Task Leaving_an_unfinished_removal_unread_starts_the_browser_check_again()
     {
@@ -443,8 +465,8 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(package ? "The app and its command" : "The app", screen.Rows[0].Text);
     }
 
-    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null) => new(
-        () => new ComputerRemoval(Machine, new NothingRuns()) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
+    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null, Agents.FakeTools? tools = null) => new(
+        () => new ComputerRemoval(tools?.Machine ?? Machine, tools is null ? new NothingRuns() : tools.Runner) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
         Kept,
         _route,
         _clock,

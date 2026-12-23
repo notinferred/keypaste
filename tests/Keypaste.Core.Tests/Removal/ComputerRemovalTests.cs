@@ -48,6 +48,8 @@ public sealed class ComputerRemovalTests : IDisposable
 
     private static McpClient Cursor => McpClientCatalog.Find("cursor")!;
 
+    private static McpClient ClaudeCode => McpClientCatalog.Find("claude-code")!;
+
     private static McpClient VsCode => McpClientCatalog.Find("vscode")!;
 
     private McpClientMachine Machine => McpClientMachine.From(name => _variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
@@ -140,6 +142,72 @@ public sealed class ComputerRemovalTests : IDisposable
         Assert.Equal("VS Code", tool.Name);
         Assert.NotEmpty(tool.Reason);
         Assert.Equal("{ not json", File.ReadAllText(unreadable));
+    }
+
+    /// <summary>Looking starts no AI tool; removing starts only the command of a tool that holds keypaste, which takes it out.</summary>
+    [Fact]
+    public void An_AI_tools_command_starts_only_once_the_person_removes_and_only_where_keypaste_is()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var codex = Seed(McpClientCatalog.Find("codex")!, "model = \"o\"\n");
+        Plant("claude");
+        Plant("codex");
+        var tools = new ToolCommands(starts: true) { Takes = () => File.WriteAllText(claude, """{"mcpServers": {"other": {}}}""") };
+        var removal = new ComputerRemoval(Machine, tools);
+
+        var plan = removal.Plan();
+
+        Assert.Equal([(RemovalKind.AiTool, "Claude Code")], plan.Steps.Select(step => (step.Kind, step.Name)));
+        Assert.Empty(plan.Unchecked);
+        Assert.Empty(tools.Calls);
+
+        var result = Assert.Single(removal.Remove(plan));
+
+        Assert.True(result.Removed, result.Reason);
+        Assert.Equal(["claude mcp remove --scope user keypaste"], tools.Calls);
+        Assert.True(removal.Plan().IsEmpty);
+        Assert.Equal("model = \"o\"\n", File.ReadAllText(codex));
+    }
+
+    /// <summary>A tool whose command is there but doesn't start still holds keypaste, so it is listed, said not to have started and left as it is, and the rest goes.</summary>
+    [Fact]
+    public void An_AI_tool_whose_command_does_not_start_is_listed_and_said_to_be_left()
+    {
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var cursor = Seed(Cursor, _holdingKeypaste);
+        Plant("claude");
+        var tools = new ToolCommands(starts: false);
+        var removal = new ComputerRemoval(Machine, tools);
+
+        var plan = removal.Plan();
+
+        Assert.Equal(["Claude Code", "Cursor"], plan.Connected.Order(StringComparer.Ordinal));
+        Assert.Empty(tools.Calls);
+
+        var results = removal.Remove(plan).ToDictionary(result => result.Step.Name, result => result.Reason);
+
+        Assert.Equal("Claude Code could not be started", results["Claude Code"]);
+        Assert.Null(results["Cursor"]);
+        Assert.Equal(_holdingKeypaste, File.ReadAllText(claude));
+        Assert.DoesNotContain("keypaste", File.ReadAllText(cursor), StringComparison.Ordinal);
+        Assert.Equal(["Claude Code"], removal.Plan().Connected);
+    }
+
+    /// <summary>A tool with its own command whose settings don't read is named without being started, and left.</summary>
+    [Fact]
+    public void An_AI_tool_whose_settings_do_not_read_is_named_without_being_started()
+    {
+        var claude = Seed(ClaudeCode, "{ not json");
+        Plant("claude");
+        var tools = new ToolCommands(starts: true);
+        var removal = new ComputerRemoval(Machine, tools);
+
+        var plan = removal.Plan();
+
+        Assert.Equal("Claude Code", Assert.Single(plan.Unchecked).Name);
+        Assert.Empty(removal.Remove(plan));
+        Assert.Empty(tools.Calls);
+        Assert.Equal("{ not json", File.ReadAllText(claude));
     }
 
     [Fact]
@@ -392,6 +460,39 @@ public sealed class ComputerRemovalTests : IDisposable
         {
             using var key = Registry.CurrentUser.CreateSubKey(_places.RegistryKey(browser));
             key.SetValue(null, file);
+        }
+    }
+
+    // A tool's command on this computer's PATH, which nothing runs: a runner of the test's answers for it.
+    private void Plant(string command)
+    {
+        var path = Path.Combine(_variables["PATH"], OperatingSystem.IsWindows() ? command + ".exe" : command);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "#!/bin/sh\n");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    /// <summary>Records each command an AI tool would be started with, and answers as one that starts or doesn't.</summary>
+    private sealed class ToolCommands(bool starts) : IProcessRunner
+    {
+        internal List<string> Calls { get; } = [];
+
+        internal Action? Takes { get; init; }
+
+        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
+        {
+            Calls.Add($"{Path.GetFileNameWithoutExtension(fileName)} {string.Join(' ', arguments)}");
+
+            if (starts)
+            {
+                Takes?.Invoke();
+            }
+
+            return new ProcessResult(ToolFound: starts, ExitCode: starts ? 0 : -1, string.Empty, string.Empty);
         }
     }
 

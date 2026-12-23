@@ -397,6 +397,35 @@ public sealed class UninstallVerbTests : IDisposable
         Assert.Equal("{ not json", File.ReadAllText(vsCode));
     }
 
+    /// <summary>A tool whose command doesn't start still holds keypaste, so it is listed and named as left, and the installer that ran this hears it is unfinished.</summary>
+    [Fact]
+    public void An_AI_tool_that_does_not_start_is_listed_and_leaves_the_removal_unfinished()
+    {
+        var machine = McpClientMachine.From(name => _harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
+        var settings = McpClientCatalog.Find("claude-code")!.Configuration!.PathOn(machine)!;
+        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
+        File.WriteAllText(settings, _holdingKeypaste);
+        var command = Path.Combine(_harness.Environment["PATH"], OperatingSystem.IsWindows() ? "claude.exe" : "claude");
+        Directory.CreateDirectory(Path.GetDirectoryName(command)!);
+        File.WriteAllText(command, "#!/bin/sh\n");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(command, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        _login.Entry = LoginEntry.Keypaste;
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains(Lines(_harness.Out), line => line.EndsWith("Claude Code", StringComparison.Ordinal));
+        Assert.Contains("Claude Code could not be started; remove it by hand", _harness.Err, StringComparison.Ordinal);
+        Assert.EndsWith("mcp remove --scope user keypaste", Assert.Single(_harness.ProcessRunner.Calls), StringComparison.Ordinal);
+        Assert.Equal(1, _login.Disables);
+        Assert.Equal(_holdingKeypaste, File.ReadAllText(settings));
+        Assert.False(UninstalledMark.IsLeft(Home), "an unfinished removal left the mark");
+    }
+
     [Fact]
     public void A_login_entry_the_person_wrote_is_said_as_left_and_never_removed()
     {

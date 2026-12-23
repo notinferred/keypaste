@@ -118,7 +118,7 @@ public sealed class ComputerRemoval
 
     /// <summary>Initializes a removal from one user's computer.</summary>
     /// <param name="machine">Where the AI tools and their files are.</param>
-    /// <param name="runner">Runs each AI tool's own command.</param>
+    /// <param name="runner">Runs the own command of each AI tool keypaste is taken out of, as it is removed.</param>
     public ComputerRemoval(McpClientMachine machine, IProcessRunner runner)
     {
         ArgumentNullException.ThrowIfNull(machine);
@@ -152,8 +152,8 @@ public sealed class ComputerRemoval
     /// <summary>Gets Touch ID's keys in the keychain, or null where this program cannot reach them.</summary>
     public ITouchIdKeys? TouchIdKeys { get; init; }
 
-    /// <summary>Finds what keypaste added, starting each AI tool's own command to ask whether it holds keypaste.</summary>
-    /// <returns>What a removal would take out, and the tools it could not read.</returns>
+    /// <summary>Finds what keypaste added, starting no AI tool: each one's own settings file says whether it holds keypaste.</summary>
+    /// <returns>What a removal would take out, and the tools it could not read. A tool whose command doesn't start is among the steps, and <see cref="Remove"/> says so.</returns>
     public RemovalPlan Plan()
     {
         var steps = new List<RemovalStep>();
@@ -162,7 +162,7 @@ public sealed class ComputerRemoval
 
         foreach (var client in McpClientCatalog.For(_machine.Platform))
         {
-            var detection = McpClientSetup.Detect(client, _machine, _runner);
+            var detection = McpClientSetup.Locate(client, _machine);
 
             if (!detection.Found)
             {
