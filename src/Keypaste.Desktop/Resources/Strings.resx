@@ -778,7 +778,6 @@
   <data name="Value" xml:space="preserve"><value>Value</value></data>
   <data name="Type" xml:space="preserve"><value>Type</value></data>
   <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
-  <data name="SameAsValue" xml:space="preserve"><value>Same as {0}</value></data>
   <data name="NoVariablesInValueYet" xml:space="preserve"><value>No variables in {0} yet. Add one above, or paste a .env anywhere in the list.</value></data>
   <data name="PasteIntoValue" xml:space="preserve"><value>Paste into {0}</value></data>
   <data name="PasteAdds" xml:space="preserve"><value>new</value></data>

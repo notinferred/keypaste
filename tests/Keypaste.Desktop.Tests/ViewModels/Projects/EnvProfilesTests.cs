@@ -291,7 +291,7 @@ public sealed class EnvProfilesTests : IDisposable
     }
 
     [Fact]
-    public void A_value_another_stage_repeats_says_so_in_place_of_its_mask()
+    public void A_value_another_stage_repeats_shows_its_mask_as_any_other()
     {
         ProjectVariables.Set(_session.Unlocked!, "acme-api", "staging", "DATABASE_URL", "dev-db");
         _session.Unlocked!.Save();
@@ -300,9 +300,9 @@ public sealed class EnvProfilesTests : IDisposable
         project.SelectedProfile = "staging";
 
         var database = project.Rows.Single(row => row.Key == "DATABASE_URL");
-        Assert.True(database.IsSameAs);
-        Assert.Equal("Same as dev", database.SameAsNote);
-        Assert.Equal(0, database.MaskedLength);
+        Assert.True(database.HasValue);
+        Assert.Equal(Mask.Stored, database.Selected.Label);
+        Assert.DoesNotContain("same as", database.Selected.Tip, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(database.From);
         Assert.Empty(database.FromNote);
         Assert.Equal("Missing in dev and staging", project.Rows.Single(row => row.Key == "SENTRY_DSN").MissingNote);

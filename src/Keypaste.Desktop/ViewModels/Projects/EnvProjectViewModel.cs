@@ -873,7 +873,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 profile,
                 state,
                 known?.Problems ?? [],
-                known?.SameValueAs ?? [],
                 variable,
                 new RelayCommand(() => Act(key, profile, state)))
             {

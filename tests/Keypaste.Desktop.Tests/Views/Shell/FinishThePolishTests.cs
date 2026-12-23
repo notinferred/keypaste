@@ -357,14 +357,14 @@ public sealed class FinishThePolishTests
         using var shell = new RenderedShell("keypaste-tight-env-", vault =>
         {
             ProjectVariables.Set(vault, "billing", "dev", "SHARED", "value");
-            ProjectVariables.Set(vault, "billing", "staging", "SHARED", "value");
+            ProjectVariables.Set(vault, "billing", "staging", "OTHER", "value");
             ProjectVariables.Set(vault, "billing", "prod", "SHARED", "other");
         });
         shell.Window.Width = width * percent / 100d;
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         shell.Frame();
 
-        var note = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == "Same as staging");
+        var note = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(block => block.IsEffectivelyVisible && block.Text == "set in staging");
         Assert.All(note.TextLayout.TextLines, line => Assert.False(line.HasCollapsed, $"the note is cut at {width}"));
         var overprints = ReachableControls.Problems(shell.Window).Where(problem => problem.Contains("overprints", StringComparison.Ordinal)).ToList();
         Assert.True(overprints.Count == 0, string.Join(Environment.NewLine, overprints));

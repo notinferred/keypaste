@@ -1063,7 +1063,6 @@ public static class Strings
     public static string RunWithProjectVariables => Manager.GetString("RunWithProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string RunningIn => Manager.GetString("RunningIn", CultureInfo.CurrentUICulture)!;
     public static string SaidByTheAgentNotVerified => Manager.GetString("SaidByTheAgentNotVerified", CultureInfo.CurrentUICulture)!;
-    public static string SameAsValue => Manager.GetString("SameAsValue", CultureInfo.CurrentUICulture)!;
     public static string Save => Manager.GetString("Save", CultureInfo.CurrentUICulture)!;
     public static string SaveACopy => Manager.GetString("SaveACopy", CultureInfo.CurrentUICulture)!;
     public static string SaveACopyOfTheAttachment => Manager.GetString("SaveACopyOfTheAttachment", CultureInfo.CurrentUICulture)!;

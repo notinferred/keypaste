@@ -567,9 +567,6 @@ internal static class UseText
     /// <summary>Beside Not set, the stages that hold the variable: "set in prod", "set in staging and prod".</summary>
     internal static string SetIn(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SetInValue, Sentence(stages));
 
-    /// <summary>"Same as staging", where a value repeats other stages'.</summary>
-    internal static string SameAs(IReadOnlyList<string> stages) => string.Format(CultureInfo.CurrentCulture, Strings.SameAsValue, Sentence(stages));
-
     /// <summary>"dev, staging and prod", for two names or more.</summary>
     internal static string And(IReadOnlyList<string> names) =>
         string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", names.Take(names.Count - 1)), names[^1]);

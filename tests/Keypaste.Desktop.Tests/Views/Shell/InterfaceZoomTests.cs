@@ -325,15 +325,18 @@ public sealed class InterfaceZoomTests
         using var shell = new RenderedShell("keypaste-zoom-note-", vault =>
         {
             Keypaste.Core.Tests.ProjectVariables.Set(vault, "billing", "SHARED", "value");
-            Keypaste.Core.Tests.ProjectVariables.Set(vault, "billing", "staging", "SHARED", "value");
+            var other = new Keypaste.Core.EntryName("services", "Billing's payment provider for every regional storefront");
+            vault.AddEntry(new Keypaste.Core.VaultEntry { GroupPath = other.GroupPath, Title = other.Title, Password = "login" });
+            Assert.True(vault.SetFields(other, [new Keypaste.Core.FieldWrite("PAYMENT_KEY", "value")]));
+            Assert.True(vault.AddTag(other, "env:billing"));
         });
         shell.Window.Width = 720 * percent / 100d;
         shell.Window.Height = 520 * percent / 100d;
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         shell.Frame();
 
-        var notes = shell.Window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Text?.StartsWith("Same as ", StringComparison.Ordinal) == true).ToList();
-        Assert.NotEmpty(notes);
+        var notes = shell.Window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Text?.StartsWith("From ", StringComparison.Ordinal) == true).ToList();
+        Assert.True(Assert.Single(notes).TextLayout.TextLines.Count > 1, "the note does not wrap");
         Assert.DoesNotContain(ReachableControls.Problems(shell.Window), problem => problem.Contains("overprints", StringComparison.Ordinal));
     });
 

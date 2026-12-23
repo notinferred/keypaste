@@ -688,21 +688,12 @@
                                                              Subject="{Binding DisplayKey}"
                                                              CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
                                                              AutomationProperties.AutomationId="{Binding Key, StringFormat='CopyVariable:{0}'}">
-                                            <Panel>
-                                              <!-- "Same as" stands where the dots would, and a shown value covers it. -->
-                                              <!-- Docked, not stacked, so a narrow row trims the note instead of drawing it past the value's room. -->
-                                              <DockPanel VerticalAlignment="Center" HorizontalAlignment="Left"
-                                                         IsVisible="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).IsSameAs, FallbackValue={x:False}}">
-                                                <ctl:KpIcon Classes="muted small projects-same-as" DockPanel.Dock="Left" Icon="link" />
-                                                <TextBlock Classes="muted size-13" Text="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).SameAsNote, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
-                                              </DockPanel>
-                                              <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
-                                              <ctl:RevealedValue Source="{Binding}"
-                                                                 MaskedLength="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext).MaskedLength, FallbackValue=10}"
-                                                                 HugsShownValue="True"
-                                                                 VerticalAlignment="Center"
-                                                                 RevealBackground="{DynamicResource KpSel}" />
-                                            </Panel>
+                                            <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
+                                            <ctl:RevealedValue Source="{Binding}"
+                                                               MaskedLength="{x:Static pres:Mask.StoredDots}"
+                                                               HugsShownValue="True"
+                                                               VerticalAlignment="Center"
+                                                               RevealBackground="{DynamicResource KpSel}" />
                                           </ctl:CopyableValue>
                                           <!-- Edited in place, as an item's field is: a masked input on its line, empty until typed, then Generate, Cancel and Save. -->
                                           <StackPanel Classes="edit-in-row" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True"

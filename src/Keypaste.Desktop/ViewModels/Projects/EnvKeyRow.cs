@@ -36,15 +36,6 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
         ? UseText.SetIn(stages)
         : string.Empty;
 
-    /// <summary>Whether the value repeats another stage's, which the row says in place of the mask.</summary>
-    internal bool IsSameAs => Selected.State == EnvCellState.Set && Selected.SameValueAs.Count > 0;
-
-    /// <summary>"Same as staging".</summary>
-    internal string SameAsNote => IsSameAs ? UseText.SameAs([.. Selected.SameValueAs.Select(stage => EntryNameSanitizer.Sanitize(stage).Text)]) : string.Empty;
-
-    /// <summary>How many dots stand for the value; none where the row says it repeats another stage's, so a shown value covers the words.</summary>
-    internal int MaskedLength => IsSameAs ? 0 : Presentation.Mask.StoredDots;
-
     /// <summary>Whether the value is drawn, masked or shown.</summary>
     internal bool HasValue => !IsMissingHere;
 
