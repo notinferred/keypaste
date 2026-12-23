@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Keypaste.Core;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -37,6 +38,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         + "its history for good. Nothing can arrive here until that setting is turned back on.";
 
     private readonly AppVaultSession _session;
+    private readonly ClipboardCountdown _clipboard;
 
     private TrashRow? _selected;
     private bool _sorting;
@@ -44,11 +46,13 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     /// <summary>The rows selected in the list, which Restore takes together when there are several.</summary>
     internal ObservableCollection<object> SelectedRows { get; } = [];
 
-    internal TrashViewModel(AppVaultSession session, TableState? table = null)
+    internal TrashViewModel(AppVaultSession session, ClipboardCountdown clipboard, TableState? table = null)
     {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(clipboard);
 
         _session = session;
+        _clipboard = clipboard;
         Table = table ?? TableStates.NewTrash();
         Table.OrderChanged += OnOrderChanged;
 
@@ -57,6 +61,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         {
             PurgeCommand?.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(HasSeveralSelected));
+
+            if (!_sorting)
+            {
+                OpenItem();
+            }
+
             OnPropertyChanged(nameof(DetailTitle));
             OnPropertyChanged(nameof(IsMachineTitle));
         };
@@ -100,11 +110,30 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(DetailTitle));
                 OnPropertyChanged(nameof(IsMachineTitle));
                 OnPropertyChanged(nameof(PurgePrompt));
+                OpenItem();
                 RestoreCommand.NotifyCanExecuteChanged();
                 PurgeCommand.NotifyCanExecuteChanged();
                 IsConfirmingPurge = false;
             }
         }
+    }
+
+    /// <summary>The chosen row's item, open to read, or null while none or several are chosen.</summary>
+    [ObservableProperty]
+    internal partial RecycledItemViewModel? Item { get; private set; }
+
+    private void OpenItem()
+    {
+        var row = HasSeveralSelected ? null : _selected;
+
+        if (row is not null && Item?.Row == row)
+        {
+            return;
+        }
+
+        var closed = Item;
+        Item = row is null ? null : RecycledItemViewModel.Open(_session, _clipboard, row);
+        closed?.Dispose();
     }
 
     /// <summary>How many items the bin holds, beside the list's title.</summary>
@@ -315,7 +344,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         var wanted = _selected?.Id;
 
-        Rows = [.. Arranged(vault.ReadRecycled().Select(recycled => new TrashRow(recycled)))];
+        Rows = [.. Arranged(vault.ReadRecycled().Select(recycled => new TrashRow(recycled, _session.Clock.GetUtcNow())))];
 
         Selected = wanted is { } id ? Rows.FirstOrDefault(row => row.Id == id) : null;
 
@@ -360,6 +389,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     {
         Table.OrderChanged -= OnOrderChanged;
         Rows = [];
+        SelectedRows.Clear();
         Selected = null;
         IsConfirmingPurge = false;
         IsConfirmingEmpty = false;

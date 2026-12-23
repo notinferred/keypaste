@@ -10,13 +10,8 @@
   <Panel>
   <DockPanel>
 
-    <!-- The note, the outcome and a refusal sit above both columns, so choosing a row moves neither. -->
-    <StackPanel DockPanel.Dock="Top" Margin="{StaticResource KpTrashNoteMargin}">
-
-      <!-- A vault with no Trash deletes for good, which is a limit the person should see rather than find out. -->
-      <TextBlock IsVisible="{Binding !RecyclesDeletedEntries}" Text="{Binding Note}" TextWrapping="Wrap" Classes="subtitle" />
-
-    </StackPanel>
+    <!-- A vault with no Trash deletes for good, which is a limit the person should see rather than find out. -->
+    <TextBlock DockPanel.Dock="Top" Margin="{StaticResource KpTrashNoteMargin}" IsVisible="{Binding !RecyclesDeletedEntries}" Text="{Binding Note}" TextWrapping="Wrap" Classes="subtitle" />
 
     <!-- The open item beside the bin is read-only. -->
     <ctl:ListDetail x:Name="Split"
@@ -59,10 +54,10 @@
                      SelectedItem="{Binding Selected}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="itemsvm:TrashRow">
-                  <!-- One line: the name in the monospace, how long ago it went in the dim text at the end; where it came from on the tooltip. -->
+                  <!-- One line: its kind's icon, the name, how long ago it went in the dim text at the end; where it came from on the tooltip. -->
                   <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Summary}">
-                    <ctl:KpIcon Classes="row-kind" Icon="file" />
-                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <ctl:KpIcon Classes="row-kind" Icon="{Binding KindIcon}" />
+                    <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Age}" />
                   </Grid>
                 </DataTemplate>
@@ -91,44 +86,85 @@
         <Panel>
           <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding OffersChoice}" />
 
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="{StaticResource KpTrashItemMargin}" Spacing="{StaticResource KpItemColumnSpacing}" IsVisible="{Binding HasSelection}">
-              <!-- The item's tile and title, as Items heads it, with Restore and Delete forever at the header's right; read-only while in the bin. -->
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource KpItemHeaderSpacing}">
-                <ctl:IconTile VerticalAlignment="Top" Icon="file" />
-                <StackPanel Grid.Column="1" Spacing="{StaticResource KpTrashHeadingSpacing}" VerticalAlignment="Center">
+          <DockPanel IsVisible="{Binding HasSelection}">
+            <!-- The item's tile and title, as Items heads it, with Restore and Delete forever at the header's right; read-only while in the bin. -->
+            <Border x:Name="TrashHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:IconTile Icon="{Binding Item.Row.KindIcon, FallbackValue=file}" ToolTip.Tip="{Binding Item.KindLabel, FallbackValue={x:Null}}" />
+                <StackPanel Grid.Column="1" Classes="item-heading">
                   <TextBlock x:Name="DetailTitle"
                              Classes="item-title"
                              Classes.mono="{Binding IsMachineTitle}"
                              Text="{Binding DetailTitle}"
                              TextTrimming="CharacterEllipsis"
                              ToolTip.Tip="{Binding DetailTitle}" />
-                  <TextBlock Classes="caption size-12-5" Text="{Binding Selected.Origin, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasSeveralSelected}" />
+                  <TextBlock x:Name="DetailPlace" Classes="item-sub" Classes.mono="{Binding Selected.IsFromProject, FallbackValue=False}" Text="{Binding Selected.Where, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasSeveralSelected}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{StaticResource KpTrashActionsSpacing}" VerticalAlignment="Top">
+                <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
                   <Button Name="RestoreButton" Classes="capsule" Command="{Binding RestoreCommand}" AutomationProperties.Name="{x:Static res:Strings.Restore}">
-                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource KpButtonIconGap}">
-                      <ctl:KpIcon Classes="small" Icon="restore" />
-                      <TextBlock Text="{x:Static res:Strings.Restore}" />
+                    <StackPanel Classes="mark-words">
+                      <ctl:KpIcon Classes="small" Icon="restore" VerticalAlignment="Center" />
+                      <TextBlock Text="{x:Static res:Strings.Restore}" VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
                   <Button Name="PurgeButton" Classes="danger" Command="{Binding PurgeCommand}" IsVisible="{Binding !HasSeveralSelected}" Content="{x:Static res:Strings.DeleteForever}" AutomationProperties.Name="{x:Static res:Strings.DeleteForever}" />
                 </StackPanel>
               </Grid>
-              <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
-              <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpDim}" Text="{x:Static res:Strings.Details}" IsVisible="{Binding !HasSeveralSelected}" />
-              <ctl:BoxedTable IsVisible="{Binding !HasSeveralSelected}">
-                <ctl:GroupedRows>
-                  <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.WasIn}">
-                    <TextBlock Classes="size-13" Text="{Binding Selected.Where}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  </ctl:FieldRow>
-                  <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Deleted}">
-                    <TextBlock Classes="size-13" Text="{Binding Selected.When}" VerticalAlignment="Center" />
-                  </ctl:FieldRow>
-                </ctl:GroupedRows>
-              </ctl:BoxedTable>
-            </StackPanel>
-          </ScrollViewer>
+            </Border>
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+              <StackPanel Classes="item-column">
+                <StackPanel Classes="fields-block">
+                  <TextBlock Classes="size-11-5" Foreground="{DynamicResource KpMuted}" HorizontalAlignment="Right" Text="{x:Static res:Strings.ReadOnlyInTrash}" />
+                  <Border Classes="fields" IsVisible="{Binding !HasSeveralSelected}">
+                    <ctl:GroupedRows>
+                      <ItemsControl x:Name="TrashFields" ItemsSource="{Binding Item.Fields, FallbackValue={x:Null}}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="itemsvm:RecycledFieldRow">
+                            <ctl:FieldRow Classes="item-field" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                                          Label="{Binding DisplayName}" ctl:RowKeys.Reads="True">
+                              <Panel>
+                                <ctl:CopyableValue Words="True" IsVisible="{Binding IsPlain}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                  <ctl:SelectableValueText Classes="value" Text="{Binding DisplayValue}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </ctl:CopyableValue>
+                                <ctl:CopyableValue Words="True" Masked="True" IsVisible="{Binding IsRevealable}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                  <ctl:RevealedValue Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="{Binding IsMultiline}" AutomationProperties.Name="{Binding DisplayName}" />
+                                </ctl:CopyableValue>
+                                <!-- What identifies a value that never shows, such as a key's fingerprint, or its dots alone. -->
+                                <ctl:FieldCell Classes="words" IsVisible="{Binding IsFact}">
+                                  <TextBlock Classes="value" Text="{Binding DisplayValue}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </ctl:FieldCell>
+                                <ctl:FieldCell Classes="words" IsVisible="{Binding IsSealed}">
+                                  <ctl:RevealedValue MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
+                                </ctl:FieldCell>
+                              </Panel>
+                            </ctl:FieldRow>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ctl:GroupedRows>
+                  </Border>
+                </StackPanel>
+                <StackPanel Classes="details" IsVisible="{Binding !HasSeveralSelected}">
+                  <TextBlock Classes="table-label" Text="{x:Static res:Strings.Details}" />
+                  <ctl:BoxedTable x:Name="TrashDetails">
+                    <ctl:GroupedRows>
+                      <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.WasIn}">
+                        <TextBlock x:Name="WasInText" Classes="value" TextTrimming="CharacterEllipsis">
+                          <Run Text="{Binding Item.PlaceLead, FallbackValue=''}" /><Run Classes.mono="{Binding Selected.IsFromProject, FallbackValue=False}" Text="{Binding Selected.Where, FallbackValue=''}" />
+                        </TextBlock>
+                      </ctl:FieldRow>
+                      <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Deleted}">
+                        <TextBlock x:Name="DeletedText" Classes="value" Text="{Binding Item.Deleted, FallbackValue=''}" />
+                      </ctl:FieldRow>
+                      <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Created}">
+                        <TextBlock x:Name="CreatedText" Classes="value" Text="{Binding Item.Created, FallbackValue=''}" />
+                      </ctl:FieldRow>
+                    </ctl:GroupedRows>
+                  </ctl:BoxedTable>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </DockPanel>
         </Panel>
       </DockPanel>
 

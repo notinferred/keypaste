@@ -1315,6 +1315,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var (outcome, recycled) = write.Value;
         var name = row.DisplayName;
 
+        if (outcome == DeletionOutcome.Recycled)
+        {
+            session.NotePersonDeleted(recycled);
+        }
+
         Select(null);
         Reload();
 

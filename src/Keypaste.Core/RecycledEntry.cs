@@ -127,7 +127,8 @@ public readonly record struct RecycledEntryId
 /// This carries no <c>Password</c>, <c>Username</c>, <c>Url</c> or <c>Notes</c>, for the reason
 /// <see cref="EntryName"/> gives: a listing type that could hold a secret is one refactor away
 /// from holding one, and a trash view holds its whole list for as long as it is open. A restored
-/// entry is read back through <see cref="Vault.Find(EntryName)"/> like any other.
+/// entry is read back through <see cref="Vault.Find(EntryName)"/> like any other. The one a person
+/// opens is a <see cref="RecycledItem"/>, which names its fields and holds no value either.
 /// </para>
 /// <para>
 /// The rule is held by a test rather than by this paragraph —
@@ -148,6 +149,12 @@ public sealed record RecycledEntry(
     string? OriginalGroupPath,
     DateTime DeletedUtc)
 {
+    /// <summary>The item's kind, by the one rule <see cref="ItemKinds"/> keeps.</summary>
+    public ItemKind Kind { get; init; }
+
+    /// <summary>Its own tags, which say the projects it was in.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
+
     /// <summary>The entry title, verbatim.</summary>
     /// <remarks>
     /// Untrusted text, exactly as <see cref="EntryName.Title"/> is: it came from a file anything

@@ -765,7 +765,8 @@ internal sealed class Driver(string home)
     /// <summary>Presses Restore on Trash for the item titled <paramref name="title"/>, in the held session.</summary>
     private static int RestoreFromTrash(AppVaultSession session, string title)
     {
-        using var trash = new TrashViewModel(session);
+        using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
+        using var trash = new TrashViewModel(session, countdown);
 
         trash.Selected = trash.Rows.SingleOrDefault(row => row.Title == title)
             ?? throw new DriverException($"no single '{title}' in the trash");
@@ -798,7 +799,8 @@ internal sealed class Driver(string home)
             return refused;
         }
 
-        using var trash = new TrashViewModel(session);
+        using var countdown = new ClipboardCountdown(NoClipboard.Instance, TimeProvider.System);
+        using var trash = new TrashViewModel(session, countdown);
 
         trash.Selected = trash.Rows.SingleOrDefault(row => row.Title == title)
             ?? throw new DriverException($"no single '{title}' in the trash");

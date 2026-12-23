@@ -172,6 +172,10 @@ internal static partial class ScreenDrawing
                     {
                         DrawProjectsSeeded(id, sample!, output, width, scaling, check);
                     }
+                    else if (IsTrash(sample))
+                    {
+                        DrawTrashSeeded(id, sample!, output, width, scaling, check);
+                    }
                     else if (SectionOf(sample) is { } section)
                     {
                         DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
@@ -221,6 +225,11 @@ internal static partial class ScreenDrawing
         if (IsProjects(file, sample))
         {
             return ProjectsUnseeded(id, sample!);
+        }
+
+        if (IsTrash(sample))
+        {
+            return null;
         }
 
         if (SectionOf(sample) is not null)

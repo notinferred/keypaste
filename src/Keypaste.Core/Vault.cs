@@ -4290,6 +4290,50 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>What one recycled entry is and which fields it holds, without a value, or null when the bin holds no such entry.</summary>
+    /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
+    public RecycledItem? FindRecycled(RecycledEntryId id)
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.FindRecycled(id);
+        }
+    }
+
+    /// <summary>One field's value of one recycled entry, for a person who asks to see or copy it in the Trash.</summary>
+    /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
+    /// <param name="field">The field's name, as <see cref="RecycledItem"/> gives it.</param>
+    /// <returns>The value, or null when the bin holds no such entry or it no such field.</returns>
+    public string? ReadRecycledField(RecycledEntryId id, string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadRecycledField(id, field);
+        }
+    }
+
+    /// <summary>Where one recycled entry's custom field that is a reference leads, as <see cref="FollowReference"/> follows it.</summary>
+    /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns>The source and its field, or why it leads nowhere; null when there is no such item or field, or it holds no reference.</returns>
+    public FollowedReference? FollowRecycledReference(RecycledEntryId id, string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.FollowRecycledReference(id, field);
+        }
+    }
+
     /// <summary>Puts a recycled entry back. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="id">The identity from <see cref="ReadRecycled"/>.</param>
     /// <returns>What happened to the entry. Nothing is changed unless this is a restore.</returns>

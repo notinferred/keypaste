@@ -596,9 +596,6 @@
   <Thickness x:Key="KpStoppedDotBorderThickness">1.5</Thickness>
   <!-- Trash: the note over both columns, the open item's page, its heading's lines, its actions, and an icon beside a statement or a name. -->
   <Thickness x:Key="KpTrashNoteMargin">24,12,24,0</Thickness>
-  <Thickness x:Key="KpTrashItemMargin">36,30,36,24</Thickness>
-  <x:Double x:Key="KpTrashHeadingSpacing">2</x:Double>
-  <x:Double x:Key="KpTrashActionsSpacing">8</x:Double>
   <x:Double x:Key="KpTrashIconGap">10</x:Double>
   <!-- A crash report's sheet: its title over the report, its foot under it. -->
   <Thickness x:Key="KpReportTitleMargin">0,0,0,12</Thickness>

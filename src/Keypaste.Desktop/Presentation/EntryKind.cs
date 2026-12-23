@@ -47,21 +47,23 @@ internal static class EntryKinds
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        return entry.Kind switch
-        {
-            ItemKind.Login => EntryKind.Login,
-            ItemKind.SecureNote => EntryKind.Note,
-            ItemKind.ApiKey => EntryKind.ApiKey,
-            ItemKind.Database => EntryKind.Database,
-            ItemKind.Server => EntryKind.Server,
-            ItemKind.Card => EntryKind.Card,
-            ItemKind.Identity => EntryKind.Identity,
-            ItemKind.SshKey => EntryKind.SshKey,
-            ItemKind.Wifi => EntryKind.Wifi,
-            ItemKind.Project => EntryKind.Project,
-            _ => EntryKind.None,
-        };
+        return Of(entry.Kind);
     }
+
+    internal static EntryKind Of(ItemKind kind) => kind switch
+    {
+        ItemKind.Login => EntryKind.Login,
+        ItemKind.SecureNote => EntryKind.Note,
+        ItemKind.ApiKey => EntryKind.ApiKey,
+        ItemKind.Database => EntryKind.Database,
+        ItemKind.Server => EntryKind.Server,
+        ItemKind.Card => EntryKind.Card,
+        ItemKind.Identity => EntryKind.Identity,
+        ItemKind.SshKey => EntryKind.SshKey,
+        ItemKind.Wifi => EntryKind.Wifi,
+        ItemKind.Project => EntryKind.Project,
+        _ => EntryKind.None,
+    };
 
     /// <summary>A kind as a smart group's or the search filter's kind is names it, where an item with no kind reads as such rather than by what it holds.</summary>
     internal static string ChoiceLabel(EntryKind kind) => kind == EntryKind.None ? "No kind" : Label(kind);

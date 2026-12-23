@@ -196,7 +196,7 @@ The types and the fields' order are kept in the item as keypaste's own data, whi
 
 ### Delete and undo
 
-Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. If the original folder is gone and keypaste has no path to restore, the item goes to No folder. Delete forever and Empty Trash each ask first in a sheet naming up to three of the items that go, with Cancel holding the keyboard. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
+Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Choosing an item there shows its fields to read and copy, hidden ones as dots until their eye shows them, and the place it was in, the day it was deleted and the day it was created. A one-time code stays dots, and its attached files are not listed. Nothing can be edited in Trash. Restore puts the item back. If the original folder is gone and keypaste has no path to restore, the item goes to No folder. Delete forever and Empty Trash each ask first in a sheet naming up to three of the items that go, with Cancel holding the keyboard. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
 
 Edit › Undo (`Ctrl/Cmd Z`) reverses the last delete, a field's included, or duplicate, until the next write. An edit is undone through its history.
 

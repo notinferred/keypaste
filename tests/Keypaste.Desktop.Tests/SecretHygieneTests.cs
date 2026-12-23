@@ -388,6 +388,27 @@ public sealed class SecretHygieneTests
         }
     }
 
+    /// <summary>A deleted item open in Trash holds what the item pane shows in the clear, and never a value it hides.</summary>
+    [Fact]
+    public void An_open_trash_item_never_holds_a_hidden_value()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        using var countdown = new Keypaste.Desktop.Clipboard.ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
+        Assert.Equal(DeletionOutcome.Recycled, session.Unlocked!.RemoveEntry(new EntryName(SentinelGroup, SentinelTitle)));
+
+        using var trash = new TrashViewModel(session, countdown);
+        trash.Selected = Assert.Single(trash.Rows);
+        var item = trash.Item!;
+        Assert.Contains(item.Fields.SelectMany(Surface), text => text.Contains(SentinelUsername, StringComparison.Ordinal));
+
+        foreach (var text in Surface(trash).Concat(Surface(item)).Concat(item.Fields.SelectMany(Surface)))
+        {
+            Assert.DoesNotContain(SentinelPassword, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(SentinelNotes, text, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>
     /// Selecting an entry widens the surface to the fields that were asked for, and no further.
     /// </summary>
@@ -691,10 +712,17 @@ public sealed class SecretHygieneTests
 
         shell.Current = Destinations.Of(DestinationKind.Trash);
         var trash = Assert.IsType<TrashViewModel>(shell.Content);
-        Assert.Contains(trash.Rows, row => row.Title == SentinelTitle);
+        trash.Selected = trash.Rows.Single(row => row.Title == SentinelTitle);
+        var deleted = trash.Item!;
+        var password = deleted.Fields.Single(row => row.DisplayName == Keypaste.Desktop.Resources.Strings.Password);
+        Assert.Equal(SentinelPassword, password.Reveal());
 
         session.Lock(VaultLockReason.Manual);
         shell.Dispose();
+
+        Assert.Null(trash.Item);
+        Assert.Null(password.Reveal());
+        Assert.Empty(deleted.Fields);
 
         foreach (var (model, name) in new (object, string)[]
         {

@@ -1039,7 +1039,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                     StageRenamed = (project, stage) => EndShellGrants(itemsVault, project, stage),
                 }),
-            DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
+            DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
             DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },
             DestinationKind.Recommendations => SecurityInView,

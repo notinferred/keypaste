@@ -144,7 +144,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal PrivateKeyFacts? Key { get; }
 
     /// <summary>What the private key's row says in place of the key: its fingerprint, or that it can't be read.</summary>
-    internal string KeyText => Key is { Fingerprint: var fingerprint } ? Shortened(fingerprint) : Strings.NotAKeyKeypasteCanRead;
+    internal string KeyText => KeyWords(Key);
 
     /// <summary>A certificate's facts, or null when it is not one keypaste can read.</summary>
     internal CertificateFacts? Certificate { get; }
@@ -152,7 +152,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal bool HasCertificateFacts => Certificate is not null;
 
     /// <summary>What the certificate row says at rest: the name it is for.</summary>
-    internal string CertificateName => Certificate is { } facts ? CommonName(facts.Subject) : Strings.NotACertificateKeypasteCanRead;
+    internal string CertificateName => CertificateWords(Certificate);
 
     internal string CertificateSubject => Certificate?.Subject ?? string.Empty;
 
@@ -185,7 +185,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal bool IsReference => Type == FieldType.Reference;
 
     /// <summary>Its source as "Item › Field", or why it leads nowhere.</summary>
-    internal string ReferenceText => Reference is { Refusal: { } refusal } ? refusal : Reference?.Shown ?? Strings.ItsSourceIsGone;
+    internal string ReferenceText => SourceWords(Reference);
 
     /// <summary>Whether its source is gone, which draws it in the warning tone.</summary>
     internal bool ReferenceMissing => IsReference && Reference?.Source is null;
@@ -307,6 +307,15 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
             await Owner.CopyCountedAsync(() => Owner.Clipboard.CopyAsync(value, DisplayName, CopySource)).ConfigureAwait(true);
         }
     }
+
+    /// <summary>What a reference's row says: its source as Item › Field, or why it leads nowhere.</summary>
+    internal static string SourceWords(FollowedReference? followed) => followed is { Refusal: { } refusal } ? refusal : followed?.Shown ?? Strings.ItsSourceIsGone;
+
+    /// <summary>What a private key's row says of it: its fingerprint, or that it can't be read.</summary>
+    internal static string KeyWords(PrivateKeyFacts? key) => key is { Fingerprint: var fingerprint } ? Shortened(fingerprint) : Strings.NotAKeyKeypasteCanRead;
+
+    /// <summary>What a certificate's row says of it: the name it is for, or that it can't be read.</summary>
+    internal static string CertificateWords(CertificateFacts? certificate) => certificate is { } facts ? CommonName(facts.Subject) : Strings.NotACertificateKeypasteCanRead;
 
     /// <summary>A fingerprint as a person compares one: its start and end, such as <c>SHA256:koeA…bJvY</c>.</summary>
     private static string Shortened(string fingerprint) =>

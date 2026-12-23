@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Items;
@@ -12,8 +13,8 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <para>
 /// <b>It carries no field value</b>, because <see cref="RecycledEntry"/> carries none: a recovery
 /// list holds every row for as long as the screen is open, and a password among them would be the
-/// widest surface in the app. What the person is choosing between here is names, and a restored
-/// entry is read back through the entry list like any other.
+/// widest surface in the app. The one a person opens is a <see cref="RecycledItemViewModel"/>, which
+/// reads a hidden value only when it is shown or copied.
 /// </para>
 /// <para>
 /// <see cref="Id"/> is the address. Two entries called <c>TOKEN</c> deleted
@@ -23,7 +24,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </remarks>
 internal sealed class TrashRow
 {
-    internal TrashRow(RecycledEntry recycled)
+    internal TrashRow(RecycledEntry recycled, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(recycled);
 
@@ -31,6 +32,12 @@ internal sealed class TrashRow
         Title = recycled.Title;
         OriginalGroupPath = recycled.OriginalGroupPath;
         DeletedUtc = recycled.DeletedUtc;
+        Kind = EntryKinds.Of(recycled.Kind);
+        // A project's variable, or an item in no folder that a project uses, was in its project.
+        Project = (recycled.Kind == ItemKind.Project || string.IsNullOrEmpty(OriginalGroupPath)) && ProjectTag.ProjectsOf(recycled.Tags) is [var tagged, ..] ? tagged
+            : OriginalGroupPath is { Length: > 0 } path ? EnvConvention.ProjectOf(path)
+            : null;
+        Age = UseText.AgoInWords(DeletedAt, now);
     }
 
     /// <summary>The identity to restore or delete for good by.</summary>
@@ -45,15 +52,31 @@ internal sealed class TrashRow
     /// <summary>When it was moved to the bin.</summary>
     internal DateTime DeletedUtc { get; }
 
+    internal DateTimeOffset DeletedAt => new(DateTime.SpecifyKind(DeletedUtc, DateTimeKind.Utc));
+
+    internal EntryKind Kind { get; }
+
+    /// <summary>Its kind's icon, as the item list draws it.</summary>
+    internal string KindIcon => EntryKinds.Icon(Kind);
+
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     public override string ToString() => $"{DisplayTitle}, {Origin}, {When}";
 
     /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
 
-    /// <summary>Where it came from, as the list draws it.</summary>
+    /// <summary>Whether its name is a machine name, drawn in the monospace.</summary>
+    internal bool IsMachineName => EntryRow.IsMachineTitle(DisplayTitle);
+
+    private string? Project { get; }
+
+    /// <summary>Whether it was in a project, whose name is drawn in the monospace.</summary>
+    internal bool IsFromProject => Project is not null;
+
+    /// <summary>The place it was in: its project's name, its folder's path or No folder.</summary>
     internal string Where => OriginalGroupPath switch
     {
+        _ when Project is { } project => EntryNameSanitizer.Sanitize(project).Text,
         null => "a group that is gone",
         { Length: 0 } => Strings.NoFolder,
         var path => EntryNameSanitizer.SanitizePath(path).Text,
@@ -61,10 +84,10 @@ internal sealed class TrashRow
 
     /// <summary>When it was deleted, on this machine's clock as Settings dates a backup.</summary>
     internal string When =>
-        PersonTime.Moment(new DateTimeOffset(DateTime.SpecifyKind(DeletedUtc, DateTimeKind.Utc)).ToLocalTime());
+        PersonTime.Moment(DeletedAt.ToLocalTime());
 
     /// <summary>How long ago it was deleted, at the row's end (DESIGN, Relative age).</summary>
-    internal string Age => UseText.Ago(new DateTimeOffset(DateTime.SpecifyKind(DeletedUtc, DateTimeKind.Utc)), DateTimeOffset.UtcNow);
+    internal string Age { get; }
 
     /// <summary>What the row says under its name.</summary>
     internal string Summary => $"{Origin} · {When}";
