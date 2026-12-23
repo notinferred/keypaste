@@ -161,7 +161,7 @@ public sealed class SheetWindowTests
         window.Show();
         WindowInput.Drain();
 
-        var words = "Last updated " + TermsOfUse.Carried.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        var words = "Last updated " + TermsOfUse.Carried.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
         var updated = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == words);
         Assert.False(window.FindControl<ScrollViewer>("LegalText")!.IsVisualAncestorOf(updated));
 
