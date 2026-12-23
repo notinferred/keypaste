@@ -385,7 +385,7 @@ public sealed class DesktopFolderSealTests
 
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyVisible);
             Assert.False(((FileSealViewModel)window.DataContext!).AllowOnceCommand.CanExecute(null));
-            Assert.Contains("keypaste project use", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Assert.Contains("run `keypaste lock`, then `keypaste project use` in its folder", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.Equal("One line now holds a value in the clear: anyone who reads this file or its git history sees it.", Text(window, "LiteralWarningText"));
             Assert.Equal("+ 1 more line", Text(window, "MoreText"));
 

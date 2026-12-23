@@ -413,7 +413,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         var reply = await ReleaseAsync(owner, edited);
 
         Assert.Equal(EnvOutcome.Declined, reply.Set.Outcome);
-        Assert.Contains("keypaste project use", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("run `keypaste lock`, then `keypaste project use` in its folder", reply.Reason, StringComparison.Ordinal);
         Assert.Empty(reply.Set.Variables);
         var prompt = Assert.Single(_fixture.Channel.SealPrompts);
         Assert.False(prompt.CanSeal);
