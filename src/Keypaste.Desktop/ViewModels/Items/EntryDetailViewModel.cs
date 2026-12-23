@@ -361,7 +361,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>A quick toggle of the item's marks: shown at once while its save runs, and put back as it was if the save fails, with its error.</summary>
     /// <remarks>
-    /// After a failed save the marks are read again from the open vault, which may hold the change unwritten, rather than put back as they
+    /// After a failed save the marks are read again from the open vault, which another change may have reached meanwhile, rather than put back as they
     /// were; and both choices are raised whatever the marks are, since a choice in place that set its own value hears no change when the
     /// marks end where they started.
     /// </remarks>

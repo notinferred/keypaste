@@ -885,7 +885,15 @@ internal sealed partial class ShellViewModel
         }
 
         var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
-        RememberDroppedEdit(replacing: contentLocked);
+
+        // A New item form with something typed stays through another vault's lock, unlock or opening; only the list beside it is read again.
+        var typing = EntriesInView is { NewItem: { OutlivesAnotherVaultsLock: true } form } ? form.SavesIn : null;
+        RememberDroppedEdit(replacing: contentLocked && typing is null);
+
+        if (typing is not null)
+        {
+            _itemsVault = SectionOf(typing);
+        }
 
         if (_itemsVault.IsLocked)
         {
@@ -902,6 +910,12 @@ internal sealed partial class ShellViewModel
         if (stale && ShowsItemsPlace && _itemsVault.IsLocked && !_allAccounts && _current.Kind != DestinationKind.Entries)
         {
             MoveTo(Destinations.Of(DestinationKind.Entries));
+        }
+        else if (stale && typing is not null)
+        {
+            EntriesInView!.ListBeside(OthersUnlocked(_itemsVault));
+            EntriesInView.ListSubtitle = ListSubtitle();
+            _contentVaults = ContentVaults();
         }
         else if (stale)
         {

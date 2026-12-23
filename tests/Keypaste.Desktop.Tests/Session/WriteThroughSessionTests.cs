@@ -22,7 +22,6 @@ public sealed class WriteThroughSessionTests
 
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
         Assert.True(write.Value);
-        Assert.False(write.Unwritten);
         Assert.Null(write.Problem("add this again"));
         Assert.Contains("MINE", TitlesOnDisk(fixture));
     }
@@ -201,7 +200,6 @@ public sealed class WriteThroughSessionTests
 
         Assert.Equal(WriteOutcome.ChangedOnDisk, write.Outcome);
         Assert.True(write.Value);
-        Assert.True(write.Unwritten);
         Assert.Equal(
             "Something else changed this vault since you opened it. Reload to see it, then delete this again.",
             write.Problem("delete this again"));
@@ -212,8 +210,8 @@ public sealed class WriteThroughSessionTests
 
         var state = session.Unlocked!.SaveState();
         Assert.Equal(VaultSaveStatus.ChangedOnDisk, state.Status);
-        Assert.True(state.Unwritten);
-        Assert.NotNull(session.Unlocked.Find("MINE"));
+        Assert.False(state.Unwritten);
+        Assert.Null(session.Unlocked.Find("MINE"));
     }
 
     [Fact]
@@ -253,7 +251,6 @@ public sealed class WriteThroughSessionTests
             _ => false);
 
         Assert.Equal(WriteOutcome.ChangedOnDisk, write.Outcome);
-        Assert.False(write.Unwritten);
         Assert.False(File.Exists(destination));
     }
 
@@ -275,14 +272,13 @@ public sealed class WriteThroughSessionTests
 
         Assert.Equal(WriteOutcome.Failed, write.Outcome);
         Assert.False(write.Value);
-        Assert.False(write.Unwritten);
         Assert.StartsWith("That is the vault itself.", write.Reason, StringComparison.Ordinal);
         Assert.Equal(write.Reason, write.Problem("try again"));
         Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
     }
 
     [Fact]
-    public void A_save_the_core_refuses_fails_with_its_reason_and_the_edit_unwritten()
+    public void A_save_the_core_refuses_fails_with_its_reason_and_takes_the_edit_back()
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
@@ -296,11 +292,11 @@ public sealed class WriteThroughSessionTests
 
         Assert.Equal(WriteOutcome.Failed, write.Outcome);
         Assert.True(write.Value);
-        Assert.True(write.Unwritten);
         Assert.False(string.IsNullOrEmpty(write.Reason));
         Assert.Equal(write.Reason, write.Problem("try again"));
         Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
-        Assert.NotNull(session.Unlocked!.Find("MINE"));
+        Assert.Null(session.Unlocked!.Find("MINE"));
+        Assert.False(session.HasUnsaved);
     }
 
     /// <summary>An edit taken back leaves an earlier unsaved one, by its name too, since that one is still in the open vault and no save has written it.</summary>
@@ -311,15 +307,38 @@ public sealed class WriteThroughSessionTests
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
         File.WriteAllText(VaultBackups.DirectoryFor(fixture.Path_), "not a directory");
-        Assert.True(session.Write(vault => Add(vault, "EARLIER"), added => added).Unwritten);
+        session.Unlocked!.AddEntry(new VaultEntry { Title = "EARLIER" });
 
-        var write = await session.WriteOrTakeBackAsync(vault => Add(vault, "MINE"), added => added);
+        var write = await session.WriteAsync(vault => Add(vault, "MINE"), added => added);
 
         Assert.Equal(WriteOutcome.Failed, write.Outcome);
-        Assert.False(write.Unwritten);
         Assert.Null(session.Unlocked!.Find("MINE"));
         Assert.NotNull(session.Unlocked.Find("EARLIER"));
         Assert.Equal(["EARLIER"], session.Unsaved.Select(name => name.Title));
+    }
+
+    /// <summary>An edit core refuses halfway leaves nothing of the half it made.</summary>
+    [Fact]
+    public void An_edit_refused_halfway_leaves_no_half()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+
+        var write = session.Write(
+            vault =>
+            {
+                vault.AddEntry(new VaultEntry { Title = "MINE" });
+                vault.CreateEntry(new VaultEntry { Title = "MINE" }, [], [], null);
+                return true;
+            },
+            added => added);
+
+        Assert.Equal(WriteOutcome.Failed, write.Outcome);
+        Assert.Null(session.Unlocked!.Find(new EntryName(string.Empty, "MINE")));
+        Assert.False(session.HasUnsaved);
+        Assert.Equal(WriteOutcome.Saved, session.Write(vault => Add(vault, "OTHER"), added => added).Outcome);
+        Assert.DoesNotContain("MINE", TitlesOnDisk(fixture));
     }
 
     /// <summary>An edit whose own save another program's save refused, but which the merge then wrote, is saved and stays.</summary>
@@ -334,7 +353,7 @@ public sealed class WriteThroughSessionTests
         Unlock(session, fixture);
         SaveElsewhere(fixture, "ELSEWHERE");
 
-        var write = await session.WriteOrTakeBackAsync(vault => Add(vault, "MINE"), added => added);
+        var write = await session.WriteAsync(vault => Add(vault, "MINE"), added => added);
 
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
         Assert.Null(write.Problem("add this again"));

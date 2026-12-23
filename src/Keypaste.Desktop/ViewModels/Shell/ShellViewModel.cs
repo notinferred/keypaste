@@ -845,6 +845,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         DiscardPrompt = $"Discard {draft}?";
     }
 
+    /// <summary>Asks before a quit loses what is typed in a New item form, which nothing says afterwards as the notice after a lock does.</summary>
+    /// <returns>Whether it asks, so <paramref name="then"/> waits for the answer.</returns>
+    internal bool AsksBeforeDroppingNewItem(Action then, Action? stayed = null)
+    {
+        if (EntriesInView?.NewItem?.UnsavedDraft is not { } draft)
+        {
+            return false;
+        }
+
+        AskDiscard(draft, then, stayed);
+        return true;
+    }
+
     [RelayCommand]
     private void KeepDraft()
     {
@@ -903,7 +916,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal void RememberDroppedEdit(bool replacing)
     {
-        var edit = replacing ? EntriesInView?.Detail?.EditIfClosed : EditDroppedByLock;
+        var edit = replacing ? EntriesInView?.Detail?.EditIfClosed ?? EntriesInView?.NewItem?.DraftIfClosed : EditDroppedByLock ?? NewItemDroppedByLock;
         if (edit is { } dropped)
         {
             DroppedEdits[dropped.VaultKey] = dropped;
@@ -938,6 +951,37 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>An edit whose source vault just locked.</summary>
     internal DroppedEdit? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
 
+    private DroppedEdit? NewItemDroppedByLock => EntriesInView?.NewItem is { IsLockedOut: true } form ? form.DraftIfClosed : null;
+
+    /// <summary>What <see cref="HandOverNewItem"/> passes to the shell built after this one: the form, and whether every vault's items were listed beside it, in which place.</summary>
+    internal sealed record HandedOver(NewItemViewModel Form, ItemPlace Place, bool AllVaults);
+
+    /// <summary>Lets go of a New item form typed for a vault still unlocked, for the shell built after this one; null when there is none.</summary>
+    internal HandedOver? HandOverNewItem() =>
+        EntriesInView?.HandOverNewItem() is { } form ? new HandedOver(form, _allAccounts ? _place : ItemPlace.All, _allAccounts) : null;
+
+    /// <summary>Shows a New item form the shell before this one handed over, beside its own vault's items or the place that listed every vault's.</summary>
+    internal void TakeOver(HandedOver handed)
+    {
+        ArgumentNullException.ThrowIfNull(handed);
+
+        ShowPlace(SectionOf(handed.Form.SavesIn), handed.Place, allAccounts: handed.AllVaults);
+
+        if (EntriesInView is { } entries)
+        {
+            entries.TakeOver(handed.Form);
+            return;
+        }
+
+        // Its own vault locked as well since it was handed over.
+        if (handed.Form.DraftIfClosed is { } dropped)
+        {
+            DroppedEdits[dropped.VaultKey] = dropped;
+        }
+
+        handed.Form.Dispose();
+    }
+
     /// <summary>
     /// After the unlock, the notice over the content that an item's changes were dropped by the lock, with Open item; it names the item, never a
     /// value, and moves nothing in the layout.
@@ -945,6 +989,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal void SayEditDropped(DroppedEdit dropped)
     {
         ArgumentNullException.ThrowIfNull(dropped);
+
+        if (dropped.Item is null)
+        {
+            ShowToast(Resources.Strings.NewItemNotSavedAtLock, ToastTone.Information);
+            return;
+        }
 
         if (UnlockedSections.FirstOrDefault(section => section.Session.Identity?.Key == dropped.VaultKey) is not { } source
             || dropped.FindIn(source.Session) is null)
@@ -1360,10 +1410,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private EntriesViewModel Entries()
     {
-        var unlocked = UnlockedSections;
         var home = VaultForItems;
         var spans = _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults);
-        IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
+        IReadOnlyList<AppVaultSession> others = spans ? OthersUnlocked(home) : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
         var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
@@ -1378,6 +1427,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return entries;
     }
+
+    private IReadOnlyList<AppVaultSession> OthersUnlocked(VaultSection home) => [.. UnlockedSections.Where(vault => vault != home).Select(vault => vault.Session)];
 
     /// <summary>Shows Agents with one agent's settings open on its row.</summary>
     /// <param name="agent">The agent's name.</param>

@@ -174,6 +174,191 @@ public sealed class DroppedEditTests
             }
         });
 
+    /// <summary>What was typed in New item goes with its vault's lock, so the next unlock of that vault says the item was not saved, naming nothing typed.</summary>
+    [Theory]
+    [InlineData("typed", true)]
+    [InlineData("failed", true)]
+    [InlineData("untouched", false)]
+    [InlineData("saved", false)]
+    [InlineData("interrupted", true)]
+    public Task A_new_item_its_vaults_lock_dropped_is_reported_after_the_unlock(string how, bool says) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var entries = Current(main).EntriesInView!;
+            var form = Tests.ViewModels.Items.NewItemForm.Open(entries, how == "untouched" ? string.Empty : "typed-title");
+            using var release = new ManualResetEventSlim(how != "interrupted");
+            var holding = Current(main).Anchor.WritingAsync(() => release.Wait(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken));
+            var saving = Task.CompletedTask;
+
+            if (how == "failed")
+            {
+                File.WriteAllText(VaultBackups.DirectoryFor(fixture.Path_), "not a directory");
+            }
+
+            if (how is "failed" or "saved" or "interrupted")
+            {
+                saving = entries.ConfirmAddCommand.ExecuteAsync(null);
+            }
+
+            try
+            {
+                if (how != "interrupted")
+                {
+                    await saving;
+                }
+
+                Assert.Equal(how != "saved", entries.IsAdding);
+                await app.Vaults!.LockAllAsync(VaultLockReason.Manual);
+                Dispatcher.UIThread.RunJobs();
+                Assert.IsType<UnlockView>(Root(main));
+                Assert.Empty(form.Title);
+            }
+            finally
+            {
+                release.Set();
+                await holding;
+                await saving;
+            }
+
+            if (how == "failed")
+            {
+                File.Delete(VaultBackups.DirectoryFor(fixture.Path_));
+            }
+
+            await UnlockAsync(main, fixture.Path_);
+
+            if (!says)
+            {
+                Assert.DoesNotContain(Current(main).Toasts.Shown, IsNewItemNotice);
+                return;
+            }
+
+            await ClosingTheMainWindowTests.Until(() => Current(main).Toasts.Shown.Any(IsNewItemNotice));
+            var notice = Assert.Single(Current(main).Toasts.Shown, IsNewItemNotice);
+            Assert.DoesNotContain("typed-title", notice.Message, StringComparison.Ordinal);
+            Assert.Null(Current(main).Anchor.Unlocked!.Find(new EntryName(string.Empty, "typed-title")));
+
+            // Said once: the next lock and unlock have nothing to report.
+            await app.Vaults!.LockAllAsync(VaultLockReason.Manual);
+            await ClosingTheMainWindowTests.Until(() => Root(main) is UnlockView);
+            await UnlockAsync(main, fixture.Path_);
+            Assert.DoesNotContain(Current(main).Toasts.Shown, IsNewItemNotice);
+        });
+
+    /// <summary>The window is built again when the vault it was built on locks; a New item form typed for another open vault moves to the new one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_new_item_typed_for_another_vault_outlives_the_lock_of_the_windows_own(bool onFavorites) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var other = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var vaults = app.Vaults!;
+            var first = vaults.InView;
+            var second = vaults.Add(other.Path_);
+
+            using (var master = TempVault.Secret(TempVault.Password))
+            {
+                Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(other.Path_, master.Value));
+            }
+
+            var before = Current(main);
+            before.UnlockedElsewhere(second.Session);
+            before.ShowVaultOf(second.Session);
+            Assert.Same(second.Session, before.VaultInView.Session);
+
+            if (onFavorites)
+            {
+                before.SelectedSidebarRow = before.Place(ItemPlace.Favorites);
+            }
+
+            var form = Tests.ViewModels.Items.NewItemForm.Open(before.EntriesInView!, "typed-title");
+            form.Notes = "typed notes";
+            form.Password.Type('p');
+            Rendering.WindowInput.Drain();
+
+            vaults.LockAlone(first);
+            Rendering.WindowInput.Drain();
+
+            var after = Current(main);
+            Assert.NotSame(before, after);
+            var entries = after.EntriesInView;
+            Assert.NotNull(entries);
+            Assert.Same(form, entries.NewItem);
+            Assert.Equal(("typed-title", "typed notes", 1), (form.Title, form.Notes, form.Password.Length));
+            Assert.Same(second.Session, after.VaultInView.Session);
+            Assert.DoesNotContain(after.Toasts.Shown, IsNewItemNotice);
+
+            entries.ConfirmAddCommand.Press();
+            Rendering.WindowInput.Drain();
+            using var saved = ClaimedVault.Open(other.Path_, TempVault.Password);
+            Assert.Equal("p", saved.Find(new EntryName(string.Empty, "typed-title"))?.Password);
+        });
+
+    /// <summary>A quit asks before it loses what is typed in New item, and does not ask about an empty form; Discard quits.</summary>
+    [Theory]
+    [InlineData("typed-title", true)]
+    [InlineData("", false)]
+    public Task Quit_asks_before_it_loses_a_new_item(string title, bool asks) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            var quits = 0;
+            lifetime.ShutdownRequested += (_, e) =>
+            {
+                quits++;
+                e.Cancel = true;
+            };
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var shell = Current(main);
+            var form = Tests.ViewModels.Items.NewItemForm.Open(shell.EntriesInView!, title);
+
+            if (!asks)
+            {
+                Assert.False(shell.AsksBeforeDroppingNewItem(() => Assert.Fail("an empty form asked")));
+                return;
+            }
+
+            app.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
+            Rendering.WindowInput.Drain();
+            Assert.Equal("Discard this new item?", shell.DiscardPrompt);
+            Assert.Equal(0, quits);
+
+            shell.KeepDraftCommand.Press();
+            Assert.Equal((title, 0), (form.Title, quits));
+            Assert.Same(form, shell.EntriesInView!.NewItem);
+
+            var left = false;
+            Assert.True(shell.AsksBeforeDroppingNewItem(() => left = true));
+            Assert.False(left);
+            shell.ConfirmDiscardCommand.Press();
+            Assert.True(left);
+        });
+
+    private static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;
+
     private static SecretField Draft(ShellViewModel shell, AppVaultSession vault)
     {
         var item = new EntryName(string.Empty, "example");

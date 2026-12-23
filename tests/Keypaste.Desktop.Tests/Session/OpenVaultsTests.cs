@@ -639,6 +639,62 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal($"New in {holder.Title}", heading);
     }
 
+    /// <summary>
+    /// Favorites lists every open vault, so another vault's lock takes its items out and leaves the New item form as it is typed;
+    /// that vault's items come back with its unlock, and the form saves in its own vault.
+    /// </summary>
+    [Theory]
+    [InlineData("test", true)]
+    [InlineData("test", false)]
+    [InlineData("acme", true)]
+    public void Another_vaults_lock_keeps_the_New_item_form_open_on_Favorites(string inView, bool typed)
+    {
+        UnlockBoth();
+        var (own, other) = inView == "test" ? (_personal, _acme) : (_acme, _personal);
+        Assert.Equal(WriteOutcome.Saved, _acme.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), added => added).Outcome);
+        Assert.Equal(WriteOutcome.Saved, _personal.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), added => added).Outcome);
+        using var shell = new ShellViewModel(own.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, inView, ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        var form = items.NewItem!;
+        Assert.Equal(2, items.Rows.Count);
+
+        if (typed)
+        {
+            form.Title = "added";
+        }
+
+        _vaults.LockAlone(other);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        if (!typed)
+        {
+            // An empty form has nothing to lose, so the place is read again as it always was.
+            Assert.Single(Assert.IsType<EntriesViewModel>(shell.Content).Rows);
+            return;
+        }
+
+        Assert.Same(items, shell.Content);
+        Assert.Same(form, items.NewItem);
+        Assert.Equal("added", form.Title);
+        Assert.Same(own.Session, Assert.Single(items.Rows).Vault);
+        Assert.Equal([own.Session], items.Vaults);
+        Assert.Null(shell.DiscardPrompt);
+        Assert.Empty(shell.Toasts.Shown);
+
+        Unlock(other.Session, ReferenceEquals(other, _acme) ? AcmePath : _fixture.Path_);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Same(form, items.NewItem);
+        Assert.Equal(2, items.Rows.Count);
+
+        items.ConfirmAddCommand.Press();
+        Assert.False(items.IsAdding);
+        Assert.NotNull(own.Session.Unlocked!.Find(new EntryName(string.Empty, "added")));
+        Assert.Null(other.Session.Unlocked!.Find(new EntryName(string.Empty, "added")));
+    }
+
     /// <summary>An edit of one vault counts its places again, and a vault locked or unlocked since its count is counted with it.</summary>
     [Fact]
     public void An_edit_counts_its_vaults_places_and_a_vault_locked_or_unlocked_since_its_count()

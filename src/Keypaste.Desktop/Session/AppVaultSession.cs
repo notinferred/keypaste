@@ -1980,10 +1980,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <remarks>
     /// <para>
     /// A save refused because another program saved the file merges that save with the open vault, which holds the
-    /// edit, and is answered as saved once the merged copy is. A save that fails otherwise, or whose merge
-    /// is refused, leaves the edit in the open vault, as the change the titlebar reports unsaved and a reload
-    /// discards. A caller whose edit must not reach a later save undoes it when
-    /// <see cref="WriteResult{T}.Unwritten"/> is set.
+    /// edit, and is answered as saved once the merged copy is. An edit no save could write, because the save failed, the
+    /// merge was refused or core refused the edit halfway, is taken back out of the open vault, so no later save writes
+    /// it and the person can simply ask again.
     /// </para>
     /// <para>
     /// Under the edit gate and outside <c>_gate</c>, because a save can wait for a hardware key's touch or behind
@@ -2003,17 +2002,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <remarks>Writes started here run one at a time in the order they were started, so a later change never lands before an earlier one.</remarks>
     internal Task<WriteResult<T>> WriteAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
         WritingAsync(() => Write(edit, changed));
-
-    /// <summary>
-    /// <see cref="WriteAsync{T}"/>, whose edit is taken back out of the open vault when no save could write it, so nothing it did reaches a later
-    /// save and the person can simply ask again: <see cref="WriteResult{T}.Unwritten"/> is never set.
-    /// </summary>
-    /// <typeparam name="T">What the edit returns.</typeparam>
-    /// <param name="edit">The edit, given the open vault; it runs off the caller's thread, so it reads nothing the window owns.</param>
-    /// <param name="changed">Whether what <paramref name="edit"/> returned is a change to save.</param>
-    /// <returns>What happened.</returns>
-    internal Task<WriteResult<T>> WriteOrTakeBackAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
-        WritingAsync(() => WriteMerging(UnlockedNow, edit, changed, lockApart: false, takesBack: true));
 
     /// <summary>
     /// Runs <paramref name="work"/>, which saves through <see cref="Write{T}(Func{Vault, T}, Func{T, bool})"/> one or more times,
@@ -2203,13 +2191,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>Writes under the edit gate, and merges another program's save when it refused the save, answering a merged edit as saved.</summary>
-    private WriteResult<T> WriteMerging<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart, bool takesBack = false)
+    private WriteResult<T> WriteMerging<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed, bool lockApart)
     {
         ArgumentNullException.ThrowIfNull(edit);
         ArgumentNullException.ThrowIfNull(changed);
 
         WriteResult<T> written;
         Merging merging;
+        bool edited;
 
         lock (_editGate)
         {
@@ -2218,17 +2207,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 open,
                 vault =>
                 {
-                    before = takesBack ? (vault, vault.Checkpoint(), Unsaved) : null;
+                    before = (vault, vault.Checkpoint(), Unsaved);
                     return edit(vault);
                 },
-                changed);
+                changed,
+                out edited);
             merging = written.Outcome == WriteOutcome.ChangedOnDisk ? MergeNow(again: true) : Merging.None;
 
             // Under the gate still, so no other save can write the edit first.
-            if (before is { } held && written.Unwritten && merging.Result is not { Merged: true })
+            if (before is { } held && written.Outcome is WriteOutcome.ChangedOnDisk or WriteOutcome.Failed && merging.Result is not { Merged: true })
             {
                 TakeBack(held.Vault, held.Checkpoint, held.Unsaved);
-                written = written with { Unwritten = false };
             }
         }
 
@@ -2240,8 +2229,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         // The open vault held the edit, so the merged copy's save wrote it; an edit that never changed the vault was not written.
-        return written.Unwritten
-            ? written with { Outcome = WriteOutcome.Saved, Unwritten = false }
+        return edited
+            ? written with { Outcome = WriteOutcome.Saved }
             : written with { Merged = true };
     }
 
@@ -2265,8 +2254,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    private static WriteResult<T> WriteTo<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed)
+    private static WriteResult<T> WriteTo<T>(Func<(Vault Vault, CancellationToken Locked)?> open, Func<Vault, T> edit, Func<T, bool> changed, out bool edited)
     {
+        edited = false;
+
         if (open() is not { } opened)
         {
             return new WriteResult<T>(WriteOutcome.Locked);
@@ -2274,7 +2265,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         var vault = opened.Vault;
         T? value = default;
-        var edited = false;
 
         try
         {
@@ -2291,11 +2281,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
         catch (VaultChangedOnDiskException)
         {
-            return new WriteResult<T>(WriteOutcome.ChangedOnDisk, value, edited);
+            return new WriteResult<T>(WriteOutcome.ChangedOnDisk, value);
         }
         catch (VaultException e)
         {
-            return new WriteResult<T>(WriteOutcome.Failed, value, edited, e.Message);
+            return new WriteResult<T>(WriteOutcome.Failed, value, e.Message);
         }
         catch (ObjectDisposedException) when (!ReferenceEquals(open()?.Vault, vault))
         {

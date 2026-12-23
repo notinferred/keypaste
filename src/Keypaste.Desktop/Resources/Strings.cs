@@ -834,6 +834,7 @@ public static class Strings
     public static string NewItem => Manager.GetString("NewItem", CultureInfo.CurrentUICulture)!;
     public static string NewItemByKind => Manager.GetString("NewItemByKind", CultureInfo.CurrentUICulture)!;
     public static string NewItemLabel => Manager.GetString("NewItemLabel", CultureInfo.CurrentUICulture)!;
+    public static string NewItemNotSavedAtLock => Manager.GetString("NewItemNotSavedAtLock", CultureInfo.CurrentUICulture)!;
     public static string NewLabel => Manager.GetString("NewLabel", CultureInfo.CurrentUICulture)!;
     public static string NewMasterPassword => Manager.GetString("NewMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string NewMenuFolder => Manager.GetString("NewMenuFolder", CultureInfo.CurrentUICulture)!;

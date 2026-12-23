@@ -29,7 +29,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, IHoldsDraft
 {
     private readonly AppVaultSession _session;
-    private readonly IReadOnlyList<AppVaultSession> _alsoListed;
+    private IReadOnlyList<AppVaultSession> _alsoListed;
     private readonly Func<AppVaultSession, string> _titleOf;
     private readonly ClipboardCountdown _clipboard;
 
@@ -194,6 +194,35 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>The vaults whose items the list holds, this one first, which a lock of any of them makes the shell read again.</summary>
     internal IReadOnlyList<AppVaultSession> Vaults => [.. ListedVaults];
+
+    /// <summary>Lists other vaults beside this one from now on, reading the list again and leaving a New item form as it is typed.</summary>
+    /// <param name="others">The unlocked vaults to list after this one.</param>
+    internal void ListBeside(IReadOnlyList<AppVaultSession> others)
+    {
+        ArgumentNullException.ThrowIfNull(others);
+
+        foreach (var listed in _alsoListed)
+        {
+            listed.Edited -= OnVaultEdited;
+            listed.Used -= OnUsed;
+        }
+
+        _alsoListed = [.. others.Where(other => !ReferenceEquals(other, _session))];
+
+        foreach (var listed in _alsoListed)
+        {
+            listed.Edited += OnVaultEdited;
+            listed.Used += OnUsed;
+        }
+
+        if (_undo is { Vault.IsUnlocked: false })
+        {
+            Offer(null, null);
+        }
+
+        OnPropertyChanged(nameof(ListsSeveralVaults));
+        Reload();
+    }
 
     /// <summary>The vault a row's item is in.</summary>
     private AppVaultSession SessionOf(EntryRow row) => row.Vault ?? _session;
@@ -652,6 +681,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 if (value is not null)
                 {
                     value.PropertyChanged += OnNewItemChanged;
+                    value.Created = created => ShowCreated(value, created);
                 }
 
                 _newRow = null;
@@ -669,9 +699,38 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 ConfirmAddCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
                 DuplicateCommand.NotifyCanExecuteChanged();
-                old?.Dispose();
+
+                if (!_handsOver)
+                {
+                    old?.Dispose();
+                }
             }
         }
+    }
+
+    private bool _handsOver;
+
+    /// <summary>Lets go of the New item form with what is typed in it, for <see cref="TakeOver"/> to show on the screen that replaces this one; null where another vault's lock would lose nothing.</summary>
+    internal NewItemViewModel? HandOverNewItem()
+    {
+        if (_newItem is not { OutlivesAnotherVaultsLock: true } form)
+        {
+            return null;
+        }
+
+        _handsOver = true;
+        NewItem = null;
+        _handsOver = false;
+        return form;
+    }
+
+    /// <summary>Shows a New item form another screen of this vault handed over, as it was typed.</summary>
+    internal void TakeOver(NewItemViewModel form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+
+        form.MoveTo(_clipboard, Toast);
+        NewItem = form;
     }
 
     // A form being saved is not cancelled: its item may already be written, and its fields are being read.
@@ -1327,11 +1386,14 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task ConfirmAddAsync()
     {
-        if (_newItem is not { } form || await form.CreateAsync().ConfigureAwait(true) is not { } name)
+        if (_newItem is { } form && await form.CreateAsync().ConfigureAwait(true) is { } name)
         {
-            return;
+            form.Created?.Invoke(name);
         }
+    }
 
+    private void ShowCreated(NewItemViewModel form, EntryName name)
+    {
         var handBack = form.HandBack;
 
         NewItem = null;
@@ -1435,7 +1497,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        var write = await (last.Vault ?? _session).WriteOrTakeBackAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
+        var write = await (last.Vault ?? _session).WriteAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {
