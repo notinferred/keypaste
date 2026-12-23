@@ -54,6 +54,14 @@ public sealed partial class LanguageAndRegionTests
         }
     }
 
+    /// <summary>The terms are one English text for everyone, and their date is part of it, as it is where they are published.</summary>
+    [Theory]
+    [InlineData("ar-SA")]
+    [InlineData("th-TH")]
+    [InlineData("de-DE")]
+    public void The_terms_date_reads_the_same_in_every_culture(string culture) =>
+        Assert.Equal("Last updated 29 Nov 2026", Under(culture, () => UseText.LastUpdated(new DateOnly(2026, 11, 29))), StringComparer.Ordinal);
+
     [Fact]
     public void A_moment_reads_in_the_cultures_own_way()
     {
