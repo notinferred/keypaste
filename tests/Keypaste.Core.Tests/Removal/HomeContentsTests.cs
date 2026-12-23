@@ -57,7 +57,7 @@ public sealed class HomeContentsTests : IDisposable
         string[] theirs =
         [
             "Personal.kdbx", "Personal.kdbx.backups/2026-01-01.kdbx", "Personal.keyx", "notes.txt", "agents/Work.kdbx", "agents/note.toml", "sessions/keep.lock",
-            "updates/letter.txt", "updates/1.2.3/photo.png", "audit.jsonl.old", "app.toml.bak", $"agents/{_vault}.toml.copy", ".notes.txt.0123456789abcdef.tmp",
+            "updates/letter.txt", "updates/1.2.3/photo.png", "updates/1.2.3/work/thesis.docx", "updates/1.2.3/keypaste-app-notes.docx", "updates/holiday/keypaste-app-1.2.3-osx-arm64.dmg", "audit.jsonl.old", "app.toml.bak", $"agents/{_vault}.toml.copy", ".notes.txt.0123456789abcdef.tmp",
         ];
         Write(Home, [.. theirs, "app.toml"]);
 
@@ -66,7 +66,8 @@ public sealed class HomeContentsTests : IDisposable
         Assert.Equal(
             [
                 ".notes.txt.0123456789abcdef.tmp", "Personal.kdbx", "Personal.kdbx.backups", "Personal.keyx", $"agents/{_vault}.toml.copy", "agents/Work.kdbx", "agents/note.toml",
-                "app.toml.bak", "audit.jsonl.old", "notes.txt", "sessions/keep.lock", "updates/1.2.3", "updates/letter.txt",
+                "app.toml.bak", "audit.jsonl.old", "notes.txt", "sessions/keep.lock", "updates/1.2.3/keypaste-app-notes.docx", "updates/1.2.3/photo.png",
+                "updates/1.2.3/work/thesis.docx", "updates/holiday", "updates/letter.txt",
             ],
             contents.Others);
         Assert.DoesNotContain(contents.Entries, entry => entry.Kind != HomeEntryKind.Folder && theirs.Contains(entry.Path));
@@ -81,7 +82,79 @@ public sealed class HomeContentsTests : IDisposable
         var contents = HomeContents.Read(documents);
 
         Assert.False(contents.IsOwnFolder);
-        Assert.Equal([".DS_Store", "Taxes", "projects.json", "updates/1.2.3"], contents.Others);
+        Assert.Equal([".DS_Store", "Taxes", "projects.json", "updates/1.2.3/report.docx"], contents.Others);
+    }
+
+    /// <summary>A disk that ignores case finds the person's <c>Account.json</c> under keypaste's name for it, so a name in another case is theirs.</summary>
+    [Fact]
+    public void A_known_name_in_another_case_is_the_persons()
+    {
+        string[] theirs = ["Account.json", "App.toml", "Audit.jsonl", "Sessions/app.lock", "agents/ABCDEF0123456789.toml", "Updates/1.2.3/keypaste-app-1.2.3-osx-arm64.dmg"];
+        Write(Home, theirs);
+
+        var contents = HomeContents.Read(Home);
+
+        Assert.Equal(["Account.json", "App.toml", "Audit.jsonl", "Sessions", "Updates", "agents/ABCDEF0123456789.toml"], contents.Others);
+        Assert.DoesNotContain(contents.Entries, entry => theirs.Contains(entry.Path, StringComparer.OrdinalIgnoreCase));
+        Assert.Equal((false, false), (contents.HasSettings, contents.HasLog));
+    }
+
+    [Fact]
+    public void A_file_in_another_case_inside_one_of_keypastes_folders_is_the_persons()
+    {
+        Write(Home, ["sessions/App.lock"]);
+
+        var contents = HomeContents.Read(Home);
+
+        Assert.Equal(["sessions/App.lock"], contents.Others);
+        Assert.DoesNotContain(contents.Entries, entry => string.Equals(entry.Path, "sessions/app.lock", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void On_a_disk_that_tells_case_apart_keypastes_own_file_still_goes_beside_the_persons()
+    {
+        Write(Home, ["app.toml", "App.toml"]);
+        Assert.SkipWhen(Directory.GetFiles(Home).Length == 1, "this disk ignores case");
+
+        var contents = HomeContents.Read(Home);
+
+        Assert.Equal(["App.toml"], contents.Others);
+        Assert.Contains("app.toml", Paths(contents, HomeEntryKind.Settings));
+    }
+
+    /// <summary>The sign-in is deleted for good, so in a folder the person named it must read as keypaste's; in keypaste's own a damaged one goes too.</summary>
+    [Fact]
+    public void Another_programs_account_file_stays_in_a_folder_the_person_named_and_keypastes_goes()
+    {
+        var documents = Path.Combine(_directory, "Documents");
+        Write(documents, ["account.json", "account-pending.json"]);
+        Write(Home, ["account.json", "account-pending.json"]);
+
+        Assert.Equal(["account-pending.json", "account.json"], HomeContents.Read(documents).Others);
+        Assert.DoesNotContain(HomeContents.Read(documents).Entries, entry => entry.Path is "account.json" or "account-pending.json");
+        Assert.Empty(HomeContents.Read(Home).Others);
+        Assert.Subset(Paths(HomeContents.Read(Home), HomeEntryKind.Delete), new HashSet<string>(["account.json", "account-pending.json"]));
+
+        File.Delete(Path.Combine(documents, "account.json"));
+        TestAccount.SignIn(documents);
+
+        Assert.Equal(["account-pending.json"], HomeContents.Read(documents).Others);
+        Assert.Contains("account.json", Paths(HomeContents.Read(documents), HomeEntryKind.Delete));
+    }
+
+    /// <summary>A removal cut short, or Put Back, leaves the folder the Trash shows in the home; what keypaste moved there goes again and nothing else does.</summary>
+    [Fact]
+    public void What_an_earlier_removal_gathered_is_still_keypastes()
+    {
+        const string earlier = "keypaste settings and activity log";
+        Write(Home, [$"{earlier}/audit.jsonl", $"{earlier}/app.toml", $"{earlier}/agents/{_vault}.toml", $"{earlier}/diary.txt", $"{earlier}/agents/Work.kdbx", "keypaste settings of mine/app.toml"]);
+
+        var contents = HomeContents.Read(Home);
+
+        Assert.Equal((true, true), (contents.HasSettings, contents.HasLog));
+        Assert.Contains($"{earlier}/audit.jsonl", Paths(contents, HomeEntryKind.Log));
+        Assert.Subset(Paths(contents, HomeEntryKind.Settings), new HashSet<string>([$"{earlier}/app.toml", $"{earlier}/agents/{_vault}.toml"]));
+        Assert.Equal([$"{earlier}/agents/Work.kdbx", $"{earlier}/diary.txt", "keypaste settings of mine"], contents.Others);
     }
 
     [Fact]

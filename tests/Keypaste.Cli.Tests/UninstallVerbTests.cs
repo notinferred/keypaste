@@ -6,9 +6,11 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Tests;
 using Microsoft.Win32;
 using Xunit;
 
@@ -28,6 +30,7 @@ public sealed class UninstallVerbTests : IDisposable
     private readonly BrowserHosts _hosts;
     private readonly RecordingLink _link;
     private readonly RecordingLogin _login = new();
+    private readonly FakeShareServer _server = new();
     private readonly XdgLinkHandler _links;
 
     public UninstallVerbTests()
@@ -60,6 +63,7 @@ public sealed class UninstallVerbTests : IDisposable
         }
 
         _harness.Dispose();
+        _server.Dispose();
     }
 
     [Fact]
@@ -114,6 +118,7 @@ public sealed class UninstallVerbTests : IDisposable
                 $"  activity log              {Trashed}",
                 "",
                 "Your vaults and their backups stay where they are.",
+                "Your computer asks for an administrator's password.",
                 "This removes keypaste for everyone who uses this computer.",
                 $"{Path.Combine(Home, "notes.txt")} stays: keypaste didn't put it there.",
                 "",
@@ -152,7 +157,7 @@ public sealed class UninstallVerbTests : IDisposable
     [Theory]
     [InlineData(4, "Not finished: keypaste could not remove itself, so {0} stays too. Run `sudo apt purge keypaste`.")]
     [InlineData(1, "Not finished: keypaste could not remove itself, so {0} stays too. Run `sudo apt purge keypaste`.")]
-    [InlineData(5, "Not finished: keypaste is removed, but {0} could not be moved to the Trash. Delete it by hand; a vault you keep there is yours to move first.")]
+    [InlineData(3, "Not finished: keypaste was opened again meanwhile, so {0} stays. If keypaste is still here, run `sudo apt purge keypaste`.")]
     public void What_the_removal_of_itself_left_is_said(int exitCode, string expected)
     {
         Removes(exitCode);
@@ -161,6 +166,126 @@ public sealed class UninstallVerbTests : IDisposable
         _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall"));
 
         Assert.Equal(string.Format(System.Globalization.CultureInfo.InvariantCulture, expected, Home), Lines(_harness.Out)[^1]);
+    }
+
+    [Fact]
+    public void Files_still_there_once_keypaste_is_gone_are_named_and_a_part_the_person_kept_is_not()
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(Path.Combine(Home, KeypasteHome.SettingsFileName), "settings");
+        File.WriteAllText(Path.Combine(Home, KeypasteHome.AuditFileName), "log");
+        File.WriteAllText(Path.Combine(Home, "notes.txt"), "the person's");
+        Removes(exitCode: 5);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall", "--keep-log"));
+
+        var lines = Lines(_harness.Out);
+        var left = lines[(lines.IndexOf("Not finished: keypaste is removed, but these are still there. Delete them by hand:") + 1)..];
+        Assert.Contains($"  {Path.Combine(Home, KeypasteHome.SettingsFileName)}", left);
+        Assert.DoesNotContain(left, line => line.EndsWith(KeypasteHome.AuditFileName, StringComparison.Ordinal) || line.EndsWith("notes.txt", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_administrators_password_is_said_before_anything_asks_for_it()
+    {
+        Removes(exitCode: 0);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall"));
+
+        Assert.Contains("Your computer asks for an administrator's password.", Lines(_harness.Out));
+    }
+
+    [Fact]
+    public void A_removal_that_could_not_start_says_so_and_changes_neither_the_sign_in_nor_what_requests_may_start()
+    {
+        TestAccount.SignIn(Home);
+        Removes(exitCode: 0).Missing = true;
+        _harness.Route = new InstallRoute(InstalledBy.Apt, null, null) { RemoveCommand = "sudo apt purge keypaste" };
+
+        _harness.AssertExit(ExitCode.InternalError, CliApp.Run(["uninstall"], _harness.NewContext(shareTransport: _server)));
+
+        Assert.Equal($"Not finished: the system could not start the removal, so keypaste and {Home} stay. Run `sudo apt purge keypaste`.", Lines(_harness.Out)[^1]);
+        Assert.False(UninstalledMark.IsLeft(Home), "keypaste stayed with the mark that keeps requests from starting it");
+        Assert.NotNull(new AccountStore(Home).Read());
+        Assert.Empty(_server.Requests);
+    }
+
+    /// <summary>The sign-in ends whatever becomes of the folder, once keypaste is gone; with no network it still goes from this computer.</summary>
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(5, false)]
+    [InlineData(0, true)]
+    [InlineData(5, true)]
+    public void Once_keypaste_is_gone_the_sign_in_is_ended_and_deleted(int exitCode, bool offline)
+    {
+        TestAccount.SignIn(Home);
+        _server.Unreachable = offline;
+        Removes(exitCode);
+
+        _ = CliApp.Run(["uninstall", "--keep-settings", "--keep-log"], _harness.NewContext(shareTransport: _server));
+
+        Assert.Equal("/v1/account/token", Assert.Single(_server.Requests).Uri.AbsolutePath);
+        Assert.Equal(offline, _server.Tokens.ContainsKey(TestAccount.Token));
+        Assert.False(File.Exists(Path.Combine(Home, KeypasteHome.AccountFileName)));
+    }
+
+    [Fact]
+    public void A_folder_that_is_a_link_stays_and_the_sign_in_in_it_is_ended_all_the_same()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "creating a link needs a right most Windows accounts lack");
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_harness.Directory, "elsewhere")).FullName;
+        Directory.CreateSymbolicLink(Home, elsewhere);
+        TestAccount.SignIn(Home);
+        Removes(exitCode: 0);
+
+        _ = CliApp.Run(["uninstall"], _harness.NewContext(shareTransport: _server));
+
+        Assert.Single(_server.Requests);
+        Assert.False(File.Exists(Path.Combine(elsewhere, KeypasteHome.AccountFileName)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Where_the_person_removes_the_app_the_sign_in_ends_on_their_word_and_never_for_an_installer(bool assumeYes)
+    {
+        SetUpEverything();
+        TestAccount.SignIn(Home);
+        _harness.Prompt.Interactive = true;
+        _harness.Prompt.Enqueue("y");
+
+        _harness.AssertExit(ExitCode.Success, CliApp.Run(["uninstall", .. assumeYes ? ["--yes"] : Array.Empty<string>()], _harness.NewContext(shareTransport: _server)));
+
+        Assert.Equal(assumeYes ? 0 : 1, _server.Requests.Count);
+        Assert.Equal(assumeYes, new AccountStore(Home).Read() is not null);
+    }
+
+    [Fact]
+    public void A_keypaste_that_stayed_stays_signed_in()
+    {
+        TestAccount.SignIn(Home);
+        Removes(exitCode: 4);
+
+        _harness.AssertExit(ExitCode.InternalError, CliApp.Run(["uninstall"], _harness.NewContext(shareTransport: _server)));
+
+        Assert.Empty(_server.Requests);
+        Assert.NotNull(new AccountStore(Home).Read());
+    }
+
+    /// <summary>Without its mark a removal stops at once, so none is started, and a file of the person's under that name is left as it is.</summary>
+    [Fact]
+    public void The_persons_file_named_like_keypastes_mark_stays_and_so_does_keypaste()
+    {
+        Directory.CreateDirectory(Home);
+        File.WriteAllText(Path.Combine(Home, "Uninstalled"), "the person's");
+        Assert.SkipUnless(File.Exists(Path.Combine(Home, "uninstalled")), "this disk tells case apart");
+        var removal = Removes(exitCode: 0);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall"));
+
+        Assert.Empty(removal.Runs);
+        Assert.Equal(["Uninstalled"], Directory.EnumerateFiles(Home).Select(Path.GetFileName));
+        Assert.Equal("the person's", File.ReadAllText(Path.Combine(Home, "Uninstalled")));
     }
 
     [Fact]
@@ -476,9 +601,12 @@ public sealed class UninstallVerbTests : IDisposable
 
         internal bool MarkedBefore { get; private set; }
 
+        /// <summary>Whether the system has no shell to start it with.</summary>
+        internal bool Missing { get; set; }
+
         public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout)
         {
-            if (fileName != "/bin/sh")
+            if (fileName != "/bin/sh" || Missing)
             {
                 return new ProcessResult(ToolFound: false, ExitCode: -1, string.Empty, string.Empty);
             }

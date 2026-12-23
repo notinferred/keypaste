@@ -20,7 +20,7 @@ If keypaste can't remove itself, it says what is left: see [By hand](#by-hand).
 - **Removed:** keypaste in each AI tool, browser fill in each browser, Open at login, the `keypaste` command, `keypaste:` links, keypaste's Windows Hello or Touch ID keys, and the app.
 - **Moved to the Trash,** or the Recycle Bin on Windows: your settings and the agents' rules, and the activity log, in one folder, unless you untick them. Empty the Trash to delete them for good.
 - **Kept if you untick it:** your settings and agent rules, or your activity log, in the `.keypaste` folder. It works again if you install keypaste later.
-- **Kept:** your vaults and their backups, your key files, your keypaste account, and any file in the `.keypaste` folder that keypaste didn't write. Each AI tool's settings file as it was before keypaste stays beside it, named `<name>.keypaste-backup`.
+- **Kept:** your vaults and their backups, your key files, your keypaste account, which this computer is signed out of, and any file in the `.keypaste` folder that keypaste didn't write. Each AI tool's settings file as it was before keypaste stays beside it, named `<name>.keypaste-backup`.
 
 Until you open keypaste again, an AI tool, a terminal or a browser won't start it. Remove the browser extension from your browser's extensions page.
 
@@ -58,6 +58,7 @@ You can also let the way you installed keypaste remove it. These keep the `.keyp
 
 - **`keypaste uninstall` says keypaste is open.** Quit keypaste, then run it again.
 - **keypaste opens again and says it couldn't remove all of it.** The password was cancelled or a step failed. Uninstall again, or remove what it lists [by hand](#by-hand).
+- **keypaste is gone and its settings or activity log are still there.** A file another program holds open can't go, and keypaste is no longer there to say so. Look in the `.keypaste` folder in your home folder: the files, or a folder named "keypaste settings and activity log", may be left. Move anything of yours out, then delete them.
 - **`keypaste uninstall` says "Not finished".** Remove what it names by hand, as [the full details](../desktop.md#when-the-app-is-already-gone) say.
 - **keypaste is already deleted, or is 1.0.1 or earlier,** which has no **Help › Uninstall keypaste…**. Remove its parts [by hand](../desktop.md#when-the-app-is-already-gone).
 

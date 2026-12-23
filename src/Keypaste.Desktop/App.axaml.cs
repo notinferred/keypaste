@@ -108,7 +108,6 @@ internal sealed partial class App : Application, IDisposable
     private bool _quitByPerson;
     private bool _quitAfterRemoval;
 
-    private static readonly TimeSpan _signOutWait = TimeSpan.FromSeconds(5);
     private bool _lockedAll;
     private bool _crashed;
     private Core.Settings.WindowLayout? _untouchedLayout;
@@ -990,35 +989,27 @@ internal sealed partial class App : Application, IDisposable
         {
             App = app,
             SignOut = () => SignOutAsync(home),
-            QuitThenRemove = stayed => QuitThenRemove(app!, () => removal!.Taken(HomeContents.Read(home)), stayed, () => removal!.ShowAppStayed()),
+            QuitThenRemove = stayed => QuitThenRemove(app!, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
         };
 
         return removal;
     }
 
-    // Offline the service can't be told, and the sign-in still goes from this computer with keypaste's folder.
     private async Task SignOutAsync(string home)
     {
         using var own = ShareTransport is null ? ShellViewModel.NewServiceTransport() : null;
-        using var limit = new CancellationTokenSource(_signOutWait);
-
-        try
-        {
-            _ = await ShellViewModel.AccountSignInOver(ShareTransport ?? own!, home, TimeProvider.System).SignOutAsync(everywhere: false, limit.Token).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException)
-        {
-            // The service did not answer in time.
-        }
+        var signIn = ShellViewModel.AccountSignInOver(ShareTransport ?? own!, home, TimeProvider.System);
+        await signIn.EndForRemovalAsync(signIn.Current).ConfigureAwait(true);
     }
 
-    /// <summary>The removal starts once quitting is certain, so a quit the person cancels leaves none waiting on it.</summary>
-    private void QuitThenRemove(AppRemoval app, Func<HomeContents> taken, Action stayed, Action failed)
+    /// <summary>
+    /// The removal starts once quitting is certain, so a quit the person cancels leaves none waiting on it, and the sign-in ends once it has
+    /// started, so one that can't start leaves the person signed in.
+    /// </summary>
+    private void QuitThenRemove(AppRemoval app, Func<HomeContents> taken, Func<Task> signOut, Action stayed, Action failed)
     {
-        void Go()
+        async void Go()
         {
-            _updates?.Drop();
-
             try
             {
                 app.Start(Environment.ProcessId, taken(), TimeProvider.System.GetUtcNow());
@@ -1030,6 +1021,7 @@ internal sealed partial class App : Application, IDisposable
             }
 
             _quitAfterRemoval = true;
+            await signOut().ConfigureAwait(true);
             QuitNow();
         }
 

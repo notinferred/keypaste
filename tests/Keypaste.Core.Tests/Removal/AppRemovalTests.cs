@@ -210,6 +210,7 @@ public sealed class AppRemovalTests : IDisposable
         On(windows);
         var documents = Path.Combine(_directory, "Documents");
         Installed();
+        TestAccount.SignIn(Home);
         Directory.Move(Home, documents);
 
         Assert.Equal(0, Run(new Copy(Path.Combine(Bin, "keypaste.app"), documents)));
@@ -313,20 +314,145 @@ public sealed class AppRemovalTests : IDisposable
         Assert.Equal("rules", File.ReadAllText(Path.Combine(Home, "agents", _vault + ".toml")));
     }
 
-    [Fact]
-    public void A_folder_replaced_by_a_link_after_it_was_read_is_not_followed()
+    /// <summary>Whatever becomes a link after the home was read, a file, its folder or a folder above it, what it leads to is untouched and said to be left.</summary>
+    [Theory]
+    [InlineData(false, "agents")]
+    [InlineData(false, "updates")]
+    [InlineData(false, "app.toml")]
+    [InlineData(false, "account.json")]
+    [InlineData(true, "agents")]
+    [InlineData(true, "updates")]
+    [InlineData(true, "app.toml")]
+    [InlineData(true, "account.json")]
+    public void What_became_a_link_after_it_was_read_is_not_followed(bool windows, string linked)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "creating a link needs a right most Windows accounts lack");
+        On(windows);
+        var app = Installed();
+        Write("updates/1.2.3/keypaste-app-1.2.3-osx-arm64.dmg", "package");
+        var home = HomeContents.Read(Home);
+        var (place, elsewhere) = (Path.Combine(Home, linked), Path.Combine(_directory, "elsewhere"));
+        Directory.Move(place, elsewhere);
+        File.CreateSymbolicLink(place, elsewhere);
+        string[] before = Directory.Exists(elsewhere) ? Directory.GetFiles(elsewhere, "*", SearchOption.AllDirectories) : [elsewhere];
+
+        using var helper = Start(app, 0, home);
+        Assert.True(helper.WaitForExit(60_000));
+
+        Assert.All(before, file => Assert.True(File.Exists(file), $"{file} went through the link"));
+        Assert.Equal(before.Length, Directory.Exists(elsewhere) ? Directory.GetFiles(elsewhere, "*", SearchOption.AllDirectories).Length : 1);
+        Assert.NotNull(new FileInfo(place).LinkTarget);
+        Assert.Equal(AppRemoval.HomeStayed, helper.ExitCode);
+    }
+
+    /// <summary>Opened again while the app was being removed, keypaste is in use, so its folder stays.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Keypaste_opened_again_while_the_app_was_being_removed_keeps_its_folder(bool windows)
+    {
+        On(windows);
+        var app = Installed();
+        File.WriteAllText(Path.Combine(Bin, "opens-again"), string.Empty);
+
+        Assert.Equal(AppRemoval.OpenedAgain, Run(app));
+
+        Assert.False(Path.Exists(app.Path));
+        Assert.Equal("log", File.ReadAllText(Path.Combine(Home, "audit.jsonl")));
+        Assert.Contains("account.json", Left());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_file_that_could_not_go_is_never_called_a_finished_removal(bool windows)
+    {
+        On(windows);
+        Assert.SkipWhen(!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess, "an administrator can move every file");
+        var app = Installed();
+        var rules = Path.Combine(Home, "agents", _vault + ".toml");
+        using var held = OperatingSystem.IsWindows() ? new FileStream(rules, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(Path.GetDirectoryName(rules)!, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        try
+        {
+            Assert.Equal(AppRemoval.HomeStayed, Run(app));
+        }
+        finally
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(Path.GetDirectoryName(rules)!, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+
+        Assert.Equal(["agents", $"agents/{_vault}.toml"], Left());
+        var trashed = Path.Combine(Trash, "keypaste settings and activity log");
+        Assert.Equal(["app.toml", "audit.jsonl"], Directory.EnumerateFileSystemEntries(trashed).Select(path => Path.GetFileName(path)!).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The folder a removal cut short left, or Put Back returned, goes with the rest instead of standing in its way.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void What_an_earlier_removal_gathered_goes_with_the_rest(bool windows)
+    {
+        On(windows);
+        var app = Installed();
+        const string earlier = "keypaste settings and activity log";
+        Write($"{earlier}/audit.jsonl", "earlier log");
+        Write($"{earlier}/agents/{_vault}.toml", "earlier rules");
+
+        Assert.Equal(0, Run(app));
+
+        Assert.False(Directory.Exists(Home), "the home is still there");
+        var trashed = Path.Combine(Trash, earlier + " 2");
+        Assert.Equal("log", File.ReadAllText(Path.Combine(trashed, "audit.jsonl")));
+        Assert.Equal("earlier log", File.ReadAllText(Path.Combine(trashed, earlier, "audit.jsonl")));
+        Assert.Equal("earlier rules", File.ReadAllText(Path.Combine(trashed, earlier, "agents", _vault + ".toml")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_persons_file_whose_name_differs_only_in_case_stays(bool windows)
+    {
+        On(windows);
+        var app = Installed();
+        File.Delete(Path.Combine(Home, "account.json"));
+        Write("Account.json", "the person's");
+
+        Assert.Equal(0, Run(app));
+
+        Assert.Equal(["Account.json"], Left());
+        Assert.Equal("the person's", File.ReadAllText(Path.Combine(Home, "Account.json")));
+    }
+
+    /// <summary>A copy readied for an update waits beside the app, hidden; it goes with the app, and stays with it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_update_readied_beside_a_Macs_app_goes_with_it(bool goes)
     {
         On(windows: false);
         var app = Installed();
-        var home = HomeContents.Read(Home);
-        var elsewhere = Path.Combine(_directory, "elsewhere");
-        Directory.Move(Path.Combine(Home, "agents"), elsewhere);
-        Directory.CreateSymbolicLink(Path.Combine(Home, "agents"), elsewhere);
+        var readied = Path.Combine(Bin, ".keypaste-update-0123456789ab.app");
+        Directory.CreateDirectory(Path.Combine(readied, "Contents"));
+        Directory.CreateDirectory(Path.Combine(Bin, "another.app"));
 
-        using var helper = Start(app, 0, home);
-        Assert.True(helper.WaitForExit(30_000));
+        if (!goes)
+        {
+            File.WriteAllText(Path.Combine(Bin, "refuses"), string.Empty);
+        }
 
-        Assert.Equal("rules", File.ReadAllText(Path.Combine(elsewhere, _vault + ".toml")));
+        Assert.Equal(goes ? 0 : AppRemoval.AppStayed, Run(app));
+
+        Assert.Equal(!goes, Directory.Exists(readied));
+        Assert.True(Directory.Exists(Path.Combine(Bin, "another.app")));
     }
 
     [Fact]
@@ -336,6 +462,8 @@ public sealed class AppRemovalTests : IDisposable
         var image = Path.Combine(Bin, "keypaste app.AppImage");
         Seed();
         File.WriteAllText(image, "image");
+        var readied = Path.Combine(Bin, ".keypaste app.AppImage.0123456789ab.update");
+        File.WriteAllText(readied, "update");
         var info = Path.Combine(UserHome, "share", "Trash", "info");
         Directory.CreateDirectory(info);
         File.WriteAllText(Path.Combine(info, "keypaste app.AppImage.trashinfo"), "another's");
@@ -348,6 +476,7 @@ public sealed class AppRemovalTests : IDisposable
 
         Assert.Equal(0, helper.ExitCode);
         Assert.Equal("image", File.ReadAllText(Path.Combine(Trash, "keypaste app.AppImage 2")));
+        Assert.False(File.Exists(readied), "the update readied beside the AppImage is still there");
         Assert.Equal("another's", File.ReadAllText(Path.Combine(info, "keypaste app.AppImage.trashinfo")));
         var record = File.ReadAllLines(Path.Combine(info, "keypaste app.AppImage 2.trashinfo"));
         Assert.Equal(["[Trash Info]", "Path=" + string.Join('/', image.Split('/').Select(Uri.EscapeDataString)), $"DeletionDate={_now.LocalDateTime:yyyy-MM-ddTHH:mm:ss}"], record);
@@ -424,6 +553,7 @@ public sealed class AppRemovalTests : IDisposable
     private const string _trash = """
         dir=$(dirname "$0")
         case $1 in *.app) [ ! -e "$dir/refuses" ] || exit 1 ;; *) [ ! -e "$dir/keeps-home-out" ] || exit 1 ;; esac
+        [ ! -e "$dir/opens-again" ] || rm "$dir/../.keypaste/uninstalled"
         mkdir -p "$dir/../person/share/Trash/files"
         mv "$1" "$dir/../person/share/Trash/files/"
         """;
@@ -440,11 +570,11 @@ public sealed class AppRemovalTests : IDisposable
 
             if (OperatingSystem.IsWindows())
             {
-                File.WriteAllText(Msiexec, "@echo off\r\nif exist \"%~dp0refuses\" exit /b 1603\r\ndel \"%~dp0keypaste.app\"\r\n");
+                File.WriteAllText(Msiexec, "@echo off\r\nif exist \"%~dp0refuses\" exit /b 1603\r\nif exist \"%~dp0opens-again\" del \"%~dp0..\\.keypaste\\uninstalled\"\r\ndel \"%~dp0keypaste.app\"\r\n");
             }
             else
             {
-                Tool(Path.GetFileName(Msiexec), """[ ! -e "$(dirname "$0")/refuses" ] || exit 67; rm "$(dirname "$0")/keypaste.app" """);
+                Tool(Path.GetFileName(Msiexec), """[ ! -e "$(dirname "$0")/refuses" ] || exit 67; [ ! -e "$(dirname "$0")/opens-again" ] || rm "$(dirname "$0")/../.keypaste/uninstalled"; rm "$(dirname "$0")/keypaste.app" """);
             }
         }
         else

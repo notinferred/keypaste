@@ -121,6 +121,12 @@ internal static class UninstallCommand
         }
 
         context.Stdout.WriteLine();
+
+        if (!assumeYes && app is null && failed == 0 && plan.Unchecked.Count == 0)
+        {
+            AccountCommand.SignOutToUninstall(context, AccountCommand.SignedIn(context));
+        }
+
         return app is null || failed > 0 || plan.Unchecked.Count > 0
             ? Finished(context, route, plan, failed, nothingAdded: false)
             : RemoveItself(context, route, app, home, kept);
@@ -181,6 +187,11 @@ internal static class UninstallCommand
         context.Stdout.WriteLine();
         context.Stdout.WriteLine("Your vaults and their backups stay where they are.");
 
+        if (app is { AsksForAdministrator: true })
+        {
+            context.Stdout.WriteLine("Your computer asks for an administrator's password.");
+        }
+
         if (app is { ForEveryone: true })
         {
             context.Stdout.WriteLine("This removes keypaste for everyone who uses this computer.");
@@ -212,30 +223,76 @@ internal static class UninstallCommand
     // On Windows a running program's file can't be removed, so there the removal waits for this command to end.
     private static int RemoveItself(CliContext context, InstallRoute route, AppRemoval app, string home, Kept kept)
     {
+        var stays = $"{char.ToUpperInvariant(LastStep(route)[0])}{LastStep(route)[1..]}.";
         UninstalledMark.Leave(home, context.Clock.GetUtcNow());
-        AccountCommand.SignOutToUninstall(context);
+
+        if (!UninstalledMark.IsLeft(home))
+        {
+            // Without it the removal would take keypaste for opened again and stop.
+            context.Stdout.WriteLine($"Not finished: keypaste could not write in {home}, so keypaste stays. {stays}");
+            return ExitCode.InternalError;
+        }
+
+        var signedIn = AccountCommand.SignedIn(context);
+        var taken = HomeContents.Read(home).Keeping(kept.Settings, kept.Log);
+        int? ended;
 
         if (app.WaitsForTheProgram)
         {
-            app.Start(Environment.ProcessId, HomeContents.Read(home).Keeping(kept.Settings, kept.Log), context.Clock.GetUtcNow());
-            context.Stdout.WriteLine("keypaste removes itself as soon as this command ends.");
-            return ExitCode.Success;
+            ended = Started(() => app.Start(Environment.ProcessId, taken, context.Clock.GetUtcNow())) ? 0 : null;
+        }
+        else
+        {
+            var helper = app.Helper(processId: 0, taken, context.Clock.GetUtcNow());
+
+            // No time limit: the person may still be typing the administrator's password, and a package manager stopped halfway is left broken.
+            var run = context.ProcessRunner.Run(helper.FileName, helper.Arguments, null, new UTF8Encoding(false), Timeout.InfiniteTimeSpan);
+            ended = run.ToolFound ? run.ExitCode : null;
         }
 
-        var helper = app.Helper(processId: 0, HomeContents.Read(home).Keeping(kept.Settings, kept.Log), context.Clock.GetUtcNow());
-
-        // No time limit: the person may still be typing the administrator's password, and a package manager stopped halfway is left broken.
-        switch (context.ProcessRunner.Run(helper.FileName, helper.Arguments, null, new UTF8Encoding(false), Timeout.InfiniteTimeSpan).ExitCode)
+        if (ended is 0 or AppRemoval.HomeStayed)
         {
+            // Only now, so a removal that was cancelled or could not start leaves the person signed in.
+            AccountCommand.SignOutToUninstall(context, signedIn);
+        }
+
+        switch (ended)
+        {
+            case null:
+                UninstalledMark.Clear(home);
+                context.Stdout.WriteLine($"Not finished: the system could not start the removal, so keypaste and {home} stay. {stays}");
+                return ExitCode.InternalError;
             case 0:
-                context.Stdout.WriteLine("keypaste is removed from this computer.");
+                context.Stdout.WriteLine(app.WaitsForTheProgram ? "keypaste removes itself as soon as this command ends." : "keypaste is removed from this computer.");
                 return ExitCode.Success;
             case AppRemoval.HomeStayed:
-                context.Stdout.WriteLine($"Not finished: keypaste is removed, but {home} could not be moved to the Trash. Delete it by hand; a vault you keep there is yours to move first.");
+                context.Stdout.WriteLine("Not finished: keypaste is removed, but these are still there. Delete them by hand:");
+
+                foreach (var left in taken.TakenNow)
+                {
+                    context.Stdout.WriteLine($"  {DoctorCommand.Shown(left)}");
+                }
+
+                return ExitCode.InternalError;
+            case AppRemoval.OpenedAgain:
+                context.Stdout.WriteLine($"Not finished: keypaste was opened again meanwhile, so {home} stays. If keypaste is still here, {LastStep(route)}.");
                 return ExitCode.InternalError;
             default:
-                context.Stdout.WriteLine($"Not finished: keypaste could not remove itself, so {home} stays too. {char.ToUpperInvariant(LastStep(route)[0])}{LastStep(route)[1..]}.");
+                context.Stdout.WriteLine($"Not finished: keypaste could not remove itself, so {home} stays too. {stays}");
                 return ExitCode.InternalError;
+        }
+    }
+
+    private static bool Started(Action start)
+    {
+        try
+        {
+            start();
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
         }
     }
 

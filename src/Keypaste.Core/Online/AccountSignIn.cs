@@ -91,6 +91,8 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
     // The service still hands over a token confirmed in a link's last moments for this long after it expires.
     private static readonly TimeSpan _collectGrace = TimeSpan.FromMinutes(1);
 
+    private static readonly TimeSpan _removalWait = TimeSpan.FromSeconds(5);
+
     // The waits open in this process, by sign-in id, each with what cuts its delay short once its link is confirmed here.
     private static readonly ConcurrentDictionary<string, Action> _waiting = new(StringComparer.Ordinal);
 
@@ -365,6 +367,32 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
         }
 
         return Forgotten(account);
+    }
+
+    /// <summary>
+    /// Ends a sign-in as keypaste is uninstalled: on the service, waiting <see cref="_removalWait"/> at most, then on this computer whatever the
+    /// service answered, since offline it can't be told.
+    /// </summary>
+    /// <param name="account">The sign-in read before the removal began, whose file may be gone by now.</param>
+    public async Task EndForRemovalAsync(SignedInAccount? account)
+    {
+        if (account is null)
+        {
+            return;
+        }
+
+        using var limit = new CancellationTokenSource(_removalWait);
+
+        try
+        {
+            _ = await _client.SignOutAsync(account.Token, everywhere: false, limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The service did not answer in time.
+        }
+
+        _store.Forget(account.Token);
     }
 
     /// <summary>Forgets the token the service ended; a sign-in made meanwhile holds another token and stays, and a file still there that could not be read or removed is said.</summary>

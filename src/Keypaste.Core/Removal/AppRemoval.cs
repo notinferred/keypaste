@@ -48,27 +48,19 @@ public sealed class AppRemoval
     /// <summary>What the app is started again with when it could not be removed.</summary>
     public const string NotRemovedFlag = "--not-removed";
 
-    /// <summary>The exit code of a removal that found keypaste opened again and removed nothing.</summary>
-    internal const int OpenedAgain = 3;
+    /// <summary>The exit code of a removal that found keypaste opened again, before it removed the app or while it did, so its home was left.</summary>
+    public const int OpenedAgain = 3;
 
     /// <summary>The exit code when the app is still there, so its home was left too.</summary>
     internal const int AppStayed = 4;
 
-    /// <summary>The exit code when the app is gone and its home could not be moved to the Trash.</summary>
+    /// <summary>The exit code when the app is gone and a file of keypaste's that was to go is still in its home.</summary>
     public const int HomeStayed = 5;
 
     internal const string Shell = "/bin/sh";
     internal const string MacTrash = "/usr/bin/trash";
     internal const string AskInAWindow = "/usr/bin/pkexec";
     internal const string AskInTheTerminal = "/usr/bin/sudo";
-
-    /// <summary>What the Trash shows keypaste's files as, by which of them went there.</summary>
-    internal static string TrashName(HomeContents home) => (Takes(home, HomeEntryKind.Settings), Takes(home, HomeEntryKind.Log)) switch
-    {
-        (true, false) => "keypaste settings",
-        (false, true) => "keypaste activity log",
-        _ => "keypaste settings and activity log",
-    };
 
     private const string _apt = "/usr/bin/apt-get";
     private const string _dnf = "/usr/bin/dnf";
@@ -129,7 +121,31 @@ public sealed class AppRemoval
 
         """;
 
-    // Each file is moved only while neither it nor its folder is a link, all to one folder that goes to the Trash whole, and back if it can't.
+    // A copy an update readied beside the Mac's app or the AppImage, or an old one it replaced, which only the updater names so.
+    private const string _macReadied = """
+        readied() {
+          for left in "${app%/*}"/.keypaste-update-*.app "${app%/*}"/.keypaste-previous-*.app; do
+            [ -d "$left" ] && [ ! -L "$left" ] && rm -rf -- "$left"
+          done
+        }
+
+        """;
+
+    private const string _appImageReadied = """
+        readied() {
+          for left in "${app%/*}/.${app##*/}."*.update; do
+            [ -f "$left" ] && rm -f -- "$left"
+          done
+        }
+
+        """;
+
+    private const string _nothingReadied = """
+        readied() { :; }
+
+        """;
+
+    // Each file is moved only while neither it nor a folder above it is a link, all to one folder that goes to the Trash whole, and back if it can't.
     private const string _finish = """
         if [ -e "$app" ] || [ -L "$app" ]; then
           case $reopen in
@@ -140,6 +156,7 @@ public sealed class AppRemoval
           exit 4
         fi
         [ -z "$settings" ] || rm -f -- "$settings"
+        readied
         [ "$#" -gt 0 ] || exit 0
         waited && [ ! -L "$home" ] || exit 3
         moved=$home/$name
@@ -148,17 +165,21 @@ public sealed class AppRemoval
           kind=${1%%:*} rel=${1#*:}
           path=$home/$rel under=
           case $rel in */*) under=/${rel%/*} ;; esac
-          [ ! -L "$home$under" ] && [ ! -L "$path" ]
+          up=/$rel
+          while [ -n "$up" ]; do
+            [ ! -L "$home$up" ] || return 1
+            up=${up%/*}
+          done
         }
         for entry do
           each "$entry" && [ "$kind" = trash ] && [ -f "$path" ] || continue
-          mkdir -p "$moved$under" && mv -- "$path" "$moved/$rel"
+          mkdir -p "$moved$under" && mv -- "$path" "$moved/$rel" || rmdir "$moved$under" 2>/dev/null
         done
         if ! rmdir "$moved" 2>/dev/null && ! discard "$moved" "$homeinfo"; then
           for entry do
             each "$entry" && [ "$kind" = trash ] && [ -f "$moved/$rel" ] || continue
             mv -- "$moved/$rel" "$path"
-            [ -z "$under" ] || rmdir "$moved$under" 2>/dev/null
+            [ -z "$under" ] || (cd "$moved" && rmdir -p "${under#/}") 2>/dev/null
           done
           rmdir "$moved" 2>/dev/null
           exit 5
@@ -170,9 +191,13 @@ public sealed class AppRemoval
             folder) rmdir -- "$path" 2>/dev/null ;;
           esac
         done
+        ended=0
+        for entry do
+          case $entry in folder:*) ;; *) [ ! -e "$home/${entry#*:}" ] || ended=5 ;; esac
+        done
         rm -f -- "$home/uninstalled"
         case $home in */.keypaste) rmdir -- "$home" 2>/dev/null ;; esac
-        exit 0
+        exit "$ended"
         """;
 
     private readonly IUpdateLauncher? _launcher;
@@ -287,7 +312,7 @@ public sealed class AppRemoval
 
         return WaitsForTheProgram
             ? new RemovalHelper(WindowsInstallerUpdate.PowerShellIn(_place.WindowsFolder), ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", WindowsScript(processId, home)])
-            : new RemovalHelper(Shell, ["-c", Script, "keypaste-uninstall", processId.ToString(CultureInfo.InvariantCulture), home.Home, _app, _tool, _given, .. Reopening, Trash, Record(_app, now), Record(Path.Combine(home.Home, TrashName(home)), now), WindowSettings, TrashName(home), .. home.Entries.Select(Written)]);
+            : new RemovalHelper(Shell, ["-c", Script, "keypaste-uninstall", processId.ToString(CultureInfo.InvariantCulture), home.Home, _app, _tool, _given, .. Reopening, Trash, Record(_app, now), Record(Path.Combine(home.Home, home.TrashName), now), WindowSettings, home.TrashName, .. home.Entries.Select(Written)]);
     }
 
     private static AppRemoval? ForMac(InstallRoute route, RemovalPlace place, string bundle)
@@ -350,8 +375,6 @@ public sealed class AppRemoval
         }
     }
 
-    private static bool Takes(HomeContents home, HomeEntryKind kind) => home.Entries.Any(entry => entry.Kind == kind);
-
     private static string Written(HomeEntry entry) => entry.Kind switch
     {
         HomeEntryKind.Settings or HomeEntryKind.Log => "trash:",
@@ -365,7 +388,7 @@ public sealed class AppRemoval
         Way.Homebrew => _homebrew,
         Way.LinuxPackage => _asAdministrator,
         _ => _discardApp,
-    } + _finish;
+    } + (_way == Way.LinuxTrash ? _appImageReadied : _app.EndsWith(".app", StringComparison.Ordinal) ? _macReadied : _nothingReadied) + _finish;
 
     private bool OnMac => _way == Way.MacTrash || (_way == Way.Homebrew && OperatingSystem.IsMacOS());
 
@@ -390,7 +413,7 @@ public sealed class AppRemoval
         static string Q(string text) => WindowsInstallerUpdate.Quoted(text);
         string Names(params HomeEntryKind[] kinds) => "@(" + string.Join(", ", home.Entries.Where(entry => kinds.Contains(entry.Kind)).Select(entry => Q(entry.Path))) + ")";
 
-        var values = string.Create(CultureInfo.InvariantCulture, $"$owner = {processId}; $keep = {Q(home.Home)}; $app = {Q(_app)}; $shown = {Q(TrashName(home))}; $trash = {Names(HomeEntryKind.Settings, HomeEntryKind.Log)}; $delete = {Names(HomeEntryKind.Delete)}; $folders = {Names(HomeEntryKind.Folder)}; $reopen = {(_place.Program == KeypasteProgram.App ? "$true" : "$false")}; ");
+        var values = string.Create(CultureInfo.InvariantCulture, $"$owner = {processId}; $keep = {Q(home.Home)}; $app = {Q(_app)}; $shown = {Q(home.TrashName)}; $trash = {Names(HomeEntryKind.Settings, HomeEntryKind.Log)}; $delete = {Names(HomeEntryKind.Delete)}; $folders = {Names(HomeEntryKind.Folder)}; $reopen = {(_place.Program == KeypasteProgram.App ? "$true" : "$false")}; ");
         var remove = _way == Way.WindowsInstaller
             ? $"$ended = (Start-Process -FilePath {Q(_tool)} -ArgumentList @('/x', {Q(_given)}, '/passive', '/norestart') -Wait -PassThru).ExitCode"
             : $"$ended = 0; & {Q(WindowsInstallerUpdate.PowerShellIn(_place.WindowsFolder))} -NoProfile -ExecutionPolicy Bypass -File {Q(_tool)} uninstall {Q(_given)} | Out-Null";
@@ -408,6 +431,7 @@ public sealed class AppRemoval
         """;
 
     // Exit code 3010 is Windows saying the rest of the app goes at the next restart.
+    // A move refused once its copy was made leaves both files, so the copy goes while the one in its place is still there.
     internal const string WindowsFinish = """
 
         if ((Test-Path -LiteralPath $app) -and $ended -ne 3010) {
@@ -418,28 +442,34 @@ public sealed class AppRemoval
         if (-not (Waited) -or -not (Mine $keep)) { exit 3 }
         $moved = Join-Path $keep $shown
         try { New-Item -ItemType Directory -Path $moved -ErrorAction Stop | Out-Null } catch { exit 5 }
-        function Takes($name) { $p = Join-Path $keep $name; (Mine (Split-Path -Parent $p)) -and (Mine $p) -and (Test-Path -LiteralPath $p -PathType Leaf) }
+        function Ours($name) { $p = $keep; foreach ($part in $name.Split('/')) { $p = Join-Path $p $part; if (-not (Mine $p)) { return $false } }; $true }
+        function Takes($name) { (Ours $name) -and (Test-Path -LiteralPath (Join-Path $keep $name) -PathType Leaf) }
+        function Emptied($name) { $p = Split-Path -Parent (Join-Path $moved $name); while ($p.Length -gt $moved.Length) { try { [IO.Directory]::Delete($p) } catch { }; $p = Split-Path -Parent $p } }
         $taken = @()
         foreach ($name in $trash) {
           if (-not (Takes $name)) { continue }
           $to = Join-Path $moved $name
           [IO.Directory]::CreateDirectory((Split-Path -Parent $to)) | Out-Null
-          try { [IO.File]::Move((Join-Path $keep $name), $to); $taken += $name } catch { }
+          try { [IO.File]::Move((Join-Path $keep $name), $to); $taken += $name } catch {
+            if (Test-Path -LiteralPath (Join-Path $keep $name)) { try { [IO.File]::Delete($to) } catch { } }
+            Emptied $name
+          }
         }
-        if ($trash.Count -eq 0) { [IO.Directory]::Delete($moved) } else { try {
+        if ($taken.Count -eq 0) { [IO.Directory]::Delete($moved) } else { try {
           Add-Type -AssemblyName Microsoft.VisualBasic
           [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($moved, 'OnlyErrorDialogs', 'SendToRecycleBin')
         } catch { } }
         if (Test-Path -LiteralPath $moved) {
-          foreach ($name in $taken) { try { [IO.File]::Move((Join-Path $moved $name), (Join-Path $keep $name)) } catch { } }
-          Get-ChildItem -LiteralPath $moved -Directory | ForEach-Object { try { [IO.Directory]::Delete($_.FullName) } catch { } }
+          foreach ($name in $taken) { try { [IO.File]::Move((Join-Path $moved $name), (Join-Path $keep $name)); Emptied $name } catch { } }
           try { [IO.Directory]::Delete($moved) } catch { }
           exit 5
         }
         foreach ($name in $delete) { if (Takes $name) { try { [IO.File]::Delete((Join-Path $keep $name)) } catch { } } }
-        foreach ($name in $folders) { $p = Join-Path $keep $name; if (Mine $p) { try { [IO.Directory]::Delete($p) } catch { } } }
+        foreach ($name in $folders) { if (Ours $name) { try { [IO.Directory]::Delete((Join-Path $keep $name)) } catch { } } }
+        $left = @($trash + $delete | Where-Object { Test-Path -LiteralPath (Join-Path $keep $_) })
         try { [IO.File]::Delete((Join-Path $keep 'uninstalled')) } catch { }
         if ((Split-Path -Leaf $keep) -eq '.keypaste') { try { [IO.Directory]::Delete($keep) } catch { } }
+        if ($left.Count -gt 0) { exit 5 }
         exit 0
         """;
 }

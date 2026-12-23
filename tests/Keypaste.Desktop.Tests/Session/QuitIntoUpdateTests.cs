@@ -6,7 +6,9 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
+using Keypaste.Core.Install;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -129,6 +131,42 @@ public sealed class QuitIntoUpdateTests
         Assert.Empty(run.Updater.Finished);
     });
 
+    /// <summary>What a readied update left in keypaste's folder goes only with what the removal names there, never the updater's whole folder.</summary>
+    [Fact]
+    public Task Uninstalling_never_empties_the_updaters_folder_itself() => HeadlessSession.On(async () =>
+    {
+        using var run = await Running.StartAsync(new RecordingLoginItem(), new RecordedRemoval());
+        var before = run.Updater.Cleared;
+
+        await run.UninstallAsync();
+
+        Assert.True(run.QuitAsked);
+        Assert.Equal(before, run.Updater.Cleared);
+    });
+
+    /// <summary>The sign-in ends once the removal has started, so one that can't start leaves the person signed in.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task The_sign_in_ends_only_once_the_removal_has_started(bool fails) => HeadlessSession.On(async () =>
+    {
+        var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+        using var server = new FakeShareServer();
+        var removal = new RecordedRemoval { Fails = fails ? new System.ComponentModel.Win32Exception(2) : null };
+        using var run = await Running.StartAsync(new RecordingLoginItem(), removal, server: server);
+        TestAccount.SignIn(home);
+        var startedFirst = false;
+        server.OnRequest = _ => startedFirst = removal.Started.Count == 1;
+
+        await run.UninstallAsync();
+        await ClosingTheMainWindowTests.Until(() => fails || run.QuitAsked);
+
+        Assert.Equal((!fails, !fails), (startedFirst, run.QuitAsked));
+        Assert.Equal(fails, File.Exists(KeypasteHome.AccountPath(home)));
+        Assert.Equal(!fails, UninstalledMark.IsLeft(home));
+        new AccountStore(home).Forget();
+    });
+
     [Fact]
     public Task A_removal_the_system_could_not_start_keeps_the_app_open_and_says_what_is_left() => HeadlessSession.On(async () =>
     {
@@ -187,7 +225,7 @@ public sealed class QuitIntoUpdateTests
     {
         private readonly TempHome _home = new();
 
-        private Running(ILoginItem? login, RecordedRemoval? removal, bool notRemoved)
+        private Running(ILoginItem? login, RecordedRemoval? removal, bool notRemoved, FakeShareServer? server)
         {
             var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home.Path : null, McpClientMachine.CurrentPlatform);
             Preferences = new DesktopPreferences(_home.Path);
@@ -204,6 +242,7 @@ public sealed class QuitIntoUpdateTests
                 RemovalFor = () => new ComputerRemoval(machine, new NothingRuns()) { Login = login },
                 AppRemovalFor = removal is null ? null : _ => removal.App(),
                 NotRemoved = notRemoved,
+                ShareTransport = server,
             };
             App.Launch(Lifetime);
             Lifetime.ShutdownRequested += (_, e) =>
@@ -239,9 +278,9 @@ public sealed class QuitIntoUpdateTests
         }
 
         /// <summary>Starts it; Uninstall keypaste… finds only <paramref name="login"/>, Open at login's entry, when one is given.</summary>
-        internal static async Task<Running> StartAsync(ILoginItem? login = null, RecordedRemoval? removal = null, bool notRemoved = false)
+        internal static async Task<Running> StartAsync(ILoginItem? login = null, RecordedRemoval? removal = null, bool notRemoved = false, FakeShareServer? server = null)
         {
-            var run = new Running(login, removal, notRemoved);
+            var run = new Running(login, removal, notRemoved, server);
             run.Lifetime.MainWindow!.Show();
             run.Clock.Advance(AppUpdates.FirstCheck);
             await ClosingTheMainWindowTests.Until(() => run.App.Updates!.IsReady);
@@ -273,9 +312,9 @@ public sealed class QuitIntoUpdateTests
         public Task<UpdateInstall> PrepareAsync(UpdateFeed offer, IProgress<UpdateProgress>? progress, CancellationToken ct) =>
             Task.FromResult(UpdateInstall.Ready((id, reopen) => Finished.Add((id, reopen))));
 
-        public void ClearStaging()
-        {
-        }
+        internal int Cleared { get; private set; }
+
+        public void ClearStaging() => Cleared++;
 
         public void Dispose()
         {

@@ -315,6 +315,8 @@ internal static partial class ScreenDrawing
                 unlock.AskRemoval();
                 Until(() => unlock.Removal?.Stage == RemovalStage.Confirming);
                 Save(window, output, "04h-uninstall-over-the-unlock-screen");
+                (window.Width, window.Height) = (720 * InterfaceZoom.Factor, 520 * InterfaceZoom.Factor);
+                Save(window, output, "04h-uninstall-over-the-unlock-screen-720");
                 window.Close();
             }
 

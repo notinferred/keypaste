@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Updates;
 
@@ -32,7 +34,7 @@ internal sealed record HomeEntry(HomeEntryKind Kind, string Path);
 /// keypaste's home as a removal sees it: the files keypaste writes there, by their known names, and what is there that keypaste did not write.
 /// </summary>
 /// <remarks>
-/// A name decides, never a folder: <c>KEYPASTE_HOME</c> can name a folder that holds the person's own files, and a vault, its backups or a key
+/// A name decides, spelled as keypaste spells it, never a folder: <c>KEYPASTE_HOME</c> can name a folder that holds the person's own files, and a vault, its backups or a key
 /// file can sit in <c>~/.keypaste</c>. A link is never keypaste's, so neither it nor what it leads to is touched.
 /// </remarks>
 public sealed partial class HomeContents
@@ -62,7 +64,6 @@ public sealed partial class HomeContents
         BrowserPairings.FileName + AuditLog.LockSuffix,
         KeypasteHome.AccountFileName + AuditLog.LockSuffix,
         KeypasteHome.PendingSignInsFileName + AuditLog.LockSuffix,
-        VaultClaim.DirectoryName + "/" + AppClaim.FileName,
     ];
 
     private static readonly (string Folder, HomeEntryKind Kind, Regex Name)[] _folders =
@@ -73,6 +74,13 @@ public sealed partial class HomeContents
         (KeypasteHome.CrashReportsDirectoryName, HomeEntryKind.Delete, CrashFile()),
         (VaultClaim.DirectoryName, HomeEntryKind.Delete, SessionFile()),
     ];
+
+    // What the Trash shows keypaste's files as, by which of them went there; the home holds them under that name for a moment on the way.
+    private const string _both = "keypaste settings and activity log";
+    private const string _settingsAlone = "keypaste settings";
+    private const string _logAlone = "keypaste activity log";
+
+    private HashSet<string> _names = [];
 
     private HomeContents(string home, IReadOnlyList<HomeEntry> entries, IReadOnlyList<string> others, string? staysBecause)
     {
@@ -100,10 +108,35 @@ public sealed partial class HomeContents
     /// <summary>Gets whether the home is the folder keypaste makes for itself, which goes once it is empty; a folder the person named stays.</summary>
     public bool IsOwnFolder => IsOwn(Home);
 
+    /// <summary>Gets the name the Trash shows keypaste's files as, which nothing in the home has yet.</summary>
+    internal string TrashName
+    {
+        get
+        {
+            var name = (Entries.Any(entry => entry.Kind == HomeEntryKind.Settings), Entries.Any(entry => entry.Kind == HomeEntryKind.Log)) switch
+            {
+                (true, false) => _settingsAlone,
+                (false, true) => _logAlone,
+                _ => _both,
+            };
+            var free = name;
+
+            for (var number = 2; _names.Any(taken => string.Equals(taken, free, StringComparison.OrdinalIgnoreCase)); number++)
+            {
+                free = $"{name} {number.ToString(CultureInfo.InvariantCulture)}";
+            }
+
+            return free;
+        }
+    }
+
+    /// <summary>Gets the paths of the files a removal takes that are there now, in full.</summary>
+    public IReadOnlyList<string> TakenNow => [.. Entries.Where(entry => entry.Kind != HomeEntryKind.Folder).Select(entry => Path.Combine(Home, entry.Path)).Where(File.Exists)];
+
     /// <summary>Gets keypaste's own files in the home, then its folders, the deepest first.</summary>
     internal IReadOnlyList<HomeEntry> Entries { get; }
 
-    /// <summary>Reads a home's names. Nothing is opened, changed or followed.</summary>
+    /// <summary>Reads a home's names, and in a folder the person named whether its sign-in is keypaste's. Nothing is changed or followed.</summary>
     /// <param name="home">From <see cref="KeypasteHome.Resolve"/>.</param>
     /// <returns>What a removal takes and what it leaves.</returns>
     public static HomeContents Read(string home)
@@ -124,11 +157,13 @@ public sealed partial class HomeContents
         List<HomeEntry> files = [new HomeEntry(HomeEntryKind.Log, KeypasteHome.AuditFileName), .. _settings.Select(name => new HomeEntry(HomeEntryKind.Settings, name)), .. _passing.Select(name => new HomeEntry(HomeEntryKind.Delete, name))];
         List<HomeEntry> folders = [];
         List<string> others = [];
+        HashSet<string> names = new(StringComparer.Ordinal);
 
         try
         {
             foreach (var entry in new DirectoryInfo(home).EnumerateFileSystemInfos())
             {
+                names.Add(entry.Name);
                 Sort(entry, IsOwn(home), files, folders, others);
             }
         }
@@ -142,11 +177,15 @@ public sealed partial class HomeContents
         }
 
         others.Sort(StringComparer.Ordinal);
+        files.RemoveAll(file => IsAnothers(file.Path, names) || others.Contains(file.Path));
         return new HomeContents(home, [.. files.Distinct(), .. folders], others, null)
         {
-            HasSettings = files.Exists(file => file.Kind == HomeEntryKind.Settings && File.Exists(Path.Combine(home, file.Path))),
-            HasLog = File.Exists(Path.Combine(home, KeypasteHome.AuditFileName)),
+            HasSettings = Holds(HomeEntryKind.Settings),
+            HasLog = Holds(HomeEntryKind.Log),
+            _names = names,
         };
+
+        bool Holds(HomeEntryKind kind) => files.Exists(file => file.Kind == kind && File.Exists(Path.Combine(home, file.Path)));
     }
 
     /// <summary>This home with the parts the person keeps left out of what a removal takes; the sign-in and temporary files go all the same.</summary>
@@ -158,13 +197,14 @@ public sealed partial class HomeContents
         {
             HasSettings = HasSettings,
             HasLog = HasLog,
+            _names = _names,
         };
 
     private static void Sort(FileSystemInfo entry, bool own, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
     {
         var name = entry.Name;
 
-        if (entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        if (IsLink(entry))
         {
             others.Add(name);
         }
@@ -172,29 +212,13 @@ public sealed partial class HomeContents
         {
             if (name == Updater.StagingDirectoryName)
             {
-                SortUpdates(folder, name, files, folders, others);
+                SortUpdates(folder, files, folders, others);
             }
-            else if (Array.Find(_folders, known => known.Folder == name) is { Folder: not null } known)
+            else if (Gathered().IsMatch(name))
             {
-                foreach (var inside in folder.EnumerateFileSystemInfos())
-                {
-                    if (inside is FileInfo { LinkTarget: null } && known.Name.IsMatch(inside.Name))
-                    {
-                        files.Add(new HomeEntry(known.Kind, $"{name}/{inside.Name}"));
-                    }
-                    else if (inside is FileInfo { LinkTarget: null } && Staged().Match(inside.Name) is { Success: true } staged && known.Name.IsMatch(staged.Groups["name"].Value))
-                    {
-                        files.Add(new HomeEntry(HomeEntryKind.Delete, $"{name}/{inside.Name}"));
-                    }
-                    else
-                    {
-                        others.Add($"{name}/{inside.Name}");
-                    }
-                }
-
-                folders.Add(new HomeEntry(HomeEntryKind.Folder, name));
+                SortGathered(folder, files, folders, others);
             }
-            else
+            else if (!SortKnown(folder, name, files, folders, others))
             {
                 others.Add(name);
             }
@@ -207,64 +231,129 @@ public sealed partial class HomeContents
         {
             files.Add(new HomeEntry(HomeEntryKind.Delete, name));
         }
-        else if (!IsKnown(name))
+        else if (!IsKnown(name) || (!own && !ReadsAsKeypastes(entry)))
         {
             others.Add(name);
         }
     }
 
-    // The updater's folder holds one folder for each release it readies, named by its version.
-    private static void SortUpdates(DirectoryInfo updates, string name, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
+    // One of keypaste's own folders, whose files each have a name keypaste gives; false when it is no such folder.
+    private static bool SortKnown(DirectoryInfo folder, string path, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
     {
-        foreach (var release in updates.EnumerateFileSystemInfos())
+        if (Array.Find(_folders, known => known.Folder == folder.Name) is not { Folder: not null } known)
         {
-            if (release is DirectoryInfo { LinkTarget: null } folder && Release().IsMatch(folder.Name) && IsDownload(folder) && Holds(folder, $"{name}/{folder.Name}") is { } held)
-            {
-                files.AddRange(held.Where(entry => entry.Kind != HomeEntryKind.Folder));
-                folders.AddRange(held.Where(entry => entry.Kind == HomeEntryKind.Folder));
-            }
-            else
-            {
-                others.Add($"{name}/{release.Name}");
-            }
+            return false;
         }
-
-        folders.Add(new HomeEntry(HomeEntryKind.Folder, name));
-    }
-
-    // A release's folder holds its package and the folder it is readied in, so another program's folder of the same name is not taken for one.
-    private static bool IsDownload(DirectoryInfo release) =>
-        release.EnumerateFileSystemInfos().All(entry => entry is DirectoryInfo ? entry.Name == "work" : entry.Name.StartsWith("keypaste-app-", StringComparison.Ordinal));
-
-    // Everything in a release's folder, each folder after what it holds, or null when one of them is a link.
-    private static List<HomeEntry>? Holds(DirectoryInfo folder, string path)
-    {
-        List<HomeEntry> held = [];
 
         foreach (var inside in folder.EnumerateFileSystemInfos())
         {
-            if (inside.LinkTarget is not null)
-            {
-                return null;
-            }
+            var ours = inside is FileInfo && !IsLink(inside);
 
-            if (inside is not DirectoryInfo deeper)
+            if (ours && known.Name.IsMatch(inside.Name))
             {
-                held.Add(new HomeEntry(HomeEntryKind.Delete, $"{path}/{inside.Name}"));
+                files.Add(new HomeEntry(known.Kind, $"{path}/{inside.Name}"));
             }
-            else if (Holds(deeper, $"{path}/{deeper.Name}") is { } more)
+            else if (ours && Staged().Match(inside.Name) is { Success: true } staged && known.Name.IsMatch(staged.Groups["name"].Value))
             {
-                held.AddRange(more);
+                files.Add(new HomeEntry(HomeEntryKind.Delete, $"{path}/{inside.Name}"));
             }
             else
             {
-                return null;
+                others.Add($"{path}/{inside.Name}");
             }
         }
 
-        held.Add(new HomeEntry(HomeEntryKind.Folder, path));
-        return held;
+        folders.Add(new HomeEntry(HomeEntryKind.Folder, path));
+        return true;
     }
+
+    // The updater's folder holds one folder for each release it readies, named by its version, with the package and an empty folder to work in.
+    private static void SortUpdates(DirectoryInfo updates, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
+    {
+        foreach (var release in updates.EnumerateFileSystemInfos())
+        {
+            var path = $"{updates.Name}/{release.Name}";
+
+            if (release is not DirectoryInfo folder || IsLink(release) || !Release().IsMatch(release.Name))
+            {
+                others.Add(path);
+                continue;
+            }
+
+            foreach (var inside in folder.EnumerateFileSystemInfos())
+            {
+                if (inside is DirectoryInfo { Name: "work" } work && !IsLink(work))
+                {
+                    others.AddRange(work.EnumerateFileSystemInfos().Select(another => $"{path}/{work.Name}/{another.Name}"));
+                    folders.Add(new HomeEntry(HomeEntryKind.Folder, $"{path}/{work.Name}"));
+                }
+                else if (inside is FileInfo && !IsLink(inside) && Package().IsMatch(inside.Name) && inside.Name.StartsWith($"keypaste-app-{folder.Name}-", StringComparison.Ordinal))
+                {
+                    files.Add(new HomeEntry(HomeEntryKind.Delete, $"{path}/{inside.Name}"));
+                }
+                else
+                {
+                    others.Add($"{path}/{inside.Name}");
+                }
+            }
+
+            folders.Add(new HomeEntry(HomeEntryKind.Folder, path));
+        }
+
+        folders.Add(new HomeEntry(HomeEntryKind.Folder, updates.Name));
+    }
+
+    // What a removal that was cut short gathered for the Trash, or what Put Back returned from it.
+    private static void SortGathered(DirectoryInfo gathered, List<HomeEntry> files, List<HomeEntry> folders, List<string> others)
+    {
+        foreach (var inside in gathered.EnumerateFileSystemInfos())
+        {
+            var path = $"{gathered.Name}/{inside.Name}";
+
+            if (IsLink(inside))
+            {
+                others.Add(path);
+            }
+            else if (inside is DirectoryInfo folder)
+            {
+                if (!SortKnown(folder, path, files, folders, others))
+                {
+                    others.Add(path);
+                }
+            }
+            else if (inside.Name == KeypasteHome.AuditFileName)
+            {
+                files.Add(new HomeEntry(HomeEntryKind.Log, path));
+            }
+            else if (Array.IndexOf(_settings, inside.Name) >= 0 || Array.IndexOf(_earlier, inside.Name) >= 0)
+            {
+                files.Add(new HomeEntry(HomeEntryKind.Settings, path));
+            }
+            else
+            {
+                others.Add(path);
+            }
+        }
+
+        folders.Add(new HomeEntry(HomeEntryKind.Folder, gathered.Name));
+    }
+
+    // Another program can have a file under the sign-in's name, and what is deleted can't be put back.
+    private static bool ReadsAsKeypastes(FileSystemInfo file) => file.Name switch
+    {
+        KeypasteHome.AccountFileName => new AccountStore(Path.GetDirectoryName(file.FullName)!).ReadAsIs() is not null,
+        KeypasteHome.PendingSignInsFileName => new PendingSignIns(Path.GetDirectoryName(file.FullName)!, TimeProvider.System).HoldsAny,
+        _ => true,
+    };
+
+    // On a disk that ignores case, the person's file under another case of a known name is what that name finds.
+    private static bool IsAnothers(string path, HashSet<string> names)
+    {
+        var top = path.Split('/')[0];
+        return !names.Contains(top) && names.Any(name => string.Equals(name, top, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsLink(FileSystemInfo entry) => entry.LinkTarget is not null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     private static bool IsKnown(string name) =>
         name == KeypasteHome.AuditFileName || Array.IndexOf(_settings, name) >= 0 || Array.IndexOf(_passing, name) >= 0 || name == KeypasteHome.UninstalledFileName;
@@ -312,6 +401,13 @@ public sealed partial class HomeContents
 
     [GeneratedRegex(@"\A[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?\z")]
     private static partial Regex Release();
+
+    // What UpdateTarget names a release's package, and the updater while it downloads it.
+    [GeneratedRegex(@"\Akeypaste-app-[0-9A-Za-z.-]+\.(dmg|msi|AppImage)(\.part)?\z")]
+    private static partial Regex Package();
+
+    [GeneratedRegex(@"\Akeypaste (settings and activity log|settings|activity log)( [0-9]{1,2})?\z")]
+    private static partial Regex Gathered();
 
     // What AtomicFile names a replacement before it takes the file's place, which a crash can leave.
     [GeneratedRegex(@"\A\.(?<name>.+)\.[0-9a-f]{16}\.tmp\z")]

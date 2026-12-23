@@ -76,7 +76,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <summary>What removes the app and keypaste's folder once the app has quit; null where keypaste can't, so the person does it and the folder stays.</summary>
     internal AppRemoval? App { get; init; }
 
-    /// <summary>Ends this computer's sign-in on the service, before its file goes.</summary>
+    /// <summary>Ends this computer's sign-in and deletes it, where the person removes the app; elsewhere <see cref="QuitThenRemove"/> does, once the removal has started.</summary>
     internal Func<Task> SignOut { get; init; } = () => Task.CompletedTask;
 
     /// <summary>Quits the app with <see cref="App"/> waiting to remove it, or calls the action it is given when the person stays.</summary>
@@ -238,17 +238,13 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
             if (App is null)
             {
+                await SignOut().ConfigureAwait(true);
                 _quit();
                 return;
             }
 
             if (UninstalledMark.IsLeft(_home))
             {
-                if (_contents is { StaysBecause: null })
-                {
-                    await SignOut().ConfigureAwait(true);
-                }
-
                 QuitThenRemove(Stay);
                 return;
             }
@@ -274,6 +270,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <summary>Says the app could not be removed, in the app started again after its removal failed.</summary>
     internal void ShowAppStayed()
     {
+        UninstalledMark.Clear(_home);
         _browsersStopped = true;
         NotRemoved = [new(Strings.TheApp, UseText.YouRemoveIt(_route), Typed: _route.RemoveCommand), .. Folder(_contents ?? HomeContents.Read(_home), choices: false)];
         NotChecked = [];
