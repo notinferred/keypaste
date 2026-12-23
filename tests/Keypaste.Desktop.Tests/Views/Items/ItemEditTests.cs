@@ -777,6 +777,42 @@ public sealed class ItemEditTests
         Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true });
     });
 
+    /// <summary>A value whose guessed type swaps its editor keeps the keyboard in its row: a token goes on in the masked editor, a date in the date's box.</summary>
+    [Theory]
+    [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", true)]
+    [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", false)]
+    [InlineData("2026-12-01", true)]
+    public Task A_guess_that_swaps_the_editor_keeps_the_keyboard_in_the_row(string value, bool whole) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-swap-");
+        var entries = OpenGithub(shell);
+        PressButton(shell, "AddEditedField");
+        var added = entries.Detail!.AddedFields[^1];
+        WindowInput.Type(shell.Window, "Host");
+        WindowInput.Click(shell.Window, shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added)));
+
+        if (whole)
+        {
+            shell.Window.KeyTextInput(value);
+            RenderedShell.Drain();
+        }
+        else
+        {
+            WindowInput.Type(shell.Window, value);
+        }
+
+        Control editor = added.TakesDate
+            ? shell.Window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(picker => ReferenceEquals(picker.DataContext, added))
+            : shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "EditedFieldValue" && ReferenceEquals(input.DataContext, added));
+        Assert.True(editor.IsKeyboardFocusWithin, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+
+        if (added.TakesSecret)
+        {
+            WindowInput.Type(shell.Window, "-z");
+            Assert.True(added.Value.Holds(value + "-z"), "typing on did not go on after the token");
+        }
+    });
+
     /// <summary>An added field left empty ends without a save.</summary>
     [Fact]
     public Task An_added_field_left_empty_saves_nothing() => HeadlessSession.On(() =>

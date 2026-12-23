@@ -3,6 +3,8 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
@@ -44,6 +46,32 @@ public sealed class NewItemKeyboardTests
         ];
         Assert.Equal(order, order.Where(names.Contains));
         Assert.True(order.Select(name => names.IndexOf(name)).SequenceEqual(order.Select(name => names.IndexOf(name)).Order()), string.Join(" → ", names));
+    });
+
+    /// <summary>A pasted token swaps the value's plain box for the masked one, which takes the keyboard with it, its caret after the token.</summary>
+    [Fact]
+    public Task A_guess_that_swaps_the_editor_keeps_the_keyboard_in_the_row() => HeadlessSession.On(() =>
+    {
+        const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
+        using var shell = new RenderedShell("keypaste-new-item-swap-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+        items.NewItem!.AddFieldCommand.Execute(null);
+        RenderedShell.Drain();
+        var added = Assert.Single(items.NewItem.AddedCustomFields);
+        added.Name = "Host";
+        RenderedShell.Drain();
+
+        WindowInput.Click(shell.Window, shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => ReferenceEquals(box.DataContext, added) && !box.Classes.Contains("field-name") && box.IsEffectivelyVisible));
+        shell.Window.KeyTextInput(token);
+        RenderedShell.Drain();
+        Assert.True(added.TakesSecret);
+        var masked = shell.Window.GetVisualDescendants().OfType<MaskedInput>().Single(input => ReferenceEquals(input.DataContext, added));
+        Assert.True(masked.IsKeyboardFocusWithin, $"the keyboard went to {shell.Window.FocusManager!.GetFocusedElement()}");
+
+        WindowInput.Type(shell.Window, "-z");
+        Assert.True(added.Secret.Holds(token + "-z"));
     });
 
     private static Control Focused(RenderedShell shell) => Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());

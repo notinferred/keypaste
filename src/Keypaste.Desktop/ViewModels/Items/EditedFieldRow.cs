@@ -67,7 +67,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
         Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note };
-        Value.Pasted += (_, _) => GuessFromPaste();
+        Value.Pasted += (_, _) => GuessType();
         Value.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(NameProblem));
@@ -170,15 +170,13 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         }
     }
 
-    // A pasted value guesses the new field's type from its shape, as typing a value in the clear does; the guesser keeps a secret-looking value hidden.
-    private void GuessFromPaste()
+    // A new field's name and the value it holds, wherever that is typed, guess its type until the person chooses one.
+    private void GuessType()
     {
-        if (!IsNew || !IsNamed || _typeChosen || !Value.HasValue)
+        if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
         {
-            return;
+            Type = FieldTypeChoice.Guess(Name, Value, Text, Type, DrawsValue);
         }
-
-        Type = FieldTypeGuesser.Guess(Name.Trim(), Value.Compose(), isProtected: false);
     }
 
     /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
@@ -305,10 +303,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         OnPropertyChanged(nameof(TakesPaste));
         OnPropertyChanged(nameof(IsMachineName));
 
-        if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
-        {
-            Type = FieldTypeGuesser.Guess(value.Trim(), Text, isProtected: false);
-        }
+        GuessType();
     }
 
     // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does.
@@ -335,9 +330,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
         PastedLines = [];
 
-        if (!_typeChosen && !value.StartsWith('@', StringComparison.Ordinal))
+        if (!value.StartsWith('@', StringComparison.Ordinal))
         {
-            Type = FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
+            GuessType();
         }
     }
 

@@ -8,7 +8,8 @@ namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
 /// A field the person named, added with Add field, with its field type, or a template's own; a hidden one's value is masked and read
-/// once, at Save. A named field's type is guessed from its name and a pasted value until the person chooses one, so a secret starts hidden.
+/// once, at Save. A named field's type is guessed from its name and a pasted value until the person chooses one, so a secret starts hidden, and a
+/// guess never uncovers a value typed masked.
 /// </summary>
 internal sealed partial class NewItemCustomField : ObservableObject, ITypedField, IDisposable
 {
@@ -280,12 +281,12 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         }
     }
 
-    // The name and the value's shape guess the type until the person chooses one; the guesser keeps a secret-looking value hidden.
+    // The name and the value's shape guess the type until the person chooses one.
     private void GuessType()
     {
         if (!IsPreset && !_typeChosen && !_moving)
         {
-            Type = FieldTypeGuesser.Guess(Name.Trim(), ComposeValue(), isProtected: false);
+            Type = FieldTypeChoice.Guess(Name, Secret, Value, Type, type => FieldWrite.ProtectsNew(type));
             MoveValue();
         }
     }

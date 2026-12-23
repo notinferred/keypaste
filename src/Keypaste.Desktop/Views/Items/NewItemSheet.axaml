@@ -39,7 +39,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
               </Grid.ColumnDefinitions>
-              <Panel>
+              <Panel ctl:EditorSwap.KeepsKeyboard="True">
                 <ctl:MaskedInput Classes="bare" IsVisible="{Binding TakesSecret}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
                 <TextBox Classes="bare" Classes.lines="{Binding TakesLines}" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding Example}" AcceptsReturn="{Binding TakesLines}" AutomationProperties.Name="{Binding Spoken}" />
                 <CalendarDatePicker Classes="in-cell" HorizontalAlignment="Stretch" IsVisible="{Binding TakesDate}" SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Spoken}" />

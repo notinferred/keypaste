@@ -382,6 +382,41 @@ public sealed class NewItemTests : IDisposable
         Assert.Equal([new EntryField("Port", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], item.Fields);
     }
 
+    /// <summary>A value typed masked stays masked and saves protected whatever its row is named after; only a type the person chooses shows it.</summary>
+    [Theory]
+    [InlineData("hunter2", "Host")]
+    [InlineData("https://eu.example.com", "Homepage")]
+    [InlineData("2026-12-01", "Port")]
+    public void Naming_a_row_never_uncovers_the_value_typed_masked(string typed, string name)
+    {
+        var form = NewItemForm.Open(_entries, "covered");
+        form.AddFieldCommand.Press();
+        var added = form.AddedCustomFields[0];
+        Assert.True(added.TakesSecret);
+        Type(added.Secret, typed);
+
+        added.Name = name;
+        Assert.Equal((FieldType.Secret, true, true, string.Empty), (added.Type, added.IsTypeGuessed, added.TakesSecret, added.Value));
+
+        _entries.ConfirmAddCommand.Press();
+        var item = Reopened(new EntryName(string.Empty, "covered"));
+        Assert.Equal([new EntryField(name, true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], item.Fields);
+        Assert.Equal(typed, item.Read(name));
+    }
+
+    [Fact]
+    public void Choosing_a_type_shows_a_value_typed_masked()
+    {
+        var form = NewItemForm.Open(_entries, "chosen");
+        form.AddFieldCommand.Press();
+        var added = form.AddedCustomFields[0];
+        Type(added.Secret, "hunter2");
+        added.Name = "Host";
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+
+        Assert.Equal((FieldType.Text, "hunter2", false), (added.Type, added.Value, added.Secret.HasValue));
+    }
+
     [Fact]
     public void A_custom_and_a_protected_field_are_written_with_the_item()
     {
