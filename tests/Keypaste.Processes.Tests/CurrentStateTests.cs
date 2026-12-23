@@ -45,7 +45,7 @@ public sealed class CurrentStateTests
 
         app.Act("edit personal/KEEP");
         app.WaitFor("^saved personal/KEEP");
-        app.WaitFor("^merged saved: Another program saved vault.kdbx, and keypaste merged it with your changes and saved");
+        app.WaitFor("^merged saved: Merged another program's save of vault.kdbx");
         var merges = Workspace.Lines(workspace.OwnerLog).Where(l => l.GetProperty("tool").GetString() == "vault_merge").ToList();
         Assert.Equal(("merged", app.Session), (Assert.Single(merges).GetProperty("method").GetString(), merges[0].GetProperty("session").GetString()));
 

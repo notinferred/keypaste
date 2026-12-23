@@ -36,10 +36,31 @@ public sealed class MergeNoticeTests
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.Contains(_changed, copy!.ReadRecords(ReservedGroups.Agents, "acaf").Select(record => record.Value));
 
-        var said = MergeNotice.Saved("billing.kdbx", new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, merged.Report, [], true, DateTimeOffset.UnixEpoch));
+        var said = MergeNotice.Saved(new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, merged.Report, [], true, DateTimeOffset.UnixEpoch));
 
         Assert.DoesNotContain("settings", said, StringComparison.Ordinal);
         Assert.DoesNotContain(_agent, said, StringComparison.Ordinal);
+    }
+
+    /// <summary>Each thing a merge could not keep both of is one sentence, three at most before the rest are counted, and the vault is named only when it is not the one on screen.</summary>
+    [Fact]
+    public void Each_change_both_copies_made_is_one_sentence()
+    {
+        static EntryName Item(string title) => new(string.Empty, title);
+        MergeResult Merged(VaultMergeReport report) => new(VaultMergeSaveOutcome.Saved, string.Empty, report, [Item("mine")], true, DateTimeOffset.UnixEpoch);
+
+        Assert.Equal("Merged another program's save.", MergeNotice.Saved(Merged(new VaultMergeReport(true, [], [], []))));
+        Assert.Equal("Merged another program's save of billing.kdbx.", MergeNotice.Saved(Merged(new VaultMergeReport(true, [], [], [])), "billing.kdbx"));
+
+        var conflict = Merged(new VaultMergeReport(true, [new MergeConflict(Item(".env.newsletter"), OpenCopyCurrent: true)], [], []) { Combined = [Item("GitHub")] });
+        Assert.Equal("Merged another program's save. .env.newsletter's older copy is in its History. GitHub's older copy is in its History.", MergeNotice.Saved(conflict));
+        Assert.Equal([".env.newsletter"], MergeNotice.MachineNames(conflict));
+
+        var kept = Merged(new VaultMergeReport(true, [], [new MergeKeptItem(Item("a"), true, true), new MergeKeptItem(Item("b"), false, false)], [new MergeRenamedGroup("Work", "Job")]) { ReplacedSmartGroups = ["Old", "Older"] });
+        Assert.Equal(
+            "Merged another program's save. a was deleted in one copy and changed in the other. It is in Trash. b was deleted in one copy and changed in the other. It was kept. "
+            + "Work was renamed in both copies. The name Job was not kept. 2 more were merged the same way.",
+            MergeNotice.Saved(kept));
     }
 
     /// <summary>A smart group both copies changed is named in the notice, which stays, since the earlier version is lost.</summary>
@@ -49,7 +70,7 @@ public sealed class MergeNoticeTests
         var report = new VaultMergeReport(true, [], [], []) { ReplacedSmartGroups = ["Work logins"] };
         var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, DateTimeOffset.UnixEpoch);
 
-        Assert.Contains("Work logins", MergeNotice.Saved("billing.kdbx", merged), StringComparison.Ordinal);
+        Assert.Contains("Work logins", MergeNotice.Saved(merged), StringComparison.Ordinal);
         Assert.True(MergeNotice.NamesAConflict(merged));
     }
 }

@@ -692,7 +692,7 @@ internal static partial class ScreenDrawing
         SetDrawnState(shell, nameof(shell.VaultChanged), null);
 
         Words("saved", StatusTone.Ok);
-        SetDrawnState(shell, nameof(shell.Notice), "Another program saved acme.kdbx, and keypaste merged it with your changes and saved. github changed in both, and the newer one is kept; the other is in its history.");
+        SetDrawnState(shell, nameof(shell.Notice), "Merged another program's save. github's older copy is in its History.");
         Save(window, output, "61-merge-notice");
 
         var kept = new VaultBackup(Path.Combine("~", "vaults", "acme.kdbx.backups", "acme.20261214T193000Z.kept.kdbx"), DateTimeOffset.UnixEpoch) { KeptApart = true };

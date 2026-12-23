@@ -938,6 +938,13 @@
   <data name="ItemsAreBackOne" xml:space="preserve"><value>{0} item is back.</value></data>
   <data name="TrashEmptied" xml:space="preserve"><value>The Trash is empty. {0} items and their history are gone.</value></data>
   <data name="TrashEmptiedOne" xml:space="preserve"><value>The Trash is empty. The item in it and its history are gone.</value></data>
+  <data name="MergedAnotherSave" xml:space="preserve"><value>Merged another program's save.</value></data>
+  <data name="MergedAnotherSaveOfValue" xml:space="preserve"><value>Merged another program's save of {0}.</value></data>
+  <data name="OlderCopyIsInHistory" xml:space="preserve"><value>{0}'s older copy is in its History.</value></data>
+  <data name="DeletedInOneCopyIsInTrash" xml:space="preserve"><value>{0} was deleted in one copy and changed in the other. It is in Trash.</value></data>
+  <data name="DeletedInOneCopyIsKept" xml:space="preserve"><value>{0} was deleted in one copy and changed in the other. It was kept.</value></data>
+  <data name="RenamedInBothCopies" xml:space="preserve"><value>{0} was renamed in both copies. The name {1} was not kept.</value></data>
+  <data name="SavedSearchChangedInBothCopies" xml:space="preserve"><value>A saved search was changed in both copies. The one named {0} was not kept.</value></data>
   <data name="MoreMergedTheSameWay" xml:space="preserve"><value>{0} more were merged the same way.</value></data>
   <data name="MoreMergedTheSameWayOne" xml:space="preserve"><value>One more was merged the same way.</value></data>
   <data name="NowReachesThisVault" xml:space="preserve"><value>{0} now reach this vault in its new place.</value></data>

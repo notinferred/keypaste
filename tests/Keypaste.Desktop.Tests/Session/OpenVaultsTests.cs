@@ -200,8 +200,7 @@ public sealed class OpenVaultsTests : IDisposable
 
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
         Assert.Equal(
-            "Another program saved acme.kdbx, and keypaste merged it with your changes and saved. Your change to example is saved. " +
-            "You and the other program both changed example. Your version is current; the other program's is in its history.",
+            "Merged another program's save of acme.kdbx. example's older copy is in its History.",
             shell.Notice);
         Assert.Contains(_acme.Session.Unlocked!.ReadHistory(new EntryName(string.Empty, "example"))!, revision => revision.Fields.Password == "theirs-example");
 

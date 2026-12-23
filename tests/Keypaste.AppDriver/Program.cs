@@ -781,7 +781,7 @@ internal sealed class Driver(string home)
 
         return merged.Outcome switch
         {
-            VaultMergeSaveOutcome.Saved => $"merged saved: {MergeNotice.Saved(vault, merged)}",
+            VaultMergeSaveOutcome.Saved => $"merged saved: {MergeNotice.Saved(merged, vault)}",
             VaultMergeSaveOutcome.Updated => "merged updated",
             VaultMergeSaveOutcome.Unchanged => "merged unchanged",
             VaultMergeSaveOutcome.Locked => "merged locked",

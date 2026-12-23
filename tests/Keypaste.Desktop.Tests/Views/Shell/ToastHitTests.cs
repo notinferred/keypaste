@@ -49,7 +49,7 @@ public sealed class ToastHitTests
         using var shell = new RenderedShell("keypaste-notices-");
         var say = typeof(ShellViewModel).GetMethod("Say", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
-        say.Invoke(shell.Shell, ["Another program saved billing.kdbx, and keypaste merged it with your changes and saved.", true, true]);
+        say.Invoke(shell.Shell, ["Merged another program's save.", true, true, null]);
         RenderedShell.Drain();
         Assert.True(shell.Named<Border>("MergeStrip").IsEffectivelyVisible);
         Assert.False(shell.Named<ToastBox>("ShellNotice").IsEffectivelyVisible);
@@ -59,7 +59,7 @@ public sealed class ToastHitTests
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasMergeNotice);
 
-        say.Invoke(shell.Shell, ["keypaste upgraded this vault.\n14 fields got a type; check the guesses.", true, false]);
+        say.Invoke(shell.Shell, ["keypaste upgraded this vault.\n14 fields got a type; check the guesses.", true, false, null]);
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasMergeNotice);
         var notice = shell.Named<ToastBox>("ShellNotice");

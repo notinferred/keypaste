@@ -1013,7 +1013,7 @@ internal static partial class ScreenDrawing
             var item = new EntryName(string.Empty, sample.Item?.Title ?? string.Empty);
             var report = new VaultMergeReport(true, [new MergeConflict(item, OpenCopyCurrent: false)], [], []);
             var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, _sampleNow);
-            say.Invoke(shell, [Keypaste.Desktop.ViewModels.Shell.MergeNotice.Saved(shell.VaultName, merged), true, true]);
+            say.Invoke(shell, [MergeNotice.Saved(merged), true, true, MergeNotice.MachineNames(merged)]);
         }
 
         switch (sample.Toast)

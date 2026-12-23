@@ -389,7 +389,7 @@
         <Border Name="MergeStrip" Classes="strip" IsVisible="{Binding HasMergeNotice}">
           <Grid ColumnDefinitions="Auto,*,Auto">
             <ctl:KpIcon Classes="small muted" Icon="refresh-cw" VerticalAlignment="Center" />
-            <TextBlock ctl:MachineRuns.InText="True" Grid.Column="1"
+            <TextBlock ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding NoticeMachineNames}" Grid.Column="1"
                        Name="MergeNotice"
                        ctl:Announcer.Says="{Binding Notice}"
                        Text="{Binding Notice}"

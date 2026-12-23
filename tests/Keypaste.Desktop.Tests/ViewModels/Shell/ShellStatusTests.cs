@@ -477,11 +477,11 @@ public sealed class ShellStatusTests
     }
 
     /// <summary>
-    /// The app's edit whose save another program's refused is merged with that save and saved once, and the notice names it
-    /// as saved, never by value.
+    /// The app's edit whose save another program's refused is merged with that save and saved once, and the notice says so
+    /// without a value.
     /// </summary>
     [Fact]
-    public async Task AnotherProgramsSave_IsMergedWithTheEditItRefused_AndTheNoticeNamesIt()
+    public async Task AnotherProgramsSave_IsMergedWithTheEditItRefused_AndTheNoticeSaysSo()
     {
         using var fixture = new TempVault();
         var clock = new ManualClock(AppClock.Start);
@@ -504,9 +504,7 @@ public sealed class ShellStatusTests
         Assert.False(write.Unwritten);
         Assert.False(shell.HasVaultChanged);
         Assert.Equal("saved", shell.VaultSaveWords);
-        Assert.Equal(
-            $"Another program saved {name}, and keypaste merged it with your changes and saved. Your change to env/app/MINE is saved.",
-            shell.Notice);
+        Assert.Equal("Merged another program's save.", shell.Notice);
         Assert.DoesNotContain("secret-", shell.Notice, StringComparison.Ordinal);
 
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
@@ -605,7 +603,7 @@ public sealed class ShellStatusTests
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
         var kept = VaultBackups.List(fixture.Path_)[0];
         Assert.Equal(
-            $"Another program saved {name}, and keypaste merged it with your changes and saved. Your change to env/app/MINE is saved. {new VaultLeftBehind(kept, OtherProgramsData: true, OldFormat: false).Text}",
+            $"Merged another program's save. {new VaultLeftBehind(kept, OtherProgramsData: true, OldFormat: false).Text}",
             shell.Notice);
         Assert.True(ForeignXml.Holds(kept.Path, TempVault.Password));
     }
@@ -644,7 +642,7 @@ public sealed class ShellStatusTests
         Assert.False(detail.IsEditing);
         Assert.Null(entries.Selected);
         Assert.Null(entries.Detail);
-        Assert.Contains("It is in Trash with your change.", shell.Notice, StringComparison.Ordinal);
+        Assert.Contains("It is in Trash.", shell.Notice, StringComparison.Ordinal);
 
         using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
         Assert.Null(file.Find("example"));
@@ -675,8 +673,7 @@ public sealed class ShellStatusTests
         await shell.Merging.WaitAsync(_connect, Token);
 
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
-        var conflict = $"Another program saved {name}, and keypaste merged it with your changes and saved. Your change to example is saved. " +
-            "You and the other program both changed example. Your version is current; the other program's is in its history.";
+        var conflict = "Merged another program's save. example's older copy is in its History.";
         Assert.Equal(conflict, shell.Notice);
         Assert.Contains(
             session.Unlocked!.ReadHistory(new EntryName(string.Empty, "example"))!,
@@ -693,8 +690,7 @@ public sealed class ShellStatusTests
         Assert.Equal(WriteOutcome.Saved, session.Write(vault => vault.UpdateEntry(vault.Find("env/app/LATER")! with { Password = "mine-later" }), changed => changed).Outcome);
         await shell.Merging.WaitAsync(_connect, Token);
 
-        Assert.StartsWith(conflict + " Another program saved", shell.Notice, StringComparison.Ordinal);
-        Assert.EndsWith("Your change to env/app/LATER is saved.", shell.Notice, StringComparison.Ordinal);
+        Assert.Equal(conflict + " Merged another program's save.", shell.Notice);
 
         shell.DismissNoticeCommand.Press();
 
