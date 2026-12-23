@@ -800,9 +800,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </remarks>
     /// <param name="asksBeforeUpgrade">Whether a vault that needs its first upgrade is left locked, as <see cref="UnlockOutcome.NeedsUpgrade"/>, for the person to be asked; otherwise it is upgraded.</param>
     /// <param name="asked"><see cref="LocksSoFar"/> as the person asked, for a caller that hands this to another thread; a lock since then refuses it.</param>
-    /// <param name="keeping">Called on this thread once the vault's key is right and Windows Hello or Touch ID is about to ask to keep it (<see cref="AskToKeep"/>); not called when nothing asks.</param>
+    /// <param name="keeping">Called on this thread once the vault's key is right and Windows Hello or Touch ID is about to ask to keep it (<see cref="AskToKeep"/>), with a task that completes if the unlock is ended before the answer; not called when nothing asks.</param>
     internal UnlockOutcome TryUnlock(
-        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = true, long? asked = null, Action? keeping = null)
+        string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = true, long? asked = null, Action<Task>? keeping = null)
     {
         var locks = asked ?? LocksSoFar;
 
@@ -816,7 +816,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot, bool asksBeforeUpgrade, long locks, Action? keeping)
+    private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot, bool asksBeforeUpgrade, long locks, Action<Task>? keeping)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -866,7 +866,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return Open(path, master, keyfilePath, hardwareKey, claim, asksBeforeUpgrade, locks, keeping);
     }
 
-    private UnlockOutcome Open(string path, ReadOnlySpan<char> master, string? keyfilePath, HardwareKey? hardwareKey, VaultClaim claim, bool asksBeforeUpgrade, long locks, Action? keeping)
+    private UnlockOutcome Open(string path, ReadOnlySpan<char> master, string? keyfilePath, HardwareKey? hardwareKey, VaultClaim claim, bool asksBeforeUpgrade, long locks, Action<Task>? keeping)
     {
         Vault opened;
 
@@ -882,6 +882,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         catch (VaultException ex)
         {
             return Refused(ex, hardwareKey, claim);
+        }
+        catch (ArgumentException) when (!claim.IsHeld)
+        {
+            return ClaimGone(hardwareKey);
         }
 
         return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, locks, out var upgraded)
@@ -904,7 +908,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// opened vault itself (<see cref="EndAsked"/>), and the answer then opens and keeps nothing.
     /// </para>
     /// </remarks>
-    private UnlockOutcome? AskToKeep(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, long locks, Action? keeping, out bool kept)
+    private UnlockOutcome? AskToKeep(Vault opened, VaultClaim claim, HardwareKey? hardwareKey, long locks, Action<Task>? keeping, out bool kept)
     {
         kept = false;
 
@@ -937,13 +941,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         try
         {
-            kept = copies.Keep(claim.Vault, asked.Parts, generation, keeping) == QuickUnlockOutcome.Done;
+            kept = copies.Keep(claim.Vault, asked.Parts, generation, () => keeping?.Invoke(asked.Ended.Task)) == QuickUnlockOutcome.Done;
         }
         catch
         {
             lock (_gate)
             {
-                EndAsked(keeps: true);
+                // A lock may have ended this one, and a newer unlock be asking.
+                if (ReferenceEquals(_asked, asked))
+                {
+                    EndAsked(keeps: true);
+                }
             }
 
             throw;
@@ -996,6 +1004,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         asked.Parts.Dispose();
         asked.Vault.Dispose();
         asked.HardwareKey?.Dispose();
+        asked.Ended.SetResult();
 
         if (!ReferenceEquals(asked.Claim, next) && !ReferenceEquals(asked.Claim, _claim))
         {
@@ -1008,6 +1017,31 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         /// <summary>Whether the person has answered, so the vault is on its way to <see cref="Adopt"/>.</summary>
         internal bool Answered { get; set; }
+
+        /// <summary>Completes when the unlock is ended before the answer, on a thread of its waiter's, since it is ended under the session's lock.</summary>
+        internal TaskCompletionSource Ended { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>
+    /// Ends every unlock under way here for <paramref name="reason"/>, as <see cref="Lock(VaultLockReason)"/> also does, and leaves an open vault
+    /// open. It waits for nothing, so a lock of several vaults ends their unlocks before it waits for any vault's saves.
+    /// </summary>
+    internal void EndUnlocks(VaultLockReason reason)
+    {
+        lock (_gate)
+        {
+            _locks++;
+            EndAsked(AllowsQuickResume(reason));
+        }
+    }
+
+    /// <summary>Whether this session holds the vault at <paramref name="path"/>, open or still asking to keep its unlock (<see cref="AskToKeep"/>).</summary>
+    internal bool Holds(string path)
+    {
+        lock (_gate)
+        {
+            return _claim?.Names(path) == true || _asked?.Claim.Names(path) == true;
+        }
     }
 
     /// <summary>Whether a lock would close anything: the open vault, or one whose unlock waits for Windows Hello or Touch ID (<see cref="AskToKeep"/>).</summary>
@@ -1042,6 +1076,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             default:
                 return UnlockOutcome.Failed;
         }
+    }
+
+    /// <summary>Refuses an open that shared the claim of an unlock still asking (<see cref="AskToKeep"/>), which a lock ended and gave the claim back.</summary>
+    private static UnlockOutcome ClaimGone(HardwareKey? hardwareKey)
+    {
+        hardwareKey?.Dispose();
+        return UnlockOutcome.LockedMeanwhile;
     }
 
     /// <summary>Whether the vault at <paramref name="path"/> has a quick unlock copy, so <see cref="TryResume"/> can open it.</summary>
@@ -1137,21 +1178,25 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             copies.Forget(vault);
             return UnlockOutcome.KeyChanged;
         }
+        catch (ArgumentException) when (!claim.IsHeld)
+        {
+            return ClaimGone(hardwareKey);
+        }
 #pragma warning restore CA2000
 
         return UpgradeFirst(opened, claim, hardwareKey, asksBeforeUpgrade, locks, out var upgraded) ?? Adopt(opened, claim, hardwareKey, locks, upgraded);
     }
 
     /// <summary>
-    /// Asks the person through Windows Hello or Touch ID to keep the open vault's key parts sealed, as <see cref="AskToKeep"/> does before a
-    /// vault opens.
+    /// Asks the person through Windows Hello or Touch ID to keep the open vault's key parts sealed, as Settings turns it on and as
+    /// <see cref="AskToKeep"/> does before a vault opens, and forgets an earlier off once they are kept.
     /// </summary>
     /// <returns>What came of it; <see cref="QuickUnlockOutcome.Unavailable"/> where the app offers no quick unlock.</returns>
     /// <remarks>
     /// Blocks while the person answers, so it runs off the UI thread. A lock that forces the full unlock while the person
     /// is being asked leaves nothing kept, because the vault is forgotten after its parts were read.
     /// </remarks>
-    private QuickUnlockOutcome KeepForQuickUnlock()
+    internal QuickUnlockOutcome TurnOnQuickUnlock()
     {
         if (QuickUnlock is not { } copies)
         {
@@ -1185,10 +1230,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return QuickUnlockOutcome.None;
         }
 
+        QuickUnlockOutcome outcome;
+
         using (parts)
         {
-            return copies.Keep(identity, parts, generation);
+            outcome = copies.Keep(identity, parts, generation);
         }
+
+        if (outcome == QuickUnlockOutcome.Done)
+        {
+            RememberQuickUnlockOff(off: false);
+        }
+
+        return outcome;
     }
 
     /// <summary>Whether the open vault has a quick unlock copy, so Windows Hello or Touch ID opens it after a lock that allows it.</summary>
@@ -1213,20 +1267,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         ForgetQuickUnlock(identity);
         RememberQuickUnlockOff(off: true);
-    }
-
-    /// <summary>Asks the person to keep this unlock for Windows Hello or Touch ID, as Settings turns it on, and forgets an earlier off once kept.</summary>
-    /// <returns>What came of it; <see cref="QuickUnlockOutcome.Unavailable"/> where the app offers no quick unlock.</returns>
-    internal QuickUnlockOutcome TurnOnQuickUnlock()
-    {
-        var outcome = KeepForQuickUnlock();
-
-        if (outcome == QuickUnlockOutcome.Done)
-        {
-            RememberQuickUnlockOff(off: false);
-        }
-
-        return outcome;
     }
 
     private void RememberQuickUnlockOff(bool off)

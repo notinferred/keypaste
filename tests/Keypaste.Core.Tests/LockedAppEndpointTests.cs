@@ -363,6 +363,31 @@ public sealed class LockedAppEndpointTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATerminalsLock_IsAnsweredWithWhatTheAppEnded_AndHoldsNothing(bool asking)
+    {
+        var asked = 0;
+        using var app = LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock, () => { asked++; return asking; });
+
+        Assert.Equal(asking, await LockedAppEndpoint.LockAsync(_name, Token));
+
+        Assert.Equal(1, asked);
+        Assert.Empty(_waiting.Waiting);
+    }
+
+    /// <summary>An app from before this request refuses it, and no app answers it: neither ended anything.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALockNobodyUnderstands_EndedNothing(bool open)
+    {
+        using var app = open ? LockedAppEndpoint.Listen(_name, _vault, _waiting, _ => { }, _ => { }, _clock) : null;
+
+        Assert.False(await LockedAppEndpoint.LockAsync(_name, Token));
+    }
+
+    [Theory]
     [InlineData("terminal", "item names", true)]
     [InlineData("agent", "a value", true)]
     [InlineData("agent", "item names", false)]

@@ -1631,7 +1631,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // A lock that came while Touch ID or Windows Hello still asked closed the vault again, so the unlock screen stays.
+        // A lock can close the vault between its opening and this, so the unlock screen stays.
         if (!_session.IsUnlocked)
         {
             return;
@@ -1814,6 +1814,12 @@ internal sealed partial class App : Application, IDisposable
 
         if (vault is not null && LockedListed(vault) is { } locked)
         {
+            // Its unlock already waits for Touch ID or Windows Hello, whose answer opens it for this request too; a second form would ask again.
+            if (locked.Session.CanLock)
+            {
+                return;
+            }
+
             // A card already on this vault, or on one whose password is half typed, stays, and lists this request among its rows.
             if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } form && (Core.Settings.ChosenVault.Same(shown, vault) || form.MaskedLength > 0))
             {

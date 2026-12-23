@@ -1,6 +1,8 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -51,6 +53,45 @@ public sealed class LockVerbTests : IDisposable
 
         Assert.Equal($"  nothing to lock: the keypaste app does not have {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
         Assert.Empty(_harness.Prompt.PromptsSeen);
+    }
+
+    /// <summary>The app locked on the vault answers whether an unlock was waiting for Touch ID or Windows Hello, which the command then says it locked.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Lock_AsksTheLockedApp_WhetherAnUnlockWasWaiting(bool waiting)
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath);
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, new WaitingToUnlock(TimeProvider.System), _ => { }, _ => { }, TimeProvider.System, () => waiting);
+
+        _harness.AssertExit(ExitCode.Success, Lock());
+
+        var said = waiting ? $"  ✓ locked {_harness.VaultPath} · agents paused" : $"  nothing to lock: the keypaste app does not have {_harness.VaultPath} unlocked";
+        Assert.Equal(said + Environment.NewLine, _harness.Err);
+    }
+
+    /// <summary>An app that took the request and hung up may still have an unlock waiting, so the command doesn't say there was nothing to lock.</summary>
+    [Fact]
+    public async Task Lock_WhenTheLockedAppTakesTheRequestAndSaysNothing_Fails()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        var name = LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath));
+        await using var app = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var hungUp = HangUpAsync(app);
+
+        _harness.AssertExit(ExitCode.InternalError, Lock());
+
+        await hungUp;
+        Assert.Contains("keypaste lock: the keypaste app did not answer", _harness.Err, StringComparison.Ordinal);
+
+        static async Task HangUpAsync(NamedPipeServerStream app)
+        {
+            await app.WaitForConnectionAsync(TestContext.Current.CancellationToken);
+            using var reader = new StreamReader(app, leaveOpen: true);
+            await reader.ReadLineAsync(TestContext.Current.CancellationToken);
+            app.Disconnect();
+        }
     }
 
     /// <summary>

@@ -290,12 +290,41 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>Locks every vault for <paramref name="reason"/>.</summary>
-    internal void LockAll(VaultLockReason reason)
+    internal void LockAll(VaultLockReason reason) => LockInTurn(All, reason);
+
+    // A vault's lock can wait for its saves, so every unlock ends first: none of these can open while another is still saving.
+    private static void LockInTurn(IReadOnlyList<OpenVault> vaults, VaultLockReason reason)
     {
-        foreach (var vault in All)
+        EndUnlocks(vaults, reason);
+
+        foreach (var vault in vaults)
         {
             vault.Session.Lock(reason);
         }
+    }
+
+    private static void EndUnlocks(IReadOnlyList<OpenVault> vaults, VaultLockReason reason)
+    {
+        foreach (var vault in vaults)
+        {
+            vault.Session.EndUnlocks(reason);
+        }
+    }
+
+    /// <summary>
+    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, when it is being unlocked and Windows Hello or Touch ID still
+    /// asks, or has just opened; on any thread.
+    /// </summary>
+    /// <returns>Whether there was anything to lock.</returns>
+    internal bool LockRequested(string path)
+    {
+        if (All.FirstOrDefault(vault => vault.Session.Holds(path)) is not { } held)
+        {
+            return false;
+        }
+
+        held.Session.Lock(VaultLockReason.Requested);
+        return true;
     }
 
     /// <summary>Locks every vault as <see cref="LockAll"/> does, on a thread of its own, for a lock asked on the UI thread.</summary>
@@ -468,6 +497,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             _preferences.Changed -= OnPreferencesChanged;
         }
 
+        EndUnlocks(vaults, VaultLockReason.Shutdown);
+
         foreach (var vault in vaults)
         {
             Drop(vault);
@@ -486,10 +517,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     {
         if (LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)))
         {
-            foreach (var other in All.Where(vault => !ReferenceEquals(vault.Session, sender)))
-            {
-                other.Session.Lock(reason);
-            }
+            LockInTurn([.. All.Where(vault => !ReferenceEquals(vault.Session, sender))], reason);
         }
 
         Locked?.Invoke(sender, reason);

@@ -9,7 +9,8 @@ namespace Keypaste.Cli.Commands;
 /// <remarks>
 /// The owner answers once its lock has ended the session the verb attached to, so "locked" is never
 /// printed about a vault that is still being served, and the verb asks nothing more on a connection the
-/// lock is closing.
+/// lock is closing. With the vault locked in the app, the verb also ends an unlock of it that waits for
+/// Windows Hello or Touch ID after its password, which would otherwise open it once answered.
 /// </remarks>
 internal static class LockCommand
 {
@@ -48,6 +49,15 @@ internal static class LockCommand
     private static async Task<int> LockAsync(string vault, string pipe, CliContext context)
     {
         using var bound = new CancellationTokenSource(_answerBound);
+
+        // Asked before the owner is looked for, so an unlock answered between the two is found open.
+        var ended = await LockedVault.EndUnlockAsync(vault, context, bound.Token);
+
+        if (ended == true)
+        {
+            return Locked(vault, context);
+        }
+
         await using var attachment = await SessionPipe.AttachAsync(pipe, vault, bound.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })
@@ -55,6 +65,12 @@ internal static class LockCommand
             if (attachment.Refusal is { } refusal)
             {
                 context.Refuse($"keypaste lock: {Shown(refusal)}");
+                return ExitCode.InternalError;
+            }
+
+            if (ended is null)
+            {
+                context.Refuse("keypaste lock: the keypaste app did not answer");
                 return ExitCode.InternalError;
             }
 
@@ -72,6 +88,11 @@ internal static class LockCommand
             return ExitCode.InternalError;
         }
 
+        return Locked(vault, context);
+    }
+
+    private static int Locked(string vault, CliContext context)
+    {
         var style = context.ConsoleStyle;
         var done = style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done));
         context.Stderr.WriteLine($"  {done} locked {vault} {style.Glyph(context.Stderr, Mark.Dot)} agents paused");

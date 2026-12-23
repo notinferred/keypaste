@@ -1,9 +1,11 @@
 using System.Reflection;
 using Keypaste.Core;
+using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -135,10 +137,13 @@ public sealed class UnlockAfterPromptTests : IDisposable
         claim.Dispose();
         Assert.Throws<ObjectDisposedException>(() => vault.ReadUses());
         Assert.Throws<ObjectDisposedException>(parts.ToBytes);
-        Assert.False(unlocking.IsCompleted);
+
+        // The form is the locked one again while the system's prompt is still up, since an answer to it does nothing now.
+        await unlocking.WaitAsync(_wait, Token);
+        Assert.Equal((false, false, 0, string.Empty), (form.IsKeepingQuickUnlock, form.Busy, form.MaskedLength, form.Message));
 
         prompt.Answer();
-        await unlocking;
+        await Until(() => _touchId.Forgotten > 0);
 
         Assert.Equal((0, 0, false), (Volatile.Read(ref opened), landed, session.IsUnlocked));
         Assert.Equal((false, 0), (session.CanResume(_fixture.Path_), _touchId.Kept));
@@ -176,8 +181,10 @@ public sealed class UnlockAfterPromptTests : IDisposable
         await Until(() => prompt.IsUp);
 
         await session.LockAsync(reason);
-        prompt.Answer();
         await unlocking;
+        var forgotten = _touchId.Forgotten;
+        prompt.Answer();
+        await Until(() => _touchId.Forgotten > forgotten);
 
         var stays = AppVaultSession.AllowsQuickResume(reason);
         Assert.False(session.IsUnlocked);
@@ -207,13 +214,201 @@ public sealed class UnlockAfterPromptTests : IDisposable
         Assert.Throws<ObjectDisposedException>(() => vault.ReadUses());
         Assert.Throws<ObjectDisposedException>(parts.ToBytes);
         var kept = session.QuickUnlock!.SealedFor(Identity);
-        prompt.Answer();
         await unlocking;
+        prompt.Answer();
+        await Until(() => _touchId.Forgotten > 0);
 
         Assert.Equal((1, true, 1), (Volatile.Read(ref opened), session.IsUnlocked, _touchId.Kept));
         Assert.Equal(kept, session.QuickUnlock.SealedFor(Identity));
         Assert.False(VaultClaim.TryAcquire(_fixture.Home, _fixture.Path_, OwnerKind.DesktopApp, out _, out _, out _), "the open vault lost its claim");
     });
+
+    /// <summary>A person who locked can unlock again though the system's earlier prompt, which keypaste can't take down, is still up.</summary>
+    [Fact]
+    public Task After_a_lock_the_same_form_unlocks_again_under_the_earlier_prompt() => HeadlessSession.On(async () =>
+    {
+        using var session = NewSession();
+        var landed = 0;
+        using var form = Form(session, () => landed++);
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = UnlockAsync(form);
+        await Until(() => prompt.IsUp);
+        await session.LockAsync(VaultLockReason.Manual);
+        await unlocking.WaitAsync(_wait, Token);
+        _touchId.WhileAsking = null;
+
+        await UnlockAsync(form);
+        var kept = session.QuickUnlock!.SealedFor(Identity);
+        prompt.Answer();
+        await Until(() => _touchId.Forgotten > 0);
+
+        Assert.Equal((true, 1, false), (session.IsUnlocked, landed, form.Busy));
+        Assert.Equal(kept, session.QuickUnlock.SealedFor(Identity));
+    });
+
+    /// <summary>A second prompt for the vault shares the first's claim, which a lock gives back: its answer opens nothing, and a vault it no longer holds is not an error.</summary>
+    [Fact]
+    public async Task A_quick_unlock_of_a_vault_already_asking_opens_nothing_after_a_lock()
+    {
+        using var session = NewSession();
+        Assert.Equal(UnlockOutcome.Opened, Open(session));
+        session.Lock(VaultLockReason.Manual);
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = Task.Run(() => Open(session), Token);
+        await Eventually.HoldsAsync(() => _touchId.Asked == 2, _wait, "the password unlock asked nothing");
+        var resuming = Task.Run(() => session.TryResume(_fixture.Path_), Token);
+        await Eventually.HoldsAsync(() => _touchId.Asked == 3, _wait, "the quick unlock asked nothing");
+
+        session.Lock(VaultLockReason.Manual);
+        prompt.Answer();
+
+        Assert.Equal(UnlockOutcome.LockedMeanwhile, await resuming);
+        Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
+        Assert.False(session.IsUnlocked);
+        Assert.Equal(UnlockOutcome.Opened, session.TryResume(_fixture.Path_));
+    }
+
+    /// <summary>A prompt that throws instead of answering, as no known one does, still leaves nothing in memory and the vault free.</summary>
+    [Fact]
+    public async Task A_prompt_that_throws_wipes_what_it_asked_about()
+    {
+        using var session = NewSession();
+        (Vault Vault, VaultKeyParts Parts, bool Answered)? asked = null;
+        _touchId.WhileAsking = () =>
+        {
+            asked = AskedNow(session);
+            throw new InvalidOperationException("the prompt broke");
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Task.Run(() => Open(session), Token));
+
+        Assert.Throws<ObjectDisposedException>(() => asked!.Value.Vault.ReadUses());
+        Assert.Throws<ObjectDisposedException>(asked!.Value.Parts.ToBytes);
+        Assert.Equal((false, false), (session.CanLock, session.IsUnlocked));
+        AssertFree();
+        _touchId.WhileAsking = null;
+        Assert.Equal(UnlockOutcome.Opened, Open(session));
+    }
+
+    /// <summary>A prompt a lock ended can throw later, while a newer unlock asks: the newer one is not its to end.</summary>
+    [Fact]
+    public async Task An_old_prompt_that_throws_after_a_lock_leaves_the_newer_unlock_asking()
+    {
+        using var session = NewSession();
+        using var old = new ManualResetEventSlim();
+        _touchId.WhileAsking = () =>
+        {
+            old.Wait(_wait);
+            throw new InvalidOperationException("the prompt broke");
+        };
+        var first = Task.Run(() => Open(session), Token);
+        await Eventually.HoldsAsync(() => _touchId.Asked == 1, _wait, "the first unlock asked nothing");
+        session.Lock(VaultLockReason.Manual);
+        using var prompt = new HeldPrompt(_touchId);
+        var second = Task.Run(() => Open(session), Token);
+        await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the second unlock asked nothing");
+
+        old.Set();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => first);
+
+        Assert.True(session.CanLock, "the old prompt ended the newer unlock");
+        prompt.Answer();
+        Assert.Equal(UnlockOutcome.Opened, await second);
+        Assert.True(session.CanResume(_fixture.Path_));
+    }
+
+    /// <summary>Once the person has answered, the vault is on its way to opening, which reads it and wipes it if a lock refuses it: the lock drops the copy alone.</summary>
+    [Fact]
+    public async Task A_lock_just_after_the_answer_leaves_the_vault_to_the_opening_and_drops_the_copy()
+    {
+        using var session = NewSession();
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = Task.Run(() => Open(session), Token);
+        await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
+        SetAnswered(session);
+        var (vault, _, answered) = AskedNow(session);
+        Assert.True(answered);
+
+        session.Lock(VaultLockReason.Requested);
+
+        _ = vault.ReadUses();
+        prompt.Answer();
+        await unlocking;
+        Assert.Equal((false, false), (session.IsUnlocked, session.CanResume(_fixture.Path_)));
+        vault.Dispose();
+    }
+
+    [Fact]
+    public async Task A_lock_while_the_prompt_waits_wipes_the_YubiKeys_answer_too()
+    {
+        var device = new SoftwareYubiKey(Convert.FromHexString("5a6b7c8d9e0f112233445566778899aabbccddee"));
+        var path = Path.Combine(_fixture.Home, "yubikey.kdbx");
+        using (var key = new HardwareKey(device, 2))
+        using (var created = ClaimedVault.CreateWith(path, TempVault.Password, null, key))
+        {
+            created.Save();
+        }
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock, home: _fixture.Home, hardwareKeys: device, quickUnlock: _touchId);
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = Task.Run(() => Open(session, path, 2), Token);
+        await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
+        var asked = AskedOf<HardwareKey>(session, "HardwareKey");
+        _ = asked.Respond(new byte[HardwareKey.ChallengeLength]);
+
+        session.Lock(VaultLockReason.Manual);
+
+        Assert.Throws<ObjectDisposedException>(() => asked.Respond(new byte[HardwareKey.ChallengeLength]));
+        prompt.Answer();
+        Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
+    }
+
+    /// <summary>A lock of every vault ends the unlocks under way before it waits for any vault's saves, so the answer can't open one while another is saving.</summary>
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("quit")]
+    [InlineData("idle")]
+    public async Task While_one_vault_is_still_saving_a_lock_of_all_has_ended_the_unlock_of_another(string how)
+    {
+        var vaults = Vaults();
+        var first = vaults.InView.Session;
+        Assert.Equal(UnlockOutcome.Opened, Open(first));
+        var saving = vaults.Add(Copy("saving.kdbx")).Session;
+        Assert.Equal(UnlockOutcome.Opened, Open(saving, Path.Combine(_fixture.Home, "saving.kdbx")));
+        var askedPath = Copy("asked.kdbx");
+        var asking = vaults.Add(askedPath).Session;
+        var opened = 0;
+        asking.Opened += (_, _) => Interlocked.Increment(ref opened);
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = Task.Run(() => Open(asking, askedPath), Token);
+        await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
+        using var save = new ManualResetEventSlim();
+        var written = saving.WriteAsync(_ => { save.Wait(_wait); return false; }, changed => changed);
+
+        // The idle lock is one vault's own, which every other then follows.
+        var locking = how switch
+        {
+            "lock" => vaults.LockAllAsync(VaultLockReason.Closed),
+            "quit" => vaults.QuitAsync(),
+            _ => first.LockAsync(VaultLockReason.Idle),
+        };
+
+        try
+        {
+            await Eventually.HoldsAsync(() => !asking.CanLock, TimeSpan.FromSeconds(3), "the unlock still waited for its answer while another vault saved");
+            Assert.False(locking.IsCompleted, "nothing was still saving");
+            prompt.Answer();
+            Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
+            Assert.Equal((0, false), (Volatile.Read(ref opened), asking.IsUnlocked));
+        }
+        finally
+        {
+            save.Set();
+            await written;
+            await locking;
+            vaults.Dispose();
+        }
+    }
 
     /// <summary>What the person does in the window while the prompt waits counts as use, as it does once the vault is open.</summary>
     [Fact]
@@ -256,8 +451,10 @@ public sealed class UnlockAfterPromptTests : IDisposable
             Assert.IsType<AuthorityStatus.Locked>(second.Authority.Status);
 
             await vaults.LockAllAsync(VaultLockReason.Manual);
+            var forgotten = _touchId.Forgotten;
             prompt.Answer();
             await unlocking;
+            await Until(() => _touchId.Forgotten > forgotten);
             Assert.Empty(vaults.Unlocked);
         }
 
@@ -364,9 +561,34 @@ public sealed class UnlockAfterPromptTests : IDisposable
     /// <summary>What an unlock still asking holds, which nothing else can reach.</summary>
     private static (Vault Vault, VaultKeyParts Parts) Asked(AppVaultSession session)
     {
-        var asked = typeof(AppVaultSession).GetField("_asked", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session)!;
-        object Of(string name) => asked.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(asked)!;
-        return ((Vault)Of("Vault"), (VaultKeyParts)Of("Parts"));
+        var (vault, parts, _) = AskedNow(session);
+        return (vault, parts);
+    }
+
+    private static (Vault Vault, VaultKeyParts Parts, bool Answered) AskedNow(AppVaultSession session) =>
+        (AskedOf<Vault>(session, "Vault"), AskedOf<VaultKeyParts>(session, "Parts"), AskedOf<bool>(session, "Answered"));
+
+    private static T AskedOf<T>(AppVaultSession session, string name) => (T)AskedProperty(session, name, out var asked).GetValue(asked)!;
+
+    /// <summary>Puts the unlock where it is between the answer and the opening, an instant no test can stop it in.</summary>
+    private static void SetAnswered(AppVaultSession session) => AskedProperty(session, "Answered", out var asked).SetValue(asked, true);
+
+    private static PropertyInfo AskedProperty(AppVaultSession session, string name, out object asked)
+    {
+        asked = typeof(AppVaultSession).GetField("_asked", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(session)!;
+        return asked.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!;
+    }
+
+    private UnlockOutcome Open(AppVaultSession session, string? path = null, int? slot = null)
+    {
+        using var master = TempVault.Secret(TempVault.Password);
+        return session.TryUnlock(path ?? _fixture.Path_, master.Value, null, slot);
+    }
+
+    private void AssertFree()
+    {
+        Assert.True(VaultClaim.TryAcquire(_fixture.Home, _fixture.Path_, OwnerKind.DesktopApp, out var claim, out _, out _), "the vault was left claimed");
+        claim.Dispose();
     }
 
     private VaultIdentity Identity => VaultIdentity.Of(_fixture.Home, _fixture.Path_);

@@ -50,11 +50,10 @@ public sealed class UnlockQuickUnlockTests : IDisposable
 
         Assert.False(model.OffersQuickUnlock);
         Type(model, TempVault.Password);
-        await model.UnlockAsync();
+        await UnlockHeldAsync(model, _hello, "Password correct. Confirm to use Windows Hello next time.");
 
         Assert.Equal(1, askedAtLanding);
         Assert.Equal([true, false], keeping);
-        Assert.Equal("Password correct. Confirm with Windows Hello for next time.", model.KeepingNote);
         Assert.True(_session.CanResume(_fixture.Path_));
     }
 
@@ -135,6 +134,18 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         Assert.False(_session.CanResume(_fixture.Path_));
     }
 
+    /// <summary>Unlocks with the prompt held until the form says it is up, and checks what the form says meanwhile.</summary>
+    private static async Task UnlockHeldAsync(UnlockViewModel model, FakeQuickUnlockKeys keys, string note)
+    {
+        using var prompt = new HeldPrompt(keys);
+        var unlocking = model.UnlockAsync();
+        await Eventually.HoldsAsync(() => model.IsKeepingQuickUnlock, TimeSpan.FromSeconds(10), "the form never said the prompt was up");
+
+        Assert.Equal(note, model.KeepingNote);
+        prompt.Answer();
+        await unlocking;
+    }
+
     private async Task UnlockWithPasswordAsync()
     {
         using var model = new UnlockViewModel(_session, _fixture.Home, _picker, () => _landed++);
@@ -151,9 +162,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         using (var model = new UnlockViewModel(session, _fixture.Home, _picker, () => _landed++))
         {
             Type(model, TempVault.Password);
-            await model.UnlockAsync();
-
-            Assert.Equal("Password correct. Confirm with Touch ID for next time.", model.KeepingNote);
+            await UnlockHeldAsync(model, touchId, "Password correct. Confirm to use Touch ID next time.");
         }
 
         session.Lock(VaultLockReason.Manual);
@@ -179,10 +188,9 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         Assert.True(model.Offer(path));
         _picker.KeyfilePath = keyfile;
         await model.ChooseKeyfileCommand.ExecuteAsync(null);
-        await model.UnlockAsync();
+        await UnlockHeldAsync(model, _hello, "Confirm to use Windows Hello next time.");
 
         Assert.Equal((1, 1), (_landed, _hello.Asked));
-        Assert.Equal("Confirm with Windows Hello for next time.", model.KeepingNote);
     }
 
     [Fact]
@@ -193,7 +201,7 @@ public sealed class UnlockQuickUnlockTests : IDisposable
         using (var model = new UnlockViewModel(session, _fixture.Home, _picker, () => _landed++))
         {
             Type(model, TempVault.Password);
-            await model.UnlockAsync();
+            await UnlockHeldAsync(model, touchId, "Password correct. Confirm to use your Mac password next time.");
         }
 
         session.Lock(VaultLockReason.Manual);
@@ -201,7 +209,6 @@ public sealed class UnlockQuickUnlockTests : IDisposable
 
         Assert.Equal("Touch ID", locked.QuickUnlockName);
         Assert.Equal("Unlock with your Mac password", locked.QuickUnlockLabel);
-        Assert.Equal("Confirm with your Mac password for next time.", locked.KeepingNote);
         Assert.True(locked.OffersQuickUnlock);
         await locked.ResumeAsync();
         Assert.True(session.IsUnlocked);

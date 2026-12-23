@@ -15,7 +15,8 @@ namespace Keypaste.Core.Ownership;
 /// <c>wait</c>, naming who asks as it names itself (<c>agent</c> or <c>terminal</c>, and its name) and what it asked, answered with
 /// a token while <see cref="WaitingToUnlock"/> holds it. A failed write withdraws and records the wait. <c>wait-state</c> asks
 /// where a token stands. <c>notice</c> shows a lookup another vault answered. <c>cancel-wait</c> ends an agent's
-/// wait or withdraws a notice and says whether the app recorded it. A line
+/// wait or withdraws a notice and says whether the app recorded it. <c>lock</c>, which <c>keypaste lock</c> sends, ends an unlock of the
+/// vault that waits for Windows Hello or Touch ID after its password, and says whether there was one. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
 /// app cannot read is refused (SECURITY.md law 7).
 /// </para>
@@ -26,7 +27,8 @@ namespace Keypaste.Core.Ownership;
 /// </para>
 /// <para>
 /// What a same-user process sends here can at most put rows of its own words on the vault's unlock screen and bring keypaste's
-/// window forward without the keyboard; a row asks nothing and wakes no password field, Touch ID or Windows Hello (THREATS.md T-7).
+/// window forward without the keyboard, or end an unlock under way, which opens nothing; a row asks nothing and wakes no password field,
+/// Touch ID or Windows Hello (THREATS.md T-7).
 /// Each side refuses a peer running as another user, as on the approver's endpoint (T-10). Another user who takes the name first
 /// stops only the waiting: the requester is told what it would be told with no app open.
 /// </para>
@@ -48,10 +50,10 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <summary>The vault is no longer accepting waits through this endpoint.</summary>
     internal bool Stopped => _stopped;
 
-    private LockedAppEndpoint(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider clock)
+    private LockedAppEndpoint(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider clock, Func<bool>? lockNow)
     {
         Name = name;
-        _listener = new KnockListener(name, (pipe, stop) => AnswerAsync(pipe, vault, waiting, added, clock, stop, this), unreachable);
+        _listener = new KnockListener(name, (pipe, stop) => AnswerAsync(pipe, vault, waiting, added, clock, stop, this, lockNow), unreachable);
     }
 
     /// <summary>The pipe this listens on.</summary>
@@ -76,10 +78,11 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <param name="added">Told of each request held once its token reached its requester, on a pool thread.</param>
     /// <param name="unreachable">Told why, when the endpoint cannot be bound and no requester can reach this app.</param>
     /// <param name="clock">The clock a peer's line is bounded on; null for the system's.</param>
+    /// <param name="lockNow">Ends an unlock of the vault under way in this app and says whether there was one, on a pool thread; null refuses <c>lock</c>.</param>
     /// <returns>The endpoint, bound before this returns; disposing it stops listening.</returns>
     /// <exception cref="ArgumentException"><paramref name="name"/> is null or empty.</exception>
     /// <exception cref="ArgumentNullException">Another argument is null.</exception>
-    public static LockedAppEndpoint Listen(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider? clock = null)
+    public static LockedAppEndpoint Listen(string name, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, Action<string> unreachable, TimeProvider? clock = null, Func<bool>? lockNow = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(vault);
@@ -87,7 +90,25 @@ public sealed class LockedAppEndpoint : IDisposable
         ArgumentNullException.ThrowIfNull(added);
         ArgumentNullException.ThrowIfNull(unreachable);
 
-        return new LockedAppEndpoint(name, vault, waiting, added, unreachable, clock ?? TimeProvider.System);
+        return new LockedAppEndpoint(name, vault, waiting, added, unreachable, clock ?? TimeProvider.System, lockNow);
+    }
+
+    /// <summary>Asks the app listening on <paramref name="name"/> to end an unlock of its vault that waits for Windows Hello or Touch ID.</summary>
+    /// <param name="name">From <see cref="NameFor"/>.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>
+    /// Whether it ended one: false too when no app answered or it doesn't know the request, and null when it took the request and said nothing.
+    /// </returns>
+    public static async Task<bool?> LockAsync(string name, CancellationToken cancellationToken)
+    {
+        if (!Ipc.ApproverEndpoint.MayListen(name))
+        {
+            return false;
+        }
+
+        var sent = false;
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true).ConfigureAwait(false);
+        return reply is null ? sent ? null : false : reply["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
     }
 
     /// <summary>Asks the app listening on <paramref name="name"/> to hold a request until the vault's unlock.</summary>
@@ -272,10 +293,10 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>Answers one connection. A withdrawal can report progress before the app finishes its write.</summary>
-    internal static Task AnswerAsync(NamedPipeServerStream pipe, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, TimeProvider clock, CancellationToken stop, LockedAppEndpoint? source = null)
+    internal static Task AnswerAsync(NamedPipeServerStream pipe, VaultIdentity vault, WaitingToUnlock waiting, Action<UnlockWait> added, TimeProvider clock, CancellationToken stop, LockedAppEndpoint? source = null, Func<bool>? lockNow = null)
     {
         string? recovered = null;
-        return EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, source, token => recovered = token),
+        return EndpointLines.AnswerAsync(pipe, line => Answer(line, vault, waiting, source, token => recovered = token, lockNow),
             _lineBound, clock, stop, reply => Delivered(reply, waiting, added), reply => Undelivered(reply, waiting), reply =>
             {
                 if (recovered is not null && reply["recorded"] is not null)
@@ -286,7 +307,7 @@ public sealed class LockedAppEndpoint : IDisposable
     }
 
     /// <summary>The reply to one requester's line.</summary>
-    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, LockedAppEndpoint? source = null, Action<string>? recovered = null)
+    internal static JsonObject Answer(JsonObject line, VaultIdentity vault, WaitingToUnlock waiting, LockedAppEndpoint? source = null, Action<string>? recovered = null, Func<bool>? lockNow = null)
     {
         string? Text(string name) => EndpointLines.Text(line, name);
 
@@ -336,6 +357,8 @@ public sealed class LockedAppEndpoint : IDisposable
                 return Status(waiting, admitted, vault.Key, line);
             case "wait-state" when Text("token") is { } token:
                 return Status(waiting, token, vault.Key);
+            case "lock" when lockNow is not null:
+                return new JsonObject { ["locked"] = lockNow() };
             default:
                 return new JsonObject { ["refusal"] = "keypaste did not understand the request" };
         }

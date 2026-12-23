@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless;
@@ -124,9 +125,9 @@ public sealed class UnlockAfterPromptInTheAppTests
 
         running.Main.Close();
         await Until(() => running.CanClaim());
-        prompt.Answer();
         await unlocking;
-        WindowInput.Drain();
+        prompt.Answer();
+        await Until(() => running.Keys.Forgotten > 0);
 
         Assert.False(running.Session.IsUnlocked);
         Assert.False(running.Session.CanResume(running.Vault));
@@ -157,12 +158,104 @@ public sealed class UnlockAfterPromptInTheAppTests
         }
 
         await Until(() => running.CanClaim());
-        prompt.Answer();
+
+        // The prompt is still up, and the screen no longer says to answer it.
         await unlocking;
+        WindowInput.Drain();
+        Assert.DoesNotContain(running.Form.KeepingNote, Words(running.Main));
+        Assert.Contains("Unlock", Words(running.Main));
+        Assert.DoesNotContain("Unlocking…", Words(running.Main));
+
+        prompt.Answer();
+        await Until(() => running.Keys.Forgotten > 0);
         running.App.Tray.Refresh();
 
         Assert.Equal((false, false), (running.Session.IsUnlocked, item.IsEnabled));
     });
+
+    /// <summary>The command a terminal runs, in a process of its own, against the app composed by launch: it ends the one unlock it names.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Keypaste_lock_in_a_terminal_ends_an_unlock_whose_prompt_waits(bool beside) => With(async running =>
+    {
+        var path = running.Vault;
+        var session = running.Session;
+        var form = running.Form;
+
+        if (beside)
+        {
+            await running.UnlockAsync(form);
+            path = Path.Combine(running.Fixture.Home, "acme.kdbx");
+            File.Copy(running.Fixture.Path_, path);
+            session = running.App.Vaults!.Add(path).Session;
+            running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None);
+            await Until(() => running.Shell.Content is LockedVaultViewModel);
+            form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
+        }
+
+        Assert.True(form.Offer(path));
+        await UntilListening(running, path);
+        using var prompt = new HeldPrompt(running.Keys);
+        var unlocking = running.UnlockAsync(form, path);
+        await Until(() => prompt.IsUp);
+
+        var (exit, said) = await LockFromTerminalAsync(running, path);
+
+        Assert.Equal((0, $"  ✓ locked {path} · agents paused"), (exit, said));
+        Assert.False(session.CanLock);
+        var forgotten = running.Keys.Forgotten;
+        await unlocking;
+        prompt.Answer();
+        await Until(() => running.Keys.Forgotten > forgotten);
+        Assert.False(session.IsUnlocked);
+        Assert.False(session.CanResume(path));
+        Assert.Equal(beside, running.Session.IsUnlocked);
+
+        // With nothing asking there is nothing to lock, as before.
+        Assert.Equal((0, $"  nothing to lock: the keypaste app does not have {path} unlocked"), await LockFromTerminalAsync(running, path));
+    });
+
+    /// <summary>A request for a vault whose unlock already asks puts up no second form for it, whose own prompt would ask twice.</summary>
+    [Fact]
+    public Task A_request_for_a_vault_already_asking_puts_up_no_second_card() => With(async running =>
+    {
+        var acmePath = Path.Combine(running.Fixture.Home, "acme.kdbx");
+        File.Copy(running.Fixture.Path_, acmePath);
+        await running.UnlockAsync(running.Form);
+        running.App.Vaults!.Add(acmePath);
+        running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None);
+        await Until(() => running.Shell.Content is LockedVaultViewModel);
+        var form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
+        using var prompt = new HeldPrompt(running.Keys);
+        var unlocking = running.UnlockAsync(form, acmePath);
+        await Until(() => prompt.IsUp);
+        running.Main.Hide();
+
+        var token = await running.AskAsync(acmePath);
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Waiting);
+        WindowInput.Drain();
+
+        Assert.Null(running.App.UnlockCard);
+        prompt.Answer();
+        await unlocking;
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Unlocked);
+        Assert.Null(running.App.UnlockCard);
+    });
+
+    private static Task UntilListening(Running running, string vault) =>
+        Until(() => Keypaste.Core.Ipc.ApproverEndpoint.MayListen(LockedAppEndpoint.NameFor(VaultIdentity.Of(running.App.Vaults!.Home, vault))));
+
+    private static async Task<(int Exit, string Said)> LockFromTerminalAsync(Running running, string vault)
+    {
+        var program = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "Keypaste.Cli", "release", OperatingSystem.IsWindows() ? "keypaste.exe" : "keypaste"));
+        var start = new ProcessStartInfo(program, ["lock", "--vault", vault]) { RedirectStandardError = true, StandardErrorEncoding = System.Text.Encoding.UTF8, CreateNoWindow = true };
+        start.Environment[KeypasteHome.EnvironmentVariable] = running.App.Vaults!.Home;
+        using var command = Process.Start(start)!;
+        var said = command.StandardError.ReadToEndAsync(Token);
+        await command.WaitForExitAsync(Token);
+        return (command.ExitCode, (await said).TrimEnd());
+    }
 
     private static List<string?> Words(Window window) =>
         [.. window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)];

@@ -291,7 +291,7 @@ internal sealed class WaitingList : IDisposable
         {
             // Owned by _listening from here, and disposed once no longer wanted or at quit. CA2000 cannot see a lifetime that leaves the method.
 #pragma warning disable CA2000
-            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), _waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock);
+            _listening[name] = LockedAppEndpoint.Listen(name, VaultIdentity.Of(Home, vault), _waiting, held => UiThread.Post(() => Added(held, vault)), _unreachable, _clock, () => _vaults.LockRequested(vault));
 #pragma warning restore CA2000
         }
 

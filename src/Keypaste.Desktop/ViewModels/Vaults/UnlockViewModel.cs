@@ -124,7 +124,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>What the screen says while Windows Hello or Touch ID asks to keep this unlock for a quick one: a password that was typed was right, and this is for the next unlock after a lock.</summary>
     internal string KeepingNote =>
-        $"{(_passwordWasRight ? "Password correct. " : string.Empty)}Confirm with {(_session.QuickUnlock?.AsksPasswordNow() == true ? "your Mac password" : QuickUnlockName)} for next time.";
+        $"{(_passwordWasRight ? "Password correct. " : string.Empty)}Confirm to use {(_session.QuickUnlock?.AsksPasswordNow() == true ? "your Mac password" : QuickUnlockName)} next time.";
 
     private bool _passwordWasRight;
 
@@ -968,7 +968,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     }
 
     /// <summary>Whether this screen is doing nothing a file arriving could get in the way of.</summary>
-    private bool IsFree => !_disposed && !Busy && IsOpening && !IsWaitingForTouch && !IsKeepingQuickUnlock;
+    private bool IsFree => !_disposed && !Busy && IsOpening && !IsWaitingForTouch;
 
     /// <summary>Whether dropping <paramref name="path"/> here would select it: a vault, or a damaged one with backups beside it.</summary>
     internal bool TakesDrop(string path)
@@ -1205,7 +1205,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
         _upgradeAllowed = null;
         var asked = _session.LocksSoFar;
-        var keeping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keeping = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         var opening = Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot, asksBeforeUpgrade: asks, asked: asked, keeping: keeping.SetResult));
 
         if (await Task.WhenAny(opening, keeping.Task).ConfigureAwait(true) == opening || _disposed)
@@ -1221,10 +1221,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         ForgetUpgradeSecret();
         ResetPassword();
         IsKeepingQuickUnlock = true;
+        var ended = await keeping.Task.ConfigureAwait(true);
 
         try
         {
-            return await opening.ConfigureAwait(true);
+            // The system's prompt can stay up after a lock ended the unlock, and its answer does nothing then, so the form doesn't wait for it.
+            return await Task.WhenAny(opening, ended).ConfigureAwait(true) == ended ? UnlockOutcome.LockedMeanwhile : await opening.ConfigureAwait(true);
         }
         finally
         {
