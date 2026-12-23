@@ -88,6 +88,12 @@ internal sealed class AppCommands : IShellMenus
 
     private static readonly AppMenuSeparator _line = new();
 
+    /// <summary>Duplicate's keys, as the item's ⋯ menu shows them.</summary>
+    public static KeyGesture DuplicateShown => DuplicateKeys(DrawnSystem.IsMac);
+
+    /// <summary>Move to Trash's keys, as the item's ⋯ menu shows them.</summary>
+    public static KeyGesture DeleteShown => DeleteKeys(DrawnSystem.IsMac);
+
     private readonly AppCommandHost _host;
     private readonly AppCommand _openVault;
     private readonly AppCommand _delete;
@@ -214,7 +220,7 @@ internal sealed class AppCommands : IShellMenus
                 Routed(Strings.DeleteAccountEllipsis, () => Settings()?.Account, account => account.AskDeleteCommand)),
         ]);
 
-        _delete = new AppCommand(Strings.Delete, Mac ? [new(Key.Back, KeyModifiers.Meta)] : [new(Key.Delete)], CanDelete, Delete);
+        _delete = new AppCommand(Strings.Delete, [DeleteKeys(Mac)], CanDelete, Delete);
         var edit = new AppMenuGroup(Strings.EditMenu,
         [
             new AppCommand(Strings.Undo, Chord(Key.Z), () => CanUndo(text: true), Undo) { ChordCanRun = () => CanUndo(text: false) },
@@ -319,7 +325,9 @@ internal sealed class AppCommands : IShellMenus
         var addField = Routed(Strings.AddFieldLabel, PaneOutOfEdit, detail => detail.BeginAddFieldCommand);
         var addAttachment = Routed(Strings.AddAttachmentLabel, PaneOutOfEdit, detail => detail.Attachments.AddCommand);
         var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
-        var duplicate = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy" };
+        var duplicateRow = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy", Keys = [DuplicateKeys(Mac)] };
+        // The menu bar's takes the chord, so it is off while a field or an edit holds the keyboard; the right-click row shows the chord and always runs.
+        var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && duplicateRow.CanRun() };
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
@@ -388,9 +396,9 @@ internal sealed class AppCommands : IShellMenus
         // An item's right-click menu, on its list row or its pane: its copies, then exactly the ⋯ menu's rows (311).
         var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Icon = "history" };
         var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { IsLoose: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags) with { Icon = "tag" };
-        var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Icon = "trash", IsDestructive = true, Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
+        var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Icon = "trash", IsDestructive = true, Keys = [DeleteKeys(Mac)], Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
         var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand) with { Icon = "braces" };
-        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicate, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
+        _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicateRow, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];
         _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
@@ -982,6 +990,10 @@ internal sealed class AppCommands : IShellMenus
         _host.OpenWindow?.Invoke();
         _ = _host.ShowPrompt?.Invoke();
     }
+
+    private static KeyGesture DuplicateKeys(bool mac) => new(Key.D, mac ? KeyModifiers.Meta : KeyModifiers.Control);
+
+    private static KeyGesture DeleteKeys(bool mac) => mac ? new(Key.Back, KeyModifiers.Meta) : new(Key.Delete);
 
     private static Key DigitKey(int digit) => Key.D0 + digit;
 

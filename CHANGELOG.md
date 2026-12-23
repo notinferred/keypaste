@@ -21,6 +21,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 ### New
 
 - **Generate password from the keyboard:** On a Mac, `Opt+Cmd+G` opens the generator, as New's menu and the menu bar icon's menu show it.
+- **Duplicate from the keyboard:** `Cmd+D` on a Mac and `Ctrl+D` on Windows and Linux duplicate the chosen item, except while you type in a field or edit the item. The item's ⋯ and right-click menus show these keys and Move to Trash's, `Cmd+Backspace` or `Delete`.
 - **New field types:** Private key, Certificate, Passkey, File and Reference join Text, Secret, URL, Email, Date, Note, One-time code and Checkbox. A field without a type, such as one another program added or an import brought, gets a type keypaste guesses from its name and value, safe-first, marked as a guess until you confirm it in the app.
 - **Rules for one agent, vault or project in the app:** Agents › Every agent has More specific rules, which sets a rule for a type or every type at a chosen agent, this vault or every vault, and a project, and lists every such rule with Remove. The most specific rule decides.
 - **Guessed types in Security:** Security lists each field whose type keypaste guessed and that an agent now gets without asking under the rules, naming its type and which agents. Pressing it opens the item to change the type; Confirm keeps the type and ends the finding.

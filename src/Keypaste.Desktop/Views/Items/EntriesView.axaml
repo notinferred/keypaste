@@ -6,6 +6,7 @@
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:app="using:Keypaste.Desktop"
              xmlns:platform="using:Keypaste.Desktop.Platform"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:presentation="using:Keypaste.Desktop.Presentation"
@@ -709,7 +710,7 @@
                       <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
                         <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
                       </MenuItem>
-                      <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
+                      <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" InputGesture="{x:Static app:AppCommands.DuplicateShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
                       </MenuItem>
                       <!-- Move to…: DESIGN's Move popover under ⋯, a query over the vault's folders, No folder and New folder…. -->
@@ -725,7 +726,7 @@
                         <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
                       </MenuItem>
                       <Separator />
-                      <MenuItem x:Name="DeleteEntry" Header="{Binding DeleteLabel}" Classes="danger" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DeleteCommand}">
+                      <MenuItem x:Name="DeleteEntry" Header="{Binding DeleteLabel}" Classes="danger" InputGesture="{x:Static app:AppCommands.DeleteShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DeleteCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
                       </MenuItem>
                     </ctl:ButtonMenu>

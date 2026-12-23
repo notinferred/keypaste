@@ -392,6 +392,8 @@ Every command is also in the menus.
 | `Ctrl/Cmd C` | On a password or Secret row, copy its whole value only while visible. In Edit this takes the current draft. From the list or the search with no text selected, copy the chosen item's password |
 | `Ctrl/Cmd Shift C` | Copy the chosen item's username |
 | `Ctrl/Cmd T` | Copy the chosen item's one-time code |
+| `Cmd D` on a Mac, `Ctrl D` elsewhere | Duplicate the chosen item |
+| `Cmd Backspace` on a Mac, `Delete` elsewhere | Move the chosen item to Trash, or ask to remove the field holding the keyboard |
 | `Down`, `Up`, `Return` in the search | Choose the next or previous match, or the first |
 | `Ctrl/Cmd O` | Open a vault |
 | `Ctrl/Cmd L` | Lock |

@@ -36,11 +36,15 @@ internal static partial class ShortcutText
         string? Named(ChordModifiers modifier, string mark, string? name) => !chord.Modifiers.HasFlag(modifier) ? null : mac ? mark : name;
     }
 
-    /// <summary>A menu row's keys: Avalonia's names for them, joined with a space on Windows and Linux; a + that is itself the key stays.</summary>
-    public static string Menu(KeyGesture? keys)
+    /// <summary>A menu row's keys: on a Mac its marks run together, as in ⌘⌫, and elsewhere Avalonia's names for them, joined with a space; a + that is itself the key stays.</summary>
+    public static string Menu(KeyGesture? keys) =>
+        keys is null ? string.Empty : DrawnSystem.IsMac ? Marks(keys) : NameJoin().Replace(keys.ToString("p", null), " ");
+
+    private static string Marks(KeyGesture keys)
     {
-        var written = keys?.ToString("p", null) ?? string.Empty;
-        return DrawnSystem.IsMac ? written : NameJoin().Replace(written, " ");
+        string? Mark(KeyModifiers modifier, string mark) => keys.KeyModifiers.HasFlag(modifier) ? mark : null;
+        var key = keys.Key == Key.Back ? "⌫" : new KeyGesture(keys.Key).ToString("p", null);
+        return string.Concat(Mark(KeyModifiers.Control, "⌃"), Mark(KeyModifiers.Alt, "⌥"), Mark(KeyModifiers.Shift, "⇧"), Mark(KeyModifiers.Meta, "⌘")) + key;
     }
 
     [GeneratedRegex(@"(?<=\w)\+(?=.)")]

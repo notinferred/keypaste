@@ -56,6 +56,7 @@ public sealed class ContextMenuTests
         var shared = menu.Items.OfType<MenuItem>().Skip(4).Select(Appearance).ToList();
         Assert.Equal(["history", "tag", "copy", "folder-input", "braces", "link", "trash"], shared.Select(command => command.Icon));
         Assert.Equal(["trash"], shared.Where(command => command.Danger).Select(command => command.Icon));
+        Assert.Equal([null, null, AppCommands.DuplicateShown, null, null, null, AppCommands.DeleteShown], shared.Select(command => command.Keys));
         menu.Hide();
 
         var (more, _) = shell.OpenMenu("EntryMenu");
@@ -99,7 +100,7 @@ public sealed class ContextMenuTests
 
         var menu = RightClick(shell.Window, row);
         Assert.Equal(["Copy value", "Copy reference", "Replace value…", "-", "Remove key"], Headers(menu));
-        Assert.Equal(("trash", true), Appearance(Item(menu, "Remove key")));
+        Assert.Equal<(string?, bool, KeyGesture?)>(("trash", true, null), Appearance(Item(menu, "Remove key")));
         var reference = Item(menu, "Copy reference");
         Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, ToolTip.GetTip(reference));
         Assert.Equal(((EnvKeyRow)row.DataContext!).Variable!.Reference, AutomationProperties.GetHelpText(reference));
@@ -527,7 +528,7 @@ public sealed class ContextMenuTests
         return menu;
     }
 
-    private static (string? Icon, bool Danger) Appearance(MenuItem row) => (Assert.IsType<KpIcon>(row.Icon).Icon, row.Classes.Contains("danger"));
+    private static (string? Icon, bool Danger, KeyGesture? Keys) Appearance(MenuItem row) => (Assert.IsType<KpIcon>(row.Icon).Icon, row.Classes.Contains("danger"), row.InputGesture);
 
     private static MenuItem Item(MenuFlyout menu, string header) =>
         menu.Items.OfType<MenuItem>().Single(item => item.Header as string == header);

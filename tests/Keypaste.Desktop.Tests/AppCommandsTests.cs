@@ -65,6 +65,8 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(new KeyGesture(Key.H, KeyModifiers.Meta | KeyModifiers.Alt), Find(mac, "Hide others").Shown);
         Assert.Equal(new KeyGesture(Key.Back, KeyModifiers.Meta), Find(mac, "Delete").Shown);
         Assert.Equal(new KeyGesture(Key.Delete), Find(other, "Delete").Shown);
+        Assert.Equal(new KeyGesture(Key.D, KeyModifiers.Meta), Find(mac, "Duplicate").Shown);
+        Assert.Equal(new KeyGesture(Key.D, KeyModifiers.Control), Find(other, "Duplicate").Shown);
         Assert.DoesNotContain(mac.Menus.Single(menu => menu.Header == "View").Entries.OfType<AppCommand>(), command => command.Header == "Enter full screen");
         Assert.Equal(new KeyGesture(Key.F11), Find(other, "Enter full screen").Shown);
         Assert.Contains(new KeyGesture(Key.K, KeyModifiers.Meta), Find(mac, "Find").Keys);
@@ -351,6 +353,49 @@ public sealed class AppCommandsTests : IDisposable
         Assert.False(Find(commands, "Delete").CanRun(), "Delete could delete the item while one of its fields was being edited");
         focused = new Button { DataContext = detail.EditedFields.Single(field => field.OpenedName == "Region") };
         Assert.False(Find(commands, "Delete").CanRun(), "Delete could act on a field row while it was being edited");
+        Assert.Single(items.Rows);
+    });
+
+    /// <summary>A menu bar row that is on takes its chord before the focused field sees it, so both are off there, while the right-click rows still run.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Duplicate_and_Delete_leave_their_keys_to_a_field_and_an_edit(bool mac) => HeadlessSession.On(() =>
+    {
+        using var shell = NewShell();
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        items.Selected = items.Rows.Single();
+        IInputElement? focused = new TextBox { Text = "typing" };
+        var commands = Commands(shell, mac, focused: () => focused);
+        var control = mac ? KeyModifiers.Meta : KeyModifiers.Control;
+        var delete = mac ? new KeyGesture(Key.Back, KeyModifiers.Meta) : new KeyGesture(Key.Delete);
+
+        Assert.Null(commands.ForChord(Key.D, control));
+        Assert.Null(commands.ForChord(delete.Key, delete.KeyModifiers));
+        Assert.False(Find(commands, "Duplicate").CanRun());
+        var menu = commands.ContextMenu(items.Selected!)!.OfType<AppCommand>().ToList();
+        Assert.True(menu.Single(command => command.Header == "Duplicate").CanRun());
+        Assert.True(menu.Single(command => command.Header == "Move to Trash").CanRun());
+
+        focused = new Button();
+        items.Detail!.EditCommand.Press();
+        Assert.Null(commands.ForChord(Key.D, control));
+        Assert.Null(commands.ForChord(delete.Key, delete.KeyModifiers));
+        items.Detail.CancelCommand.Press();
+
+        commands.ForChord(Key.D, control)!.Run();
+        items.DuplicateCommand.ExecutionTask!.Finish();
+        Assert.Equal(2, items.Rows.Count);
+        Assert.True(items.CanUndo);
+        items.UndoCommand.Press();
+        Assert.Single(items.Rows);
+
+        items.Selected = items.Rows.Single();
+        commands.ForChord(delete.Key, delete.KeyModifiers)!.Run();
+        items.DeleteCommand.ExecutionTask!.Finish();
+        Assert.Empty(items.Rows);
+        Assert.Contains(_session.Unlocked!.ReadRecycled(), deleted => deleted.Title == "example");
+        items.UndoCommand.Press();
         Assert.Single(items.Rows);
     });
 

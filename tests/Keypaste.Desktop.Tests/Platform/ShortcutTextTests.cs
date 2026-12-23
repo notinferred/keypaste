@@ -30,11 +30,15 @@ public sealed class ShortcutTextTests
     }));
 
     [Theory]
-    [InlineData(Key.N, KeyModifiers.Control, "Ctrl N")]
-    [InlineData(Key.C, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl Shift C")]
-    [InlineData(Key.OemPlus, KeyModifiers.Control, "Ctrl +")]
-    [InlineData(Key.F11, KeyModifiers.None, "F11")]
-    public Task A_menu_rows_keys_take_the_same_form(Key key, KeyModifiers modifiers, string written) => HeadlessSession.On(() => As("Windows", () =>
+    [InlineData("Windows", Key.N, KeyModifiers.Control, "Ctrl N")]
+    [InlineData("Windows", Key.C, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl Shift C")]
+    [InlineData("Windows", Key.OemPlus, KeyModifiers.Control, "Ctrl +")]
+    [InlineData("Windows", Key.F11, KeyModifiers.None, "F11")]
+    [InlineData("Linux", Key.Delete, KeyModifiers.None, "Delete")]
+    [InlineData("MacOS", Key.D, KeyModifiers.Meta, "⌘D")]
+    [InlineData("MacOS", Key.Back, KeyModifiers.Meta, "⌘⌫")]
+    [InlineData("MacOS", Key.G, KeyModifiers.Meta | KeyModifiers.Alt, "⌥⌘G")]
+    public Task A_menu_rows_keys_take_the_same_form(string drawnAs, Key key, KeyModifiers modifiers, string written) => HeadlessSession.On(() => As(drawnAs, () =>
         Assert.Equal(written, ShortcutText.Menu(new KeyGesture(key, modifiers)))));
 
     [Fact]
