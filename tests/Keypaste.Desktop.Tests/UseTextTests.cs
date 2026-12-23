@@ -31,10 +31,6 @@ public sealed class UseTextTests
         ["ClipboardClearsIn.seconds"] = "an abbreviation, the same for every count: 1 s, 2 s",
         ["Count.count"] = "the number alone, which the sentence round it puts in its form",
         ["Plural.count"] = "the helper itself, whose forms its callers give; each sentence built on it is walked as its own method",
-        ["SealedAndAllowed.count"] = "a heading's count after it: Sealed and allowed · 1",
-        ["NowLoadsDev.count"] = "a heading's count after it: Now loads dev · 1",
-        ["LeftAlone.count"] = "a heading's count after it: Left alone · 1",
-        ["Waiting.count"] = "a heading's count after it: Waiting · 1",
         ["SaveCounts.added"] = "a button's count after its verb: Add 1",
         ["SaveCounts.replaced"] = "a button's count after its verb: Replace 1",
     };

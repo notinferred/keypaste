@@ -1428,6 +1428,13 @@ internal static partial class ScreenDrawing
         WindowInput.Drain();
     }
 
+    /// <summary>Presses the Back an open item has where it takes the list's place, as a person does to reach the list's own header.</summary>
+    private static void BackToTheList(Window window)
+    {
+        window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "BackToList" && button.IsEffectivelyVisible)?.Command!.Execute(null);
+        WindowInput.Drain();
+    }
+
     /// <summary>The Secrets screen in its states: a login, a project's home entry, its menu, the new-entry form, history, and the default window.</summary>
     private static void DrawSecrets(DemoVault demo, string output)
     {
@@ -1502,11 +1509,15 @@ internal static partial class ScreenDrawing
         WindowInput.Leave(window);
         SaveMenu(window, "NewButton", output, "13i-items-add-menu");
 
-        // The All kinds menu in the list header.
+        // The All kinds menu in the list header, which Back brings out where the open item takes the list's place.
+        var openItem = entries.Selected;
+        BackToTheList(window);
         SaveMenu(window, "KindMenu", output, "17f-items-all-kinds-menu");
 
         // The list header's order menu (413).
         SaveMenu(window, "SortMenu", output, "17h-items-sort-menu");
+        entries.Selected = openItem;
+        WindowInput.Drain();
 
         // The list's chosen row holding the keyboard, with its focus ring (151b).
         FocusTheList(window);
