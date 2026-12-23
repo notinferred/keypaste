@@ -13,8 +13,6 @@
       <TextBlock Grid.Column="1" Name="UpdateNoticeText" Text="{Binding NoticeText}" ctl:Announcer.Says="{Binding NoticeText}"
                  ToolTip.Tip="{Binding NoticeText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       <StackPanel Grid.Column="2" Classes="strip-links">
-        <Button Name="UpdateNoticeWhatsNew" Classes="link" Content="{x:Static res:Strings.WhatsNew}"
-                IsVisible="{Binding NoticeOffersWhatsNew}" Command="{Binding WhatsNewCommand}" />
         <Button Name="UpdateNoticeUpdateNow" Classes="link" Content="{x:Static res:Strings.UpdateNow}"
                 IsVisible="{Binding NoticeOffersUpdateNow}" Command="{Binding UpdateCommand}" />
       </StackPanel>

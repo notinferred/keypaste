@@ -15,22 +15,72 @@
   </Style>
 
   <!-- Removal is always inside a sheet, so the stages share that frame. -->
-  <Style Selector="StackPanel.removal-confirm">
-    <Setter Property="Spacing" Value="{StaticResource KpSheetBodySpacing}" />
-  </Style>
   <Style Selector="StackPanel.removal-stage">
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
   </Style>
-  <Style Selector="StackPanel.removal-buttons">
+  <Style Selector="ctl|Note.removal-stays">
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+  </Style>
+  <Style Selector="TextBlock.removal-label">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalLabelMargin}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="TextBlock.removal-label.next">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalNextLabelMargin}" />
+  </Style>
+  <!-- What goes, stays or is left: an icon and its words at the meta size, 9 apart, 28 high at least, its path at the end; why it is left under it. -->
+  <Style Selector="Grid.removal-row">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
+  </Style>
+  <Style Selector="Grid.removal-row > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.removal-row > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.removal-row > TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Grid.removal-row > TextBlock.place">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpRemovalPlaceMaxWidth}" />
+  </Style>
+  <Style Selector="Grid.removal-row > TextBlock.reason, TextBlock.removal-caption">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.removal-row > TextBlock.reason">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalReasonMargin}" />
+  </Style>
+  <Style Selector="TextBlock.removal-caption">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalCaptionMargin}" />
+  </Style>
+  <Style Selector="StackPanel.removal-guide">
     <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
-    <Setter Property="Spacing" Value="{StaticResource KpSheetFooterGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSubMargin}" />
   </Style>
-  <Style Selector="TextBlock.removal-listed">
-    <Setter Property="Margin" Value="{StaticResource KpRemovalListedMargin}" />
+  <Style Selector="StackPanel.removal-guide > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="TextBlock.removal-left">
-    <Setter Property="Margin" Value="{StaticResource KpRemovalLeftMargin}" />
+  <Style Selector="StackPanel.removal-guide > Button.link">
+    <Setter Property="Margin" Value="{StaticResource KpInlineLinkMargin}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- A heading: the title at 20, the line under it 12.5 in muted, 8 under the title; in the lock's centred head, 14 under the tile and 4 under the title. -->

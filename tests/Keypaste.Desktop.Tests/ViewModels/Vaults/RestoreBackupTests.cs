@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
@@ -216,6 +217,35 @@ public sealed class RestoreBackupTests : IDisposable
         Assert.True(session.IsUnlocked, unlock.Message);
         Assert.Equal("v0", session.Unlocked!.Find(_entry)?.Password);
     }
+
+    /// <summary>A05: a wrong password says so and points to no backup, since another copy of the vault opens with the same password.</summary>
+    [Fact]
+    public Task A_wrong_password_offers_no_restore() => HeadlessSession.On(async () =>
+    {
+        ChangeThroughTheApp("v1");
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        using var unlock = new UnlockViewModel(session, _home, new FakeVaultFilePicker(), () => { });
+        var window = new Window { Content = new LockedVaultView { DataContext = unlock } };
+        window.Show();
+
+        try
+        {
+            Type(unlock, "not-" + _master);
+            await unlock.UnlockAsync();
+            WindowInput.Drain();
+
+            Assert.False(session.IsUnlocked);
+            Assert.True(unlock.IsError);
+            Assert.True(unlock.HasBackups);
+            Assert.False(unlock.OffersRestoreLink);
+            Assert.False(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreBackup").IsEffectivelyVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 
     [Fact]
     public async Task A_file_that_is_no_longer_a_vault_is_selectable_for_restore_only()

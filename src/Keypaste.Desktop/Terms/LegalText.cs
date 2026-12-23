@@ -31,6 +31,9 @@ internal sealed record LegalText(string Name, string Title, string Status, IRead
     internal static string Copyright =>
         typeof(LegalText).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? "Copyright keypaste";
 
+    /// <summary>Where it is published, for one the app offers to open there.</summary>
+    internal Uri? Published { get; init; }
+
     internal bool HasStatus => Status.Length > 0;
 
     internal bool IsLong => Blocks.Count > _long;
@@ -39,7 +42,10 @@ internal sealed record LegalText(string Name, string Title, string Status, IRead
     internal static LegalText Of(TermsOfUse terms)
     {
         ArgumentNullException.ThrowIfNull(terms);
-        return new(Strings.TermsOfUse, terms.Title, terms.Status, Spaced(terms.Sections.SelectMany(section => section.Paragraphs.Select(paragraph => new LegalBlock(LegalMarkdown.Bulleted(paragraph))).Prepend(new LegalBlock(section.Heading, IsHeading: true)))));
+        return new(Strings.TermsOfUse, terms.Title, UseText.LastUpdated(terms.Updated), Spaced(terms.Sections.SelectMany(section => section.Paragraphs.Select(paragraph => new LegalBlock(LegalMarkdown.Bulleted(paragraph))).Prepend(new LegalBlock(section.Heading, IsHeading: true)))))
+        {
+            Published = new Uri(TermsOfUse.Address),
+        };
     }
 
     private static LegalText ReadPrivacy()

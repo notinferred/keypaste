@@ -61,7 +61,7 @@ public sealed class ExportImportTests : IDisposable
         Assert.Equal(
             [
                 new ExportRow(0, "Work/GitHub", new EntryName("imported/Work", "GitHub (2)"), ExportCollision.VaultItem, CollisionDecision.KeepBoth, "'GitHub' is already an item there"),
-                new ExportRow(1, "Bank", new EntryName("imported", "Bank"), ExportCollision.None, CollisionDecision.KeepBoth, null),
+                new ExportRow(1, "Bank", new EntryName("imported", "Bank"), ExportCollision.None, CollisionDecision.KeepBoth, null) { Kind = ItemKind.Login },
                 new ExportRow(2, "Personal/a/b", new EntryName("imported/Personal", "a-b"), ExportCollision.None, CollisionDecision.KeepBoth, "the item title cannot contain '/'"),
                 new ExportRow(3, "Bank", new EntryName("imported", "Bank (2)"), ExportCollision.ExportItem, CollisionDecision.KeepBoth, "'Bank' is another item of this export"),
                 new ExportRow(4, "Stale", new EntryName("imported", "Stale"), ExportCollision.None, CollisionDecision.KeepBoth, null),

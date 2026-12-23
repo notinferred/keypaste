@@ -31,9 +31,6 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </remarks>
 internal static partial class ScreenDrawing
 {
-    /// <summary>A card window's shadow band around the card, which the drawing's box leaves out.</summary>
-    internal const int CardShadow = 24;
-
     // How long a card waits for its answer, which the drawn timer shows a part of.
     private static readonly TimeSpan _cardLifetime = TimeSpan.FromSeconds(45);
 
@@ -139,17 +136,15 @@ internal static partial class ScreenDrawing
                 var (window, card) = CardWindow(drawn, owned, out var unlockClock);
 
                 // Where the drawing places the card, on the desk's ground: a headless window's shadow band would otherwise be drawn on nothing.
-                var at = new PixelPoint((int)((drawn.Box[0] - CardShadow) * scaling), (int)((drawn.Box[1] - CardShadow) * scaling));
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Background = desk.Background;
-                window.Position = at;
                 if (card is not null)
                 {
                     Hold(card, drawn);
                 }
 
                 window.Show();
-                window.Position = at;
+                window.Position = new PixelPoint((int)((drawn.Box[0] - window.ShadowBand.Left) * scaling), (int)((drawn.Box[1] - window.ShadowBand.Top) * scaling));
 
                 if (scaling != 1)
                 {
@@ -209,10 +204,10 @@ internal static partial class ScreenDrawing
     }
 
     // The card inside its window's shadow band, in the frame's pixels: left, top, width and height.
-    private static double[] CardBox(Window desk, Window card, double scaling)
+    private static double[] CardBox(Window desk, PromptWindow card, double scaling)
     {
-        var at = OffsetIn(desk, card);
-        return [.. new[] { at.X + CardShadow, at.Y + CardShadow, card.Bounds.Width - (2 * CardShadow), card.Bounds.Height - (2 * CardShadow) }.Select(value => Math.Round(value * scaling))];
+        var box = new Rect(OffsetIn(desk, card), card.Bounds.Size).Deflate(card.ShadowBand);
+        return [.. new[] { box.X, box.Y, box.Width, box.Height }.Select(value => Math.Round(value * scaling))];
     }
 
     // Its place in the line, how much of its time is left, and whether it is armed or expired, as drawn.

@@ -16,23 +16,26 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
 {
     private readonly ClipboardCountdown? _clipboard;
     private readonly Action<string, ToastTone> _toast;
-    private readonly Action<AgentRow> _connect;
+    private readonly Action<AgentRow?> _show;
 
     /// <param name="found">The tools found on this computer that Connect… offers.</param>
-    /// <param name="connect">Opens a found tool's own part of the sheet.</param>
+    /// <param name="show">Shows the part of each tool ticked, told the one just ticked, or null once one lost its tick.</param>
+    /// <param name="canTick">Whether the ticks can change: not while a tool is being connected.</param>
     /// <param name="clipboard">Where Copy puts the entry, or null to copy nothing.</param>
     /// <param name="toast">Says what a copy did.</param>
     /// <param name="name">The name the entry starts with, or empty for none.</param>
     internal ConnectSheetViewModel(
         IReadOnlyList<AgentRow> found,
-        Action<AgentRow> connect,
+        Action<AgentRow?> show,
+        Func<bool> canTick,
         ClipboardCountdown? clipboard,
         Action<string, ToastTone> toast,
         string name = "")
     {
         Found = found;
         Choices = [.. found.Select(tool => new ConnectChoice(tool))];
-        _connect = connect;
+        _show = show;
+        TickCommand = new RelayCommand<AgentRow>(Tick, tool => tool is { OffersConnect: true } && canTick());
         _clipboard = clipboard;
         _toast = toast;
         Name = name;
@@ -44,11 +47,14 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
 
     internal bool HasFound => Found.Count > 0;
 
-    /// <summary>The tools found, each a row to tick; the one ticked is the one the sheet connects.</summary>
+    /// <summary>The tools found, each a row to tick; the sheet connects each one ticked.</summary>
     internal IReadOnlyList<ConnectChoice> Choices { get; }
 
-    /// <summary>The tool the sheet connects, the first it can when it opens, or null.</summary>
-    internal ConnectChoice? Chosen => Choices.FirstOrDefault(choice => choice.IsChosen);
+    /// <summary>The tools the sheet connects, the first it can when it opens.</summary>
+    internal IReadOnlyList<AgentRow> Chosen => [.. Choices.Where(choice => choice.IsChosen).Select(choice => choice.Row)];
+
+    /// <summary>Whether a tool is ticked, in place of the entry set up by hand.</summary>
+    internal bool IsChosen => Choices.Any(choice => choice.IsChosen);
 
     /// <summary>Whether Set it up by hand is open: closed, unless a name was asked for or nothing else here connects a tool.</summary>
     [ObservableProperty]
@@ -135,31 +141,37 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
 
     private bool CanCopyConfig() => !HasNameProblem;
 
-    /// <summary>Ticks a found tool, unticking the one before, and opens its part of the sheet under the list.</summary>
-    [RelayCommand]
-    private void Connect(AgentRow? tool)
-    {
-        if (tool is not { OffersConnect: true })
-        {
-            return;
-        }
-
-        foreach (var choice in Choices)
-        {
-            choice.IsChosen = choice.Row == tool;
-        }
-
-        SetsUpByHand = false;
-        OnPropertyChanged(nameof(Chosen));
-        _connect(tool);
-    }
+    /// <summary>Ticks a found tool or takes its tick away, and shows the part of each tool ticked under the list.</summary>
+    internal RelayCommand<AgentRow> TickCommand { get; }
 
     /// <summary>Ticks the first tool keypaste can connect, unless a name was asked for or there is none.</summary>
     internal void ChooseFirst()
     {
         if (Name.Length == 0 && Choices.FirstOrDefault(choice => choice.CanChoose) is { } first)
         {
-            Connect(first.Row);
+            Tick(first.Row);
         }
+    }
+
+    /// <summary>Takes the ticks of tools connected already, as another is ticked.</summary>
+    internal void Leave(IEnumerable<AgentRow> connected)
+    {
+        foreach (var choice in Choices.Where(choice => connected.Contains(choice.Row)))
+        {
+            choice.IsChosen = false;
+        }
+    }
+
+    private void Tick(AgentRow? tool)
+    {
+        if (Choices.FirstOrDefault(choice => choice.Row == tool) is not { CanChoose: true } ticked)
+        {
+            return;
+        }
+
+        ticked.IsChosen = !ticked.IsChosen;
+        SetsUpByHand = false;
+        _show(ticked.IsChosen ? ticked.Row : null);
+        OnPropertyChanged(nameof(IsChosen));
     }
 }

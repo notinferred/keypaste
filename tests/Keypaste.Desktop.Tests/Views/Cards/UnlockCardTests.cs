@@ -48,6 +48,17 @@ public sealed class UnlockCardTests
         var label = card.FindControl<TextBlock>("CardPasswordPrompt")!;
         var prompt = quick ? Strings.OrTypeTheVaultPassword : Strings.TypeTheVaultPassword;
         Assert.Equal(quick, card.FindControl<Button>("CardQuickUnlock")!.IsEffectivelyVisible);
+        // 114: Touch ID or Windows Hello across the card, the password across it 8 under.
+        var body = card.FindControl<StackPanel>("Live")!;
+        Assert.Equal(body.Bounds.Width, password.Bounds.Width);
+        if (quick)
+        {
+            var touch = card.FindControl<Button>("CardQuickUnlock")!;
+            Assert.Equal(body.Bounds.Width, touch.Bounds.Width);
+            Assert.Equal(8, label.TranslatePoint(default, body)!.Value.Y - touch.Bounds.Bottom);
+            Assert.False(card.FindControl<Button>("CardUnlock")!.IsEffectivelyVisible);
+        }
+
         Assert.Same(password.Editor, card.FocusManager!.GetFocusedElement());
         Assert.Equal(prompt, label.Text);
         Assert.Equal(11.5, label.FontSize);

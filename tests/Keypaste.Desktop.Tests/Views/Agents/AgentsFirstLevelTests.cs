@@ -294,7 +294,8 @@ public sealed class AgentsFirstLevelTests
         /// <param name="width">The window's width; the default leaves every row room.</param>
         /// <param name="listsAgents">Whether an agent has rules and AI tools are found on the computer; otherwise the list starts empty.</param>
         /// <param name="arrange">Writes into the vault before the app unlocks it, which then saves it.</param>
-        internal static async Task<Agents> StartAsync(double width = 1280, bool listsAgents = true, Action<Vault>? arrange = null)
+        /// <param name="finds">Puts the tools on this computer, or null for the ones <paramref name="listsAgents"/> says.</param>
+        internal static async Task<Agents> StartAsync(double width = 1280, bool listsAgents = true, Action<Vault>? arrange = null, Action<FakeTools>? finds = null)
         {
             var fixture = new TempVault();
 
@@ -322,7 +323,11 @@ public sealed class AgentsFirstLevelTests
 
             var tools = new FakeTools(Path.Combine(fixture.Home, "computer"));
 
-            if (listsAgents)
+            if (finds is not null)
+            {
+                finds(tools);
+            }
+            else if (listsAgents)
             {
                 tools.ClaudeCode(connected: true).Cursor(connected: false).GeminiUnreadable().VsCodeMoved();
             }

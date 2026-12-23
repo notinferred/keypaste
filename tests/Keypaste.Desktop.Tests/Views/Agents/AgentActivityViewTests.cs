@@ -308,6 +308,135 @@ public sealed class AgentActivityViewTests
         Assert.DoesNotContain(":error", name.Classes);
     });
 
+    /// <summary>
+    /// Ticking more tools gives each a row naming what it changes, its exact lines closed behind Show lines, over one Reaches row, and Connect
+    /// says how many; in the smallest window Reaches and the buttons stay in view. Taking the ticks away leaves the last tool's part as it is
+    /// drawn alone, with its lines shown (216).
+    /// </summary>
+    [Fact]
+    public Task Several_tools_ticked_are_a_row_each_over_one_Reaches_row() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await ThreeTicked();
+        var sheet = Sheet(agents);
+
+        var parts = agents.Model.Tools!.Parts;
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(parts.Select(part => part.Client.DisplayName), On<FieldRow>(sheet, string.Empty).Where(row => row.DataContext is ConnectClientViewModel && row.Label != Resources.Strings.Reaches).Select(row => row.Label));
+        Assert.Equal(parts.SelectMany(part => part.Changes), On<ItemsControl>(sheet, "ConnectChanges").SelectMany(list => list.GetVisualDescendants().OfType<TextBlock>()).Select(change => change.Text));
+        Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectLines"));
+        Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
+        Assert.Empty(On<Expander>(sheet, "ToolManualSetup"));
+        Assert.Empty(On<Expander>(sheet, "ManualSetup"));
+        Assert.Empty(On<Button>(sheet, "OpenInstallLink"));
+        Assert.Single(On<TextBlock>(sheet, "ConnectReach"));
+        var connect = Assert.Single(On<Button>(sheet, "RunConnection"));
+        Assert.True(connect.IsEffectivelyEnabled);
+        Assert.Equal("Connect 3 tools", AutomationProperties.GetName(connect));
+        Assert.Empty(On<Button>(sheet, "CloseSheet"));
+
+        agents.Window.Width = 720;
+        agents.Window.Height = 520;
+        agents.Settle();
+
+        foreach (var kept in new Control[] { On<TextBlock>(sheet, "ConnectReach").Single(), connect, On<Button>(sheet, "CancelConnect").Single() })
+        {
+            Assert.DoesNotContain(kept.GetVisualAncestors(), ancestor => ancestor is ScrollViewer);
+            Assert.InRange(kept.TranslatePoint(new Point(0, kept.Bounds.Height), agents.Window)!.Value.Y, 0, agents.Window.Height);
+        }
+
+        foreach (var box in On<CheckBox>(sheet, "ConnectFoundTool").Where(box => box.IsChecked == true).Take(2).ToList())
+        {
+            box.Command!.Execute(box.CommandParameter);
+        }
+
+        agents.Settle();
+        Assert.Single(On<SelectableTextBlock>(sheet, "ConnectLines"));
+        Assert.Empty(On<Button>(sheet, "ToggleLines"));
+        Assert.Single(On<Expander>(sheet, "ToolManualSetup"));
+        Assert.Equal(agents.Model.Connection!.ActionLabel, AutomationProperties.GetName(connect));
+    });
+
+    /// <summary>
+    /// The keyboard opens and closes one tool's lines in place, keeping its place on the button, which names the tool; the other rows and
+    /// their open lines stay as they were when a choice of tools changes elsewhere.
+    /// </summary>
+    [Fact]
+    public Task Show_lines_opens_one_tools_exact_lines_from_the_keyboard() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await ThreeTicked();
+        var sheet = Sheet(agents);
+        var part = agents.Model.Tools!.Parts[1];
+        var toggle = On<Button>(sheet, "ToggleLines")[1];
+        Assert.Equal(("Show lines", "Show lines for " + part.Client.DisplayName), (toggle.Content, AutomationProperties.GetName(toggle)));
+
+        toggle.Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Enter(agents.Window);
+        agents.Settle();
+
+        var lines = Assert.Single(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
+        Assert.Equal(part.RowLines, lines.Text);
+        Assert.Equal(part.Client.DisplayName, AutomationProperties.GetHelpText(lines));
+        Assert.True(toggle.IsFocused);
+        Assert.Equal(("Hide lines", "Hide lines for " + part.Client.DisplayName), (toggle.Content, AutomationProperties.GetName(toggle)));
+
+        var last = On<CheckBox>(sheet, "ConnectFoundTool").Last(box => box.IsChecked == true);
+        last.Command!.Execute(last.CommandParameter);
+        agents.Settle();
+        Assert.Equal(part.RowLines, Assert.Single(On<SelectableTextBlock>(sheet, "ConnectToolLines")).Text);
+
+        On<Button>(sheet, "ToggleLines")[1].Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Enter(agents.Window);
+        agents.Settle();
+        Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
+    });
+
+    /// <summary>
+    /// Each row says what a tool connected alone says of its plan, to the pointer over any of it and to a screen reader by the tool's name:
+    /// where the first original of its file is kept, and that Gemini CLI starts keypaste only in a folder it trusts.
+    /// </summary>
+    [Fact]
+    public Task Each_of_several_tools_rows_says_where_its_original_is_kept_and_what_else_it_needs() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await ThreeTicked();
+        var sheet = Sheet(agents);
+
+        foreach (var part in agents.Model.Tools!.Parts)
+        {
+            var row = Assert.Single(On<StackPanel>(sheet, "ConnectToolRow"), row => row.DataContext == part);
+            var said = Assert.Single(row.Children.OfType<FieldRow>());
+            Assert.Equal((part.Client.DisplayName, part.ActionTip, part.ActionTip), (said.Label, AutomationProperties.GetHelpText(said), ToolTip.GetTip(row)));
+            Assert.DoesNotContain(row.GetVisualDescendants().OfType<TextBlock>(), text => ToolTip.GetTip(text) is not null);
+        }
+
+        string Tip(string id) => agents.Model.Tools!.Parts.Single(part => part.Client.Id == id).ActionTip;
+        Assert.Contains("keeps the first original as " + Keypaste.Core.Clients.McpConfigFile.BackupPath(Path.Combine(agents.Fixture.Home, "computer", "user", ".cursor", "mcp.json")), Tip("cursor"), StringComparison.Ordinal);
+        Assert.Contains("trust", Tip("gemini-cli"), StringComparison.Ordinal);
+    });
+
+    private static async Task<AgentsFirstLevelTests.Agents> ThreeTicked()
+    {
+        var agents = await AgentsFirstLevelTests.Agents.StartAsync(finds: tools => tools.ClaudeCode(connected: false).Cursor(connected: false).GeminiUnreadable());
+        agents.Model.StartConnectCommand.Execute(null);
+        await agents.Model.Opening;
+        agents.Settle();
+
+        foreach (var box in On<CheckBox>(Sheet(agents), "ConnectFoundTool").Where(box => box is { IsChecked: false, IsEffectivelyEnabled: true }))
+        {
+            WindowInput.Tap(agents.Window, box);
+            await agents.Model.Opening;
+            agents.Settle();
+        }
+
+        return agents;
+    }
+
+    private static Border Sheet(AgentsFirstLevelTests.Agents agents) => agents.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet");
+
+    // Every control of a kind shown in the sheet, by its name, or any name where none is given.
+    private static T[] On<T>(Border sheet, string name)
+        where T : Control =>
+        [.. sheet.GetVisualDescendants().OfType<T>().Where(control => (name.Length == 0 || control.Name == name) && control.IsEffectivelyVisible)];
+
     /// <summary>Whether the named text is on screen; a closed disclosure may not have made it at all.</summary>
     private static bool Shown(Visual within, string name) =>
         within.GetVisualDescendants().OfType<SelectableTextBlock>().Any(block => block.Name == name && block.IsEffectivelyVisible);

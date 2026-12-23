@@ -31,6 +31,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private UnlockViewModel? _form;
     private ITimer? _armTimer;
     private int _focusings;
+    private PixelPoint? _placed;
 
     public UnlockCardWindow()
         : this(TimeProvider.System)
@@ -48,7 +49,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         password.Submitted += (_, _) => _form?.UnlockCommand.Press();
 
         Hold(true);
-        Opened += (_, _) => PlaceInCorner();
+        Opened += (_, _) => Place();
+        Resized += (_, _) => Place();
         Activated += (_, _) =>
         {
             Arm();
@@ -81,33 +83,16 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <summary>Whether the card takes keys: it has had focus for <see cref="ArmingDelay"/>.</summary>
     internal bool IsArmed { get; private set; }
 
-    /// <summary>Which corner the card goes to: the one where each system puts keypaste's icon, the menu bar's or top bar's at the top right, the tray's at the bottom right.</summary>
-    internal static CardCorner CornerFor(bool windows) => windows ? CardCorner.BottomRight : CardCorner.TopRight;
-
-    /// <summary>Where the window goes so the card's edge sits a gap in from the side of <paramref name="area"/> and from the tray's edge at <paramref name="corner"/>; at the top the shadow band stays below the menu bar, which macOS keeps windows under.</summary>
-    /// <param name="area">The screen's working area, in its pixels.</param>
-    /// <param name="size">The window's size, shadow band included, in the screen's pixels.</param>
-    /// <param name="scaling">The screen's pixels per device-independent pixel.</param>
-    /// <param name="corner">The corner to sit in.</param>
-    internal static PixelPoint PositionIn(PixelRect area, PixelSize size, double scaling, CardCorner corner)
-    {
-        var inset = CardPlacement.Overhang(scaling);
-        var x = area.Right - size.Width + inset;
-        var y = corner == CardCorner.BottomRight ? area.Bottom - size.Height + inset : area.Y;
-        return new PixelPoint(Math.Max(area.X, x), Math.Max(area.Y, y));
-    }
-
     private MaskedInput PasswordField => this.FindControl<MaskedInput>("Password")!;
 
-    private void PlaceInCorner()
+    // Placed again as its size changes, so a card on the bottom edge keeps its foot there, until the person moves it.
+    private void Place()
     {
-        if (Screens?.Primary is not { } screen)
+        if (_placed is not { } placed || placed == Position)
         {
-            return;
+            CardPlacement.Place(this);
+            _placed = Position;
         }
-
-        var size = PixelSize.FromSize(ClientSize, screen.Scaling);
-        Position = PositionIn(screen.WorkingArea, size, screen.Scaling, CornerFor(OperatingSystem.IsWindows()));
     }
 
     private void Arm()

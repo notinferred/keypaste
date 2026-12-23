@@ -26,9 +26,11 @@
       Grid.sheets-code                  a code typed on the field's line, its Confirm at the end of the line
       Grid.sheets-group                 a group of the file and where it lands: tick, name and count, arrow and destination, 8 apart
       ScrollViewer.sheets-scroll        what scrolls between the title and the footer at a large zoom, with room for its bar at the card's edge
+                                        in a ctl:WholeLines, ending between two lines
       TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
+      Grid.sheets-counts                what an import brings: a kind in muted, its count at the end in the ink, 20 apart, and its choice after it
       Grid.sheets-lands                 an item and where it lands, as a group's row; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
       StackPanel.sheets-options         Import's kinds of file, 2 apart, 14 under the sub line: each RadioButton.radio-row a radio row
@@ -95,9 +97,6 @@
   <Style Selector="Panel.sheets-file-frame">
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileMargin}" />
   </Style>
-  <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file">
-    <Setter Property="Margin" Value="0" />
-  </Style>
   <Style Selector="Panel.sheets-file-frame > Rectangle.sheets-dashed">
     <Setter Property="RadiusX" Value="{StaticResource KpSheetsDashedRadius}" />
     <Setter Property="RadiusY" Value="{StaticResource KpSheetsDashedRadius}" />
@@ -112,6 +111,10 @@
   <Style Selector="ctl|BoxedTable.sheets-file">
     <Setter Property="Margin" Value="{StaticResource KpSheetsFileMargin}" />
     <Setter Property="Padding" Value="{StaticResource KpSheetsFilePad}" />
+  </Style>
+  <!-- In its dashed frame, the frame holds the card's margin. -->
+  <Style Selector="Panel.sheets-file-frame > ctl|BoxedTable.sheets-file">
+    <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="ctl|BoxedTable.sheets-file.done">
     <Setter Property="Background" Value="Transparent" />
@@ -301,6 +304,23 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpSheetsRowsMaxHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
+  <Style Selector="Grid.sheets-counts">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsCountsGap}" />
+  </Style>
+  <Style Selector="Grid.sheets-counts > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.sheets-counts > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Grid.sheets-counts > TextBlock.amount">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="FontFeatures" Value="+tnum" />
+  </Style>
+  <Style Selector="Run.sheets-folder">
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
   <Style Selector="Grid.sheets-lands">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
     <Setter Property="MinHeight" Value="{StaticResource KpSheetsGroupHeight}" />
@@ -348,6 +368,10 @@
   </Style>
   <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out">
     <Setter Property="Margin" Value="{StaticResource KpSheetsLeftOutMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpSheetsLeftOutPad}" />
+  </Style>
+  <Style Selector="ToggleButton.sheets-disclosure.sheets-left-out > StackPanel.icon-label">
+    <Setter Property="Spacing" Value="{StaticResource KpSheetsDoneGap}" />
   </Style>
 
   <Style Selector="StackPanel.sheets-options">

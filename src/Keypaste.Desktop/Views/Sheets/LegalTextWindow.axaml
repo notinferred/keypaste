@@ -30,8 +30,9 @@
         </ItemsControl>
       </ScrollViewer>
       <Border Grid.Row="2" Classes="terms-foot">
-        <Grid Classes="sheet-foot">
-          <StackPanel>
+        <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto">
+          <Button Name="OpenOnline" Classes="link" Content="{x:Static res:Strings.OpenOnKeypasteCom}" IsVisible="{Binding Published, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Grid.Column="2">
             <Button Name="Dismiss" Classes="primary" Content="{x:Static res:Strings.Close}" IsCancel="True" />
           </StackPanel>
         </Grid>

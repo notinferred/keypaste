@@ -600,13 +600,17 @@
   <Thickness x:Key="KpReportTitleMargin">0,0,0,12</Thickness>
   <Thickness x:Key="KpReportFootMargin">0,16,0,0</Thickness>
   <!-- Uninstalling's sheet: its parts, and the look's words, bar and buttons. -->
-  <x:Double x:Key="KpRemovalSheetGap">16</x:Double>
-  <x:Double x:Key="KpRemovalStatusGap">8</x:Double>
+  <x:Double x:Key="KpRemovalRowHeight">28</x:Double>
+  <x:Double x:Key="KpRemovalPlaceMaxWidth">260</x:Double>
   <!-- A request card's window: the card's 380 and its 24 px shadow band each side. -->
   <x:Double x:Key="KpCardWindowWidth">428</x:Double>
   <Thickness x:Key="KpCardShadowRoom">24</Thickness>
-  <!-- Between a card's edge and the screen's. -->
-  <x:Double x:Key="KpCardScreenGap">8</x:Double>
+  <!-- Under a menu bar or a top bar no window starts above it, so the band over the card is only the gap between the two. -->
+  <Thickness x:Key="KpCardShadowRoomAtTop">24,8,24,24</Thickness>
+  <!-- Between a card's edge and the bar and side it opens at (114, 502, 504): macOS and Linux at the top right, Windows at the bottom right. -->
+  <Thickness x:Key="KpCardGapMac">0,8,14,0</Thickness>
+  <Thickness x:Key="KpCardGapWindows">0,0,12,12</Thickness>
+  <Thickness x:Key="KpCardGapLinux">0,8,8,0</Thickness>
   <!-- The unlock card: its requests 10 under its 20 px head row, where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->
   <Thickness x:Key="KpUnlockAsksMargin">0,10,0,0</Thickness>
   <x:Double x:Key="KpUnlockLiveSpacing">8</x:Double>
@@ -623,6 +627,7 @@
   <Thickness x:Key="KpSheetDrop">0,60,0,0</Thickness>
   <Thickness x:Key="KpBackdropPad">24</Thickness>
   <Thickness x:Key="KpSheetFootMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpSheetPinnedFootMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
   <x:Double x:Key="KpGeneratorWidth">520</x:Double>
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
@@ -799,8 +804,11 @@
   <Thickness x:Key="KpFlowNoteBoxMargin">0,14,0,0</Thickness>
   <Thickness x:Key="KpMeterMargin">0,12,0,0</Thickness>
   <!-- A statement's icon 9 from its words. -->
-  <Thickness x:Key="KpRemovalListedMargin">0,4</Thickness>
-  <Thickness x:Key="KpRemovalLeftMargin">12,2,0,2</Thickness>
+  <Thickness x:Key="KpInlineLinkMargin">4,0,0,0</Thickness>
+  <Thickness x:Key="KpRemovalLabelMargin">0,18,0,7</Thickness>
+  <Thickness x:Key="KpRemovalNextLabelMargin">0,14,0,7</Thickness>
+  <Thickness x:Key="KpRemovalCaptionMargin">0,7,0,0</Thickness>
+  <Thickness x:Key="KpRemovalReasonMargin">0,4,0,0</Thickness>
   <!-- A foot link's words at the foot of its 20 px target. -->
   <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
 
@@ -973,6 +981,7 @@
   <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
   <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>
   <Thickness x:Key="KpTerminalCopyMargin">8</Thickness>
+  <Thickness x:Key="KpTerminalCopyUnderMargin">0,8,0,0</Thickness>
   <Thickness x:Key="KpTerminalLinesPad">14,10</Thickness>
   <Thickness x:Key="KpChoiceIndent">24,0,0,0</Thickness>
   <!-- An agent's Access right now: 14 in and 12 down, each item 8 under the one before; Recent use's rows 9 apart, their parts 10. -->
@@ -1061,11 +1070,15 @@
   <x:Double x:Key="KpStatusDotGap">7</x:Double>
   <x:Double x:Key="KpCellNoteGap">6</x:Double>
   <x:Double x:Key="KpSectionHeadGap">12</x:Double>
-  <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high; a table's names 110 wide. -->
+  <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high, its tick 10 in; a table's names 110 wide. -->
   <Thickness x:Key="KpDiffPad">10,8</Thickness>
   <x:Double x:Key="KpDiffLineHeight">19.2</x:Double>
   <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
   <x:Double x:Key="KpFoundRowHeight">40</x:Double>
+  <Thickness x:Key="KpFoundRowMargin">10,0</Thickness>
+  <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
+  <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
+  <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->
@@ -1101,6 +1114,7 @@
   <Thickness x:Key="KpSheetsLineMargin">0,16,0,0</Thickness>
   <Thickness x:Key="KpSheetsDoneMargin">0,14,0,0</Thickness>
   <Thickness x:Key="KpSheetsLeftOutMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpSheetsLeftOutPad">0,0,10,0</Thickness>
   <x:Double x:Key="KpSheetsDoneGap">8</x:Double>
   <Thickness x:Key="KpSheetsFootMargin">0,20,0,0</Thickness>
   <x:Double x:Key="KpSheetsGroupCheckWidth">24</x:Double>
@@ -1123,6 +1137,7 @@
     <x:Double>4</x:Double>
     <x:Double>3</x:Double>
   </collections:AvaloniaList>
+  <x:Double x:Key="KpSheetsCountsGap">20</x:Double>
   <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>

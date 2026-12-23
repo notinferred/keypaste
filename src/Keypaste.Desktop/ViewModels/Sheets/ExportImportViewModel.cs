@@ -1,15 +1,16 @@
 using System.Collections.ObjectModel;
 using Keypaste.Core;
 using Keypaste.Core.Import;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
-/// The export import dialog: another password manager's export, read, previewed against the open vault with where each
-/// item lands and everything that does not, copied in all or nothing, and then what was imported and that the file is
-/// to be deleted.
+/// The export import dialog: another password manager's export, read, reviewed as what comes in by kind and the folder it all goes
+/// into, copied in all or nothing, and then what was imported, everything that was not and that the file is to be deleted.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -20,21 +21,24 @@ namespace Keypaste.Desktop.ViewModels.Sheets;
 /// </para>
 /// <para>
 /// Nothing here names a value: rows carry the export's item names and where they land, and what does not land is named
-/// by its part and why.
+/// by its part and why, once the import is done.
 /// </para>
 /// </remarks>
 internal sealed partial class ExportImportViewModel : ObservableObject, IDisposable
 {
+    /// <summary>The folder every export's items go into, so an export imported again meets the items it brought before.</summary>
+    public const string Folder = "imports";
+
     private readonly AppVaultSession _session;
     private readonly string _path;
     private readonly IReadOnlyList<IExportReader> _readers;
     private readonly Action<string> _announce;
     private readonly Func<Task>? _chooseAnother;
     private readonly Action<Action>? _post;
+    private readonly Action? _back;
 
     private Task? _reading;
     private ExportSource? _source;
-    private string _into = string.Empty;
 
     /// <summary>Waits for <see cref="ReadAsync"/> to read the file.</summary>
     /// <param name="session">The session whose vault the export is copied into.</param>
@@ -43,13 +47,15 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <param name="readers">The formats read; null for every one keypaste reads.</param>
     /// <param name="chooseAnother">Asks for another file when this one cannot be read; null where nothing can ask.</param>
     /// <param name="post">Runs an action on the UI thread, where a lock, which may run on another, closes the dialog; null closes it where the lock runs.</param>
+    /// <param name="back">Returns to the sheet that chose the file, with it still chosen; null where there is none to return to.</param>
     internal ExportImportViewModel(
         AppVaultSession session,
         string path,
         Action<string> announce,
         IReadOnlyList<IExportReader>? readers = null,
         Func<Task>? chooseAnother = null,
-        Action<Action>? post = null)
+        Action<Action>? post = null,
+        Action? back = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(path);
@@ -61,6 +67,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         _announce = announce;
         _chooseAnother = chooseAnother;
         _post = post;
+        _back = back;
 
         CancelCommand = new RelayCommand(Dispose, () => !IsImporting);
         ChooseAnotherCommand = new AsyncRelayCommand(() => _chooseAnother!(), () => CanChooseAnother);
@@ -90,6 +97,9 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <summary>Whether the import is done and the dialog says what it did.</summary>
     internal bool IsImported => State == ExportDialogState.Imported;
 
+    /// <summary>Whether the sheet is the review, before anything is imported: while the file is read, and once what comes in shows.</summary>
+    internal bool IsReviewing => IsReading || IsPreviewing;
+
     internal bool CanChooseAnother => IsUnreadable && _chooseAnother is not null;
 
     /// <summary>Asks for another file in place of one that cannot be read.</summary>
@@ -113,21 +123,25 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         _ => string.Empty,
     };
 
-    /// <summary>The group everything lands under; changing it lays every row out again.</summary>
-    internal string Into
-    {
-        get => _into;
-        set
-        {
-            if (SetProperty(ref _into, value ?? string.Empty) && IsPreviewing)
-            {
-                Lay(_into);
-            }
-        }
-    }
+    /// <summary>What comes in: how many items land of each kind, named as the app's kinds are, the most first.</summary>
+    internal IReadOnlyList<ImportCountRow> Kinds => Plan is { } plan
+        ? [.. ItemPlaces.InOrder
+            .Select(place => (Place: place, Count: plan.Rows.Count(row => row.Lands is not null && ItemPlaces.Of(EntryKinds.Of(row.Kind)) == place)))
+            .Where(kind => kind.Count > 0)
+            .OrderByDescending(kind => kind.Count)
+            .Select(kind => new ImportCountRow(ItemPlaces.Title(kind.Place), UseText.Count(kind.Count)))]
+        : [];
 
-    /// <summary>One row per item of the export: where it lands, or that it is skipped, and why.</summary>
-    internal ObservableCollection<ExportPreviewRow> Rows { get; } = [];
+    /// <summary>The review's one line on where it all goes, <c>All 234 items go into the folder imports.</c>, before and after the folder's name.</summary>
+    internal string GoesIntoBefore => UseText.ItemsGoIntoFolder(Plan?.Landing ?? 0).Before;
+
+    internal string GoesIntoAfter => UseText.ItemsGoIntoFolder(Plan?.Landing ?? 0).After;
+
+    /// <summary>Whether the review has anything to count: a kind that comes in, or names the vault already has.</summary>
+    internal bool HasCounts => Kinds.Count > 0 || HasHeld;
+
+    /// <summary>Whether <see cref="GoesIntoBefore"/> shows: something lands.</summary>
+    internal bool HasLanding => IsPreviewing && Plan is { Refusal: null, Landing: > 0 };
 
     /// <summary>Everything that does not land, each with why: skipped items, parts of items and records that are no item.</summary>
     internal ObservableCollection<ExportLossRow> NotImported { get; } = [];
@@ -138,18 +152,17 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <summary>Whether the choice between keeping both and skipping shows.</summary>
     internal bool HasHeld => IsPreviewing && HeldCount > 0;
 
-    /// <summary>The preview's first line: how many items it would import, and how many of them the vault already has a name for.</summary>
-    internal string Summary => HeldCount switch
-    {
-        0 => $"{UseText.Items(Plan?.Rows.Count ?? 0)} to import",
-        var held => $"{UseText.Items(Plan?.Rows.Count ?? 0)} to import, {UseText.Duplicates(held)}",
-    };
+    /// <summary>How many of them there are, as its row shows it.</summary>
+    internal string HeldText => UseText.Count(HeldCount);
 
-    /// <summary>Whether an item whose name the vault already has lands beside it, the default.</summary>
-    internal bool KeepHeld
+    /// <summary>What can be done with them: Keep both, beside the vault's under a numbered name, or Skip them.</summary>
+    internal IReadOnlyList<string> HeldChoices { get; } = [Strings.KeepBoth, Strings.SkipThem];
+
+    /// <summary>What is done with them, as <see cref="HeldChoices"/> words it; keeping both is the default.</summary>
+    internal string HeldChoice
     {
-        get => !SkipHeld;
-        set => SkipHeld = !value;
+        get => HeldChoices[SkipHeld ? 1 : 0];
+        set => SkipHeld = value == HeldChoices[1];
     }
 
     /// <summary>
@@ -157,20 +170,24 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// item the export holds twice is kept beside the other either way, since neither copy is in the vault yet.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KeepHeld))]
+    [NotifyPropertyChangedFor(nameof(HeldChoice))]
     internal partial bool SkipHeld { get; set; }
 
     partial void OnSkipHeldChanged(bool value)
     {
         if (IsPreviewing)
         {
-            Lay(_into);
+            Lay();
         }
     }
 
     internal string NotImportedLabel => $"Not imported ({UseText.Count(NotImported.Count)})";
 
-    internal bool HasNotImported => (IsPreviewing || IsImported) && NotImported.Count > 0;
+    /// <summary>Whether what is left out shows: once imported, and in a review where nothing would land, as the reason Import is unavailable.</summary>
+    internal bool HasNotImported => (IsImported || NothingLands) && NotImported.Count > 0;
+
+    /// <summary>Whether the review holds nothing to import, though nothing in the vault stops it.</summary>
+    internal bool NothingLands => IsPreviewing && Plan is { Refusal: null, Landing: 0 };
 
     /// <summary>What stops the import, or why it failed, or empty.</summary>
     [ObservableProperty]
@@ -191,9 +208,22 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     /// <summary>Closes the dialog: before an import, nothing is copied; after it, the dialog says what it did as it goes.</summary>
     internal RelayCommand CancelCommand { get; }
 
+    /// <summary>Whether Back shows: the review can return to the sheet that chose the file.</summary>
+    internal bool CanGoBack => IsReviewing && _back is not null;
+
+    /// <summary>Returns to the sheet that chose the file; nothing is copied.</summary>
+    [RelayCommand(CanExecute = nameof(MayGoBack))]
+    private void Back()
+    {
+        Dispose();
+        _back!();
+    }
+
+    private bool MayGoBack => CanGoBack && !IsImporting;
+
     /// <summary>True while Confirm's write is queued or running; the write reads the export, so Cancel waits for it and a close lets the export go only once it ends.</summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand), nameof(BackCommand))]
     internal partial bool IsImporting { get; private set; }
 
     /// <summary>How many items the import copied.</summary>
@@ -201,20 +231,20 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     [NotifyPropertyChangedFor(nameof(ImportedText))]
     internal partial int Imported { get; private set; }
 
-    internal string ImportedText => $"Imported {UseText.Items(Imported)} into {Show(_into)}";
+    internal string ImportedText => $"Imported {UseText.Items(Imported)} into {Folder}";
 
     /// <summary>The export while it is held. A test seam for when its attachments go.</summary>
     internal ExportSource? Source => _source;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReading), nameof(IsUnreadable), nameof(IsPreviewing), nameof(IsImported), nameof(CanChooseAnother))]
-    [NotifyPropertyChangedFor(nameof(CardDetail), nameof(HasTrailingMessage), nameof(HasHeld), nameof(HasNotImported), nameof(CanConfirm))]
-    [NotifyCanExecuteChangedFor(nameof(ChooseAnotherCommand), nameof(ConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(CardDetail), nameof(HasTrailingMessage), nameof(HasHeld), nameof(HasCounts), nameof(NothingLands), nameof(HasNotImported), nameof(CanConfirm), nameof(IsReviewing), nameof(HasLanding), nameof(CanGoBack))]
+    [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(ChooseAnotherCommand), nameof(ConfirmCommand))]
     private partial ExportDialogState State { get; set; } = ExportDialogState.Reading;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeldCount), nameof(NotImportedLabel), nameof(HasNotImported), nameof(ConfirmText), nameof(CanConfirm))]
-    [NotifyPropertyChangedFor(nameof(HasHeld), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(HasHeld), nameof(HeldText), nameof(Kinds), nameof(HasCounts), nameof(NothingLands), nameof(GoesIntoBefore), nameof(GoesIntoAfter), nameof(HasLanding))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private partial ExportPlan? Plan { get; set; }
 
@@ -248,7 +278,6 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         }
 
         Plan = null;
-        Rows.Clear();
         NotImported.Clear();
 
         if (imported && _session.IsUnlocked)
@@ -289,7 +318,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         Format = Show(opened.Format);
         ItemCount = opened.Items.Count;
         State = ExportDialogState.Previewing;
-        Lay(null);
+        Lay();
     }
 
     private void Refuse(string why)
@@ -301,8 +330,8 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
         }
     }
 
-    /// <summary>Plans where every item lands under <paramref name="into"/>, or the file's name, and shows it.</summary>
-    private void Lay(string? into)
+    /// <summary>Plans where every item lands under <see cref="Folder"/> and shows what comes in.</summary>
+    private void Lay()
     {
         using var read = _session.Read();
 
@@ -311,7 +340,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
             return;
         }
 
-        var plan = source.Plan(vault, into);
+        var plan = source.Plan(vault, Folder);
 
         if (SkipHeld)
         {
@@ -321,20 +350,13 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
                 plan.Rows.Where(row => row.Collision == ExportCollision.VaultItem).ToDictionary(row => row.Index, _ => CollisionDecision.Skip));
         }
 
-        _into = plan.Into;
-        OnPropertyChanged(nameof(Into));
-
-        Rows.Clear();
         NotImported.Clear();
 
         foreach (var row in plan.Rows)
         {
-            var note = row.Note is { } said ? Prose(said) : string.Empty;
-            Rows.Add(new ExportPreviewRow(Show(row.Item), row.Lands is { } name ? Shown(name) : "skipped", row.Lands is null, note));
-
             if (row.Lands is null)
             {
-                NotImported.Add(new ExportLossRow(Show(row.Item), $"skipped: {note}"));
+                NotImported.Add(new ExportLossRow(Show(row.Item), $"skipped: {Prose(row.Note ?? string.Empty)}"));
             }
         }
 
@@ -343,7 +365,13 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
             NotImported.Add(new ExportLossRow(loss.Index < 0 ? string.Empty : Show(loss.Item), $"{Prose(loss.Part)}: {Prose(loss.Reason)}"));
         }
 
-        Message = plan.Refusal is { } refusal ? $"Nothing can be imported: {Prose(refusal)}. Choose another file." : string.Empty;
+        Message = plan switch
+        {
+            { RepeatedGroup: { } repeated } => UseText.FolderNamedMoreThanOnce(Show(repeated.Path), repeated.Count),
+            { Refusal: { } refusal } => $"Nothing can be imported: {Prose(refusal)}. Choose another file.",
+            { Rows.Count: 0 } => Strings.ThisExportHasNoItems,
+            _ => string.Empty,
+        };
         Plan = plan;
     }
 
@@ -390,7 +418,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
                     // Commit took back whatever it added, so the vault holds what it held before; a vault changed
                     // since the preview is laid out again, for the person to look at before importing.
                     var reason = Prose(write.Reason ?? string.Empty);
-                    Lay(_into);
+                    Lay();
                     Message = UseText.ImportNotDone(reason, refused: write.Refusal is ImportRefusedException);
                     return;
             }
@@ -429,8 +457,6 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     }
 
     private static string Show(string name) => EntryNameSanitizer.SanitizePath(name).Text;
-
-    private static string Shown(EntryName name) => Show(name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}");
 
     private static string Prose(string text) => DisplayTextSanitizer.Sanitize(text).Text;
 }

@@ -16,9 +16,6 @@ internal static class OnlineTerms
     /// <summary>The exit code for a refusal <see cref="Refusal"/> gave: the person's no, or a usage error.</summary>
     internal static int ExitOf(string refusal) => refusal == Declined ? ExitCode.Refused : ExitCode.UsageError;
 
-    /// <summary>Where the terms are published.</summary>
-    internal const string Address = "https://keypaste.com/terms";
-
     /// <summary>Asks for the terms in a terminal unless <c>app.toml</c> records them agreed to, and records a yes.</summary>
     /// <returns>Why nothing may be sent, or null once they are agreed to.</returns>
     internal static string? Refusal(CliContext context)
@@ -32,7 +29,7 @@ internal static class OnlineTerms
             return null;
         }
 
-        context.Stderr.WriteLine($"  keypaste's online services have terms of use, version {terms.Version}: {Address}");
+        context.Stderr.WriteLine($"  keypaste's online services have terms of use, version {terms.Version}: {TermsOfUse.Address}");
 
         // Agreeing is the person's act, so a piped run, which an agent or a script may be making, cannot answer for them.
         if (!context.Prompt.IsInteractive)

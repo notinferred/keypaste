@@ -291,7 +291,9 @@ internal static partial class ScreenDrawing
                 TimeProvider.System,
                 () => { },
                 () => { },
-                () => { });
+                () => { },
+                [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")],
+                signedIn: true);
 
             using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
             using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = Removal })
@@ -1936,10 +1938,10 @@ internal static partial class ScreenDrawing
                   ]
                 }
                 """);
+            session.Unlocked!.AddEntry(new VaultEntry { GroupPath = ExportImportViewModel.Folder, Title = "github", Password = "demo-held" });
             shell.OpenImport(export);
             var exported = shell.ExportImport!;
             Wait(exported.ReadAsync());
-            exported.Into = "Work";
             Assert.True(exported.HasHeld);
             Save(window, output, "9a-export-preview");
 
@@ -3586,7 +3588,7 @@ internal static partial class ScreenDrawing
                 if (drawn is not null)
                 {
                     // A card's window draws its shadow band around the card, which a neighbouring card's would cover: only the card is taken.
-                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow { Classes: var classes } && !classes.Contains("opaque") ? CardShadow * scale : 0;
+                    var band = menu is Keypaste.Desktop.Views.Cards.PromptWindow prompt ? prompt.ShadowBand * scale : default;
                     var at = OffsetIn(window, menu) * scale;
                     var card = new Rect(drawn.Size).Deflate(band);
                     context.DrawImage(drawn, card, card.Translate(new Vector(at.X, at.Y)));

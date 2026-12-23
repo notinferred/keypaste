@@ -96,7 +96,6 @@
   <data name="OtherPlace" xml:space="preserve"><value>Other</value></data>
   <data name="GenerateANewPasswordLabel" xml:space="preserve"><value>Generate a new password…</value></data>
   <data name="Copy" xml:space="preserve"><value>Copy</value></data>
-  <data name="CopyIntoThisGroup" xml:space="preserve"><value>Copy into this group</value></data>
   <data name="CopyLatestHash" xml:space="preserve"><value>Copy latest hash</value></data>
   <data name="CopyPassword" xml:space="preserve"><value>Copy password</value></data>
   <data name="CopyThisRevisionsPassword" xml:space="preserve"><value>Copy this revision's password</value></data>
@@ -165,7 +164,6 @@
   <data name="GenerateAPassword" xml:space="preserve"><value>Generate a password</value></data>
   <data name="GenerateAValue" xml:space="preserve"><value>Generate a value</value></data>
   <data name="GeneratePasswordXf22f07" xml:space="preserve"><value>Generate password…</value></data>
-  <data name="GroupToCopyInto" xml:space="preserve"><value>Group to copy into</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide</value></data>
   <data name="HideKeypaste" xml:space="preserve"><value>Hide keypaste</value></data>
   <data name="HideOthers" xml:space="preserve"><value>Hide others</value></data>
@@ -182,7 +180,6 @@
   <data name="ItemsYouCanAdd" xml:space="preserve"><value>Items you can add</value></data>
   <data name="KeePassXCsDatabases" xml:space="preserve"><value>KeePassXC's databases</value></data>
   <data name="KeepBoth" xml:space="preserve"><value>Keep both</value></data>
-  <data name="KeepBothLandsEachBesideYoursUnderX77358f" xml:space="preserve"><value>Keep both lands each beside yours under a numbered name, such as GitHub (2). Nothing in your vault is replaced.</value></data>
   <data name="KeyFile" xml:space="preserve"><value>Key file</value></data>
   <data name="KeypasteHelp" xml:space="preserve"><value>keypaste help</value></data>
   <data name="KeypasteHome" xml:space="preserve"><value>keypaste home</value></data>
@@ -235,7 +232,6 @@
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
   <data name="NoProjectsYet" xml:space="preserve"><value>No projects yet</value></data>
   <data name="None" xml:space="preserve"><value>(none)</value></data>
-  <data name="NotEncrypted" xml:space="preserve"><value>Not encrypted</value></data>
   <data name="Notes" xml:space="preserve"><value>Notes</value></data>
   <data name="NothingInThisLogMatchesThisFilter" xml:space="preserve"><value>Nothing in this log matches this filter.</value></data>
   <data name="FieldType" xml:space="preserve"><value>Type</value></data>
@@ -386,7 +382,6 @@
   <data name="Version" xml:space="preserve"><value>Version</value></data>
   <data name="Views" xml:space="preserve"><value>Views</value></data>
   <data name="WhatYouTypedHasNotBeenSaved" xml:space="preserve"><value>What you typed has not been saved.</value></data>
-  <data name="WhereEachItemLands" xml:space="preserve"><value>Where each item lands</value></data>
   <data name="WhereValueGoes" xml:space="preserve"><value>Where {0} goes</value></data>
   <data name="Words" xml:space="preserve"><value>Words</value></data>
   <data name="You" xml:space="preserve"><value>You</value></data>
@@ -950,8 +945,6 @@
   <data name="SecondCountOne" xml:space="preserve"><value>{0} second</value></data>
   <data name="VariableCount" xml:space="preserve"><value>{0} variables</value></data>
   <data name="VariableCountOne" xml:space="preserve"><value>{0} variable</value></data>
-  <data name="DuplicateCount" xml:space="preserve"><value>{0} duplicates</value></data>
-  <data name="DuplicateCountOne" xml:space="preserve"><value>{0} duplicate</value></data>
   <data name="ViewCount" xml:space="preserve"><value>{0} views</value></data>
   <data name="ViewCountOne" xml:space="preserve"><value>{0} view</value></data>
   <data name="KeyCount" xml:space="preserve"><value>{0} keys</value></data>
@@ -1173,23 +1166,31 @@
   <data name="LookingForWhatKeypasteAddedToThisComputer" xml:space="preserve"><value>Looking for what keypaste added to this computer…</value></data>
   <data name="RemovingKeypasteFromThisComputer" xml:space="preserve"><value>Removing keypaste from this computer…</value></data>
   <data name="KeypasteAddedNothingHereThatNeedsRemoving" xml:space="preserve"><value>keypaste added nothing here that needs removing. Quit keypaste.</value></data>
-  <data name="RemoveTheseFromThisComputerThenQuit" xml:space="preserve"><value>Remove these from this computer, then quit keypaste?</value></data>
   <data name="KeypasteCouldNotCheckValueSoItLeavesItValue" xml:space="preserve"><value>keypaste couldn't check {0}, so it leaves it. {1}</value></data>
-  <data name="YourVaultsTheirBackupsAndValueStay" xml:space="preserve"><value>Your vaults, their backups and {0} stay.</value></data>
-  <data name="MacOSAsksForAnAdministratorsPasswordToRemoveTheLink" xml:space="preserve"><value>macOS asks for an administrator's password to remove the keypaste command's link.</value></data>
+  <data name="RemoveKeypasteFromThisComputerAsked" xml:space="preserve"><value>Remove keypaste from this computer?</value></data>
+  <data name="KeypasteCouldntRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it</value></data>
+  <data name="RemoveTheRestByHand" xml:space="preserve"><value>Remove the rest by hand:</value></data>
+  <data name="SeeTheGuide" xml:space="preserve"><value>see the guide</value></data>
+  <data name="YourVaultFileStaysSentence" xml:space="preserve"><value>Your vault file stays.</value></data>
+  <data name="YourVaultFilesStaySentence" xml:space="preserve"><value>Your vault files stay.</value></data>
+  <data name="VaultAndItsBackupsValue" xml:space="preserve"><value>{0} and its backups</value></data>
+  <data name="YourVaultsAndTheirBackups" xml:space="preserve"><value>Your vaults and their backups</value></data>
+  <data name="YourKeypasteAccount" xml:space="preserve"><value>Your keypaste account</value></data>
+  <data name="AndValueMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="TheKeypasteCommand" xml:space="preserve"><value>The keypaste command</value></data>
+  <data name="MacOSAsksForAnAdministratorsPassword" xml:space="preserve"><value>macOS asks for an administrator's password.</value></data>
+  <data name="RemovalLeftLabel" xml:space="preserve"><value>Left</value></data>
   <data name="RemoveAndQuit" xml:space="preserve"><value>Remove and quit</value></data>
   <data name="BrowserFillInValue" xml:space="preserve"><value>Browser fill in {0}</value></data>
   <data name="TheKeypasteCommandAtValue" xml:space="preserve"><value>The keypaste command at {0}</value></data>
   <data name="UninstallKeypaste" xml:space="preserve"><value>Uninstall keypaste</value></data>
   <data name="UninstallKeypasteEllipsis" xml:space="preserve"><value>Uninstall keypaste…</value></data>
   <data name="KeypasteInValue" xml:space="preserve"><value>keypaste in {0}</value></data>
-  <data name="TheKeypasteCommandAtValuePuttingBackValue" xml:space="preserve"><value>The keypaste command at {0}, putting back what was there before from {1}</value></data>
   <data name="KeypasteLinksOpeningInKeypaste" xml:space="preserve"><value>keypaste: links opening in keypaste</value></data>
   <data name="KeypastesWindowsHelloKey" xml:space="preserve"><value>keypaste's Windows Hello key</value></data>
   <data name="KeypasteInTheApplicationsMenu" xml:space="preserve"><value>keypaste in the applications menu</value></data>
   <data name="KeypastesTouchIdKeys" xml:space="preserve"><value>keypaste's Touch ID keys</value></data>
   <data name="KeypasteLeavesValueValue" xml:space="preserve"><value>keypaste leaves {0}: {1}</value></data>
-  <data name="KeypasteCouldNotRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it. Remove what's left by hand as keypaste's guide says.</value></data>
   <data name="ThenRemoveKeypasteItselfByRunningValue" xml:space="preserve"><value>Then remove keypaste itself by running: {0}</value></data>
   <data name="ThenRemoveKeypasteInSettingsApps" xml:space="preserve"><value>Then remove keypaste in Settings › Apps.</value></data>
   <data name="ThenDragKeypasteFromApplicationsToTheTrash" xml:space="preserve"><value>Then drag keypaste from Applications to the Trash.</value></data>
@@ -1421,6 +1422,13 @@
   <data name="Everyone" xml:space="preserve"><value>Everyone</value></data>
   <data name="AllEvents" xml:space="preserve"><value>All events</value></data>
   <data name="CheckHistory" xml:space="preserve"><value>Check history</value></data>
+  <data name="ReviewImport" xml:space="preserve"><value>Review import</value></data>
+  <data name="ThisExportHasNoItems" xml:space="preserve"><value>This export has no items keypaste can import.</value></data>
+  <data name="FolderNamedMoreThanOnceValue" xml:space="preserve"><value>Nothing can be imported: this vault has {0} folders named {1}. Rename one in KeePassXC.</value></data>
+  <data name="WhatComesIn" xml:space="preserve"><value>What comes in</value></data>
+  <data name="AlreadyInYourVault" xml:space="preserve"><value>Already in your vault</value></data>
+  <data name="ItemsGoIntoFolderValue" xml:space="preserve"><value>All {0} items go into the folder {1}.</value></data>
+  <data name="ItemsGoIntoFolderValueOne" xml:space="preserve"><value>{0} item goes into the folder {1}.</value></data>
   <data name="ItemsComeIntoValue" xml:space="preserve"><value>Items come into the {0} vault.</value></data>
   <data name="ExportVaultValue" xml:space="preserve"><value>Export {0} vault</value></data>
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
@@ -1489,6 +1497,13 @@
   <data name="ConnectToolValue" xml:space="preserve"><value>Connect {0}</value></data>
   <data name="AddTheseLinesToValue" xml:space="preserve"><value>Add these lines to {0}’s settings</value></data>
   <data name="KeypasteAddsTheseLines" xml:space="preserve"><value>keypaste adds these lines</value></data>
+  <data name="KeypasteAddsItsLinesTo" xml:space="preserve"><value>keypaste adds its lines to</value></data>
+  <data name="WhatKeypasteChanges" xml:space="preserve"><value>What keypaste changes</value></data>
+  <data name="ShowLines" xml:space="preserve"><value>Show lines</value></data>
+  <data name="HideLines" xml:space="preserve"><value>Hide lines</value></data>
+  <data name="ShowLinesForValue" xml:space="preserve"><value>Show lines for {0}</value></data>
+  <data name="HideLinesForValue" xml:space="preserve"><value>Hide lines for {0}</value></data>
+  <data name="ConnectToolsValue" xml:space="preserve"><value>Connect {0} tools</value></data>
   <data name="KeypasteKeptACopyOfTheFile" xml:space="preserve"><value>keypaste kept a copy of the file as it was, beside it.</value></data>
   <data name="Reaches" xml:space="preserve"><value>Reaches</value></data>
   <data name="Connecting" xml:space="preserve"><value>Connecting…</value></data>
@@ -1562,6 +1577,8 @@
   <data name="Build" xml:space="preserve"><value>Build</value></data>
   <data name="Legal" xml:space="preserve"><value>Legal</value></data>
   <data name="PrivacyNotice" xml:space="preserve"><value>Privacy notice</value></data>
+  <data name="LastUpdatedValue" xml:space="preserve"><value>Last updated {0}</value></data>
+  <data name="OpenOnKeypasteCom" xml:space="preserve"><value>Open on keypaste.com</value></data>
   <data name="Licences" xml:space="preserve"><value>Licences</value></data>
   <data name="LicenceNoWarranty" xml:space="preserve"><value>You may copy, change and share it under that licence, which follows whole. It comes with no warranty, to the extent the law permits.</value></data>
   <data name="ShowInFinder" xml:space="preserve"><value>Show in Finder</value></data>

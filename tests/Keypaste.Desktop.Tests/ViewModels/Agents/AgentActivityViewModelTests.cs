@@ -4,6 +4,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
@@ -217,7 +218,7 @@ public sealed class AgentActivityViewModelTests
 
     /// <summary>
     /// The Connect sheet ticks the first tool it can connect, selects its row and shows its plan under the list, writing nothing; ticking
-    /// another tool shows that one's plan instead (216).
+    /// another adds that one's plan, and taking the first tick away leaves the other's alone (216).
     /// </summary>
     [Fact]
     public async Task The_Connect_sheet_ticks_the_first_tool_and_shows_its_plan_writing_nothing()
@@ -240,14 +241,172 @@ public sealed class AgentActivityViewModelTests
         Assert.Empty(tools.Runner.Changes);
 
         var other = model.Sheet.Choices.First(choice => choice.CanChoose && choice != first);
-        model.Sheet.ConnectCommand.Press(other.Row);
+        var alone = model.Connection;
+        model.Sheet.TickCommand.Press(other.Row);
         await model.Opening.WaitAsync(_connect, Token);
 
-        Assert.Equal((false, true), (first.IsChosen, other.IsChosen));
-        Assert.Equal(other.Row.Tool, model.Connection!.Client);
+        Assert.Equal((true, true), (first.IsChosen, other.IsChosen));
+        Assert.True(model.ConnectsSeveral);
+        Assert.Null(model.Connection);
+        Assert.Equal([first.Row.Tool!, other.Row.Tool!], model.Tools!.Parts.Select(part => part.Client));
+        Assert.Same(alone, model.Tools.Parts[0]);
+        Assert.Equal("Connect 2 tools", model.Tools.ActionLabel);
         Assert.Same(other.Row, model.Selected);
+
+        model.Sheet.TickCommand.Press(first.Row);
+        Assert.Equal(other.Row.Tool, model.Connection!.Client);
+        Assert.Equal("Connect " + other.Title, model.Tools!.ActionLabel);
+
+        model.Sheet.TickCommand.Press(other.Row);
+        Assert.False(model.Sheet.IsChosen);
+        Assert.Null(model.Tools);
         Assert.True(model.HasSheet);
+        Assert.True(model.ShowsDone);
         Assert.Empty(tools.Runner.Changes);
+    }
+
+    /// <summary>
+    /// Several tools ticked connect in one press, each as it connects alone: Claude Code by its own command, Cursor by keypaste's entry in
+    /// its file with the first original kept beside it.
+    /// </summary>
+    [Fact]
+    public async Task Several_tools_ticked_connect_together_each_as_it_does_alone()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false);
+        using var model = await Ticked(app, tools);
+        var file = Path.Combine(tools.Home, ".cursor", "mcp.json");
+        var original = await File.ReadAllTextAsync(file, Token);
+        var (claude, cursor) = (Part(model, "claude-code"), Part(model, "cursor"));
+
+        Assert.Equal([claude, cursor], model.Tools!.Waiting);
+        Assert.Equal("What keypaste changes", model.Tools.WaitingHeading);
+        Assert.Equal(claude.Preview.Split('\n'), claude.Changes);
+        Assert.Equal(claude.Preview, claude.RowLines);
+        Assert.Single(cursor.Changes);
+        Assert.EndsWith("mcp.json", cursor.Changes[0], StringComparison.Ordinal);
+        Assert.Equal(cursor.AddedLines, cursor.RowLines);
+        Assert.False(claude.ShowsByHand);
+        Assert.Contains("--client-label", cursor.AddedLines, StringComparison.Ordinal);
+        Assert.Equal(original, await File.ReadAllTextAsync(file, Token));
+        var probes = Probes(tools);
+
+        await model.Tools!.ConfirmCommand.PressAsync();
+        await model.Looking.WaitAsync(_connect, Token);
+
+        Assert.Empty(model.Tools.Waiting);
+        Assert.Equal([claude, cursor], model.Tools.Results);
+        Assert.StartsWith("Connected Claude Code to this vault.", claude.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Connected Cursor to this vault.", cursor.Message, StringComparison.Ordinal);
+        Assert.Contains(tools.Runner.Changes, call => call.StartsWith("claude mcp add", StringComparison.Ordinal) && call.Contains("--client-label claude-code", StringComparison.Ordinal));
+        Assert.Contains("\"cursor\"", await File.ReadAllTextAsync(file, Token), StringComparison.Ordinal);
+        Assert.Equal(original, await File.ReadAllTextAsync(McpConfigFile.BackupPath(file), Token));
+        Assert.Equal((string.Empty, Resources.Strings.KeypasteKeptACopyOfTheFile), (claude.KeptCopy, cursor.KeptCopy));
+        Assert.True(Probes(tools) > probes, "the tools were not looked for again after the plans ran");
+        Assert.True(model.ShowsDone);
+    }
+
+    /// <summary>
+    /// One tool that refuses stops none of the others and says so by its own name; Connect again shows the plan anew and runs nothing until Connect.
+    /// </summary>
+    [Fact]
+    public async Task One_tool_failing_leaves_the_others_connected_and_says_which()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false);
+        tools.Runner.Refuses = "claude mcp add";
+        using var model = await Ticked(app, tools);
+        var (claude, cursor) = (Part(model, "claude-code"), Part(model, "cursor"));
+
+        await model.Tools!.ConfirmCommand.PressAsync();
+
+        Assert.True(claude.HasRunFailure);
+        Assert.Equal("Claude Code refused: its settings are locked", claude.Message);
+        Assert.True(claude.ShowsByHand);
+        Assert.StartsWith("Connected Cursor to this vault.", cursor.Message, StringComparison.Ordinal);
+        Assert.True(model.Tools.HasFailure);
+        Assert.False(model.Tools.DoneLeads);
+
+        tools.Runner.Refuses = null;
+        var ran = tools.Runner.Changes.Count;
+        await model.Tools.ConnectAgainCommand.PressAsync();
+        Assert.Equal(ran, tools.Runner.Changes.Count);
+        Assert.True(claude.IsReady);
+
+        await model.Tools.ConfirmCommand.PressAsync();
+        Assert.StartsWith("Connected Claude Code to this vault.", claude.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>The vaults chosen once hold for every tool ticked, one ticked afterwards included.</summary>
+    [Fact]
+    public async Task Several_tools_reach_the_same_vaults()
+    {
+        await using var app = await App.StartAsync();
+        var acme = Path.Combine(app.Fixture.Home, "Acme.kdbx");
+        Assert.True(Keypaste.Core.Settings.LocalAccount.Hold(app.Fixture.Home, app.Fixture.Path_));
+        Assert.True(Keypaste.Core.Settings.LocalAccount.Hold(app.Fixture.Home, acme));
+        var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false).GeminiUnreadable();
+        using var model = await Ticked(app, tools, "claude-code", "cursor");
+
+        model.Tools!.Reaching.ChooseReachCommand.Execute(model.Tools.Reaching.Vaults.Single(vault => vault.Name == "Acme"));
+        model.Tools.Reaching.ChooseReachCommand.Execute(model.Tools.Reaching.Vaults.Single(vault => vault.Name != "Acme"));
+        model.Sheet!.TickCommand.Press(Row(model, "gemini-cli"));
+        await model.Opening.WaitAsync(_connect, Token);
+        await Task.WhenAll(model.Tools.Parts.Select(part => part.Choosing)).WaitAsync(_connect, Token);
+
+        Assert.Equal(3, model.Tools.Parts.Count);
+        Assert.All(model.Tools.Parts, part => Assert.Equal("Acme", part.ReachWords));
+        Assert.All(model.Tools.Parts, part => Assert.Contains(acme, part.Preview, StringComparison.Ordinal));
+        Assert.All(model.Tools.Parts, part => Assert.DoesNotContain(app.Fixture.Path_, part.Preview, StringComparison.Ordinal));
+    }
+
+    /// <summary>While the plans run no tick, close or other connection can start; a vault that closes the sheet meanwhile runs no further plan.</summary>
+    [Fact]
+    public async Task While_several_connect_nothing_else_starts_and_a_closed_screen_ends_the_rest()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false);
+        using var model = await Ticked(app, tools);
+        var file = Path.Combine(tools.Home, ".cursor", "mcp.json");
+        var original = await File.ReadAllTextAsync(file, Token);
+        Assert.Equal("claude-code", model.Tools!.Parts[0].Client.Id);
+
+        using var held = new ManualResetEventSlim();
+        tools.Runner.HoldChanges = held;
+        var running = model.Tools.ConfirmCommand.PressAsync();
+
+        Assert.True(model.Tools.IsRunning);
+        Assert.False(model.CloseSheetCommand.CanExecute(null));
+        Assert.False(model.Sheet!.TickCommand.CanExecute(Row(model, "cursor")));
+        Assert.False(model.ConnectCommand.CanExecute(Row(model, "cursor")));
+
+        model.Dispose();
+        held.Set();
+        await running.WaitAsync(_connect, Token);
+
+        Assert.Equal(original, await File.ReadAllTextAsync(file, Token));
+    }
+
+    /// <summary>A tool connected already leaves the ticks as another is ticked, so Connect names only what is left to connect.</summary>
+    [Fact]
+    public async Task Ticking_another_tool_after_one_connected_starts_with_that_one_alone()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false);
+        using var model = app.Model(tools.Connector());
+        await model.Looking.WaitAsync(_connect, Token);
+        model.StartConnectCommand.Press();
+        await model.Opening.WaitAsync(_connect, Token);
+        var first = model.Connection!.Client;
+        await model.Tools!.ConfirmCommand.PressAsync();
+        await model.Looking.WaitAsync(_connect, Token);
+
+        var other = model.Sheet!.Choices.First(choice => choice.CanChoose && choice.Row.Tool != first);
+        model.Sheet.TickCommand.Press(other.Row);
+        await model.Opening.WaitAsync(_connect, Token);
+
+        Assert.Equal([other.Row], model.Sheet.Chosen);
+        Assert.Equal("Connect " + other.Title, model.Tools!.ActionLabel);
     }
 
     [Fact]
@@ -471,6 +630,25 @@ public sealed class AgentActivityViewModelTests
         Assert.Empty(model.Waiting);
         Assert.True(model.IsUnavailable);
     }
+
+    /// <summary>The Connect sheet open with the tools named ticked, or every tool it can connect.</summary>
+    private static async Task<AgentActivityViewModel> Ticked(App app, FakeTools tools, params string[] keys)
+    {
+        var model = app.Model(tools.Connector());
+        await model.Looking.WaitAsync(_connect, Token);
+        model.StartConnectCommand.Press();
+        await model.Opening.WaitAsync(_connect, Token);
+
+        foreach (var choice in model.Sheet!.Choices.Where(choice => choice.CanChoose && !choice.IsChosen && (keys.Length == 0 || keys.Contains(choice.Row.Key))).ToList())
+        {
+            model.Sheet.TickCommand.Press(choice.Row);
+            await model.Opening.WaitAsync(_connect, Token);
+        }
+
+        return model;
+    }
+
+    private static ConnectClientViewModel Part(AgentActivityViewModel model, string client) => model.Tools!.Parts.Single(part => part.Client.Id == client);
 
     /// <summary>The app's authority on a manual clock with a scripted person, attached to over its real endpoint.</summary>
     private sealed class App : IAsyncDisposable

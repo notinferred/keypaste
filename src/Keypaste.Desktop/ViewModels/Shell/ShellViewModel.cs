@@ -382,7 +382,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!Core.Import.KdbxImport.TryProbe(path, out _, out _) && Core.Import.ExportImport.Recognize(path, readers) is not null)
         {
-            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post);
+            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post, _picker is null ? null : () => ShowImportSheet(path));
 
             export.Closed += (_, _) =>
             {
@@ -437,12 +437,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private Task OpenImportSheetAsync()
     {
+        ShowImportSheet();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The import sheet, empty or with the export its review went back from still chosen.</summary>
+    private void ShowImportSheet(string? export = null)
+    {
         if (_picker is { } picker && !_disposed)
         {
-            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null);
+            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null, export);
         }
-
-        return Task.CompletedTask;
     }
 
     private void OpenExportSheet()

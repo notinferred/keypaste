@@ -51,7 +51,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private bool _copies;
     private McpConnectionCheck? _check;
     private bool _disposed;
-    private readonly bool _composes;
+    private bool _composes;
     private int _previews;
 
     /// <param name="session">The vault the tool is connected to.</param>
@@ -102,7 +102,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         foreach (var vault in Vaults)
         {
-            vault.PropertyChanged += (_, _) => Choosing = PreviewAsync();
+            vault.PropertyChanged += (_, _) => Compose();
         }
 
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync, () => Pending is not null && !IsRunning);
@@ -178,11 +178,51 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             return;
         }
 
-        // The choice the pane opens with is composed by the first PreviewAsync, not while the pane is still being made.
+        Compose();
+    }
+
+    // The choice the pane opens with is composed by the first PreviewAsync, not while the pane is still being made.
+    private void Compose()
+    {
         if (_composes)
         {
             Choosing = PreviewAsync();
         }
+    }
+
+    /// <summary>Whether it is one of several tools the sheet connects together, each a row naming what it changes, with its lines behind Show lines.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsByHand))]
+    internal partial bool IsOneOfSeveral { get; set; }
+
+    /// <summary>Whether Set it up by hand is offered: always for one tool, and only for one that failed among several.</summary>
+    internal bool ShowsByHand => ShowsConfig && !Reaches && (!IsOneOfSeveral || HasFailure);
+
+    /// <summary>Chooses the vaults <paramref name="other"/> reaches and composes the plan once, or leaves a choice that is already the same.</summary>
+    /// <returns>Whether the choice changed, its plan being composed in <see cref="Choosing"/>.</returns>
+    internal bool ReachAs(ConnectClientViewModel other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        var reached = other.Vaults.Where(vault => vault.IsChosen).ToList();
+        bool Chosen(ConnectVault vault) => reached.Any(each => ChosenVault.Same(each.Path, vault.Path));
+
+        if (ReachesAll == other.ReachesAll && Vaults.All(vault => vault.IsChosen == Chosen(vault)))
+        {
+            return false;
+        }
+
+        _composes = false;
+
+        foreach (var vault in Vaults)
+        {
+            vault.IsChosen = Chosen(vault);
+        }
+
+        ReachesAll = other.ReachesAll;
+        _composes = true;
+        Compose();
+        return true;
     }
 
     /// <summary>The plan composed again after the person last changed which vaults are chosen.</summary>
@@ -212,12 +252,35 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal bool Connects => !Removes && !ChangesReach;
 
     /// <summary>What heads the lines the plan adds: the lines keypaste adds to a file, or the tool's command it runs.</summary>
+    internal string AddsHeading =>
+        !HasPlan ? string.Empty
+        : AddsCommand ? Resources.Strings.KeypasteRunsThisCommand : Resources.Strings.KeypasteAddsTheseLines;
+
+    /// <summary>What the plan changes, a line for each step, as the tool's row among several names it: the file or link it writes, or the command it runs.</summary>
     [ObservableProperty]
-    internal partial string AddsHeading { get; private set; } = string.Empty;
+    internal partial IReadOnlyList<string> Changes { get; private set; } = [];
+
+    /// <summary>Everything the plan adds or runs, exactly, as Show lines opens it: a link it makes first, then the lines or the commands.</summary>
+    [ObservableProperty]
+    internal partial string RowLines { get; private set; } = string.Empty;
+
+    /// <summary>Whether the row's lines are open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LinesLabel), nameof(LinesName))]
+    internal partial bool ShowsLines { get; private set; }
+
+    /// <summary>What opens or closes the row's lines: Show lines or Hide lines.</summary>
+    internal string LinesLabel => ShowsLines ? Resources.Strings.HideLines : Resources.Strings.ShowLines;
+
+    /// <summary><see cref="LinesLabel"/> with the tool it is for, since each row has one.</summary>
+    internal string LinesName => UseText.LinesFor(Client.DisplayName, ShowsLines);
+
+    [RelayCommand]
+    private void ToggleLines() => ShowsLines = !ShowsLines;
 
     /// <summary>The file the plan edits, shortened to the home; empty for a tool's own command.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AddsCommand))]
+    [NotifyPropertyChangedFor(nameof(AddsCommand), nameof(AddsHeading))]
     internal partial string AddsPlace { get; private set; } = string.Empty;
 
     /// <summary>Exactly what the plan adds, each line marked +, or the command it runs.</summary>
@@ -262,6 +325,12 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
     /// <summary>Whether <see cref="ActionNote"/> shows, under the plan's lines or over Save, before the person runs it; Disconnect says it in its form.</summary>
     internal bool ShowsActionNote => HasPlan && ActionNote.Length > 0 && !Removes && (ChangesReach || IsReady);
+
+    /// <summary>Whether the plan's lines or the note under them show.</summary>
+    internal bool ShowsPlan => IsReady || ShowsActionNote;
+
+    /// <summary>Whether anything about what the action did shows, or the entry to add by hand.</summary>
+    internal bool ShowsResult => HasCheckMessage || HasRunFailure || ShowsMessageLine || HasKeptCopy || ShowsByHand;
 
     /// <summary>Whether a failure says why, as a warning, rather than the line under a result.</summary>
     internal bool HasRunFailure => HasFailure && Registered is null;
@@ -364,7 +433,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     internal AsyncRelayCommand OpenInstallLinkCommand { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval))]
+    [NotifyPropertyChangedFor(nameof(HasPlan), nameof(ConfirmsRemoval), nameof(AddsHeading))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private partial McpSetupPlan? Pending { get; set; }
 
@@ -729,7 +798,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         if (plan.Steps.OfType<McpConfigEdit>().FirstOrDefault() is { } edit)
         {
             var exists = File.Exists(edit.Path);
-            AddsHeading = Resources.Strings.KeypasteAddsTheseLines;
             AddsPlace = HomeFolder.Shorten(edit.Path, _connector.Machine.Home);
             AddedLines = edit.Entry is { } entry ? Added(edit.ServersKey, entry) : string.Empty;
             _copies = exists && edit.Backup is not null;
@@ -743,13 +811,20 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
         else
         {
-            AddsHeading = Resources.Strings.KeypasteRunsThisCommand;
             AddsPlace = string.Empty;
             AddedLines = plan.Display;
             _copies = false;
             ConfigPlace = string.Empty;
             ActionNote = Connects ? string.Empty : $"{verb} runs {Client.DisplayName}'s own command.";
         }
+
+        Changes = [.. plan.Steps.Select(step => step switch
+        {
+            McpConfigEdit file => HomeFolder.Shorten(file.Path, _connector.Machine.Home),
+            McpBridgeLink link => HomeFolder.Shorten(link.Link.LinkPath, _connector.Machine.Home),
+            _ => step.Display,
+        })];
+        RowLines = string.Join('\n', plan.Steps.Select(step => step is McpConfigEdit ? AddedLines : step.Display));
 
         if (_narrower is { } narrower)
         {
@@ -794,9 +869,10 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         Pending = null;
         _pendingRegistration = null;
         ConfigPlace = string.Empty;
-        AddsHeading = string.Empty;
         AddsPlace = string.Empty;
         AddedLines = string.Empty;
+        Changes = [];
+        RowLines = string.Empty;
         ActionNote = string.Empty;
         Preview = string.Empty;
         ActionTip = string.Empty;
@@ -845,6 +921,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private static readonly HashSet<string> _states = new(StringComparer.Ordinal)
     {
         nameof(Registered), nameof(Message), nameof(CheckMessage), nameof(Reaches), nameof(SetsUpByHand), nameof(IsRunning), nameof(ReachesAll), nameof(HasPlan),
+        nameof(HasKeptCopy), nameof(ShowsByHand),
     };
 
     /// <inheritdoc/>
@@ -854,7 +931,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (e.PropertyName is { } name && _states.Contains(name))
         {
-            foreach (var derived in new[] { nameof(IsReady), nameof(HasFailure), nameof(ShowsReach), nameof(HasRunFailure), nameof(HasRunResult), nameof(ShowsMessageLine), nameof(ShowsActionNote), nameof(ReachWords), nameof(ReachMenu) })
+            foreach (var derived in new[] { nameof(IsReady), nameof(HasFailure), nameof(ShowsReach), nameof(HasRunFailure), nameof(HasRunResult), nameof(ShowsMessageLine), nameof(ShowsActionNote), nameof(ShowsByHand), nameof(ShowsPlan), nameof(ShowsResult), nameof(ReachWords), nameof(ReachMenu) })
             {
                 base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(derived));
             }
