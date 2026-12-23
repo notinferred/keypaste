@@ -7,7 +7,6 @@
   <data name="AddToFavorites" xml:space="preserve"><value>Add to Favorites</value></data>
   <data name="AllAccounts" xml:space="preserve"><value>All Accounts</value></data>
   <data name="ApiKeys" xml:space="preserve"><value>API keys</value></data>
-  <data name="AProjectIsTheItemsInYourX4fbb7f" xml:space="preserve"><value>A project is the items in your vault tagged with its name, such as env:billing-api, with a value per stage. Tag an item in Items, run keypaste project set billing-api STRIPE_KEY, or choose New project.</value></data>
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
@@ -522,7 +521,6 @@
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
   <data name="ChangeTag" xml:space="preserve"><value>Change tag</value></data>
-  <data name="LearnMoreAboutProjects" xml:space="preserve"><value>Learn more about projects</value></data>
   <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
   <data name="FromValue" xml:space="preserve"><value>From {0}</value></data>
   <data name="ValueHasNoVariablesToAddToValue" xml:space="preserve"><value>{0} has no variables to add to {1}.</value></data>

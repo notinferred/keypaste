@@ -229,6 +229,8 @@ File › Import… opens a sheet that asks what you are importing, a KeePass fil
 
 ## Projects
 
+A project is the items in your vault tagged with its name, such as `env:billing-api`, with a value for each stage.
+
 Projects lists the vault's projects in a column, as All items lists items: each one's tile, its name, and a line such as "3 stages · ~/code/acme-api", with a search above them. Choose one to see it beside the list, or, in a narrow window, in its place with a way back. Inside a project, pick a stage, such as `dev` or `prod`, and everything you do goes to it. The screen manages values; `keypaste run` and the shell hook run your programs with them.
 
 - **New and Import.** On Projects, `Ctrl/Cmd N` and New › Project… name a new project. Once named, it starts blank, from a `.env` on the clipboard or from a folder that holds one. With no projects yet, the empty list offers New project and Import .env…, which open the same form. File › New project starts the same form; a new project is listed and open at once, and its first variable saves it in the vault.

@@ -252,12 +252,6 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
-  <!-- A flyout's words, wrapped at 320. -->
-  <Style Selector=":is(TextBlock).flyout-text">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpFlyoutTextWidth}" />
-  </Style>
   <!-- A row of radio choices, a hardware key's slots, 16 apart. -->
   <Style Selector="StackPanel.choice-row">
     <Setter Property="Orientation" Value="Horizontal" />
