@@ -3,19 +3,6 @@ using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Sheets;
 
-/// <summary>The kinds of file the import sheet offers, in its order.</summary>
-internal enum ImportKind
-{
-    /// <summary>A KeePass database.</summary>
-    KeePass,
-
-    /// <summary>Another app's export.</summary>
-    Export,
-
-    /// <summary>A plaintext <c>.env</c>, which goes into a project, or a CSV.</summary>
-    DotEnv,
-}
-
 /// <summary>
 /// The import sheet (DESIGN 204): what kind of file comes in and which file, before the KeePass dialog, the export's review or the
 /// <c>.env</c>'s review opens.
@@ -152,13 +139,3 @@ internal sealed partial class ImportSheetViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => _close();
 }
-
-/// <summary>The import sheet's two pickers.</summary>
-/// <param name="Import">A KeePass database or an export.</param>
-/// <param name="DotEnv">A <c>.env</c>, or on macOS a folder holding some.</param>
-internal sealed record ImportPickers(Func<Task<string?>> Import, Func<Task<string?>> DotEnv);
-
-/// <summary>Where the import sheet hands a file.</summary>
-/// <param name="Import">The dialog that imports a KeePass database or an export.</param>
-/// <param name="DotEnv">The named project's review of a <c>.env</c>.</param>
-internal sealed record ImportDestinations(Action<string> Import, Action<string, string> DotEnv);

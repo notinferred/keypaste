@@ -28,10 +28,10 @@
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
       StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
       Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
-      ctl:SheetBox.paste-review         what saving a paste does, a sheet 740 wide; env-review what bringing a file in does, 640 wide
+      ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
       StackPanel.one-file               the file's table without its File row, so no hairline over Stage
-      ScrollViewer.review-rows          a review's lines, 14 under what is over them, 10 under a table, a hairline over each and under the last, their scroll bar in the
-                                        sheet's edge
+      Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, 10 under a table, a hairline over
+                                        each and under the last
       Border.review-row                 one line, 38 high: its tick in 22, its name in 200, what saving does and its type at the end, 8 apart; quiet one
                                         that writes nothing; TextBlock.review-status what saving does, CheckBox.review-link the link under it
       TextBlock.review-note             a sentence under the lines, 12 under what is over it; next one that goes on from the last, in the ink, 6 under
@@ -238,25 +238,25 @@
 
   <!-- A review of .env text, a paste's or a file's: a sheet as wide as its lines need, and one line for each name. -->
   <Style Selector="ctl|SheetBox.sheet.paste-review">
-    <Setter Property="Width" Value="{StaticResource KpPasteReviewWidth}" />
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="MaxWidth" Value="{StaticResource KpPasteReviewWidth}" />
   </Style>
   <Style Selector="ctl|SheetBox.sheet.env-review">
-    <Setter Property="Width" Value="{StaticResource KpEnvReviewWidth}" />
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="MaxWidth" Value="{StaticResource KpEnvReviewWidth}" />
   </Style>
   <Style Selector="StackPanel.one-file > Border.boxed-row">
     <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="ScrollViewer.review-rows">
+  <Style Selector="Panel.review-rows">
     <Setter Property="Margin" Value="{StaticResource KpReviewRowsMargin}" />
-    <Setter Property="Padding" Value="{StaticResource KpReviewRowsPad}" />
-    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
-  <Style Selector="ScrollViewer.review-rows.under-table">
+  <Style Selector="Panel.review-rows.under-table">
     <Setter Property="Margin" Value="{StaticResource KpReviewRowsUnderTableMargin}" />
   </Style>
-  <Style Selector="ScrollViewer.review-rows > StackPanel > ItemsControl:nth-child(1)">
+  <Style Selector="Panel.review-rows > ScrollViewer > StackPanel > ItemsControl:nth-child(1)">
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
   </Style>

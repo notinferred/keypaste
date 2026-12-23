@@ -107,8 +107,8 @@ public sealed class LightDismissTests
         shell.Clipboard.Plant("API_TOKEN=sample\n");
         await project.Paste.PasteCommand.ExecuteAsync(null);
         shell.Settle();
-        var row = Assert.Single(project.Paste.Rows);
-        return shell.Window.GetVisualDescendants().OfType<Button>().Single(button => ReferenceEquals(button.DataContext, row) && button.Classes.Contains("type-chip"));
+        Assert.Single(project.Paste.Rows);
+        return shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("type-chip") && button.IsEffectivelyVisible);
     }
 
     [Fact]

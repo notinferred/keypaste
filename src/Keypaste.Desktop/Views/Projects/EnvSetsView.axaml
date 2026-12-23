@@ -910,12 +910,14 @@
         <TextBlock Name="PasteTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Paste.ReviewTitle, FallbackValue={x:Null}}" />
         <TextBlock Grid.Row="1" Name="PasteSub" Classes="sheets-sub" Text="{Binding Paste.ReviewSub, FallbackValue={x:Null}}" />
         <!-- What the reader made of the text scrolls with the lines it is about, so it never takes their room. -->
-        <ScrollViewer Grid.Row="2" Classes="review-rows">
-          <StackPanel>
-            <ItemsControl Name="PasteRows" ItemsSource="{Binding Paste.Lines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}" />
-            <TextBlock Classes="review-note" Text="{Binding Paste.Notes, FallbackValue={x:Null}}" IsVisible="{Binding Paste.HasNotes, FallbackValue=False}" ctl:Announcer.Says="{Binding Paste.Notes, FallbackValue={x:Null}}" />
-          </StackPanel>
-        </ScrollViewer>
+        <Panel Grid.Row="2" Classes="review-rows">
+          <ScrollViewer Classes="sheets-scroll">
+            <StackPanel>
+              <ItemsControl Name="PasteRows" ItemsSource="{Binding Paste.Lines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}" />
+              <TextBlock Classes="review-note" Text="{Binding Paste.Notes, FallbackValue={x:Null}}" IsVisible="{Binding Paste.HasNotes, FallbackValue=False}" ctl:Announcer.Says="{Binding Paste.Notes, FallbackValue={x:Null}}" />
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
         <Grid Grid.Row="3" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
             <Button Name="CancelPaste" Content="{x:Static res:Strings.Cancel}" Command="{Binding Paste.CancelCommand, FallbackValue={x:Null}}" />
@@ -976,36 +978,38 @@
                      IsVisible="{Binding Folder.HasNewReviewStageProblem, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.NewReviewStageProblem, FallbackValue={x:Null}}" />
         </StackPanel>
         <!-- What the import does beside its lines scrolls with them, so the two choices stay in reach. -->
-        <ScrollViewer Grid.Row="4" Classes="review-rows under-table">
-          <StackPanel>
-            <ItemsControl Name="MoveRows" ItemsSource="{Binding Folder.MoveLines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}"
-                          IsVisible="{Binding Folder.MoveLines.Count, FallbackValue=False}" />
-            <ctl:Note Name="MoveRefusal" Classes="danger review-warning" IsVisible="{Binding Folder.HasMoveRefusal, FallbackValue=False}">
-              <Grid ColumnDefinitions="Auto,*">
-                <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                <TextBlock Grid.Column="1" Text="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" />
-              </Grid>
-            </ctl:Note>
-            <ctl:Note Name="GitWarning" Classes="warn review-warning" IsVisible="{Binding Folder.HasGitWarning, FallbackValue=False}">
-              <Grid ColumnDefinitions="Auto,*">
-                <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
-                <TextBlock Grid.Column="1" Text="{Binding Folder.GitWarning, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}" />
-              </Grid>
-            </ctl:Note>
-            <ItemsControl Name="MoveNotes" ItemsSource="{Binding Folder.MoveNotes, FallbackValue={x:Null}}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <TextBlock Classes="review-note" Text="{Binding}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <!-- Converting replaces the file with .env.keypaste, removing it only while it holds what was read. -->
-            <TextBlock Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
-                       IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
-            <TextBlock Name="MoveOnlyRefusal" Classes="review-note" Text="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True"
-                       IsVisible="{Binding Folder.HasMoveOnlyRefusal, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" />
-          </StackPanel>
-        </ScrollViewer>
+        <Panel Grid.Row="4" Classes="review-rows under-table">
+          <ScrollViewer Classes="sheets-scroll">
+            <StackPanel>
+              <ItemsControl Name="MoveRows" ItemsSource="{Binding Folder.MoveLines, FallbackValue={x:Null}}" ItemTemplate="{StaticResource ReviewLine}"
+                            IsVisible="{Binding Folder.MoveLines.Count, FallbackValue=False}" />
+              <ctl:Note Name="MoveRefusal" Classes="danger review-warning" IsVisible="{Binding Folder.HasMoveRefusal, FallbackValue=False}">
+                <Grid ColumnDefinitions="Auto,*">
+                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                  <TextBlock Grid.Column="1" Text="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Folder.MoveRefusal, FallbackValue={x:Null}}" />
+                </Grid>
+              </ctl:Note>
+              <ctl:Note Name="GitWarning" Classes="warn review-warning" IsVisible="{Binding Folder.HasGitWarning, FallbackValue=False}">
+                <Grid ColumnDefinitions="Auto,*">
+                  <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+                  <TextBlock Grid.Column="1" Text="{Binding Folder.GitWarning, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}" />
+                </Grid>
+              </ctl:Note>
+              <ItemsControl Name="MoveNotes" ItemsSource="{Binding Folder.MoveNotes, FallbackValue={x:Null}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="review-note" Text="{Binding}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env|.env.keypaste|.gitignore" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <!-- Converting replaces the file with .env.keypaste, removing it only while it holds what was read. -->
+              <TextBlock Name="ConvertCaption" Classes="review-note next" Text="{x:Static res:Strings.ConvertCaption}" ctl:MachineRuns.Words=".env.keypaste"
+                         IsVisible="{Binding Folder.CanConvert, FallbackValue=False}" />
+              <TextBlock Name="MoveOnlyRefusal" Classes="review-note" Text="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" ctl:MachineRuns.InText="True"
+                         IsVisible="{Binding Folder.HasMoveOnlyRefusal, FallbackValue=False}" ctl:Announcer.Says="{Binding Folder.MoveOnlyRefusal, FallbackValue={x:Null}}" />
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
         <!-- Cancel first, as every sheet here; at a large zoom the convert choice wraps under the others. -->
         <Grid Grid.Row="5" Classes="sheet-foot sheets-foot">
           <WrapPanel>
