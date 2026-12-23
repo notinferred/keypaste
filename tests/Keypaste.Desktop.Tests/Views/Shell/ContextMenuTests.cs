@@ -310,8 +310,7 @@ public sealed class ContextMenuTests
     });
 
     /// <summary>
-    /// The project open in Projects is renamed and deleted from its stage's ⋯ menu, which holds what the projects list's row menu held, since
-    /// the list shows the project's stages while it is open.
+    /// The project open in Projects is renamed and deleted from its stage's ⋯ menu, whose commands look as they do in the app's menus.
     /// </summary>
     [Fact]
     public Task The_open_projects_menu_renames_and_deletes_it() => HeadlessSession.On(() =>
@@ -335,12 +334,15 @@ public sealed class ContextMenuTests
             Assert.True(icon.TryFindResource("Icon." + icon.Icon, out _), $"{row.Header} has no icon");
         });
         Assert.Equal(["trash"], rows.Select(Appearance).Where(command => command.Danger).Select(command => command.Icon));
-        var commands = AppMenu.Context(shell.Commands.ContextMenu(screen.SelectedRow!)!);
-        string[] shared = ["ProjectExportEnv", "ProjectImportEnv", "ProjectPasteEnv", "ProjectRename", "ProjectDelete"];
-        foreach (var name in shared)
+        string[] shared = ["Export .env.keypaste…", "Import .env…", "Paste .env", "Rename project…", "Delete project…"];
+        var commands = AppMenu.Context(
+        [
+            .. shell.Commands.Menus.Single(group => group.Header == Strings.Project).Entries,
+            shell.Commands.All.Single(command => command.Header == Strings.ExportEnvKeypasteLabel),
+        ]);
+        foreach (var header in shared)
         {
-            var row = Menus.Item(menu, name);
-            Assert.Equal(Appearance(row), Appearance(Item(commands, (string)row.Header!)));
+            Assert.Equal(Appearance(Item(menu, header)), Appearance(Item(commands, header)));
         }
 
         Choose(menu, "Rename project…");

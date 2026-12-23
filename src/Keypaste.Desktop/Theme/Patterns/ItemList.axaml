@@ -10,6 +10,7 @@
       StackPanel.list-head    the header and the kinds row, 18 in at the left and 16 at the right
       Button.list-menu        the header's Recent menu: its words and chevron 7 apart, muted
       Button.kinds-menu       the All kinds row: 36 high, its words in the body size and its chevron 4 apart, muted
+      Button.title-menu       a list's title that opens a menu: its words where the plain title draws them, 8 in, its chevron 6 after; its list-head takes title-menu too
       Grid.item-row           a row's kind icon, name, a search's reason and marks, 10 apart; two, on two lines, what tells it from
                               another item of its title under its name
   -->
@@ -58,6 +59,20 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="Height" Value="{StaticResource KpKindsMenuHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpKindsMenuPadding}" />
+  </Style>
+
+  <Style Selector="StackPanel.list-head.title-menu">
+    <Setter Property="Margin" Value="{StaticResource KpTitleMenuMargin}" />
+  </Style>
+  <Style Selector="Button.title-menu">
+    <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTitleMenuPadding}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.title-menu > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />
   </Style>
 
   <!-- An empty list's links, 8 apart, centred under its line. -->

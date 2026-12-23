@@ -282,12 +282,12 @@ public sealed class EnvProfilesTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
 
-        Assert.Equal("AA", project.Initials);
+        Assert.Equal("acme-api", project.DisplayName);
         Assert.Null(project.Folder.Folder);
         Assert.Equal(["dev", "prod"], project.Folder.Stages);
 
         screen.OpenCommand.Press("billing");
-        Assert.Equal("BI", screen.OpenProject!.Initials);
+        Assert.Equal("billing", screen.OpenProject!.DisplayName);
     }
 
     [Fact]

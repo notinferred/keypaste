@@ -135,7 +135,7 @@ public sealed class NewProjectTests : IDisposable
         Assert.Equal(EnvProfileNames.Default, screen.OpenProject?.SelectedProfile);
         Assert.True(screen.OpenProject!.Setup.IsVisible);
         Assert.Null(screen.OpenProject.Setup.Link);
-        Assert.Contains(screen.Rows, row => row.Name == "billing-api");
+        Assert.True(screen.ShowsStages);
         Assert.Equal(written, File.GetLastWriteTimeUtc(_fixture.Path_));
 
         using var read = _session.Read();
@@ -406,7 +406,7 @@ public sealed class NewProjectTests : IDisposable
         using var screen = Adding();
         var first = await ChooseAsync(screen, folder);
         Assert.True(first.Setup.IsPending);
-        screen.CloseCommand.Execute(null);
+        screen.OpenCommand.Execute("acme-api");
         Assert.False(first.Setup.IsPending);
         Assert.Null(first.Setup.Link);
         screen.BeginAddCommand.Execute(null);
@@ -478,7 +478,7 @@ public sealed class NewProjectTests : IDisposable
         try
         {
             Assert.True(project.Setup.IsLinking);
-            screen.CloseCommand.Execute(null);
+            screen.OpenCommand.Execute("acme-api");
             Assert.Null(project.Setup.Link);
         }
         finally
@@ -631,7 +631,7 @@ public sealed class NewProjectTests : IDisposable
         var original = await ChooseAsync(screen, source);
         await EnvPasting.SaveAsync(original, "PORT=8080");
         var sealedFile = File.ReadAllBytes(file);
-        screen.CloseCommand.Press();
+        screen.OpenCommand.Execute("acme-api");
         var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
         Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
         screen.Reload();
@@ -782,7 +782,7 @@ public sealed class NewProjectTests : IDisposable
         await original.Setup.Link!.ToggleLoadingCommand.ExecuteAsync(null);
         await EnvPasting.SaveAsync(original, "PORT=8080");
         var before = File.ReadAllBytes(path);
-        screen.CloseCommand.Execute(null);
+        screen.OpenCommand.Execute("acme-api");
         var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
         Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
         screen.Reload();
@@ -814,7 +814,7 @@ public sealed class NewProjectTests : IDisposable
         screen.BeginAddCommand.Press();
         var original = await ChooseAsync(screen, source);
         await EnvPasting.SaveAsync(original, "PORT=8080");
-        screen.CloseCommand.Press();
+        screen.OpenCommand.Execute("acme-api");
         var deleted = _session.Write(vault => ProjectDeletion.Preview(vault, "billing-api").TryApply(vault, out _), changed => changed);
         Assert.Equal(WriteOutcome.Saved, deleted.Outcome);
         screen.Reload();

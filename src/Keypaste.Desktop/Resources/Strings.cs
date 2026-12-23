@@ -834,7 +834,6 @@ public static class Strings
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
-    public static string NoProjectMatches => Manager.GetString("NoProjectMatches", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInProjects => Manager.GetString("NoProjectYetCreateOneInProjects", CultureInfo.CurrentUICulture)!;
     public static string NoProjectsYet => Manager.GetString("NoProjectsYet", CultureInfo.CurrentUICulture)!;
     public static string NoResults => Manager.GetString("NoResults", CultureInfo.CurrentUICulture)!;
@@ -856,7 +855,6 @@ public static class Strings
     public static string NothingAskedYet => Manager.GetString("NothingAskedYet", CultureInfo.CurrentUICulture)!;
     public static string NothingHasAskedKeypasteForAValueYet => Manager.GetString("NothingHasAskedKeypasteForAValueYet", CultureInfo.CurrentUICulture)!;
     public static string NothingInThisLogMatchesThisFilter => Manager.GetString("NothingInThisLogMatchesThisFilter", CultureInfo.CurrentUICulture)!;
-    public static string NothingSavedYet => Manager.GetString("NothingSavedYet", CultureInfo.CurrentUICulture)!;
     public static string NothingSetInValueYet => Manager.GetString("NothingSetInValueYet", CultureInfo.CurrentUICulture)!;
     public static string NowReachesThisVault => Manager.GetString("NowReachesThisVault", CultureInfo.CurrentUICulture)!;
     public static string NowReachesThisVaultOne => Manager.GetString("NowReachesThisVaultOne", CultureInfo.CurrentUICulture)!;
@@ -947,7 +945,7 @@ public static class Strings
     public static string ProjectTagsDropped => Manager.GetString("ProjectTagsDropped", CultureInfo.CurrentUICulture)!;
     public static string ProjectVariables => Manager.GetString("ProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string Projects => Manager.GetString("Projects", CultureInfo.CurrentUICulture)!;
-    public static string ProjectsList => Manager.GetString("ProjectsList", CultureInfo.CurrentUICulture)!;
+    public static string ProjectsMenu => Manager.GetString("ProjectsMenu", CultureInfo.CurrentUICulture)!;
     public static string ProtectedStage => Manager.GetString("ProtectedStage", CultureInfo.CurrentUICulture)!;
     public static string ProtectedStageAsksAgents => Manager.GetString("ProtectedStageAsksAgents", CultureInfo.CurrentUICulture)!;
     public static string ProtectedWord => Manager.GetString("ProtectedWord", CultureInfo.CurrentUICulture)!;
@@ -1083,7 +1081,6 @@ public static class Strings
     public static string SearchForValue => Manager.GetString("SearchForValue", CultureInfo.CurrentUICulture)!;
     public static string SearchFromAnyApp => Manager.GetString("SearchFromAnyApp", CultureInfo.CurrentUICulture)!;
     public static string SearchFromAnyAppHelp => Manager.GetString("SearchFromAnyAppHelp", CultureInfo.CurrentUICulture)!;
-    public static string SearchProjects => Manager.GetString("SearchProjects", CultureInfo.CurrentUICulture)!;
     public static string SearchResults => Manager.GetString("SearchResults", CultureInfo.CurrentUICulture)!;
     public static string SearchScopeValue => Manager.GetString("SearchScopeValue", CultureInfo.CurrentUICulture)!;
     public static string SearchValueItems => Manager.GetString("SearchValueItems", CultureInfo.CurrentUICulture)!;

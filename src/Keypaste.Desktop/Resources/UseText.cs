@@ -571,14 +571,6 @@ internal static class UseText
     internal static string And(IReadOnlyList<string> names) =>
         string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, string.Join(", ", names.Take(names.Count - 1)), names[^1]);
 
-    /// <summary>A list row's second line: "3 stages · ~/code/acme-api", "1 stage", or "Nothing saved yet" for one just made.</summary>
-    internal static string EnvironmentSubtitle(int stages, string? folder)
-    {
-        var count = stages == 0 ? Strings.NothingSavedYet : Stages(stages);
-
-        return folder is null ? count : $"{count} · {folder}";
-    }
-
     /// <summary>A file review's heading: "Import .env.staging".</summary>
     internal static string ImportFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportFileValue, file);
 

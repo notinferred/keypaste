@@ -2953,10 +2953,17 @@ internal static partial class ScreenDrawing
         SaveMenu(window, "ProjectMore", output, "41k-env-more-menu");
         SaveMenu(window, "NewButton", output, "41l-env-new-menu");
 
-        // Choosing another environment in the list switches the detail to it, and back.
-        screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-web");
+        // Where the sidebar is a rail, the project's name opens the menu of projects: beside the item pane, then over it.
+        window.Width = 1000 * InterfaceZoom.Factor;
+        SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-1000");
+        window.Width = 720 * InterfaceZoom.Factor;
+        SaveMenu(window, "ProjectMenu", output, "41m-env-projects-menu-720");
+        window.Width = _width;
+
+        // Opening another project switches the screen to it, and back.
+        screen.OpenCommand.Execute("acme-web");
         Save(window, output, "40c-env-list-switched");
-        screen.SelectedRow = screen.Rows.Single(row => row.Name == "acme-api");
+        screen.OpenCommand.Execute("acme-api");
         project = screen.OpenProject!;
         project.SelectedProfile = "staging";
 
@@ -3454,7 +3461,7 @@ internal static partial class ScreenDrawing
     {
         // A size set just before is laid out first, so the menu opens where the button now is, as it does under a person's click.
         WindowInput.Drain();
-        var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button));
+        var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button && control.IsEffectivelyVisible));
 
         // A menu that grows in runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.
         if (menu.FlyoutPresenterClasses.Contains("raised"))
