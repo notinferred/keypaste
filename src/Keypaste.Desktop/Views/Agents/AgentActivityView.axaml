@@ -185,9 +185,7 @@
                     <ctl:IconTile Classes="plain" Icon="users" />
                     <StackPanel Grid.Column="1" Classes="place-heading">
                       <TextBlock Classes="place-title" Text="{x:Static res:Strings.EveryAgent}" />
-                      <!-- Its tip says how agents are answered while this app serves the vault, which no drawing shows. -->
-                      <TextBlock Name="AgentsStatus" Classes="caption size-12-5 place-sub" TextWrapping="Wrap" Text="{x:Static res:Strings.EveryAgentFollowsTheseRules}"
-                                 ToolTip.Tip="{Binding Status}" AutomationProperties.HelpText="{Binding Status}" />
+                      <TextBlock Classes="caption size-12-5 place-sub" TextWrapping="Wrap" Text="{x:Static res:Strings.EveryAgentFollowsTheseRules}" />
                     </StackPanel>
                   </Grid>
                 </Border>
@@ -308,12 +306,7 @@
 
                     <!-- Its rules; what every agent gets lives in Agents › Every agent. -->
                     <StackPanel Classes="section">
-                      <StackPanel Classes="cell-words">
-                        <TextBlock Name="LimitsHeading" Classes="section-heading" Text="{Binding Title, StringFormat={x:Static res:Strings.LimitsForValue}}" />
-                        <Border Background="Transparent" ToolTip.Tip="{x:Static res:Strings.RulesPrecedence}" AutomationProperties.Name="{x:Static res:Strings.RulesPrecedence}">
-                          <ctl:KpIcon Classes="small dim" Icon="info" />
-                        </Border>
-                      </StackPanel>
+                      <TextBlock Name="LimitsHeading" Classes="section-heading" Text="{Binding Title, StringFormat={x:Static res:Strings.LimitsForValue}}" />
                       <ctl:BoxedTable>
                         <ctl:GroupedRows>
                           <!-- Which vaults the connected tool's registration reaches; Change… saves another choice into it. -->

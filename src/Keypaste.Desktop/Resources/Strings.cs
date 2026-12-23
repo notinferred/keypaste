@@ -1065,7 +1065,6 @@ public static class Strings
     public static string RotateValuePasswordOnValue => Manager.GetString("RotateValuePasswordOnValue", CultureInfo.CurrentUICulture)!;
     public static string Rotated => Manager.GetString("Rotated", CultureInfo.CurrentUICulture)!;
     public static string Rule => Manager.GetString("Rule", CultureInfo.CurrentUICulture)!;
-    public static string RulesPrecedence => Manager.GetString("RulesPrecedence", CultureInfo.CurrentUICulture)!;
     public static string RunCommandCopiedButATerminalCantFindKeypaste => Manager.GetString("RunCommandCopiedButATerminalCantFindKeypaste", CultureInfo.CurrentUICulture)!;
     public static string RunWithProjectVariables => Manager.GetString("RunWithProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string RunningIn => Manager.GetString("RunningIn", CultureInfo.CurrentUICulture)!;

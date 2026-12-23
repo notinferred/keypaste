@@ -279,8 +279,7 @@ public sealed class AppAuthorityTests
         Assert.Equal(authority.Session.SessionId, serving.Session);
         Assert.Equal(OwnerKind.DesktopApp, serving.Owner.Kind);
         Assert.Equal(Environment.ProcessId, serving.Owner.ProcessId);
-        Assert.Contains(serving.Session, AgentActivityViewModel.Describe(serving), StringComparison.Ordinal);
-        Assert.Contains("except what Settings allows for every agent: passwords, notes.", AgentActivityViewModel.Describe(serving, ["passwords", "notes"]), StringComparison.Ordinal);
+        Assert.Empty(AgentActivityViewModel.Describe(serving));
 
         await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
         Assert.NotNull(client);

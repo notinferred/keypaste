@@ -605,7 +605,6 @@
   <data name="AgentsWithTheSameNameShareRules" xml:space="preserve"><value>Agents with the same name share one set of rules. Without a name, it uses the defaults.</value></data>
   <data name="PasteItIntoYourAIToolsMcpConfiguration" xml:space="preserve"><value>Paste it into your AI tool's MCP configuration. keypaste has to be on your PATH.</value></data>
   <data name="LinkItInSettings" xml:space="preserve"><value>Link it in Settings</value></data>
-  <data name="RulesPrecedence" xml:space="preserve"><value>An Always allow or Always block for one item decides first, then this agent's own rule, then Every agent.</value></data>
   <data name="RunningIn" xml:space="preserve"><value>Running in</value></data>
   <data name="TheseRulesApplyToEachOne" xml:space="preserve"><value>These rules apply to each one.</value></data>
   <data name="NoNameSoItUsesTheDefaults" xml:space="preserve"><value>No name, so it uses the defaults.</value></data>

@@ -368,7 +368,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string CanSee { get; private set; } = Resources.Strings.UnknownWhileAgentsCantReachTheVault;
 
-    /// <summary>One true sentence about what agents can do with this vault.</summary>
+    /// <summary>Why agents can't reach this vault, or empty while they can.</summary>
     [ObservableProperty]
     internal partial string Status { get; private set; } = string.Empty;
 
@@ -409,23 +409,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Reads the authority and the log again.</summary>
     internal void Refresh() => Read(force: true);
 
-    /// <summary>The status as the screen says it, with nothing allowed without asking.</summary>
-    internal static string Describe(AuthorityStatus status) => Describe(status, []);
-
-    /// <summary>The status as the screen says it.</summary>
+    /// <summary>Why agents can't reach the vault, or empty while this app answers them.</summary>
     /// <param name="status">Who answers agents.</param>
-    /// <param name="allowed">Each kind of value this computer's rules release to every agent without asking.</param>
-    internal static string Describe(AuthorityStatus status, IReadOnlyList<string> allowed) => status switch
+    internal static string Describe(AuthorityStatus status) => status switch
     {
-        AuthorityStatus.Serving serving =>
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"This app (process {serving.Owner.ProcessId}, unlock {serving.Session}) answers agents for this vault while it is unlocked. ")
-            + "AI tools connected to this vault reach it here and can list the item names they are allowed to see. "
-            + "Each credential request is asked about in a prompt window, and nothing is released unless you allow it, "
-            + (allowed.Count == 0
-                ? "or Settings allows that kind of value for every agent."
-                : $"except what Settings allows for every agent: {string.Join(", ", allowed)}."),
+        AuthorityStatus.Serving => string.Empty,
         AuthorityStatus.NotServing notServing => $"Agents cannot reach this vault: {notServing.Reason.TrimEnd('.')}. Lock and unlock the vault to try again.",
         AuthorityStatus.HeldBy held => held.Sentence,
         _ => "Agents cannot reach this vault right now. Lock and unlock the vault to try again.",
@@ -509,12 +497,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         var rules = ReadClients(force);
         CanSee = rules is null || status is not AuthorityStatus.Serving ? Resources.Strings.UnknownWhileAgentsCantReachTheVault : Seen(rules);
 
-        // With agents.toml unreadable every agent request is refused, so nobody is answered without asking.
-        Status = Describe(
-            status,
-            status is AuthorityStatus.Serving && rules is not null
-                ? [.. RuledType.All.Where(type => rules.ForTarget(type).Rule == AccessRule.Allow).Select(type => type.Shown)]
-                : []);
+        Status = Describe(status);
         AuditRefusal = status is AuthorityStatus.Serving && _authority?.LastAuditFailure is { } failure
             ? _authority.LastAuditFailureIsWrite ? Unwritten(failure) : Unrecorded(failure)
             : string.Empty;
