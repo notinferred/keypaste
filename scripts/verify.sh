@@ -38,9 +38,9 @@ compat         Prepare the backend and the app driver, and verify what the built
                KeePassXC: the fixture vault, write-back, keyfiles and XML attachments, and Core.Tests' KeePassXC
                namespace. Never run without being named.
 compile        Locked restore and Release build of both solutions and the consistency project, and dotnet format;
-               no tests, and the build servers stop when it ends. prepush replaces it before a push. Never run without
+               no tests, and the build servers stop when it ends. prepush replaces it before a push to a release branch. Never run without
                being named.
-prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main,
+prepush        What a development machine runs before each push to a release branch or a branch bound for one: only what the change since the merge-base with origin/main,
                or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts, and
                verify-release-matrix.sh when release-targets.json changed; dotnet format of
