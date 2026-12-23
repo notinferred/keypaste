@@ -215,7 +215,6 @@ public static class Strings
     public static string ChooseAFileToAttach => Manager.GetString("ChooseAFileToAttach", CultureInfo.CurrentUICulture)!;
     public static string ChooseAKeyFile => Manager.GetString("ChooseAKeyFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseAVaultToUnlock => Manager.GetString("ChooseAVaultToUnlock", CultureInfo.CurrentUICulture)!;
-    public static string ChooseAnEngineToBuildIt => Manager.GetString("ChooseAnEngineToBuildIt", CultureInfo.CurrentUICulture)!;
     public static string ChooseAnItemToSeeItHere => Manager.GetString("ChooseAnItemToSeeItHere", CultureInfo.CurrentUICulture)!;
     public static string ChooseAnotherFile => Manager.GetString("ChooseAnotherFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseKeyFile => Manager.GetString("ChooseKeyFile", CultureInfo.CurrentUICulture)!;
@@ -1012,9 +1011,7 @@ public static class Strings
     public static string RemoveAndQuit => Manager.GetString("RemoveAndQuit", CultureInfo.CurrentUICulture)!;
     public static string RemoveAttachment => Manager.GetString("RemoveAttachment", CultureInfo.CurrentUICulture)!;
     public static string RemoveCondition => Manager.GetString("RemoveCondition", CultureInfo.CurrentUICulture)!;
-    public static string RemoveConnectionString => Manager.GetString("RemoveConnectionString", CultureInfo.CurrentUICulture)!;
     public static string RemoveEllipsis => Manager.GetString("RemoveEllipsis", CultureInfo.CurrentUICulture)!;
-    public static string RemoveEngine => Manager.GetString("RemoveEngine", CultureInfo.CurrentUICulture)!;
     public static string RemoveField => Manager.GetString("RemoveField", CultureInfo.CurrentUICulture)!;
     public static string RemoveFromFavorites => Manager.GetString("RemoveFromFavorites", CultureInfo.CurrentUICulture)!;
     public static string RemoveFromList => Manager.GetString("RemoveFromList", CultureInfo.CurrentUICulture)!;

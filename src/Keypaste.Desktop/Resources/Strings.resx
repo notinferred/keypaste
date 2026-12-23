@@ -772,7 +772,6 @@
   <data name="ConnectionString" xml:space="preserve"><value>Connection string</value></data>
   <data name="PasteAConnectionStringToFillTheFields" xml:space="preserve"><value>Paste one to fill in the fields.</value></data>
   <data name="ConnectionStringNotRead" xml:space="preserve"><value>Not a connection string keypaste reads. Kept as pasted.</value></data>
-  <data name="RemoveConnectionString" xml:space="preserve"><value>Remove connection string</value></data>
   <data name="StrongPassword" xml:space="preserve"><value>Strong password</value></data>
   <data name="StrongPasswordExplanation" xml:space="preserve"><value>Long and unpredictable enough to resist guessing, and no other item uses it.</value></data>
   <data name="SaveEllipsis" xml:space="preserve"><value>Save…</value></data>
@@ -1017,9 +1016,7 @@
   <data name="UpdateTheOtherUsersValueOne" xml:space="preserve"><value>Update the other user ({0}) to this host and port</value></data>
   <data name="AddAnotherUser" xml:space="preserve"><value>Add another user…</value></data>
   <data name="AddAnotherUserTip" xml:space="preserve"><value>A new Database item with this server's connection, its user and password left blank</value></data>
-  <data name="ChooseAnEngineToBuildIt" xml:space="preserve"><value>Choose an engine to build it.</value></data>
   <data name="BuiltFromTheFields" xml:space="preserve"><value>Built from the fields above.</value></data>
-  <data name="RemoveEngine" xml:space="preserve"><value>Remove engine</value></data>
   <data name="NeverExpires" xml:space="preserve"><value>Never</value></data>
   <data name="ExpiresNever" xml:space="preserve"><value>Remove the expiry</value></data>
   <data name="OpenThisUser" xml:space="preserve"><value>Open this user's item</value></data>

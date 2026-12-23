@@ -9,7 +9,7 @@
       Border.new-item            the pane, on the item pane's ground
       Button.change-kind         the header tile opens the kind menu
       FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
-      FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard; its × shows while pointed at or focused
+      FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard
       Grid.row-help              a line under a row, its words past the name column: the label size in dim; problem, in the danger colour
       TextBlock.value.built      a value built from the other fields, said in words in muted
       ComboBox.field-pick        a quiet choice at the start of the value cell
@@ -88,11 +88,6 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
 
-  <!-- A row's buttons at its end: the × and, for the password, Generate. -->
-  <Style Selector="StackPanel.row-actions">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
   <!-- Generate in the password's row: quiet, 26 high, the wand before its word. -->
   <Style Selector="Button.row-action">
     <Setter Property="Height" Value="{StaticResource KpRowActionHeight}" />

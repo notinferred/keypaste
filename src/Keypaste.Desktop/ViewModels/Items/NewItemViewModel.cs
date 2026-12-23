@@ -97,7 +97,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
         AddFieldCommand = new RelayCommand<NewItemField>(AddField);
-        RemoveFieldCommand = new RelayCommand<NewItemField>(RemoveField);
         SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
         // A password Generate filled stops being regenerated once the person types or pastes over it.
@@ -457,8 +456,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     internal RelayCommand<NewItemField> AddFieldCommand { get; }
 
-    internal RelayCommand<NewItemField> RemoveFieldCommand { get; }
-
     /// <summary>The fields the person added, in the order they were added.</summary>
     internal ObservableCollection<NewItemCustomField> CustomFields { get; } = [];
 
@@ -559,67 +556,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         FieldsChanged();
     }
 
-    private void RemoveField(NewItemField field)
-    {
-        switch (field)
-        {
-            case NewItemField.Username:
-                _hasUsername = false;
-                Username = string.Empty;
-                break;
-            case NewItemField.Password:
-                CloseGenerator();
-                _hasPassword = false;
-                Password.Clear();
-                break;
-            case NewItemField.Url:
-                _hasUrl = false;
-                Url = string.Empty;
-                break;
-            case NewItemField.OneTimeCode:
-                _hasOneTimeCode = false;
-                OneTimeCode.Clear();
-                OneTimeCodeProblem = null;
-                break;
-            case NewItemField.Notes:
-                _hasNotes = false;
-                Notes = string.Empty;
-                break;
-            default:
-                break;
-        }
-
-        FieldsChanged();
-    }
-
-    [RelayCommand]
-    private void RemoveHost()
-    {
-        _hasHost = false;
-        Host = string.Empty;
-        FieldsChanged();
-    }
-
-    [RelayCommand]
-    private void RemoveEngine()
-    {
-        _hasEngine = false;
-        Engine = null;
-        FieldsChanged();
-    }
-
-    [RelayCommand]
-    private void RemoveConnectionString()
-    {
-        _hasConnectionString = false;
-        ConnectionString.Clear();
-        ConnectionStringNote = null;
-        FieldsChanged();
-    }
-
     /// <summary>
-    /// Fills the host, port, user, password, database and options from the connection string just pasted, adding back any of their
-    /// rows the person removed; the string stays whole in its row, and one it cannot read fills nothing and says so.
+    /// Fills the host, port, user, password, database and options from the connection string just pasted, adding a row for options
+    /// when it has some; the string stays whole in its row, and one it cannot read fills nothing and says so.
     /// </summary>
     private void FillFromConnectionString()
     {
@@ -632,12 +571,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         ConnectionStringNote = null;
-        _hasHost = true;
         Host = parts.Host;
 
         if (DatabaseEngines.ForScheme(parts.Scheme) is { } engine)
         {
-            _hasEngine = true;
             Engine = engine;
         }
 
@@ -649,14 +586,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         if (parts.Username.Length > 0)
         {
-            _hasUsername = true;
             Username = parts.Username;
         }
 
         if (parts.Password.Length > 0)
         {
             CloseGenerator();
-            _hasPassword = true;
             Password.Replace(parts.Password);
         }
 
@@ -673,16 +608,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
 
         field?.Fill(value);
-    }
-
-    [RelayCommand]
-    private void RemoveKey()
-    {
-        _hasKey = false;
-        KeyName = string.Empty;
-        KeyValue.Clear();
-        KeyValueProblem = null;
-        FieldsChanged();
     }
 
     private void RemoveCustomField(NewItemCustomField field)
@@ -784,7 +709,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Whether a database's Engine row shows, the menu that gives its DATABASE_URL its scheme.</summary>
     internal bool ShowsEngine => _hasEngine;
 
-    /// <summary>The database's engine, or null once its row is removed.</summary>
+    /// <summary>The database's engine, or null for any other kind.</summary>
     [ObservableProperty]
     internal partial DatabaseEngine? Engine { get; set; }
 
@@ -808,9 +733,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// </summary>
     private void RefreshDatabaseUrl()
     {
-        if (CustomFields.FirstOrDefault(custom => custom.IsBuilt) is { } url)
+        if (CustomFields.FirstOrDefault(custom => custom.IsBuilt) is { } field && DatabaseUrl() is { } url)
         {
-            url.ShowBuilt(DatabaseUrl() ?? Strings.ChooseAnEngineToBuildIt, _hasEngine && Engine is not null ? BuiltFrom() : Strings.ChooseAnEngineToBuildIt);
+            field.ShowBuilt(url, BuiltFrom());
         }
     }
 
@@ -872,7 +797,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             Engine = engine;
         }
 
-        _hasHost = true;
         Host = server.Host;
         FillCustomField(PortField, server.Port);
         FillCustomField(DatabaseField, server.Database);

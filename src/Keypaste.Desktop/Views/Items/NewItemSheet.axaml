@@ -21,27 +21,20 @@
           <TextBox Classes="bare field-name" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="STRIPE_SECRET_KEY" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <ctl:FieldRow.Actions>
-          <Panel>
-            <ctl:HoverActions>
-              <Button Classes="icon ghost sm" IsVisible="{Binding IsPreset}" Command="{Binding RemoveCommand}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
-                <ctl:KpIcon Classes="small" Icon="x" />
-              </Button>
-            </ctl:HoverActions>
-            <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">
-              <ctl:KpIcon Classes="small" Icon="ellipsis" />
-              <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                  <MenuItem Header="{x:Static res:Strings.FieldType}" ItemsSource="{Binding TypeMenu}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
-                    <MenuItem.Icon><ctl:KpIcon Icon="sliders" /></MenuItem.Icon>
-                  </MenuItem>
-                  <Separator />
-                  <MenuItem Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
-                    <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
-                  </MenuItem>
-                </ctl:ButtonMenu>
-              </Button.Flyout>
-            </Button>
-          </Panel>
+          <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">
+            <ctl:KpIcon Classes="small" Icon="ellipsis" />
+            <Button.Flyout>
+              <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{x:Static res:Strings.FieldType}" ItemsSource="{Binding TypeMenu}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+                  <MenuItem.Icon><ctl:KpIcon Icon="sliders" /></MenuItem.Icon>
+                </MenuItem>
+                <Separator />
+                <MenuItem Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.RemoveValue}}">
+                  <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                </MenuItem>
+              </ctl:ButtonMenu>
+            </Button.Flyout>
+          </Button>
         </ctl:FieldRow.Actions>
         <StackPanel>
           <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding TakesCell}">
@@ -112,13 +105,6 @@
                 <ctl:GroupedRows>
 
                   <ctl:FieldRow x:Name="KeyNameRow" Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasKeyNameProblem}" Label="{x:Static res:Strings.Name}" IsVisible="{Binding ShowsKey}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveKeyCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveKey}" AutomationProperties.Name="{x:Static res:Strings.RemoveKey}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <StackPanel>
                       <ctl:FieldCell Classes="in-place no-slot">
                         <TextBox x:Name="NewItemKeyName" Classes="bare mono" Text="{Binding KeyName}" PlaceholderText="OPENAI_API_KEY" AutomationProperties.Name="{x:Static res:Strings.Name}" ToolTip.Tip="{x:Static res:Strings.TheNameAProjectReadsItUnderX9a2ebe}" />
@@ -141,13 +127,6 @@
 
                   <!-- Masked, since a connection string holds the password; pasting one fills the rows under it. -->
                   <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasConnectionStringNote}" Label="{x:Static res:Strings.ConnectionString}" IsVisible="{Binding ShowsConnectionString}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveConnectionStringCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveConnectionString}" AutomationProperties.Name="{x:Static res:Strings.RemoveConnectionString}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <ctl:FieldCell Classes="in-place no-slot">
                       <ctl:MaskedInput x:Name="NewItemConnectionString" Classes="bare" Sink="{Binding ConnectionString}" MaskedLength="{Binding ConnectionString.MaskedLength}" PlaceholderText="{x:Static res:Strings.PasteAConnectionString}" AutomationProperties.Name="{x:Static res:Strings.ConnectionString}" />
                     </ctl:FieldCell>
@@ -169,24 +148,10 @@
 
                   <!-- The engine gives the DATABASE_URL its scheme; a pasted string chooses it. -->
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Engine}" IsVisible="{Binding ShowsEngine}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveEngineCommand}" ToolTip.Tip="{x:Static res:Strings.RemoveEngine}" AutomationProperties.Name="{x:Static res:Strings.RemoveEngine}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <ComboBox x:Name="NewItemEngine" Classes="quiet field-pick" ItemsSource="{x:Static core:DatabaseEngines.All}" SelectedItem="{Binding Engine}" AutomationProperties.Name="{x:Static res:Strings.Engine}" />
                   </ctl:FieldRow>
 
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Host}" IsVisible="{Binding ShowsHost}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveHostCommand}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Host}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <ctl:FieldCell Classes="in-place no-slot">
                       <TextBox x:Name="NewItemHost" Classes="bare" Text="{Binding Host}" PlaceholderText="{Binding HostExample}" AutomationProperties.Name="{x:Static res:Strings.Host}" />
                     </ctl:FieldCell>
@@ -202,13 +167,6 @@
                   </ItemsControl>
 
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{Binding SelectedTemplate.UsernameLabel, FallbackValue={x:Static res:Strings.Username}}" IsVisible="{Binding ShowsUsername}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Username}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Username}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <!-- Lists the usernames this vault already uses that hold what is typed, under the row, since its text keeps to the row's end. -->
                     <ctl:FieldCell Classes="in-place no-slot">
                       <ctl:UsernameBox x:Name="NewEntryUsername"
@@ -227,19 +185,12 @@
                   <!-- The password starts empty; Generate at the row's end fills it, and the generator it opens sets how. -->
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Password}" IsVisible="{Binding ShowsPassword}">
                     <ctl:FieldRow.Actions>
-                      <StackPanel Classes="row-actions">
-                        <ctl:HoverActions>
-                          <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Password}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Password}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                            <ctl:KpIcon Classes="small" Icon="x" />
-                          </Button>
-                        </ctl:HoverActions>
-                        <Button x:Name="NewEntryGenerate" Classes="ghost row-action" Command="{Binding OpenGeneratorCommand}" ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
-                          <StackPanel Classes="icon-label">
-                            <ctl:KpIcon Classes="small" Icon="wand-2" />
-                            <TextBlock Text="{x:Static res:Strings.Generate}" />
-                          </StackPanel>
-                        </Button>
-                      </StackPanel>
+                      <Button x:Name="NewEntryGenerate" Classes="ghost row-action" Command="{Binding OpenGeneratorCommand}" ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}" AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
+                        <StackPanel Classes="icon-label">
+                          <ctl:KpIcon Classes="small" Icon="wand-2" />
+                          <TextBlock Text="{x:Static res:Strings.Generate}" />
+                        </StackPanel>
+                      </Button>
                     </ctl:FieldRow.Actions>
                     <StackPanel>
                       <ctl:FieldCell Classes="in-place no-slot">
@@ -259,13 +210,6 @@
                   </ItemsControl>
 
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.URL}" IsVisible="{Binding ShowsUrl}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Url}" ToolTip.Tip="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.URL}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <ctl:FieldCell Classes="in-place no-slot">
                       <TextBox x:Name="NewEntryUrl" Classes="bare" Text="{Binding Url}" PlaceholderText="{x:Static res:Strings.WebsitePlaceholder}" AutomationProperties.Name="{x:Static res:Strings.URL}" />
                     </ctl:FieldCell>
@@ -273,13 +217,6 @@
 
                   <!-- A one-time code's setup key is the seed every code is computed from: Add setup key… opens its masked input in the row. -->
                   <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasOneTimeCodeProblem}" Label="{x:Static res:Strings.OneTimeCode}" IsVisible="{Binding ShowsOneTimeCode}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.OneTimeCode}" ToolTip.Tip="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.OneTimeCode}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <StackPanel>
                       <ctl:FieldCell Classes="no-slot" IsVisible="{Binding !TakesSetupKey}">
                         <Button x:Name="NewItemAddSetupKey" Classes="link" Content="{x:Static res:Strings.AddSetupKey}" Command="{Binding AddSetupKeyCommand}" />
@@ -294,13 +231,6 @@
                   </ctl:FieldRow>
 
                   <ctl:FieldRow Classes="item-field draft adaptive" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding ShowsNotes}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Notes}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Notes}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
                     <ctl:FieldCell Classes="in-place no-slot">
                       <TextBox x:Name="NewItemNotes" Classes="bare lines" AcceptsReturn="True" Text="{Binding Notes}" PlaceholderText="{x:Static res:Strings.AddANote}" AutomationProperties.Name="{x:Static res:Strings.Notes}" />
                     </ctl:FieldCell>

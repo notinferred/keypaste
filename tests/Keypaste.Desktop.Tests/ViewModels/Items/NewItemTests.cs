@@ -175,17 +175,22 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_database_url_can_be_removed_and_is_written_only_with_a_host()
+    public void A_database_url_is_written_only_with_a_host()
     {
         var form = NewItemForm.Open(_entries, "no host", ItemTemplate.Database);
         _entries.ConfirmAddCommand.Press();
         Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no host")).Fields, field => field.Name == DatabaseEngines.UrlField);
 
-        form = NewItemForm.Open(_entries, "no url", ItemTemplate.Database);
+        form = NewItemForm.Open(_entries, "with host", ItemTemplate.Database);
         form.Host = "db.acme.internal";
-        form.TrailCustomFields.Single(field => field.IsBuilt).RemoveCommand.Press();
         _entries.ConfirmAddCommand.Press();
-        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "no url")).Fields, field => field.Name == DatabaseEngines.UrlField);
+        Assert.Contains(Reopened(new EntryName(string.Empty, "with host")).Fields, field => field.Name == DatabaseEngines.UrlField);
+
+        // One not wanted is deleted from the saved item.
+        var saved = _entries.Detail!;
+        saved.BeginRemoveField(saved.Fields.Single(field => field.Name == DatabaseEngines.UrlField));
+        saved.ConfirmRemoveFieldCommand.Press();
+        Assert.DoesNotContain(Reopened(new EntryName(string.Empty, "with host")).Fields, field => field.Name == DatabaseEngines.UrlField);
     }
 
     [Fact]
@@ -278,18 +283,14 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public async Task A_pasted_connection_string_brings_back_the_rows_it_fills()
+    public async Task A_pasted_connection_string_adds_a_row_for_its_options()
     {
         var form = NewItemForm.Open(_entries, "cache", ItemTemplate.Database);
-        form.RemoveHostCommand.Execute(null);
-        form.RemoveEngineCommand.Execute(null);
-        form.RemoveFieldCommand.Execute(NewItemField.Username);
-        form.PresetCustomFields[0].RemoveCommand.Execute(null);
+        Assert.DoesNotContain(form.TrailCustomFields, field => field.Name == NewItemViewModel.OptionsField);
 
         _clipboard.Plant("Server=tcp:sql.example.com,1433;Database=orders;User Id=sa;Password=pw;Encrypt=True");
         await form.ConnectionString.Paste();
 
-        Assert.True(form.ShowsHost && form.ShowsUsername && form.ShowsPassword && form.ShowsEngine);
         Assert.Equal(("sql.example.com", "sa", "SQL Server"), (form.Host, form.Username, form.Engine?.Name));
         Assert.Contains((NewItemViewModel.PortField, "1433"), form.PresetCustomFields.Select(field => (field.Name, field.Value)));
         Assert.Contains((NewItemViewModel.OptionsField, "Encrypt=True"), form.TrailCustomFields.Select(field => (field.Name, field.ComposeValue())));
@@ -318,11 +319,15 @@ public sealed class NewItemTests : IDisposable
         Assert.True(form.ShowsUsername && form.ShowsPassword && form.ShowsUrl && form.ShowsNotes);
         Assert.DoesNotContain(form.FieldOptions, option => option.Field is NewItemField.Username or NewItemField.Password or NewItemField.Url or NewItemField.Notes);
         Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.Tags);
+        _entries.CancelAddCommand.Press();
 
-        form.RemoveFieldCommand.Execute(NewItemField.Url);
+        var note = NewItemForm.Open(_entries, template: ItemTemplate.Note);
 
-        Assert.False(form.ShowsUrl);
-        Assert.Contains(form.FieldOptions, option => option.Field == NewItemField.Url);
+        Assert.False(note.ShowsUrl);
+        Assert.Contains(note.FieldOptions, option => option.Field == NewItemField.Url);
+        note.AddFieldCommand.Execute(NewItemField.Url);
+        Assert.True(note.ShowsUrl);
+        Assert.DoesNotContain(note.FieldOptions, option => option.Field == NewItemField.Url);
     }
 
     [Fact]
@@ -626,14 +631,13 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_presets_field_is_removable_and_one_left_empty_is_neither_written_nor_a_draft()
+    public void A_presets_field_left_empty_is_neither_written_nor_a_draft()
     {
         var form = NewItemForm.Open(_entries, "card", ItemTemplate.Card);
 
         Assert.Equal(["Cardholder name", "Number", "Expiration date", "Security code"], form.CustomFields.Select(custom => custom.Name));
         Assert.True(form.CustomFields.Single(custom => custom.Name == "Number").IsProtected);
 
-        form.CustomFields.Single(custom => custom.Name == "Expiration date").RemoveCommand.Press();
         form.CustomFields.Single(custom => custom.Name == "Cardholder name").Value = "M Okafor";
         Assert.NotNull(form.UnsavedDraft);
         _entries.ConfirmAddCommand.Press();
@@ -755,20 +759,13 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_one_time_code_is_a_field_any_kind_can_add_and_removing_it_clears_what_was_typed()
+    public void A_one_time_code_is_a_field_any_kind_can_add()
     {
         var form = NewItemForm.Open(_entries, "recovery", ItemTemplate.Note);
         Assert.False(form.ShowsOneTimeCode);
 
         form.AddFieldCommand.Execute(NewItemField.OneTimeCode);
         Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.OneTimeCode);
-        Type(form.OneTimeCode, "gezd gnbv gy3t qojq");
-        form.RemoveFieldCommand.Execute(NewItemField.OneTimeCode);
-
-        Assert.False(form.ShowsOneTimeCode);
-        Assert.False(form.OneTimeCode.HasValue);
-
-        form.AddFieldCommand.Execute(NewItemField.OneTimeCode);
         Type(form.OneTimeCode, "gezd gnbv gy3t qojq gezd gnbv gy3t qojq");
         _entries.ConfirmAddCommand.Press();
 
