@@ -148,7 +148,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Agents › Every agent: the rules every agent follows until the person adds an exception on its page; null where nothing here answers agents.</summary>
     internal AgentRulesViewModel? EveryAgent { get; }
 
-    internal bool OffersEveryAgent => EveryAgent is not null;
+    /// <summary>Whether the list offers Every agent: once it lists an agent or a tool to follow its rules, which hold either way.</summary>
+    internal bool OffersEveryAgent => EveryAgent is not null && _rows.Count > 0;
 
     /// <summary>Whether the detail shows Every agent rather than the chosen agent.</summary>
     [ObservableProperty]
@@ -552,8 +553,16 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
         Place(listed);
         Section();
+
+        if (_rows.Count == 0)
+        {
+            ShowsEveryAgent = false;
+        }
+
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ShowsEmpty));
+        OnPropertyChanged(nameof(OffersEveryAgent));
+        OpenEveryAgentCommand.NotifyCanExecuteChanged();
 
         foreach (var (key, row) in _byKey.Where(pair => !listed.Contains(pair.Value)).ToList())
         {

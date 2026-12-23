@@ -6,7 +6,11 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Agents;
+using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Agents;
@@ -98,6 +102,52 @@ public sealed class EveryAgentPageTests
         Assert.True(model.ShowsEveryAgent);
 
         Assert.DoesNotContain(SettingsSectionChoice.All, section => section.AutomationId == "SectionAgents");
+    });
+
+    /// <summary>An empty list offers only Connect; Every agent shows with the first agent and goes, its page too, with the last.</summary>
+    [Fact]
+    public Task Every_agent_shows_only_while_an_agent_is_listed() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(listsAgents: false);
+        Assert.Empty(agents.Model.Rows);
+        Assert.True(IsShown("NoAgents"));
+        Assert.False(IsShown("OpenEveryAgent"));
+        Assert.False(agents.Model.OpenEveryAgentCommand.CanExecute(null));
+
+        await using (await agents.AttachAsync(new AttachClient("Zed", "1.0", null)))
+        {
+            agents.Settle();
+            Assert.False(IsShown("NoAgents"));
+            Shown<Button>(agents.Window, "OpenEveryAgent").Command!.Press();
+            agents.Settle();
+            Assert.True(IsShown("EveryAgentPage"));
+        }
+
+        await Eventually.HoldsAsync(() => { agents.Settle(); return agents.Model.Rows.Count == 0; }, TimeSpan.FromSeconds(10), "the agent stayed listed");
+        Assert.True(IsShown("NoAgents"));
+        Assert.False(IsShown("OpenEveryAgent"));
+        Assert.False(IsShown("EveryAgentPage"));
+
+        bool IsShown(string name) => agents.Window.GetVisualDescendants().OfType<Control>().Any(control => control.Name == name && control.IsEffectivelyVisible);
+    });
+
+    /// <summary>With the row gone the default rules still decide the first agent's requests: a password is asked, a website is not.</summary>
+    [Fact]
+    public Task The_default_rules_hold_for_the_first_agent_of_an_empty_list() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(listsAgents: false, arrange: vault =>
+            vault.UpdateEntry(new VaultEntry { Title = "example", Password = TempVault.ExamplePassword, Url = "https://example.com" }));
+        Assert.False(agents.Model.OffersEveryAgent);
+        Assert.False(Rules(agents).EveryAgentRuns);
+        agents.Person.Hold = true;
+
+        var website = await agents.RequestAsync("url");
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (website!.Decision, website.Method));
+
+        var password = agents.RequestAsync("password");
+        await Eventually.HoldsAsync(() => agents.Authority.Activity.Waiting.Count == 1, TimeSpan.FromSeconds(10), "the password was not asked");
+        agents.Clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(AuditDecision.Denied, (await password)!.Decision);
     });
 
     [Fact]
