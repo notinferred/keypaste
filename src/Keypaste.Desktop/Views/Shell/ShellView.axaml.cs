@@ -334,7 +334,7 @@ internal sealed partial class ShellView : UserControl
 
         foreach (var vault in shell.VaultMenuRows)
         {
-            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Classes = { "vault-choice-row" } };
+            var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Classes = { "menu-choice-row", "vault" } };
             header.Children.Add(new TextBlock { Text = vault.Title, TextTrimming = TextTrimming.CharacterEllipsis });
             var state = new TextBlock { Text = vault.State, Classes = { "state" } };
             Grid.SetColumn(state, 1);

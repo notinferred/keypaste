@@ -4,6 +4,8 @@
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:items="using:Keypaste.Desktop.Views.Items"
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             xmlns:shellvm="using:Keypaste.Desktop.ViewModels.Shell"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:pres="using:Keypaste.Desktop.Presentation"
              xmlns:core="using:Keypaste.Core"
@@ -48,59 +50,26 @@
   </UserControl.Styles>
 
   <!-- Projects (DESIGN DX-025, DX-026; A70 to A74), on the shell's item pane tint: with a project open from the sidebar, its stages in the list pane and the chosen stage's
-       variables in the item pane; with none open, the projects to choose from. Narrow, the pane takes the list's place with a way back. -->
+       variables in the item pane; with none in the vault, the empty state alone. Narrow, only the item pane, under the project's name. -->
   <Panel>
   <ctl:ListDetail x:Name="Split"
                   ListWidth="{x:Static shell:WindowChrome.ListWidth}"
-                  DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}">
-    <ctl:ListDetail.ShowsDetail>
-      <MultiBinding Converter="{x:Static BoolConverters.Or}">
-        <Binding Path="HasOpenProject" />
-        <Binding Path="IsAdding" />
-      </MultiBinding>
-    </ctl:ListDetail.ShowsDetail>
-
+                  DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
+                  ShowsList="{Binding !IsEmpty}"
+                  ShowsDetail="True">
     <Border x:Name="EnvironmentsColumn" Classes="list-pane" ZIndex="1">
       <Panel>
-        <!-- No project open: the projects, each its icon and name, with search. -->
-        <DockPanel IsVisible="{Binding ShowsProjects}">
-          <StackPanel DockPanel.Dock="Top" Classes="list-head">
-            <!-- The toolbar's New over the screen adds a project, so the list's heading holds none of its own. -->
-            <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,Auto,*">
-              <TextBlock x:Name="EnvironmentsTitle" Classes="list-title" Text="{x:Static res:Strings.ProjectsList}" />
-              <TextBlock Grid.Column="1" Classes="list-count" Text="{Binding ListCount}" />
-            </Grid>
-            <ctl:SearchField x:Name="EnvironmentSearch" Text="{Binding ListSearch}" PlaceholderText="{x:Static res:Strings.Search}"
-                             AutomationProperties.Name="{x:Static res:Strings.SearchProjects}" />
-          </StackPanel>
-          <Panel>
-            <ctl:EmptyState Classes="raised" IsVisible="{Binding ShowsNoMatch}" Text="{x:Static res:Strings.NoProjectMatches}" />
-            <ListBox Name="EnvironmentRows"
-                     AutomationProperties.Name="{x:Static res:Strings.ProjectsList}"
-                     Classes="line-rows"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     ItemsSource="{Binding Rows}"
-                     SelectedItem="{Binding SelectedRow}">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:EnvListRow">
-                  <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Subtitle}">
-                    <ctl:KpIcon Classes="row-kind" Icon="box" />
-                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Subtitle}" />
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </Panel>
-        </DockPanel>
-
         <!-- A project open: its name, then its stages under their heading, each its icon, its name and protected at its end, and Add a stage. -->
         <DockPanel x:Name="StagesColumn" IsVisible="{Binding ShowsStages}">
-          <StackPanel DockPanel.Dock="Top" Classes="list-head">
+          <!-- Beside the sidebar, which lists the projects, the name is text; over the rail it opens their menu. -->
+          <StackPanel DockPanel.Dock="Top" Classes="list-head"
+                      IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsSidebar, FallbackValue=True}">
             <Grid Height="{DynamicResource KpBarHeight}" ColumnDefinitions="Auto,*">
               <TextBlock x:Name="ProjectTitle" Classes="list-title mono" Text="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}" />
             </Grid>
           </StackPanel>
+          <projects:ProjectSwitcher DockPanel.Dock="Top"
+                                    IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsRail, FallbackValue=False}" />
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel">
               <ListBox Name="StageRows"
@@ -188,15 +157,9 @@
     </Border>
 
     <DockPanel>
-      <Border DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
-        <Button x:Name="BackToEnvironments" Classes="ghost sm back-link" Command="{Binding CloseCommand}"
-                AutomationProperties.Name="{Binding Source={x:Static res:Strings.ProjectsList}, StringFormat={x:Static res:Strings.BackToValue}}">
-          <StackPanel>
-            <ctl:KpIcon Classes="small" Icon="chevron-left" />
-            <TextBlock Text="{x:Static res:Strings.ProjectsList}" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-      </Border>
+      <Panel DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
+        <projects:ProjectSwitcher IsVisible="{Binding ShowsStages}" />
+      </Panel>
 
       <!-- New project's header, as a new item's: the name typed in place on the edit line, the danger line and why under it when it is refused,
            with Open it for a name already taken, else the vault it is made in; and Cancel. -->

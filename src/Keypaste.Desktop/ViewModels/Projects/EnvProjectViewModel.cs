@@ -159,9 +159,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>The name as the card draws it.</summary>
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
 
-    /// <summary>The environment's two letters for its tile.</summary>
-    internal string Initials => EnvListRow.InitialsOf(DisplayName);
-
     /// <summary>Imports a <c>.env</c> into this project.</summary>
 
     /// <summary>The project's folder on this computer.</summary>

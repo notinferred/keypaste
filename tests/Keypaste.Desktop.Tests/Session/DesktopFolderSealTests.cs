@@ -6,12 +6,16 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Cards;
 using Xunit;
 using static Keypaste.Desktop.Tests.Session.DesktopApprovalTests;
@@ -66,6 +70,66 @@ public sealed class DesktopFolderSealTests
             Click(app.Windows[^1], "Deny");
             Assert.Equal(EnvOutcome.Declined, (await again.WaitAsync(_wait, Token))?.Set.Outcome);
         });
+
+    /// <summary>
+    /// Renaming a stage of the project Projects opens on, or of one chosen after it, ends the terminal's grant its folder's file
+    /// was loaded under: the next load asks, and the grant for another stage stands.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Renaming_a_stage_on_the_projects_screen_asks_the_folders_terminal_again(bool openedAgain) =>
+        HeadlessSession.On(async () =>
+        {
+            await using var app = await PromptedApp.StartAsync(seed: vault =>
+            {
+                ProjectSealKey.Ensure(vault, "ci");
+                ProjectVariables.Set(vault, "ci", "staging", "DEPLOY_KEY", Sentinel);
+            });
+            app.ShellPeer = () => DesktopShellApprovalTests.InShell("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal");
+            var (folder, bytes) = Sealed(app, "work");
+            await using var client = await app.ConnectAsync();
+            var staging = new ShellLoadRequest(Id(app), "staging", folder, ShellKind.Zsh, 300) { Vault = app.Vault, Session = app.SessionId, Folder = folder, SealedFile = bytes };
+            var first = client.LoadShellAsync(staging, Token).AsTask();
+            Assert.IsType<FolderAllowWindow>(await app.PromptAsync());
+            await AllowAsync(app);
+            Assert.IsType<ShellApprovalWindow>(await app.PromptAsync(2));
+            await AllowAsync(app);
+            Assert.Equal(EnvOutcome.Resolved, (await first.WaitAsync(_wait, Token))?.Set.Outcome);
+            var other = client.LoadShellAsync(staging with { Stage = "dev" }, Token).AsTask();
+            await app.PromptAsync(3);
+            await AllowAsync(app);
+            Assert.Equal(EnvOutcome.Resolved, (await other.WaitAsync(_wait, Token))?.Set.Outcome);
+
+            using var shell = new ShellViewModel(app.Authority.Session, app.Home, app.Authority, clock: app.Clock);
+            shell.Current = Destinations.Of(DestinationKind.EnvSets);
+            var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+
+            if (openedAgain)
+            {
+                screen.OpenCommand.Execute("ci");
+            }
+
+            var project = screen.OpenProject!;
+            Assert.Equal("ci", project.Name);
+            project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
+            project.StageRenameTo = "qa";
+            await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+            Assert.Equal("qa", project.SelectedProfile);
+
+            Assert.False((await client.IsShellGrantAliveAsync(staging, Token))?.Alive);
+            Assert.True((await client.IsShellGrantAliveAsync(staging with { Stage = "dev" }, Token))?.Alive);
+            var renamed = client.LoadShellAsync(staging with { Stage = "qa" }, Token).AsTask();
+            Assert.IsType<ShellApprovalWindow>(await app.PromptAsync(4));
+            await AllowAsync(app);
+            Assert.Equal(EnvOutcome.Resolved, (await renamed.WaitAsync(_wait, Token))?.Set.Outcome);
+        });
+
+    private static async Task AllowAsync(PromptedApp app)
+    {
+        await app.ArmAsync();
+        Click(app.Windows[^1], "AllowOnce");
+    }
 
     // SECURITY law 3: a project found in another unlocked vault is named with that vault, not the one the request named.
     [Fact]
@@ -321,7 +385,7 @@ public sealed class DesktopFolderSealTests
 
             Assert.False(window.FindControl<Button>("AllowOnce")!.IsEffectivelyVisible);
             Assert.False(((FileSealViewModel)window.DataContext!).AllowOnceCommand.CanExecute(null));
-            Assert.Contains("keypaste project use", Text(window, "ConsequenceText"), StringComparison.Ordinal);
+            Assert.Contains("run `keypaste lock`, then `keypaste project use` in its folder", Text(window, "ConsequenceText"), StringComparison.Ordinal);
             Assert.Equal("One line now holds a value in the clear: anyone who reads this file or its git history sees it.", Text(window, "LiteralWarningText"));
             Assert.Equal("+ 1 more line", Text(window, "MoreText"));
 

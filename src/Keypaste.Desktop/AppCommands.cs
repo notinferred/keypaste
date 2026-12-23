@@ -96,7 +96,6 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _paneMenu;
     private readonly IReadOnlyList<AppMenuEntry> _trashMenu;
     private readonly IReadOnlyList<AppMenuEntry> _revisionMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _projectMenu;
     private readonly IReadOnlyList<AppMenuEntry> _stageMenu;
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
@@ -396,7 +395,6 @@ internal sealed class AppCommands : IShellMenus
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
         _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" }];
-        _projectMenu = [addKey, pasteDotEnv, importIntoProject, addStage, addItem, _line, copyDotEnv, exportReferences, _line, renameProject, deleteProject];
         _vaultMenu =
         [
             new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
@@ -759,7 +757,7 @@ internal sealed class AppCommands : IShellMenus
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvListRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
             or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -793,9 +791,6 @@ internal sealed class AppCommands : IShellMenus
                 return _revisionMenu;
             case EnvProfileColumn when Project() is not null:
                 return Bound(_stageMenu, row);
-            case EnvListRow environment when shell.Content is EnvSetsViewModel screen:
-                screen.SelectedRow = environment;
-                return Bound(_projectMenu, row);
             case VaultRow:
                 return Bound(_vaultMenu, row);
             case FolderRow:
@@ -887,11 +882,7 @@ internal sealed class AppCommands : IShellMenus
 
     private SharingViewModel? Links() => Unmodal()?.Content as SharingViewModel;
 
-    // The project open, unless a context menu opened on a project's row that is not this one.
-    private EnvProjectViewModel? Project() =>
-        (Unmodal()?.Content as EnvSetsViewModel)?.OpenProject is { } open && (_context is not EnvListRow row || string.Equals(row.Name, open.Name, StringComparison.Ordinal))
-            ? open
-            : null;
+    private EnvProjectViewModel? Project() => (Unmodal()?.Content as EnvSetsViewModel)?.OpenProject;
 
     private EnvEnvironmentEntries? EnvironmentInView() =>
         Project() is { } project

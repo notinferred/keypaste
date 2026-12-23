@@ -2,7 +2,6 @@ using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -36,6 +35,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private readonly IVaultFilePicker? _picker;
     private readonly Action<string, ToastTone>? _toast;
     private readonly Action<EntryName>? _openItem;
+    private readonly ProjectConnections _connections;
 
     private EnvProjectViewModel? _open;
 
@@ -44,7 +44,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         ClipboardCountdown clipboard,
         IVaultFilePicker? picker = null,
         Action<string, ToastTone>? toast = null,
-        Action<EntryName>? openItem = null)
+        Action<EntryName>? openItem = null,
+        ProjectConnections? connections = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -54,8 +55,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         _picker = picker;
         _toast = toast;
         _openItem = openItem;
+        _connections = connections ?? new();
 
-        CloseCommand = new RelayCommand(() => Open(null));
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
         CancelAddCommand = new RelayCommand(CancelAdd, () => IsAdding);
         ConfirmAddCommand = new RelayCommand(StartBlank, () => IsAdding);
@@ -64,8 +65,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         StartFolderCommand = new AsyncRelayCommand(StartFolderAsync, () => StartsReady && _picker is not null);
         OpenTakenCommand = new RelayCommand(OpenTaken, () => IsNameTaken);
         BeginImportCommand = new RelayCommand(BeginAdd, () => !IsAdding);
-        RenameRowCommand = new RelayCommand<EnvListRow>(row => Act(row, project => project.BeginRenameCommand));
-        DeleteRowCommand = new RelayCommand<EnvListRow>(row => Act(row, project => project.BeginDeleteCommand));
         ConfirmFixCommand = new AsyncRelayCommand(ConfirmFixAsync, () => PendingFix is not null);
         CancelFixCommand = new RelayCommand(() => PendingFix = null, () => PendingFix is not null);
 
@@ -81,117 +80,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasProjects), nameof(IsEmpty))]
     internal partial IReadOnlyList<string> Projects { get; private set; } = [];
-
-    partial void OnProjectsChanged(IReadOnlyList<string> value) => ListRows();
-
-    /// <summary>The list's rows, as Items lists items: every environment, and one just made that holds nothing yet, matching the search.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedRow), nameof(ShowsNoMatch))]
-    internal partial IReadOnlyList<EnvListRow> Rows { get; private set; } = [];
-
-    /// <summary>How many environments the list holds, beside its title.</summary>
-    internal string ListCount => _listed.Count > 0 ? _listed.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
-
-    /// <summary>The list's search, by name.</summary>
-    internal string ListSearch
-    {
-        get => _listSearch;
-        set
-        {
-            if (SetProperty(ref _listSearch, value ?? string.Empty))
-            {
-                ListRows();
-            }
-        }
-    }
-
-    /// <summary>Whether the search hides every environment.</summary>
-    internal bool ShowsNoMatch => _listed.Count > 0 && Rows.Count == 0;
-
-    /// <summary>The row of the open environment; choosing another opens it.</summary>
-    internal EnvListRow? SelectedRow
-    {
-        get => Rows.FirstOrDefault(row => string.Equals(row.Name, _open?.Name, StringComparison.Ordinal));
-        set
-        {
-            // Rebuilt rows equal the old ones, and the list writes its old choice back while it takes them: only a person's choice opens one.
-            if (!_listing && value is not null && !string.Equals(value.Name, _open?.Name, StringComparison.Ordinal))
-            {
-                Open(value.Name);
-            }
-        }
-    }
-
-    /// <summary>A row's Rename…, from its context menu: opens it and asks for the new name.</summary>
-    internal RelayCommand<EnvListRow> RenameRowCommand { get; }
-
-    /// <summary>A row's Delete…, from its context menu: opens it and says what deleting does.</summary>
-    internal RelayCommand<EnvListRow> DeleteRowCommand { get; }
-
-    private IReadOnlyList<EnvListRow> _listed = [];
-    private string _listSearch = string.Empty;
-    private bool _listing;
-
-    /// <summary>Builds the rows from the catalog read last, with each one's stages and folder.</summary>
-    private void ListRows()
-    {
-        var folders = FoldersByProject();
-        var names = Projects.ToList();
-
-        if (_open is { } open && !names.Contains(open.Name, StringComparer.Ordinal))
-        {
-            names.Add(open.Name);
-        }
-
-        _listed =
-        [
-            .. names.Select(name =>
-            {
-                var stages = _stages.GetValueOrDefault(name);
-                var folder = folders.GetValueOrDefault(name) is { } allowed ? ProjectFolderViewModel.ShownPath(allowed) : null;
-                return new EnvListRow(name, UseText.EnvironmentSubtitle(stages, folder));
-            }),
-        ];
-
-        var search = ListSearch.Trim();
-        _listing = true;
-
-        try
-        {
-            Rows = search.Length == 0 ? _listed : [.. _listed.Where(row => row.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase))];
-        }
-        finally
-        {
-            _listing = false;
-        }
-
-        OnPropertyChanged(nameof(SelectedRow));
-        OnPropertyChanged(nameof(ListCount));
-    }
-
-    private Dictionary<string, int> _stages = new(StringComparer.Ordinal);
-
-    /// <summary>Each project's first folder this computer allowed, by the project's name.</summary>
-    private Dictionary<string, string> FoldersByProject()
-    {
-        using var read = _session.Read();
-        Dictionary<string, string> folders = new(StringComparer.Ordinal);
-
-        if (read.Vault is not { } vault || _session.FoldersOf(vault) is not { } allows)
-        {
-            return folders;
-        }
-
-        foreach (var allow in allows.All())
-        {
-            if (ProjectRecords.FindById(vault, allow.ProjectId) is { } record)
-            {
-                folders.TryAdd(record.Name, allow.Folder);
-            }
-        }
-
-        return folders;
-    }
 
     internal bool HasProjects => Projects.Count > 0;
 
@@ -233,9 +121,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             {
                 OnPropertyChanged(nameof(HasOpenProject));
                 OnPropertyChanged(nameof(IsEmpty));
-                OnPropertyChanged(nameof(ShowsProjects));
                 OnPropertyChanged(nameof(ShowsStages));
-                ListRows();
                 // Disposed on the way out: it holds a reveal slot and a table read from an open
                 // vault, and leaving it alive would keep both after the card was closed.
                 previous?.Dispose();
@@ -274,7 +160,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Whether the New project screen is open: its name typed in place, and the starts under it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StartsReady), nameof(ShowsProjects), nameof(ShowsStages), nameof(IsEmpty))]
+    [NotifyPropertyChangedFor(nameof(StartsReady), nameof(ShowsStages), nameof(IsEmpty))]
     [NotifyCanExecuteChangedFor(nameof(BeginAddCommand), nameof(CancelAddCommand), nameof(ConfirmAddCommand), nameof(BeginImportCommand))]
     internal partial bool IsAdding { get; private set; }
 
@@ -326,9 +212,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>The folder start's line: what it does, or the folder it is reading.</summary>
     internal string FolderLine => ReadingFolder is { } folder ? UseText.ReadingFolder(ProjectFolderViewModel.ShownPath(folder)) : Strings.StartFolderLine;
 
-    /// <summary>The projects list shows unless a project is open or one is being made.</summary>
-    internal bool ShowsProjects => !HasOpenProject && !IsAdding;
-
     /// <summary>The open project's stages show unless one is being made, which shows its own first stage.</summary>
     internal bool ShowsStages => HasOpenProject && !IsAdding;
 
@@ -365,24 +248,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(StartsReady));
         NotifyStarts();
     }
-
-    internal DesktopPreferences? GeneratorPreferences { get; init; }
-
-    /// <summary>Told once a run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
-    internal Action? RunCommandCopied { get; init; }
-
-    internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
-
-    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null to announce it alone.</summary>
-    internal Action<string, ToastAction>? Offer { get; init; }
-
-    /// <summary>Told an environment and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
-    internal Action<string, string>? StageRenamed { get; init; }
-
-    /// <summary>What a project's folder asks git through, for a test to answer in its place; null for git itself.</summary>
-    internal Core.Processes.IProcessRunner? FolderGit { get; init; }
-
-    internal RelayCommand CloseCommand { get; }
 
     internal RelayCommand BeginAddCommand { get; }
 
@@ -441,9 +306,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private void ReadCatalog(Vault vault)
     {
         var catalog = ProjectCatalog.Read(vault);
-        _stages = catalog.Projects.ToDictionary(listing => listing.Name, listing => listing.Environments.Count, StringComparer.Ordinal);
         Projects = catalog.Names;
-        ListRows();
         PendingFix = null;
         MalformedTags = [.. catalog.Problems.Select(Row)];
 
@@ -509,13 +372,13 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 _picker,
                 Reload,
                 RefreshProjects,
-                FolderGit)
+                _connections.FolderGit)
             {
-                GeneratorPreferences = GeneratorPreferences,
-                RunCommandCopied = RunCommandCopied,
-                ShellHookNeedsLink = ShellHookNeedsLink,
-                StageRenamed = StageRenamed,
-                Offer = Offer,
+                GeneratorPreferences = _connections.GeneratorPreferences,
+                RunCommandCopied = _connections.RunCommandCopied,
+                ShellHookNeedsLink = _connections.ShellHookNeedsLink,
+                StageRenamed = _connections.StageRenamed,
+                Offer = _connections.Offer,
                 Renamed = renamed =>
                 {
                     RefreshProjects();
@@ -582,24 +445,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         Error = null;
         Reload();
-    }
-
-    private void Act(EnvListRow? row, Func<EnvProjectViewModel, RelayCommand> command)
-    {
-        if (row is null)
-        {
-            return;
-        }
-
-        if (!string.Equals(row.Name, _open?.Name, StringComparison.Ordinal))
-        {
-            Open(row.Name);
-        }
-
-        if (OpenProject is { } project)
-        {
-            command(project).Execute(null);
-        }
     }
 
     private void BeginAdd()

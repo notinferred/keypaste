@@ -145,9 +145,10 @@ public sealed class SessionAuthorityShellTests : IDisposable
         }
 
         Assert.Equal(1, owner.Authority.ShellGrantCount);
-        Assert.Equal(0, owner.Authority.EndShellGrants("billing", "staging"));
+        var identity = VaultIdentity.Of(_directory, VaultPath);
+        Assert.Equal(0, owner.Authority.EndShellGrants(ShellGrantScope.Of(_vault, identity, "billing", "staging")));
         Assert.Equal(1, owner.Authority.ShellGrantCount);
-        Assert.Equal(1, owner.Authority.EndShellGrants("billing", "dev"));
+        Assert.Equal(1, owner.Authority.EndShellGrants(ShellGrantScope.Of(_vault, identity, "billing", "dev")));
         Assert.Equal(0, owner.Authority.ShellGrantCount);
 
         await using (var again = await AttachedAsync(owner))

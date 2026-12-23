@@ -76,9 +76,8 @@ public sealed class OpenProjectRowTests
         Assert.False(heading.IsEffectivelyEnabled);
         Assert.Equal(11.5, heading.GetVisualDescendants().OfType<TextBlock>().Single().FontSize);
         Assert.True(Assert.IsType<ListBoxItem>(stages.ContainerFromItem(stages.SelectedItem!)).Focusable);
-        var list = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "EnvironmentRows");
-        Assert.Equal(["acme-api", "acme-web"], list.Items.OfType<EnvListRow>().Select(row => row.Name));
         var nav = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Nav");
+        Assert.Equal(["acme-api", "acme-web"], nav.Items.OfType<ProjectRow>().Select(row => row.Name));
         Assert.Equal(shell.ProjectRowNamed("acme-api"), nav.SelectedItem);
         window.Close();
     });

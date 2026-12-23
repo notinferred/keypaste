@@ -77,7 +77,7 @@ public sealed record FileSealPrompt
 
     /// <summary>What a person is told when the comparison is too long to seal from a prompt.</summary>
     public const string TooLongText =
-        "This comparison has more than a prompt can show whole, so it cannot be sealed here. Review .env.keypaste in an editor, then run `keypaste project use` in its folder, which prints the whole comparison before it seals.";
+        "This comparison has more than a prompt can show whole, so it cannot be sealed here. Review .env.keypaste in an editor, then run `keypaste lock`, then `keypaste project use` in its folder, which prints the whole comparison before it seals.";
 
     /// <summary>Who is asking: <c>keypaste run</c>, the hook, or an agent's run, and the app it runs in.</summary>
     public RequesterIdentity Identity { get; init; } = new(EnvReleasePrompt.RunnerName, null);

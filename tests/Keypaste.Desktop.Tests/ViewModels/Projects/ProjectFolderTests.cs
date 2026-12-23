@@ -139,7 +139,7 @@ public sealed class ProjectFolderTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_folder, ".git"));
         AllowFolder();
         List<(string Message, ToastAction Offer)> offered = [];
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = new AnsweringGit(tracked: false, ignored: false), Offer = (message, offer) => offered.Add((message, offer)) };
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { FolderGit = new AnsweringGit(tracked: false, ignored: false), Offer = (message, offer) => offered.Add((message, offer)) });
         var project = Open(screen);
 
         project.Folder.BeginMoveCommand.Execute(null);
@@ -653,7 +653,7 @@ public sealed class ProjectFolderTests : IDisposable
         AllowFolder();
         File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), "API_KEY=kp://acme-api/prod/API_KEY\n");
         List<(string Project, string Stage)> ended = [];
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { StageRenamed = (project, stage) => ended.Add((project, stage)) };
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { StageRenamed = (project, stage) => ended.Add((project, stage)) });
         screen.OpenCommand.Press("acme-api");
         var project = screen.OpenProject!;
         var prod = project.Columns.Single(column => column.Name == "prod");
@@ -691,7 +691,7 @@ public sealed class ProjectFolderTests : IDisposable
     private EnvSetsViewModel MappedScreen(IProcessRunner? git = null)
     {
         AllowFolder();
-        var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = git };
+        var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { FolderGit = git });
         screen.OpenCommand.Press("acme-api");
         return screen;
     }

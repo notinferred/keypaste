@@ -258,7 +258,7 @@ internal sealed class SessionHost : IDisposable
 
     /// <summary>Ends every shell's Allow in this terminal for a stage that was renamed; none while locked.</summary>
     /// <returns>How many ended.</returns>
-    internal int EndShellGrants(string project, string stage) => Current()?.EndShellGrants(project, stage) ?? 0;
+    internal int EndShellGrants(ShellGrantScope renamed) => Current()?.EndShellGrants(renamed) ?? 0;
 
     private Hosted? Current()
     {
@@ -704,7 +704,7 @@ internal sealed class SessionHost : IDisposable
         internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
             _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
 
-        internal int EndShellGrants(string project, string stage) => _server.Authority.EndShellGrants(project, stage);
+        internal int EndShellGrants(ShellGrantScope renamed) => _server.Authority.EndShellGrants(renamed);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 

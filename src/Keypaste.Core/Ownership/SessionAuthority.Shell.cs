@@ -24,15 +24,13 @@ public sealed partial class SessionAuthority
     internal int ShellGrantCount => _shellGrants.Count;
 
     /// <summary>Ends every terminal's grant to load a stage that was just renamed, so a terminal asks again for it by its new name.</summary>
-    /// <param name="project">The environment.</param>
-    /// <param name="stage">The stage's old name.</param>
+    /// <param name="renamed">The stage, by its old name, of this vault or of another unlocked one a terminal attached here loaded from.</param>
     /// <returns>How many grants ended.</returns>
-    public int EndShellGrants(string project, string stage)
+    public int EndShellGrants(ShellGrantScope renamed)
     {
-        ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(renamed);
 
-        return _shellGrants.End(project, stage);
+        return _shellGrants.End(renamed);
     }
 
     /// <inheritdoc/>
@@ -82,7 +80,7 @@ public sealed partial class SessionAuthority
         {
             if (made.Shown is { } shown)
             {
-                _shellGrants.Grant(admitted, made.Shell, request.Project, request.Stage, request.Directory, shown, made.File);
+                _shellGrants.Grant(admitted, made.Shell, request.Project, request.Stage, request.Directory, shown, made.ReleasedFrom?.Key ?? _vault.Key, made.File);
             }
 
             Record(admitted, EntriesOf(reply.Set), RequestRecords.ShellHook(request.Shell), "shell");

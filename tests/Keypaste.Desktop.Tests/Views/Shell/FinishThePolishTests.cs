@@ -60,7 +60,7 @@ public sealed class FinishThePolishTests
 
     /// <summary>The place keeping projects is called Projects wherever a person reads it, never Environments, as keypaste 1.0.0 called it.</summary>
     [Fact]
-    public Task The_place_keeping_projects_is_called_Projects_in_the_sidebar_list_menu_and_title() => HeadlessSession.On(() =>
+    public Task The_place_keeping_projects_is_called_Projects_in_the_sidebar_rail_menu_and_title() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-projects-place-", vault => ProjectVariables.Set(vault, "billing", "dev", "KEY", "value"));
 
@@ -69,10 +69,15 @@ public sealed class FinishThePolishTests
 
         shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         Assert.Equal("Projects - keypaste", shell.Window.Title);
-        // The projects' own list, which shows while no project is open, is called Projects too.
-        Assert.Equal("Projects", shell.Named<TextBlock>("EnvironmentsTitle").Text);
-        Assert.Equal("Projects", AutomationProperties.GetName(shell.Named<ListBox>("EnvironmentRows")));
         Assert.Equal("billing", shell.Named<TextBlock>("ProjectTitle").Text);
+
+        // The icon rail's Projects and the menu on the project's name are called Projects too.
+        shell.Window.Width = 1000;
+        shell.Frame();
+        Assert.Equal("Projects", AutomationProperties.GetName(shell.Named<ListBox>("RailNav").ContainerFromItem(place)!));
+        var (menu, _) = shell.OpenMenu("ProjectMenu");
+        Assert.Equal("Projects", Assert.IsType<MenuItem>(menu.Items[0]).Header);
+        menu.Hide();
 
         var drawn = shell.Window.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? string.Empty);
         Assert.DoesNotContain(drawn, text => text.Contains("Environment", StringComparison.OrdinalIgnoreCase));

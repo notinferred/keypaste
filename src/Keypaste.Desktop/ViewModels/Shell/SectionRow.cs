@@ -10,7 +10,7 @@ internal sealed record SectionRow(ItemPlace Place)
 
     internal string Icon => Place == ItemPlace.Environments ? "box" : "folder";
 
-    /// <summary>Whether choosing it goes somewhere: Projects lists the vault's projects; Folders is a label.</summary>
+    /// <summary>Whether choosing it goes somewhere: Projects opens the vault's first project, or the place to make one; Folders is a label.</summary>
     internal bool IsPlace => Place == ItemPlace.Environments;
 
     /// <summary>Whether a + beside it starts a new project: Projects' does.</summary>
