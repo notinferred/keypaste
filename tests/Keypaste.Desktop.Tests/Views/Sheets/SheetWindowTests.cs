@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -140,18 +139,11 @@ public sealed class SheetWindowTests
     {
         var heading = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Classes.Contains("dialog-title"));
         Assert.Equal(1, ControlAutomationPeer.CreatePeerForElement(heading).GetHeadingLevel());
-        if (window is AboutWindow)
-        {
-            var initial = Assert.IsType<Button>(window.FocusManager!.GetFocusedElement());
-            Assert.IsType<Border>(Assert.Single(AdornerLayer.GetAdornerLayer(initial)!.Children));
-        }
-
-        // Start with no ring so the walk can see the first ring appear even when Close is the only stop.
+        // Start with no ring so the walk can see the first ring appear.
         window.FocusManager!.Focus(null);
         WindowInput.Drain();
         string[] expected = window switch
         {
-            AboutWindow => ["Close"],
             LegalTextWindow => ["Terms of use", "Close"],
             TermsAgreementWindow => ["Read the terms", "Source code", "Cancel", "Agree"],
             _ => throw new InvalidOperationException(window.Title),
@@ -191,7 +183,7 @@ public sealed class SheetWindowTests
     [Fact]
     public Task A_window_without_transparency_gives_the_sheet_its_whole_area() => HeadlessSession.On(() =>
     {
-        var window = new AboutWindow();
+        var window = new LegalTextWindow { DataContext = LegalText.Terms };
         window.Show();
         try
         {
@@ -203,7 +195,7 @@ public sealed class SheetWindowTests
             Assert.Equal(default(CornerRadius), sheet.CornerRadius);
             Assert.Equal(0, sheet.BoxShadow.Count);
             Assert.Equal(new Thickness(1), sheet.BorderThickness);
-            Assert.True(window.FindControl<Button>("Dismiss")!.IsFocused);
+            Assert.True(window.FindControl<ScrollViewer>("LegalText")!.IsFocused);
             WindowInput.Escape(window);
             Assert.False(window.IsVisible);
         }
@@ -245,7 +237,6 @@ public sealed class SheetWindowTests
 
     private static IEnumerable<SheetWindow> Windows()
     {
-        yield return new AboutWindow();
         yield return new LegalTextWindow { DataContext = LegalText.Terms };
         yield return new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingTurnsCrashReportsOn, () => { }) };
     }

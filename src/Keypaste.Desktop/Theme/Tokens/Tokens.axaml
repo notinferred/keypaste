@@ -1078,9 +1078,6 @@
 
   <!-- Sheets (Theme/Patterns/Sheets.axaml): import, export and share, their file card, fields, notes and footer, as the app additions' A60 to A62 draw them. -->
   <Thickness x:Key="KpSheetWindowShadowRoom">24</Thickness>
-  <x:Double x:Key="KpAboutSectionGap">16</x:Double>
-  <x:Double x:Key="KpAboutVersionGap">4</x:Double>
-  <x:Double x:Key="KpAboutLicenceGap">2</x:Double>
   <x:Double x:Key="KpTermsMaxHeight">540</x:Double>
   <Thickness x:Key="KpTermsHeadMargin">0,0,0,16</Thickness>
   <Thickness x:Key="KpTermsSectionsMargin">4,6,12,14</Thickness>

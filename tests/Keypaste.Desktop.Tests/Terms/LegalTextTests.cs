@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Desktop.Terms;
 using Xunit;
 
@@ -13,7 +14,7 @@ public sealed class LegalTextTests
     {
         var blocks = LegalText.Licences.Blocks;
 
-        Assert.Equal(["keypaste", LegalText.Copyright, "Free software under the GNU Affero General Public License, version 3."], blocks.Take(3).Select(block => block.Text));
+        Assert.Equal([$"keypaste {CoreInfo.Version}", LegalText.Copyright, "Free software under the GNU Affero General Public License, version 3."], blocks.Take(3).Select(block => block.Text));
         Assert.Contains("no warranty", blocks[3].Text, StringComparison.Ordinal);
         Assert.StartsWith("Copyright", LegalText.Copyright, StringComparison.Ordinal);
         Assert.Equal(Words(File.ReadAllText(Path.Combine(RepoRoot(), "LICENSE"))), Words(string.Join(' ', blocks.Skip(4).TakeWhile(block => block.Text != "Third-party notices").Select(block => block.Text))));

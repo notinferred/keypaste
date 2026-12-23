@@ -2180,7 +2180,6 @@ internal static partial class ScreenDrawing
             Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
-        DrawWindow(new AboutWindow(), output, "00d-about-window");
 
         var run = new RunPrompt
         {

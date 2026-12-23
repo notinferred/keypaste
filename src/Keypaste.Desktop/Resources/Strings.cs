@@ -24,7 +24,6 @@ public static class Strings
     public static string AboutBitsOnThisValue => Manager.GetString("AboutBitsOnThisValue", CultureInfo.CurrentUICulture)!;
     public static string AboutBitsOnThisValueOne => Manager.GetString("AboutBitsOnThisValueOne", CultureInfo.CurrentUICulture)!;
     public static string AboutKeypaste => Manager.GetString("AboutKeypaste", CultureInfo.CurrentUICulture)!;
-    public static string AboutWindowTitle => Manager.GetString("AboutWindowTitle", CultureInfo.CurrentUICulture)!;
     public static string AccessRightNow => Manager.GetString("AccessRightNow", CultureInfo.CurrentUICulture)!;
     public static string Accessibility => Manager.GetString("Accessibility", CultureInfo.CurrentUICulture)!;
     public static string Account => Manager.GetString("Account", CultureInfo.CurrentUICulture)!;

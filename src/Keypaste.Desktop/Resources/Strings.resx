@@ -416,7 +416,6 @@
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="RestoreWindowSize" xml:space="preserve"><value>Restore window size</value></data>
   <data name="AddStageLabel" xml:space="preserve"><value>Add stage…</value></data>
-  <data name="AboutWindowTitle" xml:space="preserve"><value>About keypaste</value></data>
   <data name="AgentSettingsLabel" xml:space="preserve"><value>Rules…</value></data>
   <data name="Attachment" xml:space="preserve"><value>Attachment</value></data>
   <data name="CopyUrl" xml:space="preserve"><value>Copy website</value></data>

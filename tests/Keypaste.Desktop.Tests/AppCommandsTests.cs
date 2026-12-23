@@ -18,7 +18,6 @@ using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
-using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
@@ -512,21 +511,6 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(["Clear menu"], recent.Entries().OfType<AppCommand>().Select(command => command.Header));
         Assert.False(recent.Entries().OfType<AppCommand>().Single().CanRun());
         Assert.Empty(unlock.Recent);
-    });
-
-    [Fact]
-    public Task About_names_keypaste_and_its_version() => HeadlessSession.On(() =>
-    {
-        var about = new AboutWindow();
-        about.Show();
-
-        var texts = about.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToList();
-
-        Assert.Equal("About keypaste", about.Title);
-        Assert.Contains("keypaste", texts);
-        Assert.Contains($"Version {CoreInfo.Version}", texts);
-        Assert.Contains(AboutWindow.Copyright, texts);
-        about.Close();
     });
 
     [Fact]

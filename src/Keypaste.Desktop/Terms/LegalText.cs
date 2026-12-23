@@ -1,4 +1,5 @@
 using System.Reflection;
+using Keypaste.Core;
 using Keypaste.Core.Terms;
 using Keypaste.Desktop.Resources;
 
@@ -54,7 +55,7 @@ internal sealed record LegalText(string Name, string Title, string Status, IRead
 
         return new(Strings.Licences, Strings.Licences, string.Empty, Spaced(
         [
-            new LegalBlock("keypaste", IsHeading: true),
+            new LegalBlock($"keypaste {CoreInfo.Version}", IsHeading: true),
             new LegalBlock(Copyright),
             new LegalBlock(Strings.FreeSoftwareUnderTheGNUAfferoGeneralXba93e5),
             new LegalBlock(Strings.LicenceNoWarranty),

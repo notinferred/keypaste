@@ -407,20 +407,6 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <Style Selector="StackPanel.about">
-    <Setter Property="Spacing" Value="{StaticResource KpAboutSectionGap}" />
-  </Style>
-  <Style Selector="StackPanel.about-version">
-    <Setter Property="Spacing" Value="{StaticResource KpAboutVersionGap}" />
-  </Style>
-  <Style Selector="StackPanel.about-licence">
-    <Setter Property="Spacing" Value="{StaticResource KpAboutLicenceGap}" />
-  </Style>
-  <Style Selector="StackPanel.about > StackPanel > TextBlock">
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
   <Style Selector="StackPanel.terms-links">
     <Setter Property="Margin" Value="{StaticResource KpTermsLinksMargin}" />
     <Setter Property="Spacing" Value="{StaticResource KpTermsLinksGap}" />

@@ -76,7 +76,7 @@ internal sealed partial class App : Application, IDisposable
     private Shortcuts? _shortcuts;
     private AppCommands? _commands;
     private NativeMenu? _appMenu;
-    private AboutWindow? _about;
+    private readonly LegalTextOpener _licences = new();
     private Action<UnlockViewModel>? _afterLock;
     private MainWindow? _window;
     private UnlockViewModel? _unlock;
@@ -894,17 +894,19 @@ internal sealed partial class App : Application, IDisposable
         });
     }
 
+    /// <summary>About keypaste: Settings › About, or with every vault locked the licences, so the copyright and warranty notice is always a menu away.</summary>
     private void ShowAbout()
     {
-        if (_about is { } open)
-        {
-            open.Activate();
-            return;
-        }
+        OpenWindow();
 
-        _about = new AboutWindow();
-        _about.Closed += (_, _) => _about = null;
-        _about.Show();
+        if (_shell is { } shell)
+        {
+            shell.OpenSettings(SettingsSectionChoice.About);
+        }
+        else if (_window is { OwnedWindows.Count: 0 } window)
+        {
+            _licences.Open(window.EditTarget as Control ?? window, LegalText.Licences);
+        }
     }
 
     private void OpenWeb(Uri address)
