@@ -50,6 +50,18 @@ internal sealed class DesktopPreferences
     /// </remarks>
     internal bool LockWhenMinimized => Current.LockWhenMinimized;
 
+    /// <summary>Whether every vault locks as the computer goes to sleep; read at each sleep, so Settings' switch is in force at once.</summary>
+    internal bool LocksOnSleep => Current.LockOnSleep;
+
+    /// <summary>Whether every vault locks when the screen locks; read at each lock, as <see cref="LocksOnSleep"/> is.</summary>
+    internal bool LocksWithScreen => Current.LockWithScreen;
+
+    /// <summary>How long a copied value stays on the clipboard; read at each copy, which keeps the time it started with.</summary>
+    internal TimeSpan ClearsCopiedAfter => TimeSpan.FromSeconds(Current.ClearCopiedSeconds);
+
+    /// <summary>How long a revealed value stays shown.</summary>
+    internal TimeSpan HidesRevealedAfter => TimeSpan.FromSeconds(Current.HideRevealedSeconds);
+
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked until they lock.</summary>
     /// <remarks>A Linux desktop may show no tray at all, so there it is off until chosen.</remarks>
     internal bool StaysInTray => Current.StayInTray ?? !OperatingSystem.IsLinux();

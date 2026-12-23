@@ -57,6 +57,30 @@ public sealed class SettingsViewModelTests
         Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockWhenMinimized);
     }
 
+    /// <summary>What the two lists show is what is in force, a time a hand edit wrote included, and a choice is written at once; neither offers never.</summary>
+    [Fact]
+    public void The_clear_and_the_hide_show_the_time_in_force_and_write_the_one_chosen()
+    {
+        using var fixture = new TempVault();
+        var preferences = new DesktopPreferences(fixture.Home);
+        preferences.Update(preferences.Current with { ClearCopiedSeconds = 20 });
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: fixture.Home);
+        using var model = new SettingsViewModel(session, fixture.Home, preferences);
+
+        Assert.Equal(["10 seconds", "15 seconds", "20 seconds", "30 seconds", "1 minute"], model.ClearCopiedChoices.Select(choice => choice.Label));
+        Assert.Equal("20 seconds", model.ClearCopied.Label);
+        Assert.Equal(["15 seconds", "30 seconds", "1 minute", "5 minutes"], model.HideRevealedChoices.Select(choice => choice.Label));
+        Assert.Equal("1 minute", model.HideRevealed.Label);
+
+        model.ClearCopied = model.ClearCopiedChoices.Single(choice => choice.Seconds == 30);
+        model.HideRevealed = model.HideRevealedChoices.Single(choice => choice.Seconds == 15);
+
+        Assert.Equal(TimeSpan.FromSeconds(30), preferences.ClearsCopiedAfter);
+        Assert.Equal(TimeSpan.FromSeconds(15), preferences.HidesRevealedAfter);
+        var saved = AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home));
+        Assert.Equal((30, 15), (saved.ClearCopiedSeconds, saved.HideRevealedSeconds));
+    }
+
     [Fact]
     public void A_preference_saved_later_keeps_a_vault_chosen_behind_the_app()
     {

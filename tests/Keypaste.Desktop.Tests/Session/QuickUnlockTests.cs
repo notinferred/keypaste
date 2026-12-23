@@ -60,6 +60,8 @@ public sealed class QuickUnlockTests : IDisposable
     [InlineData(nameof(VaultLockReason.Manual))]
     [InlineData(nameof(VaultLockReason.Minimized))]
     [InlineData(nameof(VaultLockReason.Closed))]
+    [InlineData(nameof(VaultLockReason.Slept))]
+    [InlineData(nameof(VaultLockReason.ScreenLocked))]
     public void A_lock_the_person_made_or_idleness_keeps_the_copy(string locked)
     {
         var reason = Enum.Parse<VaultLockReason>(locked);

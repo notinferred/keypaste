@@ -16,6 +16,12 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 - **Hide keypaste from screen capture, on Windows:** Settings › Locking and privacy › Screen has Hide keypaste from screen capture, off by default, on Windows 10 version 2004 and later. With it on, keypaste asks Windows to exclude its windows and popups from supported screenshots, recordings and screen sharing. If Windows refuses, a warning appears and the setting shows an error until the problem clears. Other capture methods can still show revealed values, including every secret shown in Edit. The setting is unavailable on macOS and Linux.
 
+- **Locks when the computer sleeps or its screen locks:** Every open vault now locks as the computer goes to sleep and when its screen locks. Settings › Locking and privacy has a switch for each, Lock on sleep and Lock when the screen locks, both on. Touch ID, Windows Hello or your password opens the vault again as after any lock of your own. On Linux a switch shows only where the desktop tells keypaste.
+
+- **Revealed values hide by themselves:** A value you reveal is hidden again after a minute, where it stayed until you left it or keypaste locked. Settings › Locking and privacy › Hide a revealed value after sets 15 seconds to 5 minutes, and the same time masks an item left open in Edit.
+
+- **Choose when copies clear:** Settings › Locking and privacy › Clear copied values after sets how long the app leaves a copied value on the clipboard, 10 seconds to a minute. It stays 15 seconds until you change it, and `keypaste get` keeps its own `--timeout`.
+
 - **One waiting line for every card:** Every request that asks you, an agent's, a terminal edit's, `keypaste run --session`'s or a paired browser's, now waits its turn in one line of at most twelve, three from each asker, and the rest are refused as busy, so a looping client holds at most three places. A request's 45 seconds start when its card first shows, so time spent waiting never counts against it. A browser's request goes ahead of those still waiting, and the shell hook never waits. A card that runs out of time, or whose asker gives up, stays saying "Expired, nothing was given" until you dismiss it, so the next card never appears under a click aimed at it. A card's window title no longer names a vault, since other programs can read window titles; the card itself still does.
 
 ### New

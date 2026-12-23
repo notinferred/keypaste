@@ -104,7 +104,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Clipboard = new ClipboardCountdown(
             clipboard ?? NoClipboard.Instance,
             _clock,
-            post);
+            post,
+            () => Preferences.ClearsCopiedAfter);
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
@@ -1110,6 +1111,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             CliProgram = CliProgram,
             Clipboard = Clipboard,
             SearchShortcut = GlobalSearch,
+            Away = Away,
             BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post) { Toast = ShowToast },
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
@@ -1338,6 +1340,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The chord that searches keypaste from any app, which Settings › General chooses; none where the app composes none.</summary>
     internal SearchShortcut? GlobalSearch { get; init; }
+
+    /// <summary>What says this computer sleeps or its screen locked, so Settings offers only the locks it can make; none offers both.</summary>
+    internal ISystemAway? Away { get; init; }
 
     /// <summary>The browsers' hosts, which Settings › Browser turns on and off beside the pairings; none lists no browsers.</summary>
     internal BrowserHostSetup? BrowserHosts { get; init; }

@@ -1560,4 +1560,10 @@
   <data name="FolderNotLinkedValue" xml:space="preserve"><value>{0} has no verified link on this computer.</value></data>
   <data name="HookNeedsSettingsLink" xml:space="preserve"><value>Link the keypaste command in Settings › General first. Then follow the Shell hook instructions there.</value></data>
   <data name="StartFolderLine" xml:space="preserve"><value>Read its .env files and link it</value></data>
+  <data name="ClearCopiedValuesAfter" xml:space="preserve"><value>Clear copied values after</value></data>
+  <data name="LockOnSleep" xml:space="preserve"><value>Lock on sleep</value></data>
+  <data name="LockWhenTheScreenLocks" xml:space="preserve"><value>Lock when the screen locks</value></data>
+  <data name="Revealing" xml:space="preserve"><value>Revealing</value></data>
+  <data name="HideARevealedValueAfter" xml:space="preserve"><value>Hide a revealed value after</value></data>
+  <data name="Clipboard" xml:space="preserve"><value>Clipboard</value></data>
 </root>

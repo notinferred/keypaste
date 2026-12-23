@@ -29,6 +29,7 @@ using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.HardwareKeys;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
@@ -70,6 +71,8 @@ internal sealed partial class App : Application, IDisposable
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
     private MinimizeLock? _minimize;
+    private ISystemAway? _away;
+    private AwayLock? _awayLock;
     private ActivityWatch? _activity;
     private Shortcuts? _shortcuts;
     private AppCommands? _commands;
@@ -176,6 +179,7 @@ internal sealed partial class App : Application, IDisposable
 
         // Before any window shows, so the first one is followed too.
         _captureExclusion = CaptureExclusion.IsOffered ? new CaptureExclusion(preferences, CaptureExclusion.OnWindows, _captureWarning.Report) : null;
+        Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         _terms = new TermsGate(preferences) { Ask = AskTermsAsync };
         _notifications = Notifications ?? SystemNotifications.ForThisProcess();
 
@@ -262,6 +266,9 @@ internal sealed partial class App : Application, IDisposable
         _shortcuts = new Shortcuts(_window, _commands);
         _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
 
+        _away = AwayFor?.Invoke();
+        _awayLock = _away is { } system ? WatchAway(system, _preferences, LockWhileAway) : null;
+
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
         {
@@ -308,7 +315,7 @@ internal sealed partial class App : Application, IDisposable
             platform.ColorValuesChanged += OnColorValuesChanged;
         }
 
-        _searchShortcut = GlobalShortcutFor is { } system ? new SearchShortcut(system(), _preferences, SearchAtPersonsAct) : null;
+        _searchShortcut = GlobalShortcutFor is { } shortcut ? new SearchShortcut(shortcut(), _preferences, SearchAtPersonsAct) : null;
         _preferences.Changed += OnPreferencesChanged;
         _window.Closing += OnMainWindowClosing;
 
@@ -376,6 +383,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>The system-wide chord the search shortcut registers; this platform's when <c>Program</c> starts the app, none unless a test gives one.</summary>
     internal Func<IGlobalShortcut>? GlobalShortcutFor { get; init; }
+
+    /// <summary>What says this computer sleeps or its screen locked; null where the launch gives none, as every test's does unless it gives a double.</summary>
+    internal Func<ISystemAway>? AwayFor { get; init; }
 
     /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
     internal Func<string, IAppUpdater?>? UpdaterFor { get; init; }
@@ -1046,6 +1056,7 @@ internal sealed partial class App : Application, IDisposable
         {
             _tray?.Show(preferences.StaysInTray);
             _window?.AskForVibrancy(preferences.ReduceTransparency);
+            Mask.HideRevealedAfter = preferences.HidesRevealedAfter;
         }
     }
 
@@ -1130,6 +1141,34 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="exception">The exception.</param>
     /// <param name="site">The block, one of <see cref="CrashReporting"/>'s site names.</param>
     internal void Unexpected(Exception exception, string site) => Crashes?.Unexpected(exception, site);
+
+    /// <summary>Arms Lock on sleep and Lock when the screen locks against <paramref name="system"/>.</summary>
+    /// <param name="system">What says the computer sleeps or its screen locked.</param>
+    /// <param name="preferences">Where both settings are read, at each signal.</param>
+    /// <param name="lockNow">What a lock for that reason is.</param>
+    /// <returns>The watch, which owns <paramref name="system"/> from here.</returns>
+    internal static AwayLock WatchAway(ISystemAway system, DesktopPreferences preferences, Action<VaultLockReason> lockNow)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        ArgumentNullException.ThrowIfNull(lockNow);
+
+        return new AwayLock(system, () => LockIf(preferences.LocksOnSleep, VaultLockReason.Slept), () => LockIf(preferences.LocksWithScreen, VaultLockReason.ScreenLocked));
+
+        void LockIf(bool on, VaultLockReason reason)
+        {
+            if (on)
+            {
+                lockNow(reason);
+            }
+        }
+    }
+
+    // The unlock screen can hold a checked backup's password one click from an open vault, so that goes too.
+    private void LockWhileAway(VaultLockReason reason)
+    {
+        _vaults?.LockAll(reason);
+        _unlock?.CancelPendingRestore();
+    }
 
     /// <summary>
     /// Arms the minimize-lock setting against a window.
@@ -1596,6 +1635,7 @@ internal sealed partial class App : Application, IDisposable
             CliLink = CliLinkFor(),
             CliProgram = CliLinks.TargetFor(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), AppContext.BaseDirectory, null, null)?.Program,
             GlobalSearch = _searchShortcut,
+            Away = _away,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
             FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
@@ -1897,6 +1937,9 @@ internal sealed partial class App : Application, IDisposable
         InterfaceZoom.Changed -= KeepWindowLayout;
         _minimize?.Dispose();
         _minimize = null;
+        _awayLock?.Dispose();
+        _awayLock = null;
+        _away = null;
         _activity?.Dispose();
         _activity = null;
         _shortcuts?.Dispose();

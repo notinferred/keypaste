@@ -113,6 +113,7 @@ internal static class Program
                         BrowserHostsFor = () => browserHosts,
                         SetsUpBrowsers = true,
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
+                        AwayFor = PlatformAway.ForThisProcess,
                         UpdaterFor = CoreUpdater.ForThisProcess,
                         RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
                         MoveFor = MoveToApplications.ForThisProcess,

@@ -33,4 +33,10 @@ internal enum VaultLockReason
 
     /// <summary>A reload found that another program changed what unlocks the vault.</summary>
     ReloadRefused = 8,
+
+    /// <summary>The computer went to sleep, with Lock on sleep on.</summary>
+    Slept = 9,
+
+    /// <summary>The computer's screen locked, with Lock when the screen locks on.</summary>
+    ScreenLocked = 10,
 }

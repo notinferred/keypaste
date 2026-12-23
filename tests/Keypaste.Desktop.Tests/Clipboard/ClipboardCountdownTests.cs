@@ -46,6 +46,31 @@ public sealed class ClipboardCountdownTests
         Assert.Equal(1d, countdown.Fraction);
     }
 
+    /// <summary>Clear copied values after: each copy keeps the time it landed with, and the next takes the one in force.</summary>
+    [Fact]
+    public async Task A_copy_clears_after_the_time_in_force_when_it_landed()
+    {
+        var clipboard = new FakeClipboard();
+        var clock = new ManualClock(AppClock.Start);
+        var after = TimeSpan.FromSeconds(30);
+        using var countdown = new ClipboardCountdown(clipboard, clock, clearsAfter: () => after);
+
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.Equal(30, countdown.SecondsLeft);
+
+        after = TimeSpan.FromSeconds(10);
+        clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.Equal(Secret, clipboard.Content);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Null(clipboard.Content);
+
+        await countdown.CopyAsync(Secret, "Password");
+        Assert.Equal(10, countdown.SecondsLeft);
+        Assert.Equal(1d, countdown.Fraction);
+        clock.Advance(TimeSpan.FromSeconds(10));
+        Assert.Null(clipboard.Content);
+    }
+
     [Fact]
     public async Task Dismiss_hides_only_this_report_and_auto_clear_still_runs()
     {

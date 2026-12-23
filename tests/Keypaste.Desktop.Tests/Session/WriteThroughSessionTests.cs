@@ -126,6 +126,8 @@ public sealed class WriteThroughSessionTests
     [InlineData(nameof(VaultLockReason.Shutdown))]
     [InlineData(nameof(VaultLockReason.Idle))]
     [InlineData(nameof(VaultLockReason.Minimized))]
+    [InlineData(nameof(VaultLockReason.Slept))]
+    [InlineData(nameof(VaultLockReason.ScreenLocked))]
     public async Task Quitting_or_an_auto_lock_waits_for_a_write_from_the_window_to_reach_the_file(string why)
     {
         using var fixture = new TempVault();

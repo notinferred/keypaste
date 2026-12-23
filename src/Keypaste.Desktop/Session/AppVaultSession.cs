@@ -154,7 +154,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// changed and quitting force the full unlock.
     /// </remarks>
     internal static bool AllowsQuickResume(VaultLockReason reason) =>
-        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Minimized or VaultLockReason.Closed;
+        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Minimized or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked;
 
     /// <summary>Raised with <see langword="true"/> when a hardware key this session asked waits to be touched, and <see langword="false"/> when it stops.</summary>
     /// <remarks>Raised on whichever thread asked or answered, which may be the UI thread pumping a save.</remarks>
@@ -2455,7 +2455,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Quitting and the locks nobody asked for let a change the window was saving reach the file first, as long as quitting waits for the uses' save;
         // otherwise the write queued behind it would answer its screen as locked.
-        if (reason is VaultLockReason.Shutdown or VaultLockReason.Idle or VaultLockReason.Minimized or VaultLockReason.Closed)
+        if (reason is VaultLockReason.Shutdown or VaultLockReason.Idle or VaultLockReason.Minimized or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked)
         {
             WaitForQueuedWrites(UsesSaveWait);
         }

@@ -24,6 +24,8 @@ public sealed class LockScreenTests : IDisposable
     [InlineData(nameof(VaultLockReason.Idle), "Locked at 14:32 · idle 5 minutes")]
     [InlineData(nameof(VaultLockReason.Manual), "Locked at 14:32 · by you")]
     [InlineData(nameof(VaultLockReason.Minimized), "Locked at 14:32 · window minimized")]
+    [InlineData(nameof(VaultLockReason.Slept), "Locked at 14:32 · computer slept")]
+    [InlineData(nameof(VaultLockReason.ScreenLocked), "Locked at 14:32 · screen locked")]
     [InlineData(nameof(VaultLockReason.Requested), "Locked at 14:32 · from the terminal")]
     [InlineData(nameof(VaultLockReason.AccessChanged), "")]
     [InlineData(nameof(VaultLockReason.Replaced), "")]

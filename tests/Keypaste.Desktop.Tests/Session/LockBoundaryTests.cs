@@ -23,7 +23,7 @@ public sealed class LockBoundaryTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     // Quitting is AppAuthorityTests', through the composition launch runs.
-    public static TheoryData<string> Locks => ["manual", "minimized", "idle"];
+    public static TheoryData<string> Locks => ["manual", "minimized", "slept", "screen locked", "idle"];
 
     [Theory]
     [MemberData(nameof(Locks))]
@@ -49,6 +49,12 @@ public sealed class LockBoundaryTests
                 break;
             case "minimized":
                 session.Lock(VaultLockReason.Minimized);
+                break;
+            case "slept":
+                session.Lock(VaultLockReason.Slept);
+                break;
+            case "screen locked":
+                session.Lock(VaultLockReason.ScreenLocked);
                 break;
             case "idle":
                 clock.Advance(AppVaultSession.DefaultIdleTimeout);

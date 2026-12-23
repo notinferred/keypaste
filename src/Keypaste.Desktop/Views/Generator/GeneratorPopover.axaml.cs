@@ -171,7 +171,7 @@ internal sealed partial class GeneratorPopover : UserControl
         _valueBox.Offset = default;
     }
 
-    // A shown preview that ends while it still has a value was hidden on purpose; one that ends because settings were refused had nothing to show.
+    // A shown preview that ends while it still has a value was hidden on purpose, unless its time passed; one that ends because settings were refused had nothing to show.
     private void OnPreviewShownChanged()
     {
         ResetPreview();
@@ -185,7 +185,7 @@ internal sealed partial class GeneratorPopover : UserControl
         {
             _previewWasShown = false;
 
-            if (shown.HasValue)
+            if (shown.HasValue && !_preview.TimedOut)
             {
                 _showsOnItsOwn = false;
             }

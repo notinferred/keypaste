@@ -16,6 +16,7 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
+using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -104,6 +105,16 @@ internal static partial class ScreenDrawing
         }
     }
 
+    // The time Locking and privacy shows beside Clear copied values after, "30 seconds".
+    private static void ClearCopiedFromSample(string home, DrawnSample sample)
+    {
+        if (Count(sample.Table(Keypaste.Desktop.Resources.Strings.ClearCopiedValuesAfter)?.Split(' ')[0]) is { } seconds)
+        {
+            var preferences = new DesktopPreferences(home);
+            Assert.True(preferences.Update(preferences.Current with { ClearCopiedSeconds = seconds }));
+        }
+    }
+
     // Search from any app on the keys General shows, "⇧⌘K", which this computer's system lets it hold; none where the drawing shows no row.
     private static SearchShortcut? SearchFromSample(string home, DrawnSample sample)
     {
@@ -168,6 +179,8 @@ internal static partial class ScreenDrawing
                 ChosenVault.Choose(directory, path, onlyIfNone: false);
             }
 
+            ClearCopiedFromSample(directory, sample);
+            using var away = new FakeSystemAway();
             using var search = SearchFromSample(directory, sample);
             using var crashes = CrashesFromSample(directory, sample);
             using var updates = UpdatesFromSample(directory, sample);
@@ -178,6 +191,7 @@ internal static partial class ScreenDrawing
                 LoginItem = new SeededLoginItem(),
                 CliLink = sample.Table(Keypaste.Desktop.Resources.Strings.UseKeypasteFromTheTerminal) is { } linkPath ? FakeCliLink.At(CliLinkState.ThisCopy, location: linkPath) : null,
                 GlobalSearch = search,
+                Away = away,
             };
             // Agents' count is the requests waiting for the person; with no item list they ask for the vault's first item.
             using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [], first);

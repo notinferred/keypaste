@@ -88,7 +88,7 @@ You type your master password only into keypaste or a command you ran. No reques
 
 ### Locks and clears on its own
 
-The vault locks when idle and can't be set never to, copies clear after 15 seconds and stay out of clipboard history, and a value shows only while you reveal it.
+The vault locks when idle and can't be set never to; unreleased, it also locks when the computer sleeps or its screen locks. Copies clear after 15 seconds and stay out of clipboard history, and a value shows only while you reveal it.
 
 **Limits →** Nothing stops another program reading the clipboard during those seconds: [T-19](../THREATS.md#t-19--clipboard-scraping), [T-23](../THREATS.md#t-23--what-auto-lock-is-for-and-what-it-is-not), [T-25](../THREATS.md#t-25--a-value-on-screen-because-somebody-asked-to-see-it), [T-44](../THREATS.md#t-44--quick-unlock-stands-in-for-the-master-password-after-a-lock).
 

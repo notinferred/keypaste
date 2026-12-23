@@ -1799,6 +1799,8 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             VaultLockReason.Manual => $"Locked at {time} · by you",
             VaultLockReason.Minimized => $"Locked at {time} · window minimized",
             VaultLockReason.Closed => $"Locked at {time} · window closed",
+            VaultLockReason.Slept => $"Locked at {time} · computer slept",
+            VaultLockReason.ScreenLocked => $"Locked at {time} · screen locked",
             VaultLockReason.Requested => $"Locked at {time} · from the terminal",
             _ => string.Empty,
         };

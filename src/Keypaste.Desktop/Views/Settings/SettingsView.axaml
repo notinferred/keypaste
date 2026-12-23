@@ -450,23 +450,55 @@
             <StackPanel Classes="sections" IsVisible="{Binding ShowsLockingAndPrivacy}">
 
               <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Clipboard}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.ClearCopiedValuesAfter}">
+                      <ComboBox Name="ClearCopied" Classes="quiet wide"
+                                ItemsSource="{Binding ClearCopiedChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.ClearCopiedValuesAfter}"
+                                SelectedItem="{Binding ClearCopied}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Locking}" />
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockAfter}">
+                      <ComboBox Name="LockAfter" Classes="quiet wide"
+                                ItemsSource="{Binding IdleChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.LockAfter}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
+                                ToolTip.Tip="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
+                                SelectedItem="{Binding Idle}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockOnSleep}" IsVisible="{Binding OffersLockOnSleep}">
                       <ctl:FieldRow.Actions>
-                        <ComboBox Name="LockAfter" Classes="quiet"
-                                  ItemsSource="{Binding IdleChoices}"
-                                  AutomationProperties.Name="{x:Static res:Strings.LockAfter}"
-                                  AutomationProperties.HelpText="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
-                                  ToolTip.Tip="{x:Static res:Strings.LocksAfterThisLongWithoutAKeyOrClick}"
-                                  SelectedItem="{Binding Idle}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="settingsvm:IdleChoice">
-                              <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <ToggleSwitch Name="LockOnSleep"
+                                      AutomationProperties.Name="{x:Static res:Strings.LockOnSleep}"
+                                      IsChecked="{Binding LockOnSleep}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockWhenTheScreenLocks}" IsVisible="{Binding OffersLockWithScreen}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="LockWithScreen"
+                                      AutomationProperties.Name="{x:Static res:Strings.LockWhenTheScreenLocks}"
+                                      IsChecked="{Binding LockWithScreen}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockWhenMinimized}" IsVisible="{Binding MinimizeLockSupported}">
@@ -477,6 +509,26 @@
                                       ToolTip.Tip="{x:Static res:Strings.LocksWhenTheWindowIsMinimized}"
                                       IsChecked="{Binding LockWhenMinimized}" />
                       </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Revealing}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.HideARevealedValueAfter}">
+                      <ComboBox Name="HideRevealed" Classes="quiet wide"
+                                ItemsSource="{Binding HideRevealedChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.HideARevealedValueAfter}"
+                                SelectedItem="{Binding HideRevealed}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:IdleChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
@@ -508,20 +560,18 @@
                 <ctl:BoxedTable>
                   <ctl:GroupedRows>
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeepActivityFor}">
-                      <ctl:FieldRow.Actions>
-                        <ComboBox Name="KeepLog" Classes="quiet"
-                                  ItemsSource="{Binding KeepLogChoices}"
-                                  AutomationProperties.Name="{x:Static res:Strings.KeepActivityFor}"
-                                  AutomationProperties.HelpText="{x:Static res:Strings.KeepActivityForHelp}"
-                                  ToolTip.Tip="{x:Static res:Strings.KeepActivityForHelp}"
-                                  SelectedItem="{Binding KeepLog}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="settingsvm:LogKeepChoice">
-                              <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                      </ctl:FieldRow.Actions>
+                      <ComboBox Name="KeepLog" Classes="quiet wide"
+                                ItemsSource="{Binding KeepLogChoices}"
+                                AutomationProperties.Name="{x:Static res:Strings.KeepActivityFor}"
+                                AutomationProperties.HelpText="{x:Static res:Strings.KeepActivityForHelp}"
+                                ToolTip.Tip="{x:Static res:Strings.KeepActivityForHelp}"
+                                SelectedItem="{Binding KeepLog}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="settingsvm:LogKeepChoice">
+                            <TextBlock Text="{Binding Label}" />
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
                     </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>

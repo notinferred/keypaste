@@ -37,6 +37,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
 
     private AppSettings _settings;
     private IdleChoice _idle;
+    private IdleChoice _clearCopied;
+    private IdleChoice _hideRevealed;
     private LogKeepChoice _keepLog;
     private ExpiryReminderChoice _expiryReminder;
     private bool _lockWhenMinimized;
@@ -69,7 +71,11 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
 
-        IdleChoices = ChoicesFor(_settings.IdleTimeoutSeconds);
+        ClearCopiedChoices = ChoicesFor(OfferedClears, _settings.ClearCopiedSeconds);
+        _clearCopied = ClearCopiedChoices.Single(choice => choice.Seconds == _settings.ClearCopiedSeconds);
+        HideRevealedChoices = ChoicesFor(OfferedHides, _settings.HideRevealedSeconds);
+        _hideRevealed = HideRevealedChoices.Single(choice => choice.Seconds == _settings.HideRevealedSeconds);
+        IdleChoices = ChoicesFor(Offered, _settings.IdleTimeoutSeconds);
         _idle = IdleChoices.Single(choice => choice.Seconds == _settings.IdleTimeoutSeconds);
         KeepLogChoices = KeepChoicesFor(_settings.KeepLogDays);
         _keepLog = KeepLogChoices.Single(choice => choice.Days == _settings.KeepLogDays);
@@ -220,6 +226,83 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             {
                 _session.IdleTimeout = TimeSpan.FromSeconds(value.Seconds);
                 Persist(_settings with { IdleTimeoutSeconds = value.Seconds });
+            }
+        }
+    }
+
+    /// <summary>How long a copied value may stay on the clipboard; there is no "never", as for <see cref="Offered"/>. Read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<IdleChoice> OfferedClears =>
+        [.. new[] { 10, AppSettings.DefaultClearCopiedSeconds, 30, AppSettings.MaximumClearCopiedSeconds }.Select(seconds => new IdleChoice(seconds, Label(seconds)))];
+
+    /// <summary>What this screen's list shows: <see cref="OfferedClears"/>, plus the time in force when <c>app.toml</c> names another.</summary>
+    internal IReadOnlyList<IdleChoice> ClearCopiedChoices { get; }
+
+    /// <summary>How long a copied value stays on the clipboard, from the next copy on.</summary>
+    internal IdleChoice ClearCopied
+    {
+        get => _clearCopied;
+        set
+        {
+            if (value is not null && SetProperty(ref _clearCopied, value))
+            {
+                Persist(_settings with { ClearCopiedSeconds = value.Seconds });
+            }
+        }
+    }
+
+    /// <summary>How long a revealed value may stay shown; there is no "never". Read each time, so a screen shows them in the language in force.</summary>
+    internal static IReadOnlyList<IdleChoice> OfferedHides =>
+        [.. new[] { 15, 30, AppSettings.DefaultHideRevealedSeconds, AppSettings.MaximumHideRevealedSeconds }.Select(seconds => new IdleChoice(seconds, Label(seconds)))];
+
+    /// <summary>What this screen's list shows: <see cref="OfferedHides"/>, plus the time in force when <c>app.toml</c> names another.</summary>
+    internal IReadOnlyList<IdleChoice> HideRevealedChoices { get; }
+
+    /// <summary>How long a revealed value stays shown, from the next reveal on.</summary>
+    internal IdleChoice HideRevealed
+    {
+        get => _hideRevealed;
+        set
+        {
+            if (value is not null && SetProperty(ref _hideRevealed, value))
+            {
+                Persist(_settings with { HideRevealedSeconds = value.Seconds });
+            }
+        }
+    }
+
+    /// <summary>What says this computer sleeps or its screen locked; none offers both locks.</summary>
+    internal ISystemAway? Away { get; init; }
+
+    /// <summary>Whether this system says it is going to sleep; a switch that could do nothing is left out.</summary>
+    internal bool OffersLockOnSleep => Away is null or { TellsSleep: true };
+
+    /// <summary>Whether this system says its screen locked; a switch that could do nothing is left out.</summary>
+    internal bool OffersLockWithScreen => Away is null or { TellsScreenLock: true };
+
+    /// <summary>Whether every vault locks as the computer goes to sleep.</summary>
+    internal bool LockOnSleep
+    {
+        get => _settings.LockOnSleep;
+        set
+        {
+            if (_settings.LockOnSleep != value)
+            {
+                Persist(_settings with { LockOnSleep = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>Whether every vault locks when the screen locks.</summary>
+    internal bool LockWithScreen
+    {
+        get => _settings.LockWithScreen;
+        set
+        {
+            if (_settings.LockWithScreen != value)
+            {
+                Persist(_settings with { LockWithScreen = value });
+                OnPropertyChanged();
             }
         }
     }
@@ -1035,18 +1118,18 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
             ? offered
             : [.. offered.Append(new ExpiryReminderChoice(days, UseText.Days(days))).OrderBy(choice => choice.Days)];
 
-    /// <summary>The offered timeouts, widened by the one in force if it is not among them.</summary>
-    private static IReadOnlyList<IdleChoice> ChoicesFor(int seconds)
+    /// <summary>The offered times, widened by the one in force if it is not among them.</summary>
+    private static IReadOnlyList<IdleChoice> ChoicesFor(IReadOnlyList<IdleChoice> offered, int seconds)
     {
-        foreach (var choice in Offered)
+        foreach (var choice in offered)
         {
             if (choice.Seconds == seconds)
             {
-                return Offered;
+                return offered;
             }
         }
 
-        var widened = new List<IdleChoice>(Offered) { new(seconds, Label(seconds)) };
+        var widened = new List<IdleChoice>(offered) { new(seconds, Label(seconds)) };
         widened.Sort((left, right) => left.Seconds.CompareTo(right.Seconds));
 
         return widened;
