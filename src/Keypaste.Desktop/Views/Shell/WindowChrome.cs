@@ -15,6 +15,9 @@ internal static class WindowChrome
     /// <summary>The title bar's height.</summary>
     public static double TitleBarHeight => Token.Of<double>("KpBarHeight");
 
+    /// <summary>The title bar's height over the line under it, which its content is centred in.</summary>
+    public static double TitleBarRoom => TitleBarHeight - Token.Of<Thickness>("KpTitleBarBorderThickness").Bottom;
+
     /// <summary>The size the window opens at with nothing kept.</summary>
     public static double DefaultWidth => Token.Of<double>("KpWindowWidth");
 
