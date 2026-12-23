@@ -1,4 +1,5 @@
 using Keypaste.Core.Approval;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Desktop.Session;
@@ -90,7 +91,7 @@ internal sealed class AppAuthority : IDisposable
         _host.LetAskAgain(session, requester, requesterLabel, where, variable);
 
     /// <inheritdoc cref="SessionHost.EndShellGrants"/>
-    internal int EndShellGrants(string project, string stage) => _host.EndShellGrants(project, stage);
+    internal int EndShellGrants(ShellGrantScope renamed) => _host.EndShellGrants(renamed);
 
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>

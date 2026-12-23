@@ -3,10 +3,12 @@ using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -351,11 +353,38 @@ public sealed class NewProjectTests : IDisposable
         Assert.Equal(!automatic, row.HasInstructions);
     }
 
+    /// <summary>The project Projects shows on entry, which opens as the screen is made, reaches everything its window connects.</summary>
+    [Fact]
+    public void The_project_shown_on_entering_projects_opens_connected()
+    {
+        var preferences = new DesktopPreferences(_fixture.Home);
+        var git = new NoMatches();
+        Action copied = () => { };
+        Action<string, ToastAction> offer = (_, _) => { };
+        Action<string, string> renamed = (_, _) => { };
+
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
+        {
+            GeneratorPreferences = preferences,
+            RunCommandCopied = copied,
+            ShellHookNeedsLink = () => true,
+            Offer = offer,
+            StageRenamed = renamed,
+            FolderGit = git,
+        });
+
+        var project = screen.OpenProject!;
+        Assert.Equal("acme-api", project.Name);
+        Assert.Equal(
+            (renamed, offer, copied, preferences, true, git),
+            (project.StageRenamed, project.Offer, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
+    }
+
     [Fact]
     public async Task Pasting_the_first_variables_links_after_confirmation_and_offers_setup_if_the_command_is_missing()
     {
         var folder = FolderWithFile();
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { ShellHookNeedsLink = () => true };
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { ShellHookNeedsLink = () => true });
         screen.BeginAddCommand.Execute(null);
         var project = await ChooseAsync(screen, folder);
         await project.Setup.Link!.ToggleLoadingCommand.ExecuteAsync(null);
@@ -672,7 +701,7 @@ public sealed class NewProjectTests : IDisposable
         var picked = same ? source : Directory.CreateDirectory(Path.Combine(_fixture.Home, "picked")).FullName;
         Directory.CreateDirectory(Path.Combine(source, ".git"));
         Directory.CreateDirectory(Path.Combine(source, ".gitignore"));
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = new NoMatches() };
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { FolderGit = new NoMatches() });
         screen.BeginAddCommand.Press();
         var project = await ChooseAsync(screen, picked);
         project.Folder.ReviewFile(Path.Combine(source, ".env"));
@@ -781,7 +810,7 @@ public sealed class NewProjectTests : IDisposable
         Directory.CreateDirectory(Path.Combine(source, ".git"));
         var file = Path.Combine(source, EnvReferenceFile.FileName);
         var git = new NoMatches();
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker) { FolderGit = git };
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { FolderGit = git });
         screen.BeginAddCommand.Press();
         var original = await ChooseAsync(screen, source);
         await EnvPasting.SaveAsync(original, "PORT=8080");

@@ -1025,14 +1025,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             DestinationKind.Settings => Settings(),
             DestinationKind.AgentActivity => Activity(),
             DestinationKind.Entries => ItemsScreen(),
-            DestinationKind.EnvSets => new EnvSetsViewModel(_itemsVault.Session, Clipboard, _picker, ShowToast, name => OpenEntry(name, itemsVault))
-            {
-                GeneratorPreferences = Preferences,
-                RunCommandCopied = OfferCliLink,
-                ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
-                Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
-                StageRenamed = (project, stage) => AuthorityOf(itemsVault)?.EndShellGrants(project, stage),
-            },
+            DestinationKind.EnvSets => new EnvSetsViewModel(
+                itemsVault,
+                Clipboard,
+                _picker,
+                ShowToast,
+                name => OpenEntry(name, itemsVault),
+                new ProjectConnections
+                {
+                    GeneratorPreferences = Preferences,
+                    RunCommandCopied = OfferCliLink,
+                    ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
+                    Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
+                    StageRenamed = (project, stage) => EndShellGrants(itemsVault, project, stage),
+                }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
             DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },

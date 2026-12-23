@@ -689,6 +689,49 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         Assert.DoesNotContain("myapp id", request.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A folder's grant is held under the project ID its file names, and one an unlocked vault beside the attached one released is
+    /// held by the attached vault's approver: the rename ends both, and no other stage's, project's or vault's.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Renaming_a_stage_ends_a_terminals_grant_for_a_folders_file(bool releasedFromAnother)
+    {
+        ProjectVariables.Set(_vault, "other", "staging", "DATABASE_URL", "other-url");
+        ProjectSealKey.Ensure(_vault, "other");
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        using var empty = ClaimedVault.Create(Path.Combine(_directory, "empty.kdbx"), EnvStoreTests.MasterPassword);
+        await using var owner = releasedFromAnother
+            ? StartOwner(InShell(), asked: empty, others: [new UnlockedVault("work", WorkKey, () => _vault, _allows, Save)])
+            : StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        var staging = new ShellLoadRequest(ProjectId(), "staging", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        var dev = staging with { Stage = "dev" };
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(staging, Token))!.Set.Outcome);
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(dev, Token))!.Set.Outcome);
+        var asked = VaultIdentity.Of(_directory, VaultPath);
+        var work = VaultIdentity.Of(_directory, Path.Combine(_directory, "work.kdbx"));
+        var (releasing, another) = releasedFromAnother ? (work, asked) : (asked, work);
+
+        Assert.Equal(0, Renamed(another, "myapp"));
+        Assert.Equal(0, Renamed(releasing, "other"));
+        Assert.True((await client.IsShellGrantAliveAsync(staging, Token))?.Alive);
+
+        Assert.Equal(1, Renamed(releasing, "myapp"));
+
+        Assert.False((await client.IsShellGrantAliveAsync(staging, Token))?.Alive);
+        Assert.True((await client.IsShellGrantAliveAsync(dev, Token))?.Alive);
+        var before = _fixture.Channel.Asked;
+        Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(staging, Token))!.Set.Outcome);
+        Assert.Equal(before + 1, _fixture.Channel.Asked);
+        Assert.Equal(["prompt", "prompt", "prompt"], RunLines().Select(line => line.Method));
+
+        int Renamed(VaultIdentity vault, string project) => owner.Authority.EndShellGrants(ShellGrantScope.Of(_vault, vault, project, "staging"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

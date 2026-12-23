@@ -31,7 +31,7 @@ public sealed class DesktopShellApprovalTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>keypaste started by the interactive zsh 300, which runs in <paramref name="app"/>.</summary>
-    private static PeerLineage InShell(string app) =>
+    internal static PeerLineage InShell(string app) =>
         PeerLineage.Read(
             500,
             _keypaste,

@@ -2,7 +2,6 @@ using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -36,6 +35,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private readonly IVaultFilePicker? _picker;
     private readonly Action<string, ToastTone>? _toast;
     private readonly Action<EntryName>? _openItem;
+    private readonly ProjectConnections _connections;
 
     private EnvProjectViewModel? _open;
 
@@ -44,7 +44,8 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         ClipboardCountdown clipboard,
         IVaultFilePicker? picker = null,
         Action<string, ToastTone>? toast = null,
-        Action<EntryName>? openItem = null)
+        Action<EntryName>? openItem = null,
+        ProjectConnections? connections = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -54,6 +55,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         _picker = picker;
         _toast = toast;
         _openItem = openItem;
+        _connections = connections ?? new();
 
         CloseCommand = new RelayCommand(() => Open(null));
         BeginAddCommand = new RelayCommand(BeginAdd, () => !IsAdding);
@@ -366,22 +368,6 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         NotifyStarts();
     }
 
-    internal DesktopPreferences? GeneratorPreferences { get; init; }
-
-    /// <summary>Told once a run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
-    internal Action? RunCommandCopied { get; init; }
-
-    internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
-
-    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null to announce it alone.</summary>
-    internal Action<string, ToastAction>? Offer { get; init; }
-
-    /// <summary>Told an environment and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
-    internal Action<string, string>? StageRenamed { get; init; }
-
-    /// <summary>What a project's folder asks git through, for a test to answer in its place; null for git itself.</summary>
-    internal Core.Processes.IProcessRunner? FolderGit { get; init; }
-
     internal RelayCommand CloseCommand { get; }
 
     internal RelayCommand BeginAddCommand { get; }
@@ -509,13 +495,13 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
                 _picker,
                 Reload,
                 RefreshProjects,
-                FolderGit)
+                _connections.FolderGit)
             {
-                GeneratorPreferences = GeneratorPreferences,
-                RunCommandCopied = RunCommandCopied,
-                ShellHookNeedsLink = ShellHookNeedsLink,
-                StageRenamed = StageRenamed,
-                Offer = Offer,
+                GeneratorPreferences = _connections.GeneratorPreferences,
+                RunCommandCopied = _connections.RunCommandCopied,
+                ShellHookNeedsLink = _connections.ShellHookNeedsLink,
+                StageRenamed = _connections.StageRenamed,
+                Offer = _connections.Offer,
                 Renamed = renamed =>
                 {
                     RefreshProjects();
