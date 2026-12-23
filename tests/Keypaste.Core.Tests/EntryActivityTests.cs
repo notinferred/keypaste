@@ -181,13 +181,19 @@ public sealed class EntryActivityTests
         Assert.Empty(Build([lately]).RecentFields(_github));
     }
 
-    /// <summary>An until-locked grant's end names the field it had given, but releases nothing, so it marks no field.</summary>
-    [Fact]
-    public void RecentFields_LeaveOutAnUntilLockedGrantsEnd()
+    /// <summary>An until-locked grant's end and Let it ask again name a field but release nothing, so neither marks a field or counts as a use.</summary>
+    [Theory]
+    [InlineData("until-locked-ended")]
+    [InlineData("rules-changed")]
+    public void A_change_to_an_agents_rules_is_no_use_of_the_item_it_names(string method)
     {
-        var ended = Line("env/acme-api/STRIPE_KEY", 5) with { Field = "STRIPE_KEY", Method = "until-locked-ended" };
+        var changed = Line("env/acme-api/STRIPE_KEY", 5) with { Tool = AuditTools.AccessChange, Field = "STRIPE_KEY", Method = method, Client = "keypaste", Label = string.Empty, Agent = "claude-code" };
 
-        Assert.Empty(Build([ended]).RecentFields(_stripe));
+        var activity = Build([changed]);
+
+        Assert.Empty(activity.RecentFields(_stripe));
+        Assert.Null(activity.Use(_stripe).LastUsed);
+        Assert.Empty(activity.Access(_stripe).Clients);
     }
 
     /// <summary>The last change the log records names who made it: an agent by its label, a terminal, or a merge; a refused change is none.</summary>

@@ -102,7 +102,7 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal("dev", record.Stages.Single(stage => stage.Id == pick.Stage).Name);
 
         var line = Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick);
-        Assert.Equal("granted", line.GetProperty("decision").GetString());
+        Assert.Equal(("granted", "agent"), (line.GetProperty("decision").GetString(), line.GetProperty("actor").GetString()));
         Assert.DoesNotContain(_other, _log.Text(), StringComparison.Ordinal);
         Assert.DoesNotContain(_mine, _log.Text(), StringComparison.Ordinal);
     }
@@ -135,6 +135,7 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal(_mine, Assert.Single(first.Set.Variables).Value);
         Assert.Equal(_mine, Assert.Single(second.Set.Variables).Value);
         Assert.Equal(ValueRequester.Run, Assert.Single(_channel.ClashPrompts).Requester);
+        Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick).GetProperty("actor").GetString());
     }
 
     [Fact]

@@ -149,6 +149,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Changed
 
+- **Who acted in the audit log.** Each new line of `audit.jsonl` has an `actor`. A change to an agent's rules now names that agent in `args.agent`, no longer in `client.label`. `keypaste log`'s agent column is now called who, marks each agent `(agent)` and shows what you did in the app as `you`, and `--json` adds `actor`, `actor_recorded` and `agent`. In the item column, a change to an agent's rules names the agent, such as "Changed settings for claude-code". For lines already in the log, `client` in `--json` is now who made such a change, no longer the agent. A script that reads any of these may need updating. keypaste 1.0.2 still reads and verifies the log.
+
 - **Sharing.** The sign-in prompt explains when an account is needed. The links list points to Share in the item menu.
 
 - **A new item's password starts empty:** New item no longer fills a generated password as it opens; Generate, at the password's end, fills one, and the generator beside it sets how.
@@ -209,6 +211,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Who did what in Activity.** An agent whose name starts with "keypaste" lost its agent mark, and a rule you changed for an agent read as that agent's act. keypaste now records what kind of party acted and never goes by a name. Your change reads as yours and names the agent, such as "Changed settings for Claude Code". The Agents filter leaves out what a terminal, the shell hook and keypaste itself did. Lines already in the log are read the same way as far as they can tell, and stay as written: an earlier share link names `keypaste share` rather than you, since its line doesn't say who made it. A change to an agent's rules, or an Always allow that ended, no longer counts as a use of the item it names.
 - **List and Log menus.** Reopening a menu shows the latest sort, filters and log items. Choosing an item during a log refresh keeps it checked if it is still in the log.
 - **One-time code setup.** Once a corrected setup shows the current code, the previous error and its red line disappear.
 - **Request cards.** Deny and Always allow now change shade when you point at them or press them. So does Dismiss on an expired unlock card. A red tint sets Delete for good apart from Deny.

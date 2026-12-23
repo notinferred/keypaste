@@ -79,6 +79,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         var line = Assert.Single(_log.Lines());
         Assert.Equal(AuditTools.Browser, line.GetProperty("tool").GetString());
+        Assert.Equal("browser", line.GetProperty("actor").GetString());
         Assert.Equal("pair", line.GetProperty("args").GetProperty("field").GetString());
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
@@ -362,6 +363,8 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal("removed", lines[^2].GetProperty("method").GetString());
         Assert.Equal("granted", lines[^2].GetProperty("decision").GetString());
         Assert.Equal("laptop", lines[^2].GetProperty("client").GetProperty("label").GetString());
+        Assert.Equal("person", lines[^2].GetProperty("actor").GetString());
+        Assert.Equal("browser", lines[^1].GetProperty("actor").GetString());
         Assert.Equal("not-paired", lines[^1].GetProperty("method").GetString());
     }
 

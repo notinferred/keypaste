@@ -107,6 +107,8 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Equal(allows ? AccessRule.Ask : AccessRule.Block, owner.Settings.Rules.RuleFor(new RuledType(FieldType.Note), "claude-code"));
         var line = Assert.Single(File.ReadAllLines(KeypasteHome.AuditPath(Home)), line => line.Contains("\"claude-code\"", StringComparison.Ordinal));
         Assert.Contains(allows ? "\"method\":\"prompt\"" : "\"decision\":\"denied\"", line, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", line, StringComparison.Ordinal);
+        Assert.Contains("\"args\":{\"agent\":\"claude-code\"}", line, StringComparison.Ordinal);
     }
 
     /// <summary>Setting an agent's Ask to Block gives it less, so it is made without asking and logged as a rules change.</summary>
@@ -220,6 +222,7 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Null(read.Seal);
         Assert.Contains("written unsealed", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("\"method\":\"rules-changed\"", File.ReadAllText(KeypasteHome.AuditPath(Home)), StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", File.ReadAllText(KeypasteHome.AuditPath(Home)), StringComparison.Ordinal);
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         Assert.Contains("is not sealed, so keypaste ignores it", _harness.Err, StringComparison.Ordinal);

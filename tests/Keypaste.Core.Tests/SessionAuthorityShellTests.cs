@@ -107,6 +107,7 @@ public sealed class SessionAuthorityShellTests : IDisposable
         Assert.Equal("granted", line.GetProperty("decision").GetString());
         Assert.Equal("prompt", line.GetProperty("method").GetString());
         Assert.Equal("keypaste hook zsh", line.GetProperty("client").GetProperty("name").GetString());
+        Assert.Equal("hook", line.GetProperty("actor").GetString());
         Assert.Equal($"2 variable(s), into zsh 300 in {Folder}", line.GetProperty("reason").GetString());
         Assert.DoesNotContain(_token, AuditText(), StringComparison.Ordinal);
         Assert.Equal(1, owner.Authority.ShellGrantCount);

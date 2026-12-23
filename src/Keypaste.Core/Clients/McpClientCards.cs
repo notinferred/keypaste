@@ -1,6 +1,5 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
-using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Clients;
@@ -130,12 +129,9 @@ public static class McpClientCards
 
         foreach (var entry in audit)
         {
-            // A token run and a run --session name themselves like a client but have no bridge. The token
-            // run is matched on its method, which a bridge's line never has; an unlabelled bridge asserting
-            // the runner's name only hides its own card.
+            // A run from a terminal, the shell hook or a token names a client but has no bridge.
             if (!_bridgeTools.Contains(entry.Tool)
-                || string.Equals(entry.Method, "token", StringComparison.Ordinal)
-                || (entry.Label.Length == 0 && string.Equals(entry.Name, RequestRecords.SessionRunner, StringComparison.Ordinal))
+                || entry.Actor != AuditActor.Agent
                 || !string.Equals(entry.Vault, vaultKey, StringComparison.Ordinal)
                 || entry.At is not { } at
                 || now - at > SeenWindow

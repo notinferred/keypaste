@@ -66,6 +66,7 @@ public sealed class TerminalClashPickTests : IDisposable
 
         var audit = File.ReadAllText(KeypasteHome.AuditPath(Path.Combine(_harness.Directory, ".keypaste")));
         Assert.Contains("\"tool\":\"pick_variable_item\"", audit, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", audit, StringComparison.Ordinal);
         Assert.Contains("work/Payments", audit, StringComparison.Ordinal);
         Assert.DoesNotContain(_other, audit, StringComparison.Ordinal);
 

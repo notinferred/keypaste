@@ -516,9 +516,9 @@ internal sealed partial class LogViewModel : ObservableObject
     {
         Func<LogRow, bool> who = _who.Filter switch
         {
-            LogFilter.Agents => row => !row.ByYou,
+            LogFilter.Agents => row => row.UnderAgents,
             LogFilter.Browser => row => row.ByBrowser,
-            LogFilter.You => row => row.ByYou,
+            LogFilter.You => row => row.UnderYou,
             _ => _ => true,
         };
         Func<LogRow, bool> happened = _event.Filter == LogFilter.Denied ? row => row.Denied : _ => true;

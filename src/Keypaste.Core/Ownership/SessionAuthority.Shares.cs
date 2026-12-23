@@ -124,7 +124,7 @@ public sealed partial class SessionAuthority
         }
 
         // Recorded whatever happens next: a lock or a shutdown during the delivery leaves the link open, which the line and the narration say.
-        var client = AuditClient.Of($"keypaste {asked.Edit.Verb}", CoreInfo.Version, null);
+        var client = AuditClient.Of(AuditActor.Terminal, $"keypaste {asked.Edit.Verb}", CoreInfo.Version, null);
         _recorder.Recorded(RequestRecords.Edit(client, asked.Edit, AuditDecision.Denied, AuditMethod.Undeliverable, asked.Session, VaultNamed(asked.Vault), created: false));
         Ending = _editor.EndUndeliveredAsync(Live(), shares, id);
     }

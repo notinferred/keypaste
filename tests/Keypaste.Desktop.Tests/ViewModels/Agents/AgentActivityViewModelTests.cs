@@ -481,7 +481,7 @@ public sealed class AgentActivityViewModelTests
         app.Write(new AuditRecord
         {
             Tool = AuditTools.Credential,
-            Client = new AuditClient("claude-code", null, "ci-probe"),
+            Client = new AuditClient(AuditActor.Agent, "claude-code", null, "ci-probe"),
             Args = AuditArgs.ForCredentialRequest("example", "password", "deploy"),
             Decision = AuditDecision.Granted,
             Method = AuditMethod.Prompt,
@@ -653,7 +653,7 @@ public sealed class AgentActivityViewModelTests
                 var record = new AuditRecord
                 {
                     Tool = "request_credential",
-                    Client = new AuditClient("claude-code", null, "ci-probe"),
+                    Client = new AuditClient(AuditActor.Agent, "claude-code", null, "ci-probe"),
                     Args = AuditArgs.ForCredentialRequest(entry, "password", "deploy"),
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,

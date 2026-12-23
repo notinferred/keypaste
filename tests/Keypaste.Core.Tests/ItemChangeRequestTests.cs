@@ -88,7 +88,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         Assert.Null(Reopened(vault => vault.Find(_github)));
         Assert.Single(Reopened(vault => vault.ReadRecycled()), row => row.Title == "github");
         var line = Assert.Single(_log.Lines());
-        Assert.Equal(("request_item_change", "granted"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString()));
+        Assert.Equal(("request_item_change", "granted", "agent"), (line.GetProperty("tool").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("actor").GetString()));
         Assert.Contains(ItemChangeRules.MoveToRecycleBin, line.GetRawText(), StringComparison.Ordinal);
         Assert.DoesNotContain("github-password", _log.Text(), StringComparison.Ordinal);
     }

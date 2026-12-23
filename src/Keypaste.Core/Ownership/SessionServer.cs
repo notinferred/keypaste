@@ -255,7 +255,8 @@ public sealed class SessionServer : IDisposable
         }
 
         recorder.Recorded(RequestRecords.AccessChange(
-            AuditClient.Of("keypaste", CoreInfo.Version, null),
+            AuditClient.Of(AuditActor.Keypaste, "keypaste", CoreInfo.Version, null),
+            agent: null,
             string.Empty,
             AuditDecision.Granted,
             AuditMethod.RulesChanged,

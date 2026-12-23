@@ -79,6 +79,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.DoesNotContain(_value, Encoding.UTF8.GetString(ApproverProtocol.Encode(reply)), StringComparison.Ordinal);
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
         Assert.Equal("request_save", Assert.Single(_log.Lines()).GetProperty("tool").GetString());
+        Assert.Equal("agent", Assert.Single(_log.Lines()).GetProperty("actor").GetString());
     }
 
     [Fact]

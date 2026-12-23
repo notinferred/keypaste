@@ -1,9 +1,14 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
@@ -222,6 +227,49 @@ public sealed class CurrentStateTests : IDisposable
         using var saved = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
         Assert.Equal("x", saved.Find(_token)!.Password);
         Assert.Equal("external", saved.Find("personal/KEEP")!.Password);
+    }
+
+    /// <summary>
+    /// A link a terminal ends through the app is recorded as the terminal's, while one made on the app's own sheet is the person's: here
+    /// its record names a server on this computer, which is the one the app then asks to end it.
+    /// </summary>
+    [Fact]
+    public async Task A_share_a_terminal_ends_through_the_app_is_recorded_as_the_terminals()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var endpoint = new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
+        using var server = new FakeShareServer();
+        var shares = new ShareService(new ShareClient(server, endpoint), new ManualClock(AppClock.Start), _fixture.Home, AuditActor.Person, () => AuditLog.TryOpen(KeypasteHome.AuditPath(_fixture.Home), TimeProvider.System, out var log, out _) ? log : null);
+        var made = await shares.CreateAsync(_session.Unlocked!, new ShareRequest(new EntryName("personal", "KEEP"), "password", TimeSpan.FromHours(1), 1, null, null), Cancel);
+        Assert.True(made.Ok, made.Message);
+        await using var agent = await Agent.AttachAsync(this);
+        var answering = AnswerNoContentAsync(listener);
+
+        var reply = await agent.EditAsync(new RevokeShare(made.Info!.Id));
+
+        Assert.Equal((AuditDecision.Granted, "DELETE"), (reply.Decision, (await answering).Split(' ')[0]));
+        Assert.True(AuditReader.TryRead(KeypasteHome.AuditPath(_fixture.Home), out var lines, out _, out var error), error);
+        Assert.Equal(
+            [("share-created", AuditActor.Person), ("share-revoked", AuditActor.Terminal)],
+            lines.Where(line => line.Method.StartsWith("share-", StringComparison.Ordinal)).Select(line => (line.Method, line.RecordedActor)));
+    }
+
+    /// <summary>Takes one request and answers it 204, returning its head.</summary>
+    private static async Task<string> AnswerNoContentAsync(TcpListener listener)
+    {
+        using var client = await listener.AcceptTcpClientAsync(Cancel);
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, leaveOpen: true);
+        var head = new StringBuilder();
+
+        while (await reader.ReadLineAsync(Cancel) is { Length: > 0 } line)
+        {
+            head.AppendLine(line);
+        }
+
+        await stream.WriteAsync("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n"u8.ToArray(), Cancel);
+        return head.ToString();
     }
 
     /// <summary>

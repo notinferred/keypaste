@@ -283,6 +283,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
         Assert.Equal(AuditMethod.Prompt, next.Method);
         Assert.Equal(rules, _rules.Rules);
         Assert.Equal(UntilLockedAnswers.EndedByForget, Ended().GetProperty("reason").GetString());
+        Assert.Equal("person", Ended().GetProperty("actor").GetString());
     }
 
     [Fact]
@@ -402,7 +403,12 @@ public sealed class UntilLockedAnswerTests : IDisposable
             Lines());
         Assert.All(
             _log.Lines().Where(line => line.GetProperty("method").GetString() == "until-locked-ended"),
-            line => Assert.Equal(_agent, line.GetProperty("client").GetProperty("label").GetString()));
+            line =>
+            {
+                Assert.Equal("keypaste", line.GetProperty("actor").GetString());
+                Assert.Equal(_agent, line.GetProperty("args").GetProperty("agent").GetString());
+                Assert.False(line.GetProperty("client").TryGetProperty("label", out _));
+            });
     }
 
     /// <summary>The access strip's End: the agent's answers held until the vault locks end at once and are recorded, its saved rules and another agent's answers stay.</summary>
@@ -423,6 +429,7 @@ public sealed class UntilLockedAnswerTests : IDisposable
 
         Assert.Equal(1, ended);
         Assert.Equal(UntilLockedAnswers.EndedByPerson, Ended().GetProperty("reason").GetString());
+        Assert.Equal("person", Ended().GetProperty("actor").GetString());
         Assert.Equal((AuditDecision.Denied, AuditMethod.Prompt), (next.Decision, next.Method));
         Assert.Equal((AuditDecision.Granted, AuditMethod.Allowed), (stillSaved.Decision, stillSaved.Method));
         Assert.Equal(saved, _rules.Rules);

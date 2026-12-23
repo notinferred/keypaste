@@ -188,7 +188,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             try
             {
-                _recorder.Recorded(RequestRecords.UntilLockedEnded(end.Answer.Agent, end.Shown, end.Answer.Field, end.Answer.Item, because, _untilLockedSession, _vault.Key));
+                _recorder.Recorded(RequestRecords.UntilLockedEnded(ending.ByPerson, end.Answer.Agent, end.Shown, end.Answer.Field, end.Answer.Item, because, _untilLockedSession, _vault.Key));
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -393,8 +393,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         var client = _attached.TryGetValue(connectionId, out var attachment) && attachment.Client is { } attached
-            ? AuditClient.Of(attached.Name, attached.Version, attached.Label)
-            : AuditClient.Unknown;
+            ? AuditClient.Of(AuditActor.Agent, attached.Name, attached.Version, attached.Label)
+            : AuditClient.UnnamedAgent;
 
         NamesReply Answer(NamesReply reply) => _recorder.Recorded(
             reply,
@@ -439,8 +439,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         var client = _attached.TryGetValue(connectionId, out var attachment) && attachment.Client is { } attached
-            ? AuditClient.Of(attached.Name, attached.Version, attached.Label)
-            : AuditClient.Unknown;
+            ? AuditClient.Of(AuditActor.Agent, attached.Name, attached.Version, attached.Label)
+            : AuditClient.UnnamedAgent;
 
         FindReply Answer(FindReply reply) => _recorder.Recorded(
             reply,
@@ -502,7 +502,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(
             reply,
             RequestRecords.Credential(
-                AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel),
+                AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 request.Entry,
                 request.Field,
                 request.Reason,
@@ -568,7 +568,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(request);
 
         var set = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
-        var auditClient = AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel);
+        var auditClient = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
 
         SetReply Answer(SetReply reply) => _recorder.Recorded(
             reply,
@@ -690,6 +690,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             rules => Loosened(rules).SequenceEqual(loosened, StringComparer.Ordinal)
                 ? change(rules)
                 : throw new ArgumentException("the rules changed while this was waiting, so it would loosen something other than what was shown; run this again"),
+            AuditActor.Terminal,
             RequestRecords.RulesClient,
             prompt is null ? AuditMethod.RulesChanged : AuditMethod.Prompt,
             out _);
@@ -739,7 +740,8 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         var said = $"not changed: {reason}";
         var recorded = _recorder.Recorded(RequestRecords.AccessChange(
-            AuditClient.Of(RequestRecords.RulesClient, CoreInfo.Version, agent),
+            AuditClient.Of(AuditActor.Terminal, RequestRecords.RulesClient, CoreInfo.Version, null),
+            agent,
             string.Empty,
             AuditDecision.Denied,
             method,
@@ -757,16 +759,17 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <param name="said">What became of it, in keypaste's words.</param>
     /// <returns>The reply, saying whether it was recorded.</returns>
     public RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, out string said) =>
-        ChangeRules(agent, change, surface, AuditMethod.RulesChanged, out said);
+        ChangeRules(agent, change, AuditActor.Person, surface, AuditMethod.RulesChanged, out said);
 
     /// <summary>Changes the rules as <see cref="ChangeRules(string, Func{AgentRules, AgentRules}, string, out string)"/> does, recording a change made with the method given.</summary>
     /// <param name="agent">The agent the change is about, for its line.</param>
     /// <param name="change">The new rules from those that hold now.</param>
+    /// <param name="actor">Whether the person made it in the app or a terminal asked for it.</param>
     /// <param name="surface">What the line records the change as made by.</param>
     /// <param name="granted"><see cref="AuditMethod.Prompt"/> once the person allowed it here, else <see cref="AuditMethod.RulesChanged"/>.</param>
     /// <param name="said">What became of it, in keypaste's words.</param>
     /// <returns>The reply, saying whether it was recorded.</returns>
-    private RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, string surface, AuditMethod granted, out string said)
+    private RulesChangeReply ChangeRules(string agent, Func<AgentRules, AgentRules> change, AuditActor actor, string surface, AuditMethod granted, out string said)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(change);
@@ -793,7 +796,8 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         said = changed ? "changed and sealed on this computer" : $"not changed: {said}";
         var recorded = _recorder.Recorded(RequestRecords.AccessChange(
-            AuditClient.Of(surface, CoreInfo.Version, agent),
+            AuditClient.Of(actor, surface, CoreInfo.Version, null),
+            agent,
             string.Empty,
             changed ? AuditDecision.Granted : AuditDecision.Denied,
             changed ? granted : lifetime is null ? AuditMethod.VaultLocked : AuditMethod.Failed,
@@ -833,7 +837,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
         using var file = JoinFile(ref request, connectionId);
 
-        var client = AuditClient.Of($"keypaste {request.Edit.Verb}", CoreInfo.Version, null);
+        var client = AuditClient.Of(AuditActor.Terminal, $"keypaste {request.Edit.Verb}", CoreInfo.Version, null);
 
         AuditRecord LineOf(EditReply reply) =>
             RequestRecords.Edit(client, request.Edit, reply.Decision, reply.Method, request.Session, VaultNamed(request.Vault), reply.Done?.Outcome == EditOutcome.Created);
@@ -912,7 +916,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 ? new ItemExistsReply(null, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits)
                 : _editor.Exists(request.Name, lifetime);
 
-        var line = RequestRecords.ItemLookup(AuditClient.Of("keypaste", CoreInfo.Version, null), request.Name, reply, request.Session, VaultNamed(request.Vault));
+        var line = RequestRecords.ItemLookup(AuditClient.Of(AuditActor.Terminal, "keypaste", CoreInfo.Version, null), request.Name, reply, request.Session, VaultNamed(request.Vault));
 
         return ValueTask.FromResult(_recorder.Recorded(reply, line));
     }
@@ -927,7 +931,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        var client = AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel);
+        var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
 
         AuditRecord LineOf(SaveReply reply) =>
             RequestRecords.Save(client, request, reply.Decision, reply.Method, reply.Reason, request.Session, VaultNamed(request.Vault));
@@ -970,7 +974,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
-        var client = AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel);
+        var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
 
         AuditRecord LineOf(SessionItemChanger.Decided decided) =>
             RequestRecords.ItemChange(client, request, decided.Reply.Decision, decided.Reply.Method, decided.Reply.Reason, decided.Resolved, decided.Item, request.Session, VaultNamed(request.Vault));
@@ -1052,7 +1056,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (merged is { Outcome: VaultMergeSaveOutcome.Saved, Report: { } report })
         {
-            var line = RequestRecords.Merge(AuditClient.Of(surface, CoreInfo.Version, null), report, lifetime.Id, _vault.Key);
+            var line = RequestRecords.Merge(AuditClient.Of(AuditActor.Keypaste, surface, CoreInfo.Version, null), report, lifetime.Id, _vault.Key);
             merged = merged with { Recorded = _recorder.Recorded(line) };
         }
 
@@ -1283,7 +1287,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 EnvRequestRules.CommandLine(request.Command),
                 $"pick\0{_runRequester}",
                 null,
-                AuditClient.Of(RunnerClient, CoreInfo.Version, null),
+                AuditClient.Of(AuditActor.Terminal, RunnerClient, CoreInfo.Version, null),
                 admitted,
                 clashing,
                 writes: releasingVault is null,
@@ -1306,7 +1310,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 EnvRequestRules.CommandLine(request.Command),
                 request.Directory,
                 _runRequester,
-                AuditClient.Of(RunnerClient, CoreInfo.Version, null),
+                AuditClient.Of(AuditActor.Terminal, RunnerClient, CoreInfo.Version, null),
                 admitted,
                 holding,
                 writes: releasingVault is null,
@@ -1377,7 +1381,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         RunReply Answer(RunReply reply) => _recorder.Recorded(
             reply,
             RequestRecords.Run(
-                AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel),
+                AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 asked,
                 request.Program,
                 reply.Set.Outcome == EnvOutcome.Resolved ? AuditDecision.Granted : AuditDecision.Denied,
@@ -1643,7 +1647,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 EnvRequestRules.CommandLine(request.Command),
                 "run\0" + connectionId,
                 ApprovalGate.Asker(request.ClientLabel, connectionId),
-                AuditClient.Of(request.ClientName, request.ClientVersion, request.ClientLabel),
+                AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel),
                 admitted,
                 clashing,
                 writes: true,

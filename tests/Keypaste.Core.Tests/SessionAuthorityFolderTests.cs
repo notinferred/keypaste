@@ -219,6 +219,33 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         Assert.True((await client.IsShellGrantAliveAsync(request, Token))?.Alive);
     }
 
+    /// <summary>What the person picks and types for a stage the shell hook loads is recorded as the hook's asking, on the pick's line and on the value's.</summary>
+    [Fact]
+    public async Task A_pick_and_a_value_the_hook_asked_for_are_recorded_as_the_hooks()
+    {
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.AnswerClash = _ => new ClashAnswer(ApprovalAnswer.ApprovedOnce, 0);
+        _fixture.Channel.AnswerValue = _ => (ValueAction.UseOnce, "typed-sentinel", null);
+        await using var owner = StartOwner(InShell(), asksForValues: true);
+        await using var client = await AttachedAsync(owner);
+        ShellLoadRequest Load(byte[] bytes) => new(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+
+        var typed = await client.LoadShellAsync(Load(Seal("STRIPE_KEY=kp://myapp/STRIPE_KEY")), Token);
+
+        var payments = new EntryName("work", "Payments");
+        _vault.AddEntry(new VaultEntry { GroupPath = payments.GroupPath, Title = payments.Title });
+        Assert.True(_vault.SetFields(payments, [new FieldWrite("DATABASE_URL", "another-url")]));
+        Assert.True(_vault.AddTag(payments, "env:myapp:dev"));
+        var picked = await client.LoadShellAsync(Load(Seal()), Token);
+
+        Assert.Equal((EnvOutcome.Resolved, EnvOutcome.Resolved), (typed!.Set.Outcome, picked!.Set.Outcome));
+        Assert.True(AuditReader.TryRead(Path.Combine(_directory, "audit.jsonl"), out var entries, out _, out var error), error);
+        Assert.Equal(
+            [(AuditTools.Value, AuditActor.Hook), (AuditTools.Run, AuditActor.Hook), (AuditTools.Pick, AuditActor.Hook), (AuditTools.Run, AuditActor.Hook)],
+            entries.Select(entry => (entry.Tool, entry.RecordedActor)));
+    }
+
     [Fact]
     public async Task A_manual_link_allows_explicit_runs_but_no_shell_prompt_or_load_until_enabled()
     {
@@ -813,7 +840,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         return PeerLineage.Read(500, _keypaste, new FakeTree(chain), path => path == _keypaste);
     }
 
-    private ServedOwner StartOwner(PeerLineage? peer = null, Vault? asked = null, IReadOnlyList<UnlockedVault>? others = null, bool editing = false)
+    private ServedOwner StartOwner(PeerLineage? peer = null, Vault? asked = null, IReadOnlyList<UnlockedVault>? others = null, bool editing = false, bool asksForValues = false)
     {
         var served = asked ?? _vault;
         var editor = editing
@@ -835,7 +862,8 @@ public sealed class SessionAuthorityFolderTests : IDisposable
                 Home = _directory,
                 OtherVaults = others is null ? null : () => others,
             },
-            editor: editor));
+            editor: editor,
+            values: asksForValues ? new SessionValues(_fixture.Gate, (_, edit) => Save(edit), _fixture.Clock, narrate: null) : null));
 
         if (peer is not null)
         {

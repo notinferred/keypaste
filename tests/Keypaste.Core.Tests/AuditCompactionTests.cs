@@ -44,6 +44,7 @@ public sealed class AuditCompactionTests : IDisposable
         Assert.Equal((AuditCompactionOutcome.Compacted, 5, 0), (result.Outcome, result.Folded, result.Removed));
         var after = Lines();
         Assert.Contains("\"tool\":\"log_compaction\"", after[0], StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"keypaste\"", after[0], StringComparison.Ordinal);
         Assert.Equal(before.Where(line => !IsOldLookup(line)), after.Where(line => !line.Contains("\"tool\":\"log_", StringComparison.Ordinal)));
         Assert.Equal(3, after.Count(line => line.Contains("\"tool\":\"log_summary\"", StringComparison.Ordinal)));
 
@@ -74,7 +75,7 @@ public sealed class AuditCompactionTests : IDisposable
     [Fact]
     public void Browser_lookups_older_than_30_days_fold_into_one_line_per_pairing_per_day_and_fills_keep_their_bytes()
     {
-        var impostor = Lookup(BrowserIdentity.ChromeWebStore.Id, AuditTools.List, granted: true) with { Client = new AuditClient(BrowserIdentity.ChromeWebStore.Id, null, _chrome) };
+        var impostor = Lookup(BrowserIdentity.ChromeWebStore.Id, AuditTools.List, granted: true) with { Client = new AuditClient(AuditActor.Agent, BrowserIdentity.ChromeWebStore.Id, null, _chrome) };
         Write(
             _today.AddDays(-40),
             BrowserLookup(_chrome, granted: true),
@@ -102,6 +103,7 @@ public sealed class AuditCompactionTests : IDisposable
         Assert.Equal([_chrome, _firefox, _chrome, _chrome], summaries.Select(entry => entry.Client));
         Assert.Equal(["2026-10-06", "2026-10-06", "2026-10-06", "2026-10-07"], summaries.Select(entry => entry.Summary!.Day));
         Assert.Equal([true, true, false, true], summaries.Select(entry => entry.ByBrowser));
+        Assert.Equal([AuditActor.Browser, AuditActor.Browser, AuditActor.Agent, AuditActor.Browser], summaries.Select(entry => entry.RecordedActor));
         Assert.Equal([true, true, false, true], summaries.Select(entry => entry.IsBrowserLookup));
         Assert.Equal(
             [new AuditFoldCount(AuditTools.Browser, AuditDecision.Denied, 1), new AuditFoldCount(AuditTools.Browser, AuditDecision.Granted, 1)],
@@ -532,7 +534,7 @@ public sealed class AuditCompactionTests : IDisposable
     private static AuditRecord Lookup(string agent, string tool, bool granted) => new()
     {
         Tool = tool,
-        Client = new AuditClient(agent, "1.0", null),
+        Client = new AuditClient(AuditActor.Agent, agent, "1.0", null),
         Decision = granted ? AuditDecision.Granted : AuditDecision.Denied,
         Method = granted ? AuditMethod.Exposure : AuditMethod.OutOfScope,
         Reason = "a lookup",
@@ -542,7 +544,7 @@ public sealed class AuditCompactionTests : IDisposable
     private static AuditRecord Release(string agent) => new()
     {
         Tool = AuditTools.Credential,
-        Client = new AuditClient(agent, "1.0", null),
+        Client = new AuditClient(AuditActor.Agent, agent, "1.0", null),
         Args = new AuditArgs { Entry = "env/app/KEY", Field = "password" },
         Decision = AuditDecision.Granted,
         Method = AuditMethod.Prompt,

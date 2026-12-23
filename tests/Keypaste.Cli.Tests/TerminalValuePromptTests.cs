@@ -148,6 +148,7 @@ public sealed class TerminalValuePromptTests : IDisposable
         var audit = File.ReadAllText(KeypasteHome.AuditPath(Path.Combine(_harness.Directory, ".keypaste")));
         Assert.Contains(ValueRequestRules.HeldUnderAnotherName, audit, StringComparison.Ordinal);
         Assert.Contains("api key", audit, StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", audit, StringComparison.Ordinal);
         Assert.DoesNotContain("SENTINEL-STRIPE-API", audit, StringComparison.Ordinal);
 
         using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))

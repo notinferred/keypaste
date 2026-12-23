@@ -641,6 +641,7 @@ internal sealed class SessionHost : IDisposable
                 new ShareClient(_shareTransport.Value, endpoint),
                 session.Clock,
                 KeypasteHome.Resolve(session.Home),
+                AuditActor.Terminal,
                 () => AuditLog.TryOpen(auditPath, session.Clock, out var log, out _) ? log : null)
             {
                 Save = save,

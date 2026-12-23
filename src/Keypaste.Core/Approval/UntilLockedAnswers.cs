@@ -18,7 +18,11 @@ public sealed record UntilLockedEnd(UntilLockedAnswer Answer, string Shown);
 /// <summary>Answers that ended, and why, as their audit lines say.</summary>
 /// <param name="Ended">The answers.</param>
 /// <param name="Because">Why they ended.</param>
-public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, string Because);
+public sealed record UntilLockedEnding(IReadOnlyList<UntilLockedEnd> Ended, string Because)
+{
+    /// <summary>Whether the person ended them, rather than keypaste at a lock or a change of rules.</summary>
+    public bool ByPerson => UntilLockedAnswers.EndedByThePerson(Because);
+}
 
 /// <summary>
 /// The Always allows that last until the vault locks, each with the agent's rules it was given under, for one unlock only.
@@ -53,6 +57,16 @@ public sealed class UntilLockedAnswers
 
     /// <summary>Why an answer ended when its field's type changed.</summary>
     public const string EndedByTypeChange = "the field's type changed, which ends an Always allow given for its earlier type";
+
+    /// <summary>Whether answers that ended for a reason were ended by the person, rather than by keypaste at a lock or a change of rules.</summary>
+    /// <param name="because">Why they ended, as their lines say it.</param>
+    /// <returns>Whether the person ended them.</returns>
+    public static bool EndedByThePerson(string because)
+    {
+        ArgumentNullException.ThrowIfNull(because);
+
+        return because.StartsWith(EndedByForget, StringComparison.Ordinal) || because.StartsWith(EndedByPerson, StringComparison.Ordinal);
+    }
 
     private readonly Lock _gate = new();
     private readonly Dictionary<UntilLockedAnswer, (string Governing, string Shown, FieldType? Type)> _held = [];

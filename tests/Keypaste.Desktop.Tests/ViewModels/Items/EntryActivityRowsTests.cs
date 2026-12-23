@@ -418,7 +418,7 @@ public sealed class EntryActivityRowsTests
                 new AuditRecord
                 {
                     Tool = "request_credential",
-                    Client = new AuditClient("some-client", null, label),
+                    Client = new AuditClient(AuditActor.Agent, "some-client", null, label),
                     Args = AuditArgs.ForCredentialRequest(entry, "password", "deploy") with { Item = item },
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,

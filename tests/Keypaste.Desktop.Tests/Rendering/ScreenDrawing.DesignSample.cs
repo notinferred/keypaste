@@ -1239,7 +1239,7 @@ internal static partial class ScreenDrawing
                     new AuditRecord
                     {
                         Tool = "request_credential",
-                        Client = new AuditClient("claude-code", null, "Claude Code"),
+                        Client = new AuditClient(AuditActor.Agent, "claude-code", null, "Claude Code"),
                         Args = AuditArgs.ForCredentialRequest(EntryPath(sample, row), field, "run the newsletter migration"),
                         Decision = AuditDecision.Granted,
                         Method = AuditMethod.Prompt,

@@ -37,9 +37,6 @@ internal sealed record LogRow
     /// <summary>What came of a request the person allowed until the vault locks, or that such an answer released.</summary>
     internal const string AllowedUntilLock = "Allowed until lock";
 
-    /// <summary>How a shell hook's lines name their client, <c>keypaste hook</c> and the shell.</summary>
-    private const string _shellHook = "keypaste hook ";
-
     /// <summary>A cell's text, or null where it says it holds nothing, which sorts as blank.</summary>
     internal static string? UnlessNone(string text) => text == _none ? null : text;
 
@@ -67,7 +64,10 @@ internal sealed record LogRow
     internal IReadOnlyList<string> Items { get; private init; } = [];
 
     /// <summary>Whether an agent acted, which the actor's agent mark says; never the person, their browser, keypaste's own programs or a token.</summary>
-    internal bool ByAgent { get; private init; }
+    internal bool ByAgent => Source.Actor == AuditActor.Agent;
+
+    /// <summary>Whether the Agents filter lists the row.</summary>
+    internal bool UnderAgents => Source.ListedUnder == AuditActor.Agent;
 
     /// <summary>The sentence's verb, as the record's action says it, or as the log words a value used or asked for: <c>Used</c>, <c>Asked for</c>.</summary>
     internal string Verb { get; private init; } = string.Empty;
@@ -100,7 +100,7 @@ internal sealed record LogRow
     internal string Sentence => Verb + NoteWords + SubjectWords + PlaceJoin + PlaceWords + " · " + Result;
 
     /// <summary>What a screen reader says for the row: its columns, none of which holds a value.</summary>
-    internal string RowName => $"{When}, {Actor}{(ByAgent ? ", an agent" : string.Empty)}, {Sentence}{(Edited ? $", {Strings.Edited}: {EditedWords}" : Unverified ? $", {UnverifiedWords}" : Unsigned ? $", {(AfterUncleanStop ? UncleanStopWords : UnsignedWords)}" : string.Empty)}{(ReasonUnread ? $", {Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}" : string.Empty)}";
+    internal string RowName => $"{When}, {Actor}{(ByAgent && Source.Client.Length > 0 ? ", an agent" : string.Empty)}, {Sentence}{(Edited ? $", {Strings.Edited}: {EditedWords}" : Unverified ? $", {UnverifiedWords}" : Unsigned ? $", {(AfterUncleanStop ? UncleanStopWords : UnsignedWords)}" : string.Empty)}{(ReasonUnread ? $", {Strings.ServedFromAnEarlierApprovalUnderAXde6ddd}" : string.Empty)}";
 
     /// <summary>The full local timestamp, for the tooltip.</summary>
     internal string When { get; private init; } = string.Empty;
@@ -160,8 +160,8 @@ internal sealed record LogRow
     /// <summary>Whether this release was served under a reason no person read (THREATS.md T-12).</summary>
     internal bool ReasonUnread => Source.ReasonUnread;
 
-    /// <summary>Whether the person did this themselves, in keypaste or in their browser, rather than an agent or a token asking.</summary>
-    internal bool ByYou { get; private init; }
+    /// <summary>Whether the You filter lists the row: what the person did, in keypaste or in their browser.</summary>
+    internal bool UnderYou => Source.ListedUnder is AuditActor.Person or AuditActor.Browser;
 
     /// <summary>Whether the person's paired browser made the request, through keypaste's extension.</summary>
     internal bool ByBrowser => Source.ByBrowser;
@@ -179,13 +179,10 @@ internal sealed record LogRow
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(clock);
 
-        // Every browser line is the person's: in their browser, a day of its lookups folded, or a pairing they removed in keypaste.
-        var byYou = entry.ByBrowser || Is(entry.Tool, AuditTools.Browser) || Is(entry.Method, "share-created") || Is(entry.Method, "share-revoked") || Is(entry.Tool, AuditTools.TokenBundle);
         var (secrets, where) = Place(entry);
         var (result, tone) = Outcome(entry);
         var local = entry.At is { } at ? TimeZoneInfo.ConvertTime(at, clock.LocalTimeZone) : (DateTimeOffset?)null;
         var today = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), clock.LocalTimeZone).Date;
-        var token = Is(entry.Method, "token");
 
         var action = ActionOf(entry);
         var (verb, subject, join, place) = Words(entry, action, secrets, where);
@@ -202,9 +199,8 @@ internal sealed record LogRow
             Time = local is { } shown ? $"{DayWords(shown.Date, today)} {PersonTime.Clock(shown)}" : Strings.LogDayUndated,
             Date = local?.Date,
             Items = ItemsOf(entry),
-            ByAgent = !byYou && !token && !Is(entry.Tool, AuditTools.Removed) && entry.Client.Length > 0 && !entry.Client.StartsWith("keypaste", StringComparison.Ordinal),
             When = local?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? entry.Timestamp,
-            Actor = entry.ByBrowser ? InBrowser(entry) : byYou ? You : ActorOf(entry),
+            Actor = ActorOf(entry),
             Action = action,
             Verb = verb,
             SubjectWords = subject,
@@ -219,7 +215,6 @@ internal sealed record LogRow
             Edited = edited,
             Unsigned = unsigned,
             AfterUncleanStop = afterUncleanStop,
-            ByYou = byYou,
         };
     }
 
@@ -289,20 +284,25 @@ internal sealed record LogRow
 
     private static string ActorOf(AuditEntry entry)
     {
-        if (Is(entry.Method, "token"))
+        if (IsTokenRun(entry))
         {
             return TokenAuditReason.TryName(entry.Reason, out var name) ? name : "token";
         }
 
-        if (Is(entry.Tool, AuditTools.Removed))
+        return entry.Actor switch
         {
-            return "keypaste";
-        }
-
-        return entry.Client.Length > 0
-            ? McpClientCatalog.Find(entry.Label)?.DisplayName ?? McpClientCatalog.Find(entry.Client)?.DisplayName ?? entry.Client
-            : "unknown agent";
+            AuditActor.Browser => InBrowser(entry),
+            AuditActor.Person => You,
+            AuditActor.Agent => entry.Client.Length == 0 ? "unknown agent" : McpClientCatalog.Find(entry.Label)?.DisplayName ?? AgentName(entry.Client),
+            AuditActor.Keypaste when entry.Client.Length == 0 => "keypaste",
+            _ => entry.Client.Length > 0 ? entry.Client : _none,
+        };
     }
+
+    private static bool IsTokenRun(AuditEntry entry) => Is(entry.Method, "token") && Is(entry.Tool, AuditTools.Run);
+
+    /// <summary>An agent by its tool's display name, or by its own.</summary>
+    private static string AgentName(string agent) => McpClientCatalog.Find(agent)?.DisplayName ?? agent;
 
     private static string ActionOf(AuditEntry entry)
     {
@@ -322,8 +322,7 @@ internal sealed record LogRow
             AuditTools.Summary => "Looked up, in one line for the day",
             AuditTools.Removed => "Removed older days",
             "run" => entry.Granted ? "Ran with" : "Requested",
-            "access_change" when Is(entry.Method, "until-locked-ended") => "Always allow ended",
-            "access_change" => entry.Granted ? "Changed settings" : "Asked to change settings",
+            AuditTools.AccessChange => AuditText.RulesChange(entry, AgentName(entry.Agent)),
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
             AuditTools.WaitForUnlock => "Waited for the unlock",
@@ -439,7 +438,7 @@ internal sealed record LogRow
         // The prompt's words: a person allowed it once or for a while, an Always allow row allowed it, or a rule did.
         return entry.Method switch
         {
-            "prompt" when entry.Name.StartsWith(_shellHook, StringComparison.Ordinal) => ("Allowed in this terminal", LogTone.Ok),
+            "prompt" when entry.Actor == AuditActor.Hook => ("Allowed in this terminal", LogTone.Ok),
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
             "prompt" when Is(entry.Tool, AuditTools.Save) => ("Approved by you", LogTone.Ok),
             "prompt" when entry.Reason is UntilLockedAnswers.ApprovedUntilLocked or UntilLockedAnswers.PickedUntilLocked => (AllowedUntilLock, LogTone.Ok),
@@ -498,9 +497,13 @@ internal sealed record LogRow
         }
 
         // A browser's line names the extension's build as its client and the pairing as its label.
-        if (entry.Name.Length > 0 && entry.Label.Length > 0)
+        if (entry.Name.Length > 0 && entry.Label.Length > 0 && (entry.ByBrowser || Is(entry.Tool, AuditTools.Browser)))
         {
-            lines.Add(entry.ByBrowser || Is(entry.Tool, AuditTools.Browser) ? $"extension {entry.Name}, pairing {entry.Label}" : $"agent {entry.Name}, label {entry.Label}");
+            lines.Add($"extension {entry.Name}, pairing {entry.Label}");
+        }
+        else if (entry.Name.Length > 0 && entry.Label.Length > 0 && entry.Actor == AuditActor.Agent)
+        {
+            lines.Add($"agent {entry.Name}, label {entry.Label}");
         }
 
         return lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);

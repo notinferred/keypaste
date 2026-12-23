@@ -130,6 +130,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.True(Shows(window, "CopySharedPassphrase"));
         Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
         Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        Assert.Contains(File.ReadAllLines(KeypasteHome.AuditPath(_fixture.Home)), line => line.Contains("\"method\":\"share-created\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"person\"", StringComparison.Ordinal));
 
         // The link alone opens nothing: the app always seals it with the passphrase.
         Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));

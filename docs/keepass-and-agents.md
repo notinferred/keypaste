@@ -29,9 +29,9 @@ The app asks in a window of its own: it names the agent, the item, its group and
 ```
 2 records in /home/you/.keypaste/audit.jsonl
 
-  time (UTC)           agent        item                 decision  method
-  2026-07-27 09:57:42  claude-code  -                    granted   exposure
-  2026-07-27 09:57:42  claude-code  env/demo/STRIPE_KEY  granted   prompt
+  time (UTC)           who                  item                 decision  method
+  2026-07-27 09:57:42  claude-code (agent)  -                    granted   exposure
+  2026-07-27 09:57:42  claude-code (agent)  env/demo/STRIPE_KEY  granted   prompt
 ```
 
 [The demo](demo.md) runs this flow in about sixty seconds.

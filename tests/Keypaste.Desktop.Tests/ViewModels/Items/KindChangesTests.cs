@@ -77,7 +77,7 @@ public sealed class KindChangesTests : IDisposable
         Assert.Equal(AccessRule.Allow, context.Session.ReadAgentRules(context.Vault).Decide(TempVault.Agent, null, "Number", FieldType.Text, []).Rule);
         Assert.Empty(context.Vault.Tags(_card)!);
         var line = Assert.Single(KindLines());
-        Assert.Equal(("prompt", "Visa"), (line.GetProperty("method").GetString(), line.GetProperty("args").GetProperty("entry").GetString()));
+        Assert.Equal(("person", "prompt", "Visa"), (line.GetProperty("actor").GetString(), line.GetProperty("method").GetString(), line.GetProperty("args").GetProperty("entry").GetString()));
         Assert.Contains("Number from secrets to text values", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_number, line.GetRawText(), StringComparison.Ordinal);
     }

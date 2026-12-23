@@ -441,7 +441,7 @@ public static class AuditCompaction
         var record = new AuditRecord
         {
             Tool = AuditTools.Compaction,
-            Client = AuditClient.Unknown,
+            Client = AuditClient.Itself,
             Decision = AuditDecision.Denied,
             Method = AuditMethod.Compaction,
             Reason = "the vault's owner folded or removed older lines and sealed the rest",
@@ -499,7 +499,7 @@ public static class AuditCompaction
         return new AuditRecord
         {
             Tool = AuditTools.Removed,
-            Client = AuditClient.Unknown,
+            Client = AuditClient.Itself,
             Decision = AuditDecision.Denied,
             Method = AuditMethod.Expired,
             Reason = "the vault's owner removed the days older than the period the log is kept for",
@@ -527,7 +527,7 @@ public static class AuditCompaction
         return new AuditRecord
         {
             Tool = AuditTools.Summary,
-            Client = new AuditClient(first.Name, null, first.Label),
+            Client = new AuditClient(IsBrowserLookup(first) ? AuditActor.Browser : AuditActor.Agent, first.Name, null, first.Label),
             Decision = group.Any(line => line.Decision == AuditDecision.Granted) ? AuditDecision.Granted : AuditDecision.Denied,
             Method = AuditMethod.Folded,
             Reason = string.Create(CultureInfo.InvariantCulture, $"the vault's owner folded {group.Count} lookups of one day into this line"),

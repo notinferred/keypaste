@@ -163,6 +163,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(locked.Token));
         Assert.Equal(["cancelled", "vault-locked"], log.Lines().Select(line => line.GetProperty("method").GetString()));
         Assert.Equal("terminal", log.Lines()[1].GetProperty("client").GetProperty("name").GetString());
+        Assert.Equal(["agent", "terminal"], log.Lines().Select(line => line.GetProperty("actor").GetString()));
     }
 
     [Fact]

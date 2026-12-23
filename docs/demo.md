@@ -118,9 +118,9 @@ keypaste log --since 5m
 ```
 2 records of 2 in /home/you/.keypaste/audit.jsonl, since 2026-07-27 09:53:07Z
 
-  time (UTC)           agent        item                 decision  method
-  2026-07-27 09:57:42  claude-code  -                    granted   exposure
-  2026-07-27 09:57:42  claude-code  env/demo/STRIPE_KEY  granted   prompt
+  time (UTC)           who                  item                 decision  method
+  2026-07-27 09:57:42  claude-code (agent)  -                    granted   exposure
+  2026-07-27 09:57:42  claude-code (agent)  env/demo/STRIPE_KEY  granted   prompt
 ```
 
 `exposure` is a listing, and `prompt` the request you approved. The value is never logged; item names and the agent's reason are. `keypaste log verify` checks the hash chain ([Approvals](audit-log.md#knowing-it-has-not-been-edited)).

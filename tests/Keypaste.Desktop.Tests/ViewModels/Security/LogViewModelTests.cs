@@ -69,7 +69,7 @@ public sealed class LogViewModelTests : IDisposable
     public void A_refused_unasked_value_request_offers_let_it_ask_again_and_nothing_else_does()
     {
         AuditRecord Value(AuditMethod method) => RequestRecords.Value(
-            AuditClient.Of("Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
+            AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
 
         _home.Write(Value(AuditMethod.Prompt), Value(AuditMethod.NameDenied));
         List<AuditEntry> asked = [];
@@ -102,7 +102,7 @@ public sealed class LogViewModelTests : IDisposable
     public void A_refused_unasked_line_with_no_requester_offers_no_let_it_ask_again()
     {
         var line = RequestRecords.Value(
-            AuditClient.Of(Core.Ownership.SessionAuthority.RunnerClient, "2.1.0", null), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, AuditMethod.NameDenied, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
+            AuditClient.Of(AuditActor.Terminal, Core.Ownership.SessionAuthority.RunnerClient, "2.1.0", null), "acme/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, AuditMethod.NameDenied, "refused", null, null, Keypaste.Core.Approval.ValueRequester.Agent, ["**"], "session-one", _vault);
         _home.Write(line with { Requester = null });
         var model = new LogViewModel(_home.Home, letAskAgain: _ => true);
 
@@ -535,7 +535,7 @@ public sealed class LogViewModelTests : IDisposable
             new AuditRecord
             {
                 Tool = "share",
-                Client = new AuditClient("keypaste share", "1.0.0", null),
+                Client = new AuditClient(AuditActor.Person, "keypaste share", "1.0.0", null),
                 Args = new AuditArgs { Entry = "Work/github", Field = "password" },
                 Decision = AuditDecision.Granted,
                 Method = AuditMethod.ShareCreated,
@@ -563,6 +563,47 @@ public sealed class LogViewModelTests : IDisposable
     }
 
     /// <summary>
+    /// Agents keeps an agent that calls itself by one of keypaste's names, and leaves out what a terminal, the shell hook and
+    /// keypaste itself did, which All keeps; You keeps the rule the person changed.
+    /// </summary>
+    [Fact]
+    public void Each_filter_goes_by_who_acted_and_never_by_a_name()
+    {
+        _home.Write(
+            Bridge(AuditDecision.Granted, AuditMethod.Prompt, "env/acme-api/dev/DATABASE_URL") with { Client = new AuditClient(AuditActor.Agent, "keypaste app", null, null) },
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste app", null, null), "claude-code", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null),
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Terminal, RequestRecords.RulesClient, null, null), "claude-code", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null),
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Keypaste, "keypaste", null, null), null, string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "written again", null, null));
+        var model = new LogViewModel(_home.Home);
+
+        Assert.Equal(["keypaste", "keypaste agents", LogRow.You, "keypaste app"], model.Rows.Select(row => row.Actor));
+        model.Show(LogFilter.Agents);
+        Assert.Equal("DATABASE_URL", Assert.Single(model.Rows).Secrets);
+        model.Show(LogFilter.You);
+        Assert.Equal("Changed settings for Claude Code", Assert.Single(model.Rows).Action);
+    }
+
+    /// <summary>Lines from before lines said who acted, where they can't tell, stay under the filter that listed them: a share and a bundle under You, a pick under Agents, with no mark on any.</summary>
+    [Fact]
+    public void Earlier_lines_that_cannot_tell_stay_under_the_filter_that_listed_them()
+    {
+        static string Line(int seq, string client, string tool, string method) =>
+            $$"""{"v":2,"ts":"2026-07-26T09:0{{seq}}:00.000Z","seq":{{seq}},"pid":1,"client":{"name":"{{client}}"},"tool":"{{tool}}","args":{"entry":"work/github"},"decision":"granted","method":"{{method}}"}""";
+
+        File.WriteAllLines(
+            KeypasteHome.AuditPath(_home.Home),
+            [Line(1, "keypaste share", "share", "share-created"), Line(2, "keypaste token bundle", "token bundle", "token"), Line(3, "keypaste run", "pick_variable_item", "prompt")]);
+        var model = new LogViewModel(_home.Home);
+
+        Assert.Equal(["keypaste run", "keypaste token bundle", "keypaste share"], model.Rows.Select(row => row.Actor));
+        Assert.DoesNotContain(model.Rows, row => row.ByAgent);
+        model.Show(LogFilter.You);
+        Assert.Equal(["keypaste token bundle", "keypaste share"], model.Rows.Select(row => row.Actor));
+        model.Show(LogFilter.Agents);
+        Assert.Equal("keypaste run", Assert.Single(model.Rows).Actor);
+    }
+
+    /// <summary>
     /// The browser's requests are the person's, in their browser: Your browser keeps them alone, You keeps them with the
     /// person's shares, and Agents never holds one, so an agent's requests are never mixed with the person's autofill.
     /// </summary>
@@ -576,7 +617,7 @@ public sealed class LogViewModelTests : IDisposable
             new AuditRecord
             {
                 Tool = "share",
-                Client = new AuditClient("keypaste share", "1.0.0", null),
+                Client = new AuditClient(AuditActor.Person, "keypaste share", "1.0.0", null),
                 Args = new AuditArgs { Entry = "Work/github", Field = "password" },
                 Decision = AuditDecision.Granted,
                 Method = AuditMethod.ShareCreated,
@@ -636,7 +677,7 @@ public sealed class LogViewModelTests : IDisposable
             new AuditRecord
             {
                 Tool = AuditTools.Summary,
-                Client = new AuditClient(BrowserIdentity.ChromeWebStore.Id, null, "Chrome on studio"),
+                Client = new AuditClient(AuditActor.Browser, BrowserIdentity.ChromeWebStore.Id, null, "Chrome on studio"),
                 Decision = AuditDecision.Granted,
                 Method = AuditMethod.Folded,
                 Reason = "the vault's owner folded 14 lookups of one day into this line",
@@ -733,7 +774,7 @@ public sealed class LogViewModelTests : IDisposable
     private static AuditRecord Bridge(AuditDecision decision, AuditMethod method, string entry) => new()
     {
         Tool = "request_credential",
-        Client = new AuditClient("claude-code", "1.2.3", null),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.2.3", null),
         Args = AuditArgs.ForCredentialRequest(entry, "password", "run the migration"),
         Decision = decision,
         Method = method,

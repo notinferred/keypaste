@@ -258,7 +258,7 @@ internal static class TerminalValuePrompt
 
         using (log)
         {
-            var record = RequestRecords.Pick(AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null), clash, holder, "keypaste run's terminal", session: null, vault: null);
+            var record = RequestRecords.Pick(AuditClient.Of(AuditActor.Terminal, SessionAuthority.RunnerClient, CoreInfo.Version, null), clash, holder, RequestRecords.RunsTerminal, session: null, vault: null);
             return log.TryAppend(record, out _);
         }
     }
@@ -331,7 +331,7 @@ internal static class TerminalValuePrompt
         using (log)
         {
             var record = RequestRecords.Value(
-                AuditClient.Of(SessionAuthority.RunnerClient, CoreInfo.Version, null),
+                AuditClient.Of(AuditActor.Terminal, SessionAuthority.RunnerClient, CoreInfo.Version, null),
                 $"{survey.Project}/{survey.Stage}",
                 survey.Variable,
                 string.Empty,

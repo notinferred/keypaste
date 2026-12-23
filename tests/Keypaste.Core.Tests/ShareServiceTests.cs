@@ -340,7 +340,7 @@ public sealed class ShareServiceTests : IDisposable
         AuditRecord Older(AuditMethod method) => new()
         {
             Tool = "share",
-            Client = new AuditClient("keypaste share", "0.9.0", null),
+            Client = new AuditClient(AuditActor.Person, "keypaste share", "0.9.0", null),
             Args = new AuditArgs { Entry = "env/acme-api/STRIPE_SECRET_KEY", Field = "password" },
             Decision = AuditDecision.Granted,
             Method = method,

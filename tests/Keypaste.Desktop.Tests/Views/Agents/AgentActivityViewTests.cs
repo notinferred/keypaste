@@ -109,7 +109,7 @@ public sealed class AgentActivityViewTests
                 new Core.Audit.AuditRecord
                 {
                     Tool = "list_entry_names",
-                    Client = new Core.Audit.AuditClient("claude-code", null, "claude-code"),
+                    Client = new Core.Audit.AuditClient(Core.Audit.AuditActor.Agent, "claude-code", null, "claude-code"),
                     Decision = Core.Audit.AuditDecision.Granted,
                     Method = Core.Audit.AuditMethod.Automatic,
                     Reason = "names only",

@@ -561,6 +561,7 @@ internal static class ShareCommand
             new ShareClient(handler, endpoint),
             context.Clock,
             home,
+            AuditActor.Terminal,
             () => AuditLog.TryOpen(auditPath, context.Clock, out var log, out _) ? log : null);
     }
 

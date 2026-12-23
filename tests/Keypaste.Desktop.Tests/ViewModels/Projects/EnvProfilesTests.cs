@@ -98,6 +98,7 @@ public sealed class EnvProfilesTests : IDisposable
         var picks = File.ReadAllLines(KeypasteHome.AuditPath(_fixture.Home)).Where(line => line.Contains("\"tool\":\"pick_variable_item\"", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, picks.Count);
         Assert.Contains("work/Payments", picks[0], StringComparison.Ordinal);
+        Assert.All(picks, line => Assert.Contains("\"actor\":\"person\"", line, StringComparison.Ordinal));
         Assert.DoesNotContain("other-db", string.Join('\n', picks), StringComparison.Ordinal);
     }
 

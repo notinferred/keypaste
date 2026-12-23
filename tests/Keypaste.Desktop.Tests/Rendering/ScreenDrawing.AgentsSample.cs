@@ -354,7 +354,7 @@ internal static partial class ScreenDrawing
                 new Keypaste.Core.Audit.AuditRecord
                 {
                     Tool = "list_entry_names",
-                    Client = new Keypaste.Core.Audit.AuditClient(tool.Id, null, tool.Id),
+                    Client = new Keypaste.Core.Audit.AuditClient(Keypaste.Core.Audit.AuditActor.Agent, tool.Id, null, tool.Id),
                     Decision = Keypaste.Core.Audit.AuditDecision.Granted,
                     Method = Keypaste.Core.Audit.AuditMethod.Automatic,
                     Reason = "names only",

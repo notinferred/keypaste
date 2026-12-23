@@ -28,7 +28,7 @@ public sealed class AuditLogTests : IDisposable
     private static AuditRecord Denial(string tool = "list_entry_names", AuditArgs? args = null) => new()
     {
         Tool = tool,
-        Client = new AuditClient("claude-code", "1.2.3", "work-laptop"),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.2.3", "work-laptop"),
         Args = args ?? AuditArgs.None,
         Decision = AuditDecision.Denied,
         Method = AuditMethod.VaultLocked,
@@ -334,7 +334,7 @@ public sealed class AuditLogTests : IDisposable
         var record = new AuditRecord
         {
             Tool = "list_entry_names",
-            Client = new AuditClient("evil\nclient", "1.0\r\n2.0", "label\u2028here"),
+            Client = new AuditClient(AuditActor.Agent, "evil\nclient", "1.0\r\n2.0", "label\u2028here"),
             Decision = AuditDecision.Denied,
             Method = AuditMethod.VaultLocked,
             Reason = "one\ntwo\r\nthree",
@@ -576,7 +576,7 @@ public sealed class AuditLogTests : IDisposable
         var enormous = new AuditRecord
         {
             Tool = "list_entry_names",
-            Client = AuditClient.Unknown,
+            Client = AuditClient.UnnamedAgent,
             Decision = AuditDecision.Denied,
             Method = AuditMethod.VaultLocked,
             Reason = "the vault is locked",
@@ -606,7 +606,7 @@ public sealed class AuditLogTests : IDisposable
         AuditRecord Padded(string glob) => new()
         {
             Tool = "request_credential",
-            Client = AuditClient.Unknown,
+            Client = AuditClient.UnnamedAgent,
             Args = args,
             Decision = AuditDecision.Denied,
             Method = AuditMethod.VaultLocked,
@@ -721,7 +721,7 @@ public sealed class AuditLogTests : IDisposable
         Assert.Equal("C:\\Program Files\\claude .exe", recorded.GetProperty("path").GetString());
         Assert.Equal("valid", recorded.GetProperty("signature").GetString());
         Assert.Equal(AuditCaller.SignerLength, recorded.GetProperty("signer").GetString()!.Length);
-        Assert.Equal(["v", "ts", "seq", "pid", "client", "caller", "tool"], signed.RootElement.EnumerateObject().Take(7).Select(member => member.Name));
+        Assert.Equal(["v", "ts", "seq", "pid", "actor", "client", "caller", "tool"], signed.RootElement.EnumerateObject().Take(8).Select(member => member.Name));
 
         Assert.Equal(["pid", "path"], linux.RootElement.GetProperty("caller").EnumerateObject().Select(member => member.Name));
         Assert.False(none.RootElement.TryGetProperty("caller", out _));
@@ -856,7 +856,7 @@ public sealed class AuditLogTests : IDisposable
     private static AuditRecord Grant(int? grantedSeconds) => new()
     {
         Tool = "request_credential",
-        Client = new AuditClient("claude-code", "1.2.3", "work-laptop"),
+        Client = new AuditClient(AuditActor.Agent, "claude-code", "1.2.3", "work-laptop"),
         Args = AuditArgs.ForCredentialRequest("env/dev/STRIPE_KEY", "password", "deploy"),
         Decision = AuditDecision.Granted,
         Method = AuditMethod.Prompt,

@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Unicode;
+using Keypaste.Core.AuditRecords;
 
 namespace Keypaste.Core.Audit;
 
@@ -24,7 +25,23 @@ public sealed record AuditEntry
     /// <summary>The timestamp as written.</summary>
     public string Timestamp { get; init; } = string.Empty;
 
-    /// <summary>The operator's label if there is one, otherwise the name the client asserted.</summary>
+    /// <summary>What kind of party the line records as having acted, or null when it names none, as every line before lines did, or one this keypaste does not know.</summary>
+    public AuditActor? RecordedActor { get; init; }
+
+    /// <summary>Whether the line names what kind of party acted, known to this keypaste or not.</summary>
+    public bool NamesActor { get; init; }
+
+    /// <summary>What kind of party acted: as the line records it, or on an earlier line as keypaste's own words in it show, or null when it can't tell.</summary>
+    /// <remarks>Every reader asks this, and never a client's name, which an agent chooses (THREATS.md T-3).</remarks>
+    public AuditActor? Actor => NamesActor || RecordedActor is not null ? RecordedActor : EarlierLines.ActorOf(this);
+
+    /// <summary>The kind of party a filter by who acted lists the line under: the one it records, or on an earlier line the one such a line was always listed under where it can't tell.</summary>
+    public AuditActor? ListedUnder => NamesActor || RecordedActor is not null ? RecordedActor : EarlierLines.ListedUnder(this);
+
+    /// <summary>The agent whose rules or standing answers the line changed, or empty on any other line.</summary>
+    public string Agent { get; init; } = string.Empty;
+
+    /// <summary>Who acted, by name: the operator's label if there is one, otherwise the name the client asserted.</summary>
     public string Client { get; init; } = string.Empty;
 
     /// <summary>The label the operator configured, or empty.</summary>
@@ -115,20 +132,17 @@ public sealed record AuditEntry
     /// a pairing's check, a page's lookup, a fill, the person's answer to a sign-in frame's trust, or a day of its lookups
     /// folded into one line. A pairing or a frame's trust the person removed in keypaste itself is not the browser's.
     /// </summary>
-    /// <remarks>Only the vault's owner writes the browser's lines and its summaries, under tool names no bridge can give its own.</remarks>
-    public bool ByBrowser => IsBrowserSummary
-        || (string.Equals(Tool, AuditTools.Browser, StringComparison.Ordinal)
-            && !string.Equals(Method, AuditLog.Wire(AuditMethod.Removed), StringComparison.Ordinal));
+    public bool ByBrowser => Actor == AuditActor.Browser;
 
     /// <summary>
     /// Whether this is the browser asking which logins match a page, which lists them by name and releases no password, or
     /// a day of those lookups folded into one line.
     /// </summary>
-    public bool IsBrowserLookup => IsBrowserSummary
+    public bool IsBrowserLookup => FoldsBrowserLookups
         || (ByBrowser && string.Equals(Field, AuditArgs.BrowserListField, StringComparison.Ordinal));
 
     /// <summary>Whether this is a summary line that folds the browser's lookups alone.</summary>
-    private bool IsBrowserSummary => string.Equals(Tool, AuditTools.Summary, StringComparison.Ordinal)
+    internal bool FoldsBrowserLookups => string.Equals(Tool, AuditTools.Summary, StringComparison.Ordinal)
         && Summary is { Counts.Count: > 0 } summary
         && summary.Counts.All(count => string.Equals(count.Tool, AuditTools.Browser, StringComparison.Ordinal));
 }
@@ -487,6 +501,12 @@ public static class AuditReader
 
         var label = Repeated(client, "label", sanitized);
         var name = Repeated(client, "name", sanitized);
+        var tool = Repeated(root, "tool", sanitized);
+        var actor = Raw(root, "actor");
+        var agent = Repeated(args, "agent", sanitized);
+
+        // On a change to an agent's rules an earlier line held the agent as its client's label, though the client made the change.
+        var about = actor.Length == 0 ? EarlierLines.AgentOf(tool, label) : string.Empty;
         var timestamp = Text(root, "ts");
 
         return new AuditEntry
@@ -494,10 +514,13 @@ public static class AuditReader
             Line = number,
             At = When(timestamp),
             Timestamp = timestamp,
-            Client = label.Length > 0 ? label : name,
+            RecordedActor = AuditActors.Of(actor),
+            NamesActor = actor.Length > 0,
+            Agent = agent.Length > 0 ? agent : about,
+            Client = label.Length > 0 && about.Length == 0 ? label : name,
             Label = label,
             Name = name,
-            Tool = Repeated(root, "tool", sanitized),
+            Tool = tool,
             Entry = EntryPath(args, "entry"),
             Item = Text(args, "item"),
             Field = Text(args, "field"),

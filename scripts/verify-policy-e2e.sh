@@ -128,7 +128,7 @@ wait $! || die "turning an agent's run on from a terminal was not put to the per
 grep -q 'sealed by the keypaste app' "$ERR" || die "turning run on did not say the app sealed it"
 RULES="$(vault_rules)" || die "the owner wrote no rules for the vault"
 grep -q '^\[\[seal\]\]' "$RULES" || die "the owner wrote the vault's rules without their seal"
-jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .method == "prompt" and .client.label == $name)' <"$AUDIT" >/dev/null \
+jq -se --arg name "$LABEL" 'any(.[]; .tool == "access_change" and .method == "prompt" and .actor == "terminal" and .args.agent == $name)' <"$AUDIT" >/dev/null \
   || die "the owner did not record the rules change as the person's answer"
 
 # ===================================== C: a hand-edited Allow is ignored, though the old seal stays

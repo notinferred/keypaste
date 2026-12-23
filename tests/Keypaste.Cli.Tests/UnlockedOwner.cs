@@ -72,6 +72,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
                     new ShareClient(shareTransport, ShareEndpoint.Default),
                     TimeProvider.System,
                     KeypasteHome.Resolve(harness.Environment[KeypasteHome.EnvironmentVariable]),
+                    AuditActor.Terminal,
                     () => AuditLog.TryOpen(_auditPath, TimeProvider.System, out var log, out _) ? log : null)
                 {
                     Save = save,

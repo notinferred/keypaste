@@ -50,7 +50,7 @@ internal static class McpAudit
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var said = AuditClient.Of(declared?.Name, declared?.Version, null);
+        var said = AuditClient.Of(AuditActor.Agent, declared?.Name, declared?.Version, null);
 
         return said.Name is null && said.Version is null && options.ClientLabel is null
             ? null
@@ -180,6 +180,6 @@ internal static class McpAudit
 
         return new Caller(
             declared is not null,
-            AuditClient.Of(declared?.Name, declared?.Version, options.ClientLabel));
+            AuditClient.Of(AuditActor.Agent, declared?.Name, declared?.Version, options.ClientLabel));
     }
 }

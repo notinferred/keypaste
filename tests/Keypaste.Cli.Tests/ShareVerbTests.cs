@@ -153,6 +153,7 @@ public sealed class ShareVerbTests : IDisposable
         Assert.True(_cli.ClearStrategy.Cleared);
 
         Assert.Contains("\"method\":\"share-created\"", Audit(), StringComparison.Ordinal);
+        Assert.Contains("\"actor\":\"terminal\"", Audit(), StringComparison.Ordinal);
         Assert.DoesNotContain(key, Audit(), StringComparison.Ordinal);
     }
 
