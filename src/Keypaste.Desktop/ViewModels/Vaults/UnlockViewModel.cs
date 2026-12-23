@@ -122,8 +122,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         ? Strings.UnlockWithWindowsHello
         : _session.QuickUnlock!.AsksPasswordNow() ? Strings.UnlockWithYourMacPassword : Strings.UnlockWithTouchId;
 
-    /// <summary>What the screen says while Windows Hello or Touch ID asks, after a password unlock, to keep this unlock for a quick one.</summary>
-    internal string KeepingNote => $"Confirm with {(_session.QuickUnlock?.AsksPasswordNow() == true ? "your Mac password" : QuickUnlockName)} so it can unlock this vault after a lock.";
+    /// <summary>What the screen says while Windows Hello or Touch ID asks to keep this unlock for a quick one: a password that was typed was right, and this is for the next unlock after a lock.</summary>
+    internal string KeepingNote =>
+        $"{(_passwordWasRight ? "Password correct. " : string.Empty)}Confirm with {(_session.QuickUnlock?.AsksPasswordNow() == true ? "your Mac password" : QuickUnlockName)} for next time.";
+
+    private bool _passwordWasRight;
 
     /// <summary>Whether the selected vault has a quick unlock copy, so the screen offers to unlock it without its password.</summary>
     [ObservableProperty]
@@ -196,8 +199,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>Opens the selected vault without its password, once the person answers Windows Hello or Touch ID.</summary>
     internal AsyncRelayCommand ResumeCommand { get; }
 
-    /// <summary>Whether Windows Hello or Touch ID is asking, after a password unlock, to keep it for a quick unlock.</summary>
+    /// <summary>Whether Windows Hello or Touch ID is asking, once the password was right and before the vault opens, to keep this unlock for a quick one.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeepingNote))]
     internal partial bool IsKeepingQuickUnlock { get; private set; }
 
     /// <summary>The databases KeePassXC last opened, offered while no vault is selected.</summary>
@@ -1154,14 +1158,16 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             return;
         }
 
-        var slot = HardwareKeySlot;
-        var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
-        _upgradeAllowed = null;
-        var asked = _session.LocksSoFar;
-        var outcome = await Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot, asksBeforeUpgrade: asks, asked: asked)).ConfigureAwait(true);
+        void ShowForm()
+        {
+            CloseRestore();
+            KeyfilePath = keyfile;
+        }
 
-        CloseRestore();
-        KeyfilePath = keyfile;
+        var slot = HardwareKeySlot;
+        var outcome = await OpenAsync(path, password, keyfile, slot, ShowForm).ConfigureAwait(true);
+
+        ShowForm();
 
         // A backup from before the upgrade is asked about as any first upgrade is, its checked password kept until the answer.
         if (outcome == UnlockOutcome.NeedsUpgrade)
@@ -1182,49 +1188,61 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
         Notice = Describe(report);
         Remember(path, keyfile, slot);
-        await LandAsync().ConfigureAwait(true);
+        Land();
     }
 
     /// <summary>
-    /// After a password unlock, has Windows Hello or Touch ID asked whether to keep this unlock for a quick one, as
-    /// KeePassXC's Windows Hello asks after each, unless the person turned it off for this vault in Settings, then hands the
-    /// shell the vault, which is open whatever the answer.
+    /// Opens the vault with its password, off the UI thread. While Windows Hello or Touch ID asks whether to keep the unlock for a quick one,
+    /// which comes before the vault opens, the form is in view saying so, with the password, which was right, already wiped.
     /// </summary>
-    /// <remarks>
-    /// A screen replaced meanwhile still hands it over while the unlock is the session's own, so the app locks a vault
-    /// nobody is looking at, but not once a lock and another unlock have followed it.
-    /// </remarks>
-    private async Task LandAsync()
+    /// <param name="path">The vault.</param>
+    /// <param name="password">Its password, which stays the caller's.</param>
+    /// <param name="keyfile">Its key file, or null.</param>
+    /// <param name="slot">Its YubiKey's slot, or null.</param>
+    /// <param name="showForm">Brings the form into view as the ask comes up, where another step covers it.</param>
+    private async Task<UnlockOutcome> OpenAsync(string path, SecretBuffer password, string? keyfile, int? slot, Action? showForm = null)
     {
-        var unlock = _session.SessionId;
+        var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
+        _upgradeAllowed = null;
+        var asked = _session.LocksSoFar;
+        var keeping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var opening = Task.Run(() => _session.TryUnlock(path, password.Value, keyfile, slot, asksBeforeUpgrade: asks, asked: asked, keeping: keeping.SetResult));
 
-        if (_session.QuickUnlock is not null && !_disposed && !_session.QuickUnlockTurnedOff)
+        if (await Task.WhenAny(opening, keeping.Task).ConfigureAwait(true) == opening || _disposed)
         {
-            IsKeepingQuickUnlock = true;
-
-            try
-            {
-                await Task.Run(_session.KeepForQuickUnlock).ConfigureAwait(true);
-            }
-            finally
-            {
-                IsKeepingQuickUnlock = false;
-            }
+            return await opening.ConfigureAwait(true);
         }
 
-        // Locked while it asked: the form stays, and offers the copy that answer kept.
-        if (!_disposed && !_session.IsUnlocked)
-        {
-            Look();
-        }
+        var busy = Busy;
+        Busy = true;
+        _passwordWasRight = password.Length > 0;
+        showForm?.Invoke();
+        UpgradeAsk = null;
+        ForgetUpgradeSecret();
+        ResetPassword();
+        IsKeepingQuickUnlock = true;
 
-        if (_disposed && _session.SessionId == unlock)
+        try
+        {
+            return await opening.ConfigureAwait(true);
+        }
+        finally
+        {
+            IsKeepingQuickUnlock = false;
+            Busy = busy;
+        }
+    }
+
+    /// <summary>Hands the open vault over, from a screen replaced meanwhile too, so the app shows it or locks it; one a lock has closed since leaves the form.</summary>
+    private void Land()
+    {
+        if (_session.IsUnlocked)
         {
             _unlocked();
         }
         else if (!_disposed)
         {
-            _unlocked();
+            Look();
         }
     }
 
@@ -1402,11 +1420,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             var keyfile = KeyfilePath;
             var slot = HardwareKeySlot;
             var typed = _master.Length > 0;
-            var asks = !string.Equals(_upgradeAllowed, path, StringComparison.Ordinal);
-            _upgradeAllowed = null;
-            var asked = _session.LocksSoFar;
-            var outcome = await Task.Run(() => _session.TryUnlock(path, _master.Value, keyfile, slot, asksBeforeUpgrade: asks, asked: asked))
-                .ConfigureAwait(true);
+            var outcome = await OpenAsync(path, _master, keyfile, slot).ConfigureAwait(true);
 
             if (outcome == UnlockOutcome.NeedsUpgrade)
             {
@@ -1427,7 +1441,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 Remember(path, keyfile, slot);
                 ResetPassword();
                 Notice = Unlocked();
-                await LandAsync().ConfigureAwait(true);
+                Land();
                 return;
             }
 
@@ -1439,10 +1453,11 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
                 return;
             }
 
-            // The lock wins over the unlock, as over an open vault: the form is as it was before the password was typed.
+            // The lock wins over the unlock, as over an open vault: the form is as it was before the password was typed, less a quick unlock the lock dropped.
             if (outcome == UnlockOutcome.LockedMeanwhile)
             {
                 ResetPassword();
+                Resumable = _session.CanResume(path);
                 return;
             }
 

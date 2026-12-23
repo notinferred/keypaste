@@ -310,7 +310,7 @@ internal sealed partial class App : Application, IDisposable
             OpenWindowAtPersonsAct,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenGeneratorCommand.Press(); },
             LockAtPersonsAct,
-            () => _vaults?.Unlocked.Count > 0,
+            () => _vaults?.CanLock == true,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenSettings(SettingsSectionChoice.General); },
             Quit,
             () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []));
@@ -1663,6 +1663,19 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
+    /// <summary>A vault unlocked from its own form shows in the shell, or in a new one where every other vault locked while Touch ID or Windows Hello asked.</summary>
+    private void ShowUnlocked(AppVaultSession session)
+    {
+        if (_shell is { } shell)
+        {
+            shell.UnlockedElsewhere(session);
+        }
+        else if (_vaults?.Unlocked.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is { } open)
+        {
+            ShowShell(open, null);
+        }
+    }
+
     /// <summary>The window's shell, built on <paramref name="anchor"/>, the open vault whose own screens it shows, listing every open vault.</summary>
     private void ShowShell(OpenVault anchor, string? notice)
     {
@@ -1698,6 +1711,7 @@ internal sealed partial class App : Application, IDisposable
             Away = _away,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
+            OpenedAfterClosing = ShowUnlocked,
             FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
             HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
@@ -1847,7 +1861,7 @@ internal sealed partial class App : Application, IDisposable
             () => Dispatcher.UIThread.Post(() =>
             {
                 CloseUnlockCard();
-                _shell?.UnlockedElsewhere(session);
+                ShowUnlocked(session);
             }),
             action => Dispatcher.UIThread.Post(action),
             paste: Clipboards(_window!).TryPasteIntoAsync,

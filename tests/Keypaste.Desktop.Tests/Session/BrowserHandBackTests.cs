@@ -77,7 +77,7 @@ public sealed class BrowserHandBackTests
 
             await UnlockOnScreenAsync(main, vault);
             await ClosingTheMainWindowTests.Until(() => Root(main) is ShellView);
-            Assert.Equal(QuickUnlockOutcome.Done, app.Authority!.Session.KeepForQuickUnlock());
+            Assert.True(app.Authority!.Session.KeepsQuickUnlock);
             await LockAsync(app, main);
             Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None));
 

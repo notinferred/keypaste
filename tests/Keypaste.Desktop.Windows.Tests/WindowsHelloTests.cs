@@ -65,7 +65,7 @@ public sealed class WindowsHelloTests : IDisposable
         }
 
         Assert.Equal(1, landed);
-        Assert.Equal(QuickUnlockOutcome.Unavailable, session.KeepForQuickUnlock());
+        Assert.Equal(QuickUnlockOutcome.Unavailable, session.TurnOnQuickUnlock());
         session.Lock(VaultLockReason.Manual);
 
         Assert.False(session.CanResume(path));

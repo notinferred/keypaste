@@ -29,14 +29,10 @@ public sealed class UnlockCardTests
         using var fixture = new TempVault();
         fixture.RememberSelf();
         var clock = new ManualClock(AppClock.Start);
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys());
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home, quickUnlock: new FakeQuickUnlockKeys { Available = quick });
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
-        if (quick)
-        {
-            Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
-        }
-
+        Assert.Equal(quick, session.KeepsQuickUnlock);
         session.Lock(VaultLockReason.Manual);
         using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
         var card = new UnlockCardWindow(model, clock);

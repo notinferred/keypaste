@@ -2697,7 +2697,7 @@ internal static partial class ScreenDrawing
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+        Assert.True(session.KeepsQuickUnlock);
         session.Lock(VaultLockReason.Manual);
         using var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
         var window = new MainWindow { Width = _width, Height = _height };
@@ -2776,7 +2776,7 @@ internal static partial class ScreenDrawing
             Assert.Equal(UnlockOutcome.Opened, helloSession.TryUnlock(withRecents.Path_, master.Value));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, helloSession.KeepForQuickUnlock());
+        Assert.True(helloSession.KeepsQuickUnlock);
         helloSession.Lock(VaultLockReason.Manual);
         using var hello = new UnlockViewModel(helloSession, withRecents.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
 

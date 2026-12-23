@@ -128,8 +128,8 @@ public sealed class AwayLockTests
     });
 
     /// <summary>
-    /// A password unlock whose Touch ID question is still open when the computer sleeps: the vault locks under the question, and the
-    /// answer opens no window on it. The screen was already there from the lock before, so the lock under the question replaces nothing.
+    /// A password unlock whose Touch ID question is still open when the computer sleeps: the sleep ends the unlock, and the
+    /// answer opens nothing. The screen was already there from the lock before, so the lock under the question replaces nothing.
     /// </summary>
     [Fact]
     public Task An_answer_given_after_the_computer_slept_leaves_the_unlock_screen_up() => HeadlessSession.On(async () =>
@@ -152,7 +152,7 @@ public sealed class AwayLockTests
 
         var unlocking = running.UnlockAsync(fixture);
         await Eventually.HoldsAsync(() => asked.IsSet, TimeSpan.FromSeconds(10), "Touch ID never asked");
-        Assert.True(session.IsUnlocked);
+        Assert.False(session.IsUnlocked);
         await running.System.SleepAsync();
         Assert.False(session.IsUnlocked);
         answer.Set();

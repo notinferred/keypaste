@@ -100,6 +100,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     internal IReadOnlyList<OpenVault> Unlocked => [.. All.Where(vault => vault.Session.IsUnlocked)];
 
+    /// <summary>Whether a person's lock would close anything, one whose unlock waits for Windows Hello or Touch ID included.</summary>
+    internal bool CanLock => All.Any(vault => vault.Session.CanLock);
+
     /// <summary>The vaults the window lists: every one open, but the vault in view while it stays closed.</summary>
     internal IReadOnlyList<OpenVault> Listed
     {

@@ -163,7 +163,7 @@ internal sealed class AppCommands : IShellMenus
         var lockNow = new AppCommand(
             Strings.LockLabel,
             Chord(Key.L),
-            () => host.Vaults is { } vaults ? vaults.Unlocked.Count > 0 : host.Session.IsUnlocked,
+            () => host.Vaults is { } vaults ? vaults.CanLock : host.Session.CanLock,
             () =>
             {
                 // A received share that will not open again is asked about first, in its sheet.
