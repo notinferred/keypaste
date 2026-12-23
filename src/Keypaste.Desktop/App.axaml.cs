@@ -70,7 +70,6 @@ internal sealed partial class App : Application, IDisposable
     private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
-    private MinimizeLock? _minimize;
     private ISystemAway? _away;
     private AwayLock? _awayLock;
     private ActivityWatch? _activity;
@@ -167,7 +166,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="background">A start at login, which opens no window while the app stays in the menu bar or tray.</param>
     /// <param name="forRequest">A start by a request that found keypaste closed, which opens the window at the unlock of the vault it names, <see cref="HandedPath"/>, without the keyboard, its field asleep.</param>
     /// <exception cref="ArgumentNullException"><paramref name="desktop"/> is null.</exception>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal void Launch(IClassicDesktopStyleApplicationLifetime desktop, bool background = false, bool forRequest = false)
     {
         ArgumentNullException.ThrowIfNull(desktop);
@@ -264,7 +263,6 @@ internal sealed partial class App : Application, IDisposable
 
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
-        _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
 
         _away = AwayFor?.Invoke();
         _awayLock = _away is { } system ? WatchAway(system, _preferences, LockWhileAway) : null;
@@ -608,7 +606,7 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>
     /// After a copy from the search the shortcut opened: keypaste goes back where it was, so the app the person was in is in front. A Mac
     /// hides the app as Hide keypaste does; elsewhere a window that was hidden is hidden again and one that was open is sent behind
-    /// the app in use, never minimized, since minimizing can lock. An agent's prompt waiting beside it keeps keypaste in front.
+    /// the app in use, never minimized, so it stays where the person left it. An agent's prompt waiting beside it keeps keypaste in front.
     /// </summary>
     private void HandBackFromSearch()
     {
@@ -1171,44 +1169,6 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// Arms the minimize-lock setting against a window.
-    /// </summary>
-    /// <param name="window">The window a person minimizes.</param>
-    /// <param name="preferences">The preferences this process was composed from.</param>
-    /// <param name="session">The session a minimize locks.</param>
-    /// <param name="whileLocked">What else a minimize drops: a restore pending on the unlock screen.</param>
-    /// <param name="lockAll">What locks every open vault, which launch gives so a minimize reaches a vault the session in view is not; null locks <paramref name="session"/>.</param>
-    /// <returns>The watch, which the application owns for its lifetime.</returns>
-    /// <exception cref="ArgumentNullException">A required argument is null.</exception>
-    /// <remarks>
-    /// <c>internal</c> for the same reason <see cref="Compose"/> is: a saved setting that composition
-    /// never wires to any behaviour is the failure to catch, so a test has to run this method rather
-    /// than a hand-built equivalent, which would pass against an app that never armed it. The setting is passed as a function rather than a value, so
-    /// a change in Settings is in force at the next minimize rather than at the next launch.
-    /// </remarks>
-    internal static MinimizeLock Watch(
-        Window window,
-        DesktopPreferences preferences,
-        AppVaultSession session,
-        Action? whileLocked = null,
-        Action<VaultLockReason>? lockAll = null)
-    {
-        ArgumentNullException.ThrowIfNull(preferences);
-        ArgumentNullException.ThrowIfNull(session);
-
-        // The locked screen can hold a checked backup's password one click from an open vault, so the
-        // setting that closes a vault on minimize drops that too.
-        return new MinimizeLock(
-            window,
-            () => preferences.LockWhenMinimized,
-            () =>
-            {
-                (lockAll ?? session.Lock)(VaultLockReason.Minimized);
-                whileLocked?.Invoke();
-            });
-    }
-
-    /// <summary>
     /// Arms idle-activity tracking against a window.
     /// </summary>
     /// <param name="window">The window a person uses.</param>
@@ -1216,7 +1176,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="clock">The clock the pointer throttle measures against.</param>
     /// <param name="onActivity">What else a keystroke, click, wheel turn or counted pointer move does.</param>
     /// <returns>The watch, which the application owns for its lifetime.</returns>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static ActivityWatch Observe(
         Window window,
         IIdleWatched session,
@@ -1232,7 +1192,7 @@ internal sealed partial class App : Application, IDisposable
     /// <param name="unlock">The unlock screen, while it is showing.</param>
     /// <param name="shell">The unlocked shell, while it is showing.</param>
     /// <returns>The binding, which the application owns for its lifetime.</returns>
-    /// <remarks><c>internal</c> for the reason <see cref="Watch"/> is: a test runs what launch runs.</remarks>
+    /// <remarks><c>internal</c> for the reason <see cref="Compose"/> is: a test runs what launch runs.</remarks>
     internal static Shortcuts Bind(
         Window window,
         AppVaultSession session,
@@ -1935,8 +1895,6 @@ internal sealed partial class App : Application, IDisposable
     public void Dispose()
     {
         InterfaceZoom.Changed -= KeepWindowLayout;
-        _minimize?.Dispose();
-        _minimize = null;
         _awayLock?.Dispose();
         _awayLock = null;
         _away = null;

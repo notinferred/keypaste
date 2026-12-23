@@ -12,6 +12,7 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Platform;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -90,6 +91,25 @@ public sealed class AwayLockTests
         Assert.Equal((signal != "sleep", signal != "screen"), (saved.LockOnSleep, saved.LockWithScreen));
 
         running.Signal(signal == "sleep" ? "screen" : "sleep");
+        Assert.False(running.App.Vaults.InView.Session.IsUnlocked);
+    });
+
+    /// <summary>
+    /// A file from a keypaste that locked as its window was minimized opens at the locks that took its place, both on: a minimize locks
+    /// nothing, and the computer's sleep does.
+    /// </summary>
+    [Fact]
+    public Task Minimizing_locks_nothing_and_sleep_does_where_an_earlier_keypaste_locked_on_minimize() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        File.WriteAllText(KeypasteHome.SettingsPath(fixture.Home), "[[settings]]\nidle_timeout_seconds = 900\nlock_when_minimized = 1\n");
+        using var running = await Running.UnlockedAsync(fixture);
+
+        running.Main.WindowState = WindowState.Minimized;
+        WindowInput.Drain();
+        Assert.True(running.App.Vaults!.InView.Session.IsUnlocked);
+
+        running.Signal("sleep");
         Assert.False(running.App.Vaults.InView.Session.IsUnlocked);
     });
 
@@ -203,6 +223,8 @@ public sealed class AwayLockTests
         internal FakeSystemAway System { get; } = new();
 
         internal FakeClipboard Clipboard { get; } = new();
+
+        internal Window Main => _lifetime.MainWindow!;
 
         internal object? Root => _lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content;
 

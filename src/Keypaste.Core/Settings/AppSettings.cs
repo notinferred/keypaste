@@ -57,7 +57,7 @@ public sealed record AppSettings
     public const string WindowSectionName = "window";
 
     /// <summary>
-    /// The three keys the section carries.
+    /// The keys the section carries.
     /// </summary>
     /// <remarks>
     /// <c>internal</c> rather than <c>private</c> for the reason <see cref="AuditText"/> gives: the
@@ -68,9 +68,6 @@ public sealed record AppSettings
 
     /// <summary>Where an earlier app kept its light or dark choice; the app is dark only now, so the next save drops it.</summary>
     internal const string RetiredThemeKey = "theme";
-
-    /// <inheritdoc cref="IdleTimeoutKey"/>
-    internal const string LockWhenMinimizedKey = "lock_when_minimized";
 
     /// <inheritdoc cref="IdleTimeoutKey"/>
     internal const string StayInTrayKey = "stay_in_tray";
@@ -151,7 +148,7 @@ public sealed record AppSettings
     private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
-    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
+    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, Upgrades.AppSettingsUpgrade.LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, RetiredTableWidthsKey];
 
     private static readonly string[] _header =
@@ -174,7 +171,6 @@ public sealed record AppSettings
     public static AppSettings Default { get; } = new()
     {
         IdleTimeoutSeconds = 1800,
-        LockWhenMinimized = false,
     };
 
     /// <summary>How long the vault stays unlocked with nobody touching it.</summary>
@@ -187,14 +183,6 @@ public sealed record AppSettings
         get => _idleTimeoutSeconds;
         init => _idleTimeoutSeconds = Math.Clamp(value, MinimumIdleTimeoutSeconds, MaximumIdleTimeoutSeconds);
     }
-
-    /// <summary>Whether minimising the window locks the vault.</summary>
-    /// <remarks>
-    /// Off by default. It is a stricter setting than the idle timeout, not a looser one — the
-    /// timeout still applies to a minimised window — so it is safe to leave to the person who wants
-    /// it.
-    /// </remarks>
-    public required bool LockWhenMinimized { get; init; }
 
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked; null until chosen, when the platform decides.</summary>
     public bool? StayInTray { get; init; }
@@ -565,8 +553,7 @@ public sealed record AppSettings
         writer
             .BlankLine()
             .Table(SectionName)
-            .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds)
-            .Number(LockWhenMinimizedKey, settings.LockWhenMinimized ? 1 : 0, "1 or 0; this file has no booleans");
+            .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds);
 
         if (settings.StayInTray is { } tray)
         {
@@ -962,11 +949,6 @@ public sealed record AppSettings
             table.TryGet(IdleTimeoutKey, out var idle) && idle.Value.Kind == TomlValueKind.Number
                 ? idle.Value.Number
                 : Default.IdleTimeoutSeconds,
-        LockWhenMinimized =
-            table.TryGet(LockWhenMinimizedKey, out var minimized)
-            && minimized.Value.Kind == TomlValueKind.Number
-                ? minimized.Value.Number != 0
-                : Default.LockWhenMinimized,
         StayInTray =
             table.TryGet(StayInTrayKey, out var tray) && tray.Value.Kind == TomlValueKind.Number
                 ? tray.Value.Number != 0

@@ -58,7 +58,6 @@ public sealed class QuickUnlockTests : IDisposable
     [Theory]
     [InlineData(nameof(VaultLockReason.Idle))]
     [InlineData(nameof(VaultLockReason.Manual))]
-    [InlineData(nameof(VaultLockReason.Minimized))]
     [InlineData(nameof(VaultLockReason.Closed))]
     [InlineData(nameof(VaultLockReason.Slept))]
     [InlineData(nameof(VaultLockReason.ScreenLocked))]

@@ -1103,7 +1103,7 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         Resumable = _session.CanResume(_selectedPath);
     }
 
-    /// <summary>Drops a restore that is waiting on a confirmation, as a minimize does to an open vault.</summary>
+    /// <summary>Drops a restore that is waiting on a confirmation, as the computer's sleep and screen lock do to an open vault.</summary>
     internal void CancelPendingRestore() => Restore?.CancelPending();
 
     private void StartRestore()
@@ -1797,7 +1797,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         {
             VaultLockReason.Idle => $"Locked at {time} · idle {Duration(idleTimeout)}",
             VaultLockReason.Manual => $"Locked at {time} · by you",
-            VaultLockReason.Minimized => $"Locked at {time} · window minimized",
             VaultLockReason.Closed => $"Locked at {time} · window closed",
             VaultLockReason.Slept => $"Locked at {time} · computer slept",
             VaultLockReason.ScreenLocked => $"Locked at {time} · screen locked",

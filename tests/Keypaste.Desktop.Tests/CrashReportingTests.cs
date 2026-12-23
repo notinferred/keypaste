@@ -248,10 +248,10 @@ public sealed partial class CrashReportingTests : IDisposable
         var older = preferences.Current;
 
         preferences.Record(settings => settings with { Window = new WindowLayout(1, 2, 800, 600, WindowMode.Normal, false) });
-        preferences.Update(older with { LockWhenMinimized = true });
+        preferences.Update(older with { LockOnSleep = false });
 
         var saved = AppSettings.Load(SettingsFile);
-        Assert.Equal((true, true), (saved.Window is not null, saved.LockWhenMinimized));
+        Assert.Equal((true, false), (saved.Window is not null, saved.LockOnSleep));
     }
 
     [Fact]

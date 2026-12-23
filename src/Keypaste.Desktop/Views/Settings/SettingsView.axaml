@@ -501,15 +501,6 @@
                                       IsChecked="{Binding LockWithScreen}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.LockWhenMinimized}" IsVisible="{Binding MinimizeLockSupported}">
-                      <ctl:FieldRow.Actions>
-                        <ToggleSwitch Name="LockWhenMinimized"
-                                      AutomationProperties.Name="{x:Static res:Strings.LockWhenMinimized}"
-                                      AutomationProperties.HelpText="{x:Static res:Strings.LocksWhenTheWindowIsMinimized}"
-                                      ToolTip.Tip="{x:Static res:Strings.LocksWhenTheWindowIsMinimized}"
-                                      IsChecked="{Binding LockWhenMinimized}" />
-                      </ctl:FieldRow.Actions>
-                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
               </StackPanel>

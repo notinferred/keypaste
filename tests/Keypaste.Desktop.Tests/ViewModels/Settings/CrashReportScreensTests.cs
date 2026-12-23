@@ -76,10 +76,10 @@ public sealed class CrashReportScreensTests : IDisposable
         Diagnostics().SendCrashReports = true;
         using var settings = new SettingsViewModel(_session, _fixture.Home, _preferences);
 
-        settings.LockWhenMinimized = true;
+        settings.LockOnSleep = false;
 
         var saved = AppSettings.Load(SettingsFile);
-        Assert.Equal((true, true), (saved.SendCrashReports, saved.LockWhenMinimized));
+        Assert.Equal((true, false), (saved.SendCrashReports, saved.LockOnSleep));
         Assert.True(_crashes.IsOn);
     }
 

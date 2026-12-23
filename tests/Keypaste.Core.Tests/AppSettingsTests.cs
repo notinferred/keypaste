@@ -116,7 +116,6 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.Equal(AppSettings.Default, settings);
         Assert.Equal(1800, settings.IdleTimeoutSeconds);
-        Assert.False(settings.LockWhenMinimized);
     }
 
     [Fact]
@@ -125,7 +124,7 @@ public sealed class AppSettingsTests : IDisposable
         var written = AppSettings.Default with
         {
             IdleTimeoutSeconds = 900,
-            LockWhenMinimized = true,
+            LockOnSleep = false,
         };
 
         Assert.True(AppSettings.Save(SettingsFile, written));
@@ -162,12 +161,12 @@ public sealed class AppSettingsTests : IDisposable
     [InlineData(true)]
     public void The_flag_round_trips_as_a_number(bool locked)
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = locked });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { StayInTray = locked });
 
         var text = File.ReadAllText(SettingsFile);
 
-        Assert.Contains($"lock_when_minimized = {(locked ? 1 : 0)}", text, StringComparison.Ordinal);
-        Assert.Equal(locked, AppSettings.Load(SettingsFile).LockWhenMinimized);
+        Assert.Contains($"stay_in_tray = {(locked ? 1 : 0)}", text, StringComparison.Ordinal);
+        Assert.Equal(locked, AppSettings.Load(SettingsFile).StayInTray);
     }
 
     [Theory]
@@ -236,7 +235,9 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal((true, true, 15, 60), Protection(settings));
 
         Assert.True(AppSettings.Save(SettingsFile, settings));
-        Assert.DoesNotContain("[[protection]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("[[protection]]", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("lock_when_minimized", text, StringComparison.Ordinal);
         Assert.Equal((true, true, 15, 60), Protection(AppSettings.Load(SettingsFile)));
     }
 
@@ -546,7 +547,7 @@ public sealed class AppSettingsTests : IDisposable
     [Fact]
     public void The_file_it_writes_contains_no_true_or_false()
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { LockWhenMinimized = true });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { LockOnSleep = false });
 
         var text = File.ReadAllText(SettingsFile);
 
@@ -605,7 +606,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         File.WriteAllText(
             SettingsFile,
-            "[[settings]]\nidle_timeout_seconds = 900\nlock_when_minimized = true\n");
+            "[[settings]]\nidle_timeout_seconds = 900\nstay_in_tray = true\n");
 
         Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
     }
@@ -642,7 +643,6 @@ public sealed class AppSettingsTests : IDisposable
         var settings = AppSettings.Load(SettingsFile);
 
         Assert.Equal(900, settings.IdleTimeoutSeconds);
-        Assert.False(settings.LockWhenMinimized);
     }
 
     /// <summary>What a newer version wrote and this one does not read survives this one's Settings and its <c>keypaste use</c>.</summary>

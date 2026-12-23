@@ -258,7 +258,7 @@ public sealed class TermsWhenFirstNeededTests
         Assert.Empty(online.Asked);
         Assert.True(online.Shared);
 
-        online.Preferences.Update(online.Preferences.Current with { LockWhenMinimized = true });
+        online.Preferences.Update(online.Preferences.Current with { LockOnSleep = false });
         Assert.Equal(TermsOfUse.Carried.Version, online.AgreedOnDisk);
     });
 

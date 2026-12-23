@@ -45,7 +45,7 @@ public sealed class SettingsViewModelTests
         Assert.Equal("None", model.AgentVault?.Label);
 
         model.AgentVault = model.AgentVaultChoices.Single(choice => choice.Path == fixture.Path_);
-        model.LockWhenMinimized = true;
+        model.LockOnSleep = false;
 
         Assert.True(model.IsThisVaultChosen);
         Assert.False(model.UseThisVaultCommand.CanExecute(null));
@@ -54,7 +54,7 @@ public sealed class SettingsViewModelTests
         Assert.Single(model.AgentVaultChoices);
         Assert.False(model.OffersAgentVaultChoice, "the one vault was offered as a choice");
         Assert.Equal(fixture.Path_, ChosenVault.Read(fixture.Home));
-        Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockWhenMinimized);
+        Assert.False(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockOnSleep);
     }
 
     /// <summary>What the two lists show is what is in force, a time a hand edit wrote included, and a choice is written at once; neither offers never.</summary>
@@ -102,7 +102,7 @@ public sealed class SettingsViewModelTests
         using var model = Screen(session, fixture);
         Directory.CreateDirectory(KeypasteHome.SettingsPath(fixture.Home));
 
-        model.LockWhenMinimized = true;
+        model.LockOnSleep = false;
 
         Assert.Equal("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", _said.Last);
     }

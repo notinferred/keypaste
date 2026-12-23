@@ -15,6 +15,9 @@ internal static class AppSettingsUpgrade
     /// <summary>Where a keypaste that could minimize its window into the tray kept that choice, in the tray section.</summary>
     internal const string MinimizeKey = "minimize";
 
+    /// <summary>Where a keypaste that could lock as its window was minimized kept that choice; the locks on sleep and with the screen took its place.</summary>
+    internal const string LockWhenMinimizedKey = "lock_when_minimized";
+
     /// <summary>The section where a keypaste that told once how long Always allow now lasts kept that it had.</summary>
     internal const string AgentsSectionName = "agents";
 

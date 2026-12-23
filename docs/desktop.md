@@ -363,7 +363,7 @@ Where the computer offers Touch ID or Windows Hello, its row says whether it reo
 
 ## Lock and settings
 
-The vault locks after thirty minutes without keyboard or mouse input; Settings accepts one minute to eight hours, and idle locking cannot be turned off. An agent's request never counts as activity. `Ctrl/Cmd L` and Lock in the menu bar or tray icon's menu lock at once, and so does quitting. The vault also locks as the computer goes to sleep and when its screen locks, until you turn off Lock on sleep or Lock when the screen locks in Settings › Locking and privacy. Settings can also lock on minimize.
+The vault locks after thirty minutes without keyboard or mouse input; Settings accepts one minute to eight hours, and idle locking cannot be turned off. An agent's request never counts as activity. `Ctrl/Cmd L` and Lock in the menu bar or tray icon's menu lock at once, and so does quitting. The vault also locks as the computer goes to sleep and when its screen locks, until you turn off Lock on sleep or Lock when the screen locks in Settings › Locking and privacy. Minimizing the window locks nothing.
 
 On Linux, both need the desktop to say so: sleep comes from systemd's or elogind's login manager, and the screen lock from GNOME, KDE, Cinnamon, MATE or Xfce. Where neither says anything, Settings leaves the switch out.
 

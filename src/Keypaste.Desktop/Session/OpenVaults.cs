@@ -21,7 +21,7 @@ internal sealed record OpenVault(AppVaultSession Session, AppAuthority Authority
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>They lock together.</b> A lock the person or the app makes, the idle lock, Ctrl/Cmd+L, a minimize, the computer's sleep, its screen lock, closing into the
+/// <b>They lock together.</b> A lock the person or the app makes, the idle lock, Ctrl/Cmd+L, the computer's sleep, its screen lock, closing into the
 /// menu bar or tray and quitting, locks every vault; a lock only one vault's state calls for, <c>keypaste lock</c> naming
 /// it, an access change or a reload refused, locks that vault alone, and so does <see cref="LockAlone"/>. Each person's
 /// action in the window touches every vault, so no vault idles out under a person using another.
@@ -151,7 +151,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     /// <summary>Whether a lock for <paramref name="reason"/> locks every vault, as a person's lock and the app's do, rather than one vault's state.</summary>
     internal static bool LocksTogether(VaultLockReason reason) =>
-        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Minimized or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked or VaultLockReason.Shutdown;
+        reason is VaultLockReason.Idle or VaultLockReason.Manual or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked or VaultLockReason.Shutdown;
 
     /// <summary>Opens a place for another vault: a locked session, with its own claim and authority on its own pipe, unlocked as the first is.</summary>
     /// <returns>The vault's place.</returns>

@@ -716,7 +716,6 @@ public static class Strings
     public static string LockNow => Manager.GetString("LockNow", CultureInfo.CurrentUICulture)!;
     public static string LockOnSleep => Manager.GetString("LockOnSleep", CultureInfo.CurrentUICulture)!;
     public static string LockThisVault => Manager.GetString("LockThisVault", CultureInfo.CurrentUICulture)!;
-    public static string LockWhenMinimized => Manager.GetString("LockWhenMinimized", CultureInfo.CurrentUICulture)!;
     public static string LockWhenTheScreenLocks => Manager.GetString("LockWhenTheScreenLocks", CultureInfo.CurrentUICulture)!;
     public static string Locked => Manager.GetString("Locked", CultureInfo.CurrentUICulture)!;
     public static string LockedVault => Manager.GetString("LockedVault", CultureInfo.CurrentUICulture)!;
@@ -725,7 +724,6 @@ public static class Strings
     public static string LockingInOneSecond => Manager.GetString("LockingInOneSecond", CultureInfo.CurrentUICulture)!;
     public static string LockingInSeconds => Manager.GetString("LockingInSeconds", CultureInfo.CurrentUICulture)!;
     public static string LocksAfterThisLongWithoutAKeyOrClick => Manager.GetString("LocksAfterThisLongWithoutAKeyOrClick", CultureInfo.CurrentUICulture)!;
-    public static string LocksWhenTheWindowIsMinimized => Manager.GetString("LocksWhenTheWindowIsMinimized", CultureInfo.CurrentUICulture)!;
     public static string LogDayToday => Manager.GetString("LogDayToday", CultureInfo.CurrentUICulture)!;
     public static string LogDayUndated => Manager.GetString("LogDayUndated", CultureInfo.CurrentUICulture)!;
     public static string LogDayYesterday => Manager.GetString("LogDayYesterday", CultureInfo.CurrentUICulture)!;

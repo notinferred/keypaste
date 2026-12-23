@@ -199,6 +199,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Removed
 
+- **Lock when minimized:** Settings no longer has this switch, and minimizing the window locks nothing. If you had it on, your vaults now lock on sleep and when the screen locks instead, both on until you turn them off, and after the idle time as before. To lock as you step away, press Ctrl+L or ⌘L, or lock your screen.
 - **Accounts on one website folded into one row:** Each account is its own row; items sharing a title show their username under the name.
 - **Share's extra choices:** Share makes a link of the whole item or one field, no longer of several chosen fields, always with a passphrase of six generated words; Recipient and Require a passphrase are gone from the app, and `keypaste share` still takes `--passphrase` and `--no-passphrase`. Revoke link left the sheet that makes a link; Security › Shared links revokes it. A link shared with you is saved as a new item with Save, which names the vault it saves to; Add to an item's field and the title box are gone.
 - **The item's ⋯ menu's extra rows:** Rotate, Generate a new password…, the one-time code's rows, Add field…, Add attachment…, Copy KeePass ID, Import as variables, Leave out of Security's checks and Hide from browser fill left the ⋯ menu. Rotate, Generate a new password…, the one-time code's rows, Add field… and Add attachment… stay in the app menu's Item menu; Security's findings still leave a password out of checks, and KeePassXC's own settings still hide an item from browser fill.

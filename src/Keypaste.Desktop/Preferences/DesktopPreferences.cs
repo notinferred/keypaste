@@ -43,13 +43,6 @@ internal sealed class DesktopPreferences
     /// </remarks>
     internal TimeSpan IdleTimeout => TimeSpan.FromSeconds(Current.IdleTimeoutSeconds);
 
-    /// <summary>Whether minimizing the window counts as leaving.</summary>
-    /// <remarks>
-    /// Read at each minimize rather than handed out once, so ticking the box in Settings arms
-    /// <c>MinimizeLock</c> on the spot instead of at the next launch.
-    /// </remarks>
-    internal bool LockWhenMinimized => Current.LockWhenMinimized;
-
     /// <summary>Whether every vault locks as the computer goes to sleep; read at each sleep, so Settings' switch is in force at once.</summary>
     internal bool LocksOnSleep => Current.LockOnSleep;
 

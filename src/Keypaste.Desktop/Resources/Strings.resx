@@ -199,7 +199,6 @@
   <data name="LockLabel" xml:space="preserve"><value>Lock</value></data>
   <data name="LockNow" xml:space="preserve"><value>Lock now</value></data>
   <data name="LockAfter" xml:space="preserve"><value>Lock after</value></data>
-  <data name="LockWhenMinimized" xml:space="preserve"><value>Lock when minimized</value></data>
   <data name="LogKeptNinetyDays" xml:space="preserve"><value>90 days</value></data>
   <data name="LogKeptOneYear" xml:space="preserve"><value>1 year</value></data>
   <data name="LogKeptTwoYears" xml:space="preserve"><value>2 years</value></data>
@@ -535,7 +534,6 @@
   <data name="Locking" xml:space="preserve"><value>Locking</value></data>
   <data name="Window" xml:space="preserve"><value>Window</value></data>
   <data name="LocksAfterThisLongWithoutAKeyOrClick" xml:space="preserve"><value>Locks after this long without a key or click</value></data>
-  <data name="LocksWhenTheWindowIsMinimized" xml:space="preserve"><value>Locks the vault when you minimize its window</value></data>
   <data name="StartsLockedWithNoWindow" xml:space="preserve"><value>Starts locked, with no window while it stays in the tray</value></data>
   <data name="KeepActivityFor" xml:space="preserve"><value>Keep activity for</value></data>
   <data name="KeepActivityForHelp" xml:space="preserve"><value>How long Activity keeps what agents asked for</value></data>
