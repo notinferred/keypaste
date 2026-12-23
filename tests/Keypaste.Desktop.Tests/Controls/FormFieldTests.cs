@@ -224,19 +224,18 @@ public sealed class FormFieldTests
     });
 
     [Fact]
-    public Task A_project_uses_full_fields_for_a_variable_and_keeps_stage_renaming_in_its_row() => HeadlessSession.On(() =>
+    public Task A_project_adds_a_variable_and_renames_a_stage_in_a_row_like_the_others() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-project-fields-", vault => ProjectVariables.Set(vault, "billing", "prod", "EXAMPLE_KEY", "demo"));
         var project = shell.OpenProject();
         project.Paste.FocusCommand.Execute(null);
         shell.Settle();
         var name = shell.Named<TextBox>("NewVariableName");
-        var value = shell.Named<MaskedInput>("NewVariableValue");
-        var type = shell.Named<ComboBox>("NewVariableType");
+        var row = shell.Named<FieldRow>("AddRow");
+        var listed = shell.Window.GetVisualDescendants().OfType<FieldRow>().First(found => found.IsEffectivelyVisible && found.Classes.Contains("variable-row"));
         Assert.True(name.IsFocused);
-        AssertLine(name, "KpEditLine");
-        AssertLine(value, "KpLineUnder");
-        AssertLine(type, "KpLineUnder");
+        Assert.Equal(listed.Bounds.Height, row.Bounds.Height);
+        Assert.Equal(listed.TranslatePoint(default, shell.Window)!.Value.X, row.TranslatePoint(default, shell.Window)!.Value.X);
 
         project.BeginRenameStage("prod");
         shell.Settle();

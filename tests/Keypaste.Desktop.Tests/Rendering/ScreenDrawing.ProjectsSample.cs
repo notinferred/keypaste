@@ -28,12 +28,6 @@ internal static partial class ScreenDrawing
         ["422b-remove-stage"] = "Remove stage… and its ask are none the stage's ⋯ menu offers",
         ["422c-rename-project"] = "the project's name is being renamed in place in the sidebar, which the sidebar doesn't offer; Rename project… asks in the stage's page",
         ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
-        ["A71-add-paste-variables--add-row"] = "the variable being added isn't in the sample, which lists it as a stored one",
-        ["A71-add-paste-variables--add-value"] = "the value being typed isn't in the sample, which lists it as a stored one",
-        ["A71-add-paste-variables--paste-preview"] = "the paste's review comes from a paste, which the sample doesn't record",
-        ["A72-import-env--review"] = "the import's review comes from a folder's .env, which the sample doesn't record",
-        ["A72-import-env--tracked-by-git"] = "the import's review comes from a folder's .env, which the sample doesn't record",
-        ["A72-import-env--new-stage"] = "the import's review comes from a folder's .env, which the sample doesn't record",
         ["A73-stage-rename--renaming"] = "the name being typed isn't in the sample",
         ["A73-stage-rename--taken"] = "the name being typed isn't in the sample",
         ["A73-stage-rename--drops-protection"] = "the rename's ask comes from a typed name, which the sample doesn't record",
@@ -46,8 +40,17 @@ internal static partial class ScreenDrawing
     // A variable the chosen stage lacks, as the sample draws its value: "Not set", and "set in prod" where another stage holds it.
     private const string _notSet = "Not set";
 
-    // The pages whose states the seeder shows a project's stage for: the app additions' Projects pages. The final pass's project pages
-    // (404, 421, 422, 1110 to 1117, 315) stay with Projects' own screens.
+    // The states whose last variable is the one being added, which the sample lists as a stored one.
+    private static readonly HashSet<string> _addingAVariable = new(StringComparer.Ordinal) { "A71-add-paste-variables--add-row", "A71-add-paste-variables--add-value" };
+
+    // The lines the paste's review draws, whose names, changes and types the sample doesn't record.
+    private const string _pastedLines = "STRIPE_WEBHOOK_SECRET=demo-whsec\nSENTRY_DSN=demo-dsn\nNEWSLETTER_LIST_ID=demo-list\nNEWSLETTER_FROM=team@acme.dev\nNODE_ENV=development\nKPXC_NOTE=demo\n";
+
+    // The file the import's review draws, which the sample doesn't record.
+    private const string _reviewedFile = "STRIPE_WEBHOOK_SECRET=demo-whsec\nFEATURE_FLAGS=beta\nSENTRY_DSN=demo-dsn\n";
+
+    // The pages whose states the seeder shows a project's stage for: the app additions' Projects pages. The final pass's other project pages
+    // (421, 422, 1110 to 1117, 315) stay with Projects' own screens.
     private static readonly HashSet<string> _projectPages = new(StringComparer.Ordinal)
     {
         "app-additions-2026-12-17/screens/A70-project-variables.html",
@@ -56,6 +59,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A73-stage-rename.html",
         "app-additions-2026-12-17/screens/A74-items-in-stage.html",
         "final-2026-12-13/screens/315-confirm-loosen.html",
+        "final-2026-12-13/screens/404-empty-project.html",
         "final-2026-12-13/screens/421-stage-unset-missing.html",
         "final-2026-12-13/screens/422a-delete-project.html",
         "final-2026-12-13/screens/422b-remove-stage.html",
@@ -100,8 +104,8 @@ internal static partial class ScreenDrawing
             return "the file discovery needs an Import… action on its floating notice";
         }
 
-        // Copy as .env's ask, which the stage's own button opens, and Delete project's, which its ⋯ menu does, are the sheets the seeder opens.
-        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample))
+        // Copy as .env's ask, which the stage's own button opens, Delete project's, which its ⋯ menu does, a paste's review and a file's are the sheets the seeder opens.
+        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample) && !IsPaste(sample) && !IsFile(sample))
         {
             return $"its sheet \"{title}\" isn't one the seeder opens";
         }
@@ -118,6 +122,13 @@ internal static partial class ScreenDrawing
     private static bool IsDeleteProject(DrawnSample sample) =>
         sample.Sheet?.Title is { } title && sample.Sidebar?.FirstOrDefault(place => place.Selected) is { } project
         && title == Keypaste.Desktop.Resources.UseText.DeleteEnvironment(project.Place);
+
+    /// <summary>Whether the sheet a project's sample draws is a paste's review, by its title naming the chosen stage.</summary>
+    private static bool IsPaste(DrawnSample sample) =>
+        sample is { Sheet.Title: { } title, Item: { } stage } && title == Keypaste.Desktop.Resources.UseText.PasteInto(stage.Title);
+
+    /// <summary>Whether the sheet a project's sample draws is a file's review, by its title naming the file.</summary>
+    private static bool IsFile(DrawnSample sample) => sample.Sheet?.Title == Keypaste.Desktop.Resources.UseText.ImportFile(Core.Projects.FolderEnvScan.DotEnvName);
 
     /// <summary>The stages the list names: the rows before Add a stage.</summary>
     private static IReadOnlyList<string> StagesOf(DrawnSample sample) =>
@@ -214,9 +225,58 @@ internal static partial class ScreenDrawing
         return new FakeVaultFilePicker { DotEnvPath = source };
     }
 
+    /// <summary>Import .env…'s review of the drawn folder's file, under the disposable home, with git's warning and the new stage's typed name as drawn.</summary>
+    private static void ReviewFile(MainWindow window, EnvProjectViewModel opened, DrawnSample sample, string home)
+    {
+        // The sheet writes the home folder as ~, read from HOME, so the drawing's ~/code is this folder's.
+        var userProfile = Environment.GetEnvironmentVariable("HOME");
+        Environment.SetEnvironmentVariable("HOME", home);
+
+        try
+        {
+            ReviewFileAt(window, opened, sample, Directory.CreateDirectory(Path.Combine(home, "code", opened.Name)).FullName);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", userProfile);
+        }
+    }
+
+    private static void ReviewFileAt(MainWindow window, EnvProjectViewModel opened, DrawnSample sample, string folder)
+    {
+        var source = Path.Combine(folder, Core.Projects.FolderEnvScan.DotEnvName);
+        File.WriteAllText(source, _reviewedFile);
+        opened.Folder.ReviewFile(source);
+        WindowInput.Drain();
+
+        if (sample.Sheet?.Note is not null)
+        {
+            SetDrawnState(opened.Folder, nameof(ProjectFolderViewModel.GitWarning), Resources.UseText.GitTracksFile(Core.Projects.FolderEnvScan.DotEnvName));
+            SetDrawnState(opened.Folder, nameof(ProjectFolderViewModel.MoveNotes),
+                (IReadOnlyList<string>)[Resources.UseText.MoveIgnoresFile(Core.Projects.FolderEnvScan.DotEnvName), Resources.Strings.MoveWritesReferences]);
+        }
+
+        if (sample.Sheet is { Name: { } stage })
+        {
+            opened.Folder.ReviewStage = Resources.Strings.NewStageLabel;
+            WindowInput.Drain();
+            WindowInput.Click(window, window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "NewReviewStage"));
+            WindowInput.Type(window, stage);
+        }
+
+        WindowInput.Drain();
+    }
+
     private static void DrawProjectsSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
         var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+
+        var added = _addingAVariable.Contains(id) ? sample.Fields![^1] : null;
+
+        if (added is not null)
+        {
+            sample = sample with { Fields = [.. sample.Fields!.Take(sample.Fields!.Count - 1)] };
+        }
 
         try
         {
@@ -255,8 +315,9 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
-            var picker = missing is { } count ? FolderOffer(directory, session, project, count) : null;
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, picker: picker);
+            var picker = missing is { } count ? FolderOffer(directory, session, project, count) : new FakeVaultFilePicker();
+            var clipboard = new FakeClipboard();
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker);
             string first;
 
             using (var read = session.Read())
@@ -307,6 +368,34 @@ internal static partial class ScreenDrawing
             {
                 opened.BeginDeleteCommand.Execute(null);
                 WindowInput.Drain();
+            }
+
+            // The variable being added: its name typed in the row, then its value where the drawing shows dots.
+            if (added is not null)
+            {
+                opened.Paste.FocusCommand.Execute(null);
+                WindowInput.Drain();
+                WindowInput.Type(window, added.Name);
+
+                if (added.Hidden)
+                {
+                    WindowInput.Type(window, "=" + new string('x', added.Value!.Length));
+                }
+
+                WindowInput.Drain();
+            }
+
+            if (IsPaste(sample))
+            {
+                clipboard.Plant(_pastedLines);
+                var pasting = opened.Paste.PasteCommand.ExecuteAsync(null);
+                Eventually.Holds(() => { WindowInput.Drain(); return pasting.IsCompleted; }, TimeSpan.FromSeconds(30), "the paste never finished");
+                WindowInput.Drain();
+            }
+
+            if (IsFile(sample))
+            {
+                ReviewFile(window, opened, sample, directory);
             }
 
             // A value being replaced: its row's editor, with as many characters typed as the drawing's dots.

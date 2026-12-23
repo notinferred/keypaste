@@ -217,11 +217,19 @@ public sealed class RestoredEntryIsVisibleToTheCliTests
         }
     }
 
-    /// <summary>The Trash screen, which needs no clipboard because it shows no value.</summary>
-    private sealed class TrashScreen(VaultFixture fixture) : IDisposable
+    /// <summary>The Trash screen, over a clipboard nothing here reads.</summary>
+    private sealed class TrashScreen : IDisposable
     {
-        internal TrashViewModel Model { get; } = new(fixture.Session);
+        private readonly ClipboardCountdown _countdown = new(new FakeClipboard(), TimeProvider.System);
 
-        public void Dispose() => Model.Dispose();
+        internal TrashScreen(VaultFixture fixture) => Model = new(fixture.Session, _countdown);
+
+        internal TrashViewModel Model { get; }
+
+        public void Dispose()
+        {
+            Model.Dispose();
+            _countdown.Dispose();
+        }
     }
 }

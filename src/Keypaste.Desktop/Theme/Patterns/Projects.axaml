@@ -18,21 +18,30 @@
       Button.not-set                    Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
       StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.projects-form-row            an input or a question and its buttons, 8 apart
-      Grid.variable-add         the add row's labels and inputs, 14 in and 8 down, 12 apart
       TextBlock.projects-protected-note the line under a protected stage's variables, in the small size
       TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
-      WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart; wide for its pickers, 12 across
-      ComboBox.review-choice            an import's file and stage, at least 140 wide; TextBox.review-choice the new stage's name
+      WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart
       TextBox.stage-input               a new stage's name, 200 wide; rename-input a project's new name, 240 to 320
       StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
       StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
+      ContentControl.item-field-problem.page-end  the line under the row that adds a variable, 8 clear of a notice floating over the page's end
       Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
-      Grid.paste-row                    one name of a paste or an import: its lines, its change and its type, 12 apart and 2 down
-      StackPanel.paste-lines            its name and where it goes over what else it changes, 2 apart
-      TextBlock.paste-destination       the item and stage it goes to, 6 after the name; paste-change what saving does, 320 at most
+      ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
+      StackPanel.one-file               the file's table without its File row, so no hairline over Stage
+      Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, a hairline over
+                                        each and under the last, which ItemsControl.review-lines draws; from-table one that starts under a table,
+                                        where StackPanel.review-under-table puts the lines 10 under it or a new stage's name
+      Border.review-row                 one line, 38 high: its tick in 22, its name in 200 or as wide as the longest of the lines needs, wrapped past
+                                        the room it has, what saving does and its type at the end, 8 apart; quiet one that writes nothing;
+                                        TextBlock.review-status what saving does, CheckBox.review-link the link under it, TextBlock.review-reading
+                                        what reading the file changed in the value, under the name to the line's end, 8 over the next
+      TextBlock.review-note             a sentence under the lines, 12 under what is over it; next what converting does, in the ink, under
+                                        what scrolls; more another sentence right under that one
+      ctl:Note.review-warning           what must be read before importing, 14 under the lines, its icon 14 in the tone and its words in the second ink
+      Panel.no-variables                 a stage with no variable, 420 high; StackPanel.empty-links its two links, a dot between them
       ctl:HeaderRow.project-head        Items in each stage's title and Done, 12 apart
       StackPanel.stage-items            a stage's heading over its items, 6 apart; Grid.stage-items-head the heading, 14 in
       Border.member-row                 an item tagged into a stage, its Remove shown while pointed at or holding the keyboard
@@ -151,13 +160,6 @@
   <Style Selector="Grid.projects-form-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
-  <Style Selector="Grid.variable-add">
-    <Setter Property="Margin" Value="{StaticResource KpVariableAddMargin}" />
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpVariableAddSpacing}" />
-  </Style>
-  <Style Selector="Grid.variable-add > :is(Control).field">
-    <Setter Property="MinWidth" Value="{StaticResource KpVariableAddInputMinWidth}" />
-  </Style>
   <Style Selector="TextBlock.table-label.nothing-set">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -172,12 +174,6 @@
   <Style Selector="WrapPanel.projects-form-wrap">
     <Setter Property="ItemSpacing" Value="{StaticResource KpFormSpacing}" />
     <Setter Property="LineSpacing" Value="{StaticResource KpFormSpacing}" />
-  </Style>
-  <Style Selector="WrapPanel.projects-form-wrap.wide">
-    <Setter Property="ItemSpacing" Value="{StaticResource KpProjectFormWrapWideSpacing}" />
-  </Style>
-  <Style Selector="ComboBox.review-choice, TextBox.review-choice">
-    <Setter Property="MinWidth" Value="{StaticResource KpReviewChoiceMinWidth}" />
   </Style>
   <Style Selector="StackPanel.projects-name-problem">
     <Setter Property="Orientation" Value="Horizontal" />
@@ -241,22 +237,123 @@
   <Style Selector="TextBlock.folder-path">
     <Setter Property="MaxWidth" Value="{StaticResource KpFolderPathMaxWidth}" />
   </Style>
+  <Style Selector="ContentControl.item-field-problem.page-end">
+    <Setter Property="Margin" Value="{StaticResource KpPageEndLineMargin}" />
+  </Style>
   <Style Selector="Grid.tag-problem">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
 
-  <Style Selector="Grid.paste-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpPasteRowSpacing}" />
-    <Setter Property="Margin" Value="{StaticResource KpPasteRowMargin}" />
+  <!-- A review of .env text, a paste's or a file's: a sheet as wide as its lines need, and one line for each name. -->
+  <Style Selector="ctl|SheetBox.sheet.paste-review">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpPasteReviewWidth}" />
   </Style>
-  <Style Selector="StackPanel.paste-lines">
-    <Setter Property="Spacing" Value="{StaticResource KpPasteLinesSpacing}" />
+  <Style Selector="ctl|SheetBox.sheet.env-review">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpEnvReviewWidth}" />
   </Style>
-  <Style Selector="TextBlock.paste-destination">
-    <Setter Property="Margin" Value="{StaticResource KpPasteDestinationMargin}" />
+  <Style Selector="StackPanel.one-file > Border.boxed-row">
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="TextBlock.paste-change">
-    <Setter Property="MaxWidth" Value="{StaticResource KpPasteChangeMaxWidth}" />
+  <Style Selector="Panel.review-rows">
+    <Setter Property="Margin" Value="{StaticResource KpReviewRowsMargin}" />
+  </Style>
+  <Style Selector="Panel.review-rows.from-table">
+    <Setter Property="Margin" Value="{StaticResource KpReviewRowsFromTableMargin}" />
+  </Style>
+  <Style Selector="StackPanel.review-under-table">
+    <Setter Property="Margin" Value="{StaticResource KpReviewRowsUnderTableMargin}" />
+  </Style>
+  <Style Selector="ItemsControl.review-lines">
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
+  </Style>
+  <Style Selector="Border.review-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpFieldHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
+  </Style>
+  <Style Selector="Border.review-row > ctl|ReviewGrid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
+  </Style>
+  <Style Selector="Border.review-row > ctl|ReviewGrid > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- As wide as its box, so its focus ring is centred on it. -->
+  <Style Selector="Border.review-row CheckBox">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Border.review-row TextBlock.review-name">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewNamePad}" />
+  </Style>
+  <Style Selector="Border.review-row.quiet TextBlock.review-name">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.review-row TextBlock.review-status">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Border.review-row TextBlock.review-reading">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewReadingMargin}" />
+  </Style>
+  <Style Selector="Border.review-row CheckBox.review-link">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewLinkMargin}" />
+  </Style>
+  <Style Selector="TextBlock.review-note">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightMeta}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewNoteMargin}" />
+  </Style>
+  <Style Selector="TextBlock.review-note.next">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="TextBlock.review-note.more">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="ctl|Note.review-warning">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
+  </Style>
+  <Style Selector="ctl|Note.review-warning > Grid > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsFileIconMargin}" />
+  </Style>
+  <Style Selector="ctl|Note.review-warning > Grid > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="Grid.sheet-foot > WrapPanel">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpSheetFooterGap}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpSheetFooterGap}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <!-- A stage with no variable: what is missing and the two ways to add one, in the middle of the room its first rows would take. -->
+  <Style Selector="Panel.no-variables">
+    <Setter Property="MinHeight" Value="{StaticResource KpEmptyStageHeight}" />
+  </Style>
+  <Style Selector="StackPanel.empty-links">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpEmptyLinksGap}" />
+    <Setter Property="Margin" Value="{StaticResource KpEmptyLinksMargin}" />
   </Style>
 
   <Style Selector="ctl|HeaderRow.project-head">

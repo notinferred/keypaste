@@ -7,7 +7,6 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -106,7 +105,8 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.BeginMoveCommand.Execute(null);
 
         Assert.True(project.Folder.IsReviewingMove);
-        Assert.Equal([new EnvPastePreviewRow("FOLDER_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "FOLDER_KEY, field on acme-api, stage dev", TypeText = "secret, guessed", Type = FieldType.Secret, TypeGuessed = true }], project.Folder.MoveRows);
+        var row = Assert.Single(project.Folder.MoveRows);
+        Assert.Equal(("FOLDER_KEY", "new", "FOLDER_KEY, field on acme-api, stage dev", FieldType.Secret, true), (row.Key, row.Status, row.Spoken, row.Type, row.TypeGuessed));
         Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
         Assert.Contains(Resources.UseText.MoveIgnoresFile(".env"), project.Folder.MoveNotes);
         Assert.Contains("git history", project.Folder.DeleteWarning, StringComparison.Ordinal);
@@ -131,76 +131,19 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     [Fact]
-    public void The_conversions_toast_offers_undo_which_previews_then_puts_the_folder_back()
-    {
-        var dotenv = Path.Combine(_folder, ".env");
-        var original = Encoding.UTF8.GetBytes($"# kept as typed\r\nFOLDER_KEY={_folderValue}\r\nDATABASE_URL=dev-db\r\n");
-        File.WriteAllBytes(dotenv, original);
-        Directory.CreateDirectory(Path.Combine(_folder, ".git"));
-        AllowFolder();
-        List<(string Message, ToastAction Offer)> offered = [];
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { FolderGit = new AnsweringGit(tracked: false, ignored: false), Offer = (message, offer) => offered.Add((message, offer)) });
-        var project = Open(screen);
-
-        project.Folder.BeginMoveCommand.Execute(null);
-        project.Folder.ConfirmMoveCommand.Press();
-
-        var (message, undo) = Assert.Single(offered);
-        Assert.Equal("Imported .env and converted it to references in .env.keypaste.", message);
-        Assert.Equal(Resources.Strings.UndoImport, undo.Label);
-        Assert.True(project.Folder.OffersUndo);
-        Assert.False(File.Exists(dotenv));
-        var vaultBefore = File.ReadAllBytes(_fixture.Path_);
-
-        undo.Run();
-
-        Assert.True(project.Folder.IsReviewingUndo);
-        Assert.True(project.IsFormOpen);
-        Assert.Equal("Undo importing .env", project.Folder.UndoTitle);
-        Assert.Equal(
-            ["Puts .env back exactly as it was.", Resources.Strings.UndoRemovesReferences, Resources.Strings.UndoRemovesGitIgnoreLine],
-            project.Folder.UndoNotes);
-        Assert.Equal("Also remove the variables it added to dev: FOLDER_KEY", project.Folder.UndoRemovable);
-        Assert.False(project.Folder.RemovesVariables);
-        Assert.Equal(vaultBefore, File.ReadAllBytes(_fixture.Path_));
-        Assert.False(File.Exists(dotenv));
-
-        project.Folder.RemovesVariables = true;
-        project.Folder.ConfirmUndoCommand.Press();
-
-        Assert.Null(screen.Error);
-        Assert.Equal("Undid importing .env.", screen.Notice);
-        Assert.Equal(original, File.ReadAllBytes(dotenv));
-        Assert.False(File.Exists(Path.Combine(_folder, EnvReferenceFile.FileName)));
-        Assert.False(File.Exists(Path.Combine(_folder, ".gitignore")));
-        Assert.Null(_session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
-        Assert.Equal("dev-db", _session.Unlocked!.ReadField(ProjectVariables.Home("acme-api"), "DATABASE_URL"));
-        Assert.DoesNotContain("FOLDER_KEY", project.Variables.Select(row => row.Key));
-        Assert.False(project.Folder.OffersUndo);
-        Assert.False(project.Folder.IsReviewingUndo);
-    }
-
-    /// <summary>A reference file edited since the import stays, and the preview names it before anything is undone.</summary>
-    [Fact]
-    public void Undo_import_names_a_file_changed_since_and_leaves_it()
+    public void Converting_says_so_and_offers_nothing_after()
     {
         var dotenv = Path.Combine(_folder, ".env");
         File.WriteAllText(dotenv, $"FOLDER_KEY={_folderValue}\n");
         var project = Mapped(out var screen);
+
         project.Folder.BeginMoveCommand.Execute(null);
         project.Folder.ConfirmMoveCommand.Press();
-        var references = Path.Combine(_folder, EnvReferenceFile.FileName);
-        File.AppendAllText(references, "# edited\n");
-        var edited = File.ReadAllBytes(references);
-
-        project.Folder.BeginUndoCommand.Execute(null);
-
-        Assert.Contains(Resources.Strings.UndoReferencesChanged, project.Folder.UndoNotes);
-        project.Folder.ConfirmUndoCommand.Press();
 
         Assert.Null(screen.Error);
-        Assert.True(File.Exists(dotenv));
-        Assert.Equal(edited, File.ReadAllBytes(references));
+        Assert.Equal("Imported .env and converted it to references in .env.keypaste.", screen.Notice);
+        Assert.False(File.Exists(dotenv));
+        Assert.False(project.IsFormOpen);
         Assert.Equal(_folderValue, _session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "FOLDER_KEY"), "FOLDER_KEY"));
         screen.Dispose();
     }
@@ -250,7 +193,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         project.Folder.BeginMoveCommand.Execute(null);
 
-        Assert.Contains(Resources.UseText.GitTracksFile(".env"), project.Folder.MoveNotes);
+        Assert.Equal(Resources.UseText.GitTracksFile(".env"), project.Folder.GitWarning);
         // T-64: a sealed .env.keypaste works whether git tracks or ignores it, so ignoring it is no warning.
         Assert.DoesNotContain(project.Folder.MoveNotes, note => note.Contains("ignores .env.keypaste", StringComparison.Ordinal));
         screen.Dispose();
@@ -273,7 +216,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Contains("keypaste never writes over it, so it can only be imported", project.Folder.MoveOnlyRefusal, StringComparison.Ordinal);
         Assert.DoesNotContain(Resources.Strings.MoveKeepsReferences, project.Folder.MoveNotes);
         Assert.DoesNotContain(Resources.UseText.MoveIgnoresFile(".env"), project.Folder.MoveNotes);
-        Assert.Contains(Resources.UseText.GitTracksFile(".env"), project.Folder.MoveNotes);
+        Assert.Equal(Resources.UseText.GitTracksFile(".env"), project.Folder.GitWarning);
         Assert.False(project.Folder.ConfirmMoveCommand.CanExecute(null));
         Assert.True(project.Folder.ImportKeepCommand.CanExecute(null));
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
@@ -309,14 +252,14 @@ public sealed class ProjectFolderTests : IDisposable
         var ignore = Assert.Single(review.MoveNotes, note => note.Contains(".gitignore", StringComparison.Ordinal));
         Assert.Contains(selected, ignore, StringComparison.Ordinal);
         Assert.Contains("if needed", ignore, StringComparison.Ordinal);
-        var warnings = review.MoveNotes.Where(note => note != ignore && note != Resources.Strings.MoveWritesReferences).ToList();
+        Assert.Equal([ignore, Resources.Strings.MoveWritesReferences], review.MoveNotes);
+        var warning = review.GitWarning;
         if (tracked == false)
         {
-            Assert.Empty(warnings);
+            Assert.Empty(warning);
             return;
         }
 
-        var warning = Assert.Single(warnings);
         Assert.Contains(selected, warning, StringComparison.Ordinal);
         if (tracked == true)
         {
@@ -354,7 +297,7 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.DoesNotContain("git history", review.DeleteWarning, StringComparison.Ordinal);
     }
 
-    /// <summary>Import .env… opens in the environment's folder, where a dialog that hides dot-files can still be pointed at the folder itself.</summary>
+    /// <summary>Import .env… opens in the environment's folder, where a dialog that offers folders too can be pointed at the folder itself.</summary>
     [Fact]
     public async Task The_pickers_open_in_the_linked_folder_and_a_folder_offers_its_dotenv_files()
     {
@@ -373,15 +316,7 @@ public sealed class ProjectFolderTests : IDisposable
         _picker.DotEnvPath = _folder;
         await project.Folder.ChooseFileCommand.ExecuteAsync(null);
         Assert.Equal([".env", ".env.staging"], project.Folder.ReviewFiles);
-        Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
-        project.Folder.CancelMoveCommand.Press();
-
-        _picker.DotEnvFolder = _folder;
-        await project.Folder.ChooseFolderOfFileCommand.ExecuteAsync(null);
-
-        Assert.Equal(_folder, _picker.StartedIn);
         Assert.True(project.Folder.IsReviewingMove);
-        Assert.Equal([".env", ".env.staging"], project.Folder.ReviewFiles);
         Assert.Equal(".env", project.Folder.ReviewFileName);
         Assert.Equal("dev", project.Folder.ReviewStage);
 
@@ -578,8 +513,7 @@ public sealed class ProjectFolderTests : IDisposable
         void AssertNoPlan(bool invalid = false)
         {
             Assert.True(review.IsReviewingMove);
-            Assert.True(review.HasNewReviewStageProblem);
-            Assert.Equal(invalid ? Resources.UseText.ReviewStageRule : Resources.Strings.EnterReviewStage, review.NewReviewStageProblem);
+            Assert.Equal(invalid ? Resources.UseText.ReviewStageRule : null, review.NewReviewStageProblem);
             Assert.False(review.HasMoveRefusal);
             Assert.False(review.ConfirmMoveCommand.CanExecute(null));
             Assert.False(review.ImportKeepCommand.CanExecute(null));
@@ -589,13 +523,63 @@ public sealed class ProjectFolderTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// A line left out is saved nowhere and stays only in the file, so the file can be imported and kept but not converted, which deletes it; the type
+    /// chosen is the one saved, and with every change left out there is nothing to import.
+    /// </summary>
+    [Fact]
+    public void A_line_left_out_keeps_the_file_and_a_type_chosen_is_the_one_saved()
+    {
+        var dotenv = Path.Combine(_folder, ".env");
+        var text = $"FOLDER_KEY={_folderValue}\nPORT=8001\n";
+        File.WriteAllText(dotenv, text);
+        var project = Mapped(out var screen);
+        var review = project.Folder;
+        var before = File.ReadAllBytes(_fixture.Path_);
+        review.BeginMoveCommand.Execute(null);
+        var line = review.MoveLines[1];
+
+        review.MoveRows[0].Toggle!.Execute(null);
+
+        Assert.Equal([("FOLDER_KEY", false), ("PORT", true)], review.MoveRows.Select(row => (row.Key, row.IsTicked)));
+        Assert.Same(line, review.MoveLines[1]);
+        Assert.Contains("holds lines you left out, so it can only be imported and kept.", review.MoveOnlyRefusal, StringComparison.Ordinal);
+        Assert.False(review.HasMoveRefusal);
+        Assert.False(review.CanConvert);
+        Assert.DoesNotContain(Resources.Strings.MoveWritesReferences, review.MoveNotes);
+        Assert.False(review.ConfirmMoveCommand.CanExecute(null));
+        Assert.True(review.ImportKeepCommand.CanExecute(null));
+
+        review.MoveRows[1].Toggle!.Execute(null);
+        Assert.False(review.ImportKeepCommand.CanExecute(null));
+        review.MoveRows[1].Toggle!.Execute(null);
+        review.MoveRows[1].TypeMenu!.Options[0].Command.Execute(review.MoveRows[1].TypeMenu!.Options.Single(option => option.Type == FieldType.Secret));
+        Assert.Equal((FieldType.Secret, false), (review.MoveRows[1].Type, review.MoveRows[1].TypeGuessed));
+        Assert.DoesNotContain(review.MoveRows[1].TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered);
+        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+
+        review.ImportKeepCommand.Press();
+
+        Assert.Null(screen.Error);
+        var held = EnvResolution.List(_session.Unlocked!, "acme-api", "dev").Variables.Select(variable => variable.Key).ToList();
+        Assert.Contains("PORT", held);
+        Assert.DoesNotContain("FOLDER_KEY", held);
+        Assert.Equal(FieldType.Secret, _session.Unlocked!.TypeOfCustom(EnvStore.VariableItem("acme-api", "PORT"), "PORT"));
+        Assert.Equal(text, File.ReadAllText(dotenv));
+
+        // The next review starts from the file as it is, not from what was chosen for the last one.
+        review.BeginMoveCommand.Execute(null);
+        Assert.True(review.MoveRows[0].IsTicked);
+        screen.Dispose();
+    }
+
     [Fact]
     public async Task A_folder_with_no_dotenv_says_so_and_reviews_nothing()
     {
-        _picker.DotEnvFolder = _folder;
+        _picker.DotEnvPath = _folder;
         var project = Mapped(out var screen);
 
-        await project.Folder.ChooseFolderOfFileCommand.ExecuteAsync(null);
+        await project.Folder.ChooseFileCommand.ExecuteAsync(null);
 
         Assert.False(project.Folder.IsReviewingMove);
         Assert.StartsWith("There is no .env in", screen.Error, StringComparison.Ordinal);
@@ -627,7 +611,8 @@ public sealed class ProjectFolderTests : IDisposable
         project.Folder.NewReviewStage = "Live EU";
         Assert.Equal("live-eu", project.Folder.NewReviewStage);
         Assert.Contains(Resources.Strings.MoveWritesReferences, project.Folder.MoveNotes);
-        Assert.Equal([new EnvPastePreviewRow("API_KEY", "new", string.Empty, false) { Destination = "→ field on acme-api · live-eu", Spoken = "API_KEY, field on acme-api, stage live-eu", TypeText = "secret, guessed", Type = FieldType.Secret, TypeGuessed = true }], project.Folder.MoveRows);
+        var row = Assert.Single(project.Folder.MoveRows);
+        Assert.Equal(("API_KEY", "new", "API_KEY, field on acme-api, stage live-eu", FieldType.Secret, true), (row.Key, row.Status, row.Spoken, row.Type, row.TypeGuessed));
 
         project.Folder.ConfirmMoveCommand.Press();
 

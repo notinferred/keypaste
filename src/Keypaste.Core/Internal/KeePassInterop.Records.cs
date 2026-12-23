@@ -149,7 +149,7 @@ internal sealed partial class KeePassInterop
         (ReservedGroups.Audit, "Where one computer's keypaste audit log stood at this vault's last save", entry => entry.Strings.Get(ReservedGroups.AuditAnchorField) is not null),
         (ReservedGroups.Generated, "A password keypaste generated, kept so it is never lost", entry =>
             DateTime.TryParseExact(ReadField(entry, PwDefs.TitleField), _generatedTitleFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)),
-        (ReservedGroups.Imports, "A .env file keypaste converted to references, kept so the conversion can be undone", entry => entry.CustomData.Get(_importRecord) is not null),
+        (ReservedGroups.Imports, "A .env file an earlier keypaste converted to references, deleted 7 days after", entry => entry.CustomData.Get(_importRecord) is not null),
         (ReservedGroups.Projects, "A project's IDs: the project's, its stages' and each variable's, with the item and field that hold it", entry =>
             entry.Strings.Get(Projects.ProjectRecords.IdField) is not null),
     ];

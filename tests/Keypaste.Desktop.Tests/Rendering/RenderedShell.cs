@@ -216,11 +216,6 @@ internal sealed class RenderedShell : IDisposable
                 NewItemForm.Open(Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.ApiKey);
                 break;
 
-            case "NewVariableValue":
-                // Add a variable opens the add row it is in.
-                OpenProject().Paste.FocusCommand.Execute(null);
-                break;
-
             case "ReplacementEnvValue":
                 var replacing = OpenProject();
                 replacing.BeginReplace(replacing.Variables.Single(row => row.Key == "STRIPE_KEY"));
@@ -232,6 +227,14 @@ internal sealed class RenderedShell : IDisposable
 
         Drain();
         return Named<MaskedInput>(name);
+    }
+
+    /// <summary>Opens a project's add row, as Add a variable does, and returns its Value.</summary>
+    internal SecretEditor OpenNewVariable()
+    {
+        OpenProject().Paste.FocusCommand.Execute(null);
+        Drain();
+        return Named<SecretEditor>("NewVariableValue");
     }
 
     /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, and returns its editor.</summary>

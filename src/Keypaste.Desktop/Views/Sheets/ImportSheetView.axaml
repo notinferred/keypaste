@@ -4,51 +4,87 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Sheets.ImportSheetView"
-             x:DataType="sheetsvm:ImportSheetViewModel">
+             x:DataType="sheetsvm:ImportSheetViewModel"
+             ClipToBounds="False">
 
-  <!-- DESIGN 204: what kind of file, which file, the plaintext warning for an export, then Cancel and Continue into its dialog. -->
+  <!-- DESIGN 204: what kind of file, which file, the plaintext warning for an export, the project for a .env, then Cancel and Continue into its dialog. -->
   <ctl:SheetBox Name="ImportSheet" Classes="sheet" KeyboardNavigation.TabNavigation="Cycle" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-    <StackPanel>
-      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.Import}" />
-      <TextBlock Classes="sheets-sub" Text="{Binding Sub}" />
-
-      <StackPanel Classes="sheets-options">
-        <RadioButton Name="ImportKeePass" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
-                     AutomationProperties.Name="{x:Static res:Strings.KeePassFile}">
-          <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
-            <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
-            <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
-          </Grid>
-        </RadioButton>
-        <RadioButton Name="ImportExport" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsExport}"
-                     AutomationProperties.Name="{x:Static res:Strings.AnotherAppsExport}">
-          <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
-            <TextBlock Text="{x:Static res:Strings.AnotherAppsExport}" />
-            <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.ExportExtensions}" />
-          </Grid>
-        </RadioButton>
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel>
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" />
+        <TextBlock Classes="sheets-sub" Text="{Binding Sub}" />
       </StackPanel>
 
-      <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.File}" />
-      <Grid Classes="sheets-code" ColumnDefinitions="*,Auto">
-        <TextBlock Name="ImportFile" Classes="sheets-file-name" Text="{Binding FileShown}" ToolTip.Tip="{Binding FileShown}"
-                   Classes.muted="{Binding !HasFile}" ctl:MachineRuns.InText="True" />
-        <Button Grid.Column="1" Name="ChooseImportFile" Content="{x:Static res:Strings.Choose}" Command="{Binding ChooseCommand}" />
-      </Grid>
+      <!-- Scrolls so a sheet taller than the window keeps its buttons in reach. -->
+      <ScrollViewer Grid.Row="1" Classes="sheets-scroll">
+        <StackPanel>
+          <StackPanel Classes="sheets-options" IsVisible="{Binding ChoosesFile}">
+            <RadioButton Name="ImportKeePass" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsKeePass}"
+                         AutomationProperties.Name="{x:Static res:Strings.KeePassFile}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
+                <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
+              </Grid>
+            </RadioButton>
+            <RadioButton Name="ImportExport" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsExport}"
+                         AutomationProperties.Name="{x:Static res:Strings.AnotherAppsExport}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.AnotherAppsExport}" />
+                <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.ExportExtensions}" />
+              </Grid>
+            </RadioButton>
+            <RadioButton Name="ImportDotEnv" Classes="radio-row" GroupName="ImportKind" IsChecked="{Binding IsDotEnv}"
+                         AutomationProperties.Name="{x:Static res:Strings.PlaintextEnvOrCsv}">
+              <Grid Classes="sheets-option" ColumnDefinitions="*,Auto">
+                <TextBlock Text="{x:Static res:Strings.PlaintextEnvOrCsv}" />
+                <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.EnvExtensions}" />
+              </Grid>
+            </RadioButton>
+          </StackPanel>
 
-      <ctl:Note Name="ImportPlaintextWarning" Classes="warn sheets-warning" IsVisible="{Binding WarnsPlaintext}">
-        <Grid ColumnDefinitions="Auto,*">
-          <ctl:KpIcon Icon="alert-triangle" />
-          <TextBlock Grid.Column="1" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
-        </Grid>
-      </ctl:Note>
+          <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.File}" IsVisible="{Binding ChoosesFile}" />
+          <Border Classes="sheets-field" IsVisible="{Binding ChoosesFile}">
+            <Grid Classes="sheets-code" ColumnDefinitions="*,Auto">
+              <TextBlock Name="ImportFile" Classes="sheets-file-name" Text="{Binding FileShown}" ToolTip.Tip="{Binding FileShown}"
+                         Classes.muted="{Binding !HasFile}" ctl:MachineRuns.InText="True" />
+              <Button Grid.Column="1" Name="ChooseImportFile" Classes="sm" Content="{x:Static res:Strings.Choose}" Command="{Binding ChooseCommand}" />
+            </Grid>
+          </Border>
 
-      <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+          <!-- A .env names no project, so the person does: one of the vault's, or its first by name. -->
+          <StackPanel IsVisible="{Binding ChoosesProject}">
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.Project}" />
+            <ComboBox Name="ImportProject" Classes="field mono" HorizontalAlignment="Stretch" PlaceholderText="{x:Static res:Strings.ChooseAProject}" ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}"
+                      AutomationProperties.Name="{x:Static res:Strings.Project}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <TextBlock Classes="mono" Text="{Binding}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
+          <StackPanel IsVisible="{Binding NamesProject}">
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.ProjectName}" />
+            <TextBox Name="ImportNewProject" Classes="field mono" Text="{Binding Project}" DataValidationErrors.HasErrors="{Binding HasProjectProblem}"
+                     AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+            <TextBlock Classes="fw-help error" Text="{Binding ProjectProblem}" IsVisible="{Binding HasProjectProblem}" ctl:Announcer.Says="{Binding ProjectProblem}" />
+          </StackPanel>
+
+          <ctl:Note Name="ImportPlaintextWarning" Classes="warn sheets-warning" IsVisible="{Binding WarnsPlaintext}">
+            <Grid ColumnDefinitions="Auto,*">
+              <ctl:KpIcon Icon="alert-triangle" />
+              <TextBlock Grid.Column="1" Text="{x:Static res:Strings.ImportPlaintextWarning}" />
+            </Grid>
+          </ctl:Note>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Row="2" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="1">
           <Button Name="CancelImportSheet" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
           <Button Name="ContinueImport" Classes="primary" Content="{x:Static res:Strings.Continue}" Command="{Binding ContinueCommand}" />
         </StackPanel>
       </Grid>
-    </StackPanel>
+    </Grid>
   </ctl:SheetBox>
 </UserControl>

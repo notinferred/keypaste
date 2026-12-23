@@ -180,9 +180,8 @@ public static class EnvImport
     /// <param name="project">The project name.</param>
     /// <param name="stage">The stage's name.</param>
     /// <param name="text">The pasted text, read from the clipboard into memory the caller clears; nothing here keeps it.</param>
-    /// <param name="linked">The variables to link to the field <see cref="EnvPasteRow.LinkTo"/> offers rather than copy; a name with no offer is copied.</param>
-    /// <param name="types">The type the person chose for a variable, by name, written unguessed; a variable not named here keeps its type or is guessed, and a linked one is a reference.</param>
-    /// <returns>Each line's row, and the write of the rows nothing refused.</returns>
+    /// <param name="choices">What the person chose for its lines; null for every line as it is.</param>
+    /// <returns>Each line's row, and the write of the rows nothing refused and nobody left out.</returns>
     /// <remarks>
     /// A paste with a line the reader cannot read saves nothing, since the lines after it may not be what they look like.
     /// A <c>kp://</c> reference, and two names differing only in case, are refused by row; the vault's own refusals are
@@ -190,11 +189,13 @@ public static class EnvImport
     /// is a <see cref="FieldType.Reference"/>.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
-    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text, IReadOnlySet<string>? linked = null, IReadOnlyDictionary<string, FieldType>? types = null)
+    public static EnvPastePlan PlanText(EnvStore store, string project, string stage, ReadOnlySpan<char> text, EnvImportChoices? choices = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(stage);
+
+        choices ??= EnvImportChoices.None;
 
         if (!ProjectTag.TryFor(project, stage, out _, out var invalid))
         {
@@ -235,21 +236,23 @@ public static class EnvImport
 
         List<KeyValuePair<string, string>> kept = [.. document.Variables.Where(variable => !refusals.ContainsKey(variable.Key)).Select(variable => KeyValuePair.Create(variable.Key, variable.Value))];
         var offers = store.LinkOffers(project, kept);
-        var links = offers.Where(offer => linked?.Contains(offer.Key) == true).ToDictionary(StringComparer.Ordinal);
-        var write = store.PlanEach(project, stage, Linked(kept, links), TypesOf(links, types), out var vaultRefusals);
+        var links = offers.Where(offer => choices.Linked.Contains(offer.Key)).ToDictionary(StringComparer.Ordinal);
+        var types = TypesOf(links, choices.Types);
+        var write = store.PlanEach(project, stage, Linked(kept, links), types, out var vaultRefusals);
 
         foreach (var (key, reason) in vaultRefusals)
         {
             refusals.TryAdd(key, reason);
         }
 
+        var notes = document.Notes.ToLookup(note => note.Key, note => note.Kind, StringComparer.Ordinal);
         List<EnvPasteRow> rows = [];
 
         foreach (var variable in document.Variables)
         {
             if (refusals.TryGetValue(variable.Key, out var reason) || write.For(variable.Key) is not { } key)
             {
-                rows.Add(new EnvPasteRow(variable.Key, variable.Line, EnvPasteChange.Refused, reason ?? write.Refusal ?? string.Empty));
+                rows.Add(new EnvPasteRow(variable.Key, variable.Line, EnvPasteChange.Refused, reason ?? write.Refusal ?? string.Empty) { Notes = [.. notes[variable.Key]] });
                 continue;
             }
 
@@ -260,12 +263,21 @@ public static class EnvImport
                 IsOwnItem = key.IsOwnItem,
                 Type = key.Type,
                 TypeGuessed = key.TypeGuessed,
+                HeldType = key.HeldType,
                 LinkTo = offers.GetValueOrDefault(variable.Key),
                 IsLinked = links.ContainsKey(variable.Key),
+                IsLeftOut = choices.LeftOut.Contains(variable.Key),
+                Notes = [.. notes[variable.Key]],
             });
         }
 
-        return new EnvPastePlan(rows, document.Notes, write, write.Refusal);
+        if (rows.Any(row => row.IsLeftOut))
+        {
+            // Every row above is judged whether or not it is left out, so what one would do still shows; only the write goes without it.
+            write = store.PlanEach(project, stage, Linked(kept.Where(variable => !choices.LeftOut.Contains(variable.Key)), links), types, out _);
+        }
+
+        return new EnvPastePlan(rows, document.Notes, write, write.Refusal) { CommentLines = document.CommentLines };
     }
 
     private static EnvPasteChange Pasted(EnvWriteChange change) => change switch

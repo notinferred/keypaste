@@ -425,6 +425,9 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <Style Selector="ComboBox.field">
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource KpDim}" />
+  </Style>
   <Style Selector="TextBox.field">
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />

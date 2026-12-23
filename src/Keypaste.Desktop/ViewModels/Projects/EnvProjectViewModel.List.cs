@@ -24,14 +24,15 @@ internal sealed partial class EnvProjectViewModel
 
     internal bool ShowsSetup => Setup.IsVisible && (Setup.NeedsFolderChoice || (ShowingKeys && string.Equals(SelectedProfile, EnvProfileNames.Default, StringComparison.Ordinal)));
 
-    internal bool ShowsEmptyStageHint => !HasRows && !ShowsSetup;
+    /// <summary>Whether the stage's page says it holds no variable and how to add one, until the row that adds one opens.</summary>
+    internal bool ShowsEmptyStage => !HasRows && !ShowsSetup && !Paste.ShowsAddRow;
 
     internal bool IsEmptySetup => !HasRows && ShowsSetup;
 
     private void SetupChanged()
     {
         OnPropertyChanged(nameof(ShowsSetup));
-        OnPropertyChanged(nameof(ShowsEmptyStageHint));
+        OnPropertyChanged(nameof(ShowsEmptyStage));
         OnPropertyChanged(nameof(IsEmptySetup));
     }
 

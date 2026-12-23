@@ -70,6 +70,53 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal(SavedRead.Current, _vault.ReadSaved(out _));
     }
 
+    /// <summary>
+    /// A line left out would be lost with the file, so the move is refused and the file can only be imported and kept; a line whose chosen type its
+    /// value doesn't fit stays in the review and stops both, and choosing again brings both back without reading the file again.
+    /// </summary>
+    [Fact]
+    public void A_line_left_out_never_moves_and_a_type_its_value_does_not_fit_stops_everything()
+    {
+        File.WriteAllText(_folder.File_(".env"), _dotenv);
+        ProjectVariables.Set(_vault, "acme", "API_KEY", "old-key");
+        var adoption = Prepare();
+
+        adoption.Choose(_vault, new() { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["API_KEY"] = FieldType.Date } });
+        Assert.Equal([EnvPasteChange.New, EnvPasteChange.Refused], adoption.Rows.Select(row => row.Change));
+        Assert.NotNull(adoption.ImportRefusal);
+        Assert.Empty(adoption.ImportOnly(Writer).Done);
+        AssertNothingWritten(_dotenv);
+
+        adoption.Choose(_vault, new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "API_KEY", "DATABASE_URL" } });
+        Assert.True(adoption.LeavesEverythingOut);
+
+        adoption.Choose(_vault, new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "API_KEY" } });
+        Assert.Null(adoption.ImportRefusal);
+        Assert.False(adoption.LeavesEverythingOut);
+        Assert.Contains("holds lines you left out", adoption.Refusal, StringComparison.Ordinal);
+        Assert.Empty(adoption.Apply(Writer, deleteDotEnv: true).Done);
+        AssertNothingWritten(_dotenv);
+
+        var kept = adoption.ImportOnly(Writer);
+
+        Assert.True(kept.Succeeded, kept.Problem);
+        Assert.Equal("postgres://db-secret", _vault.ReadField(EnvStore.VariableItem("acme", "DATABASE_URL"), "DATABASE_URL"), StringComparer.Ordinal);
+        Assert.Equal("old-key", _vault.ReadField(_home, "API_KEY"), StringComparer.Ordinal);
+        Assert.Equal(_dotenv, File.ReadAllText(_folder.File_(".env")));
+        Assert.False(File.Exists(_folder.File_(".env.keypaste")));
+    }
+
+    [Fact]
+    public void The_review_counts_the_comment_lines_a_deleted_file_loses()
+    {
+        File.WriteAllText(_folder.File_(".env"), "# one\nA=1\n# B=2\n");
+        var adoption = Prepare();
+
+        Assert.Equal(2, adoption.CommentLines);
+        adoption.Choose(_vault, new() { LeftOut = new HashSet<string>(StringComparer.Ordinal) { "A" } });
+        Assert.Equal(2, adoption.CommentLines);
+    }
+
     [Fact]
     public void Outside_git_there_is_no_gitignore_step_and_dotenv_is_kept_unless_asked()
     {
@@ -245,6 +292,20 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Equal("api-secret", _vault.ReadField(EnvStore.VariableItem("acme", "API_KEY"), "API_KEY"), StringComparer.Ordinal);
     }
 
+    [Fact]
+    public void Each_line_carries_what_the_reader_changed_in_its_value()
+    {
+        File.WriteAllText(_folder.File_(".env"), "CUT=kept #lost\nCALLBACK=${HOST}/back\nBOTH=${HOST} #lost\nPLAIN=value\nQUOTED=\"a #b\"\n");
+
+        var rows = Prepare().Rows.ToDictionary(row => row.Key, row => row.Notes);
+
+        Assert.Equal([DotEnvNoteKind.InlineCommentRemoved], rows["CUT"]);
+        Assert.Equal([DotEnvNoteKind.LiteralInterpolation], rows["CALLBACK"]);
+        Assert.Equal([DotEnvNoteKind.InlineCommentRemoved, DotEnvNoteKind.LiteralInterpolation], rows["BOTH"].Order());
+        Assert.Empty(rows["PLAIN"]);
+        Assert.Empty(rows["QUOTED"]);
+    }
+
     /// <summary>A .env from anywhere, whatever its name, imports into the stage and stays exactly as it was when kept.</summary>
     [Fact]
     public void A_file_from_anywhere_imports_and_is_kept_byte_for_byte()
@@ -308,38 +369,25 @@ public sealed class FolderAdoptionTests : IDisposable
         Assert.Null(_vault.ReadField(EnvStore.VariableItem("acme", "PORT"), "PORT"));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Undo_restores_every_byte_even_when_the_review_is_retired_during_the_edit(bool retire)
+    [Fact]
+    public void A_review_retired_during_its_edit_still_finishes_what_was_agreed()
     {
-        const string home = "0123456789abcdef0123456789abcdef";
         var path = _folder.File_(".env");
-        File.WriteAllText(path, "# original\r\nPORT=8000\r\n");
-        var before = File.ReadAllBytes(path);
+        File.WriteAllText(path, "PORT=8000\n");
         var adopted = Prepare();
         var retired = false;
         _vault.Edited += (_, _) =>
         {
-            if (retire && !retired)
-            {
-                retired = true;
-                adopted.Forget();
-            }
+            retired = true;
+            adopted.Forget();
         };
 
-        var result = adopted.Apply(Writer, deleteDotEnv: true, home, TimeProvider.System);
+        var result = adopted.Apply(Writer, deleteDotEnv: true);
 
         Assert.True(result.Succeeded, result.Problem);
-        Assert.Equal(retire, retired);
+        Assert.True(retired);
         Assert.False(File.Exists(path));
-        var record = ImportRecords.Latest(_vault, "acme", TimeProvider.System.GetUtcNow(), home);
-        Assert.NotNull(record);
-        using var undo = ImportUndo.Prepare(_vault, record, home);
-        Assert.Null(undo.Refusal);
-        var restored = undo.Apply(Writer, removeVariables: false);
-        Assert.True(restored.Succeeded, restored.Problem);
-        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal("8000", _vault.ReadField(EnvStore.VariableItem("acme", "PORT"), "PORT"));
     }
 
     [Theory]

@@ -171,6 +171,7 @@
   <data name="ImportADotEnvFile" xml:space="preserve"><value>Import a .env file</value></data>
   <data name="ImportAKeePassDatabase" xml:space="preserve"><value>Import a KeePass database</value></data>
   <data name="ImportAnotherAppsExport" xml:space="preserve"><value>Import another app's export</value></data>
+  <data name="ImportAnEnv" xml:space="preserve"><value>Import a .env</value></data>
   <data name="ImportEnvLabel" xml:space="preserve"><value>Import .env…</value></data>
   <data name="ImportFromAnotherApp" xml:space="preserve"><value>Import from another app</value></data>
   <data name="ImportFromAnotherAppLabel" xml:space="preserve"><value>Import from another app…</value></data>
@@ -758,18 +759,26 @@
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
   <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>
   <data name="NewVariableValue" xml:space="preserve"><value>Value of the new variable</value></data>
-  <data name="NewVariableNameTip" xml:space="preserve"><value>Letters become capitals and spaces become _. Paste NAME=value lines or a .env here to see them before they're saved.</value></data>
+  <data name="NewVariable" xml:space="preserve"><value>the new variable</value></data>
+  <data name="PasteOrTypeTheValue" xml:space="preserve"><value>Paste or type the value</value></data>
+  <data name="PasteLinesToAddSeveral" xml:space="preserve"><value>Paste NAME=value lines to add several.</value></data>
+  <data name="StartsHiddenOnceYouLeaveTheRow" xml:space="preserve"><value>Starts hidden once you leave the row.</value></data>
   <data name="PastedIntoValue" xml:space="preserve"><value>That looked like a value, so it went in Value.</value></data>
   <data name="SavedVariableInValue" xml:space="preserve"><value>Saved {0} in {1}.</value></data>
   <data name="Value" xml:space="preserve"><value>Value</value></data>
   <data name="Type" xml:space="preserve"><value>Type</value></data>
   <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
-  <data name="NoVariablesInValueYet" xml:space="preserve"><value>No variables in {0} yet. Add one above, or paste a .env anywhere in the list.</value></data>
+  <data name="NoVariablesInValue" xml:space="preserve"><value>No variables in {0}</value></data>
   <data name="PasteIntoValue" xml:space="preserve"><value>Paste into {0}</value></data>
+  <data name="ImportIntoValue" xml:space="preserve"><value>Import into {0}</value></data>
+  <data name="ReplaceInValue" xml:space="preserve"><value>Replace in {0}</value></data>
+  <data name="IntoValueUntilAdded" xml:space="preserve"><value>Into {0}. Nothing is saved until you add them.</value></data>
+  <data name="IntoValueUntilReplaced" xml:space="preserve"><value>Into {0}. Nothing is saved until you replace it.</value></data>
+  <data name="ValueAndAlso" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="PasteAdds" xml:space="preserve"><value>new</value></data>
   <data name="PasteReplaces" xml:space="preserve"><value>replaces the current value</value></data>
   <data name="PasteUnchanged" xml:space="preserve"><value>unchanged</value></data>
-  <data name="AddValueReplaceValue" xml:space="preserve"><value>Add {0} · Replace {1}</value></data>
+  <data name="AddValueReplaceValue" xml:space="preserve"><value>Add {0}, replace {1}</value></data>
   <data name="AddValue" xml:space="preserve"><value>Add {0}</value></data>
   <data name="ReplaceCountValue" xml:space="preserve"><value>Replace {0}</value></data>
   <data name="SavedOneVariableInValue" xml:space="preserve"><value>Saved 1 variable in {0}.</value></data>
@@ -866,12 +875,20 @@
   <data name="ProjectRecordUnmatchedFix" xml:space="preserve"><value>A reference that names it by its ID is refused until you rename it back in the other app or copy its reference again.</value></data>
   <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
   <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
-  <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review.</value></data>
-  <data name="HiddenFilesValue" xml:space="preserve"><value>Hidden files: {0}</value></data>
-  <data name="ImportFromFolderLabel" xml:space="preserve"><value>Import from folder…</value></data>
+  <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review. You can’t undo this.</value></data>
+  <data name="ConversionDoesntKeepValue" xml:space="preserve"><value>Conversion doesn’t keep {0}.</value></data>
+  <data name="ValueOrValue" xml:space="preserve"><value>{0} or {1}</value></data>
+  <data name="CommentLinesOne" xml:space="preserve"><value>{0} comment line</value></data>
+  <data name="CommentLines" xml:space="preserve"><value>{0} comment lines</value></data>
+  <data name="TextCutFromValuesOne" xml:space="preserve"><value>the text after ' #' in {0} value</value></data>
+  <data name="TextCutFromValues" xml:space="preserve"><value>the text after ' #' in {0} values</value></data>
+  <data name="ReadingLeftOutComment" xml:space="preserve"><value>Text after ' #' is read as a comment and isn’t imported. If it’s part of the value, quote the value in the file first.</value></data>
+  <data name="ReadingKeptLiteral" xml:space="preserve"><value>$NAME and ${NAME} are stored as written, not filled in.</value></data>
+  <data name="StatusThenReading" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
-  <data name="EnterReviewStage" xml:space="preserve"><value>Enter a stage name to review this file.</value></data>
+  <data name="FromFolderIntoProjectValue" xml:space="preserve"><value>From {0} into {1}.</value></data>
+  <data name="ItsFirstVariableSavesIt" xml:space="preserve"><value>Its first variable saves it.</value></data>
   <data name="ChooseReviewFile" xml:space="preserve"><value>Choose a file to review.</value></data>
   <data name="ChooseReviewStage" xml:space="preserve"><value>Choose a stage to review this file.</value></data>
   <data name="ReviewStageRuleValue" xml:space="preserve"><value>Use up to {0} letters (a–z), digits or dashes. Start with a letter or digit.</value></data>
@@ -1109,19 +1126,6 @@
   <data name="HowLongANewAlwaysAllowLasts" xml:space="preserve"><value>How long a new Always allow on a prompt lasts. Until the vault locks keeps it in memory only, and a lock, quitting or any change to that agent's rules ends it. Answers already given stay as they were given.</value></data>
   <data name="KeepThisLog" xml:space="preserve"><value>Keep this log</value></data>
   <data name="KeepThisLogTip" xml:space="preserve"><value>Records are missing only because you archived the log or started a new one: the vault's next save keeps this log as its anchor.</value></data>
-  <data name="UndoImportLabel" xml:space="preserve"><value>Undo import…</value></data>
-  <data name="UndoImport" xml:space="preserve"><value>Undo import</value></data>
-  <data name="UndoImportTitleValue" xml:space="preserve"><value>Undo importing {0}</value></data>
-  <data name="UndoRestoresDotEnvValue" xml:space="preserve"><value>Puts {0} back exactly as it was.</value></data>
-  <data name="UndoDotEnvChangedValue" xml:space="preserve"><value>{0} is there with other contents now, so it stays as it is.</value></data>
-  <data name="UndoRemovesReferences" xml:space="preserve"><value>Removes the .env.keypaste the import wrote.</value></data>
-  <data name="UndoReferencesChanged" xml:space="preserve"><value>.env.keypaste changed since the import, so it stays as it is.</value></data>
-  <data name="UndoRemovesGitIgnoreLine" xml:space="preserve"><value>Takes the line the import added out of .gitignore.</value></data>
-  <data name="UndoGitIgnoreChanged" xml:space="preserve"><value>.gitignore changed since the import, so it stays as it is.</value></data>
-  <data name="UndoRemoveVariablesValue" xml:space="preserve"><value>Also remove the variables it added to {0}: {1}</value></data>
-  <data name="UndoVariablesChangedValue" xml:space="preserve"><value>Changed since the import, so they stay: {0}</value></data>
-  <data name="UndoNothingToDo" xml:space="preserve"><value>Everything the import changed is already as it was, or changed since. Undoing only forgets the import.</value></data>
-  <data name="UndidImportValue" xml:space="preserve"><value>Undid importing {0}.</value></data>
   <data name="LeftOutOfChecksValue" xml:space="preserve"><value>Left {0} out of all of Security's checks, as KeePassXC's reports also read it. Put back, under Left out of checks, returns it.</value></data>
   <data name="LeaveOutOfChecks" xml:space="preserve"><value>Leave out of checks</value></data>
   <data name="LeaveOutOfChecksTip" xml:space="preserve"><value>Leaves this item out of all of Security's checks, its reused and expired findings too, on every computer and in KeePassXC's reports.</value></data>
@@ -1429,6 +1433,7 @@
   <data name="TextSize" xml:space="preserve"><value>Text size</value></data>
   <data name="TextSizeDefault" xml:space="preserve"><value>Default</value></data>
   <data name="MoveToEllipsis" xml:space="preserve"><value>Move to…</value></data>
+  <data name="ImportAsVariables" xml:space="preserve"><value>Import as variables</value></data>
   <data name="ImportAsVariablesEllipsis" xml:space="preserve"><value>Import as variables…</value></data>
   <data name="BackToFields" xml:space="preserve"><value>Back to fields</value></data>
   <data name="RestoringKeepsThisVersionToo" xml:space="preserve"><value>Restoring keeps this version too</value></data>
@@ -1458,14 +1463,18 @@
   <data name="AlreadyInYourVault" xml:space="preserve"><value>Already in your vault</value></data>
   <data name="ItemsGoIntoFolderValue" xml:space="preserve"><value>All {0} items go into the folder {1}.</value></data>
   <data name="ItemsGoIntoFolderValueOne" xml:space="preserve"><value>{0} item goes into the folder {1}.</value></data>
+  <data name="VariablesFromItemValue" xml:space="preserve"><value>From {0}, in the {1} vault.</value></data>
   <data name="ItemsComeIntoValue" xml:space="preserve"><value>Items come into the {0} vault.</value></data>
   <data name="ExportVaultValue" xml:space="preserve"><value>Export {0} vault</value></data>
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
-  <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC export</value></data>
+  <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>
   <data name="EncryptedWithThisVaultsMasterPassword" xml:space="preserve"><value>Encrypted with this vault's master password.</value></data>
   <data name="KdbxExtension" xml:space="preserve"><value>.kdbx</value></data>
   <data name="ExportExtensions" xml:space="preserve"><value>.1pux .json .csv</value></data>
+  <data name="PlaintextEnvOrCsv" xml:space="preserve"><value>Plaintext .env (into a project) or CSV</value></data>
+  <data name="ChooseAProject" xml:space="preserve"><value>Choose a project</value></data>
+  <data name="EnvExtensions" xml:space="preserve"><value>.env .csv</value></data>
   <data name="DisconnectAskedValue" xml:space="preserve"><value>Disconnect {0}?</value></data>
   <data name="DisconnectStatementValue" xml:space="preserve"><value>Removes keypaste from {0}'s settings, so {0} can no longer start keypaste to ask for secrets. Its rules in keypaste stay.</value></data>
   <data name="KeypasteRemovesTheseLines" xml:space="preserve"><value>keypaste removes these lines</value></data>

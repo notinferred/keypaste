@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// Holds a <see cref="ScrollViewer"/> and, when what it scrolls is taller than its room, ends it between two lines, so before it is
-/// scrolled no line of text or icon is cut in half at the bottom edge. A long one is a Tab stop, so the keyboard scrolls it.
+/// scrolled no line of text, icon or button is cut in half at the bottom edge, and none of a list's next row shows under the last.
 /// </summary>
 internal sealed class WholeLines : Decorator
 {
@@ -25,11 +25,14 @@ internal sealed class WholeLines : Decorator
             InvalidateArrange();
         }
 
-        if (Child is ScrollViewer scroller && ReferenceEquals(change.Source, scroller))
+        if (ScrollsByKeyboard && Child is ScrollViewer scroller && ReferenceEquals(change.Source, scroller))
         {
             scroller.Focusable = scroller.Extent.Height > scroller.Viewport.Height + _rounding;
         }
     });
+
+    /// <summary>Whether a list too long for its room is a Tab stop, so the keyboard scrolls to what no control in it leads to.</summary>
+    public bool ScrollsByKeyboard { get; set; }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -86,7 +89,15 @@ internal sealed class WholeLines : Decorator
 
     private static IEnumerable<(double Top, double Bottom)> Lines(Control control, Control content)
     {
-        if (control is not (TextBlock or KpIcon) || control.TranslatePoint(default, content) is not { } origin)
+        // A row showing less than its first line shows only its edge.
+        if (ItemsControl.ItemsControlFromItemContainer(control) is not null && control.TranslatePoint(default, content) is { } row)
+        {
+            var first = control.GetVisualDescendants().OfType<Control>().Where(part => part.IsEffectivelyVisible).SelectMany(part => Lines(part, content)).Select(line => (double?)line.Bottom).Min();
+            yield return (row.Y, first ?? row.Y + control.Bounds.Height);
+            yield break;
+        }
+
+        if (control is not (TextBlock or KpIcon or Button) || control.TranslatePoint(default, content) is not { } origin)
         {
             yield break;
         }

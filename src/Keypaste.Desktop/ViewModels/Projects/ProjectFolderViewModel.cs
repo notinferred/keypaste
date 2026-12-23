@@ -3,7 +3,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Projects;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -18,7 +17,7 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <remarks>
 /// <para>
 /// <see cref="FolderAdoption"/> imports the values. Conversion writes or keeps the project's sealed <c>.env.keypaste</c>,
-/// updates <c>.gitignore</c> as needed and removes the source after checking both files. <see cref="ImportUndo"/> restores it.
+/// updates <c>.gitignore</c> as needed and removes the source after checking both files.
 /// </para>
 /// </remarks>
 internal sealed partial class ProjectFolderViewModel : ObservableObject
@@ -31,9 +30,9 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     private readonly Func<string, IReadOnlyList<string>> _keysOf;
     private readonly Action _moved;
 
+    private readonly EnvReviewChoices _choices;
     private FolderAdoption? _adoption;
     private ImportFolderLinks? _links;
-    private ImportUndo? _undo;
     private bool _dismissed;
 
     /// <param name="session">The vault the project is in.</param>
@@ -64,16 +63,13 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         _announce = announce;
         _keysOf = keysOf ?? (static _ => []);
         _moved = moved ?? (static () => { });
+        _choices = new EnvReviewChoices(PlanAgain, offersLinks: false);
 
         BeginMoveCommand = new RelayCommand(BeginMove, () => OffersMove && !IsReviewingMove);
         ConfirmMoveCommand = new AsyncRelayCommand(ConfirmMoveAsync, () => IsReviewingMove && CanConvert);
-        ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null });
+        ImportKeepCommand = new AsyncRelayCommand(ImportKeepAsync, () => IsReviewingMove && _adoption is { ImportRefusal: null, LeavesEverythingOut: false });
         ChooseFileCommand = new AsyncRelayCommand(ChooseFileAsync, () => _picker is not null);
-        ChooseFolderOfFileCommand = new AsyncRelayCommand(ChooseFolderOfFileAsync, () => _picker is not null);
         CancelMoveCommand = new RelayCommand(CancelMove, () => IsReviewingMove);
-        BeginUndoCommand = new RelayCommand(BeginUndo, () => UndoRecord is not null && !IsReviewingUndo);
-        ConfirmUndoCommand = new AsyncRelayCommand(ConfirmUndoAsync, () => IsReviewingUndo && _undo is { Refusal: null });
-        CancelUndoCommand = new RelayCommand(CancelUndo, () => IsReviewingUndo);
     }
 
     /// <summary>What git is asked through, for a test to answer in its place; null for git itself.</summary>
@@ -83,8 +79,12 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal bool CanConvert => _adoption is { Refusal: null } && (Setup?.Pending is null || _links is not null);
 
-    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null where there is none, and the outcome is announced alone.</summary>
-    internal Action<string, ToastAction>? Offer { get; set; }
+    /// <summary>What converting loses for good, counted beside its button and never shown; empty when nothing or while it can't convert.</summary>
+    internal string ConvertLosses => CanConvert && _adoption is { } adoption
+        ? UseText.ConversionLoses(adoption.CommentLines, adoption.Rows.Count(row => row.Notes.Contains(DotEnvNoteKind.InlineCommentRemoved)))
+        : string.Empty;
+
+    internal bool HasConvertLosses => ConvertLosses.Length > 0;
 
     /// <summary>The project's folder on this computer: the first this computer allowed to use it, or null with none.</summary>
     [ObservableProperty]
@@ -119,9 +119,17 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(BeginMoveCommand), nameof(ConfirmMoveCommand), nameof(CancelMoveCommand), nameof(ImportKeepCommand))]
     internal partial bool IsReviewingMove { get; private set; }
 
-    /// <summary>The review's heading: the file and the stage it goes to, such as "prod.env into dev".</summary>
+    /// <summary>The review's heading, such as "Import prod.env".</summary>
     [ObservableProperty]
     internal partial string ReviewTitle { get; private set; } = string.Empty;
+
+    /// <summary>The line under it: the folder the file is in and the project it goes to.</summary>
+    [ObservableProperty]
+    internal partial string ReviewSub { get; private set; } = string.Empty;
+
+    /// <summary>That line's folder and project, set in the monospace.</summary>
+    [ObservableProperty]
+    internal partial string ReviewSubWords { get; private set; } = string.Empty;
 
     /// <summary>Why Import and convert to references is off while Import and keep the file is not, such as another .env.keypaste beside the file; empty otherwise.</summary>
     [ObservableProperty]
@@ -136,15 +144,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     /// <summary>Import .env…: a file from anywhere, reviewed with its two choices.</summary>
     internal AsyncRelayCommand ChooseFileCommand { get; }
 
-    /// <summary>Import from folder…: a folder chosen where a dialog hides dot-files, its .env and .env.* files offered.</summary>
-    internal AsyncRelayCommand ChooseFolderOfFileCommand { get; }
-
-    /// <summary>The line under Import .env… saying how to show hidden files, where the platform's dialog hides them; empty elsewhere.</summary>
-    /// <remarks>macOS's panel shows them, as keypaste opens it, and Windows does not hide dot-files.</remarks>
-    internal string HiddenFilesHint { get; } = DrawnSystem.Current == DesktopSystem.Linux ? UseText.HiddenFilesWithKeys(ShortcutText.Chord("H")) : string.Empty;
-
-    internal bool HasHiddenFilesHint => HiddenFilesHint.Length > 0;
-
     /// <summary>Import and keep the file: the values go into the stage and the file stays exactly as it is.</summary>
     internal AsyncRelayCommand ImportKeepCommand { get; }
 
@@ -152,7 +151,20 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     [ObservableProperty]
     internal partial IReadOnlyList<EnvPastePreviewRow> MoveRows { get; private set; } = [];
 
-    /// <summary>What the move does to the folder, and what git says the person should know, in sentences.</summary>
+    partial void OnMoveRowsChanged(IReadOnlyList<EnvPastePreviewRow> value) => MoveLines = EnvReviewLine.Showing(value, MoveLines);
+
+    /// <summary><see cref="MoveRows"/> as the sheet holds them, so a choice changes a line in its place.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<EnvReviewLine> MoveLines { get; private set; } = [];
+
+    /// <summary>What git says the person should know before importing: the file is tracked, or it couldn't be asked; empty when there is nothing.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGitWarning))]
+    internal partial string GitWarning { get; private set; } = string.Empty;
+
+    internal bool HasGitWarning => GitWarning.Length > 0;
+
+    /// <summary>What the move does to the folder, in sentences.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> MoveNotes { get; private set; } = [];
 
@@ -174,56 +186,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     internal RelayCommand CancelMoveCommand { get; }
 
-    /// <summary>This keypaste home's identity, which a conversion's record is bound to; null until one is made.</summary>
-    private string? HomeId => Core.Agents.AgentRulesFile.Shared(_session.Home).HomeId();
-
-    /// <summary>The project's latest conversion that can still be undone, or null.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersUndo))]
-    [NotifyCanExecuteChangedFor(nameof(BeginUndoCommand))]
-    internal partial ImportRecord? UndoRecord { get; private set; }
-
-    /// <summary>Whether the project's menu offers Undo import….</summary>
-    internal bool OffersUndo => UndoRecord is not null;
-
-    /// <summary>Whether an undo's preview waits for an answer.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(BeginUndoCommand), nameof(ConfirmUndoCommand), nameof(CancelUndoCommand))]
-    internal partial bool IsReviewingUndo { get; private set; }
-
-    /// <summary>The preview's heading, such as "Undo importing .env".</summary>
-    [ObservableProperty]
-    internal partial string UndoTitle { get; private set; } = string.Empty;
-
-    /// <summary>What undoing does to each file, and each file it leaves because it changed since, in sentences.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<string> UndoNotes { get; private set; } = [];
-
-    /// <summary>Why the import cannot be undone, or empty.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUndoRefusal))]
-    internal partial string UndoRefusal { get; private set; } = string.Empty;
-
-    internal bool HasUndoRefusal => UndoRefusal.Length > 0;
-
-    /// <summary>The choice to remove the variables still as the import wrote them, naming them; empty when there are none.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersVariableRemoval))]
-    internal partial string UndoRemovable { get; private set; } = string.Empty;
-
-    internal bool OffersVariableRemoval => UndoRemovable.Length > 0;
-
-    /// <summary>Whether undoing also removes those variables; off until chosen.</summary>
-    [ObservableProperty]
-    internal partial bool RemovesVariables { get; set; }
-
-    /// <summary>Undo import…: shows what undoing the latest conversion does, writing nothing.</summary>
-    internal RelayCommand BeginUndoCommand { get; }
-
-    internal AsyncRelayCommand ConfirmUndoCommand { get; }
-
-    internal RelayCommand CancelUndoCommand { get; }
-
     /// <summary>The folder's own <c>.env.keypaste</c>, which a rename can point at the new name, or null with no folder.</summary>
     internal string? ReferencePath => Folder is { } folder ? Path.Combine(folder, EnvReferenceFile.FileName) : null;
 
@@ -244,7 +206,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         Scan = Folder is { } folder && System.IO.Directory.Exists(folder) && _session.IsUnlocked
             ? FolderEnvScan.Scan(folder, _keysOf(EnvProfileNames.Default))
             : null;
-        UndoRecord = read.Vault is { } vault ? ImportRecords.Latest(vault, _project, _session.Clock.GetUtcNow(), HomeId) : null;
     }
 
     /// <summary>The first folder this computer allowed to use the project, or null.</summary>
@@ -257,9 +218,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     internal void Forget()
     {
         CancelMove();
-        CancelUndo();
         Scan = null;
-        UndoRecord = null;
     }
 
     /// <summary>Hides the notice until the project is opened again. The project's menu still offers import.</summary>
@@ -285,23 +244,20 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     {
         if (_picker is not null && await _picker.PickDotEnvAsync(Folder).ConfigureAwait(true) is { } path)
         {
-            // macOS's panel takes a folder too, for the files it holds.
-            if (System.IO.Directory.Exists(path))
-            {
-                BeginFolder(path);
-            }
-            else
-            {
-                ReviewFile(path);
-            }
+            ReviewChosen(path);
         }
     }
 
-    private async Task ChooseFolderOfFileAsync()
+    /// <summary>Reviews what the <c>.env</c> picker answered: a file, or a folder for the files it holds, since macOS's panel takes both.</summary>
+    internal void ReviewChosen(string path)
     {
-        if (_picker is not null && await _picker.PickDotEnvFolderAsync(Folder).ConfigureAwait(true) is { } folder)
+        if (System.IO.Directory.Exists(path))
         {
-            BeginFolder(folder);
+            BeginFolder(path);
+        }
+        else
+        {
+            ReviewFile(path);
         }
     }
 
@@ -355,6 +311,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
                 return;
             }
 
+            _choices.Forget();
             ReviewAt(StageFor(path, null));
         }
     }
@@ -395,8 +352,11 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNewReviewStageProblem))]
+    [NotifyPropertyChangedFor(nameof(HasNewReviewStageProblem), nameof(NewReviewStageHelp))]
     internal partial string? NewReviewStageProblem { get; private set; }
+
+    /// <summary>What a screen reader hears for the new stage's name: what is wrong with it, or when the stage is saved.</summary>
+    internal string NewReviewStageHelp => NewReviewStageProblem ?? Strings.ItsFirstVariableSavesIt;
 
     internal bool HasNewReviewStageProblem => NewReviewStageProblem is not null;
 
@@ -414,6 +374,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return;
         }
 
+        _choices.Forget();
         _files = files;
         ReviewFiles = [.. files.Select(Path.GetFileName).OfType<string>()];
         _reviewed = files[0];
@@ -482,7 +443,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             ClearPlan();
             if (IsNamingStage)
             {
-                NewReviewStageProblem = NewReviewStage.Length == 0 ? Strings.EnterReviewStage : UseText.ReviewStageRule;
+                NewReviewStageProblem = NewReviewStage.Length == 0 ? null : UseText.ReviewStageRule;
             }
             else
             {
@@ -500,18 +461,43 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             return;
         }
 
-        Review(FolderAdoption.PrepareFile(vault, _reviewed, _project, stage, Git));
+        var adoption = FolderAdoption.PrepareFile(vault, _reviewed, _project, stage, Git);
+        adoption.Choose(vault, _choices.Now);
+        Review(adoption);
+    }
+
+    /// <summary>Plans the file already read again with the choices as they are now.</summary>
+    private void PlanAgain()
+    {
+        using var read = _session.Read();
+
+        if (read.Vault is { } vault && _adoption is { } adoption)
+        {
+            adoption.Choose(vault, _choices.Now);
+            Review(adoption);
+        }
     }
 
     private void Review(FolderAdoption adoption)
     {
-        _adoption?.Forget();
-        _adoption = adoption;
+        if (!ReferenceEquals(_adoption, adoption))
+        {
+            _adoption?.Forget();
+            _adoption = adoption;
+        }
+
         var file = Path.GetFileName(adoption.DotEnvPath);
         ReviewTitle = UseText.ImportFile(Shown(file));
-        MoveRefusal = adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
+        var folder = ShownPath(adoption.Folder);
+        var project = EntryNameSanitizer.Sanitize(_project).Text;
+        ReviewSub = UseText.FromFolderIntoProject(folder, project);
+        ReviewSubWords = $"{folder}|{project}";
+
+        // A line refused for the type chosen on it says so itself.
+        MoveRefusal = adoption.Rows.Count == 0 && adoption.ImportRefusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + ". Nothing was brought in." : string.Empty;
         MoveOnlyRefusal = adoption.ImportRefusal is null && adoption.Refusal is { } moveOnly ? EntryNameSanitizer.SanitizeProse(moveOnly, 1024).Text.TrimEnd('.') + ", so it can only be imported and kept." : string.Empty;
-        MoveRows = [.. adoption.Rows.Select(row => EnvPastePreviewRow.Of(row, _project, adoption.Stage))];
+        MoveRows = [.. _choices.Rows(adoption.Rows, _project, adoption.Stage).Zip(adoption.Rows, (shown, row) => shown with { Reading = UseText.Reading(row.Notes) })];
+        GitWarning = GitWarningFor(adoption, Shown(file));
         RefreshLinkReview();
         DeleteWarning = UseText.DeleteSourceWarning(DisplayTextSanitizer.SanitizeLine(file),
             adoption.Repository is { } repository ? DisplayTextSanitizer.SanitizeLine(repository) : null);
@@ -549,7 +535,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         MoveNotes = notes;
-        OnPropertyChanged(nameof(CanConvert));
+        TellConvertChanged();
         ConfirmMoveCommand.NotifyCanExecuteChanged();
     }
 
@@ -602,25 +588,24 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         var file = Shown(Path.GetFileName(adoption.DotEnvPath));
         if (canConvert)
         {
-            notes.Add(adoption.WritesReferenceFile ? Strings.MoveWritesReferences : Strings.MoveKeepsReferences);
             if (adoption.Repository is not null)
             {
                 notes.Add(UseText.MoveIgnoresFile(file));
             }
-        }
 
-        if (adoption.Warnings.HasFlag(FolderAdoptionWarnings.DotEnvTracked))
-        {
-            notes.Add(UseText.GitTracksFile(file));
-        }
-
-        if (adoption.Warnings.HasFlag(FolderAdoptionWarnings.GitUnchecked))
-        {
-            notes.Add(UseText.GitUncheckedFile(file));
+            notes.Add(adoption.WritesReferenceFile ? Strings.MoveWritesReferences : Strings.MoveKeepsReferences);
         }
 
         return notes;
     }
+
+    private static string GitWarningFor(FolderAdoption adoption, string file) => adoption switch
+    {
+        { Rows.Count: 0 } => string.Empty,
+        _ when adoption.Warnings.HasFlag(FolderAdoptionWarnings.DotEnvTracked) => UseText.GitTracksFile(file),
+        _ when adoption.Warnings.HasFlag(FolderAdoptionWarnings.GitUnchecked) => UseText.GitUncheckedFile(file),
+        _ => string.Empty,
+    };
 
     private async Task ConfirmMoveAsync()
     {
@@ -632,8 +617,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         var session = _session;
         var lifetime = session.Lifetime;
         var project = _project;
-        var home = Core.Agents.AgentRulesFile.Shared(session.Home).TryEnsureHomeId(out var id, out _) ? id : null;
-        var clock = session.Clock;
         var links = _links;
         var save = Setup?.PrepareSave() ?? new ProjectVariableSave(session, _project);
         var result = await session.WritingAsync(() => adoption.Apply(
@@ -647,9 +630,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
                 var write = save.Write(edit);
                 return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("move it again");
             },
-            deleteDotEnv: true,
-            home,
-            clock)).ConfigureAwait(true);
+            deleteDotEnv: true)).ConfigureAwait(true);
 
         var current = FinishReview(adoption);
         var moved = result.Done.Contains(FolderAdoptionStep.Vault);
@@ -705,16 +686,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         }
 
         var file = Shown(Path.GetFileName(adoption.DotEnvPath));
-        var converted = current && !IsReviewingMove && linkProblem is null ? UseText.Converted(file) : UseText.ImportedIntoStage(file, adoption.Stage);
-
-        if (Offer is not null && UndoRecord is not null)
-        {
-            Offer(converted, new ToastAction(Strings.UndoImport, BeginUndo));
-        }
-        else
-        {
-            _announce(converted, ToastTone.Success);
-        }
+        _announce(current && !IsReviewingMove && linkProblem is null ? UseText.Converted(file) : UseText.ImportedIntoStage(file, adoption.Stage), ToastTone.Success);
     }
 
     /// <summary>Records this computer's Yes for the folder the person just moved into keypaste, once its sealed file verifies.</summary>
@@ -739,120 +711,6 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
             links is { PreviousId: null } ? links.SourceAutomatic : null) ? null : UseText.FolderPermissionFailed(Shown(why));
     }
 
-    private void BeginUndo()
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault || UndoRecord is not { } record)
-        {
-            return;
-        }
-
-        CancelMove();
-        _undo?.Dispose();
-        _undo = ImportUndo.Prepare(vault, record, HomeId);
-        var file = Shown(Path.GetFileName(record.DotEnvPath));
-        UndoTitle = UseText.UndoImportTitle(file);
-        UndoRefusal = _undo.Refusal is { } refusal ? EntryNameSanitizer.SanitizeProse(refusal, 1024).Text.TrimEnd('.') + "." : string.Empty;
-        UndoNotes = _undo.Refusal is null ? UndoNotesFor(_undo, file) : [];
-        UndoRemovable = _undo.Refusal is null && _undo.RemovableKeys.Count > 0
-            ? UseText.UndoRemoveVariables(EntryNameSanitizer.Sanitize(record.Stage).Text, Shown(string.Join(", ", _undo.RemovableKeys)))
-            : string.Empty;
-        RemovesVariables = false;
-        IsReviewingUndo = true;
-        ConfirmUndoCommand.NotifyCanExecuteChanged();
-        _report(null);
-    }
-
-    private static List<string> UndoNotesFor(ImportUndo undo, string file)
-    {
-        List<string> notes = [];
-
-        notes.AddRange(undo.DotEnv switch
-        {
-            ImportUndoAction.Undoes => [UseText.UndoRestoresDotEnv(file)],
-            ImportUndoAction.ChangedSince => [UseText.UndoDotEnvChanged(file)],
-            _ => [],
-        });
-        notes.AddRange(undo.ReferenceFile switch
-        {
-            ImportUndoAction.Undoes => [Strings.UndoRemovesReferences],
-            ImportUndoAction.ChangedSince => [Strings.UndoReferencesChanged],
-            _ => [],
-        });
-        notes.AddRange(undo.GitIgnore switch
-        {
-            ImportUndoAction.Undoes => [Strings.UndoRemovesGitIgnoreLine],
-            ImportUndoAction.ChangedSince => [Strings.UndoGitIgnoreChanged],
-            _ => [],
-        });
-
-        if (undo.ChangedKeys.Count > 0)
-        {
-            notes.Add(UseText.UndoVariablesChanged(Shown(string.Join(", ", undo.ChangedKeys))));
-        }
-
-        if (!undo.DoesAnything)
-        {
-            notes.Add(Strings.UndoNothingToDo);
-        }
-
-        return notes;
-    }
-
-    private async Task ConfirmUndoAsync()
-    {
-        if (_undo is not { Refusal: null } undo)
-        {
-            return;
-        }
-
-        var removesVariables = RemovesVariables;
-        var result = await _session.WritingAsync(() => undo.Apply(
-            edit =>
-            {
-                var write = _session.Write(edit, changed => changed);
-                return write.Outcome is WriteOutcome.Saved or WriteOutcome.NothingToSave ? null : write.Problem("undo it again");
-            },
-            removesVariables)).ConfigureAwait(true);
-
-        var file = Shown(Path.GetFileName(undo.DotEnvPath));
-        CancelUndo();
-
-        if (result.Done.Contains(ImportUndoStep.Vault))
-        {
-            _moved();
-        }
-
-        Refresh(Stages);
-
-        if (!result.Succeeded)
-        {
-            _report(Shown($"{UndoStopped(result.Done)} {result.Problem.TrimEnd('.')}."));
-            return;
-        }
-
-        _report(null);
-        _announce(UseText.UndidImport(file), ToastTone.Success);
-    }
-
-    private void CancelUndo()
-    {
-        _undo?.Dispose();
-        _undo = null;
-        UndoNotes = [];
-        UndoRefusal = string.Empty;
-        UndoRemovable = string.Empty;
-        RemovesVariables = false;
-        IsReviewingUndo = false;
-        ConfirmUndoCommand.NotifyCanExecuteChanged();
-    }
-
-    /// <summary>Where an undo stopped, before why; the import stays offered so undoing can be tried again.</summary>
-    private static string UndoStopped(IReadOnlyList<ImportUndoStep> done) => done.Count == 0
-        ? "Nothing was undone:"
-        : done.Contains(ImportUndoStep.DotEnv) ? ".env is back, but the rest was not undone:" : "Part of the import was undone, but not all of it:";
-
     private bool FinishReview(FolderAdoption adoption)
     {
         if (!ReferenceEquals(_adoption, adoption))
@@ -869,6 +727,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     {
         IsReviewingMove = false;
         _files = [];
+        _choices.Forget();
         ReviewFileName = null;
         ReviewFiles = [];
         ReviewStage = null;
@@ -877,14 +736,22 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
         NewReviewStageProblem = null;
     }
 
+    private void TellConvertChanged()
+    {
+        OnPropertyChanged(nameof(CanConvert));
+        OnPropertyChanged(nameof(HasConvertLosses));
+        OnPropertyChanged(nameof(ConvertLosses));
+    }
+
     private void ClearPlan()
     {
         _adoption?.Forget();
         _adoption = null;
         _links = null;
-        OnPropertyChanged(nameof(CanConvert));
+        TellConvertChanged();
         MoveRows = [];
         MoveNotes = [];
+        GitWarning = string.Empty;
         MoveRefusal = string.Empty;
         MoveOnlyRefusal = string.Empty;
         DeleteWarning = string.Empty;

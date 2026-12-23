@@ -8,6 +8,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
@@ -81,21 +82,22 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal("_", EnvNameTyping.Inserted("A", 1, " "));
     }
 
-    /// <summary>The add row's Type is stored on the variable's own item, unguessed, and goes back to Guess type for the next.</summary>
+    /// <summary>The type chosen in the add row is stored on the variable's own item, unguessed, and the next variable's is guessed again.</summary>
     [Fact]
     public void Save_stores_the_type_chosen_in_the_add_row()
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
         EnvPasting.Fill(project, "MAINTENANCE=true");
-        project.Paste.NewType = project.Paste.Types.Single(choice => choice.Type == FieldType.Checkbox);
+        Choose(project.Paste.NewType.Menu, FieldType.Checkbox);
+        Assert.Equal((FieldType.Checkbox, false), (project.Paste.NewType.Type, project.Paste.NewType.IsGuessed));
 
         project.Paste.SaveNewCommand.Press();
 
         Assert.Null(screen.Error);
         var field = Assert.Single(_session.Unlocked!.Fields(EnvStore.VariableItem("acme-api", "MAINTENANCE"))!);
         Assert.Equal((FieldType.Checkbox, false), (field.Type, field.IsTypeGuessed));
-        Assert.Null(project.Paste.NewType.Type);
+        Assert.True(project.Paste.NewType.IsGuessed);
     }
 
     /// <summary>
@@ -117,15 +119,15 @@ public sealed class EnvPasteTests : IDisposable
 
         var smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
         Assert.Equal(("Link to Mail · password", true, FieldType.Reference), (smtp.LinkLabel, smtp.IsLinked, smtp.Type));
-        Assert.Equal("Reference", smtp.TypeChip);
+        Assert.Equal("Reference", smtp.Chip!.Text);
         var debug = project.Paste.Rows.Single(row => row.Key == "DEBUG");
-        Assert.Equal(("guessed Checkbox", false), (debug.TypeChip, debug.HasLink));
+        Assert.Equal(("guessed Checkbox", false), (debug.Chip!.Text, debug.HasLink));
         Assert.DoesNotContain(debug.TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered);
         Assert.Contains(smtp.TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered && option.IsChosen);
 
         smtp.ToggleLink!.Execute(null);
         smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
-        Assert.Equal(("guessed Secret", false), (smtp.TypeChip, smtp.IsLinked));
+        Assert.Equal(("guessed Secret", false), (smtp.Chip!.Text, smtp.IsLinked));
 
         smtp.ToggleLink!.Execute(null);
         await project.Paste.ConfirmCommand.ExecuteAsync(null);
@@ -153,7 +155,7 @@ public sealed class EnvPasteTests : IDisposable
 
         list.TypeMenu!.Options.Single(option => option.Type == FieldType.Text).Command.Execute(list.TypeMenu.Options.Single(option => option.Type == FieldType.Text));
         list = project.Paste.Rows.Single(row => row.Key == "NEWSLETTER_LIST_ID");
-        Assert.Equal((FieldType.Text, false, "Text"), (list.Type, list.TypeGuessed, list.TypeChip));
+        Assert.Equal((FieldType.Text, false, "Text"), (list.Type, list.TypeGuessed, list.Chip!.Text));
         Assert.Contains(list.TypeMenu!.Options, option => option.Type == FieldType.Text && option.IsChosen && !option.IsGuessed);
 
         // Secret on a linked line copies it as a Secret; Reference from the menu links it again.
@@ -195,7 +197,7 @@ public sealed class EnvPasteTests : IDisposable
 
         row = project.Paste.Rows.Single();
         Assert.True(row.IsRefused);
-        Assert.Equal("Checkbox", row.TypeChip);
+        Assert.Equal("Checkbox", row.Chip!.Text);
         var text = row.TypeMenu!.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
         Assert.False(project.Paste.Rows.Single().IsRefused);
@@ -271,14 +273,108 @@ public sealed class EnvPasteTests : IDisposable
         project.Paste.SaveNewCommand.Press();
 
         Assert.True(project.Paste.IsPreviewing);
-        Assert.Equal([new EnvPastePreviewRow("DATABASE_URL", "replaces the current value", string.Empty, false) { Destination = "→ field on acme-api · dev", Spoken = "DATABASE_URL, field on acme-api, stage dev" }], project.Paste.Rows);
+        var row = Assert.Single(project.Paste.Rows);
+        Assert.Equal(("DATABASE_URL", "replaces the current value", true, "DATABASE_URL, field on acme-api, stage dev"), (row.Key, row.Status, row.IsTicked, row.Spoken));
+        Assert.Equal(("Replace in dev", "Into acme-api. Nothing is saved until you replace it."), (project.Paste.ReviewTitle, project.Paste.ReviewSub));
         Assert.Equal("Replace 1", project.Paste.SaveLabel);
-        Assert.False(project.Paste.HasDraft);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
 
+        // What was typed is still in the row, until the row is closed.
         project.Paste.CancelCommand.Execute(null);
-        Assert.True(project.Paste.IsZeroed);
+        Assert.False(project.Paste.IsPreviewing);
+        Assert.Equal(("DATABASE_URL", _typedValue.Length), (project.Paste.NewName, project.Paste.NewValue.MaskedLength));
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
+        project.Paste.CloseAddRowCommand.Execute(null);
+        Assert.True(project.Paste.IsZeroed);
+    }
+
+    /// <summary>A line left out is not written, whatever it would have done; its tick takes it in again, and nothing ticked leaves nothing to save.</summary>
+    [Fact]
+    public async Task A_line_left_out_of_the_review_is_not_written()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        _clipboard.Plant($"DATABASE_URL={_pastedValue}\nNEW_TOKEN={_pastedValue}\nOTHER=1\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        Assert.Equal("Add 2, replace 1", project.Paste.SaveLabel);
+        var lines = project.Paste.Lines;
+
+        Toggle("DATABASE_URL");
+        Toggle("OTHER");
+        Assert.Equal("Add 1", project.Paste.SaveLabel);
+        Assert.Equal([("DATABASE_URL", false), ("NEW_TOKEN", true), ("OTHER", false)], project.Paste.Rows.Select(row => (row.Key, row.IsTicked)));
+        Toggle("NEW_TOKEN");
+        Assert.False(project.Paste.ConfirmCommand.CanExecute(null));
+        Toggle("NEW_TOKEN");
+        Assert.Same(lines, project.Paste.Lines);
+
+        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+
+        Assert.Null(screen.Error);
+        Assert.Equal("Saved 1 variable in dev.", screen.Notice);
+        Assert.Equal(_devValue, _session.Unlocked!.ReadField(ProjectVariables.Home("acme-api"), "DATABASE_URL"));
+        Assert.Equal(_pastedValue, _session.Unlocked.ReadField(EnvStore.VariableItem("acme-api", "NEW_TOKEN"), "NEW_TOKEN"));
+        Assert.Null(_session.Unlocked.Fields(EnvStore.VariableItem("acme-api", "OTHER")));
+        Assert.True(project.Paste.IsZeroed);
+
+        void Toggle(string key) => project.Paste.Rows.Single(row => row.Key == key).Toggle!.Execute(null);
+    }
+
+    /// <summary>The review names the stage and the project, and an unchanged or refused line steps back with no tick to set.</summary>
+    [Fact]
+    public async Task The_review_names_the_stage_and_project_and_quiets_a_line_that_writes_nothing()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        _clipboard.Plant($"DATABASE_URL={_devValue}\nNEW_TOKEN={_pastedValue}\nkpxc_note=refused\n");
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+
+        Assert.Equal(("Paste into dev", "Into acme-api. Nothing is saved until you add them."), (project.Paste.ReviewTitle, project.Paste.ReviewSub));
+        Assert.Equal([true, false, true], project.Paste.Rows.Select(row => row.IsQuiet));
+        Assert.Equal([false, true, false], project.Paste.Rows.Select(row => row.Toggle!.CanExecute(null)));
+    }
+
+    /// <summary>The type the row shows is the type saved: a name that reads as a secret stays hidden, whatever the value looks like.</summary>
+    [Fact]
+    public void A_typed_variable_is_never_saved_in_the_clear_when_the_row_said_hidden()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+        project.Paste.NewName = "API_TOKEN";
+        Assert.Equal((FieldType.Secret, true), (project.Paste.NewType.Type, project.Paste.NewType.IsGuessed));
+        EnvPasting.Fill(project, "API_TOKEN=true");
+        Assert.Equal("Starts hidden once you leave the row.", project.Paste.NewHelp);
+        Choose(project.Paste.NewType.Menu, FieldType.Text);
+        Assert.Equal("Paste NAME=value lines to add several.", project.Paste.NewHelp);
+        project.Paste.CloseAddRowCommand.Execute(null);
+        EnvPasting.Fill(project, "API_TOKEN=true");
+
+        project.Paste.SaveNewCommand.Press();
+
+        Assert.Null(screen.Error);
+        var field = Assert.Single(_session.Unlocked!.Fields(EnvStore.VariableItem("acme-api", "API_TOKEN"))!);
+        Assert.True(FieldTypes.Of(field.Type!.Value).StartsHidden, $"saved as {field.Type}");
+    }
+
+    /// <summary>A variable typed and not saved is asked about before another stage or another variable takes its place, and Keep editing keeps it.</summary>
+    [Fact]
+    public void A_typed_variable_is_asked_about_before_it_is_lost()
+    {
+        ProjectVariables.Set(_session.Unlocked!, "acme-api", "staging", "PORT", "8080");
+        _session.Unlocked!.Save();
+        List<string> asked = [];
+        Action? discard = null;
+        using var screen = new EnvSetsViewModel(_session, _countdown, connections: new() { AskDiscard = (held, go, _) => { asked.Add(held); discard = go; } });
+        var project = Open(screen);
+        EnvPasting.Fill(project, "API_TOKEN=" + _typedValue);
+
+        project.Columns.Single(column => column.DisplayName == "staging").Select.Press();
+
+        Assert.Equal(["this new variable"], asked);
+        Assert.Equal(("dev", "API_TOKEN"), (project.SelectedProfile, project.Paste.NewName));
+        discard!();
+        Assert.Equal(("staging", string.Empty), (project.SelectedProfile, project.Paste.NewName));
+        Assert.True(project.Paste.IsZeroed);
     }
 
     [Fact]
@@ -287,11 +383,8 @@ public sealed class EnvPasteTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
         var paste = project.Paste;
-        Assert.False(paste.CancelNewCommand.CanExecute(null));
-
         EnvPasting.Fill(project, "API_TOKEN=" + _typedValue);
-        Assert.True(paste.CancelNewCommand.CanExecute(null));
-        paste.CancelNewCommand.Execute(null);
+        paste.CloseAddRowCommand.Execute(null);
 
         Assert.Equal(string.Empty, paste.NewName);
         Assert.False(paste.NewValue.HasValue);
@@ -507,7 +600,7 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal("SENTRY_DSN", project.Paste.NewName);
         Assert.False(project.Paste.NewValue.HasValue);
 
-        project.Paste.CancelNewCommand.Execute(null);
+        project.Paste.CloseAddRowCommand.Execute(null);
         _clipboard.Plant(_pastedValue);
         await project.Paste.PasteIntoNameCommand.ExecuteAsync(null);
         Assert.Equal(string.Empty, project.Paste.NewName);
@@ -562,7 +655,7 @@ public sealed class EnvPasteTests : IDisposable
         WindowInput.Release(shell.Window, shell.Named<Avalonia.Controls.Button>("AddVariable"));
         RenderedShell.Drain();
         var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
-        var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
+        var value = shell.Named<Keypaste.Desktop.Controls.SecretEditor>("NewVariableValue");
 
         // Typed as one line, as a person used to NAME=value would: = moves to the Value, which shows only dots.
         WindowInput.Click(shell.Window, name);
@@ -574,7 +667,7 @@ public sealed class EnvPasteTests : IDisposable
         AutomationSurface.AssertNothingExposes(shell.Window, _typedValue);
         Assert.Contains(AutomationSurface.Of(shell.Window), found => found.Text.Contains("STRIPE_KEY", StringComparison.Ordinal));
 
-        project.Paste.CancelNewCommand.Execute(null);
+        project.Paste.CloseAddRowCommand.Execute(null);
         shell.Clipboard.Plant($"API_TOKEN={_pastedValue}\nOTHER={_pastedValue}\n");
         await project.Paste.PasteCommand.ExecuteAsync(null);
         RenderedShell.Drain();
@@ -588,7 +681,7 @@ public sealed class EnvPasteTests : IDisposable
     {
         using var shell = new RenderedShell("keypaste-paste-focus-");
         var project = shell.OpenProject();
-        var row = shell.Named<Avalonia.Controls.Border>("AddRow");
+        var row = shell.Named<Keypaste.Desktop.Controls.FieldRow>("AddRow");
         Assert.False(row.IsEffectivelyVisible);
         Assert.False(row.IsKeyboardFocusWithin);
 
@@ -596,7 +689,7 @@ public sealed class EnvPasteTests : IDisposable
         RenderedShell.Drain();
         Assert.True(row.IsEffectivelyVisible);
         var name = shell.Named<Avalonia.Controls.TextBox>("NewVariableName");
-        var value = shell.Named<Keypaste.Desktop.Controls.MaskedInput>("NewVariableValue");
+        var value = shell.Named<Keypaste.Desktop.Controls.SecretEditor>("NewVariableValue");
         Assert.True(name.IsFocused, "Add variable left the keyboard where it was");
 
         Assert.True(shell.Named<Avalonia.Controls.Button>("AddStage").Focus());
@@ -605,6 +698,12 @@ public sealed class EnvPasteTests : IDisposable
         Assert.True(value.IsKeyboardFocusWithin, "Set value left the keyboard where it was");
         Assert.Equal("NEW_KEY", name.Text);
     });
+
+    private static void Choose(FieldTypeMenu menu, FieldType type)
+    {
+        var option = menu.Options.Single(offered => offered.Type == type);
+        option.Command.Execute(option);
+    }
 
     private static void AssertNoValue(EnvPasteViewModel paste)
     {

@@ -27,7 +27,7 @@
   <!-- What goes and what stays first, then the removal and a quit, or what is left and a choice to quit or stay. -->
   <Panel>
     <Grid Name="RemovalForm" RowDefinitions="*,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-      <ctl:WholeLines>
+      <ctl:WholeLines ScrollsByKeyboard="True">
         <ScrollViewer Classes="sheets-scroll" AutomationProperties.Name="{Binding Title}">
           <StackPanel>
             <TextBlock Name="RemovalVaultsStay" Classes="sheets-sub" Text="{Binding VaultsStay}" />
@@ -50,7 +50,7 @@
       <ProgressBar Classes="thin" IsIndeterminate="True" AutomationProperties.Name="{x:Static res:Strings.RemovingKeypasteFromThisComputer}" />
     </StackPanel>
     <Grid Name="RemovalUnfinished" RowDefinitions="*,Auto" IsVisible="{Binding IsUnfinished}" ctl:ShowInView.OnShow="True">
-      <ctl:WholeLines>
+      <ctl:WholeLines ScrollsByKeyboard="True">
         <ScrollViewer Classes="sheets-scroll" AutomationProperties.Name="{Binding Title}">
           <StackPanel>
             <StackPanel Classes="removal-guide">

@@ -91,7 +91,7 @@ public sealed class ComputerRemovalFoldTests
         using var removal = new ComputerRemovalViewModel(
             () => new ComputerRemoval(machine, new NothingRuns()) { Login = new RecordingLoginItem(), TerminalLink = FakeCliLink.At(CliLinkState.ThisCopy) },
             home.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => { }, () => { }, [home.Path_]);
-        var window = new Window { Width = 720, Height = 280, Content = new ComputerRemovalDialog { DataContext = removal } };
+        var window = new Window { Width = 720, Height = 330, Content = new ComputerRemovalDialog { DataContext = removal } };
         window.Show();
         await removal.AskCommand.PressAsync();
         WindowInput.Drain();
@@ -101,8 +101,11 @@ public sealed class ComputerRemovalFoldTests
 
         window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
         Assert.True(scroller.IsFocused, $"Shift+Tab reached {window.FocusManager?.GetFocusedElement()}");
-        window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
-        window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+        for (var page = 0; page < 4; page++)
+        {
+            window.KeyPressQwerty(PhysicalKey.PageDown, RawInputModifiers.None);
+        }
+
         WindowInput.Drain();
         Assert.Equal(scroller.Extent.Height - scroller.Viewport.Height, scroller.Offset.Y, 0.5);
 

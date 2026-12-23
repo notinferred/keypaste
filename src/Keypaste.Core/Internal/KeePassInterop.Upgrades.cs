@@ -38,7 +38,6 @@ internal sealed partial class KeePassInterop
         var typed = GuessUntypedFields();
         var moved = SplitHomeItems(out var retired);
         Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), moved, WriteProjectRecord);
-        Projects.ImportRecords.FollowSplit(ReadImports(), moved, RewriteImport);
         var references = FollowSplitReferences(moved);
         WriteFormatVersion();
 
@@ -355,21 +354,6 @@ internal sealed partial class KeePassInterop
         }
 
         return rewritten;
-    }
-
-    /// <summary>Replaces what one import record says, as <see cref="Projects.ImportRecords"/> writes it.</summary>
-    /// <returns>Whether the vault held the record.</returns>
-    internal bool RewriteImport(string id, string json)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (ImportWith(id) is not { } found)
-        {
-            return false;
-        }
-
-        found.Entry.CustomData.Set(_importRecord, json);
-        return true;
     }
 
     /// <summary>

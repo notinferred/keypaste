@@ -513,7 +513,7 @@ internal sealed class Driver(string home)
 
             if (open.Paste.NewProblem is { } problem)
             {
-                open.Paste.CancelNewCommand.Execute(null);
+                open.Paste.CloseAddRowCommand.Execute(null);
                 return Refused(problem);
             }
 
@@ -522,7 +522,7 @@ internal sealed class Driver(string home)
             {
                 foreach (var row in open.Paste.Rows)
                 {
-                    Console.Out.WriteLine($"paste: {row.Key} {row.Change}{(row.HasAlso ? $", {row.Also}" : string.Empty)}");
+                    Console.Out.WriteLine($"paste: {row.Key} {row.Status}");
                 }
 
                 if (!open.Paste.CanSave)

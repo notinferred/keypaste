@@ -1046,21 +1046,29 @@
   <x:Double x:Key="KpPickLineSpacing">6</x:Double>
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
-  <Thickness x:Key="KpVariableAddMargin">14,8</Thickness>
-  <x:Double x:Key="KpVariableAddSpacing">12</x:Double>
-  <x:Double x:Key="KpVariableAddInputMinWidth">48</x:Double>
-  <x:Double x:Key="KpProjectFormWrapWideSpacing">12</x:Double>
-  <x:Double x:Key="KpReviewChoiceMinWidth">140</x:Double>
   <x:Double x:Key="KpNewStageNameWidth">200</x:Double>
   <x:Double x:Key="KpProjectRenameMinWidth">240</x:Double>
   <x:Double x:Key="KpProjectRenameMaxWidth">320</x:Double>
   <x:Double x:Key="KpFolderListSpacing">4</x:Double>
   <x:Double x:Key="KpFolderPathMaxWidth">420</x:Double>
-  <x:Double x:Key="KpPasteRowSpacing">12</x:Double>
-  <Thickness x:Key="KpPasteRowMargin">0,2</Thickness>
-  <x:Double x:Key="KpPasteLinesSpacing">2</x:Double>
-  <Thickness x:Key="KpPasteDestinationMargin">6,0,0,0</Thickness>
-  <x:Double x:Key="KpPasteChangeMaxWidth">320</x:Double>
+  <x:Double x:Key="KpPasteReviewWidth">740</x:Double>
+  <x:Double x:Key="KpEnvReviewWidth">640</x:Double>
+  <GridLength x:Key="KpReviewTickColumn">22</GridLength>
+  <x:Double x:Key="KpReviewNameColumn">200</x:Double>
+  <!-- What a long name leaves a review's line beside its type: the tick, what saving does in two short lines, 92, and the gaps between them. -->
+  <x:Double x:Key="KpReviewNameReserve">138</x:Double>
+  <x:Double x:Key="KpReviewLineHeight">37</x:Double>
+  <Thickness x:Key="KpReviewNamePad">0,5,0,5</Thickness>
+  <Thickness x:Key="KpPageEndLineMargin">0,0,0,8</Thickness>
+  <Thickness x:Key="KpReviewReadingMargin">0,0,0,8</Thickness>
+  <Thickness x:Key="KpReviewRowsMargin">0,14,0,0</Thickness>
+  <Thickness x:Key="KpReviewRowsFromTableMargin">0</Thickness>
+  <Thickness x:Key="KpReviewRowsUnderTableMargin">0,10,0,0</Thickness>
+  <Thickness x:Key="KpReviewLinkMargin">0,2,0,4</Thickness>
+  <Thickness x:Key="KpReviewNoteMargin">0,12,0,0</Thickness>
+  <x:Double x:Key="KpEmptyStageHeight">420</x:Double>
+  <x:Double x:Key="KpEmptyLinksGap">4</x:Double>
+  <Thickness x:Key="KpEmptyLinksMargin">0,4,0,0</Thickness>
   <x:Double x:Key="KpProjectHeadSpacing">12</x:Double>
   <!-- A stage's items table: its head and the hairline between its rows start where a table's lines do. -->
   <StaticResource x:Key="KpStageItemsHeadMargin" ResourceKey="KpTableInset" />
@@ -1147,11 +1155,15 @@
     <x:Double>3</x:Double>
   </collections:AvaloniaList>
   <x:Double x:Key="KpSheetsCountsGap">20</x:Double>
+  <Thickness x:Key="KpSheetsHeldChoiceMargin">20,0,0,0</Thickness>
   <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
+  <Thickness x:Key="KpSheetsOptionsMargin">0,16,0,0</Thickness>
+  <x:Double x:Key="KpSheetsOptionHeight">40</x:Double>
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
+  <Thickness x:Key="KpSheetsScrollRingMargin">-8,4,-8,0</Thickness>
 </ResourceDictionary>

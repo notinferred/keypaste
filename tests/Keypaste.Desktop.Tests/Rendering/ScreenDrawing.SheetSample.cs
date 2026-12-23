@@ -38,6 +38,7 @@ internal static partial class ScreenDrawing
     {
         Share,
         Received,
+        ImportFile,
         KeePassImport,
         ExportReview,
         ExportImported,
@@ -57,6 +58,7 @@ internal static partial class ScreenDrawing
         { Title: { } title } when title == Strings.SharedWithYou => SeededSheet.Received,
         { Title: { } title } when title == Strings.ImportAKeePassDatabase => SeededSheet.KeePassImport,
         { Title: { } title } when title == Strings.ReviewImport => SeededSheet.ExportReview,
+        { Title: { } title, Actions: [_, var go] } when title == Strings.Import && go == Strings.Continue => SeededSheet.ImportFile,
         { Title: { } title, Actions: [var done] } when title == Strings.Import && done == Strings.Done => SeededSheet.ExportImported,
         { Title: { } title } when title.Replace('\u2019', '\'') == Strings.KeypasteCouldntRemoveAllOfIt => SeededSheet.RemovalUnfinished,
         _ => null,
@@ -94,6 +96,9 @@ internal static partial class ScreenDrawing
                 break;
             case SeededSheet.Received:
                 ShowReceived(shell, sample, shares!);
+                break;
+            case SeededSheet.ImportFile:
+                ShowImportFile(shell, sample);
                 break;
             case SeededSheet.KeePassImport:
                 ShowKeePassImport(shell, sample, picker, home);
@@ -438,6 +443,15 @@ internal static partial class ScreenDrawing
         var export = shell.ExportImport ?? throw new UnseededException($"{file} opened no export's import");
         Wait(export.ReadAsync());
         Assert.True(export.IsPreviewing, export.Message);
+    }
+
+    // The import sheet on an export, with the file the drawing names; nothing is read before Continue.
+    private static void ShowImportFile(ShellViewModel shell, DrawnSample sample)
+    {
+        shell.ImportCommand.Execute(null);
+        var import = shell.ImportSheet ?? throw new UnseededException("Import opened no sheet");
+        import.IsExport = true;
+        import.File = sample.Sheet!.Name?.Split(' ')[0] ?? throw new UnseededException("its sheet names no file");
     }
 
     // Another app's export, imported: a Bitwarden export with as many items as the sheet says it held, of which the ones it says weren't

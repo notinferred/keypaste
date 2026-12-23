@@ -13,6 +13,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Controls;
@@ -273,62 +274,25 @@ public sealed class HoverActionsTests
     });
 
     [Fact]
-    public Task A_narrow_add_row_yields_the_type_words_and_keeps_the_picker() => HeadlessSession.On(() =>
+    public Task The_add_row_keeps_its_type_whole_beside_the_value_in_the_smallest_window() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-hover-picker-", vault => ProjectVariables.Set(vault, "billing", "prod", "EXAMPLE_KEY", "demo"));
+        shell.Window.Width = WindowChrome.MinimumWidth;
+        shell.Window.Height = WindowChrome.MinimumHeight;
         var project = shell.OpenProject();
         project.Paste.FocusCommand.Press();
+        project.Paste.NewName = "API_TOKEN";
         shell.Settle();
-        var picker = shell.Named<ComboBox>("NewVariableType");
-        var row = picker.FindAncestorOfType<HoverActions>()!;
-        TextBlock SelectedWord() => picker.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("gives-way"));
-        var chosen = SelectedWord();
-        Assert.True(chosen.IsEffectivelyVisible);
-        Assert.Equal(1, row.Opacity);
-        var grid = Assert.IsType<Grid>(row.Content);
-        var controls = grid.Children.Where(child => Grid.GetRow(child) == 1).ToArray();
-        var initialPickerWidth = picker.Bounds.Width;
-        var fixedWidth = grid.Margin.Left + grid.Margin.Right + ((controls.Length - 1) * grid.ColumnSpacing)
-            + controls.Where(child => Grid.GetColumn(child) >= 2).Sum(child => child.Bounds.Width);
-        var inputs = controls.Where(child => Grid.GetColumn(child) < 2).ToArray();
-        var shares = grid.ColumnDefinitions.Take(2).Sum(column => column.Width.Value);
-        var fullWidth = inputs.Max(child => child.MinWidth * shares / grid.ColumnDefinitions[Grid.GetColumn(child)].Width.Value);
-        row.Width = fixedWidth + fullWidth + 8;
-        shell.Settle();
-        Assert.True(chosen.IsEffectivelyVisible);
-        row.Width = fixedWidth + inputs.Sum(child => child.MinWidth) - 8;
-        shell.Settle();
-        Assert.False(chosen.IsEffectivelyVisible,
-            $"Type still shows in {row.Bounds}, grid {grid.Bounds}, spacing {grid.ColumnSpacing}, tight {row.Classes.Contains(":tight")}, children {string.Join(", ", grid.Children.Select(child => $"{child.Name} {child.Bounds}, minimum {child.MinWidth}"))}");
-        Assert.True(picker.IsEffectivelyVisible);
-        Assert.Equal(chosen.Text, ToolTip.GetTip(picker));
-        Assert.Equal(Strings.Type, AutomationProperties.GetName(picker));
-        Assert.True(picker.Focus(NavigationMethod.Tab));
-        Assert.True(grid.Children.Max(control => control.Bounds.Right) <= grid.Bounds.Width + 0.5,
-            $"the picker still crowds the row at {row.Bounds}, grid {grid.Bounds}, picker {picker.Bounds}, end {controls[^1].Bounds}");
-        row.Width = double.NaN;
-        shell.Settle();
-        Assert.True(chosen.IsEffectivelyVisible);
-        Assert.True(picker.IsFocused);
-
-        var shortest = project.Paste.Types.MinBy(choice => choice.Label.Length)!;
-        var longest = project.Paste.Types.MaxBy(choice => choice.Label.Length)!;
-        picker.SelectedItem = shortest;
-        shell.Settle();
-        row.Width = fixedWidth - initialPickerWidth + picker.Bounds.Width + fullWidth + 4;
-        shell.Settle();
-        Assert.True(SelectedWord().IsEffectivelyVisible);
-        var width = row.Bounds.Width;
-        picker.SelectedItem = longest;
-        shell.Settle();
-        Assert.False(SelectedWord().IsEffectivelyVisible, $"the long type still shows at {width}, picker {picker.Bounds}");
-        Assert.Equal(longest.Label, ToolTip.GetTip(picker));
-        picker.SelectedItem = shortest;
-        shell.Settle();
-        Assert.Equal(width, row.Bounds.Width);
-        Assert.True(SelectedWord().IsEffectivelyVisible, $"the short type {shortest.Label} is hidden at {row.Bounds}, picker {picker.Bounds}");
-        Assert.Equal(shortest.Label, SelectedWord().Text);
-        Assert.True(picker.IsFocused);
+        var row = shell.Named<FieldRow>("AddRow");
+        var value = shell.Named<SecretEditor>("NewVariableValue");
+        var chip = shell.Named<ContentControl>("NewVariableType").GetVisualDescendants().OfType<Button>().Single();
+        Rect At(Visual visual) => new(visual.TranslatePoint(default, row)!.Value, visual.Bounds.Size);
+        Assert.True(At(chip).Right <= row.Bounds.Width + 0.5, $"the type {At(chip)} passes the row's end {row.Bounds.Width}");
+        Assert.True(At(value).Right <= At(chip).Left + 0.5, $"the value {At(value)} runs under the type {At(chip)}");
+        Assert.True(value.Bounds.Width >= 100, $"the value has {value.Bounds.Width} left");
+        Assert.All(chip.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible), text => Assert.False(text.TextLayout.TextLines.Any(line => line.HasCollapsed), $"{text.Text} is cut"));
+        Assert.Equal("Type of API_TOKEN: guessed Secret", AutomationProperties.GetName(chip));
+        Assert.True(chip.Focus(NavigationMethod.Tab));
     });
 
     private static TextBlock Word(Control part, string text) =>

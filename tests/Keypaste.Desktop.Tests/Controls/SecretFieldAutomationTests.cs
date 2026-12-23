@@ -509,7 +509,7 @@ public sealed class SecretFieldAutomationTests
 
         internal EnvProjectViewModel Project => Model.OpenProject!;
 
-        internal MaskedInput NewVariableValue => Field("NewVariableValue");
+        internal SecretEditor NewVariableValue => Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "NewVariableValue");
 
         internal MaskedInput ReplacementEnvValue => Field("ReplacementEnvValue");
 

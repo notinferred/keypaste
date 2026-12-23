@@ -8,7 +8,6 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -360,7 +359,6 @@ public sealed class NewProjectTests : IDisposable
         var preferences = new DesktopPreferences(_fixture.Home);
         var git = new NoMatches();
         Action copied = () => { };
-        Action<string, ToastAction> offer = (_, _) => { };
         Action<string, string> renamed = (_, _) => { };
 
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
@@ -368,7 +366,6 @@ public sealed class NewProjectTests : IDisposable
             GeneratorPreferences = preferences,
             RunCommandCopied = copied,
             ShellHookNeedsLink = () => true,
-            Offer = offer,
             StageRenamed = renamed,
             FolderGit = git,
         });
@@ -376,8 +373,8 @@ public sealed class NewProjectTests : IDisposable
         var project = screen.OpenProject!;
         Assert.Equal("acme-api", project.Name);
         Assert.Equal(
-            (renamed, offer, copied, preferences, true, git),
-            (project.StageRenamed, project.Offer, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
+            (renamed, copied, preferences, true, git),
+            (project.StageRenamed, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
     }
 
     [Fact]

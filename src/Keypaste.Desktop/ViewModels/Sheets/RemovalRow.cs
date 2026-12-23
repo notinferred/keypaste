@@ -14,18 +14,3 @@ internal sealed record RemovalRow(string Text, string Value, string? Typed = nul
 
     internal bool IsFixed => Choice is null;
 }
-
-/// <summary>Whether a part of keypaste's folder goes with the app, ticked until the person keeps it.</summary>
-/// <param name="name">What a screen reader calls the tick: its row, then what the tick does.</param>
-internal sealed partial class RemovalChoice(string name) : ObservableObject
-{
-    internal string Name { get; } = name;
-
-    [ObservableProperty]
-    internal partial bool Goes { get; set; } = true;
-}
-
-/// <summary>A line under an uninstall's table.</summary>
-/// <param name="Text">The line.</param>
-/// <param name="Rest">What it counts without naming, or null.</param>
-internal sealed record RemovalLine(string Text, string? Rest = null);
