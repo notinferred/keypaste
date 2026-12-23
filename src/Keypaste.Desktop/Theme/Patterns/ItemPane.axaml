@@ -219,7 +219,7 @@
   </Style>
   <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under, its dots spaced as
        every mask's (KpLetterSpacingMask). -->
-  <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue">
+  <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue:not(#PART_Revealed)">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
   </Style>
   <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
@@ -312,6 +312,11 @@
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field.pasted-line">
     <Setter Property="Focusable" Value="False" />
+  </Style>
+  <!-- A long name wraps in its column, as in the review of a .env, so none is cut and the values keep their line. -->
+  <Style Selector="ctl|FieldRow.pasted-line /template/ TextBlock#Label">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="Margin" Value="{StaticResource KpReviewNamePad}" />
   </Style>
 
   <!-- The item's header: the pane's 36 at each side, its tile 14 from its title, its buttons 6 apart. -->
@@ -438,8 +443,8 @@
   </Style>
 
   <!-- An edited custom field: its value and type chip side by side, or a linked value's line. -->
-  <Style Selector="Grid.value-and-type">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpTypeChipSpacing}" />
+  <Style Selector="ctl|ValueAndType">
+    <Setter Property="Spacing" Value="{StaticResource KpTypeChipSpacing}" />
   </Style>
   <Style Selector="StackPanel.linked-value">
     <Setter Property="Orientation" Value="Horizontal" />

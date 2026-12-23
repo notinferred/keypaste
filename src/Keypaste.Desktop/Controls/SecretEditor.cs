@@ -135,6 +135,9 @@ internal sealed class SecretEditor : Control
     private double? _verticalCaretX;
     private bool _menuOpen;
 
+    // Whether a shown value was last drawn from its start, which it is until the keyboard is here.
+    private bool _drawnFromStart = true;
+
     // Whether this editor's value is the one being typed: it took the keyboard last in its window. A menu or the window going takes the
     // keyboard elsewhere without making another value the one typed; only another control of the window taking it does.
     private bool _typing;
@@ -547,6 +550,7 @@ internal sealed class SecretEditor : Control
     {
         base.OnGotFocus(e);
         _menuOpen = false;
+        _drawnFromStart &= e.NavigationMethod == NavigationMethod.Pointer;
         _typing = true;
         RefreshCaret();
     }
@@ -554,6 +558,7 @@ internal sealed class SecretEditor : Control
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
+        _drawnFromStart = true;
         RefreshCaret();
     }
 
@@ -609,6 +614,14 @@ internal sealed class SecretEditor : Control
 
         _menuOpen = false;
         Focus(NavigationMethod.Pointer);
+
+        // The press is on the value as it was drawn without the keyboard, from its start, not scrolled to where the caret last was.
+        if (_drawnFromStart && ShowsValue)
+        {
+            _caret = 0;
+        }
+
+        _drawnFromStart = false;
         if (e.ClickCount >= 3 || (e.ClickCount == 2 && (!InLines || !ShowsValue)))
         {
             SelectAll();
@@ -923,12 +936,6 @@ internal sealed class SecretEditor : Control
     // Drawing and clicks share the same origin, including the scroll that keeps the caret in view.
     private (double X, double Offset) SingleLineCaret(TextLayout? line, int length, double step)
     {
-        // An editor nobody types in keeps the value's start in view.
-        if (!Focusable)
-        {
-            return (0, 0);
-        }
-
         // A stored mask always starts at the cell's edge, regardless of the secret's length or last caret position.
         if (line is null && UsesStoredMask)
         {
@@ -938,9 +945,12 @@ internal sealed class SecretEditor : Control
         var at = Math.Min(Caret, length);
         var x = line is null ? DotWidth(at, step) : line.HitTestTextPosition(at).Left;
         var width = line?.WidthIncludingTrailingWhitespace ?? DotWidth(length, step);
-        _horizontalOffset = Scroll(_horizontalOffset, x, x + CaretWidth, width + CaretWidth, Bounds.Width);
+        _horizontalOffset = StaysAtStart(line) ? 0 : Scroll(_horizontalOffset, x, x + CaretWidth, width + CaretWidth, Bounds.Width);
         return (x, _horizontalOffset);
     }
+
+    // A shown value nobody types in keeps its start in view.
+    private bool StaysAtStart(TextLayout? shown) => shown is not null && !IsKeyboardFocusWithin;
 
     // The line the caret is on, which a one-line editor draws alone when its value has several.
     private Rect CaretLine(TextLayout text, int length)
@@ -952,7 +962,7 @@ internal sealed class SecretEditor : Control
     private (Rect Caret, double Offset) WrappedCaret(TextLayout text, int length)
     {
         var caret = CaretLine(text, length);
-        _verticalOffset = Scroll(_verticalOffset, caret.Top, caret.Bottom, text.Height, Bounds.Height);
+        _verticalOffset = StaysAtStart(text) ? 0 : Scroll(_verticalOffset, caret.Top, caret.Bottom, text.Height, Bounds.Height);
         return (caret, _verticalOffset);
     }
 
@@ -983,6 +993,19 @@ internal sealed class SecretEditor : Control
     {
         _caretLayer.Arrange(new Rect(finalSize));
         return finalSize;
+    }
+
+    // The row can grow past the page's end as lines are pasted or typed, which must not take the caret out of view.
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+
+        base.OnSizeChanged(e);
+
+        if (e.HeightChanged && IsKeyboardFocusWithin)
+        {
+            Dispatcher.UIThread.Post(this.BringIntoView, DispatcherPriority.Loaded);
+        }
     }
 
     // A blink redraws this line alone, without requesting another string from the secret buffer.

@@ -18,10 +18,6 @@
     <DataTemplate x:Key="CustomFieldRow" x:DataType="itemsvm:NewItemCustomField">
       <StackPanel>
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
-      <!-- In a panel of its own, so what scrolls in is this line and not the rows of a long paste above it. -->
-      <Panel>
-        <ContentControl Classes="item-field-problem" ctl:ShowInView.Scrolls="True" IsVisible="{Binding PasteProblem, Converter={x:Static ObjectConverters.IsNotNull}}" Content="{Binding PasteProblem}" />
-      </Panel>
       <ctl:FieldRow Classes="item-field draft adaptive" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasProblem}" Label="{Binding Name}" Classes.mono-label="{Binding IsMachineName}" Classes.top-label="{Binding TakesLines}">
         <ctl:FieldRow.LabelContent>
           <TextBox Classes="bare field-name" Classes.mono="{Binding IsMachineName}" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="{x:Static res:Strings.FieldName}" ctl:FocusOn.Requests="{Binding Paste.NameRequests}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
@@ -40,19 +36,15 @@
         </ctl:FieldRow.Actions>
         <StackPanel>
           <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding !IsBuilt}">
-            <Grid Classes="value-and-type">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
-              </Grid.ColumnDefinitions>
+            <ctl:ValueAndType>
               <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
                 <ctl:MaskedInput Classes="bare" IsVisible="{Binding TakesSecret}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
                 <TextBox Classes="bare" Classes.lines="{Binding TakesLines}" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding Example}" AcceptsReturn="{Binding TakesLines}" AutomationProperties.Name="{Binding Spoken}" />
                 <CalendarDatePicker Classes="in-cell" HorizontalAlignment="Stretch" IsVisible="{Binding TakesDate}" SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Spoken}" />
                 <CheckBox IsVisible="{Binding TakesCheckbox}" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Spoken}" />
               </Panel>
-              <items:FieldTypeChip Grid.Column="1" />
-            </Grid>
+              <items:FieldTypeChip />
+            </ctl:ValueAndType>
           </ctl:FieldCell>
           <!-- A value built from the other fields says so in its place; it is never a secret. -->
           <ctl:FieldCell Classes="no-slot" IsVisible="{Binding IsBuilt}">

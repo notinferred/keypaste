@@ -377,18 +377,229 @@ public sealed class PasteIntoFieldTests
         Assert.All(lines, line => Assert.Equal((0, string.Empty), (line.Value.Length, line.Name)));
     });
 
-    /// <summary>Save with lines still waiting saves nothing and says why, so no paste is dropped by it.</summary>
+    /// <summary>Save with lines still waiting saves nothing and says in the review what to choose first; the words go with the review.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public Task Saving_with_lines_waiting_is_refused(bool edit) => HeadlessSession.On(async () =>
+    public Task Saving_with_lines_waiting_says_what_to_choose(bool edit) => HeadlessSession.On(async () =>
     {
+        const string choose = "Add the 3 fields or keep them as one value first.";
         using var form = new AddedField(edit);
         await form.PasteAsync(_lines);
+        Assert.False(form.Says(choose));
         form.Save();
 
         Assert.True(form.Paste.IsOffered);
-        Assert.Contains(form.Shell.Window.GetVisualDescendants().OfType<TextBlock>(), block => block.IsEffectivelyVisible && block.Text is "A field needs a name." or "Name this field.");
+        Assert.True(form.Says(choose), "Save did not say what to choose");
+        Assert.False(form.Says("A field needs a name.") || form.Says("Name this field."), "Save asked for a name");
+        Assert.Null(form.Items.Error);
+        form.Shell.Tap(form.Button("AddPastedLines"));
+        form.Shell.Settle();
+        Assert.Null(form.Paste.Problem);
+    });
+
+    /// <summary>The notice of a refused save goes once the draft no longer has that problem, and stays while it has.</summary>
+    [Theory]
+    [InlineData("name")]
+    [InlineData("remove")]
+    public Task A_refusals_notice_goes_with_its_reason(string how) => HeadlessSession.On(() =>
+    {
+        using var form = new AddedField(edit: true);
+        WindowInput.Type(form.Shell.Window, "value");
+        form.Save();
+        Assert.Equal("A field needs a name.", form.Items.Error);
+        WindowInput.Type(form.Shell.Window, "s");
+        Assert.Equal("A field needs a name.", form.Items.Error);
+
+        if (how == "remove")
+        {
+            form.Edited.RemoveCommand.Press();
+        }
+        else
+        {
+            form.Edited.Name = "Host";
+        }
+
+        Assert.Null(form.Items.Error);
+    });
+
+    /// <summary>A notice that came after the refusal stays when the refusal's own reason goes.</summary>
+    [Fact]
+    public Task A_later_notice_outlives_the_refusal() => HeadlessSession.On(() =>
+    {
+        using var form = new AddedField(edit: true);
+        WindowInput.Type(form.Shell.Window, "value");
+        form.Save();
+        form.Items.Detail!.Report("Another notice.");
+        form.Edited.Name = "Host";
+
+        Assert.Equal("Another notice.", form.Items.Error);
+    });
+
+    /// <summary>Each refused Save brings the review's line back into view, also after the page was scrolled away from it.</summary>
+    [Fact]
+    public Task Saving_again_shows_what_to_choose_again() => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit: true);
+        (form.Shell.Window.Width, form.Shell.Window.Height) = (720, 520);
+        await form.PasteAsync(_lines);
+        form.Save();
+        form.Shell.Settle();
+        var line = form.Shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "PasteProblem");
+        var page = line.FindAncestorOfType<ScrollViewer>()!;
+        page.Offset = default;
+        form.Shell.Settle();
+        Assert.True(Bottom() > 520, "the line did not leave the view");
+        form.Save();
+        form.Shell.Settle();
+
+        Assert.InRange(Bottom(), 0, 520);
+
+        double Bottom() => line.TranslatePoint(new Point(0, line.Bounds.Height), form.Shell.Window)!.Value.Y;
+    });
+
+    /// <summary>The type on a field's chip is always read whole; "guessed" gives way first where the row has no room for both.</summary>
+    [Theory]
+    [InlineData(true, 1280, _lines, "guessed Secret")]
+    [InlineData(false, 1280, _lines, "guessed Secret")]
+    [InlineData(true, 720, _lines, "guessed Secret")]
+    [InlineData(false, 720, _lines, "guessed Secret")]
+    [InlineData(true, 1280, _key, "guessed Private key")]
+    [InlineData(false, 1280, _key, "guessed Private key")]
+    [InlineData(true, 720, _key, "Private key")]
+    [InlineData(false, 720, _key, "Private key")]
+    public Task A_chip_says_its_type_whole(bool edit, int width, string text, string says) => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit);
+        (form.Shell.Window.Width, form.Shell.Window.Height) = (width, 800);
+        RenderedShell.Drain();
+        await form.PasteAsync(text);
+
+        if (form.Paste.IsOffered)
+        {
+            Assert.All(form.Paste.Lines, line => Assert.Equal(says, AddedField.Reads(form.Of<TypeChip>(line).Single())));
+            form.Shell.Tap(form.Button("AddPastedLines"));
+        }
+
+        form.Shell.Settle();
+        Assert.Equal(says, AddedField.Reads(form.Of<TypeChip>().Single()));
+        Assert.All(form.Shell.Window.GetVisualDescendants().OfType<TypeChip>().Where(chip => chip.IsEffectivelyVisible && chip.DataContext is ITypedField { TypeName: "Secret" }),
+            chip => Assert.Equal("guessed Secret", AddedField.Reads(chip)));
+    });
+
+    /// <summary>A name too long for its column wraps between its words, as in the review of a .env.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_long_name_is_read_whole(bool edit) => HeadlessSession.On(async () =>
+    {
+        const string name = "NEXT_PUBLIC_ANALYTICS_COLLECTOR_ENDPOINT_FOR_THE_STAGING_ENVIRONMENT";
+        using var form = new AddedField(edit);
+        (form.Shell.Window.Width, form.Shell.Window.Height) = (720, 520);
+        await form.PasteAsync($"{name}=https://collector.example.com\nDEBUG=true\n");
+        form.Shell.Settle();
+
+        var row = form.Of<FieldRow>(form.Paste.Lines[0]).Single();
+        var label = row.LabelElement!;
+        Assert.Equal(name, label.Text!.Replace("\u200B", string.Empty, StringComparison.Ordinal));
+        Assert.True(label.TextLayout.TextLines.Count > 1 && !label.TextLayout.TextLines.Any(line => line.HasCollapsed), "the name is cut");
+        Assert.All(label.TextLayout.TextLines.SkipLast(1), line => Assert.Equal('_', name[Letters(label.Text!, line.FirstTextSourceIndex + line.Length) - 1]));
+        Assert.Equal(name, Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(row).GetName());
+
+        static int Letters(string text, int to) => text[..to].Count(c => c != '\u200B');
+    });
+
+    /// <summary>Text cut from values as comments is said before Add fields loses it, naming the lines, by the choice and in view with 20 lines.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_review_names_the_lines_cut_at_a_comment(bool edit) => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit);
+        (form.Shell.Window.Width, form.Shell.Window.Height) = (720, 520);
+        var more = string.Concat(Enumerable.Range(1, 17).Select(at => $"PLAIN_{at}=value{at}\n"));
+        await form.PasteAsync($"API_TOKEN=abc123\nDB_PASSWORD=correct #horse\n{more}MAIL_KEY=battery #staple\n");
+        form.Shell.Settle();
+
+        var said = form.Shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "PasteReading");
+        Assert.True(said.IsEffectivelyVisible);
+        Assert.Equal($"DB_PASSWORD, MAIL_KEY: {Strings.ReadingLeftOutComment}", said.Text!.Replace("\u200B", string.Empty, StringComparison.Ordinal));
+        var top = said.TranslatePoint(default, form.Shell.Window)!.Value.Y;
+        Assert.InRange(top, 180, 520 - said.Bounds.Height);
+        form.AssertNothingReads("#horse", "#staple");
+    });
+
+    [Fact]
+    public Task A_review_with_no_comment_says_nothing_of_one() => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit: true);
+        await form.PasteAsync(_lines);
+
+        Assert.False(form.Shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "PasteReading").IsVisible);
+    });
+
+    /// <summary>Keep as one value hides the lines when the person marked one as hidden, and still when one looks secret, whatever it was changed to.</summary>
+    [Theory]
+    [InlineData(true, "NOTES=true\nDEBUG=true\n", FieldType.Secret, FieldType.Secret)]
+    [InlineData(false, "NOTES=true\nDEBUG=true\n", FieldType.Secret, FieldType.Secret)]
+    [InlineData(true, "NOTES=true\nDEBUG=true\n", FieldType.Text, FieldType.Note)]
+    [InlineData(true, _lines, FieldType.Text, FieldType.Secret)]
+    public Task Keeping_lines_together_heeds_a_chosen_type(bool edit, string text, FieldType chosen, FieldType kept) => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit);
+        await form.PasteAsync(text);
+
+        foreach (var line in form.Paste.Lines)
+        {
+            var option = line.TypeChooser.Options.Single(option => option.Type == chosen);
+            option.Command.Execute(option);
+        }
+
+        form.Shell.Tap(form.Button("KeepPasteWhole"));
+        form.Shell.Settle();
+
+        Assert.Equal(kept, form.Type);
+    });
+
+    /// <summary>A value too long for its box shows its start until the keyboard is in it, and a click lands where the value was drawn.</summary>
+    [Fact]
+    public Task A_value_left_shows_its_start() => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit: true, "Token");
+        await form.PasteAsync($"{_token}{_token}{_token}{_token}");
+        form.Shell.Settle();
+        var editor = (SecretEditor)form.Masked;
+        Assert.Equal(_token.Length * 4, editor.Caret);
+        form.NameBox.Focus();
+        RenderedShell.Drain();
+        var at = editor.TranslatePoint(new Point(1, editor.Bounds.Height / 2), form.Shell.Window)!.Value;
+        form.Shell.Window.MouseDown(at, MouseButton.Left);
+        form.Shell.Window.MouseUp(at, MouseButton.Left);
+
+        Assert.Equal(0, editor.Caret);
+    });
+
+    [Fact]
+    public Task A_pasted_private_key_stays_in_view() => HeadlessSession.On(async () =>
+    {
+        using var form = new AddedField(edit: true, "Key");
+        (form.Shell.Window.Width, form.Shell.Window.Height) = (720, 520);
+        form.Shell.Settle();
+        await form.PasteAsync(_key);
+        form.Shell.Settle();
+        var bottom = form.Masked.TranslatePoint(new Point(0, form.Masked.Bounds.Height), form.Shell.Window)!.Value.Y;
+
+        Assert.True(form.Masked.Bounds.Height > 50, "the key is not drawn in its lines");
+        Assert.InRange(bottom, 0, 520);
+    });
+
+    [Fact]
+    public Task The_eye_shows_a_value_as_it_is_typed() => HeadlessSession.On(() =>
+    {
+        using var form = new AddedField(edit: false, "Signing token");
+        var input = (MaskedInput)form.Masked;
+
+        Assert.Equal(input.Editor!.FontFamily, input.RevealCell!.FontFamily);
     });
 
     [Theory]
@@ -511,6 +722,14 @@ public sealed class PasteIntoFieldTests
                 }
             }
         }
+
+        internal bool Says(string words) => Shell.Window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsEffectivelyVisible && block.Text == words);
+
+        /// <summary>The words a chip draws whole.</summary>
+        internal static string Reads(TypeChip chip) => string.Join(' ', chip.GetVisualDescendants().OfType<TextBlock>()
+            .Where(block => block.IsEffectivelyVisible && block.Bounds.Width > 0 && block.TextLayout.TextLines.All(line => !line.HasCollapsed)
+                && block.GetVisualAncestors().TakeWhile(above => above != chip).All(above => above.Bounds.Width >= block.Bounds.Width))
+            .Select(block => block.Text));
 
         internal string? Value => Secret.HasValue ? Secret.Compose() : _edit ? Edited.Text : New.Value;
 

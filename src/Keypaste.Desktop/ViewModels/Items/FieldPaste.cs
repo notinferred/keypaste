@@ -20,6 +20,9 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
     private readonly ClipboardCountdown _clipboard;
     private readonly Action<IReadOnlyList<PastedLine>> _add;
 
+    // The lines a comment was cut from, by name.
+    private IReadOnlyList<string> _cut = [];
+
     // Whether the person kept a paste as one value, after which none is read as lines again.
     private bool _keptWhole;
 
@@ -43,7 +46,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
 
     /// <summary>The lines waiting for a choice, each the field it would become; empty while none wait.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOffered), nameof(Summary), nameof(AddLabel))]
+    [NotifyPropertyChangedFor(nameof(IsOffered), nameof(Summary), nameof(AddLabel), nameof(Reading), nameof(ReadingToWrap), nameof(Spoken))]
     internal partial IReadOnlyList<PastedLine> Lines { get; private set; } = [];
 
     /// <summary>Whether the review shows, in the field's place.</summary>
@@ -54,6 +57,19 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
 
     /// <summary>"Add 3 fields".</summary>
     internal string AddLabel => UseText.AddFields(Lines.Count);
+
+    /// <summary>Which lines had text read as a comment, by name, and what to do about it, never the text; empty when none had.</summary>
+    internal string Reading => _cut.Count == 0 ? string.Empty : UseText.ReadingLeftOutCommentIn(_cut);
+
+    /// <summary><see cref="Reading"/> with its names' places to wrap.</summary>
+    internal string ReadingToWrap => UseText.NameToWrap(Reading);
+
+    /// <summary>What the review holds, as a screen reader hears it.</summary>
+    internal string Spoken => _cut.Count == 0 ? Summary : UseText.StatusThen(Summary, Reading);
+
+    /// <summary>Why Save waits, under the lines, or null.</summary>
+    [ObservableProperty]
+    internal partial string? Problem { get; private set; }
 
     /// <summary>What hides the lines' values with the form's other secrets.</summary>
     internal ShownSecrets Secrets { get; }
@@ -74,6 +90,15 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
     /// <summary>Goes up when a choice is made, which gives the field's name the keyboard.</summary>
     [ObservableProperty]
     internal partial int NameRequests { get; private set; }
+
+    /// <summary>Whether lines still wait, so Save must too; says under them what to choose first.</summary>
+    internal bool Refuses()
+    {
+        // Said anew at each Save, so it scrolls back into view and is read out again.
+        Problem = null;
+        Problem = IsOffered ? UseText.AddOrKeepFirst(Lines.Count) : null;
+        return IsOffered;
+    }
 
     private void TakeMasked()
     {
@@ -143,7 +168,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
             one.Dispose();
 
             // Its value may be masked, so a part read as a comment is not seen to be missing.
-            if (document.Notes.Any(note => note.Kind == DotEnvNoteKind.InlineCommentRemoved))
+            if (document.Notes.Any(IsCut))
             {
                 _masked.Say(Strings.ReadingLeftOutComment);
             }
@@ -153,9 +178,12 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
 
         _field.Hold(text, FieldType.Secret);
         Secrets.Start();
+        _cut = [.. lines.Where((_, at) => document.Notes.Any(note => IsCut(note) && note.Line == variables[at].Line)).Select(line => line.DisplayName)];
         Lines = lines;
         OfferRequests++;
         return true;
+
+        static bool IsCut(DotEnvNote note) => note.Kind == DotEnvNoteKind.InlineCommentRemoved;
     }
 
     private void Add()
@@ -178,7 +206,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
             return;
         }
 
-        var type = Lines.Any(line => FieldTypeChoice.Masks(line.Guessed)) ? FieldType.Secret : FieldType.Note;
+        var type = Lines.Any(line => FieldTypeChoice.Masks(line.Guessed) || FieldTypeChoice.Masks(line.Type)) ? FieldType.Secret : FieldType.Note;
         _keptWhole = true;
         Forget();
         _field.Keep(type);
@@ -188,7 +216,9 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
     private void Forget()
     {
         var lines = Lines;
+        _cut = [];
         Lines = [];
+        Problem = null;
 
         foreach (var line in lines)
         {

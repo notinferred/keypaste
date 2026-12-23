@@ -99,12 +99,7 @@
         </ctl:FieldRow.LabelContent>
         <StackPanel>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
-            <!-- The value keeps two thirds of a narrow cell to be typed in; the chip takes the rest, up to its own width, its words cut. -->
-            <Grid Classes="value-and-type">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="{DynamicResource KpEditedValueColumn}" />
-                <ColumnDefinition Width="{DynamicResource KpTypeChipColumn}" MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
-              </Grid.ColumnDefinitions>
+            <ctl:ValueAndType>
             <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
@@ -174,8 +169,8 @@
                         IsChecked="{Binding IsChecked}"
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
-                <items:FieldTypeChip Grid.Column="1" />
-            </Grid>
+                <items:FieldTypeChip />
+            </ctl:ValueAndType>
             <ctl:FieldCell.Actions>
               <Grid Classes="cell-actions">
                 <Grid.ColumnDefinitions>

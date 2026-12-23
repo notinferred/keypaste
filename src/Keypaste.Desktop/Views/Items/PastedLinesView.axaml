@@ -13,7 +13,7 @@
     <ItemsControl ItemsSource="{Binding Lines}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:PastedLine">
-          <ctl:FieldRow Classes="item-field editing pasted-line mono-label" Label="{Binding DisplayName}">
+          <ctl:FieldRow Classes="item-field editing pasted-line mono-label" Label="{Binding NameToWrap}" AutomationProperties.Name="{Binding DisplayName}">
             <ctl:FieldRow.Actions>
               <items:FieldTypeChip MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
             </ctl:FieldRow.Actions>
@@ -31,13 +31,20 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <!-- By the choice and not on each line, so it is in view however many lines there are. -->
+    <TextBlock x:Name="PasteReading" Classes="review-reading" Text="{Binding ReadingToWrap}" AutomationProperties.Name="{Binding Reading}" IsVisible="{Binding Reading.Length}" />
     <ctl:Note x:Name="PasteNote">
       <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto,Auto">
         <ctl:KpIcon Classes="muted small" Icon="braces" />
-        <TextBlock Grid.Column="1" Text="{Binding Summary}" ctl:Announcer.Says="{Binding Summary}" />
+        <TextBlock Grid.Column="1" Text="{Binding Summary}" ctl:Announcer.Says="{Binding Spoken}" />
         <Button x:Name="KeepPasteWhole" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.KeepAsOneValue}" Command="{Binding KeepWholeCommand}" />
         <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddLabel}" Command="{Binding AddCommand}" ctl:FocusOn.Requests="{Binding OfferRequests}" />
       </Grid>
     </ctl:Note>
+    <!-- In a panel of its own, so what scrolls in is this line and not the rows of a long paste above it. -->
+    <Panel IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock x:Name="PasteProblem" Classes="field-problem" ctl:ShowInView.Scrolls="True" ctl:Announcer.Says="{Binding Problem}"
+                 IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Problem}" />
+    </Panel>
   </StackPanel>
 </UserControl>

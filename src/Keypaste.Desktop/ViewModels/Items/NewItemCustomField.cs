@@ -35,7 +35,6 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         _typeChosen = isProtected;
         Secret = new SecretField(clipboard);
         Paste = new FieldPaste(this, Secret, clipboard, secrets, lines => addPasted(this, lines));
-        Paste.PropertyChanged += (_, _) => OnPropertyChanged(nameof(PasteProblem));
         TakeLinesOf(Type);
         Name = presetName;
         Revealed = new SecretFieldReveal(Secret);
@@ -244,17 +243,19 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     internal SecretFieldReveal Revealed { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(PasteProblem))]
+    [NotifyPropertyChangedFor(nameof(HasProblem))]
     internal partial string? Problem { get; private set; }
 
     internal bool HasProblem => Problem is not null;
 
-    /// <summary>The problem as a paste's review says it under its lines, in the field's place.</summary>
-    internal string? PasteProblem => Paste.IsOffered ? Problem : null;
-
     /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and that a one-time code holds its setup, and says whether the field is refused.</summary>
     internal bool Refuses(ISet<string> taken)
     {
+        if (Paste.Refuses())
+        {
+            return true;
+        }
+
         var name = Name.Trim();
 
         Problem =

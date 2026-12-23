@@ -171,6 +171,7 @@ internal sealed partial class EntryDetailViewModel
     private void EditedRowChanged()
     {
         SaveLines = [];
+        ForgetSolvedProblem();
         OnPropertyChanged(nameof(OffersServerUpdate));
         OnPropertyChanged(nameof(ServerUpdateLabel));
     }

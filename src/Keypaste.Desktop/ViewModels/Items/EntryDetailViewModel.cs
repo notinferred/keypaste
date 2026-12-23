@@ -2461,6 +2461,28 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
+    /// <summary>Takes a notice back once it no longer holds, unless another has replaced it.</summary>
+    internal Action<string>? Withdraw { get; init; }
+
+    // What Save last refused the draft for, until that is put right.
+    private string? _refusedDraft;
+
+    private string? DraftProblem() => TitleProblem
+        ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)
+        ?? AllEditedFields.Select(row => row.ValueProblem()).FirstOrDefault(problem => problem is not null);
+
+    partial void OnDraftTitleChanged(string value) => ForgetSolvedProblem();
+
+    // The notice goes once what it asks for is done.
+    private void ForgetSolvedProblem()
+    {
+        if (_refusedDraft is { } refused && DraftProblem() != refused)
+        {
+            _refusedDraft = null;
+            Withdraw?.Invoke(refused);
+        }
+    }
+
     private void DiscardEdit()
     {
         EndEdit();
@@ -2512,11 +2534,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
-        if ((TitleProblem
-            ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)
-            ?? AllEditedFields.Select(row => row.ValueProblem()).FirstOrDefault(problem => problem is not null)) is { } refused)
+        // The review says it under its lines, in the field's place.
+        if (AllEditedFields.Any(row => row.Paste.Refuses()))
+        {
+            Report(null);
+            return;
+        }
+
+        if (DraftProblem() is { } refused)
         {
             Report(refused);
+            _refusedDraft = refused;
             return;
         }
 

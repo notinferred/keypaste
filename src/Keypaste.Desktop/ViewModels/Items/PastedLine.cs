@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -23,6 +24,9 @@ internal sealed partial class PastedLine : ObservableObject, ITypedField, IDispo
     internal string Name { get; private set; }
 
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
+
+    /// <summary>The name with its places to wrap, as the review of a .env has them.</summary>
+    internal string NameToWrap => UseText.NameToWrap(DisplayName);
 
     internal SecretField Value { get; }
 

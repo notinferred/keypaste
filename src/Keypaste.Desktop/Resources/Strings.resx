@@ -882,6 +882,7 @@
   <data name="CommentLines" xml:space="preserve"><value>{0} comment lines</value></data>
   <data name="TextCutFromValuesOne" xml:space="preserve"><value>the text after ' #' in {0} value</value></data>
   <data name="TextCutFromValues" xml:space="preserve"><value>the text after ' #' in {0} values</value></data>
+  <data name="LinesReading" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="ReadingLeftOutComment" xml:space="preserve"><value>Text after ' #' is read as a comment and isn’t imported. If it’s part of the value, quote the value in the file first.</value></data>
   <data name="ReadingKeptLiteral" xml:space="preserve"><value>$NAME and ${NAME} are stored as written, not filled in.</value></data>
   <data name="StatusThenReading" xml:space="preserve"><value>{0}. {1}</value></data>
@@ -1502,6 +1503,8 @@
   <data name="WebAddressStart" xml:space="preserve"><value>https://</value></data>
   <data name="ValueLinesPasted" xml:space="preserve"><value>{0} lines pasted</value></data>
   <data name="ValueLinesPastedOne" xml:space="preserve"><value>{0} line pasted</value></data>
+  <data name="AddOrKeepFirst" xml:space="preserve"><value>Add the {0} fields or keep them as one value first.</value></data>
+  <data name="AddOrKeepFirstOne" xml:space="preserve"><value>Add the {0} field or keep it as one value first.</value></data>
   <data name="AddValueFields" xml:space="preserve"><value>Add {0} fields</value></data>
   <data name="AddValueFieldsOne" xml:space="preserve"><value>Add {0} field</value></data>
   <data name="ThisFieldKeepsOneLine" xml:space="preserve"><value>This field keeps one line, so nothing was pasted.</value></data>
