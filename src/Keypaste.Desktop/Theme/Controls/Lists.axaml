@@ -76,8 +76,8 @@
       <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
       <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
     </ControlTheme>
-    <!-- The icon rail's tile: 36 px centred in its 56, the place announced by its name and its tooltip saying it; a project or folder
-         gives way to its label (away), and each label starts a group 12 below the last (gap). Its parts are styled below (rail-tile). -->
+    <!-- The icon rail's tile: 36 px centred in its 56, the place announced by its name and its tooltip saying it; each label
+         starts a group 12 below the last (gap). Its parts are styled below (rail-tile). -->
     <ControlTheme x:Key="RailRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
@@ -92,9 +92,6 @@
       <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Style Selector="^.away">
-        <Setter Property="IsVisible" Value="False" />
-      </Style>
       <Style Selector="^.gap">
         <Setter Property="Margin" Value="{DynamicResource KpRailRowGapMargin}" />
       </Style>

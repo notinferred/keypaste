@@ -209,8 +209,7 @@ internal sealed partial class EntriesViewModel
 
         CloseOtherForms();
         var note = SightNote(moving, groupPath);
-        var selected = Selected;
-        var write = await session.WriteAsync(
+        var write = await session.WriteOrTakeBackAsync(
             vault =>
             {
                 // Every refusal is found before anything moves, so a move is all or none; two items of one title cannot share the folder.
@@ -254,40 +253,59 @@ internal sealed partial class EntriesViewModel
 
         var moves = write.Value!.Moved;
         Error = null;
-        var followed = selected is not null && moves.FirstOrDefault(move => move.From == selected.Name) is { To: { } to } ? to : null;
-
-        // The selected item is let go before the list is read again, so a list that no longer holds it lets it leave rather than holding it in place.
-        if (followed is not null)
-        {
-            Select(null);
-        }
-
-        Reload();
-
-        if (followed is not null && Rows.Any(row => row.Is(followed) && SameVault(row, session)))
-        {
-            SelectIfListed(followed, session);
-        }
-
-        var undo = new Undoable(vault => MoveBack(vault, moves), () => Reload(), Vault: session);
-        _undo = undo;
-        Notice = null;
-        NotifyUndoChanged();
+        FollowPlaces();
+        bool Reverse(Vault vault) => MoveBack(vault, moves);
         var said = moves.Count == 1 ? $"Moved to {DestinationName(groupPath)}." : $"Moved {UseText.Items(moves.Count)} to {DestinationName(groupPath)}.";
-        OfferInToast?.Invoke(
-            note is null ? said : $"{said} {note}",
-            new ToastAction(Strings.Undo, () =>
-            {
-                if (ReferenceEquals(_undo, undo))
-                {
-                    UndoCommand.Execute(null);
-                }
-            }));
+        var offer = OfferFoldersUndo?.Invoke(session, note is null ? said : $"{said} {note}", Reverse);
+        HoldFoldersUndo(Reverse, session, () => FollowPlaces(), offer);
         FoldersChanged?.Invoke(session);
         return true;
     }
 
-    internal Action<string, ToastAction>? OfferInToast { get; init; }
+    /// <summary>Reports a move in a notice whose Undo works from any screen; the shell shows it and answers that Undo.</summary>
+    internal Func<AppVaultSession, string, Func<Vault, bool>, ToastAction>? OfferFoldersUndo { get; init; }
+
+    /// <summary>Takes away the notice offering an Undo already done.</summary>
+    internal Action<ToastAction>? WithdrawOffer { get; init; }
+
+    /// <summary>Keeps the undo of a move or a folder's deletion for ⌘Z here, its report being in a notice.</summary>
+    internal void HoldFoldersUndo(Func<Vault, bool> reverse, AppVaultSession session, Action show, ToastAction? offer) =>
+        Offer(new Undoable(reverse, show, Vault: session, InNotice: offer), null);
+
+    /// <summary>The folder whose item this screen has an unsaved edit or a new item's draft in, or null while it holds neither.</summary>
+    internal (AppVaultSession Vault, string GroupPath)? DraftPlace =>
+        _newItem is { UnsavedDraft: not null } form ? (_session, form.Folder)
+        : Detail is { UnsavedDraft: not null } pane ? (_selectionVault ?? _session, pane.GroupPath)
+        : null;
+
+    /// <summary>
+    /// Shows where everything is once items or folders changed place, whichever way: the list, its sections by folder and the open item's
+    /// pane. The open item closes where the list no longer holds it, unless it has an unsaved edit.
+    /// </summary>
+    /// <param name="from">A folder renamed or deleted, by the path it had, or null when only items moved.</param>
+    /// <param name="to">The path it has now, or null once deleted.</param>
+    internal void FollowPlaces(string? from = null, string? to = null)
+    {
+        if (from is not null && _folder is { } shown && VaultFolders.Holds(from, shown, StringComparison.Ordinal))
+        {
+            _folder = Followed(shown, from, to);
+            _place = _folder is null ? ItemPlace.All : _place;
+            OnPropertyChanged(nameof(Place));
+            OnPropertyChanged(nameof(OrderChoices));
+            OnPropertyChanged(nameof(ListTitle));
+        }
+
+        if (from is not null && _newItem is { } form && VaultFolders.Holds(from, form.Folder, StringComparison.Ordinal))
+        {
+            form.Folder = Followed(form.Folder, from, to) ?? string.Empty;
+        }
+
+        _pinned = null;
+        ReadList(holdsOpenItem: UnsavedDraft is not null);
+    }
+
+    /// <summary>The path a folder beneath <paramref name="from"/> has once that folder is at <paramref name="to"/>, or null once it is deleted.</summary>
+    internal static string? Followed(string path, string from, string? to) => to is null ? null : to + path[from.Length..];
 
     /// <summary>Undo of a move: every item back where it was, or none when any one's place is taken or it is gone, so an undo never half applies.</summary>
     private static bool MoveBack(Vault vault, IReadOnlyList<(EntryName From, EntryName To)> moves)

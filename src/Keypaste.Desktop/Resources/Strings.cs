@@ -334,6 +334,7 @@ public static class Strings
     public static string DeleteAllGeneratedQuestion => Manager.GetString("DeleteAllGeneratedQuestion", CultureInfo.CurrentUICulture)!;
     public static string DeleteAllGeneratedQuestionOne => Manager.GetString("DeleteAllGeneratedQuestionOne", CultureInfo.CurrentUICulture)!;
     public static string DeleteFieldPrompt => Manager.GetString("DeleteFieldPrompt", CultureInfo.CurrentUICulture)!;
+    public static string DeleteFolder => Manager.GetString("DeleteFolder", CultureInfo.CurrentUICulture)!;
     public static string DeleteFolderLabel => Manager.GetString("DeleteFolderLabel", CultureInfo.CurrentUICulture)!;
     public static string DeleteForGood => Manager.GetString("DeleteForGood", CultureInfo.CurrentUICulture)!;
     public static string DeleteForever => Manager.GetString("DeleteForever", CultureInfo.CurrentUICulture)!;
@@ -349,11 +350,13 @@ public static class Strings
     public static string DeleteThisReportItWontBeSent => Manager.GetString("DeleteThisReportItWontBeSent", CultureInfo.CurrentUICulture)!;
     public static string DeleteValue => Manager.GetString("DeleteValue", CultureInfo.CurrentUICulture)!;
     public static string Deleted => Manager.GetString("Deleted", CultureInfo.CurrentUICulture)!;
+    public static string DeletedFolder => Manager.GetString("DeletedFolder", CultureInfo.CurrentUICulture)!;
     public static string DeletedFrom => Manager.GetString("DeletedFrom", CultureInfo.CurrentUICulture)!;
     public static string DeletedInOneCopyIsInTrash => Manager.GetString("DeletedInOneCopyIsInTrash", CultureInfo.CurrentUICulture)!;
     public static string DeletedInOneCopyIsKept => Manager.GetString("DeletedInOneCopyIsKept", CultureInfo.CurrentUICulture)!;
     public static string DeletedItems => Manager.GetString("DeletedItems", CultureInfo.CurrentUICulture)!;
     public static string DeletedProjectValue => Manager.GetString("DeletedProjectValue", CultureInfo.CurrentUICulture)!;
+    public static string DeletedTheFolder => Manager.GetString("DeletedTheFolder", CultureInfo.CurrentUICulture)!;
     public static string Denied => Manager.GetString("Denied", CultureInfo.CurrentUICulture)!;
     public static string Descending => Manager.GetString("Descending", CultureInfo.CurrentUICulture)!;
     public static string Details => Manager.GetString("Details", CultureInfo.CurrentUICulture)!;
@@ -604,6 +607,7 @@ public static class Strings
     public static string IntoValueUntilAdded => Manager.GetString("IntoValueUntilAdded", CultureInfo.CurrentUICulture)!;
     public static string IntoValueUntilReplaced => Manager.GetString("IntoValueUntilReplaced", CultureInfo.CurrentUICulture)!;
     public static string Issuer => Manager.GetString("Issuer", CultureInfo.CurrentUICulture)!;
+    public static string ItHoldsNoItems => Manager.GetString("ItHoldsNoItems", CultureInfo.CurrentUICulture)!;
     public static string ItInstallsWhenYouChooseUpdateNow => Manager.GetString("ItInstallsWhenYouChooseUpdateNow", CultureInfo.CurrentUICulture)!;
     public static string ItInstallsWhenYouQuitKeypaste => Manager.GetString("ItInstallsWhenYouQuitKeypaste", CultureInfo.CurrentUICulture)!;
     public static string ItInstallsWhenYouQuitKeypasteAfterTheNextCheck => Manager.GetString("ItInstallsWhenYouQuitKeypasteAfterTheNextCheck", CultureInfo.CurrentUICulture)!;
@@ -627,6 +631,10 @@ public static class Strings
     public static string ItemsMatchOne => Manager.GetString("ItemsMatchOne", CultureInfo.CurrentUICulture)!;
     public static string ItemsYouCanAdd => Manager.GetString("ItemsYouCanAdd", CultureInfo.CurrentUICulture)!;
     public static string ItsFirstVariableSavesIt => Manager.GetString("ItsFirstVariableSavesIt", CultureInfo.CurrentUICulture)!;
+    public static string ItsItemGoesToTrash => Manager.GetString("ItsItemGoesToTrash", CultureInfo.CurrentUICulture)!;
+    public static string ItsItemIsInTrash => Manager.GetString("ItsItemIsInTrash", CultureInfo.CurrentUICulture)!;
+    public static string ItsItemsAreInTrash => Manager.GetString("ItsItemsAreInTrash", CultureInfo.CurrentUICulture)!;
+    public static string ItsItemsGoToTrash => Manager.GetString("ItsItemsGoToTrash", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceField => Manager.GetString("ItsSourceField", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceIsGone => Manager.GetString("ItsSourceIsGone", CultureInfo.CurrentUICulture)!;
     public static string ItsTypeDecidesWhetherItStartsHidden => Manager.GetString("ItsTypeDecidesWhetherItStartsHidden", CultureInfo.CurrentUICulture)!;
@@ -1319,6 +1327,8 @@ public static class Strings
     public static string TheApp => Manager.GetString("TheApp", CultureInfo.CurrentUICulture)!;
     public static string TheAppAndItsCommand => Manager.GetString("TheAppAndItsCommand", CultureInfo.CurrentUICulture)!;
     public static string TheCheckAsksTheYubiKeyTheUnlockX4a39c1 => Manager.GetString("TheCheckAsksTheYubiKeyTheUnlockX4a39c1", CultureInfo.CurrentUICulture)!;
+    public static string TheFolderIsDeleted => Manager.GetString("TheFolderIsDeleted", CultureInfo.CurrentUICulture)!;
+    public static string TheFolderIsDeletedValue => Manager.GetString("TheFolderIsDeletedValue", CultureInfo.CurrentUICulture)!;
     public static string TheKeypasteCommand => Manager.GetString("TheKeypasteCommand", CultureInfo.CurrentUICulture)!;
     public static string TheKeypasteCommandAtValue => Manager.GetString("TheKeypasteCommandAtValue", CultureInfo.CurrentUICulture)!;
     public static string TheLinkCouldNotBeCopied => Manager.GetString("TheLinkCouldNotBeCopied", CultureInfo.CurrentUICulture)!;

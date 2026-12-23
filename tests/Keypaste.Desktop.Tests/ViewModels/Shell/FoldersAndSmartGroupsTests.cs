@@ -44,6 +44,10 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         _fixture.Dispose();
     }
 
+    /// <summary>Waits for a notice's Undo, which the shell runs on its own, to show an item back in its folder.</summary>
+    private static void UntilListedIn(ShellViewModel shell, string title, string groupPath) =>
+        Eventually.Holds(() => Items(shell).Rows.Any(row => row.Title == title && row.GroupPath == groupPath), TimeSpan.FromSeconds(30), $"{title} never came back to {groupPath}");
+
     private ShellViewModel Shell() => new(_session, _fixture.Home, authority: null, clock: _clock);
 
     private static FolderRow Folder(ShellViewModel shell, string name) => shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == name);
@@ -122,7 +126,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
 
         Assert.Equal("Undo", toast.OfferLabel);
         toast.ActCommand.Execute(null);
-        (entries.UndoCommand.ExecutionTask ?? Task.CompletedTask).Finish();
+        UntilListedIn(shell, "github", "Work");
 
         Assert.Equal(Folder(shell, "Work"), shell.SelectedSidebarRow);
         Assert.Contains("github", Items(shell).Rows.Select(row => row.Title));
@@ -159,7 +163,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.Equal("Work/AWS", entries.Selected?.GroupPath);
 
         toast.ActCommand.Execute(null);
-        (entries.UndoCommand.ExecutionTask ?? Task.CompletedTask).Finish();
+        UntilListedIn(shell, "github", "Work");
 
         Assert.NotNull(_session.Unlocked.Find(new EntryName("Work", "github")));
         Assert.NotNull(_session.Unlocked.Find(new EntryName(string.Empty, "gmail")));
@@ -181,7 +185,7 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.True(entries.MoveChosenAsync("Personal").Finish());
 
         // An empty folder's deletion touches no item, so the move's Undo is still offered.
-        Assert.Equal(GroupOutcome.Recycled, _session.Unlocked.DeleteGroup("Solo"));
+        Assert.Equal(GroupOutcome.Deleted, _session.Unlocked.DeleteGroup("Solo"));
         Assert.True(entries.CanUndo);
         entries.UndoCommand.Press();
 

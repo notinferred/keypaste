@@ -1395,6 +1395,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <remarks>Two entries can share a path, so every vault access below goes through this, never the path.</remarks>
     internal EntryName Name => new(_groupPath, _title) { Uuid = _uuid };
 
+    /// <summary>Follows the item to another folder, keeping everything open here.</summary>
+    internal void FollowTo(EntryName name)
+    {
+        _groupPath = name.GroupPath;
+        _entryPath = name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}";
+        OnPropertyChanged(nameof(GroupPath));
+        OnPropertyChanged(nameof(Location));
+        OnPropertyChanged(nameof(LocationLine));
+        OnPropertyChanged(nameof(LocationLead));
+        OnPropertyChanged(nameof(LocationName));
+        OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(DisplayPath));
+    }
+
     private EntryActivity? _activity;
 
     /// <summary>Whether another item has this name now, so the card reads only what is recorded of this item by its UUID.</summary>

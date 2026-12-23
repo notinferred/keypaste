@@ -146,7 +146,11 @@ internal sealed partial class ShellViewModel
     /// </summary>
     /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it.</remarks>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RailRows))]
     internal partial IReadOnlyList<object> SidebarRows { get; private set; } = [];
+
+    /// <summary>The rows the rail draws: each place, and each group's label standing for the projects or folders under it.</summary>
+    internal IReadOnlyList<object> RailRows => [.. SidebarRows.Where(row => row is PlaceRow or SectionRow)];
 
     /// <summary>The vault's projects, by name, with how many entries each holds.</summary>
     internal IReadOnlyList<ProjectRow> Projects

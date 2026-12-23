@@ -84,15 +84,15 @@ public sealed class VaultStoredIconTests : IDisposable
         Assert.Equal((_folder.Id, "Elsewhere"), Read(database => (Entry(database, _site.Title).ParentGroup.CustomIconUuid, Entry(database, _site.Title).ParentGroup.ParentGroup.Name)));
     }
 
-    /// <summary>A deleted folder's item comes back into a folder made again, which shows the icon the deleted one had.</summary>
+    /// <summary>An item of a folder another app put in Trash whole comes back into a folder made again, which shows the icon the recycled one had.</summary>
     [Fact]
-    public void Restoring_an_item_of_a_deleted_folder_makes_the_folder_again_with_its_icon()
+    public void Restoring_an_item_of_a_recycled_folder_makes_the_folder_again_with_its_icon()
     {
         Seed();
 
         using (var vault = Open())
         {
-            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_site.GroupPath));
+            vault.RecycleGroupUnchecked(_site.GroupPath);
             Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(Assert.Single(vault.ReadRecycled()).Id));
             Assert.NotNull(vault.Find(_site));
             vault.Save();

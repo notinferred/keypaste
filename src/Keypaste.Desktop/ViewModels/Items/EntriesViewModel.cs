@@ -423,9 +423,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// </remarks>
     internal EntryRow? Selected
     {
-        get => _selection is not null && !IsAdding
-            ? Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null)
-            : null;
+        get => IsAdding ? null : OpenRow;
         set
         {
             // The list writes the row it was just told to show, which is no choice to act on.
@@ -443,6 +441,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             MoveSelection(row.Name, SessionOf(row));
         }
     }
+
+    /// <summary>The open item where the list holds it: its row, or a variable's own where the list leaves variables out.</summary>
+    private EntryRow? OpenRow => _selection is null
+        ? null
+        : Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null);
 
     private bool _changeHeldOff;
 
@@ -745,8 +748,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     internal RelayCommand CancelDeleteCommand { get; }
 
-    /// <summary>Reads the vault again, keeping the selection if it survived.</summary>
-    internal void Reload()
+    /// <summary>Reads the vault again, keeping the selection if it survived, and holding it in a list that no longer holds it.</summary>
+    internal void Reload() => ReadList(holdsOpenItem: true);
+
+    private void ReadList(bool holdsOpenItem)
     {
         if (_session.Unlocked is null)
         {
@@ -780,7 +785,15 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Filter();
         ApplyAttention();
 
-        SelectIfListed(wanted, wantedVault);
+        if (holdsOpenItem || OpenRow is not null)
+        {
+            SelectIfListed(wanted, wantedVault);
+        }
+        else
+        {
+            Select(null);
+        }
+
         TellPaneAboutItsName(Detail);
         ApplyActivity();
     }
@@ -849,7 +862,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>Reads the vault again after a merge or a terminal's edit, and the open item too, which <see cref="Reload"/> leaves to the pane that made the change; a draft or an edit holds this off until its form closes.</summary>
-    /// <remarks>A moved or renamed item already has a new pane, and a removed one none.</remarks>
+    /// <remarks>A renamed item already has a new pane, and a removed one none.</remarks>
     internal void ShowChangeFromElsewhere()
     {
         if (UnsavedDraft is not null || Detail is { IsEditing: true })
@@ -1208,7 +1221,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>Moves the selection, or drops it, and rebuilds the pane when it moved.</summary>
     /// <remarks>
-    /// <b>Only another item or a changed name rebuilds the pane.</b> A reload that lands on the same entry —
+    /// <b>Only another item or a changed title rebuilds the pane</b>; an item in another folder keeps its pane, and an edit begun in it. A reload that lands on the same entry —
     /// which is every reload after an edit, a restore or an organize elsewhere — must leave the
     /// pane object alone: it keeps its own values current, and its history section is open because
     /// somebody opened it. Replacing it would dispose the pane in the middle of the interaction
@@ -1218,10 +1231,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         vault = name is null ? null : vault ?? _session;
         var moved = _selection?.Uuid != name?.Uuid || _selection != name || !ReferenceEquals(_selectionVault, vault);
+        var followed = moved && Detail is not null && _selection is { } was && was.Uuid == name?.Uuid && was.Title == name?.Title
+            && ReferenceEquals(_selectionVault, vault) && !_all.Any(row => row.SharesItsUuid && row.Uuid == was.Uuid);
         _selection = name;
         _selectionVault = vault;
 
-        if (moved)
+        if (followed)
+        {
+            Detail!.FollowTo(name!);
+        }
+        else if (moved)
         {
             // The add form stands in the pane's place, so choosing an entry to look at closes it.
             if (name is not null && IsAdding)
@@ -1405,7 +1424,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private static bool PutBack(Vault vault, RecycledEntryId recycled) =>
         vault.RestoreRecycled(recycled) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot;
 
-    /// <summary>Reverses the last delete, rename or duplicate through its inverse write.</summary>
+    internal const string CouldNotUndo = "That could not be undone, because the vault has changed since. Nothing was changed. Make the change by hand.";
+
+    /// <summary>Reverses the last delete, move, duplicate or folder's deletion through its inverse write.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task UndoAsync()
     {
@@ -1414,25 +1435,31 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        var write = await (last.Vault ?? _session).WriteAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
+        var write = await (last.Vault ?? _session).WriteOrTakeBackAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {
+            // Trying ended the offer, as any write does, and it was taken back, so it can be tried again.
+            Offer(last, Notice);
             Error = problem;
             return;
         }
 
         Offer(null, null);
 
+        if (last.InNotice is { } offer)
+        {
+            WithdrawOffer?.Invoke(offer);
+        }
+
         if (write.Outcome != WriteOutcome.Saved)
         {
-            Error = "That could not be undone, because the vault has changed since. Nothing was changed. Make the change by hand.";
+            Error = CouldNotUndo;
             return;
         }
 
         Error = null;
-        Reload();
-        last.Show?.Invoke();
+        last.Show();
     }
 
     /// <summary>Whether no form or draft on this screen would be left behind by a drag taking an item or a file to its item.</summary>
@@ -1597,5 +1624,5 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         UndoCommand.NotifyCanExecuteChanged();
     }
 
-    private sealed record Undoable(Func<Vault, bool> Reverse, Action? Show = null, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false);
+    private sealed record Undoable(Func<Vault, bool> Reverse, Action Show, bool Restores = false, AppVaultSession? Vault = null, bool Linked = false, ToastAction? InNotice = null);
 }

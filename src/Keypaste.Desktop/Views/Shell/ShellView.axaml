@@ -332,7 +332,7 @@
                      KeyboardNavigation.TabIndex="1"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"
                      Classes="rail"
-                     ItemsSource="{Binding SidebarRows}"
+                     ItemsSource="{Binding RailRows}"
                      SelectedItem="{Binding SelectedRailRow}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.DataTemplates>
@@ -341,12 +341,6 @@
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:SectionRow">
                   <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
-                </DataTemplate>
-                <DataTemplate DataType="shellvm:ProjectRow">
-                  <Panel />
-                </DataTemplate>
-                <DataTemplate DataType="shellvm:FolderRow">
-                  <Panel />
                 </DataTemplate>
               </ListBox.DataTemplates>
             </ListBox>

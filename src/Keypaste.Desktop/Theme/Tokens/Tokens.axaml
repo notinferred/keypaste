@@ -652,6 +652,8 @@
   <!-- The caption's widest, its words' 400 and the toast's sides, kept whole in the window; it stands 22 over the frame's foot; the frame's ring 2. -->
   <x:Double x:Key="KpDropCaptionRoom">460</x:Double>
   <x:Double x:Key="KpDropCaptionLift">22</x:Double>
+  <!-- Over a list's row, which it would cover, the caption stands 6 clear of the row's top. -->
+  <x:Double x:Key="KpDropRowCaptionLift">6</x:Double>
   <Thickness x:Key="KpDropFrameStroke">2</Thickness>
   <!-- A whole window's drop says what it does by the pointer (A01): the file's 28 px icon, 8 before its tag, 12 right of and under the pointer. -->
   <x:Double x:Key="KpDropPointerIconSize">28</x:Double>

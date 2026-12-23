@@ -1,6 +1,8 @@
 extern alias KeePass;
 
 using KeePass::KeePassLib;
+using KeePass::KeePassLib.Collections;
+using KeePass::KeePassLib.Interfaces;
 using Keypaste.Core.Agents;
 
 namespace Keypaste.Core.Internal;
@@ -167,82 +169,143 @@ internal sealed partial class KeePassInterop
         return GroupOutcome.Moved;
     }
 
-    /// <summary>Deletes one group with everything under it: into the recycle bin, or for good when the vault has none and the group is empty.</summary>
+    /// <summary>Deletes one folder and every folder inside it for good, moving each item they hold loose into the recycle bin.</summary>
     /// <remarks>
     /// <para>
-    /// A recycled group keeps its UUID, its entries and their history, and records the group it was in as
-    /// <c>PreviousParentGroup</c>, as KeePassXC does; like a recycled entry, that raises the file to KDBX 4.1.
-    /// It gets no tombstone, for the reason <see cref="RemoveEntry"/> gives. Each item in it is
-    /// listed and restored one at a time, back to the path it had (<see cref="RestoreRecycled"/>).
+    /// Each group removed leaves a tombstone, so a merge or another app does not bring it back, and none goes into the bin. Each item is
+    /// recycled as <see cref="RemoveEntry"/> recycles one: its UUID, fields and history stay, and it names the group it was in, which a
+    /// merge can keep because another copy put an item in it and <see cref="RestoreDeletedGroup"/> puts back.
     /// </para>
     /// <para>
-    /// Without a recycle bin only an empty group is deleted, and tombstoned; one holding anything is refused,
-    /// because nothing could bring back what it holds.
+    /// Without a recycle bin only an empty group is deleted; one holding anything is refused, because nothing could bring back what it holds.
     /// </para>
     /// </remarks>
-    internal GroupOutcome DeleteGroup(string groupPath)
+    internal GroupOutcome DeleteGroup(string groupPath, out DeletedGroup? deleted)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (LocateGroup(groupPath) is not { Parent: { } parent } located)
+        deleted = null;
+
+        if (LocateGroup(groupPath) is not { Parent: not null } located)
         {
             return GroupOutcome.NothingMatched;
         }
 
-        if (IsKeypastesOwn(groupPath) || (Bin() is { } held && held.IsContainedIn(located.Group)))
+        if (!VaultFolders.IsFolder(groupPath) || (Bin() is { } held && held.IsContainedIn(located.Group)))
         {
             return GroupOutcome.NameReserved;
         }
 
-        if (!_database.RecycleBinEnabled)
+        if (!_database.RecycleBinEnabled && (located.Group.Entries.UCount > 0 || located.Group.Groups.UCount > 0))
         {
-            if (located.Group.Entries.UCount > 0 || located.Group.Groups.UCount > 0)
-            {
-                return GroupOutcome.NotEmpty;
-            }
-
-            Forget(parent, located.Group);
-            return GroupOutcome.DeletedPermanently;
+            return GroupOutcome.NotEmpty;
         }
 
-        PwGroup bin = EnsureBin();
+        List<PwGroup> groups = [located.Group, .. located.Group.GetGroups(true)];
+        DeletedTree tree = new(
+            [.. groups.Select(group => new RemovedGroup(group, group.ParentGroup.Uuid, group.ParentGroup.Groups.IndexOf(group)))],
+            [.. groups.SelectMany(group => group.Entries.Select((entry, index) => new RecycledChild(IdentityOf(entry), group.Uuid, index, entry.PreviousParentGroup)))]);
 
-        MoveInto(bin, located.Group);
-        parent.Groups.Remove(located.Group);
-        located.Group.PreviousParentGroup = parent.Uuid;
-        return GroupOutcome.Recycled;
+        foreach (PwGroup group in groups)
+        {
+            foreach (PwEntry entry in group.Entries.ToList())
+            {
+                Recycle(group, entry);
+            }
+        }
+
+        foreach (PwGroup group in Enumerable.Reverse(groups))
+        {
+            Forget(group.ParentGroup, group);
+        }
+
+        deleted = tree;
+        return GroupOutcome.Deleted;
     }
 
-    /// <summary>Moves the group most recently deleted from this path out of the bin, as it went in.</summary>
-    internal GroupOutcome RestoreRecycledGroup(string groupPath)
+    /// <summary>Puts a folder <see cref="DeleteGroup"/> removed back in its place, with every folder and item that was in it, or changes nothing.</summary>
+    internal GroupOutcome RestoreDeletedGroup(DeletedGroup deleted, out string restoredPath)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (Bin() is not { } bin)
+        restoredPath = string.Empty;
+        var tree = (DeletedTree)deleted;
+
+        if (LiveGroup(tree.Groups[0].Parent) is not { } parent)
         {
-            return GroupOutcome.NothingMatched;
+            return GroupOutcome.ParentMissing;
         }
 
-        PwGroup? recycled = bin.Groups
-            .Where(group => LiveGroup(group.PreviousParentGroup) is { } from
-                && PathOf(from) is { } path
-                && string.Equals(ChildPath(path, group.Name), groupPath, StringComparison.Ordinal))
-            .MaxBy(group => group.LocationChanged);
-
-        if (recycled is null || LiveGroup(recycled.PreviousParentGroup) is not { } parent)
-        {
-            return GroupOutcome.NothingMatched;
-        }
-
-        if (HasChildNamed(parent, recycled.Name, except: null))
+        if (HasChildNamed(parent, tree.Groups[0].Group.Name, except: null) || tree.Groups.Any(removed => Holds(removed.Group.Uuid)))
         {
             return GroupOutcome.DestinationOccupied;
         }
 
-        MoveInto(parent, recycled);
-        bin.Groups.Remove(recycled);
-        recycled.PreviousParentGroup = PwUuid.Zero;
+        PwGroup? bin = Bin();
+
+        if (tree.Entries.Any(entry => bin is null || LocateRecycled(bin, entry.Id) is null))
+        {
+            return GroupOutcome.NothingMatched;
+        }
+
+        Dictionary<PwUuid, PwGroup> back = new() { [parent.Uuid] = parent };
+
+        foreach ((PwGroup group, PwUuid within, int index) in tree.Groups)
+        {
+            PwGroup holder = back[within];
+            MoveInto(holder, group);
+            PutAt(holder.Groups, group, index);
+            Untombstone(group.Uuid);
+
+            // Changed no earlier than its deletion, which another copy may already have merged.
+            Touch(group, parents: false);
+            back[group.Uuid] = group;
+        }
+
+        foreach ((RecycledEntryId id, PwUuid within, int index, PwUuid previousParent) in tree.Entries)
+        {
+            (PwGroup from, PwEntry entry) = LocateRecycled(bin!, id)!.Value;
+            from.Entries.Remove(entry);
+            MoveInto(back[within], entry);
+            PutAt(back[within].Entries, entry, index);
+            entry.PreviousParentGroup = previousParent;
+        }
+
+        restoredPath = PathOf(tree.Groups[0].Group)!;
         return GroupOutcome.Restored;
+    }
+
+    /// <summary>Moves <paramref name="item"/>, just added last, to the place it had among its siblings.</summary>
+    private static void PutAt<T>(PwObjectList<T> siblings, T item, int index)
+        where T : class, IDeepCloneable<T>
+    {
+        siblings.Remove(item);
+        siblings.Insert(Math.Min((uint)index, siblings.UCount), item);
+    }
+
+    /// <summary>What a folder's deletion removed, for its undo: each group, emptied, with its place, every parent first, and where each item was. No value is held here.</summary>
+    private sealed class DeletedTree(IReadOnlyList<RemovedGroup> groups, IReadOnlyList<RecycledChild> entries) : DeletedGroup
+    {
+        internal IReadOnlyList<RemovedGroup> Groups { get; } = groups;
+
+        internal IReadOnlyList<RecycledChild> Entries { get; } = entries;
+
+        public override IReadOnlyList<RecycledEntryId> Items { get; } = [.. entries.Select(entry => entry.Id)];
+    }
+
+    private sealed record RemovedGroup(PwGroup Group, PwUuid Parent, int Index);
+
+    private sealed record RecycledChild(RecycledEntryId Id, PwUuid Parent, int Index, PwUuid PreviousParent);
+
+    /// <summary>Moves a whole group into the recycle bin, as KeePassXC deletes one. A test seam; keypaste itself puts no group there.</summary>
+    internal void RecycleGroupUnchecked(string groupPath)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        (PwGroup? parent, PwGroup group) = LocateGroup(groupPath) ?? throw new VaultException($"'{groupPath}' is not a group in this vault.");
+        MoveInto(EnsureBin(), group);
+        parent!.Groups.Remove(group);
+        group.PreviousParentGroup = parent.Uuid;
     }
 
     /// <summary>Whether a group is one keypaste assigns meaning to: the env root, or one of its own.</summary>

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 
@@ -7,8 +8,10 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// What a drag would land on and what it would do (A21): the target framed in the accent on the selection's tint, and a caption saying so
-/// with the drop's icon, low in the frame. Drawn over the window and out of its hit testing; its look is its theme's (Theme/Parts).
+/// with the drop's icon, low in the frame. Drawn over the window and out of its hit testing; its look is its theme's (Theme/Parts), where
+/// <c>:row</c> is a target that is a list's row.
 /// </summary>
+[PseudoClasses(":row")]
 internal sealed class DropCue : TemplatedControl
 {
     internal static readonly StyledProperty<Thickness> FrameMarginProperty =
@@ -72,7 +75,7 @@ internal sealed class DropCue : TemplatedControl
         private set => SetValue(FrameHeightProperty, value);
     }
 
-    /// <summary>Where the caption stands in the cue: low in the frame and centred on it, as near as the window's width lets a whole caption.</summary>
+    /// <summary>Where the caption stands in the cue: low in the frame, or over a row, and centred on it, as near as the window's width lets a whole caption.</summary>
     internal Thickness CaptionMargin
     {
         get => GetValue(CaptionMarginProperty);
@@ -100,7 +103,7 @@ internal sealed class DropCue : TemplatedControl
         set => SetValue(CaptionRoomProperty, value);
     }
 
-    /// <summary>How far over the frame's foot the caption stands; the theme's.</summary>
+    /// <summary>How far over the frame's foot the caption stands, or over the top of a row, which it would cover; the theme's.</summary>
     internal double CaptionLift
     {
         get => GetValue(CaptionLiftProperty);
@@ -136,6 +139,9 @@ internal sealed class DropCue : TemplatedControl
     {
         ArgumentNullException.ThrowIfNull(target);
 
+        var isRow = target is ListBoxItem;
+        PseudoClasses.Set(":row", isRow);
+
         // The part of the target on show, so the frame and its caption never stand past the window's edge.
         var over = this.GetVisualParent() ?? this;
         var at = target.TranslatePoint(default, over) ?? default;
@@ -147,7 +153,7 @@ internal sealed class DropCue : TemplatedControl
         // Centred on the frame by moving the caption's centre from the window's, no further than leaves room for its widest.
         var room = over.Bounds.Width;
         var shift = Math.Clamp(shown.Center.X - (room / 2), -Math.Max(0, (room - CaptionRoom) / 2), Math.Max(0, (room - CaptionRoom) / 2));
-        var under = over.Bounds.Height - shown.Bottom + CaptionLift;
+        var under = over.Bounds.Height - (isRow ? shown.Top : shown.Bottom) + CaptionLift;
         CaptionMargin = new Thickness(Math.Max(0, 2 * shift), 0, Math.Max(0, -2 * shift), under);
         Caption = caption;
         CaptionWords = words;

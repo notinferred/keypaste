@@ -89,27 +89,23 @@ internal sealed partial class ShellViewModel
         };
     }
 
-    /// <summary>A folder's menu: Delete folder…, which asks first, naming what goes with it: its items and any folder under it, to Trash where the vault keeps one.</summary>
+    /// <summary>A folder's menu: Delete folder…, which asks first, naming the folders deleted with it and how many items go to Trash.</summary>
     internal void DeleteFolder(FolderRow folder)
     {
         ArgumentNullException.ThrowIfNull(folder);
 
         var going = VaultFolders.Beneath(folder.Vault.Folders, folder.GroupPath);
         var items = going.Sum(beneath => beneath.Count);
-        var recycles = folder.Vault.Session.Read(vault => vault.RecyclesDeletedEntries, false);
         var others = going.Where(beneath => beneath.GroupPath != folder.GroupPath).Select(beneath => beneath.Name).ToList();
-        var holds = UseText.Items(items);
-        var with = others.Count == 0 ? string.Empty : ", " + UseText.WithFoldersInside(others.Count, string.Join(", ", others));
+        var holds = items > 0 || others.Count > 0;
 
         FolderPrompt = new FolderPrompt(FolderAsk.Delete, folder.Vault, folder.GroupPath, ConfirmFolderAsync, CloseFolderPrompt)
         {
             Heading = $"Delete the folder {folder.Name}?",
-            Detail = recycles
-                ? $"It and its {holds}{with} go to Trash, where each item can be restored."
-                : items == 0 && others.Count == 0
-                    ? "This vault keeps no Trash, so the folder is deleted for good."
-                    : "This vault keeps no Trash, so only an empty folder can be deleted. Move its items out first.",
-            ConfirmLabel = recycles ? Strings.MoveToTrash : Strings.DeleteForGood,
+            Detail = holds && !folder.Vault.Session.Read(vault => vault.RecyclesDeletedEntries, false)
+                ? "This vault keeps no Trash, so only an empty folder can be deleted. Move its items out first."
+                : UseText.DeletingFolder(items, others.Count, string.Join(", ", others)),
+            ConfirmLabel = Strings.DeleteFolder,
         };
     }
 
@@ -132,59 +128,150 @@ internal sealed partial class ShellViewModel
             return;
         }
 
+        // An edit in the folder ends with its item in Trash, so it is asked about before anything is deleted.
+        if (prompt.Ask == FolderAsk.Delete && EntriesInView?.DraftPlace is { } draft && ReferenceEquals(draft.Vault, session)
+            && VaultFolders.Holds(prompt.GroupPath, draft.GroupPath, StringComparison.Ordinal))
+        {
+            FolderPrompt = null;
+            Leave(() => Forget(ChangeFolderAsync(prompt, name)));
+            return;
+        }
+
+        await ChangeFolderAsync(prompt, name).ConfigureAwait(true);
+    }
+
+    private async Task ChangeFolderAsync(FolderPrompt prompt, string name)
+    {
+        var session = prompt.Vault.Session;
         var sight = prompt.Ask == FolderAsk.Rename ? RenameSightNote(prompt.Vault, prompt.GroupPath, name) : null;
         var path = string.Empty;
-        var write = await session.WriteAsync(
+        DeletedGroup? deleted = null;
+        var write = await session.WriteOrTakeBackAsync(
             vault => prompt.Ask switch
             {
                 FolderAsk.New => vault.CreateGroup(string.Empty, name, out path),
                 FolderAsk.Rename => vault.RenameGroup(prompt.GroupPath, name, out path),
-                _ => vault.DeleteGroup(prompt.GroupPath),
+                _ => vault.DeleteGroup(prompt.GroupPath, out deleted),
             },
-            outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Recycled or GroupOutcome.DeletedPermanently).ConfigureAwait(true);
+            outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Deleted).ConfigureAwait(true);
 
         if (write.Problem("try again") is { } problem)
         {
-            prompt.Problem = problem;
+            Refuse(prompt, problem);
             return;
         }
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {
-            prompt.Problem = FolderRefusal(write.Value);
+            Refuse(prompt, FolderRefusal(write.Value));
             return;
         }
 
         FolderPrompt = null;
-        Count(session);
 
-        if (prompt.Ask == FolderAsk.Delete && _folder is { } shown && (shown == prompt.GroupPath || shown.StartsWith(prompt.GroupPath + "/", StringComparison.Ordinal)))
+        if (prompt.Ask == FolderAsk.Delete)
         {
-            ShowVault(prompt.Vault);
+            FollowFolders(prompt.Vault, prompt.GroupPath, null);
+            OfferFolderBack(prompt.Vault, deleted!);
+            return;
         }
-        else if (prompt.Ask == FolderAsk.Rename && _place == ItemPlace.Folder && _folder is { } renamed && prompt.Vault == _itemsVault
-                 && (renamed == prompt.GroupPath || renamed.StartsWith(prompt.GroupPath + "/", StringComparison.Ordinal)))
+
+        FollowFolders(prompt.Vault, prompt.Ask == FolderAsk.Rename ? prompt.GroupPath : null, path);
+
+        if (prompt.ThenMovesChosen)
         {
-            var now = path + renamed[prompt.GroupPath.Length..];
-            ShowPlace(prompt.Vault, ItemPlace.Folder, folder: now);
-        }
-        else if (prompt.Ask == FolderAsk.New && prompt.ThenMovesChosen)
-        {
-            _ = EntriesInView?.MoveChosenAsync(path);
-        }
-        else
-        {
-            EntriesInView?.Reload();
+            Forget(EntriesInView?.MoveChosenAsync(path));
         }
 
         ShowToast(
-            prompt.Ask switch
-            {
-                FolderAsk.New => $"Made the folder {VaultFolders.NameOf(path)}.",
-                FolderAsk.Rename => sight is null ? $"Renamed the folder to {VaultFolders.NameOf(path)}." : $"Renamed the folder to {VaultFolders.NameOf(path)}. {sight}",
-                _ => write.Value == GroupOutcome.Recycled ? "Moved the folder and its items to Trash." : "Deleted the folder.",
-            },
+            prompt.Ask == FolderAsk.New ? $"Made the folder {VaultFolders.NameOf(path)}."
+                : sight is null ? $"Renamed the folder to {VaultFolders.NameOf(path)}." : $"Renamed the folder to {VaultFolders.NameOf(path)}. {sight}",
             ToastTone.Success);
+    }
+
+    /// <summary>Says in the folder's dialog why nothing changed, opening it again where a discarded edit closed it.</summary>
+    private void Refuse(FolderPrompt prompt, string problem)
+    {
+        prompt.Problem = problem;
+        FolderPrompt = prompt;
+    }
+
+    /// <summary>
+    /// Shows a vault's folders as they are after one was made, renamed, deleted or put back: the sidebar and its counts, the folder in view under
+    /// its new name or every item once it is gone, and the screen in view.
+    /// </summary>
+    /// <param name="vault">The vault whose folders changed.</param>
+    /// <param name="from">The folder renamed or deleted, by the path it had, or null for one made or put back.</param>
+    /// <param name="to">The path it has now, or null once deleted.</param>
+    private void FollowFolders(VaultSection vault, string? from = null, string? to = null)
+    {
+        if (from is not null && vault == _itemsVault && _folder is { } shown && VaultFolders.Holds(from, shown, StringComparison.Ordinal))
+        {
+            _folder = EntriesViewModel.Followed(shown, from, to);
+            _place = _folder is null ? ItemPlace.All : _place;
+        }
+
+        Count(vault.Session);
+
+        switch (Content)
+        {
+            case EntriesViewModel entries:
+                entries.FollowPlaces(vault == _itemsVault ? from : null, to);
+                entries.ListSubtitle = ListSubtitle();
+                break;
+            case TrashViewModel trash:
+                trash.Load();
+                break;
+        }
+
+        RebuildSidebar();
+        OnPropertyChanged(nameof(SelectedSidebarRow));
+        OnPropertyChanged(nameof(SearchPlaceholder));
+        OnPropertyChanged(nameof(NewItemHeading));
+    }
+
+    /// <summary>Reports a folder's deletion with Undo, in the notice from any screen and as ⌘Z on Items.</summary>
+    private void OfferFolderBack(VaultSection vault, DeletedGroup deleted)
+    {
+        foreach (var item in deleted.Items)
+        {
+            vault.Session.NotePersonDeleted(item);
+        }
+
+        bool Reverse(Vault open) => open.RestoreDeletedGroup(deleted) == GroupOutcome.Restored;
+        var offer = OfferFoldersUndo(vault.Session, UseText.DeletedFolder(deleted.Items.Count), Reverse);
+        EntriesInView?.HoldFoldersUndo(Reverse, vault.Session, () => FollowFolders(vault), offer);
+    }
+
+    /// <summary>Reports a move or a folder's deletion with an Undo that works from any screen.</summary>
+    /// <returns>The notice's Undo, which goes once the change is undone another way.</returns>
+    private ToastAction OfferFoldersUndo(AppVaultSession session, string said, Func<Vault, bool> reverse)
+    {
+        var offer = FoldersUndo(session, reverse);
+        ShowToast(said, ToastTone.Success, offer);
+        return offer;
+    }
+
+    private ToastAction FoldersUndo(AppVaultSession session, Func<Vault, bool> reverse) =>
+        new(Strings.Undo, () => Forget(UndoFoldersAsync(session, reverse)));
+
+    private async Task UndoFoldersAsync(AppVaultSession session, Func<Vault, bool> reverse)
+    {
+        var write = await session.WriteOrTakeBackAsync(reverse, reversed => reversed).ConfigureAwait(true);
+
+        if (write.Problem("undo this again") is { } problem)
+        {
+            ShowToast(problem, ToastTone.Warning, write.Outcome == WriteOutcome.Locked ? null : FoldersUndo(session, reverse));
+            return;
+        }
+
+        if (write.Outcome == WriteOutcome.NothingToSave)
+        {
+            ShowToast(EntriesViewModel.CouldNotUndo, ToastTone.Warning);
+            return;
+        }
+
+        FollowFolders(SectionOf(session));
     }
 
     /// <summary>

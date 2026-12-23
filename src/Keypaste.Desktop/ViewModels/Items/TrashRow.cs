@@ -77,7 +77,7 @@ internal sealed class TrashRow
     internal string Where => OriginalGroupPath switch
     {
         _ when Project is { } project => EntryNameSanitizer.Sanitize(project).Text,
-        null => "a group that is gone",
+        null => Strings.DeletedFolder,
         { Length: 0 } => Strings.NoFolder,
         var path => EntryNameSanitizer.SanitizePath(path).Text,
     };
