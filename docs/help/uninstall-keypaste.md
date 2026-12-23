@@ -19,7 +19,7 @@ If keypaste can't remove itself, it says what is left: see [By hand](#by-hand).
 
 - **Removed:** keypaste in each AI tool, browser fill in each browser, Open at login, the `keypaste` command, `keypaste:` links, keypaste's Windows Hello or Touch ID keys, and the app.
 - **Moved to the Trash,** or the Recycle Bin on Windows: your settings and the agents' rules, and the activity log, in one folder, unless you untick them. Empty the Trash to delete them for good.
-- **Kept if you untick it:** your settings and agent rules, or your activity log, in the `.keypaste` folder. It works again if you install keypaste later.
+- **Kept if you untick it:** your settings and agent rules, or your activity log, in the `.keypaste` folder. It works again if you install keypaste later. If you keep activity for more than a year, keep both: that choice is one of the settings.
 - **Kept:** your vaults and their backups, your key files, your keypaste account, which this computer is signed out of, and any file in the `.keypaste` folder that keypaste didn't write. Each AI tool's settings file as it was before keypaste stays beside it, named `<name>.keypaste-backup`.
 
 Until you open keypaste again, an AI tool, a terminal or a browser won't start it. Remove the browser extension from your browser's extensions page.
