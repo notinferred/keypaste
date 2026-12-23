@@ -237,6 +237,10 @@
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <!-- What is wrong is said under the line, so the input keeps no room for it and the name stays in the row's middle. -->
+  <Style Selector="Border.name-line TextBox.bare /template/ DataValidationErrors /template/ ContentControl#InlineDataValidationContentControl">
+    <Setter Property="Margin" Value="0" />
+  </Style>
   <!-- Under the name, past the row's icon and the gap after it, in the danger text on the chosen row too, whose captions take the row's ink. -->
   <Style Selector="StackPanel.name-edit > TextBlock.caption">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />

@@ -58,9 +58,11 @@ public sealed class RenameStageTests
     {
         using var shell = new RenderedShell("keypaste-stage-rename-taken-", Seed);
         var box = Begin(shell, "staging");
+        var name = DrawnName.Of(shell, box);
         Retype(shell, box, "prod");
         WindowInput.Enter(shell.Window);
         shell.Settle();
+        name.AssertIs(DrawnName.Of(shell, box));
 
         var problem = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text is { Name: "StageRenameProblem", IsEffectivelyVisible: true });
         Assert.Equal("prod is already a stage of billing.", problem.Text);
