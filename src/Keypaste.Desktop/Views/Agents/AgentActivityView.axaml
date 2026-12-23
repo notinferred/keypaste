@@ -486,9 +486,9 @@
     </ctl:ListDetail>
   </Grid>
 
-  <!-- Connect, as a sheet over the screen (216, A51): the tools found, one ticked, over its part; or one tool's part alone. A tool's
-       part shows the lines keypaste adds and the vaults it will reach, Set it up by hand closed, then Cancel and Connect <tool>; once
-       connected, whether the tool reaches keypaste and Done. -->
+  <!-- Connect, as a sheet over the screen (216, A51): the tools found, over the part of each one ticked; or one tool's part alone. A tool's
+       part shows the lines keypaste adds, Set it up by hand closed, over the vaults it will reach, then Cancel and Connect <tool>; once
+       connected, whether the tool reaches keypaste and Done. Several ticked reach the same vaults and connect together. -->
   <ctl:WindowSheet Name="ConnectSheet" IsOpen="{Binding HasSheet}">
     <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
@@ -507,7 +507,7 @@
                 <DataTemplate x:DataType="agentsvm:ConnectChoice">
                   <Grid Classes="found-row" ColumnDefinitions="*,Auto">
                     <CheckBox Name="ConnectFoundTool" Content="{Binding Title}" IsChecked="{Binding IsChosen, Mode=OneWay}" IsEnabled="{Binding CanChoose}"
-                              Command="{Binding $parent[ItemsControl].((agentsvm:ConnectSheetViewModel)DataContext).ConnectCommand}"
+                              Command="{Binding $parent[ItemsControl].((agentsvm:ConnectSheetViewModel)DataContext).TickCommand}"
                               CommandParameter="{Binding Row}"
                               AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Status}" />
                     <TextBlock Grid.Column="1" Text="{Binding Status}" ToolTip.Tip="{Binding Row.StatusDetail}" />
@@ -518,7 +518,7 @@
 
             <!-- The entry for any MCP tool, and the name its rules are kept under, while no tool found is ticked. -->
             <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
-                      IsVisible="{Binding Chosen, Converter={x:Static ObjectConverters.IsNull}}"
+                      IsVisible="{Binding !IsChosen}"
                       AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
               <StackPanel Classes="section">
                 <ctl:BoxedTable Classes="in-sheet">
@@ -601,129 +601,60 @@
               </Grid>
             </StackPanel>
 
-            <!-- Exactly what connecting adds, or the tool's own command it runs; the whole plan and every full path are its tip. -->
-            <StackPanel Name="ConnectPlan" IsVisible="{Binding IsReady}">
-              <Grid Classes="lines-label" ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding AddsHeading}" />
-                <TextBlock Grid.Column="1" Name="ConnectPlace" Classes="mono" Text="{Binding AddsPlace}" ctl:MachineRuns.InText="True" />
-              </Grid>
-              <ctl:BoxedTable Classes="diff" ToolTip.Tip="{Binding ActionTip}" AutomationProperties.HelpText="{Binding ActionTip}">
-                <SelectableTextBlock Name="ConnectLines" Classes="diff-lines" Text="{Binding AddedLines}" Classes.plain="{Binding AddsCommand}" />
-              </ctl:BoxedTable>
-            </StackPanel>
-            <!-- What Save changes, and that connecting or Save replaces a narrower reach the tool's entry holds, said before it is pressed. -->
-            <TextBlock Name="ConnectNote" Classes="sheet-sub" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}" IsVisible="{Binding ShowsActionNote}"
-                       AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
+            <agents:ConnectPlanView />
 
-            <!-- The vaults the tool will reach; with several to choose from, its menu ticks All vaults or each vault. -->
-            <ctl:BoxedTable Classes="in-sheet" IsVisible="{Binding ShowsReach}">
-              <ctl:GroupedRows>
-                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Reaches}">
-                  <TextBlock Name="ConnectReach" Classes="cell" Text="{Binding ReachWords}" ToolTip.Tip="{Binding ReachWords}" />
-                  <ctl:FieldRow.Actions>
-                    <Button Name="ConnectReachMenu" Classes="quiet" IsVisible="{Binding ChoosesReach}">
-                      <AutomationProperties.Name>
-                        <MultiBinding StringFormat="{}{0}, {1}">
-                          <Binding Source="{x:Static res:Strings.Reaches}" />
-                          <Binding Path="ReachWords" />
-                        </MultiBinding>
-                      </AutomationProperties.Name>
-                      <StackPanel>
-                        <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
-                      </StackPanel>
-                      <Button.Flyout>
-                        <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding ReachMenu}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
-                      </Button.Flyout>
-                    </Button>
-                  </ctl:FieldRow.Actions>
-                </ctl:FieldRow>
-              </ctl:GroupedRows>
-            </ctl:BoxedTable>
+            <agents:ConnectReachView />
 
-            <!-- Whether the tool reaches keypaste once connected, and why not; then what connecting did and the copy it kept. -->
-            <ctl:Note IsVisible="{Binding HasCheckMessage}" Classes.warn="{Binding !Reaches}">
-              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
-                <ctl:KpIcon Classes="small ok" Icon="check" IsVisible="{Binding Reaches}" />
-                <ctl:KpIcon Classes="small warn" Icon="alert-triangle" IsVisible="{Binding !Reaches}" />
-                <TextBlock Grid.Column="1" Name="CheckMessage" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding CheckMessage}" Text="{Binding CheckMessage}" />
-              </Grid>
-            </ctl:Note>
-            <ctl:Note Classes="warn" IsVisible="{Binding HasRunFailure}">
-              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
-                <ctl:KpIcon Classes="small warn" Icon="alert-triangle" />
-                <TextBlock Grid.Column="1" Name="ConnectFailure" Classes="note-text" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" />
-              </Grid>
-            </ctl:Note>
-            <TextBlock Name="ConnectMessage" Classes="sheet-sub" ctl:MachineRuns.InText="True" ctl:Announcer.Says="{Binding Message}" Text="{Binding Message}" IsVisible="{Binding ShowsMessageLine}" />
-            <TextBlock Name="KeptCopy" Classes="sheet-sub" Text="{Binding KeptCopy}" IsVisible="{Binding HasKeptCopy}" />
+            <agents:ConnectResultView />
 
             <StackPanel Classes="busy-line form-buttons end" IsVisible="{Binding ChangesReach}">
               <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
                       Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
               <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
             </StackPanel>
+          </StackPanel>
+          </Panel>
 
-            <!-- The tool's entry to paste into its file by hand, for when connecting here isn't wanted. -->
-            <Expander Name="ToolManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
-                      AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
-              <Expander.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="ShowsConfig" />
-                  <Binding Path="!Reaches" />
-                </MultiBinding>
-              </Expander.IsVisible>
-              <StackPanel>
-                <Grid Classes="lines-label" ColumnDefinitions="*,Auto">
-                  <TextBlock Text="{Binding ByHandHeading}" />
-                  <TextBlock Grid.Column="1" Name="ConfigPlace" Classes="mono" Text="{Binding AddsPlace}" ctl:MachineRuns.InText="True" />
-                </Grid>
-                <ctl:BoxedTable Classes="diff">
-                  <SelectableTextBlock Name="ToolConfig" Classes="diff-lines plain" Text="{Binding ByHandLines}" />
-                </ctl:BoxedTable>
-                <Button Name="CopyToolConfig" Classes="sm terminal-copy" HorizontalAlignment="Right" Content="{x:Static res:Strings.Copy}"
-                        AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
-              </StackPanel>
-            </Expander>
+          <Panel IsVisible="{Binding ConnectsSeveral}">
+          <StackPanel Classes="sheet-body" DataContext="{Binding Tools}" x:DataType="agentsvm:ConnectToolsViewModel">
+            <ItemsControl Name="ConnectParts" ItemsSource="{Binding Parts}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Classes="sheet-body" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="agentsvm:ConnectClientViewModel">
+                  <StackPanel Classes="sheet-body">
+                    <agents:ConnectPlanView />
+                    <agents:ConnectResultView />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <agents:ConnectReachView DataContext="{Binding Reaching}" />
           </StackPanel>
           </Panel>
 
           <!-- The sheet's foot: Open in the tool at the left while it can add keypaste itself; Cancel and Connect while a plan waits,
                Connect again after a failure, Done otherwise. -->
           <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
-            <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}">
-              <Button.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="Connection.OffersInstallLink" FallbackValue="False" />
-                  <Binding Path="Connection.IsReady" FallbackValue="False" />
-                </MultiBinding>
-              </Button.IsVisible>
-            </Button>
+            <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}"
+                    IsVisible="{Binding Tools.OffersInstallLink, FallbackValue=False}" />
             <StackPanel Grid.Column="2">
               <Button Name="CancelConnect" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseSheetCommand}"
-                      IsVisible="{Binding Connection.IsReady, FallbackValue=False}" />
-              <Button Name="CloseSheet" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}">
-                <Button.IsVisible>
-                  <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding Path="ShowsDone" />
-                    <Binding Path="!Connection.ConfirmsRemoval" FallbackValue="True" />
-                  </MultiBinding>
-                </Button.IsVisible>
-                <Classes.primary>
-                  <MultiBinding Converter="{x:Static BoolConverters.And}">
-                    <Binding Path="Connection.Connects" FallbackValue="False" />
-                    <Binding Path="!Connection.HasFailure" FallbackValue="False" />
-                  </MultiBinding>
-                </Classes.primary>
-              </Button>
-              <Button Name="ConnectAgain" Classes="primary" Content="{x:Static res:Strings.ConnectAgain}" Command="{Binding Connection.ConnectAgainCommand, FallbackValue={x:Null}}"
-                      IsVisible="{Binding Connection.HasFailure, FallbackValue=False}" />
-              <Button Name="RunConnection" Classes="primary" Classes.busy="{Binding Connection.IsRunning, FallbackValue=False}"
-                      AutomationProperties.Name="{Binding Connection.ActionLabel, FallbackValue={x:Null}}"
-                      Command="{Binding Connection.ConfirmCommand, FallbackValue={x:Null}}" IsVisible="{Binding Connection.IsReady, FallbackValue=False}">
+                      IsVisible="{Binding Tools.IsReady, FallbackValue=False}" />
+              <Button Name="CloseSheet" Classes.primary="{Binding Tools.DoneLeads, FallbackValue=False}" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}"
+                      IsVisible="{Binding ShowsDone}" />
+              <Button Name="ConnectAgain" Classes="primary" Content="{x:Static res:Strings.ConnectAgain}" Command="{Binding Tools.ConnectAgainCommand, FallbackValue={x:Null}}"
+                      IsVisible="{Binding Tools.HasFailure, FallbackValue=False}" />
+              <Button Name="RunConnection" Classes="primary" Classes.busy="{Binding Tools.IsRunning, FallbackValue=False}"
+                      AutomationProperties.Name="{Binding Tools.ActionLabel, FallbackValue={x:Null}}"
+                      Command="{Binding Tools.ConfirmCommand, FallbackValue={x:Null}}" IsVisible="{Binding Tools.IsReady, FallbackValue=False}">
                 <StackPanel Classes="busy-line">
-                  <ctl:Spinner IsVisible="{Binding Connection.IsRunning, FallbackValue=False}" />
-                  <TextBlock Text="{Binding Connection.ActionLabel, FallbackValue={x:Null}}" IsVisible="{Binding !Connection.IsRunning, FallbackValue=True}" />
-                  <TextBlock Text="{x:Static res:Strings.Connecting}" IsVisible="{Binding Connection.IsRunning, FallbackValue=False}" />
+                  <ctl:Spinner IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
+                  <TextBlock Text="{Binding Tools.ActionLabel, FallbackValue={x:Null}}" IsVisible="{Binding !Tools.IsRunning, FallbackValue=True}" />
+                  <TextBlock Text="{x:Static res:Strings.Connecting}" IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
                 </StackPanel>
               </Button>
             </StackPanel>

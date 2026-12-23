@@ -308,6 +308,48 @@ public sealed class AgentActivityViewTests
         Assert.DoesNotContain(":error", name.Classes);
     });
 
+    /// <summary>
+    /// Ticking a second tool shows each one's lines under a heading that names it, over one Reaches row for both, and Connect says how many;
+    /// taking a tick away leaves the other tool's part as it is drawn alone (216).
+    /// </summary>
+    [Fact]
+    public Task Several_tools_ticked_show_each_ones_lines_over_one_Reaches_row() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        agents.Model.StartConnectCommand.Execute(null);
+        await agents.Model.Opening;
+        agents.Settle();
+        var sheet = agents.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet");
+        T[] On<T>(string name) where T : Control => [.. sheet.GetVisualDescendants().OfType<T>().Where(control => control.Name == name && control.IsEffectivelyVisible)];
+        var second = On<CheckBox>("ConnectFoundTool").First(box => box is { IsChecked: false, IsEffectivelyEnabled: true });
+
+        WindowInput.Tap(agents.Window, second);
+        await agents.Model.Opening;
+        agents.Settle();
+
+        var parts = agents.Model.Tools!.Parts;
+        Assert.Equal(2, parts.Count);
+        Assert.Equal(2, On<CheckBox>("ConnectFoundTool").Count(box => box.IsChecked == true));
+        Assert.Equal(parts.Select(part => part.AddedLines), On<SelectableTextBlock>("ConnectLines").Select(lines => lines.Text));
+        Assert.All(parts, part => Assert.Contains(part.Client.DisplayName, part.AddsHeading, StringComparison.Ordinal));
+        Assert.Single(On<TextBlock>("ConnectReach"));
+        Assert.Empty(On<Expander>("ToolManualSetup"));
+        Assert.Empty(On<Expander>("ManualSetup"));
+        Assert.Empty(On<Button>("OpenInstallLink"));
+        var connect = Assert.Single(On<Button>("RunConnection"));
+        Assert.True(connect.IsEffectivelyEnabled);
+        Assert.Equal("Connect 2 tools", Avalonia.Automation.AutomationProperties.GetName(connect));
+        Assert.Single(On<Button>("CancelConnect"));
+        Assert.Empty(On<Button>("CloseSheet"));
+
+        WindowInput.Tap(agents.Window, On<CheckBox>("ConnectFoundTool").First(box => box.IsChecked == true));
+        agents.Settle();
+
+        Assert.Single(On<SelectableTextBlock>("ConnectLines"));
+        Assert.Single(On<Expander>("ToolManualSetup"));
+        Assert.Equal(agents.Model.Connection!.ActionLabel, Avalonia.Automation.AutomationProperties.GetName(connect));
+    });
+
     /// <summary>Whether the named text is on screen; a closed disclosure may not have made it at all.</summary>
     private static bool Shown(Visual within, string name) =>
         within.GetVisualDescendants().OfType<SelectableTextBlock>().Any(block => block.Name == name && block.IsEffectivelyVisible);

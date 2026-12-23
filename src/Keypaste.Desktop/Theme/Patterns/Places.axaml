@@ -308,6 +308,7 @@
   </Style>
   <Style Selector="Grid.found-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFoundRowHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpFoundRowMargin}" />
   </Style>
   <Style Selector="Grid.found-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />

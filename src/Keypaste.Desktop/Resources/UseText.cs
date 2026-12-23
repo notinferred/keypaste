@@ -62,6 +62,15 @@ internal static class UseText
     /// <summary>The Connect sheet's primary action, naming the tool: <c>Connect Cursor</c>.</summary>
     internal static string ConnectTool(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolValue, tool);
 
+    /// <summary>The Connect sheet's primary action with several tools ticked: <c>Connect 2 tools</c>.</summary>
+    internal static string ConnectTools(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolsValue, count);
+
+    /// <summary>What heads the lines keypaste adds to one of several tools: <c>keypaste adds these lines to Cursor</c>.</summary>
+    internal static string KeypasteAddsTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteAddsTheseLinesToValue, tool);
+
+    /// <summary>What heads the command keypaste runs for one of several tools: <c>keypaste runs this command for Claude Code</c>.</summary>
+    internal static string KeypasteRunsThisCommandFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteRunsThisCommandForValue, tool);
+
     /// <summary>What heads the entry to paste by hand: <c>Add these lines to Cursor’s settings</c>.</summary>
     internal static string AddTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesToValue, tool);
 

@@ -249,6 +249,7 @@ public static class Strings
     public static string ConnectAnAIToolEllipsis => Manager.GetString("ConnectAnAIToolEllipsis", CultureInfo.CurrentUICulture)!;
     public static string ConnectLabel => Manager.GetString("ConnectLabel", CultureInfo.CurrentUICulture)!;
     public static string ConnectToolValue => Manager.GetString("ConnectToolValue", CultureInfo.CurrentUICulture)!;
+    public static string ConnectToolsValue => Manager.GetString("ConnectToolsValue", CultureInfo.CurrentUICulture)!;
     public static string Connected => Manager.GetString("Connected", CultureInfo.CurrentUICulture)!;
     public static string ConnectedThroughValue => Manager.GetString("ConnectedThroughValue", CultureInfo.CurrentUICulture)!;
     public static string Connecting => Manager.GetString("Connecting", CultureInfo.CurrentUICulture)!;
@@ -639,6 +640,7 @@ public static class Strings
     public static string KeypasteAccount => Manager.GetString("KeypasteAccount", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAddedNothingHereThatNeedsRemoving => Manager.GetString("KeypasteAddedNothingHereThatNeedsRemoving", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAddsTheseLines => Manager.GetString("KeypasteAddsTheseLines", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteAddsTheseLinesToValue => Manager.GetString("KeypasteAddsTheseLinesToValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCantChangeAIToolsConnectionsHere => Manager.GetString("KeypasteCantChangeAIToolsConnectionsHere", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCantReadItsAgentSettings => Manager.GetString("KeypasteCantReadItsAgentSettings", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCantRecoverThisPassword => Manager.GetString("KeypasteCantRecoverThisPassword", CultureInfo.CurrentUICulture)!;
@@ -666,6 +668,7 @@ public static class Strings
     public static string KeypasteOpensOnlyWebAddressesStartingHttpX58cb44 => Manager.GetString("KeypasteOpensOnlyWebAddressesStartingHttpX58cb44", CultureInfo.CurrentUICulture)!;
     public static string KeypasteRemovesTheseLines => Manager.GetString("KeypasteRemovesTheseLines", CultureInfo.CurrentUICulture)!;
     public static string KeypasteRunsThisCommand => Manager.GetString("KeypasteRunsThisCommand", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteRunsThisCommandForValue => Manager.GetString("KeypasteRunsThisCommandForValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsAvailable => Manager.GetString("KeypasteValueIsAvailable", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsReady => Manager.GetString("KeypasteValueIsReady", CultureInfo.CurrentUICulture)!;
     public static string KeypasteVersionValue => Manager.GetString("KeypasteVersionValue", CultureInfo.CurrentUICulture)!;

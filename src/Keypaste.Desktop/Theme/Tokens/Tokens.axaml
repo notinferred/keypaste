@@ -1061,11 +1061,12 @@
   <x:Double x:Key="KpStatusDotGap">7</x:Double>
   <x:Double x:Key="KpCellNoteGap">6</x:Double>
   <x:Double x:Key="KpSectionHeadGap">12</x:Double>
-  <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high; a table's names 110 wide. -->
+  <!-- The Connect sheet (216, A51): a lines box's words 10 in and 8 down, at 1.6 lines, 6 under its label; a found tool's row 40 high, its tick 10 in; a table's names 110 wide. -->
   <Thickness x:Key="KpDiffPad">10,8</Thickness>
   <x:Double x:Key="KpDiffLineHeight">19.2</x:Double>
   <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
   <x:Double x:Key="KpFoundRowHeight">40</x:Double>
+  <Thickness x:Key="KpFoundRowMargin">10,0</Thickness>
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->

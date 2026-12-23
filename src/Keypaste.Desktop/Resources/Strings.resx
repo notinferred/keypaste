@@ -1489,6 +1489,9 @@
   <data name="ConnectToolValue" xml:space="preserve"><value>Connect {0}</value></data>
   <data name="AddTheseLinesToValue" xml:space="preserve"><value>Add these lines to {0}’s settings</value></data>
   <data name="KeypasteAddsTheseLines" xml:space="preserve"><value>keypaste adds these lines</value></data>
+  <data name="KeypasteAddsTheseLinesToValue" xml:space="preserve"><value>keypaste adds these lines to {0}</value></data>
+  <data name="KeypasteRunsThisCommandForValue" xml:space="preserve"><value>keypaste runs this command for {0}</value></data>
+  <data name="ConnectToolsValue" xml:space="preserve"><value>Connect {0} tools</value></data>
   <data name="KeypasteKeptACopyOfTheFile" xml:space="preserve"><value>keypaste kept a copy of the file as it was, beside it.</value></data>
   <data name="Reaches" xml:space="preserve"><value>Reaches</value></data>
   <data name="Connecting" xml:space="preserve"><value>Connecting…</value></data>

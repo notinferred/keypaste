@@ -1,0 +1,25 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agentsvm="using:Keypaste.Desktop.ViewModels.Agents"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Agents.ConnectPlanView"
+             x:DataType="agentsvm:ConnectClientViewModel"
+             IsVisible="{Binding ShowsPlan}">
+
+  <StackPanel Classes="sheet-body">
+    <!-- Exactly what connecting adds, or the tool's own command it runs; the whole plan and every full path are its tip. -->
+    <StackPanel Name="ConnectPlan" IsVisible="{Binding IsReady}">
+      <Grid Classes="lines-label" ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding AddsHeading}" />
+        <TextBlock Grid.Column="1" Name="ConnectPlace" Classes="mono" Text="{Binding AddsPlace}" ctl:MachineRuns.InText="True" />
+      </Grid>
+      <ctl:BoxedTable Classes="diff" ToolTip.Tip="{Binding ActionTip}" AutomationProperties.HelpText="{Binding ActionTip}">
+        <SelectableTextBlock Name="ConnectLines" Classes="diff-lines" Text="{Binding AddedLines}" Classes.plain="{Binding AddsCommand}" />
+      </ctl:BoxedTable>
+    </StackPanel>
+    <!-- What Save changes, and that connecting or Save replaces a narrower reach the tool's entry holds, said before it is pressed. -->
+    <TextBlock Name="ConnectNote" Classes="sheet-sub" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}" IsVisible="{Binding ShowsActionNote}"
+               AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
+  </StackPanel>
+</UserControl>
