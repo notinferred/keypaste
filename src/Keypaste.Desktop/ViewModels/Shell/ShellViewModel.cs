@@ -207,7 +207,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Whether the notice is a toast at the window's foot: anything but a merge.</summary>
     internal bool HasToastNotice => HasNotice && !_noticeIsMerge;
 
-    /// <summary>The notice's first line, said in the ink: the upgrade's "keypaste upgraded this vault; …".</summary>
+    /// <summary>The notice's first line, said in the ink: the upgrade's "Vault upgraded. …".</summary>
     internal string? NoticeHeadline => Notice?.Split('\n', 2)[0];
 
     /// <summary>The notice's lines after its first, in muted under it, such as what an upgrade changed; null for a notice of one line.</summary>

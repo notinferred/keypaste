@@ -69,6 +69,8 @@ public static class Strings
     public static string Agent => Manager.GetString("Agent", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
     public static string AgentAccessStrip => Manager.GetString("AgentAccessStrip", CultureInfo.CurrentUICulture)!;
+    public static string AgentRulesWereReset => Manager.GetString("AgentRulesWereReset", CultureInfo.CurrentUICulture)!;
+    public static string AgentRulesWereResetOne => Manager.GetString("AgentRulesWereResetOne", CultureInfo.CurrentUICulture)!;
     public static string AgentSettingsLabel => Manager.GetString("AgentSettingsLabel", CultureInfo.CurrentUICulture)!;
     public static string AgentUsedItValue => Manager.GetString("AgentUsedItValue", CultureInfo.CurrentUICulture)!;
     public static string AgentWaitsValue => Manager.GetString("AgentWaitsValue", CultureInfo.CurrentUICulture)!;
@@ -455,6 +457,8 @@ public static class Strings
     public static string FieldTypeText => Manager.GetString("FieldTypeText", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeUrl => Manager.GetString("FieldTypeUrl", CultureInfo.CurrentUICulture)!;
     public static string FieldValue => Manager.GetString("FieldValue", CultureInfo.CurrentUICulture)!;
+    public static string FieldsGotAType => Manager.GetString("FieldsGotAType", CultureInfo.CurrentUICulture)!;
+    public static string FieldsGotATypeOne => Manager.GetString("FieldsGotATypeOne", CultureInfo.CurrentUICulture)!;
     public static string File => Manager.GetString("File", CultureInfo.CurrentUICulture)!;
     public static string FileMenu => Manager.GetString("FileMenu", CultureInfo.CurrentUICulture)!;
     public static string Filter => Manager.GetString("Filter", CultureInfo.CurrentUICulture)!;
@@ -1452,12 +1456,15 @@ public static class Strings
     public static string ValuesTagValueIsntAStageName => Manager.GetString("ValuesTagValueIsntAStageName", CultureInfo.CurrentUICulture)!;
     public static string VariableCount => Manager.GetString("VariableCount", CultureInfo.CurrentUICulture)!;
     public static string VariableCountOne => Manager.GetString("VariableCountOne", CultureInfo.CurrentUICulture)!;
+    public static string VariablesBecameItems => Manager.GetString("VariablesBecameItems", CultureInfo.CurrentUICulture)!;
+    public static string VariablesBecameItemsOne => Manager.GetString("VariablesBecameItemsOne", CultureInfo.CurrentUICulture)!;
     public static string VariesByType => Manager.GetString("VariesByType", CultureInfo.CurrentUICulture)!;
     public static string Vault => Manager.GetString("Vault", CultureInfo.CurrentUICulture)!;
     public static string VaultCount => Manager.GetString("VaultCount", CultureInfo.CurrentUICulture)!;
     public static string VaultCountOne => Manager.GetString("VaultCountOne", CultureInfo.CurrentUICulture)!;
     public static string VaultLabel => Manager.GetString("VaultLabel", CultureInfo.CurrentUICulture)!;
     public static string VaultMenu => Manager.GetString("VaultMenu", CultureInfo.CurrentUICulture)!;
+    public static string VaultUpgraded => Manager.GetString("VaultUpgraded", CultureInfo.CurrentUICulture)!;
     public static string Vaults => Manager.GetString("Vaults", CultureInfo.CurrentUICulture)!;
     public static string VaultsUnlocked => Manager.GetString("VaultsUnlocked", CultureInfo.CurrentUICulture)!;
     public static string VaultsUnlockedOne => Manager.GetString("VaultsUnlockedOne", CultureInfo.CurrentUICulture)!;

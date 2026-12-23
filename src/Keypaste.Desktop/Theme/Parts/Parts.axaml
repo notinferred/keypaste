@@ -509,13 +509,13 @@
             <ctl:KpIcon Name="Mark" Icon="{TemplateBinding Icon}" VerticalAlignment="Center"
                         Size="{StaticResource KpIconSizeHover}"
                         IsVisible="{TemplateBinding Icon, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource KpToastBodySpacing}"
+            <StackPanel Grid.Column="1" Name="Body" VerticalAlignment="Center" Spacing="{StaticResource KpToastBodySpacing}"
                         MaxWidth="{StaticResource KpNoticeTextWidth}">
               <TextBlock Name="Summary" Text="{TemplateBinding Message}" TextWrapping="Wrap" ctl:MachineRuns.InText="True"
                          ctl:MachineRuns.Words="{TemplateBinding MessageWords}"
                          ToolTip.Tip="{TemplateBinding MessageTip}" FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpText2}" />
               <TextBlock Name="Details" Text="{TemplateBinding Details}" TextWrapping="Wrap" ctl:MachineRuns.InText="True"
-                         FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpText2}"
+                         FontSize="{StaticResource KpFontSizeMeta}" Foreground="{DynamicResource KpMuted}"
                          IsVisible="{TemplateBinding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
             <StackPanel Grid.Column="2" Name="Countdown" Orientation="Horizontal" VerticalAlignment="Center"
@@ -546,6 +546,32 @@
     <!-- Set here on a state, since a link's own padding wins over a value in the template or a style with no state. -->
     <Style Selector="^:action /template/ Button#ToastOffer">
       <Setter Property="Padding" Value="{StaticResource KpToastActionPad}" />
+    </Style>
+    <!-- A report with lines under it keeps its mark, action and close on its first line. -->
+    <Style Selector="^:tall">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="{StaticResource KpToastTallPad}" />
+    </Style>
+    <Style Selector="^:tall /template/ StackPanel#Body">
+      <Setter Property="Margin" Value="{StaticResource KpToastTallBodyMargin}" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style Selector="^:tall /template/ TextBlock#Summary">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
+    <Style Selector="^:tall /template/ TextBlock#Details">
+      <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    </Style>
+    <Style Selector="^:tall /template/ ctl|KpIcon#Mark">
+      <Setter Property="VerticalAlignment" Value="Top" />
+      <Setter Property="Margin" Value="{StaticResource KpToastTallMarkGap}" />
+    </Style>
+    <Style Selector="^:tall /template/ StackPanel#Action">
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="^:tall /template/ Button#Dismiss">
+      <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
     <Style Selector="^:not(:action) /template/ StackPanel#Action">
       <Setter Property="IsVisible" Value="False" />

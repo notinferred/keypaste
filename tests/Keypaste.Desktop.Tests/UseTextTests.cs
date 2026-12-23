@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Reflection;
+using Keypaste.Core.Upgrades;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests;
@@ -99,6 +101,16 @@ public sealed class UseTextTests
             CultureInfo.CurrentCulture = previous;
         }
     }
+
+    /// <summary>The notice after an upgrade has a line for each thing it changed and none for what it didn't; rules reset alone are the notice.</summary>
+    [Theory]
+    [InlineData(14, 5, 3, "Vault upgraded. Update keypaste on your other devices.\n14 fields got a type: check the guesses.\n5 project variables became items of their own.\n3 agent rules were reset.")]
+    [InlineData(1, 1, 1, "Vault upgraded. Update keypaste on your other devices.\n1 field got a type: check the guess.\n1 project variable became an item of its own.\n1 agent rule was reset.")]
+    [InlineData(0, 0, 0, "Vault upgraded. Update keypaste on your other devices.")]
+    [InlineData(null, 0, 2, "2 agent rules were reset.")]
+    [InlineData(null, 0, 0, null)]
+    public void An_upgrade_is_told_in_a_line_for_each_change(int? fields, int variables, int rules, string? said) =>
+        Assert.Equal(said, UseText.Upgraded(new UnlockUpgrade(fields is { } typed ? new VaultUpgradeReport(typed, variables, null) : null, rules)));
 
     [Fact]
     public void Every_count_sentence_is_walked()

@@ -59,15 +59,24 @@ public sealed class ToastHitTests
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasMergeNotice);
 
-        say.Invoke(shell.Shell, ["keypaste upgraded this vault.\n14 fields got a type; check the guesses.", true, false, null]);
+        say.Invoke(shell.Shell, ["Vault upgraded. Update keypaste on your other devices.\n14 fields got a type: check the guesses.", true, false, null]);
         RenderedShell.Drain();
         Assert.False(shell.Shell.HasMergeNotice);
         var notice = shell.Named<ToastBox>("ShellNotice");
         Assert.True(notice.IsEffectivelyVisible);
-        Assert.Equal("keypaste upgraded this vault.", notice.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Summary").Text);
-        Assert.Equal("14 fields got a type; check the guesses.", notice.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Details").Text);
+        Assert.Equal("Vault upgraded. Update keypaste on your other devices.", notice.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Summary").Text);
+        Assert.Equal("14 fields got a type: check the guesses.", notice.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Details").Text);
         var close = notice.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Dismiss");
         Assert.Equal("Dismiss", AutomationProperties.GetName(close));
+        Assert.Equal(700, notice.Bounds.Width);
+        double Middle(string name)
+        {
+            var part = notice.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
+            return part.TranslatePoint(new Point(0, part.Bounds.Height / 2), notice)!.Value.Y;
+        }
+
+        Assert.Equal(Middle("Summary"), Middle("Mark"), 0.5);
+        Assert.Equal(Middle("Summary"), Middle("Dismiss"), 0.5);
         close.Command!.Execute(null);
         Assert.False(shell.Shell.HasToastNotice);
     });

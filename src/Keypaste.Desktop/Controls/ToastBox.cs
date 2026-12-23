@@ -146,6 +146,11 @@ internal sealed class ToastBox : TemplatedControl
             Announcer.SetSays(this, DismissCommand is null ? null : Details is { Length: > 0 } details ? $"{Message}\n{details}" : Message);
         }
 
+        if (change.Property == DetailsProperty)
+        {
+            PseudoClasses.Set(":tall", !string.IsNullOrEmpty(Details));
+        }
+
         if (change.Property == IsVisibleProperty && !IsVisible)
         {
             Announcer.ClearReport(this);

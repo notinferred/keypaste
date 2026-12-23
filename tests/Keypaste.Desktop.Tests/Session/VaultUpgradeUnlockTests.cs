@@ -61,10 +61,10 @@ public sealed class VaultUpgradeUnlockTests : IDisposable
         var kept = Assert.Single(VaultBackups.List(path), backup => backup.KeptApart);
         Assert.Equal(kept.Path, unlock.UpgradeBackup);
         Assert.StartsWith(
-            "keypaste upgraded this vault; update keypaste on every device that uses it.\n11 fields got a type; check the guesses.\n5 project variables moved to items of their own.",
+            "Vault upgraded. Update keypaste on your other devices.\n11 fields got a type: check the guesses.\n5 project variables became items of their own.",
             unlock.Notice,
             StringComparison.Ordinal);
-        Assert.Null(session.TakeUpgradeNotice());
+        Assert.Equal(default, session.TakeUpgrade());
         Assert.Null(session.Unlocked!.Find(UpgradeFixture.Home));
         Assert.Equal("sk-live-1", session.Unlocked.ReadField(new EntryName("env/shop", "API_KEY"), "API_KEY"));
         Assert.Equal(VaultFormat.Written, UpgradeFixture.FormatIn(path));

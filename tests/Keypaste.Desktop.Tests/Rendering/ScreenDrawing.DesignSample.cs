@@ -1021,9 +1021,9 @@ internal static partial class ScreenDrawing
             case { Icon: "info", Lines: { Count: 3 } lines }:
                 int Count(int line) => int.Parse(System.Text.RegularExpressions.Regex.Match(lines[line], @"\d+").Value, CultureInfo.InvariantCulture);
                 var kept = new VaultBackup(Path.Combine("~", "vaults", "Personal.kdbx.backups", "Personal.kept.kdbx"), _sampleNow) { KeptApart = true };
-                var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(Count(0), Count(1), kept), rulesReset: Count(2))!;
-                SetDrawnState(shell, nameof(ShellViewModel.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
-                shell.UpgradeBackup = upgraded.Backup;
+                var upgraded = new UnlockUpgrade(new Core.Upgrades.VaultUpgradeReport(Count(0), Count(1), kept), Count(2));
+                SetDrawnState(shell, nameof(ShellViewModel.Notice), Keypaste.Desktop.Resources.UseText.Upgraded(upgraded));
+                shell.UpgradeBackup = kept.Path;
                 break;
             case { Icon: "check" } done:
                 shell.ShowDone(done.Words);

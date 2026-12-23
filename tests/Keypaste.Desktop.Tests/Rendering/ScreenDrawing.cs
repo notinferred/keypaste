@@ -696,9 +696,9 @@ internal static partial class ScreenDrawing
         Save(window, output, "61-merge-notice");
 
         var kept = new VaultBackup(Path.Combine("~", "vaults", "acme.kdbx.backups", "acme.20261214T193000Z.kept.kdbx"), DateTimeOffset.UnixEpoch) { KeptApart = true };
-        var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), rulesReset: 3)!;
-        SetDrawnState(shell, nameof(shell.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
-        shell.UpgradeBackup = upgraded.Backup;
+        var upgraded = new UnlockUpgrade(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), RulesReset: 3);
+        SetDrawnState(shell, nameof(shell.Notice), Keypaste.Desktop.Resources.UseText.Upgraded(upgraded));
+        shell.UpgradeBackup = kept.Path;
         Save(window, output, "61-upgrade-notice");
         shell.UpgradeBackup = null;
         SetDrawnState(shell, nameof(shell.Notice), null);

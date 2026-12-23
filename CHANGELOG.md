@@ -45,7 +45,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - Floating notices have one × to dismiss them and at most one action, with room around it. A move offers Undo. Closing a project's `.env` notice leaves Import .env… available in ⋯. Dismissing a clipboard notice leaves the clear timer running. A saved attachment’s warning stays until you dismiss it or lock or close its vault.
 - The ready update strip stays in view while a notice floats above it. A refused download offers Open keypaste.com, and the first start after an update offers What's new.
 - The selected row stands out in a list of radio choices. A request for a missing value keeps the whole command in a scrolling box so a long command leaves the question and buttons in place.
-- **Merged saves.** When keypaste merges another program's save, the strip at the window's foot says so in one short line and names each item whose older copy is in its History.
+- **Merged saves.** When keypaste merges another program's save, the strip at the window's foot says so in one short line and names the first three items it could not simply combine, such as one whose older copy is in its History.
+- **After a vault's upgrade.** The notice in the app says in one line that the vault was upgraded and that your other devices need the update, then a short line for each thing that changed.
 - **Deleted items.** Trash shows a chosen item's fields, so you can see what you are restoring or deleting for good: hidden values are dots until you show or copy them, and nothing can be edited. Its details say where the item was, when it was deleted and when it was created, and each row in the list has its kind's icon.
 - **New item in a narrow window.** The form takes the list's place; it stayed hidden when no item was open.
 - **An empty vault.** All items offers New item beside Import in a vault that holds nothing yet, and no menu to sort or narrow an empty list.

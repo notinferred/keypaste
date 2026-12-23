@@ -88,7 +88,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private OwnerMerge? _ownerMerge;
     private MergeResult? _refusal;
     private VaultLeftBehind? _leftBehind;
-    private Core.Upgrades.UpgradeNoticeText? _upgradeNotice;
+    private UnlockUpgrade _upgrade;
     private bool _unflushed;
     private byte[]? _refusedDigest;
     private ITimer? _timer;
@@ -1414,7 +1414,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
-        var upgradeNotice = Core.Upgrades.UpgradeNotice.For(upgraded, rulesReset);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
@@ -1468,7 +1467,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _claim = claim;
                 _lifetime = new SessionLifetime();
                 _ownerMerge = null;
-                _upgradeNotice = upgradeNotice;
+                _upgrade = new UnlockUpgrade(upgraded, rulesReset);
                 ForgetRefusal();
                 _warned = false;
                 MarkActivity();
@@ -2351,14 +2350,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         Saved?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The notice of the upgrade this unlock made (<see cref="Core.Upgrades.UpgradeNotice"/>), the first time it is asked after it; null when it made none.</summary>
-    internal Core.Upgrades.UpgradeNoticeText? TakeUpgradeNotice()
+    /// <summary>What this unlock's upgrade did, the first time it is asked after it; nothing when it made none.</summary>
+    internal UnlockUpgrade TakeUpgrade()
     {
         lock (_gate)
         {
-            var notice = _upgradeNotice;
-            _upgradeNotice = null;
-            return notice;
+            var upgrade = _upgrade;
+            _upgrade = default;
+            return upgrade;
         }
     }
 

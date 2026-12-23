@@ -327,10 +327,9 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// <summary>What the shell says after an unlock: that the file is older than a copy this computer saw, and what the unlock's upgrade did.</summary>
     private string? Unlocked()
     {
-        var upgraded = _session.TakeUpgradeNotice();
-        UpgradeBackup = upgraded?.Backup;
-        var said = upgraded is null ? null : string.Join('\n', [upgraded.Headline, .. upgraded.Details]);
-        return string.Join(' ', new[] { OlderCopy(), said }.OfType<string>()) is { Length: > 0 } notice ? notice : null;
+        var upgrade = _session.TakeUpgrade();
+        UpgradeBackup = upgrade.Vault?.Backup?.Path;
+        return string.Join(' ', new[] { OlderCopy(), Resources.UseText.Upgraded(upgrade) }.OfType<string>()) is { Length: > 0 } notice ? notice : null;
     }
 
     /// <summary>The copy of the vault kept before the unlock's upgrade, which the shell's notice offers to show; null when none was kept.</summary>
