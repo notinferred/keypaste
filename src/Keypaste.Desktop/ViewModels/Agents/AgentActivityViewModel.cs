@@ -132,6 +132,9 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>The vault menu's rows, the vault shown checked.</summary>
+    internal IReadOnlyList<VaultMenuChoice> VaultMenu => VaultMenuChoice.For(VaultChoices, ShownVault, choice => ShownVault = choice);
+
     /// <summary>Shows another vault's agents and rules, set by the shell.</summary>
     internal Action<VaultChoice>? ShowVault { get; init; }
 
