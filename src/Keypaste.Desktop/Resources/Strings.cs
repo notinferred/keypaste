@@ -247,7 +247,6 @@ public static class Strings
     public static string ConnectAnAITool => Manager.GetString("ConnectAnAITool", CultureInfo.CurrentUICulture)!;
     public static string ConnectAnAIToolEllipsis => Manager.GetString("ConnectAnAIToolEllipsis", CultureInfo.CurrentUICulture)!;
     public static string ConnectLabel => Manager.GetString("ConnectLabel", CultureInfo.CurrentUICulture)!;
-    public static string ConnectSheetSub => Manager.GetString("ConnectSheetSub", CultureInfo.CurrentUICulture)!;
     public static string ConnectToolValue => Manager.GetString("ConnectToolValue", CultureInfo.CurrentUICulture)!;
     public static string Connected => Manager.GetString("Connected", CultureInfo.CurrentUICulture)!;
     public static string ConnectedThroughValue => Manager.GetString("ConnectedThroughValue", CultureInfo.CurrentUICulture)!;
@@ -280,7 +279,6 @@ public static class Strings
     public static string CopyReference => Manager.GetString("CopyReference", CultureInfo.CurrentUICulture)!;
     public static string CopyReferences => Manager.GetString("CopyReferences", CultureInfo.CurrentUICulture)!;
     public static string CopyRunCommand => Manager.GetString("CopyRunCommand", CultureInfo.CurrentUICulture)!;
-    public static string CopySetupPrompt => Manager.GetString("CopySetupPrompt", CultureInfo.CurrentUICulture)!;
     public static string CopyTheConfiguration => Manager.GetString("CopyTheConfiguration", CultureInfo.CurrentUICulture)!;
     public static string CopyTheGeneratedValue => Manager.GetString("CopyTheGeneratedValue", CultureInfo.CurrentUICulture)!;
     public static string CopyThePassword => Manager.GetString("CopyThePassword", CultureInfo.CurrentUICulture)!;
@@ -706,7 +704,6 @@ public static class Strings
     public static string LinesOfThisLogCouldNotBeRead => Manager.GetString("LinesOfThisLogCouldNotBeRead", CultureInfo.CurrentUICulture)!;
     public static string Link => Manager.GetString("Link", CultureInfo.CurrentUICulture)!;
     public static string LinkCreated => Manager.GetString("LinkCreated", CultureInfo.CurrentUICulture)!;
-    public static string LinkItInSettings => Manager.GetString("LinkItInSettings", CultureInfo.CurrentUICulture)!;
     public static string LinkKeypasteBeforeTheShellHook => Manager.GetString("LinkKeypasteBeforeTheShellHook", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommand => Manager.GetString("LinkTheKeypasteCommand", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommandEllipsis => Manager.GetString("LinkTheKeypasteCommandEllipsis", CultureInfo.CurrentUICulture)!;
@@ -940,7 +937,6 @@ public static class Strings
     public static string PasteAdds => Manager.GetString("PasteAdds", CultureInfo.CurrentUICulture)!;
     public static string PasteDotEnvLabel => Manager.GetString("PasteDotEnvLabel", CultureInfo.CurrentUICulture)!;
     public static string PasteIntoValue => Manager.GetString("PasteIntoValue", CultureInfo.CurrentUICulture)!;
-    public static string PasteItIntoYourAIToolsMcpConfiguration => Manager.GetString("PasteItIntoYourAIToolsMcpConfiguration", CultureInfo.CurrentUICulture)!;
     public static string PasteReplaces => Manager.GetString("PasteReplaces", CultureInfo.CurrentUICulture)!;
     public static string PasteReservedPrefix => Manager.GetString("PasteReservedPrefix", CultureInfo.CurrentUICulture)!;
     public static string PasteStandardName => Manager.GetString("PasteStandardName", CultureInfo.CurrentUICulture)!;
@@ -1141,10 +1137,6 @@ public static class Strings
     public static string SettingsLabel => Manager.GetString("SettingsLabel", CultureInfo.CurrentUICulture)!;
     public static string SettingsScreens => Manager.GetString("SettingsScreens", CultureInfo.CurrentUICulture)!;
     public static string SetupKeyOrOtpauthLink => Manager.GetString("SetupKeyOrOtpauthLink", CultureInfo.CurrentUICulture)!;
-    public static string SetupPromptCopied => Manager.GetString("SetupPromptCopied", CultureInfo.CurrentUICulture)!;
-    public static string SetupPromptForToolValue => Manager.GetString("SetupPromptForToolValue", CultureInfo.CurrentUICulture)!;
-    public static string SetupPromptHelp => Manager.GetString("SetupPromptHelp", CultureInfo.CurrentUICulture)!;
-    public static string SetupPromptText => Manager.GetString("SetupPromptText", CultureInfo.CurrentUICulture)!;
     public static string SeveralRestoredWithoutFolder => Manager.GetString("SeveralRestoredWithoutFolder", CultureInfo.CurrentUICulture)!;
     public static string Share => Manager.GetString("Share", CultureInfo.CurrentUICulture)!;
     public static string ShareAddedItemValueToValue => Manager.GetString("ShareAddedItemValueToValue", CultureInfo.CurrentUICulture)!;

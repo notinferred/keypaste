@@ -463,12 +463,8 @@
   <data name="ThisVault" xml:space="preserve"><value>This vault</value></data>
   <data name="Browser" xml:space="preserve"><value>Browser</value></data>
   <data name="FragileKeyFileWarningValue" xml:space="preserve"><value>If {0} is changed or lost, this vault can't be opened. Keep an exact copy somewhere safe, and don't open it in an editor. A KeePass key file can be re-saved safely: choose one under Settings, This vault, Unlock methods.</value></data>
-  <data name="CopySetupPrompt" xml:space="preserve"><value>Copy setup prompt</value></data>
   <data name="CopyTheConfiguration" xml:space="preserve"><value>Copy the configuration</value></data>
-  <data name="SetupPromptCopied" xml:space="preserve"><value>Setup prompt copied. Paste it into your agent.</value></data>
   <data name="ConfigurationCopied" xml:space="preserve"><value>Configuration copied.</value></data>
-  <data name="SetupPromptText" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. Under --tool, `keypaste setup --help` lists the id of each AI tool it connects; find yours. In a terminal, run `keypaste setup --tool &lt;id&gt; --dry-run` with that id, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool &lt;id&gt;` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
-  <data name="SetupPromptForToolValue" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. In a terminal, run `keypaste setup --tool {0} --dry-run`, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool {0}` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
   <data name="AgentsSeeHostsAndReferences" xml:space="preserve"><value>Agents see hosts and references</value></data>
   <data name="AgentsSeeAnItemsHostFieldAndWhichItemsItReferences" xml:space="preserve"><value>A search shows agents the host in an item's Host field and which items its fields reference, and these then reach their AI tool's provider.</value></data>
   <data name="CanSeeHostsAndReferences" xml:space="preserve"><value>Hosts in Host fields, and which items reference others.</value></data>
@@ -601,10 +597,7 @@
   <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
-  <data name="SetupPromptHelp" xml:space="preserve"><value>Paste this into your AI tool. It shows you what connecting it would change, and you connect it in your terminal.</value></data>
   <data name="AgentsWithTheSameNameShareRules" xml:space="preserve"><value>Agents with the same name share one set of rules. Without a name, it uses the defaults.</value></data>
-  <data name="PasteItIntoYourAIToolsMcpConfiguration" xml:space="preserve"><value>Paste it into your AI tool's MCP configuration. keypaste has to be on your PATH.</value></data>
-  <data name="LinkItInSettings" xml:space="preserve"><value>Link it in Settings</value></data>
   <data name="RunningIn" xml:space="preserve"><value>Running in</value></data>
   <data name="TheseRulesApplyToEachOne" xml:space="preserve"><value>These rules apply to each one.</value></data>
   <data name="NoNameSoItUsesTheDefaults" xml:space="preserve"><value>No name, so it uses the defaults.</value></data>
@@ -1428,7 +1421,6 @@
   <data name="ShareSheetTitle" xml:space="preserve"><value>Share</value></data>
   <data name="LinkCreated" xml:space="preserve"><value>Link created</value></data>
   <data name="SendTheTwoSeparately" xml:space="preserve"><value>Send the two separately</value></data>
-  <data name="ConnectSheetSub" xml:space="preserve"><value>keypaste adds itself to an AI tool's settings, so the tool asks keypaste for what it needs.</value></data>
   <data name="RemovalRemovedLabel" xml:space="preserve"><value>Removed</value></data>
   <data name="RemovalStaysLabel" xml:space="preserve"><value>Stays</value></data>
   <data name="Accessibility" xml:space="preserve"><value>Accessibility</value></data>

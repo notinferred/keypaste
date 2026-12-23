@@ -1213,7 +1213,7 @@ act_connect() {
   attempt offered drive wait "$TOOL" 90 || return 1
   attempt choose drive select "$TOOL" || return 1
   attempt connect drive invoke id:ConnectTool || return 1
-  attempt plan drive read id:ConnectNote || return 1
+  attempt plan drive read id:ConnectLines || return 1
   attempt run-it drive invoke id:RunConnection || return 1
   attempt registered wait_registration 60 || return 1
   attempt close-sheet drive invoke id:CloseSheet || return 1

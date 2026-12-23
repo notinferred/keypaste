@@ -251,7 +251,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     internal bool HasSheet => Sheet is not null || Connection is not null;
 
-    /// <summary>Opens the Connect sheet: the setup prompt, the entry for a tool set up by hand, and the tools found.</summary>
+    /// <summary>Opens the Connect sheet: the tools found, and the entry for a tool set up by hand.</summary>
     [RelayCommand]
     internal void StartConnect() => OpenSheet(string.Empty);
 
@@ -268,39 +268,12 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void OpenSheet(string name)
     {
         CloseSheet();
-        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false, keepsSheet: true), _clipboard, _toast, name, OffersSetupPrompt);
+        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false, keepsSheet: true), _clipboard, _toast, name);
         Sheet.ChooseFirst();
     }
 
     /// <summary>Whether the sheet lists the tools found over the chosen one's part, rather than one tool's part alone.</summary>
     internal bool ListsFound => Sheet is not null;
-
-    /// <summary>Whether a terminal runs this app's keypaste, read when asked; set by the shell, and false while unset.</summary>
-    internal Func<bool>? TerminalRunsKeypaste { get; init; }
-
-    /// <summary>Whether the setup prompt is offered: only while a terminal runs keypaste, since the prompt has an agent run it.</summary>
-    internal bool OffersSetupPrompt => TerminalRunsKeypaste?.Invoke() ?? false;
-
-    /// <summary>Puts the setup prompt on the clipboard, for an AI tool to preview its own setup.</summary>
-    [RelayCommand(CanExecute = nameof(OffersSetupPrompt))]
-    private async Task CopySetupPromptAsync()
-    {
-        if (_clipboard is not null)
-        {
-            await _clipboard.CopyPlainAsync(ConnectSheetViewModel.SetupPrompt, Resources.Strings.SetupPromptCopied).ConfigureAwait(true);
-            _toast(Resources.Strings.SetupPromptCopied, ToastTone.Success);
-        }
-    }
-
-    /// <summary>Settings, where the <c>keypaste</c> command is linked onto the PATH, set by the shell.</summary>
-    internal Action? OpenSettingsScreen { get; init; }
-
-    [RelayCommand]
-    private void ShowSettings()
-    {
-        CloseSheet();
-        OpenSettingsScreen?.Invoke();
-    }
 
     /// <summary>The AI tools found and the agents of this vault; a row stays where it was first listed while the screen is open.</summary>
     internal IReadOnlyList<AgentRow> Rows => _rows;
@@ -930,7 +903,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             clipboard: _clipboard,
             web: _web,
             accountVaults: LocalAccount.Vaults(_authority.Session.Home),
-            offersSetupPrompt: OffersSetupPrompt,
             current: row.Launch is { } launch ? McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)) : null,
             changesReach: changesReach,
             saved: Saved,

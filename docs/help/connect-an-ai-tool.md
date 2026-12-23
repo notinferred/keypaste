@@ -31,7 +31,7 @@ To change which vaults a connected tool reaches, choose it in **Agents**, click 
 
 ## If it doesn't work
 
-- **Your tool isn't listed.** Click **Copy setup prompt** and paste it into your AI tool, which shows you how it would connect. Or open **Set it up by hand** and add what it shows to your tool's settings.
+- **Your tool isn't listed.** Open **Set it up by hand** and add what it shows to your tool's MCP settings. The tool then starts the `keypaste` command, so on a Mac or Linux link the command first in **Settings › General**.
 - **The tool says keypaste is locked or not running.** Every request is refused while your vault is locked. Unlock it in keypaste and ask again.
 - **The tool doesn't see keypaste.** Restart the tool, then start a new conversation in it.
 

@@ -67,11 +67,8 @@ public sealed class AgentActivityViewTests
         Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(plan), StringComparison.Ordinal);
         Assert.Equal(model.Connection.ActionTip, AutomationProperties.GetHelpText(plan));
         Assert.Equal(model.Connection.ActionTip, ToolTip.GetTip(plan));
-        // What it changes is said on the sheet, with the whole plan as its tip.
-        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "ConnectNote");
-        Assert.True(note.IsEffectivelyVisible);
-        Assert.Equal(model.Connection.ActionNote, note.Text);
-        Assert.StartsWith(model.Connection.Preview, AutomationProperties.GetHelpText(note), StringComparison.Ordinal);
+        // The lines say it all, so no sentence follows them (A51).
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), block => block is { Name: "ConnectNote", IsEffectivelyVisible: true });
 
         window.GetVisualDescendants().OfType<Expander>().Single(expander => expander is { Name: "ToolManualSetup", IsEffectivelyVisible: true }).IsExpanded = true;
         WindowInput.Drain();

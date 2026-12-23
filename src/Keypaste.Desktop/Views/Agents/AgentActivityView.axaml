@@ -500,7 +500,6 @@
             <StackPanel Classes="place-heading">
               <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
               <TextBlock Classes="sheet-sub" Text="{x:Static res:UseText.FoundTheseHere}" IsVisible="{Binding HasFound}" />
-              <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.ConnectSheetSub}" IsVisible="{Binding !HasFound}" />
             </StackPanel>
 
             <ItemsControl Name="FoundTools" ItemsSource="{Binding Choices}" IsVisible="{Binding HasFound}">
@@ -516,15 +515,6 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <ctl:Note>
-                <SelectableTextBlock Name="SetupPromptText" Classes="note-text" Text="{x:Static res:Strings.SetupPromptText}" />
-              </ctl:Note>
-              <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
-            </StackPanel>
 
             <!-- The entry for any MCP tool, and the name its rules are kept under, while no tool found is ticked. -->
             <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
@@ -547,11 +537,6 @@
                             AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
                   </Grid>
                 </Border>
-                <WrapPanel Classes="button-row">
-                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PasteItIntoYourAIToolsMcpConfiguration}" ctl:MachineRuns.Words="PATH" />
-                  <Button Name="LinkInSettings" Classes="link" Content="{x:Static res:Strings.LinkItInSettings}"
-                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
-                </WrapPanel>
               </StackPanel>
             </Expander>
           </StackPanel>
@@ -626,7 +611,7 @@
                 <SelectableTextBlock Name="ConnectLines" Classes="diff-lines" Text="{Binding AddedLines}" Classes.plain="{Binding AddsCommand}" />
               </ctl:BoxedTable>
             </StackPanel>
-            <!-- What connecting or Save changes, and that it replaces a narrower reach the tool's entry holds, said before it is pressed. -->
+            <!-- What Save changes, and that connecting or Save replaces a narrower reach the tool's entry holds, said before it is pressed. -->
             <TextBlock Name="ConnectNote" Classes="sheet-sub" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}" IsVisible="{Binding ShowsActionNote}"
                        AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
 
@@ -676,15 +661,6 @@
               <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
                       Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
               <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
-            </StackPanel>
-
-            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <ctl:Note>
-                <SelectableTextBlock Name="ToolSetupPromptText" Classes="note-text" Text="{Binding SetupPrompt}" />
-              </ctl:Note>
-              <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding CopySetupPromptCommand}" />
             </StackPanel>
 
             <!-- The tool's entry to paste into its file by hand, for when connecting here isn't wanted. -->

@@ -459,12 +459,11 @@ internal sealed class AppCommands : IShellMenus
             removeMember,
         ]);
 
-        var copySetupPrompt = Routed(Strings.CopySetupPrompt, () => Agents() is { OffersSetupPrompt: true } agents ? agents : null, agents => agents.CopySetupPromptCommand);
         var connectAnAITool = Routed(Strings.ConnectAnAIToolEllipsis, () => Agents(), agents => agents.StartConnectCommand);
         var agents = new AppMenuGroup(Strings.Agents,
         [
             agentSettings, connect, repair, disconnect, _line,
-            connectAnAITool, copySetupPrompt, _line,
+            connectAnAITool, _line,
             showPrompt, _line,
             openActivity, checkLog, copyHash, refreshLog, showWholeLog, _line,
             deleteReport,

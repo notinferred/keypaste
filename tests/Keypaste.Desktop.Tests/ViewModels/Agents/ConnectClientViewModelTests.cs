@@ -81,7 +81,6 @@ public sealed class ConnectClientViewModelTests : IDisposable
         ClipboardCountdown? clipboard = null,
         IWebLauncher? web = null,
         IReadOnlyList<string>? accountVaults = null,
-        bool offersSetupPrompt = false,
         McpVaultReach? current = null,
         bool changesReach = false,
         Action<string>? saved = null,
@@ -107,7 +106,6 @@ public sealed class ConnectClientViewModelTests : IDisposable
             clipboard,
             web,
             accountVaults,
-            offersSetupPrompt,
             current,
             changesReach,
             saved,
@@ -208,7 +206,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         }
         else
         {
-            Assert.EndsWith(Replaced, model.ActionNote, StringComparison.Ordinal);
+            Assert.Equal(Replaced, model.ActionNote);
             // Said on the sheet before Connect is pressed, not only in a tip.
             Assert.True(model.ShowsActionNote);
         }
@@ -556,7 +554,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.PreviewAsync();
         var shown = model.Preview;
-        Assert.Equal("Connect Claude Code runs Claude Code's own command.", model.ActionNote);
+        Assert.False(model.ShowsActionNote);
         Assert.Equal(("keypaste runs this command", string.Empty, shown, true), (model.AddsHeading, model.AddsPlace, model.AddedLines, model.AddsCommand));
         Assert.Equal("Connect Claude Code", model.ActionLabel);
         await model.ConfirmCommand.PressAsync();
@@ -611,7 +609,7 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal(Plan("cursor", Expected("cursor")), model.Preview);
         Assert.EndsWith($"; keeps the original as {backup}", model.Preview, StringComparison.Ordinal);
         var shown = Path.Combine("~", ".cursor", "mcp.json");
-        Assert.Equal($"Connect Cursor edits {shown} and keeps a backup.", model.ActionNote);
+        Assert.False(model.ShowsActionNote);
         Assert.Equal($"Goes in {shown}", model.ConfigPlace);
         // The sheet shows exactly the lines the edit adds to the tool's servers, each marked +, and the file they go in (A51).
         var entry = Expected("cursor").FileEntry(typed: false);
@@ -692,40 +690,6 @@ public sealed class ConnectClientViewModelTests : IDisposable
         Assert.Equal(
             "Disconnected. Cursor can no longer start keypaste for this vault. Restart Cursor to load it.",
             model.Message);
-    }
-
-    /// <summary>
-    /// A tool's part names that tool alone in its setup prompt, previewed with <c>--dry-run</c>, and never <c>--yes</c>, which
-    /// would connect every tool found without the person.
-    /// </summary>
-    [Fact]
-    public async Task A_tools_setup_prompt_previews_that_tool_alone_and_never_says_yes()
-    {
-        var clipboard = new FakeClipboard();
-        using var countdown = new ClipboardCountdown(clipboard, new ManualClock(AppClock.Start));
-        using var model = Model(clipboard: countdown, offersSetupPrompt: true);
-
-        await model.CopySetupPromptCommand.PressAsync();
-
-        Assert.True(model.OffersSetupPrompt);
-        Assert.Contains("`keypaste setup --tool claude-code --dry-run`", model.SetupPrompt, StringComparison.Ordinal);
-        Assert.DoesNotContain("`keypaste setup`", model.SetupPrompt, StringComparison.Ordinal);
-        Assert.DoesNotContain("--yes", model.SetupPrompt, StringComparison.Ordinal);
-        Assert.Equal(model.SetupPrompt, clipboard.Content);
-        Assert.Empty(_runner.Calls);
-    }
-
-    [Theory]
-    [InlineData(false, true, true)]
-    [InlineData(true, true, false)]
-    [InlineData(false, false, false)]
-    public void A_tools_setup_prompt_is_offered_only_connecting_while_a_terminal_runs_keypaste(bool removes, bool terminalRunsKeypaste, bool offered)
-    {
-        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
-        using var model = Model(removes: removes, clipboard: countdown, offersSetupPrompt: terminalRunsKeypaste);
-
-        Assert.Equal(offered, model.OffersSetupPrompt);
-        Assert.Equal(offered, model.CopySetupPromptCommand.CanExecute(null));
     }
 
     [Fact]
