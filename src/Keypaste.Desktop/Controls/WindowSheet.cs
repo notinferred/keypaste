@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Metadata;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -25,6 +26,11 @@ internal sealed class WindowSheet : Control
 
     internal static readonly StyledProperty<bool> TakesKeyboardProperty = AvaloniaProperty.Register<WindowSheet, bool>(nameof(TakesKeyboard));
 
+    internal static readonly StyledProperty<Panel?> FootProperty = AvaloniaProperty.Register<WindowSheet, Panel?>(nameof(Foot));
+
+    /// <summary>Marks the control in a sheet that the keyboard starts on while it shows, in place of the first one.</summary>
+    public static readonly AttachedProperty<bool> StartsKeyboardProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Control, bool>("StartsKeyboard");
+
     /// <summary>Marks the panel that spans the window, where every sheet of the views inside it is shown.</summary>
     public static readonly AttachedProperty<bool> HostsSheetsProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Panel, bool>("HostsSheets");
 
@@ -34,6 +40,13 @@ internal sealed class WindowSheet : Control
 
     private Control? _before;
 
+    private NavigationMethod _how;
+
+    private (int Start, int End, int Caret) _selected;
+
+    // How the keyboard last came to a control in the sheet; null until one has it.
+    private NavigationMethod? _held;
+
     /// <summary>Whether the sheet shows over the window.</summary>
     internal bool IsOpen
     {
@@ -41,11 +54,21 @@ internal sealed class WindowSheet : Control
         set => SetValue(IsOpenProperty, value);
     }
 
-    /// <summary>Whether the keyboard moves to the sheet's first control as it opens, and back to where it was as it closes.</summary>
+    /// <summary>
+    /// Whether the keyboard moves into the sheet as it opens, to the control marked <see cref="StartsKeyboardProperty"/> or else the first, and
+    /// back to where it was as it closes, its focus drawn when it was drawn before and a box's caret and selection as they were.
+    /// </summary>
     internal bool TakesKeyboard
     {
         get => GetValue(TakesKeyboardProperty);
         set => SetValue(TakesKeyboardProperty, value);
+    }
+
+    /// <summary>The sheet's buttons, whose first that can takes the keyboard when the control holding it goes or turns off; null to leave it with none.</summary>
+    internal Panel? Foot
+    {
+        get => GetValue(FootProperty);
+        set => SetValue(FootProperty, value);
     }
 
     /// <summary>The sheet: a <c>ctl:SheetBox</c> with the class <c>sheet</c>.</summary>
@@ -55,6 +78,10 @@ internal sealed class WindowSheet : Control
         get => GetValue(SheetProperty);
         set => SetValue(SheetProperty, value);
     }
+
+    public static bool GetStartsKeyboard(Control control) => control.GetValue(StartsKeyboardProperty);
+
+    public static void SetStartsKeyboard(Control control, bool value) => control.SetValue(StartsKeyboardProperty, value);
 
     public static bool GetHostsSheets(Panel panel) => panel.GetValue(HostsSheetsProperty);
 
@@ -87,9 +114,23 @@ internal sealed class WindowSheet : Control
     // After the sheet is laid out: a control not shown yet takes no focus.
     private void MoveKeyboard(Border scrim)
     {
+        _held = null;
+
+        foreach (var button in Foot?.Children ?? [])
+        {
+            button.PropertyChanged -= OnFootChanged;
+
+            if (IsOpen)
+            {
+                button.PropertyChanged += OnFootChanged;
+            }
+        }
+
         if (IsOpen)
         {
             _before = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() as Control;
+            _how = _before?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+            _selected = _before is TextBox box ? (box.SelectionStart, box.SelectionEnd, box.CaretIndex) : default;
         }
 
         Dispatcher.UIThread.Post(
@@ -97,11 +138,48 @@ internal sealed class WindowSheet : Control
             {
                 if (IsOpen && !scrim.IsKeyboardFocusWithin)
                 {
-                    scrim.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled)?.Focus();
+                    var takes = scrim.GetVisualDescendants().OfType<Control>().Where(TakesFocus).ToList();
+                    (takes.Find(GetStartsKeyboard) ?? takes.FirstOrDefault())?.Focus(_how);
                 }
                 else if (!IsOpen && _before is { IsEffectivelyVisible: true, IsFocused: false } before && TopLevel.GetTopLevel(before) is not null)
                 {
-                    before.Focus();
+                    before.Focus(_how);
+
+                    // Focus by the keyboard selects all of a box's text, which the next key would replace.
+                    if (before is TextBox box)
+                    {
+                        box.CaretIndex = _selected.Caret;
+                        (box.SelectionStart, box.SelectionEnd) = (_selected.Start, _selected.End);
+                    }
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    private static bool TakesFocus(Control control) => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled;
+
+    private void OnFootChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == IsVisibleProperty || e.Property == IsEffectivelyEnabledProperty)
+        {
+            KeepKeyboard();
+        }
+    }
+
+    // A control that goes or turns off leaves the keyboard on nothing, where Escape no longer reaches the sheet; a button may be able to take it only later.
+    private void KeepKeyboard()
+    {
+        if (_held is null || Foot is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (IsOpen && _held is { } how && _scrim is { } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
+                {
+                    Foot?.Children.FirstOrDefault(TakesFocus)?.Focus(how);
                 }
             },
             DispatcherPriority.Loaded);
@@ -112,7 +190,12 @@ internal sealed class WindowSheet : Control
         base.OnAttachedToVisualTree(e);
 
         // The scrim is made once the view has named this control, so it carries the name before anything styles it.
-        _scrim ??= new Border { Name = Name, Classes = { "backdrop" }, Child = Sheet, DataContext = DataContext, IsVisible = IsOpen };
+        if (_scrim is null)
+        {
+            _scrim = new Border { Name = Name, Classes = { "backdrop" }, Child = Sheet, DataContext = DataContext, IsVisible = IsOpen };
+            _scrim.AddHandler(GotFocusEvent, (_, e) => _held = e.NavigationMethod, handledEventsToo: true);
+            _scrim.AddHandler(LostFocusEvent, (_, _) => KeepKeyboard(), handledEventsToo: true);
+        }
 
         if (this.GetVisualAncestors().OfType<Panel>().FirstOrDefault(GetHostsSheets) is { } host)
         {
