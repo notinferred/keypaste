@@ -42,14 +42,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private const string _keyNameRule = "Name the key as a project reads it: capitals, digits and _, such as OPENAI_API_KEY.";
 
-    private IReadOnlyList<string> _vaultTags = [];
     private ItemTemplate? _template;
     private string _presetTitle = string.Empty;
     private string _presetUsername = string.Empty;
     private string _presetUrl = string.Empty;
     private string _presetHost = string.Empty;
     private IReadOnlyList<(string Name, string Value)> _presetFields = [];
-    private IReadOnlyList<string> _presetTags = [];
     private string _folder = string.Empty;
     private bool _closed;
     private bool _titleRefused;
@@ -62,11 +60,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private RelayCommand? _addSetupKey;
 
     private readonly ClipboardCountdown _clipboard;
-    private readonly HashSet<NewItemField> _added = [];
     private bool _hasUsername;
     private bool _hasPassword;
     private bool _hasUrl;
     private bool _hasOneTimeCode;
+    private bool _hasNotes;
     private bool _hasHost;
     private bool _hasEngine;
     private bool _hasConnectionString;
@@ -95,7 +93,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         ConnectionString.Pasted += (_, _) => FillFromConnectionString();
         ConnectionString.PropertyChanged += (_, _) => OnPropertyChanged(nameof(ShowsConnectionStringHelp));
         OneTimeCode.PropertyChanged += (_, _) => OnPropertyChanged(nameof(TakesSetupKey));
-        AddTagCommand = new RelayCommand(AddTag, () => DraftTag.Trim().Length > 0);
         GenerateCommand = new RelayCommand(Generate);
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
@@ -164,16 +161,14 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Reads the chosen vault's tags and usernames, which the form offers.</summary>
+    /// <summary>Reads the chosen vault's usernames, which the form offers.</summary>
     private void ReadVault()
     {
         using (var read = _saveIn.Session.Read())
         {
-            _vaultTags = read.Vault is { } vault ? TagsInUse.Of(vault) : [];
             _usernames = new UsernameSuggestions(read.Vault);
         }
 
-        OnPropertyChanged(nameof(TagSuggestions));
         OnPropertyChanged(nameof(UsedUsernames));
         OnPropertyChanged(nameof(SuggestedUsernames));
         OnPropertyChanged(nameof(SuggestUsernames));
@@ -184,13 +179,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         _template = template;
         var choice = TemplateChoice.Of(template);
         ApplyTemplate(choice);
-
-        if (choice.Tag is { } tag)
-        {
-            Tags = [new EntryTagChip(tag, RemoveTag, showProjectName: true)];
-        }
-
-        _presetTags = [.. Tags.Select(chip => chip.Tag)];
 
         if (template == ItemTemplate.Database)
         {
@@ -315,6 +303,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         _hasPassword = next.Fields.Contains(NewItemField.Password) || typedPassword;
         _hasUrl = next.Fields.Contains(NewItemField.Url) || Url.Trim().Length > 0;
         _hasOneTimeCode = next.Fields.Contains(NewItemField.OneTimeCode) || OneTimeCode.HasValue;
+        _hasNotes = next.Fields.Contains(NewItemField.Notes) || Notes.Trim().Length > 0;
         _hasHost = keepsHost;
         _hasEngine = template == ItemTemplate.Database;
         _hasConnectionString = template == ItemTemplate.Database;
@@ -329,29 +318,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             (Notes.Trim().Length > 0, NewItemField.Notes, Strings.Notes),
         }.Where(standard => standard.Kept && !next.Fields.Contains(standard.Field)).Select(standard => standard.Label));
 
-        foreach (var field in new[] { NewItemField.Notes, NewItemField.Tags })
-        {
-            var keeps = next.Fields.Contains(field) || (field == NewItemField.Notes ? Notes.Trim().Length > 0 : Tags.Any(chip => chip.Tag != was.Tag) || DraftTag.Trim().Length > 0);
-
-            if (keeps)
-            {
-                _added.Add(field);
-            }
-            else
-            {
-                _added.Remove(field);
-            }
-        }
-
-        // The tag that made the item a card or an identity goes with its kind, and the next kind's comes.
-        Tags = [.. Tags.Where(chip => chip.Tag != was.Tag)];
-
-        if (next.Tag is { } tag && Tags.All(chip => chip.Tag != tag))
-        {
-            Tags = [new EntryTagChip(tag, RemoveTag, showProjectName: true), .. Tags];
-        }
-
-        _presetTags = [.. _presetTags.Where(preset => preset != was.Tag).Concat(next.Tag is { } added ? [added] : [])];
         _template = template;
 
         foreach (var preset in next.CustomFields)
@@ -418,7 +384,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SwitchTemplates));
         OnPropertyChanged(nameof(ChangeKindSpoken));
         OnPropertyChanged(nameof(HostExample));
-        OnPropertyChanged(nameof(ShownTags));
         SwitchTemplateCommand.NotifyCanExecuteChanged();
         FieldsChanged();
     }
@@ -463,7 +428,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private static readonly string[] _fieldProperties =
     [
         nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString), nameof(ShowsConnectionStringHelp),
-        nameof(ShowsNotes), nameof(ShowsTags), nameof(HasPresetRows),
+        nameof(ShowsNotes), nameof(HasPresetRows),
         nameof(FieldOptions), nameof(HasFieldOptions), nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
     ];
 
@@ -474,12 +439,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         new(NewItemField.Url, "Website", "link"),
         new(NewItemField.OneTimeCode, "One-time code", "one-time-code"),
         new(NewItemField.Notes, "Notes", "file-text"),
-        new(NewItemField.Tags, "Tags and project", "tag"),
         new(NewItemField.CustomField, "Custom field", "plus"),
         new(NewItemField.ProtectedField, "Protected field", "shield-check"),
     ];
 
-    /// <summary>Whether any standard field is in the form, whose rows show under the title; the tags have a card of their own.</summary>
+    /// <summary>Whether any standard field is in the form, whose rows show under the title.</summary>
     internal bool HasPresetRows => _hasKey || _hasHost || _hasEngine || _hasConnectionString || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || ShowsNotes || CustomFields.Any(custom => custom.IsPreset);
 
     /// <summary>The template's own custom fields drawn above the username, such as a card's Number or a database's Port.</summary>
@@ -491,9 +455,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The fields the person added, under Custom fields.</summary>
     internal IReadOnlyList<NewItemCustomField> AddedCustomFields => [.. CustomFields.Where(custom => !custom.IsPreset)];
 
-    /// <summary>The tags the Tags row draws: all but the one that makes a card or an identity what it is, which the form keeps without showing.</summary>
-    internal IReadOnlyList<EntryTagChip> ShownTags => [.. Tags.Where(chip => !string.Equals(chip.Tag, SelectedTemplate?.Tag, StringComparison.Ordinal))];
-
     internal RelayCommand<NewItemField> AddFieldCommand { get; }
 
     internal RelayCommand<NewItemField> RemoveFieldCommand { get; }
@@ -501,9 +462,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The fields the person added, in the order they were added.</summary>
     internal ObservableCollection<NewItemCustomField> CustomFields { get; } = [];
 
-    internal bool ShowsNotes => _added.Contains(NewItemField.Notes);
-
-    internal bool ShowsTags => _added.Contains(NewItemField.Tags);
+    internal bool ShowsNotes => _hasNotes;
 
     internal bool HasFieldOptions => FieldOptions.Count > 0;
 
@@ -513,15 +472,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         _hasPassword = choice.Fields.Contains(NewItemField.Password);
         _hasUrl = choice.Fields.Contains(NewItemField.Url);
         _hasOneTimeCode = choice.Fields.Contains(NewItemField.OneTimeCode);
+        _hasNotes = choice.Fields.Contains(NewItemField.Notes);
         _hasHost = choice.Template is ItemTemplate.Database or ItemTemplate.Server;
         _hasEngine = choice.Template == ItemTemplate.Database;
         _hasConnectionString = choice.Template == ItemTemplate.Database;
         _hasKey = choice.Template == ItemTemplate.ApiKey;
-
-        foreach (var field in choice.Fields.Where(field => field is NewItemField.Notes or NewItemField.Tags))
-        {
-            _added.Add(field);
-        }
 
         foreach (var preset in choice.CustomFields)
         {
@@ -565,7 +520,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         NewItemField.Password => _hasPassword,
         NewItemField.Url => _hasUrl,
         NewItemField.OneTimeCode => _hasOneTimeCode,
-        _ => _added.Contains(field),
+        NewItemField.Notes => _hasNotes,
+        _ => false,
     };
 
     private void AddField(NewItemField field)
@@ -589,12 +545,14 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             case NewItemField.OneTimeCode:
                 _hasOneTimeCode = true;
                 break;
+            case NewItemField.Notes:
+                _hasNotes = true;
+                break;
             case NewItemField.CustomField:
             case NewItemField.ProtectedField:
                 CustomFields.Add(new NewItemCustomField(field == NewItemField.ProtectedField, RemoveCustomField, _clipboard));
                 break;
             default:
-                _added.Add(field);
                 break;
         }
 
@@ -624,16 +582,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                 OneTimeCodeProblem = null;
                 break;
             case NewItemField.Notes:
-                _added.Remove(field);
+                _hasNotes = false;
                 Notes = string.Empty;
                 break;
-            case NewItemField.Tags:
-                _added.Remove(field);
-                Tags = [.. Tags.Where(chip => SelectedTemplate?.Tag is { } defining && chip.Tag == defining)];
-                DraftTag = string.Empty;
-                break;
             default:
-                _added.Remove(field);
                 break;
         }
 
@@ -963,8 +915,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         || Username.Trim() != _presetUsername
         || Url.Trim() != _presetUrl
         || Host.Trim() != _presetHost
-        || new[] { KeyName, Notes, DraftTag }.Any(text => text.Trim().Length > 0)
-        || !Tags.Select(chip => chip.Tag).SequenceEqual(_presetTags, StringComparer.Ordinal)
+        || new[] { KeyName, Notes }.Any(text => text.Trim().Length > 0)
         || CustomFields.Any(custom => custom.HoldsDraft && !_presetFields.Contains((custom.Name, custom.Value)))
         || KeyValue.HasValue
         || OneTimeCode.HasValue
@@ -1061,45 +1012,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal partial string? OneTimeCodeProblem { get; private set; }
 
     internal bool HasOneTimeCodeProblem => OneTimeCodeProblem is not null;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TagSuggestions), nameof(TagProblem), nameof(HasTagProblem), nameof(ShownTags))]
-    internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AddTagCommand))]
-    [NotifyPropertyChangedFor(nameof(TagProblem), nameof(HasTagProblem))]
-    internal partial string DraftTag { get; set; } = string.Empty;
-
-    /// <summary>Why the tag typed cannot be added, or null.</summary>
-    internal string? TagProblem
-    {
-        get
-        {
-            var tag = DraftTag.Trim();
-
-            if (tag.Length == 0)
-            {
-                return null;
-            }
-
-            if (!TagRules.IsValid(tag, out var error))
-            {
-                return string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".");
-            }
-
-            return Tags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal))
-                ? $"The item already has the tag {EntryNameSanitizer.Sanitize(tag).Text}."
-                : null;
-        }
-    }
-
-    internal bool HasTagProblem => TagProblem is not null;
-
-    /// <summary>Every tag the vault's items carry, not yet added, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
-    internal IReadOnlyList<string> TagSuggestions => [.. _vaultTags.Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
-
-    internal RelayCommand AddTagCommand { get; }
 
     /// <summary>Where why a Save wrote nothing is said, when it isn't a field's own problem: the window's floating notice.</summary>
     internal Action<string, ToastTone>? Toast { get; init; }
@@ -1229,7 +1141,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             Notes = Notes,
             Kind = SelectedTemplate?.Kind ?? ItemKind.None,
         };
-        string[] tags = [.. Tags.Select(chip => chip.Tag)];
+        // A card's or an identity's tag, which makes it one.
+        string[] tags = SelectedTemplate?.Tag is { } kind ? [kind] : [];
 
         // The generated value is copied here, so the write reads nothing of the form, which a lock may close meanwhile.
         using SecretBuffer generated = new();
@@ -1300,9 +1213,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         return created;
     }
 
-    /// <summary>Removes a draft tag before the item exists.</summary>
-    internal void RemoveTag(EntryTagChip chip) => Tags = [.. Tags.Where(tag => !ReferenceEquals(tag, chip))];
-
     /// <summary>Lets go of everything the form was given or shows from the vault; <see cref="CreateAsync"/> keeps what a save under way still needs.</summary>
     public void Dispose()
     {
@@ -1332,15 +1242,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         _presetUrl = string.Empty;
         _presetHost = string.Empty;
         _presetFields = [];
-        _presetTags = [];
         _carried = [];
         OnPropertyChanged(nameof(LocationLine));
         OnPropertyChanged(nameof(CarriedOver));
         OnPropertyChanged(nameof(HasCarriedOver));
-        DraftTag = string.Empty;
-        Tags = [];
-        _vaultTags = [];
-        OnPropertyChanged(nameof(TagSuggestions));
         _usernames = new UsernameSuggestions(null);
         OnPropertyChanged(nameof(UsedUsernames));
         OnPropertyChanged(nameof(SuggestedUsernames));
@@ -1421,16 +1326,5 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         {
             Password.Clear();
         }
-    }
-
-    private void AddTag()
-    {
-        if (HasTagProblem)
-        {
-            return;
-        }
-
-        Tags = [.. Tags, new EntryTagChip(DraftTag.Trim(), RemoveTag, showProjectName: true)];
-        DraftTag = string.Empty;
     }
 }

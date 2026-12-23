@@ -620,7 +620,6 @@ public sealed class KeepUnsavedWorkTests
     [Theory]
     [InlineData("NewItemTitleProblem", "That is not a name")]
     [InlineData("NewItemKeyNameProblem", "Name the key as a project reads it")]
-    [InlineData("NewItemTagProblem", "")]
     [InlineData("TitleProblem", "That is not a name")]
     public Task An_error_appears_under_its_field_as_it_is_typed(string error, string says) => HeadlessSession.On(() =>
     {
@@ -642,22 +641,17 @@ public sealed class KeepUnsavedWorkTests
                 var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
                 entries.BeginAddOfKindCommand.Press(ItemTemplate.ApiKey);
                 var form = entries.NewItem!;
-                form.AddFieldCommand.Execute(NewItemField.Tags);
                 RenderedShell.Drain();
                 Assert.False(shell.Named<TextBlock>(error).IsEffectivelyVisible);
-                field = error switch { "NewItemTitleProblem" => "NewItemTitle", "NewItemKeyNameProblem" => "NewItemKeyName", _ => "NewItemTag" };
+                field = error == "NewItemTitleProblem" ? "NewItemTitle" : "NewItemKeyName";
 
                 if (error == "NewItemTitleProblem")
                 {
                     form.Title = "a/b";
                 }
-                else if (error == "NewItemKeyNameProblem")
-                {
-                    form.KeyName = "lower case";
-                }
                 else
                 {
-                    form.DraftTag = "a,b";
+                    form.KeyName = "lower case";
                 }
 
                 break;

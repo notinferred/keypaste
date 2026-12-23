@@ -2,7 +2,7 @@ using Keypaste.Core;
 
 namespace Keypaste.Desktop.Presentation;
 
-/// <summary>One of an entry's own tags, or a new item's, as a chip the pane or the form draws, and a form can remove.</summary>
+/// <summary>One of an entry's own tags, as a chip the item pane draws and Edit can remove.</summary>
 /// <remarks>
 /// A project tag reads as its project and environment, with a shield when the environment is
 /// protected; a tag that starts <c>env:</c> and breaks the grammar is drawn as written, flagged, with
@@ -10,7 +10,7 @@ namespace Keypaste.Desktop.Presentation;
 /// </remarks>
 internal sealed class EntryTagChip
 {
-    internal EntryTagChip(string tag, Action<EntryTagChip>? remove = null, bool showProjectName = false)
+    internal EntryTagChip(string tag, Action<EntryTagChip>? remove = null)
     {
         ArgumentNullException.ThrowIfNull(tag);
 
@@ -22,7 +22,6 @@ internal sealed class EntryTagChip
         IsProtected = read.Protects;
         Written = EntryNameSanitizer.Sanitize(tag).Text;
         Display = IsProject ? EntryNameSanitizer.Sanitize($"{read.Project} · {read.Environment}").Text : Written;
-        EditorText = showProjectName ? Display : Written;
         Tip = IsMalformed
             ? $"{Written} puts this item in no project: {read.Problem}"
             : IsProject ? Written : null;
@@ -42,9 +41,6 @@ internal sealed class EntryTagChip
     /// <summary>What the chip says.</summary>
     internal string Display { get; }
 
-    /// <summary>New item names a project and stage. An existing item shows the tag as entered.</summary>
-    internal string EditorText { get; }
-
     internal bool IsProject { get; }
 
     internal bool IsMalformed { get; }
@@ -61,6 +57,6 @@ internal sealed class EntryTagChip
     /// <summary>What a screen reader says for the chip, the shield and the warning in words.</summary>
     internal string Spoken => string.Join(", ", new[] { Display, IsProtected ? "protected" : string.Empty, IsMalformed ? "malformed" : string.Empty }.Where(part => part.Length > 0));
 
-    /// <summary>The × on the chip in a form; null on the item pane at rest, where a tag only shows.</summary>
+    /// <summary>The × on the chip in Edit; null on the item pane at rest, where a tag only shows.</summary>
     internal RelayCommand? RemoveCommand { get; }
 }

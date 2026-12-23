@@ -837,18 +837,14 @@
                     </ctl:HoverActions>
                     <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Icon="shield-check" IsVisible="{Binding IsProtected}" />
                     <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
-                    <TextBlock Text="{Binding EditorText}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
                 </ctl:TagChip>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource KpSheetFooterGap}" ctl:FormKeys.Confirm="{TemplateBinding AddCommand}">
-            <ContentPresenter Name="PART_ContentPresenter" MinWidth="{StaticResource KpTagInputMinWidth}" MinHeight="{StaticResource KpValueCellHeight}" VerticalContentAlignment="Center"
-                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
-            <Button Name="EditAddTag" Grid.Column="1" Classes="ghost sm" Command="{TemplateBinding AddCommand}" IsVisible="{TemplateBinding ShowAddLabel}"
-                    Content="{x:Static res:Strings.AddTag}" ToolTip.Tip="{x:Static res:Strings.AddTag}" />
-          </Grid>
+          <ContentPresenter Name="PART_ContentPresenter" MinWidth="{StaticResource KpTagInputMinWidth}" MinHeight="{StaticResource KpValueCellHeight}" VerticalContentAlignment="Center"
+                            Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" ctl:FormKeys.Confirm="{TemplateBinding AddCommand}" />
         </WrapPanel>
       </ControlTemplate>
     </Setter>

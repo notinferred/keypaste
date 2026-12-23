@@ -81,7 +81,7 @@ internal static class Program
         "       welcome [--keepassxc-config <ini>]\n" +
         "       create <vault> [--new-keyfile <keyfile>]\n" +
         "       edit <vault> <entry-path> <notes> <url>\n" +
-        "       item-new <vault> <login|apikey|environment|card|note|identity|sshkey|server|database|wifi|blank> <title> [--username u] [--url u] [--host h] [--key NAME] [--notes n] [--tag t]...\n" +
+        "       item-new <vault> <login|apikey|environment|card|note|identity|sshkey|server|database|wifi|blank> <title> [--username u] [--url u] [--host h] [--key NAME] [--notes n]\n" +
         "       field-rm <vault> <entry-path> <name>\n" +
         "       tag-add <vault> <entry-path> <tag> [--decline]\n" +
         "       tag-rm <vault> <entry-path> <tag> [--decline]\n" +
@@ -417,10 +417,6 @@ internal sealed class Driver(string home)
                     case "--host": form.Host = value; break;
                     case "--key": form.KeyName = value; break;
                     case "--notes": form.Notes = value; break;
-                    case "--tag":
-                        form.DraftTag = value;
-                        Press(form.AddTagCommand, "Add tag");
-                        break;
                     default: throw new DriverException($"item-new takes no '{options[i]}'");
                 }
             }

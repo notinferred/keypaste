@@ -57,48 +57,23 @@ public sealed class EntryTagSuggestionsKeyboardTests
         });
 
     [Fact]
-    public Task A_lock_drops_a_half_typed_tag_in_an_item_and_in_a_new_one() =>
+    public Task A_lock_drops_a_half_typed_tag() =>
         HeadlessSession.On(() =>
         {
-            using (var shell = Shell())
-            {
-                var item = HalfTyped(shell);
-                item.AddTagCommand.Press();
-                WindowInput.Type(shell.Window, "prod");
-                var box = shell.Named<AutoCompleteBox>("EditTag");
-                shell.PressLock();
-                AssertDropped(shell, box, item.DraftTag, item.DraftTags.Count, item.TagSuggestions.Count);
-            }
+            using var shell = Shell();
+            var item = HalfTyped(shell);
+            item.AddTagCommand.Press();
+            WindowInput.Type(shell.Window, "prod");
+            var box = shell.Named<AutoCompleteBox>("EditTag");
+            shell.PressLock();
 
-            using (var shell = Shell())
-            {
-                var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-                entries.BeginAddCommand.Press();
-                var form = entries.NewItem!;
-                form.AddFieldCommand.Execute(NewItemField.Tags);
-                shell.Settle();
-                var box = shell.Named<AutoCompleteBox>("NewItemTag");
-                box.GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
-                WindowInput.Type(shell.Window, "travel");
-                WindowInput.Enter(shell.Window);
-                WindowInput.Type(shell.Window, "prod");
-                Assert.Equal("prod", form.DraftTag);
-                Assert.Single(form.ShownTags);
-                shell.PressLock();
-                Assert.Null(entries.NewItem);
-                AssertDropped(shell, box, form.DraftTag, form.ShownTags.Count, form.TagSuggestions.Count);
-            }
+            Assert.Empty(item.DraftTag);
+            Assert.Empty(item.DraftTags);
+            Assert.Empty(item.TagSuggestions);
+            Assert.False(box.IsDropDownOpen);
+            Assert.True(string.IsNullOrEmpty(box.Text), "the closed editor still holds what was typed");
+            Assert.DoesNotContain(shell.Window.GetVisualDescendants(), visual => visual is TextBox { Text: "prod" });
         });
-
-    private static void AssertDropped(RenderedShell shell, AutoCompleteBox box, string typed, int tags, int suggestions)
-    {
-        Assert.Empty(typed);
-        Assert.Equal(0, tags);
-        Assert.Equal(0, suggestions);
-        Assert.False(box.IsDropDownOpen);
-        Assert.True(string.IsNullOrEmpty(box.Text), "the closed editor still holds what was typed");
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants(), visual => visual is TextBox { Text: "prod" });
-    }
 
     private static RenderedShell Shell() => new(
         "keypaste-tag-suggestions-",

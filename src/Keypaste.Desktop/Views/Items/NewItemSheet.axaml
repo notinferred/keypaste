@@ -306,24 +306,6 @@
                     </ctl:FieldCell>
                   </ctl:FieldRow>
 
-                  <!-- The item's tags, a project's among them; one is typed and added, suggested from the vault's project tags. -->
-                  <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasTagProblem}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTags}">
-                    <ctl:FieldRow.Actions>
-                      <ctl:HoverActions>
-                        <Button Classes="icon ghost sm" Command="{Binding RemoveFieldCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}" ToolTip.Tip="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}" AutomationProperties.Name="{Binding Source={x:Static res:Strings.Tags}, StringFormat={x:Static res:Strings.RemoveValue}}">
-                          <ctl:KpIcon Classes="small" Icon="x" />
-                        </Button>
-                      </ctl:HoverActions>
-                    </ctl:FieldRow.Actions>
-                    <StackPanel>
-                      <ctl:TagEditor Tags="{Binding ShownTags}" AddCommand="{Binding AddTagCommand}" ShowAddLabel="True">
-                        <AutoCompleteBox x:Name="NewItemTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.Tags}"
-                                         Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
-                      </ctl:TagEditor>
-                      <TextBlock x:Name="NewItemTagProblem" Classes="field-problem" IsVisible="{Binding HasTagProblem}" ctl:Announcer.Says="{Binding TagProblem}" Text="{Binding TagProblem}" />
-                    </StackPanel>
-                  </ctl:FieldRow>
-
                   <!-- The fields the person adds, each with its name typed in its row. -->
                   <ItemsControl x:Name="NewItemCustomFields" ItemsSource="{Binding AddedCustomFields}" IsVisible="{Binding AddedCustomFields.Count}" ItemTemplate="{StaticResource CustomFieldRow}">
                     <ItemsControl.ItemsPanel>

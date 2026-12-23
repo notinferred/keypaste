@@ -1025,7 +1025,6 @@ public sealed class SecretHygieneTests
         form.Host = SentinelProject;
         form.KeyName = SentinelEnvKey;
         form.Notes = SentinelNotes;
-        form.DraftTag = SentinelGroup;
         form.AddFieldCommand.Execute(NewItemField.CustomField);
         form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Text);
         form.CustomFields[^1].Name = SentinelOtherProject;
