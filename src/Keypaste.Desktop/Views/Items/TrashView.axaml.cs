@@ -12,8 +12,8 @@ namespace Keypaste.Desktop.Views.Items;
 /// The Trash screen.
 /// </summary>
 /// <remarks>
-/// There is no secret control here: a trash row holds a name, where it came from and when it went, so nothing on
-/// this screen needs masking or a hold. What is here is the keyboard's place when a narrow width swaps the list for the detail.
+/// The chosen item's hidden values are drawn by <see cref="RevealedValue"/>, as the item pane draws them. What is here is the keyboard's
+/// place when a narrow width swaps the list for the detail.
 /// </remarks>
 internal sealed partial class TrashView : UserControl
 {

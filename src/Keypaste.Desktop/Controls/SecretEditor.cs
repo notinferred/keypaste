@@ -354,11 +354,14 @@ internal sealed class SecretEditor : Control
         }
     }
 
-    internal void SelectAll()
+    internal void SelectAll() => Select(0, Length);
+
+    /// <summary>Selects from <paramref name="anchor"/> to the caret at <paramref name="caret"/>, or only places the caret where the two are one.</summary>
+    internal void Select(int anchor, int caret)
     {
         ResumeAfterMenu();
-        _anchor = 0;
-        MoveCaret(Length, extend: true);
+        MoveCaret(anchor);
+        MoveCaret(caret, extend: true);
     }
 
     /// <summary>What the frame draws, for a test: the dots, or a marker that the value is drawn, never the value itself.</summary>

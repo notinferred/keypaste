@@ -24,10 +24,7 @@ namespace Keypaste.Desktop.Tests.ViewModels.Items;
 /// a separate <see cref="ClaimedVault.Open(string, ReadOnlySpan{char})"/> after the session has gone.
 /// </para>
 /// <para>
-/// There is no automation test beside this one, the way <c>HistoryRevealAutomationTests</c> sits
-/// beside the history pane. Nothing on this screen draws a secret: a
-/// <see cref="Keypaste.Core.RecycledEntry"/> carries no field value, so there is no masked control
-/// to hold, no reveal to end and no drawn value to prove.
+/// What the chosen item's masked fields draw and publish is <c>TrashRevealAutomationTests</c>'.
 /// </para>
 /// </remarks>
 [Trait("Level", "Integration")]
@@ -83,7 +80,7 @@ public sealed class TrashTests : IDisposable
     public void An_untouched_vault_has_an_empty_trash()
     {
         using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
 
         Assert.True(trash.IsEmpty);
         Assert.Empty(trash.Rows);
@@ -102,12 +99,137 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         var row = Assert.Single(trash.Rows);
 
         Assert.Equal("production", row.DisplayTitle, StringComparer.Ordinal);
         Assert.Equal("servers", row.Where, StringComparer.Ordinal);
         Assert.Contains("from servers", row.Summary, StringComparison.Ordinal);
+    }
+
+    /// <summary>The chosen item shows the fields it holds in the item pane's order, its hidden ones read only when asked for.</summary>
+    [Fact]
+    public void The_chosen_item_shows_its_fields_and_hides_what_the_item_pane_hides()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var write = context.Session.Write(
+            vault =>
+            {
+                vault.CreateEntry(
+                    new VaultEntry { Title = "Resend", GroupPath = "servers", Username = "me", Password = "s3cret", Url = "https://resend.com", Notes = "for the newsletter" },
+                    [
+                        new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text),
+                        new FieldWrite("Token", "t0ken", Type: FieldType.Secret),
+                        new FieldWrite("Active", "true", Protect: false, Type: FieldType.Checkbox),
+                    ],
+                    [],
+                    "GEZDGNBVGY3TQOJQ");
+                return true;
+            },
+            saved => saved);
+        Assert.Equal(WriteOutcome.Saved, write.Outcome);
+        context.Entries.Reload();
+        Delete(context, "servers/Resend");
+
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
+        Assert.Null(trash.Item);
+        trash.Selected = Assert.Single(trash.Rows);
+        var rows = trash.Item!.Fields;
+
+        Assert.Equal(["Username", "Password", "One-time code", "Website", "Notes", "Region", "Token", "Active"], rows.Select(row => row.DisplayName));
+        RecycledFieldRow Row(string name) => rows.Single(row => row.DisplayName == name);
+        Assert.Equal("me", Row("Username").DisplayValue);
+        Assert.Equal("eu-west", Row("Region").DisplayValue);
+        Assert.Equal("Yes", Row("Active").DisplayValue);
+
+        foreach (var hidden in new[] { "Password", "Notes", "Token" })
+        {
+            Assert.Null(Row(hidden).DisplayValue);
+            Assert.True(Row(hidden).IsRevealable);
+        }
+
+        Assert.Equal("s3cret", Row("Password").Reveal());
+        Assert.True(Row("One-time code").IsSealed);
+        Assert.Null(Row("One-time code").Reveal());
+        Assert.False(Row("One-time code").CopyCommand.CanExecute(null));
+    }
+
+    /// <summary>A copy from Trash clears itself as every copy of the item pane does.</summary>
+    [Fact]
+    public async Task Copying_a_deleted_items_field_clears_the_clipboard()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        Delete(context, "servers/production");
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
+        trash.Selected = Assert.Single(trash.Rows);
+
+        await trash.Item!.Fields.Single(row => row.DisplayName == "Password").CopyCommand.ExecuteAsync(null);
+
+        Assert.Equal("v1", context.Clipboard.Content);
+        Assert.True(context.Clipboard.ContentWasSetAsASecret);
+        Assert.True(context.Countdown.SecondsLeft > 0);
+        await context.Countdown.ClearNowAsync();
+        Assert.NotEqual("v1", context.Clipboard.Content);
+    }
+
+    /// <summary>Letting go of the item, by another choice, several, the screen's end or a lock, ends what its rows can read.</summary>
+    [Theory]
+    [InlineData("deselect")]
+    [InlineData("several")]
+    [InlineData("dispose")]
+    [InlineData("lock")]
+    public void A_closed_item_reads_nothing_more(string how)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        Delete(context, "servers/production");
+        context.Session.Write(vault => vault.RemoveEntry(ProjectVariables.Home("billing")), outcome => outcome == DeletionOutcome.Recycled);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
+        trash.Selected = trash.Rows.Single(row => row.Title == "production");
+        var item = trash.Item!;
+        var password = item.Fields.Single(row => row.DisplayName == "Password");
+        Assert.Equal("v1", password.Reveal());
+
+        switch (how)
+        {
+            case "deselect":
+                trash.CloseDetailCommand.Execute(null);
+                break;
+            case "several":
+                trash.SelectedRows.Clear();
+                trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
+                break;
+            case "dispose":
+                trash.Dispose();
+                break;
+            default:
+                context.Session.Lock(VaultLockReason.Manual);
+                Assert.Null(password.Reveal());
+                trash.Load();
+                break;
+        }
+
+        Assert.Null(trash.Item);
+        Assert.Empty(item.Fields);
+        Assert.Null(password.Reveal());
+    }
+
+    /// <summary>Where it was, when it went and who deleted it, by the person only when this run saw them do it.</summary>
+    [Fact]
+    public void The_details_say_where_the_item_was_and_who_deleted_it()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        Delete(context, "servers/production");
+        context.Session.Write(vault => vault.RemoveEntry(ProjectVariables.Home("billing")), outcome => outcome == DeletionOutcome.Recycled);
+
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
+        trash.Selected = trash.Rows.Single(row => row.Title == "production");
+        Assert.Equal(("Folders › ", "servers", false), (trash.Item!.PlaceLead, trash.Selected.Where, trash.Selected.IsFromProject));
+        Assert.EndsWith(", by you", trash.Item.Deleted, StringComparison.Ordinal);
+        Assert.NotEmpty(trash.Item.Created);
+
+        trash.Selected = trash.Rows.Single(row => row.Title != "production");
+        Assert.Equal(("Projects › ", "billing", true), (trash.Item!.PlaceLead, trash.Selected.Where, trash.Selected.IsFromProject));
+        Assert.DoesNotContain("by you", trash.Item.Deleted, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -118,7 +240,7 @@ public sealed class TrashTests : IDisposable
         var write = context.Session.Write(vault => vault.DeleteGroup("servers"), outcome => outcome == GroupOutcome.Recycled);
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         var row = Assert.Single(trash.Rows);
         Assert.Null(row.OriginalGroupPath);
         Assert.Equal("from a group that is gone", row.Origin);
@@ -129,7 +251,7 @@ public sealed class TrashTests : IDisposable
         Assert.NotNull(context.Session.Unlocked!.Find(new EntryName(string.Empty, "production")));
 
         Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.RemoveEntry(new EntryName(string.Empty, "production")), outcome => outcome == DeletionOutcome.Recycled).Outcome);
-        using var again = new TrashViewModel(context.Session);
+        using var again = new TrashViewModel(context.Session, context.Countdown);
         var outside = Assert.Single(again.Rows);
         Assert.Equal("No folder", outside.Where);
         Assert.Equal("from No folder", outside.Origin);
@@ -142,7 +264,7 @@ public sealed class TrashTests : IDisposable
         {
             Delete(context, "servers/production");
 
-            using var trash = new TrashViewModel(context.Session);
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
             trash.Selected = Assert.Single(trash.Rows);
             trash.RestoreCommand.Press();
 
@@ -176,7 +298,7 @@ public sealed class TrashTests : IDisposable
 
             Assert.Equal(WriteOutcome.Saved, write.Outcome);
 
-            using var trash = new TrashViewModel(context.Session);
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
             var row = Assert.Single(trash.Rows);
             Assert.Equal("production", row.DisplayTitle, StringComparer.Ordinal);
             Assert.Equal("servers", row.Where, StringComparer.Ordinal);
@@ -207,14 +329,14 @@ public sealed class TrashTests : IDisposable
             Delete(context, "env/billing/variables");
             Delete(context, "env/dev/variables");
 
-            using var trash = new TrashViewModel(context.Session);
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
             Assert.Equal(2, trash.Rows.Count);
 
-            trash.Selected = trash.Rows.Single(row => row.Where == "env/dev");
+            trash.Selected = trash.Rows.Single(row => row.Where == "dev");
             trash.RestoreCommand.Press();
 
-            Assert.Equal("variables is back in env/dev.", trash.Notice, StringComparer.Ordinal);
-            Assert.Equal("env/billing", Assert.Single(trash.Rows).Where, StringComparer.Ordinal);
+            Assert.Equal("variables is back in dev.", trash.Notice, StringComparer.Ordinal);
+            Assert.Equal("billing", Assert.Single(trash.Rows).Where, StringComparer.Ordinal);
         }
 
         using var reopened = ClaimedVault.Open(_vaultPath, _master);
@@ -234,7 +356,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
 
         // Asking is not doing: the file is untouched until the second act.
@@ -270,7 +392,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         var raised = Record(trash);
         var asked = new List<string>();
         trash.RestoreCommand.CanExecuteChanged += (_, _) => asked.Add("restore");
@@ -297,7 +419,7 @@ public sealed class TrashTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
         Delete(context, "servers/production");
         Delete(context, "servers/deploy-key");
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         var machine = trash.Rows.Single(row => row.DisplayTitle == "deploy-key");
         var words = trash.Rows.Single(row => row.DisplayTitle == "production");
 
@@ -321,7 +443,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
         var asked = new List<string>();
         trash.RestoreCommand.CanExecuteChanged += (_, _) => asked.Add("restore");
@@ -341,7 +463,7 @@ public sealed class TrashTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         var raised = Record(trash);
 
         trash.Load();
@@ -357,7 +479,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
         var raised = Record(trash);
 
@@ -374,7 +496,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
         context.Session.Lock(VaultLockReason.Manual);
         var raised = Record(trash);
@@ -396,7 +518,7 @@ public sealed class TrashTests : IDisposable
             Delete(context, "servers/production");
             Add(context, "servers/production");
 
-            using var trash = new TrashViewModel(context.Session);
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
             trash.Selected = Assert.Single(trash.Rows);
             restoredUuid = trash.Selected.Id.UuidHex;
             trash.RestoreCommand.Press();
@@ -425,7 +547,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.EmptyCommand.Press();
 
         var vault = context.Session.Unlocked!;
@@ -458,7 +580,7 @@ public sealed class TrashTests : IDisposable
             Delete(context, "servers/production");
             Delete(context, "env/billing/variables");
 
-            using var trash = new TrashViewModel(context.Session);
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
             Assert.Equal(2, trash.Rows.Count);
             Assert.True(trash.EmptyCommand.CanExecute(null));
             trash.Selected = trash.Rows[0];
@@ -509,7 +631,7 @@ public sealed class TrashTests : IDisposable
         using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
         Delete(context, "servers/production");
         Delete(context, "env/billing/variables");
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
 
         trash.Selected = trash.Rows[0];
         trash.PurgeCommand.Press();
@@ -540,7 +662,7 @@ public sealed class TrashTests : IDisposable
     {
         using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
 
-        using (var before = new TrashViewModel(context.Session))
+        using (var before = new TrashViewModel(context.Session, context.Countdown))
         {
             Assert.True(before.IsEmpty);
             Assert.False(before.EmptyCommand.CanExecute(null));
@@ -548,7 +670,7 @@ public sealed class TrashTests : IDisposable
         }
 
         Delete(context, "servers/production");
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         Assert.True(trash.EmptyCommand.CanExecute(null));
         Assert.Equal(
             "Delete 1 item forever?",
@@ -570,7 +692,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
         var asked = 0;
         trash.EmptyCommand.CanExecuteChanged += (_, _) => asked++;
@@ -589,7 +711,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
 
         // Erased by another holder of the same vault: the session the screen is not looking at.
@@ -619,7 +741,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "github");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
 
         Assert.False(trash.RecyclesDeletedEntries);
         Assert.Equal(TrashViewModel.NoBinNote, trash.Note);
@@ -634,7 +756,7 @@ public sealed class TrashTests : IDisposable
 
         Delete(context, "servers/production");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Selected = Assert.Single(trash.Rows);
         trash.PurgeCommand.Press();
 
@@ -683,7 +805,7 @@ public sealed class TrashTests : IDisposable
             Assert.Null(context.Entries.Error);
             Assert.Contains(context.Entries.Rows, row => row.Path == "servers/production");
 
-            using var trash = new TrashViewModel(context.Session);
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
             Assert.Empty(trash.Rows);
         }
 
@@ -750,7 +872,7 @@ public sealed class TrashTests : IDisposable
         Delete(context, "servers/staging");
         Add(context, "servers/staging");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Load();
         Assert.Equal(2, trash.Rows.Count);
         trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
@@ -787,7 +909,7 @@ public sealed class TrashTests : IDisposable
 
         Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.DeleteGroup("gone"), outcome => outcome == GroupOutcome.Recycled).Outcome);
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
         trash.Selected = trash.Rows[0];
         trash.RestoreCommand.Press();
@@ -806,7 +928,7 @@ public sealed class TrashTests : IDisposable
 
         RemoveVariable(context, "billing", "STRIPE_KEY");
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         Assert.Empty(trash.Rows);
     }
 

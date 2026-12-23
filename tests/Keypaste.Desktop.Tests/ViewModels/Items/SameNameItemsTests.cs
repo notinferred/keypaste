@@ -304,7 +304,7 @@ public sealed class SameNameItemsTests : IDisposable
         context.Entries.DeleteCommand.Press();
         Assert.Null(context.Entries.Error);
 
-        using var trash = new TrashViewModel(context.Session);
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
         var one = trash.Rows[0].Id;
         var two = trash.Rows[1].Id;
 

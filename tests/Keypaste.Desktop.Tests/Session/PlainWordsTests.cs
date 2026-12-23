@@ -510,7 +510,7 @@ public sealed partial class PlainWordsTests
         var carried = new[] { item, new EntryName(ReservedGroups.Agents, "claude-code") };
         var said = new List<(string Where, string Text)>
         {
-            ("a saved merge", MergeNotice.Saved("billing.kdbx", new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, carried, true, DateTimeOffset.UnixEpoch))),
+            ("a saved merge", MergeNotice.Saved(new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, carried, true, DateTimeOffset.UnixEpoch), "billing.kdbx")),
         };
 
         foreach (var outcome in Enum.GetValues<VaultMergeSaveOutcome>())

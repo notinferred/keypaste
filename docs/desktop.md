@@ -146,9 +146,9 @@ Each copy of an item's value, from the item, its fields, a selection of its text
 
 ### Add an item
 
-New, in the title bar, opens a menu: Login, Password, Note, Database and Card, then Project…, Folder…, Import… and Generate password. File › New item by kind makes every other kind. `Ctrl/Cmd N` opens a new item of the kind the list is narrowed to, such as an API key under API keys, and a login anywhere else. A new item opens in place in the item pane, as an item being edited: its kind's tile, which switches the kind and carries over what you filled in, saying so in one line under the title; the title, ready to type, with Cancel and Save beside it; then a row for each field, with no box, and a grey example, such as `user` and `https://example.com`, Generate at the password's end, and Add field…. Escape discards it. A field you add takes a name, a [field type](#field-types) and a value. Save waits for a title, and Return saves except in the notes. It is saved in the vault in view. With more than one open, New's menu names that vault; to add to another, choose it in the vault menu first.
+New, in the title bar, opens a menu: Login, Password, Note, Database and Card, then Project…, Folder…, Import… and Generate password. File › New item by kind makes every other kind. An empty vault's list offers New item and Import. `Ctrl/Cmd N` opens a new item of the kind the list is narrowed to, such as an API key under API keys, and a login anywhere else. A new item opens in place in the item pane, as an item being edited: its kind's tile, which switches the kind and carries over what you filled in, saying so in one line under the title; the title, ready to type, with Cancel and Save beside it; then a row for each field, with no box, and a grey example, such as `user` and `https://example.com`, Generate at the password's end, and Add field…. Escape discards it. A field you add takes a name, a [field type](#field-types) and a value. Save waits for a title, and Return saves except in the notes. It is saved in the vault in view. With more than one open, New's menu names that vault; to add to another, choose it in the vault menu first.
 
-- A template only presets fields; Add field… adds any field. Clicking the item's icon switches its kind: a field the new kind also has keeps its value, any other becomes a custom field of its type, a hidden one still hidden, and a line under the title names what was kept.
+- A template only presets fields. Add field starts an empty row, its name ready to type; its name and its value guess its type, a secret as you type it and any other once you paste the value or leave it, shown as a chip that changes it, a value typed masked staying masked until you choose a type that shows it, and Save leaves out a row left empty. Clicking the item's icon switches its kind: a field the new kind also has keeps its value, any other becomes a custom field of its type, a hidden one still hidden, and a line under the title names what was kept.
 - An API key is kept as a Secret field named like a variable, such as `OPENAI_API_KEY`.
 - A card or identity is tagged `Credit Card` or `Identity`, as 1Password's import writes it. The tag is kept but never shown as a chip, since the item's kind already says it.
 - A Wi-Fi network's password is typed, since its router already has one; an identity has an Address row.
@@ -183,7 +183,7 @@ In a plain value, a click places the cursor, a double-click selects a word and a
 - **Custom fields.** Add field, after the last field, starts an empty row in place, its name ready to type; it starts hidden until it has a name. A field being edited shows its [type](#field-types) as a chip, and its ⋯ holds Generate, Move up, Move down and Remove. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
 - **Delete a field.** The Delete key (Backspace on a Mac) on a field that holds the keyboard, and not being edited, asks "Delete <field>?" first. Once deleted, the notice offers Undo, and the field stays in the item's history.
 - **One-time code.** Paste a site's setup key or `otpauth://` link, and the item shows the live code.
-- **Tags.** Edit opens the tags with the fields, and Add tag in ⋯ adds one: type it and press Return. A project tag such as `env:billing:prod` shows as its project and stage. The tag box offers every tag the vault's items carry.
+- **Tags.** Edit opens the tags with the fields, and Add tag in ⋯ adds one: type it and press Return. An item's Tags row leaves out a project tag such as `env:billing:prod`, which Details shows under Projects; Edit lists it as written. Each tag has an × while you edit. `Backspace` in the empty tag box removes the last tag, one for each press, and `Ctrl/Cmd Z` in the tag row brings back the tags this edit removed, the last first, once the box has no typing left to undo. The tag box offers every tag the vault's items carry.
 - **Rotate.** Replaces the password with a generated one and keeps the old one in history. It changes the vault only, not the credential at its provider.
 
 #### Field types
@@ -196,9 +196,9 @@ The types and the fields' order are kept in the item as keypaste's own data, whi
 
 ### Delete and undo
 
-Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Restore puts it back. If the original folder is gone and keypaste has no path to restore, the item goes to No folder. Delete forever and Empty Trash each ask first in a sheet naming up to three of the items that go, with Cancel holding the keyboard. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
+Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Choosing an item there shows its fields to read and copy, hidden ones as dots until their eye shows them, and the place it was in, the day it was deleted and the day it was created. A one-time code stays dots, and its attached files are not listed. Nothing can be edited in Trash. Restore puts the item back. If the original folder is gone and keypaste has no path to restore, the item goes to No folder. Delete forever and Empty Trash each ask first in a sheet naming up to three of the items that go, with Cancel holding the keyboard. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
 
-Edit › Undo (`Ctrl/Cmd Z`) reverses the last delete, a field's included, or duplicate, until the next write. An edit is undone through its history.
+Edit › Undo (`Ctrl/Cmd Z`) reverses the last delete, a field's included, or duplicate, until the next write, except in an edit's tag row, where it brings back a removed tag. An edit is undone through its history.
 
 ### Restore an earlier version
 
@@ -394,6 +394,8 @@ Every command is also in the menus.
 | `Ctrl/Cmd C` | On a password or Secret row, copy its whole value only while visible. In Edit this takes the current draft. From the list or the search with no text selected, copy the chosen item's password |
 | `Ctrl/Cmd Shift C` | Copy the chosen item's username |
 | `Ctrl/Cmd T` | Copy the chosen item's one-time code |
+| `Cmd D` on a Mac, `Ctrl D` elsewhere | Duplicate the chosen item |
+| `Cmd Backspace` on a Mac, `Delete` elsewhere | Move the chosen item to Trash, or ask to remove the field holding the keyboard |
 | `Down`, `Up`, `Return` in the search | Choose the next or previous match, or the first |
 | `Ctrl/Cmd O` | Open a vault |
 | `Ctrl/Cmd L` | Lock |

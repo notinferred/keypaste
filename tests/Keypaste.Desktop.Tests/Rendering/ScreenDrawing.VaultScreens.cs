@@ -518,7 +518,18 @@ internal static partial class ScreenDrawing
         shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "Work"));
         var locked = Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock;
         SaveState(window, output, "A05-several-vaults--locked-in-window");
-        SaveMenu(window, "VaultHeading", output, "A05-several-vaults--vault-menu", _vaultPass.Check);
+
+        // Where the rail stands in for the sidebar there is no vault heading, so the state is the locked vault beside the rail.
+        if (shell.ShowsRail)
+        {
+            Assert.True(window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Rail").IsEffectivelyVisible);
+            SaveState(window, output, "A05-several-vaults--vault-menu");
+        }
+        else
+        {
+            SaveMenu(window, "VaultHeading", output, "A05-several-vaults--vault-menu", _vaultPass.Check);
+        }
+
         TypeInto(locked, 10);
         Wait(locked.UnlockAsync());
         SaveState(window, output, "A05-several-vaults--wrong-password");

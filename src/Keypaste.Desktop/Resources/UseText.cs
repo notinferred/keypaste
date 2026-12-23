@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Activity;
 using Keypaste.Core.Install;
 using Keypaste.Desktop.Globalization;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.Resources;
 
@@ -817,6 +818,32 @@ internal static class UseText
     /// <summary>What Trash says once emptied.</summary>
     internal static string TrashEmptied(int count) => Plural(count, Strings.TrashEmptiedOne, Strings.TrashEmptied);
 
+    /// <summary>
+    /// What the app says after a vault's one-time upgrade: that other devices need updating, then a line for each thing it changed; when only this
+    /// computer's agent rules were reset, that alone. Null when nothing was.
+    /// </summary>
+    internal static string? Upgraded(UnlockUpgrade upgrade)
+    {
+        List<string> lines = upgrade.Vault is null ? [] : [Strings.VaultUpgraded];
+
+        if (upgrade.Vault is { FieldsTyped: > 0 } typed)
+        {
+            lines.Add(Plural(typed.FieldsTyped, Strings.FieldsGotATypeOne, Strings.FieldsGotAType));
+        }
+
+        if (upgrade.Vault is { VariablesSplit: > 0 } split)
+        {
+            lines.Add(Plural(split.VariablesSplit, Strings.VariablesBecameItemsOne, Strings.VariablesBecameItems));
+        }
+
+        if (upgrade.RulesReset > 0)
+        {
+            lines.Add(Plural(upgrade.RulesReset, Strings.AgentRulesWereResetOne, Strings.AgentRulesWereReset));
+        }
+
+        return lines.Count == 0 ? null : string.Join('\n', lines);
+    }
+
     /// <summary>A merge's notice, past the changes it names: "One more was merged the same way.".</summary>
     internal static string MoreMergedTheSameWay(int count) => Plural(count, Strings.MoreMergedTheSameWayOne, Strings.MoreMergedTheSameWay);
 
@@ -914,6 +941,8 @@ internal static class UseText
     }
 
     /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
+    internal static string SearchVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SearchValue, vault);
+
     internal static string SearchItems(int count) => Plural(count, Strings.SearchValueItemsOne, Strings.SearchValueItems);
 
     /// <summary>An item suggestion's copy button while the search hands back: the keys that copy its password, username and one-time code.</summary>

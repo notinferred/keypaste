@@ -208,11 +208,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Whether the notice is a toast at the window's foot: anything but a merge.</summary>
     internal bool HasToastNotice => HasNotice && !_noticeIsMerge;
 
-    /// <summary>The notice's first line, said in the ink: the upgrade's "keypaste upgraded this vault; …".</summary>
+    /// <summary>The notice's first line, said in the ink: the upgrade's "Vault upgraded. …".</summary>
     internal string? NoticeHeadline => Notice?.Split('\n', 2)[0];
 
     /// <summary>The notice's lines after its first, in muted under it, such as what an upgrade changed; null for a notice of one line.</summary>
     internal string? NoticeDetails => Notice?.Split('\n', 2) is [_, var details] ? details : null;
+
+    /// <summary>The notice's machine names, which its strip sets in the monospace, split by a bar.</summary>
+    [ObservableProperty]
+    internal partial string? NoticeMachineNames { get; private set; }
 
     private bool _noticeIsMerge;
 
@@ -1045,7 +1049,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                     StageRenamed = (project, stage) => EndShellGrants(itemsVault, project, stage),
                 }),
-            DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Tables.Trash),
+            DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
             DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },
             DestinationKind.Recommendations => SecurityInView,
@@ -2150,7 +2154,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             if (merged.Outcome == VaultMergeSaveOutcome.Saved)
             {
-                var said = MergeNotice.Saved(FileNameOf(session), merged);
+                var said = MergeNotice.Saved(merged, ReferenceEquals(session, ShownSession) ? null : FileNameOf(session));
 
                 if (merged.LeftBehind is { } leftBehind)
                 {
@@ -2162,7 +2166,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     said = $"{said} {Vault.UnflushedText}";
                 }
 
-                Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed, merge: true);
+                Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed, merge: true, MergeNotice.MachineNames(merged));
             }
 
             Count();
@@ -2290,8 +2294,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <param name="said">What to say.</param>
     /// <param name="stays">Whether it stays until dismissed, so a later notice follows it rather than replacing it.</param>
     /// <param name="merge">Whether it tells a merge of another program's save, which the foot's strip says rather than a toast.</param>
-    private void Say(string said, bool stays, bool merge = false)
+    /// <param name="machineNames">The names in it to set in the monospace.</param>
+    private void Say(string said, bool stays, bool merge = false, IReadOnlyList<string>? machineNames = null)
     {
+        NoticeMachineNames = string.Join('|', (_noticeStays && Notice is not null && NoticeMachineNames is { } standingNames ? [standingNames] : Array.Empty<string>()).Concat(machineNames ?? []));
         _noticeIsMerge = merge || (_noticeStays && _noticeIsMerge && Notice is not null);
         Notice = _noticeStays && Notice is { } standing ? $"{standing} {said}" : said;
         _noticeStays |= stays;

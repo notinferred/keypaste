@@ -354,6 +354,60 @@ public sealed class ItemListDrawnTests
         Assert.Equal(["forum"], Dotted(shell).OfType<EntryRow>().Select(row => row.Title));
     });
 
+    /// <summary>A new vault's list offers the two ways to a first item in the window's own size, and nothing to sort or narrow, until it has one.</summary>
+    [Fact]
+    public Task An_empty_vault_offers_new_item_and_import() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-empty-", Empty, fileName: "Personal.kdbx", picker: new FakeVaultFilePicker());
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+
+        var add = shell.Named<Button>("NewItemFromEmpty");
+        var import = shell.Named<Button>("ImportFromEmpty");
+        Assert.Equal(("New item", "Import"), (add.Content, import.Content));
+        Assert.All(new[] { add, import }, link => Assert.True(link is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } && link.Classes.Contains("link")));
+        Assert.Equal("0", shell.Named<TextBlock>("ListCount").Text);
+        Assert.False(shell.Named<Button>("SortMenu").IsVisible);
+        Assert.False(shell.Named<Button>("KindMenu").IsVisible);
+        Assert.Equal("Search Personal", shell.Shell.SearchPlaceholder);
+
+        // The links take a click: the list lies under them.
+        shell.Shell.SearchBar.Run("nothing");
+        shell.Frame();
+        Assert.False(add.IsVisible || import.IsVisible);
+        shell.Tap(shell.Named<Button>("ClearSearch"));
+        Assert.Equal(string.Empty, entries.Search);
+        shell.Frame();
+
+        shell.Tap(import);
+        Assert.True(shell.Shell.HasImport);
+        shell.Shell.ImportSheet!.CancelCommand.Execute(null);
+        shell.Frame();
+
+        shell.Tap(add);
+        RenderedShell.Drain();
+
+        Assert.Equal(ItemTemplate.Login, entries.NewItem!.Template);
+        Assert.False(shell.Named<EmptyState>("ListEmpty").IsVisible);
+        entries.NewItem.Title = "first";
+        entries.ConfirmAddCommand.Execute(null);
+        RenderedShell.Drain();
+
+        Assert.Equal(["first"], entries.Rows.Select(row => row.Title));
+        Assert.True(shell.Named<Button>("SortMenu").IsVisible && shell.Named<Button>("KindMenu").IsVisible);
+        Assert.Equal("Search 1 item", shell.Shell.SearchPlaceholder);
+
+        static void Empty(Vault vault)
+        {
+            foreach (var entry in vault.ReadEntries())
+            {
+                Assert.NotEqual(DeletionOutcome.NothingMatched, vault.RemoveEntry(new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid }));
+            }
+
+            vault.EmptyRecycleBin();
+        }
+    });
+
     // The rows whose attention dot is drawn.
     private static List<object?> Dotted(RenderedShell shell) =>
         [.. shell.Window.GetVisualDescendants().OfType<Border>().Where(dot => dot.Name == "AttentionDot" && dot.IsEffectivelyVisible).Select(dot => dot.DataContext)];

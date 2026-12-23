@@ -48,6 +48,43 @@ internal sealed partial class KeePassInterop
         return rows;
     }
 
+    /// <summary>What one recycled entry is and which fields it holds, without a value, or null when the bin holds no such entry.</summary>
+    internal RecycledItem? FindRecycled(RecycledEntryId id)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Bin() is not { } bin || LocateRecycled(bin, id) is not { Entry: var entry })
+        {
+            return null;
+        }
+
+        string[] standard = [PwDefs.UserNameField, PwDefs.PasswordField, PwDefs.UrlField, PwDefs.NotesField];
+        return new RecycledItem(
+            id,
+            KindOf(entry),
+            new DateTimeOffset(DateTime.SpecifyKind(entry.CreationTime, DateTimeKind.Utc)),
+            [.. standard.Where(field => Holds(entry, field))],
+            FieldsOf(entry));
+    }
+
+    /// <summary>One field's value of one recycled entry, or null when the bin holds no such entry or it no such field.</summary>
+    internal string? ReadRecycledField(RecycledEntryId id, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Bin() is { } bin && LocateRecycled(bin, id) is { Entry: var entry } && entry.Strings.Get(field) is { } value ? Uncached(value) : null;
+    }
+
+    /// <summary>Where one recycled entry's custom field that is a reference leads, or null when it holds none.</summary>
+    internal FollowedReference? FollowRecycledReference(RecycledEntryId id, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Bin() is { } bin && LocateRecycled(bin, id) is { Entry: var entry } && ValueOf(entry, field) is { } value && FieldReferences.IsReference(value)
+            ? Follow(entry, field, value)
+            : null;
+    }
+
     /// <summary>Puts a recycled entry back where it was deleted from.</summary>
     /// <param name="id">The recycled entry.</param>
     /// <param name="restored">The name the entry answers to again, or null when nothing moved.</param>
@@ -196,7 +233,11 @@ internal sealed partial class KeePassInterop
                 RecycledEntryId.FromUuidHex(entry.Uuid.ToHexString()),
                 ReadField(entry, PwDefs.TitleField),
                 OriginalPlaceOf(entry, bin)?.Path,
-                DeletedAt(entry, bin)));
+                DeletedAt(entry, bin))
+            {
+                Kind = KindOf(entry),
+                Tags = TagsOf(entry),
+            });
         }
 
         foreach (PwGroup child in group.Groups)

@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// field made plain keeps its value until a new one is typed, and is shown in the clear once saved.
 /// </para>
 /// </remarks>
-internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
+internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IDisposable
 {
     private readonly bool _openedProtected;
     private readonly FieldType _openedType;
@@ -67,7 +67,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         _openedText = text ?? (field is null ? string.Empty : null);
         Text = text ?? string.Empty;
         Value = new SecretField(clipboard) { TakesLines = _openedType == FieldType.Note };
-        Value.Pasted += (_, _) => GuessFromPaste();
+        Value.Pasted += (_, _) => GuessType();
         Value.PropertyChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(NameProblem));
@@ -158,7 +158,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
             return;
         }
 
-        if (DrawsValue(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
+        if (DrawsValue(newValue) && Text.Length > 0 && !Text.StartsWith('@', StringComparison.Ordinal))
         {
             Value.Replace(Text);
             Text = string.Empty;
@@ -170,16 +170,36 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         }
     }
 
-    // A pasted value guesses the new field's type from its shape, as typing a value in the clear does; the guesser keeps a secret-looking value hidden.
-    private void GuessFromPaste()
+    // A new field's name and the value it holds, wherever that is typed, guess its type until the person chooses one.
+    private void GuessType(bool typing = false)
     {
-        if (!IsNew || !IsNamed || _typeChosen || !Value.HasValue)
+        if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
         {
-            return;
+            Type = FieldTypeChoice.Guess(Name, Value, Text, Type, typing, DrawsValue);
         }
-
-        Type = FieldTypeGuesser.Guess(Name.Trim(), Value.Compose(), isProtected: false);
     }
+
+    /// <summary>Guesses the type from a value that is complete: one pasted (true), or typed and left or saved (false). A paste may also be KEY=value lines.</summary>
+    internal RelayCommand<bool> SettleTypeCommand => _settleType ??= new RelayCommand<bool>(pasted =>
+    {
+        if (pasted && IsNew && IsNamed && ReadPastedLines(Text) is { } lines)
+        {
+            if (lines.Count == 1)
+            {
+                TakeLine(lines[0]);
+            }
+            else
+            {
+                PastedLines = lines;
+            }
+        }
+        else if (!OffersPastedLines && !Text.StartsWith('@', StringComparison.Ordinal))
+        {
+            GuessType();
+        }
+    });
+
+    private RelayCommand<bool>? _settleType;
 
     /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
     internal FieldTypeChoice TypeChoice
@@ -212,17 +232,23 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether its value is one line of text: text, a web address, an email address, or a value typed in the clear before it was typed hidden.</summary>
     internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference;
 
-    /// <summary>The grouped type menu its chip opens, on its type, marked "guessed" while it is keypaste's guess.</summary>
-    internal FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
+    /// <inheritdoc/>
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
 
-    /// <summary>The type's name on its chip.</summary>
-    internal string TypeName => FieldTypeWords.Name(Type);
+    /// <inheritdoc/>
+    public string TypeName => FieldTypeWords.Name(Type);
 
-    /// <summary>Whether its type starts hidden, which its chip marks with the eye-off icon.</summary>
-    internal bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
+    /// <inheritdoc/>
+    public bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
 
-    /// <summary>Whether its type is keypaste's guess, from its name and value, until the person chooses one.</summary>
-    internal bool IsTypeGuessed => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
+    /// <inheritdoc/>
+    public bool IsTypeGuessed => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
+
+    /// <inheritdoc/>
+    public string TypeSubject => DisplayName;
+
+    /// <inheritdoc/>
+    public bool OffersType => IsNamed;
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
@@ -290,7 +316,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The name being typed; a new field's type follows it until the person chooses one, so a name like a secret's starts hidden.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName), nameof(TypeSubject))]
     internal partial string Name { get; set; }
 
     partial void OnNameChanged(string value)
@@ -299,13 +325,10 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
         OnPropertyChanged(nameof(TakesPaste));
         OnPropertyChanged(nameof(IsMachineName));
 
-        if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
-        {
-            Type = FieldTypeGuesser.Guess(value.Trim(), Text, isProtected: false);
-        }
+        GuessType();
     }
 
-    // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does.
+    // A new field's value that looks like a secret hides as it is typed. Any other type waits until the value is complete.
     partial void OnTextChanged(string value)
     {
         if (_opening || _takingPaste || !IsNew || !IsNamed)
@@ -313,25 +336,18 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
             return;
         }
 
-        if (ReadPastedLines(value) is { } lines)
-        {
-            if (lines.Count == 1)
-            {
-                TakeLine(lines[0]);
-            }
-            else
-            {
-                PastedLines = lines;
-            }
+        PastedLines = OffersPastedLines ? ReadPastedLines(value) ?? [] : [];
 
+        // The plain box can write its text once more after the value moved behind the mask.
+        if (value.Length > 0 && TakesSecret && Value.HasValue)
+        {
+            Text = string.Empty;
             return;
         }
 
-        PastedLines = [];
-
-        if (!_typeChosen && !value.StartsWith('@', StringComparison.Ordinal))
+        if (!value.StartsWith('@', StringComparison.Ordinal))
         {
-            Type = FieldTypeGuesser.Guess(Name.Trim(), value, isProtected: false);
+            GuessType(typing: true);
         }
     }
 
@@ -455,7 +471,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether keypaste leaves the field to KeePassXC, so the row offers nothing that changes it.</summary>
     internal bool IsReadOnly { get; }
 
-    internal bool IsWritable => !IsReadOnly;
+    /// <inheritdoc/>
+    public bool IsWritable => !IsReadOnly;
 
     /// <summary>The editable value of a hidden field, including a replacement cleared to empty.</summary>
     internal SecretField Value { get; }

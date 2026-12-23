@@ -53,6 +53,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A13-search.html",
         "app-additions-2026-12-17/screens/A14-search-filter.html",
         "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
+        "final-2026-12-13/screens/401-empty-vault.html",
         "final-2026-12-13/screens/403-search-no-results.html",
         "final-2026-12-13/screens/410-narrow-1100.html",
         "final-2026-12-13/screens/209-generator.html",
@@ -174,6 +175,10 @@ internal static partial class ScreenDrawing
                     {
                         DrawProjectsSeeded(id, sample!, output, width, scaling, check);
                     }
+                    else if (IsTrash(sample))
+                    {
+                        DrawTrashSeeded(id, sample!, output, width, scaling, check);
+                    }
                     else if (SectionOf(sample) is { } section)
                     {
                         DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
@@ -225,6 +230,11 @@ internal static partial class ScreenDrawing
             return ProjectsUnseeded(id, sample!);
         }
 
+        if (IsTrash(sample))
+        {
+            return null;
+        }
+
         if (SectionOf(sample) is not null)
         {
             return PlaceUnseeded(id, sample!);
@@ -238,6 +248,12 @@ internal static partial class ScreenDrawing
         if (!_seededPages.Contains(file) && !_fieldPages.IsMatch(file))
         {
             return $"the seeder doesn't show {file}'s states yet";
+        }
+
+        // A new vault's list and item pane are both empty, so there is nothing to seed but its places.
+        if (IsEmptyVault(sample))
+        {
+            return null;
         }
 
         if (sample?.List?.Rows is not { Count: > 0 } rows || (sample.Item is null && !ImportCompleted(sample)))
@@ -290,6 +306,8 @@ internal static partial class ScreenDrawing
             ? $"its {special.Name} field needs a value of that type, which the sample doesn't give"
             : null;
     }
+
+    private static bool IsEmptyVault(DrawnSample? sample) => sample is { List: { Count: "0", Rows: [] }, Item: null };
 
     // The item's own one-time code, drawn as the code it shows.
     private static bool IsDrawnCode(DrawnField field) =>
@@ -539,15 +557,15 @@ internal static partial class ScreenDrawing
 
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
-            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ExportReview ? new FakeVaultFilePicker() : null;
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ExportReview || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
             using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates, ComputerRemoval = () => UnfinishedRemoval(directory) };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
             var listed = sample.List!.Rows!;
-            var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && !listed[0].Agent;
+            var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && listed is not [{ Agent: true }, ..];
             var asking = !marksAreRecent && listed.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
             using var waiting = RequestsWaiting(authority, path, asking, [.. listed.Where(row => row.Agent).Select(row => EntryPath(sample, row))],
-                EntryPath(sample, listed.First(row => listed.Count(other => Title(other) == Title(row)) == 1)));
+                listed.FirstOrDefault(row => listed.Count(other => Title(other) == Title(row)) == 1) is { } first ? EntryPath(sample, first) : string.Empty);
 
             // The shell reads the agents' state on its status tick.
             clock.Advance(_shownAfter);
@@ -736,7 +754,7 @@ internal static partial class ScreenDrawing
     {
         var places = sample.Sidebar ?? [];
 
-        if (Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) is { } all)
+        if (Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) is > 0 and var all)
         {
             shell.SearchBar.Placeholder = Keypaste.Desktop.Resources.UseText.SearchItems(all);
         }
@@ -998,7 +1016,7 @@ internal static partial class ScreenDrawing
             var item = new EntryName(string.Empty, sample.Item?.Title ?? string.Empty);
             var report = new VaultMergeReport(true, [new MergeConflict(item, OpenCopyCurrent: false)], [], []);
             var merged = new MergeResult(VaultMergeSaveOutcome.Saved, string.Empty, report, [], true, _sampleNow);
-            say.Invoke(shell, [Keypaste.Desktop.ViewModels.Shell.MergeNotice.Saved(shell.VaultName, merged), true, true]);
+            say.Invoke(shell, [MergeNotice.Saved(merged), true, true, MergeNotice.MachineNames(merged)]);
         }
 
         switch (sample.Toast)
@@ -1006,9 +1024,9 @@ internal static partial class ScreenDrawing
             case { Icon: "info", Lines: { Count: 3 } lines }:
                 int Count(int line) => int.Parse(System.Text.RegularExpressions.Regex.Match(lines[line], @"\d+").Value, CultureInfo.InvariantCulture);
                 var kept = new VaultBackup(Path.Combine("~", "vaults", "Personal.kdbx.backups", "Personal.kept.kdbx"), _sampleNow) { KeptApart = true };
-                var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(Count(0), Count(1), kept), rulesReset: Count(2))!;
-                SetDrawnState(shell, nameof(ShellViewModel.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
-                shell.UpgradeBackup = upgraded.Backup;
+                var upgraded = new UnlockUpgrade(new Core.Upgrades.VaultUpgradeReport(Count(0), Count(1), kept), Count(2));
+                SetDrawnState(shell, nameof(ShellViewModel.Notice), Keypaste.Desktop.Resources.UseText.Upgraded(upgraded));
+                shell.UpgradeBackup = kept.Path;
                 break;
             case { Icon: "check" } done:
                 shell.ShowDone(done.Words);

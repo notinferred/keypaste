@@ -19,31 +19,30 @@
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
 
-  <!-- The title's cells, read and edited, set back by a value cell's inset, so the title's words start where the line under them does. -->
-  <Style Selector="Panel.title-cells">
-    <Setter Property="Margin" Value="{StaticResource KpCellOutdent}" />
-  </Style>
-  <!-- Each as tall as its face's normal line, as the design sets a title's: Gantari's 24 at 20, JetBrains Mono's 26.4, so the line under it sits as drawn. -->
+  <!-- The title's cells, read and edited, each as tall as its face's normal line, as the design sets a title's: Gantari's 24 at 20, JetBrains Mono's 26.4, so the line under it sits as drawn. -->
   <Style Selector="Panel.title-cells > ctl|FieldCell">
     <Setter Property="Height" Value="{StaticResource KpTitleLineHeight}" />
   </Style>
   <Style Selector="Panel.title-cells > ctl|FieldCell.mono">
     <Setter Property="Height" Value="{StaticResource KpTitleLineHeightMono}" />
   </Style>
-  <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
-    <Setter Property="MinHeight" Value="0" />
+  <!-- A new title's edit line sits 2 lower, clear of the words' feet. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell.new-title:not(.mono)">
+    <Setter Property="Height" Value="{StaticResource KpNewTitleHeight}" />
   </Style>
-  <!-- The title and its editor share one line with the toolbar. Their actions live there, outside the cell. -->
-  <Style Selector="Panel.title-cells > ctl|FieldCell:not(.new-title) /template/ ctl|HoverActions#Slot">
+  <!-- A title keeps no inset and no slot, so its edit line starts at its words and runs to the cell's end; its actions are the toolbar's. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell /template/ Border#Cell">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Panel.title-cells > ctl|FieldCell /template/ ctl|HoverActions#Slot">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="Panel.title-cells > ctl|FieldCell:not(.new-title) /template/ Border#Cell">
-    <Setter Property="Grid.ColumnSpan" Value="2" />
-    <Setter Property="Padding" Value="{StaticResource KpTitleCellPadding}" />
-  </Style>
-  <!-- Existing titles rest on the hairline between edits. A new title stays on its edit line. -->
+  <!-- A saved item's title has no line until it holds the keyboard. A new title stays on its edit line. -->
   <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(.new-title):not(:focus-within):not(:error) /template/ Border#Cell">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+    <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
   <Style Selector="StackPanel.item-body">
@@ -160,7 +159,7 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover /template/ Border#Surface">
+  <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpRowHoverReach}" />
   </Style>
   <Style Selector="ctl|FieldRow.item-field.editing:pointerover, ctl|FieldRow.item-field.draft:pointerover">
@@ -232,6 +231,15 @@
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
         <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource KpTagSpacing}" LineSpacing="{DynamicResource KpTagSpacing}" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+
+  <!-- In Edit each tag brings its own space, which its × takes presses in. -->
+  <Style Selector="ItemsControl.tags.removable">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel Orientation="Horizontal" LineSpacing="{DynamicResource KpTagSpacing}" />
       </ItemsPanelTemplate>
     </Setter>
   </Style>
@@ -403,6 +411,8 @@
   <!-- The notes' editor as tall as their lines, one line at least, as Edit draws every row at its own height, up to a fixed height that scrolls. -->
   <Style Selector="ctl|SecretEditor.notes-editor">
     <Setter Property="MaxHeight" Value="{DynamicResource KpNotesEditorHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Margin" Value="{StaticResource KpNotesEditorMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />

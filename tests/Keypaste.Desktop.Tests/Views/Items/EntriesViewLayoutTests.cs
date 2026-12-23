@@ -6,6 +6,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -118,6 +119,31 @@ public sealed class EntriesViewLayoutTests
             AssertApart(controls, at);
             AssertApart(panes, at);
         });
+
+    /// <summary>With no room for both, a new item's form replaces the list with nothing chosen before it, and the back arrow returns.</summary>
+    [Fact]
+    public Task Where_both_cannot_fit_a_new_items_form_replaces_the_list() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-entries-single-new-");
+        shell.Window.Width = 720;
+        shell.Window.Height = 520;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+
+        entries.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+        shell.Frame();
+
+        Assert.False(shell.Named<ListBox>("Rows").IsEffectivelyVisible);
+        Assert.True(shell.Window.GetVisualDescendants().OfType<NewItemSheet>().Single().IsEffectivelyVisible);
+
+        shell.Tap(shell.Named<Button>("BackToList"));
+        RenderedShell.Drain();
+        shell.Frame();
+
+        Assert.False(entries.IsAdding);
+        Assert.True(shell.Named<ListBox>("Rows").IsEffectivelyVisible);
+    });
 
     /// <summary>Under 860 wide, the list stands alone until an item is chosen, the item replaces it with a back arrow, and the arrow returns.</summary>
     [Theory]

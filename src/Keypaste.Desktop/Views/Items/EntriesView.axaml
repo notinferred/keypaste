@@ -6,6 +6,7 @@
              xmlns:shell="using:Keypaste.Desktop.Views.Shell"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:agents="using:Keypaste.Desktop.Views.Agents"
+             xmlns:app="using:Keypaste.Desktop"
              xmlns:platform="using:Keypaste.Desktop.Platform"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:presentation="using:Keypaste.Desktop.Presentation"
@@ -100,7 +101,7 @@
                 <ColumnDefinition Width="{DynamicResource KpEditedValueColumn}" />
                 <ColumnDefinition Width="{DynamicResource KpTypeChipColumn}" MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
               </Grid.ColumnDefinitions>
-            <Panel>
+            <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}">
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
                        Classes.mono="{Binding IsMachineName}"
@@ -168,23 +169,7 @@
                         IsChecked="{Binding IsChecked}"
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
-                <!-- Its type, shown only while the row is edited: a chip that opens the grouped type menu on it, marked "guessed" until the person chooses. -->
-                <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
-                        ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
-                        AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
-                  <!-- A dock panel, not a stack: a stack gives its words all the width they ask for, so they would never trim and the chip would cut them. -->
-                  <DockPanel>
-                    <ctl:KpIcon Classes="muted small chip-lead" DockPanel.Dock="Left" Icon="eye-off" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
-                    <ctl:KpIcon Classes="small chip-trail" DockPanel.Dock="Right" Icon="chevron-down" VerticalAlignment="Center" />
-                    <ctl:TagChip DockPanel.Dock="Left" Classes="guessed chip-lead" IsVisible="{Binding IsTypeGuessed}" />
-                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </DockPanel>
-                  <Button.Flyout>
-                    <ctl:Popover Placement="BottomEdgeAlignedRight">
-                      <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
-                    </ctl:Popover>
-                  </Button.Flyout>
-                </Button>
+                <items:FieldTypeChip Grid.Column="1" />
             </Grid>
             <ctl:FieldCell.Actions>
               <Grid Classes="cell-actions">
@@ -709,7 +694,7 @@
                       <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
                         <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
                       </MenuItem>
-                      <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
+                      <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" InputGesture="{x:Static app:AppCommands.DuplicateShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="copy" /></MenuItem.Icon>
                       </MenuItem>
                       <!-- Move to…: DESIGN's Move popover under ⋯, a query over the vault's folders, No folder and New folder…. -->
@@ -725,7 +710,7 @@
                         <MenuItem.Icon><ctl:KpIcon Icon="link" /></MenuItem.Icon>
                       </MenuItem>
                       <Separator />
-                      <MenuItem x:Name="DeleteEntry" Header="{Binding DeleteLabel}" Classes="danger" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DeleteCommand}">
+                      <MenuItem x:Name="DeleteEntry" Header="{Binding DeleteLabel}" Classes="danger" InputGesture="{x:Static app:AppCommands.DeleteShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DeleteCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
                       </MenuItem>
                     </ctl:ButtonMenu>
@@ -925,18 +910,19 @@
                           </Panel>
                         </ctl:FieldRow>
 
-                        <!-- The entry's own tags, edited in Edit. A project tag reads as its project and environment, with a shield when every agent request for the entry is asked about. -->
-                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
+                        <!-- The item's own tags, edited in Edit, where a project's is a chip too. -->
+                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>
                           <!-- Edited in place: the tags as chips with ×, and a box whose Return adds one; a project tag change is named before it is kept. -->
                           <ctl:TagEditor x:Name="TagsEditor" IsVisible="{Binding IsEditing}" Tags="{Binding DraftTags}"
-                                         AddCommand="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                                         AddCommand="{Binding AddTagCommand}" RemoveLastCommand="{Binding RemoveLastTagCommand}" RestoreCommand="{Binding RestoreTagCommand}"
+                                         ctl:Announcer.Says="{Binding TagChange}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                             <AutoCompleteBox x:Name="EditTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.AddTag}"
                                              AutomationProperties.LabeledBy="{Binding #TagsRow.LabelElement}"
                                              Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />
                           </ctl:TagEditor>
-                          <!-- Each tag as written, a project's in the monospace; what a project's tag protects Details' Projects says. -->
+                          <!-- Each tag as written; Details' Projects says a project's. A malformed project tag stays, in the warning colour. -->
                           <ctl:FieldCell Classes="words" IsVisible="{Binding !IsEditing}">
                             <ItemsControl x:Name="RowTags" Classes="tags" ItemsSource="{Binding RowTags}">
                               <ItemsControl.ItemTemplate>

@@ -1,0 +1,30 @@
+<!-- A field's type while it is written: a chip that opens the grouped type menu on it, marked "guessed" until the person chooses (DESIGN, Field row,
+     Add field), drawn by Theme/Patterns/ItemPane.axaml. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             x:Class="Keypaste.Desktop.Views.Items.FieldTypeChip"
+             x:DataType="vm:ITypedField"
+             HorizontalAlignment="Right"
+             VerticalAlignment="Center"
+             IsVisible="{Binding OffersType}">
+  <Button x:Name="EditedFieldType" Classes="ghost sm type-chip" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}"
+          ToolTip.Tip="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
+          AutomationProperties.Name="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+    <!-- A dock panel, not a stack: a stack gives its words all the width they ask for, so they would never trim and the chip would cut them. -->
+    <DockPanel>
+      <ctl:KpIcon Classes="muted small chip-lead" DockPanel.Dock="Left" Icon="eye-off" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
+      <ctl:KpIcon Classes="small chip-trail" DockPanel.Dock="Right" Icon="chevron-down" VerticalAlignment="Center" />
+      <ctl:TagChip DockPanel.Dock="Left" Classes="guessed chip-lead" IsVisible="{Binding IsTypeGuessed}" />
+      <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+    <Button.Flyout>
+      <ctl:Popover Placement="BottomEdgeAlignedRight">
+        <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
+      </ctl:Popover>
+    </Button.Flyout>
+  </Button>
+</UserControl>

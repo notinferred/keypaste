@@ -249,6 +249,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(FieldType.Secret, added.Type);
         added.Name = "Deploy hook";
         added.Text = "https://hooks.acme.dev/deploy";
+        added.SettleTypeCommand.Execute(true);
         Assert.Equal(FieldType.Url, added.Type);
         Assert.True(added.IsTypeGuessed);
         Assert.True(added.TakesText);
@@ -263,6 +264,68 @@ public sealed class FieldTypeRowsTests : IDisposable
         await detail.SaveCommand.PressAsync();
 
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "Deploy hook", Type: FieldType.Secret, IsProtected: true, IsTypeGuessed: false });
+    }
+
+    /// <summary>A new field's value typed masked stays masked and saves protected whatever it is named after; only a type the person chooses shows it.</summary>
+    [Theory]
+    [InlineData("hunter2", "Host", FieldType.Secret)]
+    [InlineData("https://eu.example.com", "Homepage", FieldType.Secret)]
+    [InlineData("first line\nsecond line", "Host", FieldType.Note)]
+    public async Task Naming_a_new_field_never_uncovers_the_value_typed_masked(string typed, string name, FieldType type)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
+        added.Value.Replace(typed);
+
+        added.Name = name;
+        Assert.Equal((type, true, true, string.Empty), (added.Type, added.IsTypeGuessed, added.TakesSecret, added.Text));
+        Assert.True(added.Value.Holds(typed));
+
+        await detail.SaveCommand.PressAsync();
+        Assert.Contains(context.Vault.Fields(_item)!, field => field.Name == name && field.Type == type && field.IsProtected);
+        Assert.Equal(typed, context.Vault.ReadField(_item, name));
+    }
+
+    /// <summary>A token typed or set whole into a plainly named new field moves to the masked editor once, whole, and stays there as it is typed on or renamed.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_token_in_a_plainly_named_new_field_moves_to_the_masked_editor(bool whole)
+    {
+        const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        detail.BeginAddFieldCommand.Press();
+        var added = detail.AddedFields[^1];
+        added.Name = "Host";
+        Assert.Equal(FieldType.Text, added.Type);
+
+        if (whole)
+        {
+            added.Text = token;
+        }
+        else
+        {
+            foreach (var character in token)
+            {
+                if (added.TakesSecret)
+                {
+                    added.Value.Type(character);
+                }
+                else
+                {
+                    added.Text += character;
+                }
+            }
+        }
+
+        Assert.Equal((FieldType.Secret, string.Empty), (added.Type, added.Text));
+        Assert.True(added.Value.Holds(token), "the masked editor does not hold the token as it was entered");
+
+        added.Name = "Port";
+        Assert.Equal((FieldType.Secret, string.Empty), (added.Type, added.Text));
     }
 
     /// <summary>The setup sheet computes the code a key gives, to check before saving, and saving keeps the key hidden: the pane then holds only codes.</summary>

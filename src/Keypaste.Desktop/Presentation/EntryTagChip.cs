@@ -4,9 +4,8 @@ namespace Keypaste.Desktop.Presentation;
 
 /// <summary>One of an entry's own tags, as a chip the item pane draws and Edit can remove.</summary>
 /// <remarks>
-/// A project tag reads as its project and environment, with a shield when the environment is
-/// protected; a tag that starts <c>env:</c> and breaks the grammar is drawn as written, flagged, with
-/// the reason as its tip, and still carries the shield when it protects.
+/// Each is drawn as written. A tag that starts <c>env:</c> and breaks the grammar is flagged, with the reason as its tip; a
+/// screen reader hears a project's tag as its project and environment, and whether it protects.
 /// </remarks>
 internal sealed class EntryTagChip
 {
@@ -54,7 +53,13 @@ internal sealed class EntryTagChip
     /// <summary>What the remove button is called. Names the tag.</summary>
     internal string RemoveLabel => $"Remove the tag {Display}";
 
-    /// <summary>What a screen reader says for the chip, the shield and the warning in words.</summary>
+    /// <summary>What a screen reader says once the tag is removed in Edit.</summary>
+    internal string RemovedSpoken => $"Removed the tag {Display}";
+
+    /// <summary>What a screen reader says once Undo brings the tag back.</summary>
+    internal string RestoredSpoken => $"Brought back the tag {Display}";
+
+    /// <summary>What a screen reader says for the chip, whether it protects and the warning in words.</summary>
     internal string Spoken => string.Join(", ", new[] { Display, IsProtected ? "protected" : string.Empty, IsMalformed ? "malformed" : string.Empty }.Where(part => part.Length > 0));
 
     /// <summary>The × on the chip in Edit; null on the item pane at rest, where a tag only shows.</summary>

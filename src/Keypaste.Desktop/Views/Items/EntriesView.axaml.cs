@@ -266,9 +266,9 @@ internal sealed partial class EntriesView : UserControl
     /// </summary>
     private void OnRowsSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (_rows.SelectedItem is not null and not EntryRow)
+        if (_rows.SelectedItem is ListSection)
         {
-            _rows.SelectedItem = _entries?.Selected;
+            _rows.SelectedItem = _entries?.ListSelection;
         }
 
         if (_entries is not null)
@@ -614,19 +614,19 @@ internal sealed partial class EntriesView : UserControl
             DismissEmptyEdit();
         }
 
-        // A new list of rows clears the ListBox's selection, and its binding re-reads Selected inside that change, where the value is lost and then counts as already published.
-        if (e.PropertyName == nameof(EntriesViewModel.Selected) && !ReferenceEquals(_rows.SelectedItem, _entries?.Selected))
+        // A new list of rows clears the ListBox's selection, and its binding re-reads the choice inside that change, where the value is lost and then counts as already published.
+        if (e.PropertyName == nameof(EntriesViewModel.Selected) && !ReferenceEquals(_rows.SelectedItem, _entries?.ListSelection))
         {
-            _rows.SelectedItem = _entries?.Selected;
+            _rows.SelectedItem = _entries?.ListSelection;
         }
 
-        // A list drawn again, by a fold or another grouping, clears the selection too while Selected itself stays; once the rows are in, it is chosen again.
+        // A list drawn again, by a fold or another grouping, clears the selection too while the choice itself stays; once the rows are in, it is chosen again.
         if (e.PropertyName == nameof(EntriesViewModel.ListedRows))
         {
             Dispatcher.UIThread.Post(
                 () =>
                 {
-                    if (_entries?.Selected is { } chosen && !ReferenceEquals(_rows.SelectedItem, chosen) && _rows.Items.Contains(chosen))
+                    if (_entries?.ListSelection is { } chosen && !ReferenceEquals(_rows.SelectedItem, chosen) && _rows.Items.Contains(chosen))
                     {
                         _rows.SelectedItem = chosen;
                     }

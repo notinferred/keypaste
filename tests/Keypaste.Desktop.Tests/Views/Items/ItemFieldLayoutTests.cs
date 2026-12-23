@@ -9,6 +9,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
@@ -202,6 +203,58 @@ public sealed class ItemFieldLayoutTests
         // Its type chip follows the value inside the cell, then the menu in the slot.
         After(In("EditedFieldValue"), In("EditedFieldType"));
         Assert.True(At(shell, In("EditedFieldType")).Right <= At(shell, In("EditedFieldMenu")).Left, "the field's menu is not after its type chip");
+    });
+
+    /// <summary>
+    /// Edit keeps every one-line row at one height with its value on its label's middle, a one-line note and tags with room for their add box included;
+    /// a tag's chip ends with its words and its ×, and the title draws no line until it holds the keyboard.
+    /// </summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(720)]
+    public Task Edit_keeps_its_one_line_rows_alike_and_its_title_plain(double width) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell(
+            "keypaste-edit-rows-",
+            seed: vault => vault.UpdateEntry(new VaultEntry { Title = "github", Username = "me", Password = RenderedShell.Current, Url = "https://github.com", Notes = "One line" }));
+        shell.Window.Width = width;
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        shell.Settle();
+        var item = entries.Detail!;
+        item.EditCommand.Press();
+        foreach (var tag in new[] { "env:keypaste-services:prod", "work" })
+        {
+            item.DraftTag = tag;
+            item.AddTagCommand.Execute(null);
+        }
+
+        shell.Settle();
+
+        var website = RowOf(shell, Strings.Website);
+        Assert.All([RowOf(shell, Strings.Notes), RowOf(shell, Strings.Tags)], row =>
+        {
+            Assert.Equal(website.Bounds.Height, row.Bounds.Height);
+            Assert.Equal(At(shell, LabelOf(website)).Center.Y - At(shell, website).Y, At(shell, LabelOf(row)).Center.Y - At(shell, row).Y, 1.0);
+        });
+        Assert.Equal(At(shell, LabelOf(RowOf(shell, Strings.Notes))).Center.Y, At(shell, shell.Named<SecretEditor>("DraftNotes")).Center.Y, 1.0);
+
+        var chips = shell.Named<TagEditor>("TagsEditor").GetVisualDescendants().OfType<TagChip>().ToList();
+        Assert.Equal(2, chips.Count);
+        Assert.All(chips, chip =>
+        {
+            var words = At(shell, chip.GetVisualDescendants().OfType<TextBlock>().First(text => text.IsEffectivelyVisible));
+            Assert.Equal(23, At(shell, chip).Right - words.Right, 1.0);
+        });
+
+        var title = shell.Named<TextBox>("DraftTitle");
+        var cell = title.FindAncestorOfType<FieldCell>()!.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Cell");
+        Assert.False(title.IsFocused);
+        Assert.Equal(0, cell.BoxShadow.Count);
+        Assert.True(title.Focus());
+        shell.Settle();
+        Assert.Equal(1, cell.BoxShadow.Count);
+        Assert.Equal(At(shell, shell.Named<TextBlock>("ItemSubtitle")).Left, At(shell, cell).Left, 0.5);
     });
 
     public static TheoryData<bool, int, double> EditSizes => new()

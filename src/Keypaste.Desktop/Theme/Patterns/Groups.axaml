@@ -98,6 +98,10 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="{StaticResource KpTopLabelMargin}" />
   </Style>
+  <!-- Beside a value's cell, the label sits on the cell's first line, where a one-line row has it. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.top-label /template/ TextBlock#Label">
+    <Setter Property="Margin" Value="{StaticResource KpCellLabelMargin}" />
+  </Style>
 
   <!-- A field's value in its cell and its icons in the slot after it. The cell is 28 high, 8 in from a 1px edge that is transparent while the value is only read,
        so the value starts at one x in every row and in edit as in view; the slot is always laid out, so the icons never lie over the value and nothing moves when

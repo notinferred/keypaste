@@ -376,6 +376,9 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.False(plain.IsProtected);
         Assert.Null(plain.Tip);
 
+        // Details' Projects says the project the item is in. The malformed tag puts it in none, so only the Tags row can show it.
+        Assert.Equal(["finance", "env:billing:Prod"], detail.RowTags.Select(chip => chip.Tag).OrderDescending(StringComparer.Ordinal));
+
         Assert.Null(project.RemoveCommand);
         detail.EditCommand.Press();
         detail.DraftTags.Single(chip => chip.Tag == "env:billing:prod").RemoveCommand!.Press();
@@ -563,6 +566,7 @@ public sealed class EntryFieldsTests : IDisposable
         var added = detail.EditedFields[^1];
 
         added.Text = "GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z";
+        added.SettleTypeCommand.Execute(true);
 
         Assert.Equal("GITHUB_TOKEN", added.Name);
         Assert.False(added.OffersPastedLines);
@@ -581,6 +585,7 @@ public sealed class EntryFieldsTests : IDisposable
         var added = detail.EditedFields[^1];
 
         added.Text = "GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\nGITHUB_APP_ID=412907\nGITHUB_WEBHOOK_SECRET=whsec_Tq7v9fK2Lm4x\n";
+        added.SettleTypeCommand.Execute(true);
 
         Assert.True(added.OffersPastedLines);
         Assert.Equal("3 lines pasted", added.PastedSummary);
@@ -631,6 +636,7 @@ public sealed class EntryFieldsTests : IDisposable
         var added = detail.EditedFields[^1];
         const string pasted = "A=1\nB=2";
         added.Text = pasted;
+        added.SettleTypeCommand.Execute(true);
 
         added.KeepPasteWholeCommand.Press();
 

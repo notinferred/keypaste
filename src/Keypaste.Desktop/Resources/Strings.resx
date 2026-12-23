@@ -10,7 +10,6 @@
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
-  <data name="AddAField" xml:space="preserve"><value>Add a field</value></data>
   <data name="AddAStageSuchAsStagingOrProd" xml:space="preserve"><value>Add a stage, such as staging or prod</value></data>
   <data name="AddAStage" xml:space="preserve"><value>Add a stage</value></data>
   <data name="AddAVariable" xml:space="preserve"><value>Add a variable</value></data>
@@ -927,6 +926,20 @@
   <data name="ItemsAreBackOne" xml:space="preserve"><value>{0} item is back.</value></data>
   <data name="TrashEmptied" xml:space="preserve"><value>The Trash is empty. {0} items and their history are gone.</value></data>
   <data name="TrashEmptiedOne" xml:space="preserve"><value>The Trash is empty. The item in it and its history are gone.</value></data>
+  <data name="VaultUpgraded" xml:space="preserve"><value>Vault upgraded. Update keypaste on your other devices.</value></data>
+  <data name="FieldsGotATypeOne" xml:space="preserve"><value>1 field got a type: check the guess.</value></data>
+  <data name="FieldsGotAType" xml:space="preserve"><value>{0} fields got a type: check the guesses.</value></data>
+  <data name="VariablesBecameItemsOne" xml:space="preserve"><value>1 project variable became an item of its own.</value></data>
+  <data name="VariablesBecameItems" xml:space="preserve"><value>{0} project variables became items of their own.</value></data>
+  <data name="AgentRulesWereResetOne" xml:space="preserve"><value>1 agent rule was reset.</value></data>
+  <data name="AgentRulesWereReset" xml:space="preserve"><value>{0} agent rules were reset.</value></data>
+  <data name="MergedAnotherSave" xml:space="preserve"><value>Merged another program's save.</value></data>
+  <data name="MergedAnotherSaveOfValue" xml:space="preserve"><value>Merged another program's save of {0}.</value></data>
+  <data name="OlderCopyIsInHistory" xml:space="preserve"><value>{0}'s older copy is in its History.</value></data>
+  <data name="DeletedInOneCopyIsInTrash" xml:space="preserve"><value>{0} was deleted in one copy and changed in the other. It is in Trash.</value></data>
+  <data name="DeletedInOneCopyIsKept" xml:space="preserve"><value>{0} was deleted in one copy and changed in the other. It was kept.</value></data>
+  <data name="RenamedInBothCopies" xml:space="preserve"><value>{0} was renamed in both copies. The name {1} was not kept.</value></data>
+  <data name="SavedSearchChangedInBothCopies" xml:space="preserve"><value>A saved search was changed in both copies. The one named {0} was not kept.</value></data>
   <data name="MoreMergedTheSameWay" xml:space="preserve"><value>{0} more were merged the same way.</value></data>
   <data name="MoreMergedTheSameWayOne" xml:space="preserve"><value>One more was merged the same way.</value></data>
   <data name="NowReachesThisVault" xml:space="preserve"><value>{0} now reach this vault in its new place.</value></data>
@@ -1289,6 +1302,7 @@
   <data name="RecentSearches" xml:space="preserve"><value>Recent searches</value></data>
   <data name="LastUsed" xml:space="preserve"><value>Last used</value></data>
   <data name="SavedInTheVaultFile" xml:space="preserve"><value>Saved in the vault file.</value></data>
+  <data name="SearchValue" xml:space="preserve"><value>Search {0}</value></data>
   <data name="SearchValueItems" xml:space="preserve"><value>Search {0} items</value></data>
   <data name="SearchValueItemsOne" xml:space="preserve"><value>Search {0} item</value></data>
   <data name="CreateVaultLabel" xml:space="preserve"><value>Create vault…</value></data>

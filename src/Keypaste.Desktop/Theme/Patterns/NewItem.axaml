@@ -6,7 +6,7 @@
     New item in place (Views/Items/NewItemSheet): the item pane's own parts (ItemPane.axaml) in
     edit mode, and what only a new item draws.
     Classes:
-      Border.new-item            the pane, on the item pane's ground
+      Border.new-item            the pane, drawn on the item pane's own ground
       Button.change-kind         the header tile opens the kind menu
       FieldCell.new-title        the title on its edit line, the danger line once refused, up to 420 wide, its words in the sans
       FieldRow.draft             a new item's row: the edit line across it while it holds the keyboard
@@ -15,10 +15,6 @@
       ComboBox.field-pick        a quiet choice at the start of the value cell
       Button.row-action          a row's quiet button with its icon and words, 26 high, at the row's end
   -->
-
-  <Style Selector="Border.new-item">
-    <Setter Property="Background" Value="{DynamicResource KpPaneItem}" />
-  </Style>
 
   <!-- Every icon a new item's buttons and notes draw at the small size. -->
   <Style Selector=":is(Button) > ctl|KpIcon.small, StackPanel.icon-label > ctl|KpIcon.small, Grid.note-line > ctl|KpIcon.small, DockPanel > ctl|KpIcon.small">
@@ -38,9 +34,6 @@
   </Style>
 
   <!-- The title being named: the sans, on the edit line, no wider than the drawing's 420. -->
-  <Style Selector="Grid.new-title > ctl|FieldCell.new-title">
-    <Setter Property="Margin" Value="{StaticResource KpCellOutdent}" />
-  </Style>
   <Style Selector="ctl|FieldCell.new-title > TextBox.item-title">
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Padding" Value="0" />
@@ -50,7 +43,7 @@
   <Style Selector="ctl|FieldCell > Button.link">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
-  <!-- The rows stand 3 lower under the header than an item's, under the empty line the hint leaves. -->
+  <!-- The rows stand lower under the header than an item's, under the empty line the hint leaves. -->
   <Style Selector="Border.new-item StackPanel.fields-block">
     <Setter Property="Margin" Value="{StaticResource KpNewItemRowsMargin}" />
   </Style>
@@ -59,10 +52,12 @@
     <Setter Property="IsVisible" Value="False" />
   </Style>
   <!-- A bare secret field keeps room at its end for its eye, which reaches past its words. -->
-  <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare">
+  <Style Selector="ctl|FieldCell.in-place > ctl|MaskedInput.bare, ctl|FieldCell.in-place > Panel > ctl|MaskedInput.bare,
+                   ctl|FieldCell.in-place > Grid.value-and-type > Panel > ctl|MaskedInput.bare">
     <Setter Property="Padding" Value="{StaticResource KpEyeRoom}" />
   </Style>
-  <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines">
+  <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines,
+                   ctl|FieldCell.in-place > Grid.value-and-type > Panel > TextBox.lines">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
   </Style>

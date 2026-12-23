@@ -88,7 +88,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     private OwnerMerge? _ownerMerge;
     private MergeResult? _refusal;
     private VaultLeftBehind? _leftBehind;
-    private Core.Upgrades.UpgradeNoticeText? _upgradeNotice;
+    private UnlockUpgrade _upgrade;
     private bool _unflushed;
     private byte[]? _refusedDigest;
     private ITimer? _timer;
@@ -621,6 +621,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="modified">When the item last changed.</param>
     internal bool PersonChanged(string uuid, DateTimeOffset modified) =>
         _personChanged.TryGetValue(uuid, out var at) && (modified - at).Duration() <= TimeSpan.FromSeconds(2);
+
+    // When the person deleted each item in Trash in this app this run; the vault keeps no actor for a delete either.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<RecycledEntryId, DateTimeOffset> _personDeleted = new();
+
+    /// <summary>Notes that the person just deleted an item, so Trash can say "by you" while this run lasts.</summary>
+    /// <param name="id">The item's identity in Trash.</param>
+    /// <param name="at">When, or null for now.</param>
+    internal void NotePersonDeleted(RecycledEntryId id, DateTimeOffset? at = null) => _personDeleted[id] = at ?? _clock.GetUtcNow();
+
+    /// <summary>Whether the person's own delete in this run is the one made at <paramref name="deleted"/>, within two seconds.</summary>
+    internal bool PersonDeleted(RecycledEntryId id, DateTimeOffset deleted) =>
+        _personDeleted.TryGetValue(id, out var at) && (deleted - at).Duration() <= TimeSpan.FromSeconds(2);
 
     /// <summary>Borrows the open vault for one read, which keeps that copy open until it is disposed.</summary>
     /// <returns>The read, whose <see cref="VaultRead.Vault"/> is null when locked.</returns>
@@ -1408,7 +1420,6 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         // Reads this computer's field type records and sees every field once, so each path decides a field by the stricter of its types.
         _ = rules.TryRead(out _, out _);
-        var upgradeNotice = Core.Upgrades.UpgradeNotice.For(upgraded, rulesReset);
         VaultLockReason? replaced = null;
         SessionLifetime? ended = null;
         Vault? previous = null;
@@ -1465,7 +1476,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 _claim = claim;
                 _lifetime = new SessionLifetime();
                 _ownerMerge = null;
-                _upgradeNotice = upgradeNotice;
+                _upgrade = new UnlockUpgrade(upgraded, rulesReset);
                 ForgetRefusal();
                 _warned = false;
                 MarkActivity();
@@ -2352,14 +2363,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         Saved?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>The notice of the upgrade this unlock made (<see cref="Core.Upgrades.UpgradeNotice"/>), the first time it is asked after it; null when it made none.</summary>
-    internal Core.Upgrades.UpgradeNoticeText? TakeUpgradeNotice()
+    /// <summary>What this unlock's upgrade did, the first time it is asked after it; nothing when it made none.</summary>
+    internal UnlockUpgrade TakeUpgrade()
     {
         lock (_gate)
         {
-            var notice = _upgradeNotice;
-            _upgradeNotice = null;
-            return notice;
+            var upgrade = _upgrade;
+            _upgrade = default;
+            return upgrade;
         }
     }
 

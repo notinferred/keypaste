@@ -58,13 +58,12 @@ public sealed class NewItemTests : IDisposable
 
     /// <summary>A new item from All items goes to No folder. The sidebar chooses its folder.</summary>
     [Fact]
-    public void A_new_item_from_all_items_goes_to_no_folder_and_offers_no_group_field()
+    public void A_new_item_from_all_items_goes_to_no_folder()
     {
         var form = NewItemForm.Open(_entries, "gitlab");
 
         Assert.Equal(ItemTemplate.Login, form.Template);
         Assert.Equal("No folder", form.LocationLine);
-        Assert.DoesNotContain(form.FieldOptions, option => option.Label == "Group");
         _entries.ConfirmAddCommand.Press();
 
         Assert.False(_entries.IsAdding);
@@ -317,31 +316,115 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_kind_starts_with_its_fields_added_and_the_list_offers_the_rest()
+    public void A_kind_starts_with_its_own_fields()
     {
         var form = NewItemForm.Open(_entries);
 
         // A login starts with its username, password, website, one-time code and notes (final 1105).
-        Assert.True(form.ShowsUsername && form.ShowsPassword && form.ShowsUrl && form.ShowsNotes);
-        Assert.DoesNotContain(form.FieldOptions, option => option.Field is NewItemField.Username or NewItemField.Password or NewItemField.Url or NewItemField.Notes);
-        Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.Tags);
+        Assert.True(form.ShowsUsername && form.ShowsPassword && form.ShowsUrl && form.ShowsOneTimeCode && form.ShowsNotes);
         _entries.CancelAddCommand.Press();
 
         var note = NewItemForm.Open(_entries, template: ItemTemplate.Note);
 
-        Assert.False(note.ShowsUrl);
-        Assert.Contains(note.FieldOptions, option => option.Field == NewItemField.Url);
-        note.AddFieldCommand.Execute(NewItemField.Url);
-        Assert.True(note.ShowsUrl);
-        Assert.DoesNotContain(note.FieldOptions, option => option.Field == NewItemField.Url);
+        Assert.True(note.ShowsNotes);
+        Assert.False(note.ShowsUrl || note.ShowsUsername || note.ShowsPassword || note.ShowsOneTimeCode);
+    }
+
+    /// <summary>Add field starts an empty row at once: its name, then a pasted value, guess its type, marked until the person chooses one.</summary>
+    [Fact]
+    public void Add_field_starts_an_empty_row_whose_type_is_guessed_until_it_is_chosen()
+    {
+        var form = NewItemForm.Open(_entries, "guessing");
+        form.AddFieldCommand.Press();
+        var added = Assert.Single(form.AddedCustomFields);
+        Assert.Equal((string.Empty, string.Empty, true, true), (added.Name, added.ComposeValue(), added.IsUntouched, added.IsTypeGuessed));
+
+        // A row left empty is not written.
+        form.AddFieldCommand.Press();
+
+        added.Name = "Host";
+        Assert.Equal((FieldType.Text, true), (added.Type, added.IsTypeGuessed));
+        Assert.Contains(added.TypeChooser.Options, option => option is { Type: FieldType.Text, IsChosen: true, IsGuessed: true });
+
+        added.Value = "https://eu.example.com";
+        added.SettleTypeCommand.Execute(true);
+        Assert.Equal((FieldType.Url, true), (added.Type, added.IsTypeGuessed));
+
+        added.TypeChooser.Options.Single(option => option.Type == FieldType.Email).Command.Press(added.TypeChooser.Options.Single(option => option.Type == FieldType.Email));
+        Assert.Equal((FieldType.Email, false), (added.Type, added.IsTypeGuessed));
+        added.Value = "https://us.example.com";
+        added.SettleTypeCommand.Execute(true);
+        Assert.Equal(FieldType.Email, added.Type);
+
+        _entries.ConfirmAddCommand.Press();
+        Assert.Equal([new EntryField("Host", false, false) { Type = FieldType.Email }], Reopened(new EntryName(string.Empty, "guessing")).Fields);
+    }
+
+    /// <summary>A pasted secret goes to the masked input before anything shows it, and naming the row afterwards never brings it out.</summary>
+    [Fact]
+    public void A_pasted_secret_is_masked_and_stays_so_when_the_row_is_named()
+    {
+        const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
+        var form = NewItemForm.Open(_entries, "pasted");
+        form.AddFieldCommand.Press();
+        var added = form.AddedCustomFields[0];
+        added.Name = "Host";
+        added.Value = token;
+
+        Assert.Equal((FieldType.Secret, true, string.Empty), (added.Type, added.TakesSecret, added.Value));
+        Assert.Equal(token.Length, added.Secret.MaskedLength);
+
+        added.Name = "Port";
+        Assert.Equal((FieldType.Secret, string.Empty), (added.Type, added.Value));
+
+        _entries.ConfirmAddCommand.Press();
+        var item = Reopened(new EntryName(string.Empty, "pasted"));
+        Assert.Equal(token, item.Read("Port"));
+        // The guess stays marked, so Security can ask for it to be checked.
+        Assert.Equal([new EntryField("Port", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], item.Fields);
+    }
+
+    /// <summary>A value typed masked stays masked and saves protected whatever its row is named after; only a type the person chooses shows it.</summary>
+    [Theory]
+    [InlineData("hunter2", "Host")]
+    [InlineData("https://eu.example.com", "Homepage")]
+    [InlineData("2026-12-01", "Port")]
+    public void Naming_a_row_never_uncovers_the_value_typed_masked(string typed, string name)
+    {
+        var form = NewItemForm.Open(_entries, "covered");
+        form.AddFieldCommand.Press();
+        var added = form.AddedCustomFields[0];
+        Assert.True(added.TakesSecret);
+        Type(added.Secret, typed);
+
+        added.Name = name;
+        Assert.Equal((FieldType.Secret, true, true, string.Empty), (added.Type, added.IsTypeGuessed, added.TakesSecret, added.Value));
+
+        _entries.ConfirmAddCommand.Press();
+        var item = Reopened(new EntryName(string.Empty, "covered"));
+        Assert.Equal([new EntryField(name, true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], item.Fields);
+        Assert.Equal(typed, item.Read(name));
+    }
+
+    [Fact]
+    public void Choosing_a_type_shows_a_value_typed_masked()
+    {
+        var form = NewItemForm.Open(_entries, "chosen");
+        form.AddFieldCommand.Press();
+        var added = form.AddedCustomFields[0];
+        Type(added.Secret, "hunter2");
+        added.Name = "Host";
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+
+        Assert.Equal((FieldType.Text, "hunter2", false), (added.Type, added.Value, added.Secret.HasValue));
     }
 
     [Fact]
     public void A_custom_and_a_protected_field_are_written_with_the_item()
     {
         var form = NewItemForm.Open(_entries, "extras");
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
-        form.AddFieldCommand.Execute(NewItemField.ProtectedField);
+        form.AddFieldCommand.Press();
+        form.AddFieldCommand.Press();
         form.CustomFields[0].Name = "Host";
         form.CustomFields[0].Value = "eu";
         form.CustomFields[1].Name = "RECOVERY_CODE";
@@ -349,8 +432,8 @@ public sealed class NewItemTests : IDisposable
         _entries.ConfirmAddCommand.Press();
 
         var item = Reopened(new EntryName(string.Empty, "extras"));
-        // Each named field keeps its type, and the item keeps the order they were added in.
-        Assert.Equal([new EntryField("Host", false, false) { Type = FieldType.Text }, new EntryField("RECOVERY_CODE", true, false) { Type = FieldType.Secret }], item.Fields);
+        // Each named field keeps its guessed type, marked as a guess, and the item keeps the order they were added in.
+        Assert.Equal([new EntryField("Host", false, false) { Type = FieldType.Text, IsTypeGuessed = true }, new EntryField("RECOVERY_CODE", true, false) { Type = FieldType.Secret, IsTypeGuessed = true }], item.Fields);
         Assert.Equal("eu", item.Read("Host"));
         Assert.Equal("1234", item.Read("RECOVERY_CODE"));
     }
@@ -359,8 +442,8 @@ public sealed class NewItemTests : IDisposable
     public void Changing_a_fields_type_after_typing_keeps_the_typed_value()
     {
         var form = NewItemForm.Open(_entries, "retyped");
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
+        form.AddFieldCommand.Press();
         form.CustomFields[0].Name = "Region";
         form.CustomFields[0].Value = "eu-west-1";
         form.CustomFields[0].TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
@@ -379,11 +462,11 @@ public sealed class NewItemTests : IDisposable
     public void A_field_name_keypaste_will_not_write_refuses_the_item_and_names_the_field()
     {
         var form = NewItemForm.Open(_entries, "refused");
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
         form.CustomFields[0].Name = "Password";
         _entries.ConfirmAddCommand.Press();
 
-        Assert.True(form.CustomFields[0].HasNameProblem);
+        Assert.True(form.CustomFields[0].HasProblem);
         Assert.NotNull(_entries.NewItem);
         Assert.Null(_session.Unlocked!.Find(new EntryName(string.Empty, "refused")));
     }
@@ -394,7 +477,7 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries);
         Assert.Null(form.UnsavedDraft);
 
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
         Assert.Null(form.UnsavedDraft);
 
         form.CustomFields[0].Value = "typed";
@@ -536,7 +619,7 @@ public sealed class NewItemTests : IDisposable
         var raised = new List<string>();
         form.PropertyChanged += (_, e) => raised.Add(e.PropertyName ?? string.Empty);
 
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
 
         string[] shown =
         [
@@ -550,8 +633,6 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsConnectionString),
             nameof(NewItemViewModel.ShowsConnectionStringHelp),
             nameof(NewItemViewModel.ShowsNotes),
-            nameof(NewItemViewModel.FieldOptions),
-            nameof(NewItemViewModel.HasFieldOptions),
             nameof(NewItemViewModel.PresetCustomFields),
             nameof(NewItemViewModel.TrailCustomFields),
             nameof(NewItemViewModel.AddedCustomFields),
@@ -599,7 +680,7 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, "made", Enum.Parse<ItemTemplate>(template));
         form.KeyName = "MADE_KEY";
         Type(form.KeyValue, "k");
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
         form.CustomFields[^1].Name = "Region";
         form.CustomFields[^1].Value = "eu";
         _entries.ConfirmAddCommand.Press();
@@ -620,8 +701,9 @@ public sealed class NewItemTests : IDisposable
         // An identity starts with no protected field, so the person adds one.
         if (!form.PresetCustomFields.Any(custom => custom.Name == field))
         {
-            form.AddFieldCommand.Execute(NewItemField.ProtectedField);
+            form.AddFieldCommand.Press();
             form.CustomFields[^1].Name = field;
+            form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
         }
 
         var isPreset = form.PresetCustomFields.Any(custom => custom.Name == field);
@@ -742,18 +824,25 @@ public sealed class NewItemTests : IDisposable
     }
 
     [Fact]
-    public void A_one_time_code_is_a_field_any_kind_can_add()
+    public void A_one_time_code_is_a_type_any_kinds_added_field_can_have()
     {
         var form = NewItemForm.Open(_entries, "recovery", ItemTemplate.Note);
         Assert.False(form.ShowsOneTimeCode);
 
-        form.AddFieldCommand.Execute(NewItemField.OneTimeCode);
-        Assert.DoesNotContain(form.FieldOptions, option => option.Field == NewItemField.OneTimeCode);
-        Type(form.OneTimeCode, "gezd gnbv gy3t qojq gezd gnbv gy3t qojq");
+        form.AddFieldCommand.Press();
+        var added = form.AddedCustomFields[0];
+        added.Name = "Code";
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.OneTimeCode);
+        Type(added.Secret, "123456");
+        _entries.ConfirmAddCommand.Press();
+        Assert.True(_entries.IsAdding);
+        Assert.Equal(Keypaste.Core.Totp.TotpSetup.CodeRefusal, added.Problem);
+
+        added.Secret.Replace("gezd gnbv gy3t qojq gezd gnbv gy3t qojq");
         _entries.ConfirmAddCommand.Press();
 
         Assert.False(_entries.IsAdding);
-        Assert.Equal([new EntryField("otp", true, true)], Reopened(new EntryName(string.Empty, "recovery")).Fields);
+        Assert.Equal([new EntryField("Code", true, false) { Type = FieldType.OneTimeCode }], Reopened(new EntryName(string.Empty, "recovery")).Fields);
     }
 
     [Fact]
@@ -775,9 +864,8 @@ public sealed class NewItemTests : IDisposable
         var form = NewItemForm.Open(_entries, "gitlab", ItemTemplate.Login);
         form.Username = "ada";
         form.Url = "https://gitlab.example";
-        form.AddFieldCommand.Execute(NewItemField.Notes);
         form.Notes = "typed notes";
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
         var custom = form.CustomFields[^1];
         custom.Name = "Region";
         custom.Value = "eu-west-1";
@@ -788,7 +876,7 @@ public sealed class NewItemTests : IDisposable
 
         Assert.Same(form, _entries.NewItem);
         Assert.Equal(("gitlab", "ada", "https://gitlab.example", "typed notes"), (form.Title, form.Username, form.Url, form.Notes));
-        Assert.Equal(("Region", "eu-west-1"), (custom.Name, custom.Value));
+        Assert.Equal(("Region", "eu-west-1"), (custom.Name, custom.ComposeValue()));
         Assert.Equal("pw-typed", form.Password.Compose());
     }
 
@@ -812,7 +900,7 @@ public sealed class NewItemTests : IDisposable
         form.GeneratePassword = false;
         Type(form.Password, "typed-pw-1");
         form.Url = "https://billing.example.com";
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
         form.CustomFields[^1].Name = "Region";
         form.CustomFields[^1].Value = "eu-west-1";
 
@@ -827,7 +915,7 @@ public sealed class NewItemTests : IDisposable
         Assert.True(form.Password.HasValue && !form.Password.IsGenerated && !form.GeneratePassword);
         Assert.Equal("Kept from Login: Website.", form.CarriedOver);
         var region = Assert.Single(form.AddedCustomFields);
-        Assert.Equal(("Region", "eu-west-1", false), (region.Name, region.Value, region.IsCarried));
+        Assert.Equal(("Region", "eu-west-1", false), (region.Name, region.ComposeValue(), region.IsCarried));
         Assert.Contains(form.PresetCustomFields, field => field.Name == NewItemViewModel.PortField);
         Assert.Contains(form.SwitchTemplates, option => option.Template == ItemTemplate.Database && option.Icon == "check");
 

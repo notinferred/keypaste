@@ -1,3 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
@@ -44,4 +49,76 @@ public sealed class ItemMoreMenuTests
         // With no project yet, the import starts with New project, as Import .env does.
         Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
     });
+
+    /// <summary>With several rows highlighted, Move to Trash and Duplicate have no action for them all, so their keys do nothing rather than act on one.</summary>
+    [Fact]
+    public Task The_keys_do_nothing_while_several_items_are_highlighted() => HeadlessSession.On(() =>
+    {
+        using var shell = Three();
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var list = shell.Named<ListBox>("Rows");
+        WindowInput.Tap(shell.Window, RowOf(shell, "first"));
+        var last = RowOf(shell, "second");
+        var at = last.TranslatePoint(new Point(last.Bounds.Width / 2, last.Bounds.Height / 2), shell.Window)!.Value;
+        shell.Window.MouseDown(at, MouseButton.Left, RawInputModifiers.Shift);
+        shell.Window.MouseUp(at, MouseButton.Left, RawInputModifiers.Shift);
+        RenderedShell.Drain();
+        Assert.Equal(3, list.SelectedItems!.Count);
+        var before = entries.Rows.Count;
+
+        Press(shell.Window, delete: true);
+        Press(shell.Window, delete: false);
+        Assert.Equal((before, false), (entries.Rows.Count, entries.CanUndo));
+
+        // One highlighted again: the key moves that one.
+        WindowInput.Tap(shell.Window, RowOf(shell, "first"));
+        Assert.Single(list.SelectedItems!);
+        Press(shell.Window, delete: true);
+        Assert.DoesNotContain(entries.Rows, row => row.Title == "first");
+        Assert.Contains(entries.Rows, row => row.Title == "second");
+    });
+
+    /// <summary>While the ⋯ menu is open the keyboard is the menu's: neither key reaches the item behind it, and both act again once it closes.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_keys_leave_the_item_behind_its_open_menu_alone(bool delete) => HeadlessSession.On(() =>
+    {
+        using var shell = Three();
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        WindowInput.Tap(shell.Window, RowOf(shell, "first"));
+        var before = entries.Rows.Count;
+
+        var (menu, drawn) = shell.OpenMenu("EntryMenu");
+        Press(drawn, delete);
+        Assert.True(menu.IsOpen);
+        Press(shell.Window, delete);
+        Assert.Equal((before, false), (entries.Rows.Count, entries.CanUndo));
+
+        menu.Hide();
+        Menus.WaitOutTheExit(menu);
+        shell.Settle();
+        Press(shell.Window, delete);
+        Assert.Equal(delete ? before - 1 : before + 1, entries.Rows.Count);
+    });
+
+    private static RenderedShell Three() => new("keypaste-item-keys-", vault =>
+    {
+        vault.AddEntry(new VaultEntry { Title = "first" });
+        vault.AddEntry(new VaultEntry { Title = "second" });
+    });
+
+    private static ListBoxItem RowOf(RenderedShell shell, string title) =>
+        shell.Window.GetVisualDescendants().OfType<ListBoxItem>().Single(item => item.IsEffectivelyVisible && item.DataContext is EntryRow row && row.Title == title);
+
+    private static void Press(TopLevel window, bool delete)
+    {
+        var mac = OperatingSystem.IsMacOS();
+        var (key, held) = delete
+            ? mac ? (PhysicalKey.Backspace, RawInputModifiers.Meta) : (PhysicalKey.Delete, RawInputModifiers.None)
+            : (PhysicalKey.D, mac ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        window.KeyPressQwerty(key, held);
+        window.KeyReleaseQwerty(key, held);
+        WindowInput.Drain();
+    }
 }

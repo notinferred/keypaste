@@ -184,9 +184,9 @@ internal static class VaultSession
             }
         }
 
-        if (UpgradeNotice.For(VaultUpgrade.Run(vault), rulesReset: 0) is { } upgraded)
+        if (VaultUpgrade.Run(vault) is { } upgraded)
         {
-            context.Stderr.WriteLine($"keypaste: {upgraded.Printed}");
+            context.Stderr.WriteLine($"keypaste: {UpgradeNotice.Printed(upgraded)}");
         }
 
         return true;

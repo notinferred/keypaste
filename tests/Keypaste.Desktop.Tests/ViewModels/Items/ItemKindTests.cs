@@ -192,7 +192,7 @@ public sealed class ItemKindTests : IDisposable
         var detail = context.Open(_card);
 
         Assert.Equal(["Credit Card", "travel"], detail.Tags.Select(chip => chip.Tag).Order(StringComparer.Ordinal));
-        Assert.Equal(["travel"], detail.ChipTags.Select(chip => chip.Tag));
+        Assert.Equal(["travel"], detail.RowTags.Select(chip => chip.Tag));
 
         detail.EditCommand.Press();
         Assert.Equal(["travel"], detail.DraftTags.Select(chip => chip.Tag));

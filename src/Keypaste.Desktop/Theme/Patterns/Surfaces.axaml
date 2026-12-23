@@ -121,31 +121,42 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <!-- Keep the whole round target inside its host so the edge also takes a press. -->
-  <Style Selector="ctl|TagChip.removable DockPanel > TextBlock">
+  <Style Selector="ctl|TagChip.removable">
+    <Setter Property="Padding" Value="{StaticResource KpRemovableTagPadding}" />
+    <Setter Property="Margin" Value="{StaticResource KpRemovableTagMargin}" />
+  </Style>
+  <Style Selector="ctl|TagChip.removable > DockPanel > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Button.chip-remove">
-    <Setter Property="Width" Value="{StaticResource KpItemTagHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="Width" Value="{StaticResource KpTagRemoveWidth}" />
     <Setter Property="Height" Value="{StaticResource KpItemTagHeight}" />
     <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="{StaticResource KpTagRemoveRadius}" />
+    <Setter Property="Padding" Value="{StaticResource KpTagRemovePadding}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusTag}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <!-- The ring stays inside the tag's end, clear of its words and of the next tag. -->
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border Margin="{StaticResource KpRemovableTagMargin}" CornerRadius="{StaticResource KpRadiusTag}" BoxShadow="{DynamicResource KpFocusInset}" />
+      </FocusAdornerTemplate>
+    </Setter>
   </Style>
-  <!-- Round and bare on the chip's own ground until pointed at, so the chip never shows a square inside its pill. -->
+  <Style Selector="Button.chip-remove > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+  </Style>
   <Style Selector="Button.chip-remove /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="Button.chip-remove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  <Style Selector="Button.chip-remove:pointerover, Button.chip-remove:focus">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
-
 
   <Style Selector="ctl|KeyHint > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />

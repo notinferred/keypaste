@@ -695,13 +695,13 @@ internal static partial class ScreenDrawing
         SetDrawnState(shell, nameof(shell.VaultChanged), null);
 
         Words("saved", StatusTone.Ok);
-        SetDrawnState(shell, nameof(shell.Notice), "Another program saved acme.kdbx, and keypaste merged it with your changes and saved. github changed in both, and the newer one is kept; the other is in its history.");
+        SetDrawnState(shell, nameof(shell.Notice), "Merged another program's save. github's older copy is in its History.");
         Save(window, output, "61-merge-notice");
 
         var kept = new VaultBackup(Path.Combine("~", "vaults", "acme.kdbx.backups", "acme.20261214T193000Z.kept.kdbx"), DateTimeOffset.UnixEpoch) { KeptApart = true };
-        var upgraded = Core.Upgrades.UpgradeNotice.For(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), rulesReset: 3)!;
-        SetDrawnState(shell, nameof(shell.Notice), string.Join('\n', [upgraded.Headline, .. upgraded.Details]));
-        shell.UpgradeBackup = upgraded.Backup;
+        var upgraded = new UnlockUpgrade(new Core.Upgrades.VaultUpgradeReport(14, 5, kept), RulesReset: 3);
+        SetDrawnState(shell, nameof(shell.Notice), Keypaste.Desktop.Resources.UseText.Upgraded(upgraded));
+        shell.UpgradeBackup = kept.Path;
         Save(window, output, "61-upgrade-notice");
         shell.UpgradeBackup = null;
         SetDrawnState(shell, nameof(shell.Notice), null);
@@ -1427,6 +1427,13 @@ internal static partial class ScreenDrawing
         WindowInput.Drain();
     }
 
+    /// <summary>Presses the Back an open item has where it takes the list's place, as a person does to reach the list's own header.</summary>
+    private static void BackToTheList(Window window)
+    {
+        window.GetVisualDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "BackToList" && button.IsEffectivelyVisible)?.Command!.Execute(null);
+        WindowInput.Drain();
+    }
+
     /// <summary>The Secrets screen in its states: a login, a project's home entry, its menu, the new-entry form, history, and the default window.</summary>
     private static void DrawSecrets(DemoVault demo, string output)
     {
@@ -1501,11 +1508,15 @@ internal static partial class ScreenDrawing
         WindowInput.Leave(window);
         SaveMenu(window, "NewButton", output, "13i-items-add-menu");
 
-        // The All kinds menu in the list header.
+        // The All kinds menu in the list header, which Back brings out where the open item takes the list's place.
+        var openItem = entries.Selected;
+        BackToTheList(window);
         SaveMenu(window, "KindMenu", output, "17f-items-all-kinds-menu");
 
         // The list header's order menu (413).
         SaveMenu(window, "SortMenu", output, "17h-items-sort-menu");
+        entries.Selected = openItem;
+        WindowInput.Drain();
 
         // The list's chosen row holding the keyboard, with its focus ring (151b).
         FocusTheList(window);
@@ -1517,8 +1528,6 @@ internal static partial class ScreenDrawing
         window.Width = 720 * InterfaceZoom.Factor;
         Save(window, output, "13d-secrets-new-720");
         window.Width = newItemWidth;
-
-        SaveMenu(window, "AddFieldMenu", output, "13e-secrets-new-field-options");
 
         // The username box completes the best username the vault already uses in grey, and Down lists the others.
         var usernameBox = window.GetVisualDescendants().OfType<UsernameBox>().Single(box => box.Name == "NewEntryUsername");
@@ -1547,7 +1556,7 @@ internal static partial class ScreenDrawing
         LetThePopoverSettle();
 
         // A login with one custom field added, as the target draws it.
-        entries.NewItem.AddFieldCommand.Execute(NewItemField.CustomField);
+        entries.NewItem.AddFieldCommand.Execute(null);
         entries.NewItem.CustomFields[^1].Name = "Region";
         entries.NewItem.CustomFields[^1].Value = "us-east-1";
         Save(window, output, "13l-items-new-login-custom-field");

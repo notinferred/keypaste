@@ -86,6 +86,63 @@ public sealed class VaultRecycleBinTests : IDisposable
         Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(recycled));
     }
 
+    /// <summary>The Trash reads a deleted item's fields by its identity, named first and a value only when it is asked for.</summary>
+    [Fact]
+    public void A_recycled_items_fields_are_named_without_values_and_read_one_at_a_time()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "Host", out _));
+        vault.CreateEntry(
+            new VaultEntry { Title = "Resend", GroupPath = "Host", Username = "me", Password = "s3cret", Kind = ItemKind.ApiKey },
+            [new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("Token", "t0ken", Type: FieldType.Secret)],
+            ["env:billing:prod"]);
+
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("Host", "Resend"), out var id));
+
+        var item = vault.FindRecycled(id)!;
+        Assert.Equal((id, ItemKind.ApiKey), (item.Id, item.Kind));
+        var listed = Assert.Single(vault.ReadRecycled());
+        Assert.Equal(ItemKind.ApiKey, listed.Kind);
+        Assert.Equal(["env:billing:prod"], listed.Tags);
+        Assert.Equal(["UserName", "Password"], item.StandardFields);
+        Assert.Equal(["Region", "Token"], item.Fields.Select(field => field.Name));
+        Assert.DoesNotContain("s3cret", item.ToString(), StringComparison.Ordinal);
+
+        Assert.Equal("s3cret", vault.ReadRecycledField(id, "Password"));
+        Assert.Equal("t0ken", vault.ReadRecycledField(id, "Token"));
+        Assert.Null(vault.ReadRecycledField(id, "Absent"));
+    }
+
+    /// <summary>Only what is in the bin answers to a recycled identity: an item put back or erased no longer does.</summary>
+    [Fact]
+    public void A_restored_or_purged_item_can_not_be_read_by_its_old_identity()
+    {
+        using var vault = Seeded(out _);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(_token, out var restored));
+        Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(restored));
+        Assert.Null(vault.FindRecycled(restored));
+        Assert.Null(vault.ReadRecycledField(restored, "Password"));
+
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(_token, out var purged));
+        Assert.True(vault.PurgeRecycled(purged));
+        Assert.Null(vault.FindRecycled(purged));
+        Assert.Null(vault.ReadRecycledField(purged, "Password"));
+        Assert.Null(vault.FindRecycled(default));
+    }
+
+    [Fact]
+    public void A_recycled_items_reference_still_names_its_source()
+    {
+        using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
+        vault.AddEntry(new VaultEntry { Title = "Source", Password = "s3cret" });
+        var uuid = vault.ReadEntries().Single().Uuid!;
+        vault.CreateEntry(new VaultEntry { Title = "Follower" }, [new FieldWrite("Key", $"{{REF:P@I:{uuid}}}", Type: FieldType.Reference)], []);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(string.Empty, "Follower"), out var id));
+
+        Assert.Equal("Source", vault.FollowRecycledReference(id, "Key")!.Source!.Title);
+        Assert.Null(vault.FollowRecycledReference(id, "Absent"));
+    }
+
     /// <summary>
     /// Nothing to restore, so nothing is named. A caller checking the outcome first cannot act on
     /// an identity that stands for no row.

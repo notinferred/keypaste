@@ -75,10 +75,8 @@
     <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />
   </Style>
 
-  <!-- An empty list's links, 8 apart, centred under its line. -->
+  <!-- An empty list's links, centred under its line. -->
   <Style Selector="WrapPanel.empty-actions">
-    <Setter Property="ItemSpacing" Value="{StaticResource KpEmptyActionsSpacing}" />
-    <Setter Property="LineSpacing" Value="{StaticResource KpEmptyActionsSpacing}" />
     <Setter Property="ItemsAlignment" Value="Center" />
   </Style>
 

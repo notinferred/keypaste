@@ -605,8 +605,8 @@ internal sealed partial class ShellViewModel
         return Content as EntriesViewModel;
     }
 
-    /// <summary>What the title bar's search says while empty: how many items the vault in view holds, or Search while it is locked.</summary>
-    internal string SearchPlaceholder => _itemsVault.IsLocked ? Strings.Search : UseText.SearchItems(_itemsVault.CountOf(ItemPlace.All));
+    /// <summary>What the title bar's search says while empty: how many items the vault in view holds, its name while it holds none, or Search while it is locked.</summary>
+    internal string SearchPlaceholder => _itemsVault.IsLocked ? Strings.Search : _itemsVault.CountOf(ItemPlace.All) is > 0 and var count ? UseText.SearchItems(count) : UseText.SearchVault(_itemsVault.Title);
 
     /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several.</summary>
     private string ListSubtitle() =>

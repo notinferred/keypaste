@@ -40,7 +40,7 @@ internal sealed partial class EntryDetailViewModel
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(CustomRows)));
         }
 
-        if (e.PropertyName is nameof(IsEditing) or nameof(Tags) or nameof(HasChipTags) or nameof(HasRowTags))
+        if (e.PropertyName is nameof(IsEditing) or nameof(Tags) or nameof(HasRowTags))
         {
             base.OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ShowsTagsRow)));
         }

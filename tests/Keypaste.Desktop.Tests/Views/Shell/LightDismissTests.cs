@@ -160,7 +160,7 @@ public sealed class LightDismissTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.BeginAddOfKindCommand.Press(Keypaste.Desktop.ViewModels.Items.ItemTemplate.Login);
         RenderedShell.Drain();
-        var (menu, _) = shell.OpenMenu("AddFieldMenu");
+        var (menu, _) = shell.OpenMenu("NewItemTile");
 
         shell.Tap(shell.Named<TextBox>("NewItemTitle"));
 

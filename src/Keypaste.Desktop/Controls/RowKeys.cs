@@ -25,6 +25,10 @@ internal sealed class RowKeys : AvaloniaObject
     public static readonly AttachedProperty<ICommand?> DeleteProperty =
         AvaloniaProperty.RegisterAttached<RowKeys, Control, ICommand?>("Delete");
 
+    /// <summary>Whether a row with nothing to edit still takes Return to copy and ⌘R to reveal, as in Trash.</summary>
+    public static readonly AttachedProperty<bool> ReadsProperty =
+        AvaloniaProperty.RegisterAttached<RowKeys, Control, bool>("Reads");
+
     private static readonly AttachedProperty<ReturnPress> _returnProperty =
         AvaloniaProperty.RegisterAttached<RowKeys, Control, ReturnPress>("ReturnPress");
 
@@ -42,6 +46,7 @@ internal sealed class RowKeys : AvaloniaObject
     {
         EditProperty.Changed.AddClassHandler<Control>(Listen);
         DeleteProperty.Changed.AddClassHandler<Control>(Listen);
+        ReadsProperty.Changed.AddClassHandler<Control>(Listen);
     }
 
     private RowKeys()
@@ -59,6 +64,10 @@ internal sealed class RowKeys : AvaloniaObject
     public static ICommand? GetDelete(Control control) => control.GetValue(DeleteProperty);
 
     public static void SetDelete(Control control, ICommand? value) => control.SetValue(DeleteProperty, value);
+
+    public static bool GetReads(Control control) => control.GetValue(ReadsProperty);
+
+    public static void SetReads(Control control, bool value) => control.SetValue(ReadsProperty, value);
 
     /// <summary>Opens Edit from the row, as ⌘E does; for a test and for the menus.</summary>
     internal static bool Begin(Control row)

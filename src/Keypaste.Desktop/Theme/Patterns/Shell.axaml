@@ -146,6 +146,10 @@
     <Setter Property="Spacing" Value="{StaticResource KpToastsSpacing}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpToastsMaxWidth}" />
   </Style>
+  <!-- Each notice centres itself; one with lines under it takes the whole width. -->
+  <Style Selector="StackPanel.notices">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+  </Style>
   <!-- A short stack casts its shadow outside the viewport. Clip while scrolling so the foot strips remain clear. -->
   <Style Selector="ScrollViewer.reports:not(.overflow), ScrollViewer.reports:not(.overflow) /template/ ScrollContentPresenter">
     <Setter Property="ClipToBounds" Value="False" />
