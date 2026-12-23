@@ -100,6 +100,10 @@
   <Style Selector="Grid.variable-line ContentPresenter:nth-last-child(1) TextBlock.separator">
     <Setter Property="IsVisible" Value="False" />
   </Style>
+  <!-- A line that wraps ends in no separator; it keeps its room, since hiding it would lay the line out again. -->
+  <Style Selector="Grid.variable-line ContentPresenter.line-end TextBlock.separator">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
   <!-- A favorite's star takes the accent, as Mail's flag marks a message. -->
   <Style Selector="Button.favorite > ctl|KpIcon">
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />

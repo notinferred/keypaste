@@ -154,6 +154,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && string.Equals(Url, other.Url, StringComparison.Ordinal)
         && Kind == other.Kind
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
+        && string.Equals(Variable, other.Variable, StringComparison.Ordinal)
         && string.Equals(StageLine, other.StageLine, StringComparison.Ordinal)
         && Fields == other.Fields
         && SearchScore == other.SearchScore
@@ -212,6 +213,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The title as a sentence names this item, with its tell when another item has the path too.</summary>
     internal string DisplayName => SameNameTells.WithTell(DisplayTitle, SharedNameTell);
 
+    /// <summary>The item as a sentence away from its row names it: <see cref="DisplayName"/>, or a variable with its stages, such as "API_TOKEN (billing › prod)".</summary>
+    internal string SentenceName => IsVariable ? SameNameTells.WithTell(DisplayTitle, BelowLine) : DisplayName;
+
     /// <summary>The entry's full path, as a person reads and types it.</summary>
     /// <remarks>
     /// <b>A label and a lookup, not an identity</b> — see <see cref="Name"/>. It carries the title
@@ -220,8 +224,8 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// </remarks>
     internal string Path => GroupPath.Length == 0 ? Title : GroupPath + "/" + Title;
 
-    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it; an unnamed item's site, else its username.</summary>
-    internal string DisplayTitle => Presentation.UnnamedItem.Shown(Title, Url, Username);
+    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it; a variable's name, or an unnamed item's site, else its username.</summary>
+    internal string DisplayTitle => Presentation.UnnamedItem.Shown(Variable ?? Title, Url, Username);
 
     /// <summary>Whether the item has no title, so its row shows its site or username in the title's place, muted.</summary>
     internal bool IsUnnamed => Presentation.UnnamedItem.IsUnnamed(Title);
@@ -243,11 +247,14 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The URL column, scrubbed as the item's preview scrubs it.</summary>
     internal string DisplayUrl => DisplayTextSanitizer.Sanitize(Url, DisplayTextSanitizer.MaximumLength).Text;
 
+    /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
+    internal string? Variable { get; init; }
+
     /// <summary>The stages a project variable of its own is in, such as "billing › dev, prod", drawn under its name wherever it is listed; empty for any other item.</summary>
     internal string StageLine { get; init; } = string.Empty;
 
-    /// <summary>Whether the item is a project variable of its own (<see cref="VariableItem"/>), which All items leaves to its project and to search.</summary>
-    internal bool IsVariable => StageLine.Length > 0;
+    /// <summary>Whether the item is a project variable of its own, which All items leaves to its project and to search.</summary>
+    internal bool IsVariable => Variable is not null;
 
     /// <summary>
     /// The row's second line: why it is in a result, what tells it from another of its title, its username, or its kind, followed by its
@@ -363,7 +370,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal IReadOnlyList<MatchMarks> Marks { get; init; } = [];
 
     /// <summary>Where the search found its words in the title the row draws; none where scrubbing changed what it draws.</summary>
-    internal IReadOnlyList<TextSpan> TitleMarks => string.Equals(DisplayTitle, Title, StringComparison.Ordinal) ? SpansIn(MatchedFields.Title) : [];
+    internal IReadOnlyList<TextSpan> TitleMarks =>
+        string.Equals(DisplayTitle, Title, StringComparison.Ordinal) ? SpansIn(MatchedFields.Title)
+        : IsVariable && Title.StartsWith(DisplayTitle, StringComparison.Ordinal) ? [.. SpansIn(MatchedFields.Title).Where(span => span.Start < DisplayTitle.Length).Select(span => span with { Length = Math.Min(span.Length, DisplayTitle.Length - span.Start) })]
+        : [];
 
     /// <summary>Where the search found its words in the username the row draws; none where scrubbing changed what it draws.</summary>
     internal IReadOnlyList<TextSpan> UsernameMarks => string.Equals(DisplayUsername, Username, StringComparison.Ordinal) ? SpansIn(MatchedFields.Username) : [];

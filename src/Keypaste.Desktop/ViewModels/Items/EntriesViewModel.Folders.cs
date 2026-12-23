@@ -103,7 +103,7 @@ internal sealed partial class EntriesViewModel
     /// <summary>The Move popover's prompt, naming what moves.</summary>
     internal string MoveTitle => Chosen switch
     {
-        [var one] => $"Move {one.DisplayName} to…",
+        [var one] => $"Move {one.SentenceName} to…",
         var several => $"Move {UseText.Items(several.Count)} to…",
     };
 
@@ -149,7 +149,7 @@ internal sealed partial class EntriesViewModel
         }
 
         var moving = Moving(groupPath);
-        var what = moving.Count == 1 ? moving[0].DisplayName : UseText.Items(moving.Count);
+        var what = moving.Count == 1 ? moving[0].SentenceName : UseText.Items(moving.Count);
         return SightNote(moving, groupPath) is { } note
             ? $"Move {what} to {DestinationName(groupPath)}. {note}"
             : $"Move {what} to {DestinationName(groupPath)}";

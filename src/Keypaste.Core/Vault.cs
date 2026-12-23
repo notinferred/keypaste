@@ -2219,11 +2219,11 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>The stages one item is a variable of when it is a project variable of its own, as <see cref="ReadVariableItems"/> judges it.</summary>
+    /// <summary>One item as the project variable of its own it is, as <see cref="ReadVariableItems"/> judges it.</summary>
     /// <param name="name">The item.</param>
-    /// <returns>Its stages, empty for any other item, or null when no item answers to the name.</returns>
+    /// <returns>The variable, or null for any other item or when no item answers to the name.</returns>
     /// <exception cref="VaultException">More than one item answers to that name.</exception>
-    public IReadOnlyList<ProjectMembership>? VariableStages(EntryName name)
+    public VariableItem? ReadVariableItem(EntryName name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -2231,7 +2231,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.VariableStagesOf(name);
+            return _interop.ReadVariableItem(name);
         }
     }
 

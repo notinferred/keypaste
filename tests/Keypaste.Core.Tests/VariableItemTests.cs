@@ -1,3 +1,4 @@
+using Keypaste.Core.Browser;
 using Keypaste.Core.Projects;
 using Xunit;
 
@@ -35,7 +36,8 @@ public sealed class VariableItemTests : IDisposable
 
         Assert.Equal(["env/billing/TOKEN billing/dev", "env/billing/TOKEN (2) billing/prod", "env/shop/TOKEN shop/dev"], Read());
         Assert.All(_vault.ReadVariableItems(), item => Assert.Equal(32, item.Name.Uuid!.Length));
-        Assert.Equal([new ProjectMembership("billing", "dev")], _vault.VariableStages(_token));
+        Assert.Equal([new ProjectMembership("billing", "dev")], _vault.ReadVariableItem(_token)!.Stages);
+        Assert.All(_vault.ReadVariableItems(), item => Assert.Equal("TOKEN", item.Variable));
     }
 
     [Fact]
@@ -60,8 +62,8 @@ public sealed class VariableItemTests : IDisposable
         Add("env", "ROOTED", "ROOTED", "env:billing");
 
         Assert.Equal(["env/billing/TOKEN billing/dev"], Read());
-        Assert.Empty(_vault.VariableStages(new EntryName("env/billing", "Postgres"))!);
-        Assert.Null(_vault.VariableStages(new EntryName("env/billing", "GONE")));
+        Assert.Null(_vault.ReadVariableItem(new EntryName("env/billing", "Postgres")));
+        Assert.Null(_vault.ReadVariableItem(new EntryName("env/billing", "GONE")));
     }
 
     /// <summary>Nothing becomes unreachable: an item its tag no longer puts in its folder's project is an item again.</summary>
@@ -81,7 +83,7 @@ public sealed class VariableItemTests : IDisposable
         }
 
         Assert.Empty(_vault.ReadVariableItems());
-        Assert.Empty(_vault.VariableStages(_token)!);
+        Assert.Null(_vault.ReadVariableItem(_token));
     }
 
     [Fact]
@@ -93,6 +95,27 @@ public sealed class VariableItemTests : IDisposable
         Assert.True(_vault.UpdateEntry(_vault.Find(_token)! with { Notes = "rotate in May" }));
 
         Assert.Equal(["DEPLOY_KEY", "TOKEN", "npm_config_registry"], _vault.ReadVariableItems().Select(item => item.Name.Title).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>A browser is offered a variable's item by its website as any other item's, so its page keeps the choice to hide it.</summary>
+    [Fact]
+    public void A_variable_with_a_website_is_offered_to_its_page_until_it_is_hidden()
+    {
+        Assert.True(_vault.UpdateEntry(_vault.Find(_token)! with { Url = "https://api.example.com" }));
+        _vault.Save();
+        Assert.Equal(["env/billing/TOKEN billing/dev"], Read());
+        Assert.Equal("TOKEN", Assert.Single(Offered()).Name.Title);
+
+        Assert.True(_vault.SetHiddenFromBrowsers(_token, true));
+        _vault.Save();
+        Assert.Empty(Offered());
+
+        IReadOnlyList<BrowserItem> Offered()
+        {
+            Assert.True(LoginLookup.TryRead("https://api.example.com/login", null, httpAuthentication: false, out var page, out _));
+            Assert.Equal(SavedRead.Current, _vault.ReadSavedBrowserItems(out var items));
+            return LoginCandidates.Of(page, items!, DateTimeOffset.UnixEpoch).Candidates;
+        }
     }
 
     [Fact]
@@ -140,6 +163,70 @@ public sealed class VariableItemTests : IDisposable
 
         Assert.Equal(["env/billing/FROM_ELSEWHERE billing/staging", "env/billing/FROM_HERE billing/dev"], Read(merged).Order(StringComparer.Ordinal));
         Assert.NotNull(merged.Find(_token));
+    }
+
+    /// <summary>An item titled with a name no project takes as a variable is no variable: its own standard fields are none.</summary>
+    [Theory]
+    [InlineData("URL")]
+    [InlineData("URL (2)")]
+    [InlineData("Notes")]
+    [InlineData("Password")]
+    public void An_item_titled_as_a_standard_field_is_none_as_its_project_lists_none(string title)
+    {
+        Add("env/billing", title, null, "env:billing");
+        Assert.True(_vault.UpdateEntry(_vault.Find(new EntryName("env/billing", title))! with { Url = "https://example.com", Notes = "a note", Password = "a-password" }));
+
+        Assert.Equal(["env/billing/TOKEN billing/dev"], Read());
+        Assert.Empty(_vault.ReadEnvSnapshot().Entries.Single(entry => entry.Name.Title == title).VariableFields("billing"));
+    }
+
+    /// <summary>Every item the rule calls a variable is one its project lists, and none it lists as a variable's own is missed, over the names that have differed.</summary>
+    [Fact]
+    public void The_rule_and_the_projects_list_read_the_same_fields()
+    {
+        foreach (var title in new[] { "URL", "URL (2)", "UserName", "NOTES", "KPEX_ONE", "PATH", "lower_case", "API_KEY (3)" })
+        {
+            Add("env/billing", title, null, "env:billing");
+            var name = new EntryName("env/billing", title);
+            var field = title.Split(' ')[0];
+
+            if (FieldNameRules.IsWritable(field, out _))
+            {
+                Assert.True(_vault.SetFields(name, [new FieldWrite(field, "field-secret")]));
+            }
+
+            Assert.True(_vault.AddAttachment(name, "readme.txt", new MemoryStream([1]), out _));
+        }
+
+        var listed = _vault.ReadEnvSnapshot().Entries.Where(entry => entry.VariableFields("billing").Any() || entry.VariableFiles("billing").Any()).Select(entry => entry.Name.Title);
+        Assert.Equal(listed.Order(StringComparer.Ordinal), _vault.ReadVariableItems().Select(item => item.Name.Title).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>Removing a stage's only variable keeps its emptied item, so the stage stays: it is still the project's own until something is put in it.</summary>
+    [Fact]
+    public void The_empty_item_that_keeps_a_stage_stays_the_projects_until_it_holds_something()
+    {
+        Set("billing", "prod", "TOKEN");
+        var kept = new EntryName("env/billing", "TOKEN (2)");
+        Assert.Equal(EnvRemoveOutcome.FieldRemoved, new EnvStore(_vault).Remove("billing", "prod", "TOKEN").Outcome);
+
+        string[] both = ["env/billing/TOKEN billing/dev", "env/billing/TOKEN (2) billing/prod"];
+        Assert.Equal(both, Read());
+
+        foreach (var filled in new Func<VaultEntry, VaultEntry>[] { item => item with { Notes = "a note" }, item => item with { Password = "p" }, item => item with { Username = "u" }, item => item with { Url = "https://example.com" } })
+        {
+            var empty = _vault.Find(kept)!;
+            Assert.True(_vault.UpdateEntry(filled(empty)));
+            Assert.Equal(both[..1], Read());
+            Assert.True(_vault.UpdateEntry(empty));
+            Assert.Equal(both, Read());
+        }
+
+        Assert.True(_vault.SetFields(kept, [new FieldWrite("Region", "eu", Protect: false)]));
+        Assert.Equal(both[..1], Read());
+        Assert.True(_vault.RemoveField(kept, "Region"));
+        Assert.True(_vault.AddAttachment(kept, "readme.txt", new MemoryStream([1]), out _));
+        Assert.Equal(both[..1], Read());
     }
 
     private List<string> Read(Vault? vault = null) =>

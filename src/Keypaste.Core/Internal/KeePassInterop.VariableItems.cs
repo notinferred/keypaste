@@ -1,6 +1,7 @@
 extern alias KeePass;
 
 using KeePass::KeePassLib;
+using KeePass::KeePassLib.Security;
 
 namespace Keypaste.Core.Internal;
 
@@ -32,9 +33,9 @@ internal sealed partial class KeePassInterop
 
                 foreach (PwEntry entry in project.Entries)
                 {
-                    if (VariableStagesOf(entry) is { Count: > 0 } stages)
+                    if (VariableItemOf(entry, groupPath) is { } item)
                     {
-                        items.Add(new VariableItem(new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, stages));
+                        items.Add(item);
                     }
                 }
             }
@@ -43,18 +44,31 @@ internal sealed partial class KeePassInterop
         return items;
     }
 
-    /// <summary>The stages the one live item with this name is a variable of, empty when it is no variable's own item, or null when the vault holds none.</summary>
-    internal IReadOnlyList<ProjectMembership>? VariableStagesOf(EntryName name)
+    /// <summary>The one live item with this name as the project variable of its own it is, or null for any other item or none.</summary>
+    internal VariableItem? ReadVariableItem(EntryName name)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found ? VariableStagesOf(found.Entry) : null;
+        return Locate(name) is { } found ? VariableItemOf(found.Entry, name.GroupPath) : null;
     }
 
-    private static IReadOnlyList<ProjectMembership> VariableStagesOf(PwEntry entry) =>
-        VariableItem.StagesOf(
+    private static VariableItem? VariableItemOf(PwEntry entry, string groupPath)
+    {
+        string title = entry.Strings.ReadSafe(PwDefs.TitleField);
+
+        return VariableItem.Of(
+            new EntryName(groupPath, title) { Uuid = entry.Uuid.ToHexString() },
             NamesOf(entry.ParentGroup),
-            ReadField(entry, PwDefs.TitleField),
             TagsOf(entry),
-            entry.Strings.Select(field => field.Key).Concat(entry.Binaries.Select(file => file.Key)));
+            VariableFieldsOf(entry, title).Select(field => field.Key).Concat(VariableFilesOf(entry, title).Select(file => file.Key)),
+            entry.Binaries.UCount == 0 && entry.Strings.All(field => field.Key == PwDefs.TitleField || (PwDefs.IsStandardField(field.Key) && field.Value.IsEmpty)));
+    }
+
+    /// <summary>An item's own fields that a project it is tagged into lists as variables, the standard ones never among them.</summary>
+    private static IEnumerable<KeyValuePair<string, ProtectedString>> VariableFieldsOf(PwEntry entry, string title) =>
+        entry.Strings.Where(field => !PwDefs.IsStandardField(field.Key) && EnvConvention.IsVariableField(field.Key, title));
+
+    /// <summary>An item's attachments that a project it is tagged into lists as File variables.</summary>
+    private static IEnumerable<KeyValuePair<string, ProtectedBinary>> VariableFilesOf(PwEntry entry, string title) =>
+        entry.Binaries.Where(file => EnvConvention.IsVariableField(file.Key, title));
 }

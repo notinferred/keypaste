@@ -472,8 +472,7 @@ internal sealed partial class KeePassInterop
             {
                 // A lower-case variable counts on the item titled with it; which project's it is is EnvResolution's to say.
                 string title = entry.Strings.ReadSafe(PwDefs.TitleField);
-                fields.AddRange(entry.Strings
-                    .Where(field => !PwDefs.IsStandardField(field.Key) && EnvConvention.IsVariableField(field.Key, title))
+                fields.AddRange(VariableFieldsOf(entry, title)
                     .OrderBy(field => field.Key, StringComparer.Ordinal)
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 names.AddRange(entry.Strings
@@ -484,8 +483,7 @@ internal sealed partial class KeePassInterop
                     .Where(field => !PwDefs.IsStandardField(field.Key) && KnownPlainFields.IsPlain(field.Key, field.Value.IsProtected, KindOf(entry)))
                     .Select(field => new KeyValuePair<string, string>(field.Key, field.Value.ReadString())));
                 laidOut.AddRange((ReadStored(entry) ?? []).Select(field => field.Name));
-                files.AddRange(entry.Binaries
-                    .Where(file => EnvConvention.IsVariableField(file.Key, title))
+                files.AddRange(VariableFilesOf(entry, title)
                     .OrderBy(file => file.Key, StringComparer.Ordinal)
                     .Select(file => Attached(file.Key, file.Value, fileContents)));
             }

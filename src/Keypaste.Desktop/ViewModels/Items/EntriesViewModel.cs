@@ -224,16 +224,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         return tags;
     }
 
-    /// <summary>Each project variable that is an item of its own (<see cref="VariableItem"/>), by its UUID and name, with its stages; read once for a whole list or count.</summary>
-    internal static Dictionary<(string Uuid, EntryName Name), IReadOnlyList<ProjectMembership>> VariablesByItem(Vault vault)
+    /// <summary>Each project variable that is an item of its own, by its UUID and name; read once for a whole list or count.</summary>
+    internal static Dictionary<(string Uuid, EntryName Name), VariableItem> VariablesByItem(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
-        Dictionary<(string, EntryName), IReadOnlyList<ProjectMembership>> variables = [];
+        Dictionary<(string, EntryName), VariableItem> variables = [];
 
         foreach (var variable in vault.ReadVariableItems())
         {
-            variables.TryAdd((variable.Name.Uuid!, variable.Name), variable.Stages);
+            variables.TryAdd((variable.Name.Uuid!, variable.Name), variable);
         }
 
         return variables;
@@ -275,11 +275,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
-    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place, without a variable held in All items while it is open; empty while it shows none of the vault's items.</summary>
-    internal string ListCount =>
-        (LeavesOutVariables ? Rows.Count(row => !row.IsVariable) : Rows.Count) is var count && (count > 0 || !ShowsListMenus)
-            ? count.ToString(CultureInfo.InvariantCulture)
-            : string.Empty;
+    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while it shows none of the vault's items.</summary>
+    internal string ListCount => Rows.Count > 0 || !ShowsListMenus ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     /// <summary>Whether the header offers its menus to sort, group and narrow the list: not while All items has nothing of the vault's to list.</summary>
     internal bool ShowsListMenus => !ListEmptyIsVaultEmpty && !HoldsOnlyVariables;
@@ -416,6 +413,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// value and the list highlights it the moment it comes back.
     /// </para>
     /// <para>
+    /// A variable opened beside a list that leaves it out is selected with no row of its own there: a
+    /// row put in while it is open and taken out at the next choice would move the rows under that choice.
+    /// </para>
+    /// <para>
     /// While the add form stands in the pane's place no row is selected, so the list does not
     /// highlight an entry the pane is not showing; choosing one closes the form.
     /// </para>
@@ -423,7 +424,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal EntryRow? Selected
     {
         get => _selection is not null && !IsAdding
-            ? Rows.FirstOrDefault(IsSelected)
+            ? Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null)
             : null;
         set
         {
@@ -485,7 +486,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>What the confirmation asks, which only a vault with its Trash turned off asks, since there a delete is for good.</summary>
     internal string DeletePrompt =>
-        Selected is { } row ? $"Delete {row.DisplayName} for good?" : string.Empty;
+        Selected is { } row ? $"Delete {row.SentenceName} for good?" : string.Empty;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
@@ -699,10 +700,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>The list's row for the item being made, at the top of the list while its form is open, or null.</summary>
     internal NewItemRow? NewRow => _newItem?.SelectedTemplate is { } kind ? _newRow ??= new NewItemRow(UseText.NewOfKind(kind.Label), kind.Icon) : null;
 
-    /// <summary>What the list shows chosen: the item being made while its form is open, else the selected row; choosing a row chooses it.</summary>
+    /// <summary>What the list shows chosen: the item being made while its form is open, else the selected row, or none while it leaves that item out; choosing a row chooses it.</summary>
     internal object? ListSelection
     {
-        get => (object?)NewRow ?? Selected;
+        get => (object?)NewRow ?? (IsAdding ? null : Rows.FirstOrDefault(IsSelected));
         set
         {
             if (value is EntryRow row)
@@ -799,7 +800,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         IReadOnlyDictionary<string, PersonUse> used;
         HashSet<(string, string)> favorites;
         HashSet<(string, string)> shared;
-        Dictionary<(string Uuid, EntryName Name), IReadOnlyList<ProjectMembership>> variables;
+        Dictionary<(string Uuid, EntryName Name), VariableItem> variables;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
 
         try
@@ -833,7 +834,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
-                StageLine = variables.TryGetValue((entry.Uuid!, EntryName.Of(entry)), out var stages) ? UseText.ProjectStages(stages) : string.Empty,
+                Variable = variables.GetValueOrDefault((entry.Uuid!, EntryName.Of(entry))) is var variable ? variable?.Variable : null,
+                StageLine = variable is null ? string.Empty : UseText.ProjectStages(variable.Stages),
                 Username = entry.Username,
                 Url = entry.Url,
                 Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,
@@ -1056,7 +1058,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
-    /// <summary>Opens an item the shell was asked to show, holding it in the list while it is open where the list leaves it out; a name the vault no longer holds changes nothing.</summary>
+    /// <summary>Opens an item the shell was asked to show, whether or not the list lists it; a name the vault no longer holds changes nothing.</summary>
     internal void ShowItem(EntryName name, AppVaultSession vault)
     {
         if (_all.Any(row => row.Is(name) && SameVault(row, vault)))
@@ -1103,7 +1105,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         // held only until the query changes, which is when they asked a different question.
         if (_pinned is { } pin && !rows.Any(row => row.Is(pin) && SameVault(row, _pinnedVault)))
         {
-            if (_all.FirstOrDefault(row => row.Is(pin) && SameVault(row, _pinnedVault)) is { } held)
+            if (_all.FirstOrDefault(row => row.Is(pin) && SameVault(row, _pinnedVault)) is { } held && !(held.IsVariable && LeavesOutVariables))
             {
                 rows.Insert(0, held);
             }
@@ -1239,13 +1241,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         if (moved)
         {
-            // A variable is held in a list that leaves it out only while it is open.
-            if (LeavesOutVariables && Rows.Any(row => row.IsVariable && !IsSelected(row)))
-            {
-                _pinned = null;
-                Filter();
-            }
-
             RevealSelected();
         }
 
@@ -1383,7 +1378,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var (outcome, recycled) = write.Value;
-        var name = row.DisplayName;
+        var name = row.SentenceName;
 
         if (outcome == DeletionOutcome.Recycled)
         {

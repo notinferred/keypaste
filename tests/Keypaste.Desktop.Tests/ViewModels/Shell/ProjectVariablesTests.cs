@@ -137,7 +137,7 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal(["example", "github"], Titles(All(shell)));
     }
 
-    /// <summary>What opens an item from elsewhere, as Security's findings, the log and the search menu do, opens a variable All items leaves out, and holds it only while it is open.</summary>
+    /// <summary>What opens an item from elsewhere, as Security's findings, the log and the search menu do, opens a variable's page beside All items, which still leaves it out.</summary>
     [Fact]
     public async Task Security_lists_a_variables_finding_and_opens_it()
     {
@@ -158,7 +158,9 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal("github", items.Detail?.Title);
 
         shell.OpenEntry(_token with { Uuid = finding.Finding.EntryUuid }, _personal);
-        Assert.Contains("API_TOKEN", Titles(items = Items(shell)));
+        items = Items(shell);
+        Assert.Equal("API_TOKEN", items.Selected?.Title);
+        Assert.Equal(["example", "github"], Titles(items));
         items.CloseItemCommand.Execute(null);
         Assert.Equal(["example", "github"], Titles(items));
     }
@@ -244,10 +246,9 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal(["example", "github"], Titles(Items(shell)));
         await Items(shell).UndoCommand.ExecuteAsync(null);
 
-        // The restored variable is shown while it is open, and is in no list or count of All items.
+        // The restored variable's page opens, and is in no list or count of All items.
         Assert.Equal("DATABASE_URL", Items(shell).Detail?.Title);
         Assert.Equal("2", Items(shell).ListCount);
-        Items(shell).CloseItemCommand.Execute(null);
         Assert.Equal(["example", "github"], Titles(Items(shell)));
 
         WriteUnder(shell, _personal, vault => vault.RemoveEntry(_token, out _) == DeletionOutcome.Recycled);
@@ -411,6 +412,77 @@ public sealed class ProjectVariablesTests : IDisposable
         Items(shell).Reload();
         Assert.False(page.IsVariable);
         Assert.Empty(page.Environments);
+    }
+
+    /// <summary>The number that keeps two items' titles apart in the file is no part of a variable's name: its stage tells it apart, and a screen reader hears it.</summary>
+    [Fact]
+    public async Task A_second_variable_of_a_name_shows_the_name_alone_and_says_its_stage()
+    {
+        using var shell = Shell();
+        shell.SearchBar.IsFocused = true;
+        shell.SearchBar.Text = "api_token";
+        Assert.Equal(["API_TOKEN, billing › dev", "API_TOKEN, billing › prod"], shell.SearchBar.Suggestions.Where(row => row.Kind == SuggestionKind.Item).Select(row => row.ToString()).Order(StringComparer.Ordinal));
+
+        // The stored title still finds it, with what is drawn marked and nothing past it.
+        shell.SearchBar.Run("api_token (2)");
+        var items = Items(shell);
+        var row = Assert.Single(items.Rows);
+        Assert.Equal(("API_TOKEN (2)", "API_TOKEN"), (row.Title, row.DisplayTitle));
+        Assert.StartsWith("API_TOKEN, billing › prod", row.ToString(), StringComparison.Ordinal);
+        Assert.NotEmpty(row.TitleMarks);
+        Assert.All(row.TitleMarks, mark => Assert.InRange(mark.Start + mark.Length, 1, row.DisplayTitle.Length));
+
+        items.Selected = row;
+        var page = items.Detail!;
+        Assert.Equal(("API_TOKEN", "API_TOKEN (2)"), (page.DisplayTitle, page.Title));
+        Assert.Equal("Move API_TOKEN (billing › prod) to…", items.MoveTitle);
+        page.EditCommand.Execute(null);
+        Assert.Equal("API_TOKEN (2)", page.DraftTitle);
+        page.CancelCommand.Execute(null);
+
+        await items.DeleteCommand.ExecuteAsync(null);
+        Assert.Equal(UseText.MovedToTrash("API_TOKEN (billing › prod)"), items.Notice);
+    }
+
+    [Fact]
+    public void An_item_a_person_titled_keeps_the_title()
+    {
+        Write(_personal, vault => vault.RenameEntry(new EntryName("env/billing", "API_TOKEN (2)"), "Stripe (2)", out _) == OrganizeOutcome.Renamed);
+        using var shell = Shell();
+
+        var row = All(shell).Rows.Single(row => row.Title == "Stripe (2)");
+        Assert.Equal("Stripe (2)", row.DisplayTitle);
+    }
+
+    /// <summary>Removing a stage's only variable leaves the item that keeps the stage: never in All items while it is empty, and reached from its project and by search.</summary>
+    [Fact]
+    public async Task The_emptied_item_that_keeps_a_stage_stays_out_until_it_holds_something()
+    {
+        using var shell = Shell();
+        _ = All(shell);
+
+        WriteUnder(shell, _personal, vault => new EnvStore(vault).Remove("billing", "prod", "API_TOKEN").Outcome == EnvRemoveOutcome.FieldRemoved);
+        Assert.Equal(["example", "github"], Titles(Items(shell)));
+        Assert.Equal("2", Items(shell).ListCount);
+
+        shell.SearchBar.Run("api_token (2)");
+        var items = Items(shell);
+        items.Selected = Assert.Single(items.Rows);
+        items.Detail!.Environments.Single().OpenCommand!.Execute(null);
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        Assert.Equal(["API_TOKEN (2)"], project.Environments.Single(stage => stage.Name == "prod").Members.Select(item => item.Entry.Title));
+
+        _ = All(shell);
+        var kept = new EntryName("env/billing", "API_TOKEN (2)");
+        WriteUnder(shell, _personal, vault => vault.UpdateEntry(vault.Find(kept)! with { Notes = "kept for the audit" }));
+        Assert.Equal(["API_TOKEN (2)", "example", "github"], Titles(Items(shell)));
+
+        // Emptied again it is deleted from its own page, which search opens.
+        WriteUnder(shell, _personal, vault => vault.UpdateEntry(vault.Find(kept)! with { Notes = string.Empty }));
+        shell.SearchBar.Run("api_token (2)");
+        Items(shell).Selected = Assert.Single(Items(shell).Rows);
+        await Items(shell).DeleteCommand.ExecuteAsync(null);
+        Assert.Contains(_personal.Unlocked!.ReadRecycled(), item => item.Title == "API_TOKEN (2)");
     }
 
     private ShellViewModel Shell() => new(_personal, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };

@@ -560,7 +560,7 @@
                       <ItemsControl x:Name="VariableStages" Grid.Column="2" ItemsSource="{Binding Environments}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate>
-                            <WrapPanel />
+                            <ctl:SeparatedWrapPanel />
                           </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>

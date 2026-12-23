@@ -1253,10 +1253,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
 
-    /// <summary>Whether the item is a project variable of its own (<see cref="VariableItem"/>), whose stages stand under its title and in Details in its folder's place.</summary>
+    /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(KindIcon), nameof(IsMachineTitle), nameof(Subtitle), nameof(HasLocationLine), nameof(ShowsEnvironments))]
-    internal partial bool IsVariable { get; private set; }
+    [NotifyPropertyChangedFor(nameof(IsVariable), nameof(DisplayTitle), nameof(KindLabel), nameof(KindIcon), nameof(IsMachineTitle), nameof(Subtitle), nameof(HasLocationLine), nameof(ShowsEnvironments))]
+    internal partial string? Variable { get; private set; }
+
+    /// <summary>Whether the item is a project variable of its own, whose stages stand under its title and in Details in its folder's place.</summary>
+    internal bool IsVariable => Variable is not null;
 
     /// <summary>Opens one of the item's stages in Projects; the shell's.</summary>
     internal Action<ProjectMembership>? OpenStage { get; init; }
@@ -1414,8 +1417,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The <c>kp://</c> reference that names this entry, or null for one no reference resolves.</summary>
     internal string? Reference { get; private set; }
 
-    /// <summary>The title as the pane draws it; an unnamed item's site, else its username, until the person names it.</summary>
-    internal string DisplayTitle => UnnamedItem.Shown(_title, Url, Username);
+    /// <summary>The title as the pane draws it; a variable's name, or an unnamed item's site, else its username, until the person names it.</summary>
+    internal string DisplayTitle => UnnamedItem.Shown(Variable ?? _title, Url, Username);
 
     /// <summary>Whether the item has no title, so the header shows its site or username in the title's place, muted.</summary>
     internal bool IsUnnamed => UnnamedItem.IsUnnamed(_title);
@@ -1728,7 +1731,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         TypeAndRules = null;
         Loosening = null;
         Environments = [];
-        IsVariable = false;
+        Variable = null;
         DraftTag = string.Empty;
         NewPassword.Dispose();
         History.Dispose();
@@ -1943,8 +1946,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
-            var stages = (vault.VariableStages(Name) ?? []).ToList();
-            IsVariable = stages.Count > 0;
+            var variable = vault.ReadVariableItem(Name);
+            var stages = (variable?.Stages ?? []).ToList();
+            Variable = variable?.Variable;
             Environments = [.. (_session.ReadEnvironments(vault, Name) ?? [])
                 .Select(environment => (Read: environment, Stage: new ProjectMembership(environment.Project, environment.Environment)))
                 .OrderBy(environment => stages.IndexOf(environment.Stage))
