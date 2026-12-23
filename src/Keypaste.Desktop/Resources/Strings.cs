@@ -233,6 +233,7 @@ public static class Strings
     public static string ClearSearch => Manager.GetString("ClearSearch", CultureInfo.CurrentUICulture)!;
     public static string ClearTheClipboardNow => Manager.GetString("ClearTheClipboardNow", CultureInfo.CurrentUICulture)!;
     public static string ClearsInValueS => Manager.GetString("ClearsInValueS", CultureInfo.CurrentUICulture)!;
+    public static string ClickHereThenType => Manager.GetString("ClickHereThenType", CultureInfo.CurrentUICulture)!;
     public static string ClickHereThenTypeTheVaultPassword => Manager.GetString("ClickHereThenTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string Clipboard => Manager.GetString("Clipboard", CultureInfo.CurrentUICulture)!;
     public static string Close => Manager.GetString("Close", CultureInfo.CurrentUICulture)!;

@@ -89,7 +89,23 @@ internal sealed class WaitingList : IDisposable
     /// <returns>Its state.</returns>
     internal UnlockWaitState? StateOf(string token) => _waiting.StateOf(token);
 
-    /// <summary>Refuses the browser's request to a locked keypaste the person was asked to unlock for, as their no.</summary>
+    /// <summary>Whether any request waits.</summary>
+    internal bool HasWaiting => _waiting.Waiting.Count > 0;
+
+    /// <summary>Lists what the person pressed in their paired browser that needs <paramref name="vault"/> open, so its unlock names the browser.</summary>
+    /// <param name="browser">The browser.</param>
+    /// <param name="vault">The locked vault's path.</param>
+    /// <param name="asked">What it asked, starting with its verb.</param>
+    internal void AddFromBrowser(string browser, string vault, string asked)
+    {
+        if (_waiting.TryAdd(UnlockWaitKind.Browser, browser, VaultIdentity.Of(Home, vault), asked, out _) is not null)
+        {
+            _cameForward = _clock.GetUtcNow();
+            ShowRows();
+        }
+    }
+
+    /// <summary>Refuses a browser's requests to a locked keypaste the person was asked to unlock for, as their no.</summary>
     internal void RefuseBrowserUnlock() => BrowserUnlocks?.Refused();
 
     /// <summary>Puts a vault's unlock in front of the person, awake, for a browser's held request, on the UI thread: the vault's path and the request.</summary>

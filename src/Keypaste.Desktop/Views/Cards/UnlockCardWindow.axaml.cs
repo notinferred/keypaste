@@ -14,7 +14,7 @@ using Keypaste.Desktop.ViewModels.Vaults;
 namespace Keypaste.Desktop.Views.Cards;
 
 /// <summary>
-/// The unlock card: a locked vault's unlock that an agent's or a terminal's request puts in the corner of the screen where
+/// The unlock card: a locked vault's unlock that a request puts in the corner of the screen where
 /// keypaste's menu bar or tray icon is, over whatever app is in front, without bringing keypaste's window forward. It takes the keyboard at once,
 /// so the master password goes into keypaste only, never the window that asked, but takes no key until <see cref="ArmingDelay"/> has passed
 /// with none typed, so typing already under way answers nothing and no end of it is left in the box (THREATS.md T-7). Its password field is
@@ -54,7 +54,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         FrameCard();
 
         var password = PasswordField;
-        // Return only unlocks: Touch ID and Windows Hello ask at a press of their own button alone (THREATS.md T-7).
+        // Return only unlocks: Touch ID and Windows Hello ask at a press of their own button, or at once for a paired browser (THREATS.md T-7, T-69).
         password.Submitted += (_, _) => _form?.UnlockCommand.Press();
 
         Hold(true);
@@ -130,6 +130,16 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         _earlier = Keyboard.InUse() is var inUse and not 0 ? inUse : replaced?._earlier ?? 0;
         Keyboard.Show(this, NoteInUse);
+    }
+
+    /// <summary>Asks Touch ID or Windows Hello with no press on the card, for a request that was the person's own click in their paired browser.</summary>
+    internal void AskSystemAtOnce()
+    {
+        if (_form is { AsksQuickUnlockAtOnce: true } form)
+        {
+            _asksSystem = true;
+            form.AskQuickUnlockAtOnce();
+        }
     }
 
     protected override void TakeKeyboard() => Keyboard.Take(this);

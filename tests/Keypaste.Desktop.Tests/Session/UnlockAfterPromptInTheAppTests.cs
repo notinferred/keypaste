@@ -36,7 +36,7 @@ public sealed class UnlockAfterPromptInTheAppTests
     {
         await running.UnlockAsync(running.Form);
         await running.LockAsync();
-        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None));
+        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
         running.Keys.Response = KeyOutcome.Cancelled;
         await Until(() => running.Keys.Asked == 2 && !running.Form.Busy);
         using var prompt = new HeldPrompt(running.Keys);
@@ -97,7 +97,8 @@ public sealed class UnlockAfterPromptInTheAppTests
         }
         else
         {
-            running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None);
+            await Until(() => running.Main.IsActive);
+            running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome");
             await Until(() => running.Shell.Content is LockedVaultViewModel);
             form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
         }
@@ -190,7 +191,7 @@ public sealed class UnlockAfterPromptInTheAppTests
             path = Path.Combine(running.Fixture.Home, "acme.kdbx");
             File.Copy(running.Fixture.Path_, path);
             session = running.App.Vaults!.Add(path).Session;
-            running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None);
+            running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome");
             await Until(() => running.Shell.Content is LockedVaultViewModel);
             form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
         }
@@ -225,7 +226,7 @@ public sealed class UnlockAfterPromptInTheAppTests
         File.Copy(running.Fixture.Path_, acmePath);
         await running.UnlockAsync(running.Form);
         running.App.Vaults!.Add(acmePath);
-        running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None);
+        running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome");
         await Until(() => running.Shell.Content is LockedVaultViewModel);
         var form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
         using var prompt = new HeldPrompt(running.Keys);

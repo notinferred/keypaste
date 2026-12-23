@@ -377,7 +377,8 @@ internal sealed partial class ShellViewModel
     /// <param name="what">What the person pressed.</param>
     /// <param name="vaultName">The vault the list named, by its file's name, or empty for the vault in view.</param>
     /// <param name="page">What a new login starts with.</param>
-    internal void ShowAsked(BrowserShow what, string vaultName, NewLoginPage page)
+    /// <param name="awaitsClick">Whether the window came up without the keyboard, so New login asks for a click.</param>
+    internal void ShowAsked(BrowserShow what, string vaultName, NewLoginPage page, bool awaitsClick)
     {
         ArgumentNullException.ThrowIfNull(page);
 
@@ -416,7 +417,7 @@ internal sealed partial class ShellViewModel
             if (Content is EntriesViewModel entries)
             {
                 entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
-                entries.NewItem?.StartFrom(page, () => HandBack?.Invoke());
+                entries.NewItem?.StartFrom(page, () => HandBack?.Invoke(), awaitsClick);
             }
         });
     }

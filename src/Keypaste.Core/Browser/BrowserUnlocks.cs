@@ -175,12 +175,12 @@ public sealed class BrowserUnlocks
         _ => BrowserUnlockState.Gone,
     };
 
-    /// <summary>The person refused or closed the unlock: the held request is let go at once, recorded, and the next held back.</summary>
+    /// <summary>The person refused or closed the unlock: a browser's requests are let go at once, recorded, and the next held back.</summary>
     public void Refused()
     {
-        if (Held is { } held)
+        foreach (var request in Waiting.Waiting.Where(request => request.WakesTheUnlock))
         {
-            Waiting.Refuse(held.Token);
+            Waiting.Refuse(request.Token);
         }
     }
 

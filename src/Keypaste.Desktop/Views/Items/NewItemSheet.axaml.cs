@@ -4,6 +4,8 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.Views.Items;
 
@@ -19,6 +21,10 @@ internal sealed partial class NewItemSheet : UserControl
             if (change.Property == IsVisibleProperty && change.NewValue is true)
             {
                 Dispatcher.UIThread.Post(FocusTitle, DispatcherPriority.Loaded);
+            }
+            else if (change.Property == KeyboardHold.IsElsewhereProperty && change.NewValue is false && DataContext is EntriesViewModel { NewItem: { } form })
+            {
+                form.AwaitsClick = false;
             }
         };
 
