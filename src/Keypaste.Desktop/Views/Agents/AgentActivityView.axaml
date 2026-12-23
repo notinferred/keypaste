@@ -492,175 +492,177 @@
   <ctl:WindowSheet Name="ConnectSheet" IsOpen="{Binding HasSheet}">
     <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel Classes="sheet-body">
+      <Grid RowDefinitions="*,Auto">
+        <ScrollViewer Classes="sheets-scroll">
+          <StackPanel Classes="sheet-body">
 
-          <Panel IsVisible="{Binding ListsFound}">
-          <StackPanel Classes="sheet-body" DataContext="{Binding Sheet}" x:DataType="agentsvm:ConnectSheetViewModel">
-            <StackPanel Classes="place-heading">
-              <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
-              <TextBlock Classes="sheet-sub" Text="{x:Static res:UseText.FoundTheseHere}" IsVisible="{Binding HasFound}" />
-            </StackPanel>
-
-            <ItemsControl Name="FoundTools" ItemsSource="{Binding Choices}" IsVisible="{Binding HasFound}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="agentsvm:ConnectChoice">
-                  <Grid Classes="found-row" ColumnDefinitions="*,Auto">
-                    <CheckBox Name="ConnectFoundTool" Content="{Binding Title}" IsChecked="{Binding IsChosen, Mode=OneWay}" IsEnabled="{Binding CanChoose}"
-                              Command="{Binding $parent[ItemsControl].((agentsvm:ConnectSheetViewModel)DataContext).TickCommand}"
-                              CommandParameter="{Binding Row}"
-                              AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Status}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Status}" ToolTip.Tip="{Binding Row.StatusDetail}" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <!-- The entry for any MCP tool, and the name its rules are kept under, while no tool found is ticked. -->
-            <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
-                      IsVisible="{Binding !IsChosen}"
-                      AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
-              <StackPanel Classes="section">
-                <ctl:BoxedTable Classes="in-sheet">
-                  <ctl:GroupedRows>
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Name}">
-                      <TextBox Name="ConnectName" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
-                    </ctl:FieldRow>
-                  </ctl:GroupedRows>
-                </ctl:BoxedTable>
-                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsWithTheSameNameShareRules}" />
-                <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
-                <Border Classes="terminal">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <SelectableTextBlock Name="ManualConfig" Classes="terminal-text" Text="{Binding Config}" />
-                    <Button Grid.Column="1" Name="CopyManualConfig" Classes="sm terminal-copy" Content="{x:Static res:Strings.Copy}"
-                            AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
-                  </Grid>
-                </Border>
+            <Panel IsVisible="{Binding ListsFound}">
+            <StackPanel Classes="sheet-body" DataContext="{Binding Sheet}" x:DataType="agentsvm:ConnectSheetViewModel">
+              <StackPanel Classes="place-heading">
+                <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
+                <TextBlock Classes="sheet-sub" Text="{x:Static res:UseText.FoundTheseHere}" IsVisible="{Binding HasFound}" />
               </StackPanel>
-            </Expander>
-          </StackPanel>
-          </Panel>
 
-          <Panel IsVisible="{Binding HasConnection}">
-          <StackPanel Classes="sheet-body" DataContext="{Binding Connection}" x:DataType="agentsvm:ConnectClientViewModel">
-            <TextBlock Classes="dialog-title" Text="{Binding Title}" IsVisible="{Binding !#ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).ListsFound}" />
-
-            <!-- Changing a connected tool's vaults (A52): All vaults, read each time the tool starts keypaste, or Only these with the vaults to tick. -->
-            <StackPanel Name="ConnectVaults" Classes="section" IsVisible="{Binding ChangesReach}">
-              <RadioButton Name="ReachAllVaults" Classes="radio-row" GroupName="VaultReach" IsChecked="{Binding ReachesAll}" IsEnabled="{Binding OffersAllVaults}"
-                           AutomationProperties.Name="{x:Static res:Strings.AllVaults}" AutomationProperties.HelpText="{x:Static res:Strings.IncludingVaultsYouAddLater}">
-                <StackPanel>
-                  <TextBlock Text="{x:Static res:Strings.AllVaults}" />
-                  <TextBlock Classes="caption" Text="{x:Static res:Strings.IncludingVaultsYouAddLater}" />
-                </StackPanel>
-              </RadioButton>
-              <TextBlock Name="AllVaultsUnavailable" Classes="caption" TextWrapping="Wrap" Text="{Binding AllVaultsUnavailable}" IsVisible="{Binding !OffersAllVaults}" />
-              <RadioButton Name="ReachOnlyThese" Classes="radio-row" GroupName="VaultReach" Content="{x:Static res:Strings.OnlyThese}" IsChecked="{Binding ReachesOnlyThese}" />
-              <ItemsControl Name="ReachVaults" Classes="choice-indent" ItemsSource="{Binding Vaults}" IsVisible="{Binding ReachesOnlyThese}">
+              <ItemsControl Name="FoundTools" ItemsSource="{Binding Choices}" IsVisible="{Binding HasFound}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="agentsvm:ConnectVault">
-                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChosen}" />
+                  <DataTemplate x:DataType="agentsvm:ConnectChoice">
+                    <Grid Classes="found-row" ColumnDefinitions="*,Auto">
+                      <CheckBox Name="ConnectFoundTool" Content="{Binding Title}" IsChecked="{Binding IsChosen, Mode=OneWay}" IsEnabled="{Binding CanChoose}"
+                                Command="{Binding $parent[ItemsControl].((agentsvm:ConnectSheetViewModel)DataContext).TickCommand}"
+                                CommandParameter="{Binding Row}"
+                                AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Status}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Status}" ToolTip.Tip="{Binding Row.StatusDetail}" />
+                    </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-            </StackPanel>
 
-            <!-- DESIGN's Confirmation form for Disconnect (426b): one boxed statement, exactly the lines removed and from which file, or the
-                 tool's own command, then Cancel, the default, and the action named for it. -->
-            <StackPanel Name="DisconnectForm" Classes="sheet-body" IsVisible="{Binding ConfirmsRemoval}"
-                        ctl:FormKeys.Cancel="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
-              <ctl:Note>
-                <Grid Classes="note-row" ColumnDefinitions="Auto,*">
-                  <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                  <TextBlock Grid.Column="1" Name="DisconnectStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
-                             Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
-                </Grid>
-              </ctl:Note>
-              <StackPanel Classes="field-stack">
-                <Grid Classes="section-head" ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="label" Text="{Binding RemovalHeading}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Name="RemovalPlace" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}"
-                             Text="{Binding RemovalPlace}" ctl:MachineRuns.InText="True" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                </Grid>
-                <Border Classes="terminal" ToolTip.Tip="{Binding ActionNote}" AutomationProperties.HelpText="{Binding ActionNote}">
-                  <Panel Classes="terminal-lines">
-                    <SelectableTextBlock Name="RemovedLines" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding RemovesLines}"
-                                         Foreground="{DynamicResource KpDanger}" TextDecorations="Strikethrough" Text="{Binding RemovedLines}" />
-                    <SelectableTextBlock Name="RemovalCommand" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding !RemovesLines}"
-                                         Foreground="{DynamicResource KpInk}" Text="{Binding RemovedLines}" />
-                  </Panel>
-                </Border>
-              </StackPanel>
-              <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="1">
-                  <Button Name="CancelDisconnect" Content="{x:Static res:Strings.Cancel}"
-                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
-                  <Button Name="ConfirmDisconnect" Classes="danger" Classes.busy="{Binding IsRunning}" Content="{Binding ActionLabel}" Command="{Binding ConfirmCommand}" />
+              <!-- The entry for any MCP tool, and the name its rules are kept under, while no tool found is ticked. -->
+              <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+                        IsVisible="{Binding !IsChosen}"
+                        AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
+                <StackPanel Classes="section">
+                  <ctl:BoxedTable Classes="in-sheet">
+                    <ctl:GroupedRows>
+                      <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Name}">
+                        <TextBox Name="ConnectName" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" AutomationProperties.Name="{x:Static res:Strings.Name}" />
+                      </ctl:FieldRow>
+                    </ctl:GroupedRows>
+                  </ctl:BoxedTable>
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.AgentsWithTheSameNameShareRules}" />
+                  <TextBlock Classes="body danger" TextWrapping="Wrap" Text="{Binding NameProblem}" IsVisible="{Binding HasNameProblem}" ctl:Announcer.Says="{Binding NameProblem}" />
+                  <Border Classes="terminal">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <SelectableTextBlock Name="ManualConfig" Classes="terminal-text" Text="{Binding Config}" />
+                      <Button Grid.Column="1" Name="CopyManualConfig" Classes="sm terminal-copy" Content="{x:Static res:Strings.Copy}"
+                              AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
+                    </Grid>
+                  </Border>
                 </StackPanel>
-              </Grid>
+              </Expander>
             </StackPanel>
+            </Panel>
 
-            <agents:ConnectPlanView />
+            <Panel IsVisible="{Binding HasConnection}">
+            <StackPanel Classes="sheet-body" DataContext="{Binding Connection}" x:DataType="agentsvm:ConnectClientViewModel">
+              <TextBlock Classes="dialog-title" Text="{Binding Title}" IsVisible="{Binding !#ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).ListsFound}" />
 
-            <agents:ConnectReachView />
-
-            <agents:ConnectResultView />
-
-            <StackPanel Classes="busy-line form-buttons end" IsVisible="{Binding ChangesReach}">
-              <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
-                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
-              <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
-            </StackPanel>
-          </StackPanel>
-          </Panel>
-
-          <Panel IsVisible="{Binding ConnectsSeveral}">
-          <StackPanel Classes="sheet-body" DataContext="{Binding Tools}" x:DataType="agentsvm:ConnectToolsViewModel">
-            <ItemsControl Name="ConnectParts" ItemsSource="{Binding Parts}">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <StackPanel Classes="sheet-body" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="agentsvm:ConnectClientViewModel">
-                  <StackPanel Classes="sheet-body">
-                    <agents:ConnectPlanView />
-                    <agents:ConnectResultView />
+              <!-- Changing a connected tool's vaults (A52): All vaults, read each time the tool starts keypaste, or Only these with the vaults to tick. -->
+              <StackPanel Name="ConnectVaults" Classes="section" IsVisible="{Binding ChangesReach}">
+                <RadioButton Name="ReachAllVaults" Classes="radio-row" GroupName="VaultReach" IsChecked="{Binding ReachesAll}" IsEnabled="{Binding OffersAllVaults}"
+                             AutomationProperties.Name="{x:Static res:Strings.AllVaults}" AutomationProperties.HelpText="{x:Static res:Strings.IncludingVaultsYouAddLater}">
+                  <StackPanel>
+                    <TextBlock Text="{x:Static res:Strings.AllVaults}" />
+                    <TextBlock Classes="caption" Text="{x:Static res:Strings.IncludingVaultsYouAddLater}" />
                   </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <agents:ConnectReachView DataContext="{Binding Reaching}" />
-          </StackPanel>
-          </Panel>
+                </RadioButton>
+                <TextBlock Name="AllVaultsUnavailable" Classes="caption" TextWrapping="Wrap" Text="{Binding AllVaultsUnavailable}" IsVisible="{Binding !OffersAllVaults}" />
+                <RadioButton Name="ReachOnlyThese" Classes="radio-row" GroupName="VaultReach" Content="{x:Static res:Strings.OnlyThese}" IsChecked="{Binding ReachesOnlyThese}" />
+                <ItemsControl Name="ReachVaults" Classes="choice-indent" ItemsSource="{Binding Vaults}" IsVisible="{Binding ReachesOnlyThese}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="agentsvm:ConnectVault">
+                      <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChosen}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
 
-          <!-- The sheet's foot: Open in the tool at the left while it can add keypaste itself; Cancel and Connect while a plan waits,
-               Connect again after a failure, Done otherwise. -->
-          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
-            <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}"
-                    IsVisible="{Binding Tools.OffersInstallLink, FallbackValue=False}" />
-            <StackPanel Grid.Column="2">
-              <Button Name="CancelConnect" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseSheetCommand}"
-                      IsVisible="{Binding Tools.IsReady, FallbackValue=False}" />
-              <Button Name="CloseSheet" Classes.primary="{Binding Tools.DoneLeads, FallbackValue=False}" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}"
-                      IsVisible="{Binding ShowsDone}" />
-              <Button Name="ConnectAgain" Classes="primary" Content="{x:Static res:Strings.ConnectAgain}" Command="{Binding Tools.ConnectAgainCommand, FallbackValue={x:Null}}"
-                      IsVisible="{Binding Tools.HasFailure, FallbackValue=False}" />
-              <Button Name="RunConnection" Classes="primary" Classes.busy="{Binding Tools.IsRunning, FallbackValue=False}"
-                      AutomationProperties.Name="{Binding Tools.ActionLabel, FallbackValue={x:Null}}"
-                      Command="{Binding Tools.ConfirmCommand, FallbackValue={x:Null}}" IsVisible="{Binding Tools.IsReady, FallbackValue=False}">
-                <StackPanel Classes="busy-line">
-                  <ctl:Spinner IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
-                  <TextBlock Text="{Binding Tools.ActionLabel, FallbackValue={x:Null}}" IsVisible="{Binding !Tools.IsRunning, FallbackValue=True}" />
-                  <TextBlock Text="{x:Static res:Strings.Connecting}" IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
+              <!-- DESIGN's Confirmation form for Disconnect (426b): one boxed statement, exactly the lines removed and from which file, or the
+                   tool's own command, then Cancel, the default, and the action named for it. -->
+              <StackPanel Name="DisconnectForm" Classes="sheet-body" IsVisible="{Binding ConfirmsRemoval}"
+                          ctl:FormKeys.Cancel="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}">
+                <ctl:Note>
+                  <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                    <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
+                    <TextBlock Grid.Column="1" Name="DisconnectStatement" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpInk}"
+                               Text="{Binding RemovalStatement}" ctl:Announcer.Says="{Binding RemovalStatement}" />
+                  </Grid>
+                </ctl:Note>
+                <StackPanel Classes="field-stack">
+                  <Grid Classes="section-head" ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="label" Text="{Binding RemovalHeading}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Name="RemovalPlace" FontFamily="{DynamicResource KpMono}" Classes="size-12" Foreground="{DynamicResource KpText2}"
+                               Text="{Binding RemovalPlace}" ctl:MachineRuns.InText="True" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  </Grid>
+                  <Border Classes="terminal" ToolTip.Tip="{Binding ActionNote}" AutomationProperties.HelpText="{Binding ActionNote}">
+                    <Panel Classes="terminal-lines">
+                      <SelectableTextBlock Name="RemovedLines" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding RemovesLines}"
+                                           Foreground="{DynamicResource KpDanger}" TextDecorations="Strikethrough" Text="{Binding RemovedLines}" />
+                      <SelectableTextBlock Name="RemovalCommand" FontFamily="{DynamicResource KpMono}" Classes="size-12" TextWrapping="Wrap" IsVisible="{Binding !RemovesLines}"
+                                           Foreground="{DynamicResource KpInk}" Text="{Binding RemovedLines}" />
+                    </Panel>
+                  </Border>
                 </StackPanel>
-              </Button>
+                <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+                  <StackPanel Grid.Column="1">
+                    <Button Name="CancelDisconnect" Content="{x:Static res:Strings.Cancel}"
+                            Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+                    <Button Name="ConfirmDisconnect" Classes="danger" Classes.busy="{Binding IsRunning}" Content="{Binding ActionLabel}" Command="{Binding ConfirmCommand}" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+
+              <agents:ConnectPlanView />
+
+              <agents:ConnectReachView />
+
+              <agents:ConnectResultView />
+
+              <StackPanel Classes="busy-line form-buttons end" IsVisible="{Binding ChangesReach}">
+                <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
+                        Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
+                <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
+              </StackPanel>
             </StackPanel>
-          </Grid>
-        </StackPanel>
-      </ScrollViewer>
+            </Panel>
+
+            <Panel IsVisible="{Binding ConnectsSeveral}">
+            <StackPanel Classes="sheet-body" DataContext="{Binding Tools}" x:DataType="agentsvm:ConnectToolsViewModel">
+              <ItemsControl Name="ConnectParts" ItemsSource="{Binding Parts}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Classes="sheet-body" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="agentsvm:ConnectClientViewModel">
+                    <StackPanel Classes="sheet-body">
+                      <agents:ConnectPlanView />
+                      <agents:ConnectResultView />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <agents:ConnectReachView DataContext="{Binding Reaching}" />
+            </StackPanel>
+            </Panel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- The sheet's foot: Open in the tool at the left while it can add keypaste itself; Cancel and Connect while a plan waits,
+             Connect again after a failure, Done otherwise. -->
+        <Grid Grid.Row="1" Classes="sheet-foot pinned" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
+          <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}"
+                  IsVisible="{Binding Tools.OffersInstallLink, FallbackValue=False}" />
+          <StackPanel Grid.Column="2">
+            <Button Name="CancelConnect" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseSheetCommand}"
+                    IsVisible="{Binding Tools.IsReady, FallbackValue=False}" />
+            <Button Name="CloseSheet" Classes.primary="{Binding Tools.DoneLeads, FallbackValue=False}" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}"
+                    IsVisible="{Binding ShowsDone}" />
+            <Button Name="ConnectAgain" Classes="primary" Content="{x:Static res:Strings.ConnectAgain}" Command="{Binding Tools.ConnectAgainCommand, FallbackValue={x:Null}}"
+                    IsVisible="{Binding Tools.HasFailure, FallbackValue=False}" />
+            <Button Name="RunConnection" Classes="primary" Classes.busy="{Binding Tools.IsRunning, FallbackValue=False}"
+                    AutomationProperties.Name="{Binding Tools.ActionLabel, FallbackValue={x:Null}}"
+                    Command="{Binding Tools.ConfirmCommand, FallbackValue={x:Null}}" IsVisible="{Binding Tools.IsReady, FallbackValue=False}">
+              <StackPanel Classes="busy-line">
+                <ctl:Spinner IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
+                <TextBlock Text="{Binding Tools.ActionLabel, FallbackValue={x:Null}}" IsVisible="{Binding !Tools.IsRunning, FallbackValue=True}" />
+                <TextBlock Text="{x:Static res:Strings.Connecting}" IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Grid>
     </ctl:SheetBox>
   </ctl:WindowSheet>
 

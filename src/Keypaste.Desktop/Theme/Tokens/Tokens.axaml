@@ -623,6 +623,7 @@
   <Thickness x:Key="KpSheetDrop">0,60,0,0</Thickness>
   <Thickness x:Key="KpBackdropPad">24</Thickness>
   <Thickness x:Key="KpSheetFootMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpSheetPinnedFootMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
   <x:Double x:Key="KpGeneratorWidth">520</x:Double>
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
