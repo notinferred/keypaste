@@ -81,7 +81,7 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
 
     /// <summary>What converting loses for good, counted beside its button and never shown; empty when nothing or while it can't convert.</summary>
     internal string ConvertLosses => CanConvert && _adoption is { } adoption
-        ? UseText.ConversionLoses(adoption.CommentLines, adoption.Rows.Count(row => row.Notes.Contains(DotEnvNoteKind.InlineCommentRemoved)))
+        ? UseText.ConversionLoses(adoption.CommentLines, adoption.Rows.Count(row => row.Notes.Any(note => note is DotEnvNoteKind.InlineCommentRemoved or DotEnvNoteKind.CommentAfterQuotes)))
         : string.Empty;
 
     internal bool HasConvertLosses => ConvertLosses.Length > 0;

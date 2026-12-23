@@ -619,8 +619,8 @@ internal static class UseText
     /// <summary>"replaces the current value, also changes prod": a line's status and the other stages it changes.</summary>
     internal static string StatusAnd(string change, string also) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndAlso, change, also);
 
-    /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing.</summary>
-    internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Select(note => note switch
+    /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing, as for a comment after a quoted value, which is whole.</summary>
+    internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Where(note => note != DotEnvNoteKind.CommentAfterQuotes).Select(note => note switch
     {
         DotEnvNoteKind.InlineCommentRemoved => Strings.ReadingLeftOutComment,
         DotEnvNoteKind.LiteralInterpolation => string.Format(CultureInfo.CurrentCulture, Strings.ReadingKeptLiteral, "$NAME", "${NAME}"),

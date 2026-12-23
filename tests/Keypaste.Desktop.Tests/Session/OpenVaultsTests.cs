@@ -882,6 +882,47 @@ public sealed class OpenVaultsTests : IDisposable
         return pane;
     }
 
+    /// <summary>New's Folder… and Project… go where its menu says, as an item does, also when the vault in view and the window's own are locked.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Once_the_vault_in_view_locks_a_new_folder_and_project_go_to_the_vault_News_menu_names(bool ownLocksToo)
+    {
+        var workPath = Path.Combine(_fixture.Home, "work.kdbx");
+        using (var work = ClaimedVault.Create(workPath, TempVault.Password))
+        {
+            work.Save();
+        }
+
+        UnlockBoth();
+        Assert.Equal(WriteOutcome.Saved, _acme.Session.Write(open => open.AddTag(_example, Favorites.Tag), added => added).Outcome);
+        Unlock(_vaults.Add().Session, workPath);
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, "acme", ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        _vaults.LockAlone(_acme);
+
+        if (ownLocksToo)
+        {
+            _vaults.LockAlone(_personal);
+        }
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var named = shell.NewItemHeading["New in ".Length..];
+
+        shell.NewFolderCommand.Press(null);
+        Assert.Equal($"New folder in {named}", shell.FolderPrompt?.Heading);
+        shell.FolderPrompt!.CancelCommand.Press();
+
+        shell.NewProjectCommand.Press();
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        screen.NewProject = "fresh";
+        screen.ConfirmAddCommand.Press();
+        ProjectVariables.Set(shell.Account.Vaults.Single(vault => vault.Title == named).Session.Unlocked!, "probe", "KEY", "value");
+        screen.Reload();
+        Assert.Contains("probe", screen.Projects);
+    }
+
     /// <summary>On Settings with the vault in view locked, New's item, Folder… and Project… go to the unlocked vault its menu names.</summary>
     [Theory]
     [InlineData("Login")]

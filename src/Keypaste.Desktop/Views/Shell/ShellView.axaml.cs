@@ -245,7 +245,7 @@ internal sealed partial class ShellView : UserControl
         CentreSearch();
     }
 
-    /// <summary>The rail takes the keyboard from the sidebar it replaced, on the same place, so the keyboard is never left on nothing.</summary>
+    /// <summary>The rail takes the keyboard from the sidebar it replaced, on the same place, and the sidebar from the project's name that opened its menu, so the keyboard is never left on nothing.</summary>
     private void OnSidebarShownChanged() =>
         Dispatcher.UIThread.Post(
             () =>
@@ -255,6 +255,8 @@ internal sealed partial class ShellView : UserControl
                 {
                     FocusChosenRow();
                 }
+
+                KeepFocusOnProjectName();
             },
             DispatcherPriority.Loaded);
 
