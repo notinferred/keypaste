@@ -1082,6 +1082,7 @@ public static class Strings
     public static string SearchFromAnyAppHelp => Manager.GetString("SearchFromAnyAppHelp", CultureInfo.CurrentUICulture)!;
     public static string SearchResults => Manager.GetString("SearchResults", CultureInfo.CurrentUICulture)!;
     public static string SearchScopeValue => Manager.GetString("SearchScopeValue", CultureInfo.CurrentUICulture)!;
+    public static string SearchValue => Manager.GetString("SearchValue", CultureInfo.CurrentUICulture)!;
     public static string SearchValueItems => Manager.GetString("SearchValueItems", CultureInfo.CurrentUICulture)!;
     public static string SearchValueItemsOne => Manager.GetString("SearchValueItemsOne", CultureInfo.CurrentUICulture)!;
     public static string SearchWithKeysValue => Manager.GetString("SearchWithKeysValue", CultureInfo.CurrentUICulture)!;

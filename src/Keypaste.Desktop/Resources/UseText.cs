@@ -900,6 +900,8 @@ internal static class UseText
     }
 
     /// <summary>The search field's placeholder, naming how many items the vault in view holds: Search 341 items.</summary>
+    internal static string SearchVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SearchValue, vault);
+
     internal static string SearchItems(int count) => Plural(count, Strings.SearchValueItemsOne, Strings.SearchValueItems);
 
     /// <summary>An item suggestion's copy button while the search hands back: the keys that copy its password, username and one-time code.</summary>

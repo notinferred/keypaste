@@ -53,6 +53,7 @@ internal static partial class ScreenDrawing
         "app-additions-2026-12-17/screens/A13-search.html",
         "app-additions-2026-12-17/screens/A14-search-filter.html",
         "app-additions-2026-12-17/screens/A15-saved-search-editor.html",
+        "final-2026-12-13/screens/401-empty-vault.html",
         "final-2026-12-13/screens/403-search-no-results.html",
         "final-2026-12-13/screens/410-narrow-1100.html",
         "final-2026-12-13/screens/209-generator.html",
@@ -237,6 +238,12 @@ internal static partial class ScreenDrawing
             return $"the seeder doesn't show {file}'s states yet";
         }
 
+        // A new vault's list and item pane are both empty, so there is nothing to seed but its places.
+        if (IsEmptyVault(sample))
+        {
+            return null;
+        }
+
         if (sample?.List?.Rows is not { Count: > 0 } rows || (sample.Item is null && !ImportCompleted(sample)))
         {
             return "its sample has no list or open item to seed";
@@ -287,6 +294,8 @@ internal static partial class ScreenDrawing
             ? $"its {special.Name} field needs a value of that type, which the sample doesn't give"
             : null;
     }
+
+    private static bool IsEmptyVault(DrawnSample? sample) => sample is { List: { Count: "0", Rows: [] }, Item: null };
 
     // The item's own one-time code, drawn as the code it shows.
     private static bool IsDrawnCode(DrawnField field) =>
@@ -536,15 +545,15 @@ internal static partial class ScreenDrawing
 
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
-            var picker = SheetOf(sample) is SeededSheet.KeePassImport ? new FakeVaultFilePicker() : null;
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
             using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
             var listed = sample.List!.Rows!;
-            var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && !listed[0].Agent;
+            var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && listed is not [{ Agent: true }, ..];
             var asking = !marksAreRecent && listed.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
             using var waiting = RequestsWaiting(authority, path, asking, [.. listed.Where(row => row.Agent).Select(row => EntryPath(sample, row))],
-                EntryPath(sample, listed.First(row => listed.Count(other => Title(other) == Title(row)) == 1)));
+                listed.FirstOrDefault(row => listed.Count(other => Title(other) == Title(row)) == 1) is { } first ? EntryPath(sample, first) : string.Empty);
 
             // The shell reads the agents' state on its status tick.
             clock.Advance(_shownAfter);
@@ -733,7 +742,7 @@ internal static partial class ScreenDrawing
     {
         var places = sample.Sidebar ?? [];
 
-        if (Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) is { } all)
+        if (Count(places.FirstOrDefault(place => place.Place == "All items")?.Count) is > 0 and var all)
         {
             shell.SearchBar.Placeholder = Keypaste.Desktop.Resources.UseText.SearchItems(all);
         }

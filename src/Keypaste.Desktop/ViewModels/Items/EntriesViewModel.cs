@@ -152,7 +152,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(OrderChoices));
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
-        OnPropertyChanged(nameof(ListEmptyOffersImport));
+        OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListCount));
         _pinned = null;
         Filter();
         ClosePaneTheListHid();
@@ -239,11 +240,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
-    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while it shows none.</summary>
-    internal string ListCount => Rows.Count > 0 ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while it shows none of the vault's items.</summary>
+    internal string ListCount => Rows.Count > 0 || ListEmptyIsVaultEmpty ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
-    /// <summary>Whether the list has nothing to show, so it says why instead of standing blank.</summary>
-    internal bool ShowsListEmpty => Rows.Count == 0 && _session.Unlocked is not null;
+    /// <summary>Whether the list has nothing to show, not even the item being made, so it says why instead of standing blank.</summary>
+    internal bool ShowsListEmpty => Rows.Count == 0 && !IsAdding && _session.Unlocked is not null;
 
     /// <summary>Why the list is empty: nothing matched the filter, or there is nothing where it is looking.</summary>
     internal string ListEmptyNote =>
@@ -274,10 +275,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private void ClearSearch() => ClearSearchBox?.Invoke();
 
     /// <summary>
-    /// Whether the empty list also offers Import .kdbx: the vault holds no item at all, as a new one
-    /// does, so the first thing a KeePass user may want is to bring their database in.
+    /// Whether the list is empty because the vault holds no item at all, as a new one does, so it offers
+    /// the two ways to a first item, New item and Import, and no menu to sort or narrow it.
     /// </summary>
-    internal bool ListEmptyOffersImport => TotalCount == 0 && !ListEmptyOffersClearSearch && Place == ItemPlace.All;
+    internal bool ListEmptyIsVaultEmpty => TotalCount == 0 && !ListEmptyOffersClearSearch && Place == ItemPlace.All;
 
     /// <summary>The search box.</summary>
     /// <remarks>
@@ -303,7 +304,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ListTitle));
                 OnPropertyChanged(nameof(ListEmptyNote));
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
-                OnPropertyChanged(nameof(ListEmptyOffersImport));
+                OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+                OnPropertyChanged(nameof(ListCount));
                 // A new query is a new question, so an entry held in the list by the last one stops
                 // being held by this one.
                 _pinned = null;
@@ -484,7 +486,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>Whether an item or the new-item form stands in the detail's place, so a width that cannot hold both shows it instead of the list.</summary>
-    internal bool HasOpenPane => _detail is not null;
+    internal bool HasOpenPane => _detail is not null || IsAdding;
 
     /// <summary>The selected entry's fields, or null when nothing is selected.</summary>
     internal EntryDetailViewModel? Detail
@@ -612,6 +614,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
                 OnPropertyChanged(nameof(DeletePrompt));
+                OnPropertyChanged(nameof(ShowsListEmpty));
                 BeginAddCommand.NotifyCanExecuteChanged();
                 BeginAddOfKindCommand.NotifyCanExecuteChanged();
                 CancelAddCommand.NotifyCanExecuteChanged();
@@ -720,7 +723,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
         _sorted = null;
         OnPropertyChanged(nameof(TotalCount));
-        OnPropertyChanged(nameof(ListEmptyOffersImport));
+        OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListCount));
         OnPropertyChanged(nameof(ListEmptyNote));
 
         // The vault changed underneath, so an answer about the old one is not an answer about this.
@@ -899,7 +903,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(Search));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
-        OnPropertyChanged(nameof(ListEmptyOffersImport));
+        OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListCount));
     }
 
     /// <summary>Nothing derived from the vault outlives this.</summary>

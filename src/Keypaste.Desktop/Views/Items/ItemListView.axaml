@@ -30,6 +30,7 @@
                   <Button x:Name="SortMenu"
                           Grid.Column="1"
                           Classes="ghost sm list-menu"
+                          IsVisible="{Binding !ListEmptyIsVaultEmpty}"
                           ToolTip.Tip="{x:Static res:Strings.GroupAndSortThisList}">
                     <AutomationProperties.Name>
                       <MultiBinding StringFormat="{}{0}, {1}">
@@ -50,6 +51,7 @@
                 <!-- The design's kinds row: 36 high, its words in the body size. -->
                 <Button x:Name="KindMenu"
                         Classes="ghost kinds-menu"
+                        IsVisible="{Binding !ListEmptyIsVaultEmpty}"
                         AutomationProperties.Name="{Binding KindTitle}">
                   <StackPanel>
                     <TextBlock Text="{Binding KindTitle}" />
@@ -62,27 +64,6 @@
               </StackPanel>
 
               <Panel>
-              <!-- An empty list says why, so a filter with no match does not read as a failed load. -->
-              <ctl:EmptyState x:Name="ListEmpty"
-                              Text="{Binding ListEmptyNote}"
-                              IsVisible="{Binding ShowsListEmpty}">
-                <WrapPanel Classes="empty-actions">
-                  <Button Classes="link"
-                          Name="ClearSearch"
-                          Content="{x:Static res:Strings.ClearSearch}"
-                          IsVisible="{Binding ListEmptyOffersClearSearch}"
-                          Command="{Binding ClearSearchCommand}"
-                          AutomationProperties.Name="{x:Static res:Strings.ClearSearch}" />
-                  <!-- The first run: a new vault is empty, and a person's first act may be to bring their items in from another app. -->
-                  <Button x:Name="ImportFromEmpty"
-                          Classes="link"
-                          IsVisible="{Binding ListEmptyOffersImport}"
-                          Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ImportCommand, FallbackValue={x:Null}}"
-                          Content="{x:Static res:Strings.Import}"
-                          AutomationProperties.Name="{x:Static res:Strings.ImportFromAnotherApp}" />
-                </WrapPanel>
-              </ctl:EmptyState>
-
                 <ListBox Name="Rows"
                          AutomationProperties.Name="{x:Static res:Strings.Items}"
                          Classes="items"
@@ -164,6 +145,33 @@
                     </DataTemplate>
                   </ListBox.DataTemplates>
                 </ListBox>
+
+              <!-- An empty list says why, so a filter with no match does not read as a failed load; over the list, so its links take the click. -->
+              <ctl:EmptyState x:Name="ListEmpty"
+                              Text="{Binding ListEmptyNote}"
+                              IsVisible="{Binding ShowsListEmpty}">
+                <WrapPanel Classes="empty-actions">
+                  <Button Classes="link"
+                          Name="ClearSearch"
+                          Content="{x:Static res:Strings.ClearSearch}"
+                          IsVisible="{Binding ListEmptyOffersClearSearch}"
+                          Command="{Binding ClearSearchCommand}"
+                          AutomationProperties.Name="{x:Static res:Strings.ClearSearch}" />
+                  <!-- The first run: a new vault is empty, so a person makes their first item or brings their items in from another app. -->
+                  <Button x:Name="NewItemFromEmpty"
+                          Classes="link"
+                          IsVisible="{Binding ListEmptyIsVaultEmpty}"
+                          Command="{Binding BeginAddCommand}"
+                          Content="{x:Static res:Strings.NewItem}" />
+                  <TextBlock Text=" · " IsVisible="{Binding ListEmptyIsVaultEmpty}" />
+                  <Button x:Name="ImportFromEmpty"
+                          Classes="link"
+                          IsVisible="{Binding ListEmptyIsVaultEmpty}"
+                          Command="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ImportCommand, FallbackValue={x:Null}}"
+                          Content="{x:Static res:Strings.Import}"
+                          AutomationProperties.Name="{x:Static res:Strings.ImportFromAnotherApp}" />
+                </WrapPanel>
+              </ctl:EmptyState>
               </Panel>
             </DockPanel>
   </Border>
