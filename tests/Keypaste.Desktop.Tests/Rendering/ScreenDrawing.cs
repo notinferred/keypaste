@@ -291,7 +291,9 @@ internal static partial class ScreenDrawing
                 TimeProvider.System,
                 () => { },
                 () => { },
-                () => { });
+                () => { },
+                [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents", "Personal.kdbx")],
+                signedIn: true);
 
             using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
             using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }) { ComputerRemoval = Removal })

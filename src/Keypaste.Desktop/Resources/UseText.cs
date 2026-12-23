@@ -210,17 +210,17 @@ internal static class UseText
     /// <summary>The terminal link a removal takes out, by its path.</summary>
     internal static string KeypasteCommandAt(string path) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValue, path);
 
-    /// <summary>The terminal link a removal takes out, and the backup it puts back in its place.</summary>
-    internal static string KeypasteCommandAtPuttingBack(string path, string backup) => string.Format(CultureInfo.CurrentCulture, Strings.TheKeypasteCommandAtValuePuttingBackValue, path, backup);
-
     /// <summary>Something a removal could not read, so it leaves it, and why.</summary>
     internal static string CouldNotCheck(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteCouldNotCheckValueSoItLeavesItValue, what, reason);
 
     /// <summary>Something at a place keypaste writes that keypaste did not write, or a quick unlock key it could not check, which a removal leaves, and why.</summary>
     internal static string Leaves(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteLeavesValueValue, what, reason);
 
-    /// <summary>What a removal keeps: the vaults, their backups and keypaste's own folder.</summary>
-    internal static string VaultsAndFolderStay(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.YourVaultsTheirBackupsAndValueStay, folder);
+    /// <summary>The one vault a removal keeps: <c>Personal and its backups</c>.</summary>
+    internal static string VaultAndItsBackups(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.VaultAndItsBackupsValue, vault);
+
+    /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
+    internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
 
     /// <summary>What removes keypaste itself after a removal, the way this copy was installed.</summary>
     internal static string FinishRemoval(InstallRoute route) => route.LastRemovalStep switch
@@ -511,7 +511,8 @@ internal static class UseText
         return seeing.Count > 0 ? $"{Listed(seeing)} can see it · nothing released" : "None active";
     }
 
-    private static string Listed(IReadOnlyList<string> names) => names.Count == 1
+    /// <summary>Names as one list: <c>Claude Code, Cursor and VS Code</c>.</summary>
+    internal static string Listed(IReadOnlyList<string> names) => names.Count == 1
         ? names[0]
         : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 

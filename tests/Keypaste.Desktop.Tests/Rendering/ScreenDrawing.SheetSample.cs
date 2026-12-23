@@ -4,7 +4,11 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Install;
+using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
@@ -37,6 +41,7 @@ internal static partial class ScreenDrawing
         KeePassImport,
         ExportReview,
         ExportImported,
+        RemovalUnfinished,
         FieldNote,
     }
 
@@ -53,6 +58,7 @@ internal static partial class ScreenDrawing
         { Title: { } title } when title == Strings.ImportAKeePassDatabase => SeededSheet.KeePassImport,
         { Title: { } title } when title == Strings.ReviewImport => SeededSheet.ExportReview,
         { Title: { } title, Actions: [var done] } when title == Strings.Import && done == Strings.Done => SeededSheet.ExportImported,
+        { Title: { } title } when title.Replace('\u2019', '\'') == Strings.KeypasteCouldntRemoveAllOfIt => SeededSheet.RemovalUnfinished,
         _ => null,
     };
 
@@ -106,6 +112,26 @@ internal static partial class ScreenDrawing
         }
 
         WindowInput.Drain();
+    }
+
+    /// <summary>The uninstall a drawing shows unfinished: this computer's keypaste command, which the administrator dialog's cancel leaves.</summary>
+    private static ComputerRemovalViewModel UnfinishedRemoval(string home) => new(
+        () => new ComputerRemoval(McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? home : null, McpClientMachine.CurrentPlatform), new NothingRuns())
+        {
+            TerminalLink = FakeCliLink.At(CliLinkState.ThisCopy, location: "/usr/local/bin/keypaste", answer: new CliLinkResult(CliLinkOutcome.Cancelled)),
+        },
+        home,
+        new InstallRoute(InstalledBy.Unknown, null, null),
+        TimeProvider.System,
+        () => { },
+        () => { },
+        () => { });
+
+    private static void ShowRemovalUnfinished(ShellViewModel shell)
+    {
+        shell.AskRemoval();
+        Until(() => shell.Removal?.Stage == RemovalStage.Confirming);
+        Wait(shell.Removal!.RemoveCommand.ExecuteAsync(null));
     }
 
     private static void ShowFieldNote(Window window, string name)

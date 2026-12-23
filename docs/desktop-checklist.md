@@ -89,7 +89,7 @@ Run on the signed, notarized DMG being released, since macOS lets only a signed 
 49. With Open at login on, quit keypaste, move keypaste.app from Applications to another folder such as `~/Applications`, open it from there, log out and in: it starts. Settings shows Open at login on.
 50. With an earlier keypaste (1.0.1) installed and its Open at login on, so that `~/Library/LaunchAgents/com.keypaste.app.plist` exists: install this version over it and open it once. The plist is gone, keypaste is listed and on in Login Items, Settings shows Open at login on, and the next login starts it once, not twice. Repeat with the earlier Open at login turned off in Login Items first: after the update the plist is gone, Open at login is off, and the next login starts nothing.
 51. With two copies of keypaste.app on the Mac, one in Applications with Open at login on and one in `~/Downloads`, open the second: record which copy the next login starts, since macOS, not keypaste, picks it.
-52. Help › Uninstall keypaste… with Open at login on: it lists Open at login, removes it, and keypaste is gone from Login Items. Repeat with `keypaste uninstall` from Terminal, the app quit, through the bundle's own `keypaste` and through Homebrew's formula: record whether each sees and removes Open at login.
+52. Help › Uninstall keypaste… with Open at login on: it lists Open at login, or counts it among the rest, removes it, and keypaste is gone from Login Items. Repeat with `keypaste uninstall` from Terminal, the app quit, through the bundle's own `keypaste` and through Homebrew's formula: record whether each sees and removes Open at login.
 
 **Starting keypaste for a request**
 

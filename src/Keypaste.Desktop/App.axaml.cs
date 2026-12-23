@@ -954,14 +954,34 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    private ComputerRemovalViewModel Removal() => new(
-        RemovalFor ?? RemovalFromThisComputer,
-        KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)),
-        _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
-        TimeProvider.System,
-        StopSettingUpBrowsers,
-        StartSettingUpBrowsers,
-        QuitAfterRemoval);
+    private ComputerRemovalViewModel Removal()
+    {
+        var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+        return new(
+            RemovalFor ?? RemovalFromThisComputer,
+            home,
+            _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
+            TimeProvider.System,
+            StopSettingUpBrowsers,
+            StartSettingUpBrowsers,
+            QuitAfterRemoval,
+            KnownVaults(home),
+            signedIn: new AccountStore(home).ReadAsIs() is not null);
+    }
+
+    // The vaults this computer opened before and the one open now, which a cleared list leaves out.
+    private List<string> KnownVaults(string home)
+    {
+        List<string> known = [.. RecentVaults.Load(KeypasteHome.RecentPath(home)).Select(vault => vault.Path)];
+
+        if (_session?.VaultPath is { } open && !known.Exists(path => string.Equals(path, open, PathIdentity.Comparison)))
+        {
+            known.Add(open);
+        }
+
+        return known;
+    }
 
     // Installing a ready update at this quit would put back the copy the person is removing.
     private void QuitAfterRemoval()
