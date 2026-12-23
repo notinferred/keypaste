@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -41,6 +43,37 @@ public sealed class RenameProjectTests
         Assert.True(renamed.IsFocused, "saving the name left the keyboard on nothing");
     });
 
+    /// <summary>The row keeps its height, its icon and its count, and the name its place, size and weight; what it is goes to a screen reader alone.</summary>
+    [Fact]
+    public Task Its_row_stays_as_it_was_but_for_the_line_under_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-drawn-", vault => ProjectVariables.Set(vault, "website", "SITE_KEY", "site-value"));
+        shell.OpenProject();
+        shell.Window.Width = 1280;
+        shell.Settle();
+        var nav = shell.Named<ListBox>("Nav");
+        var row = nav.ContainerFromItem(shell.Shell.ProjectRowNamed("billing")!)!;
+        var (height, name) = (row.Bounds.Height, DrawnName.Of(shell, row, "billing"));
+        var count = shell.Shell.ProjectRowNamed("billing")!.CountText;
+        var next = Top(shell, "website");
+
+        var box = Begin(shell);
+
+        row = box.FindAncestorOfType<ListBoxItem>()!;
+        Assert.Equal(height, row.Bounds.Height);
+        Assert.Equal(next, Top(shell, "website"));
+        name.AssertIs(DrawnName.Of(shell, box));
+        var said = row.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
+        Assert.Equal([count], said);
+        Assert.Equal("Project name", AutomationProperties.GetName(box));
+        var line = row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("name-line"));
+        Assert.Equal(row.Bounds.Width, line.Bounds.Width);
+        Assert.NotEqual(default, line.BoxShadow);
+
+        double Top(RenderedShell window, string project) =>
+            nav.ContainerFromItem(window.Shell.ProjectRowNamed(project)!)!.TranslatePoint(default, window.Window)!.Value.Y;
+    });
+
     [Fact]
     public Task A_name_already_taken_says_so_under_it_and_saves_nothing() => HeadlessSession.On(() =>
     {
@@ -80,9 +113,15 @@ public sealed class RenameProjectTests
     public Task Over_the_rail_the_name_is_typed_in_the_title(int width) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-rename-rail-");
+        shell.OpenProject();
+        shell.Window.Width = width;
+        shell.Settle();
+        var name = DrawnName.Of(shell, shell.Named<Button>("ProjectMenu"), "billing");
         var box = Begin(shell, width);
 
         Assert.True(box.IsFocused);
+        name.AssertIs(DrawnName.Of(shell, box));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text is { Text: "Project name", IsEffectivelyVisible: true });
         Assert.Null(box.FindAncestorOfType<ListBoxItem>());
         Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ProjectMenu" && button.IsEffectivelyVisible);
         Retype(shell, box, "payments");

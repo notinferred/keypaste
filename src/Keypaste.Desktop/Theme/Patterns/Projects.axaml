@@ -21,7 +21,8 @@
       TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
       WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart
-      Grid.name-edit                    a project's or a stage's new name typed where its name reads, under its label; in-title on its view puts the label before it on the title's line, in-row keeps a list row's columns
+      StackPanel.name-edit              a project's or a stage's new name typed where its name reads, over what is wrong with it; Border.name-line its row, the
+                                        edit line under it or, wrong, the danger line; in-row on its view a list row's columns, in-title a title's size
       StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
@@ -218,59 +219,70 @@
   <Style Selector="Button.projects-start > Grid > ctl|KpIcon.start-go">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <!-- The label over the input, both where the name reads; in the title over the rail, before it on one line. -->
-  <Style Selector="Grid.name-edit > TextBlock.label">
-    <Setter Property="Grid.Column" Value="1" />
-    <Setter Property="Grid.ColumnSpan" Value="2" />
+  <Style Selector="Border.name-line">
+    <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSidebarRowPadding}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
   </Style>
-  <Style Selector="Grid.name-edit > ctl|KpIcon">
-    <Setter Property="Grid.Row" Value="1" />
+  <Style Selector="Border.name-line.wrong">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
   </Style>
-  <Style Selector="Grid.name-edit > TextBox.field">
-    <Setter Property="Grid.Row" Value="1" />
-    <Setter Property="Grid.Column" Value="1" />
-    <Setter Property="Grid.ColumnSpan" Value="2" />
-    <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
-    <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+  <!-- The name being typed is marked by its line, so its icon isn't the chosen row's. -->
+  <Style Selector="Border.name-line > Grid > ctl|KpIcon">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
-  <!-- In the danger text on the chosen row too, whose captions take the row's ink. -->
-  <Style Selector="Grid.name-edit > TextBlock.caption">
+  <Style Selector="Border.name-line > Grid > TextBox.bare">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <!-- Under the name, past the row's icon and the gap after it, in the danger text on the chosen row too, whose captions take the row's ink. -->
+  <Style Selector="StackPanel.name-edit > TextBlock.caption">
     <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
-    <Setter Property="Grid.Row" Value="2" />
-    <Setter Property="Grid.Column" Value="1" />
-    <Setter Property="Grid.ColumnSpan" Value="2" />
+    <Setter Property="Margin" Value="{StaticResource KpNameProblemMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpProjectNameProblemPadding}" />
   </Style>
-  <Style Selector=":is(UserControl).in-title Grid.name-edit">
-    <Setter Property="Margin" Value="{StaticResource KpProjectNameTitleMargin}" />
+  <Style Selector=":is(UserControl).in-row Border.name-line">
+    <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-row Border.name-line > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-row StackPanel.name-edit > TextBlock.caption">
+    <Setter Property="Padding" Value="{StaticResource KpStageNameProblemPadding}" />
+  </Style>
+  <!-- In a title the line is as high as the button the name opens its menu from, and the name is all it holds. -->
+  <Style Selector=":is(UserControl).in-title StackPanel.name-edit">
+    <Setter Property="Margin" Value="{StaticResource KpNameTitleMargin}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Border.name-line">
+    <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTitleMenuPadding}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Border.name-line > Grid > :is(Control):not(TextBox)">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Border.name-line > Grid > TextBox.bare">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title StackPanel.name-edit > TextBlock.caption">
+    <Setter Property="Margin" Value="{StaticResource KpTitleNameProblemMargin}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title.in-header StackPanel.name-edit">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title.in-header Border.name-line > Grid > TextBox.bare">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
   </Style>
   <!-- A stage's name that opens a menu keeps its words where the plain name has them: 6 to its button, 8 in it. -->
   <Style Selector="Border.item-header > Grid.title-opens">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemToolbarSpacing}" />
-  </Style>
-  <!-- In a list's row the name keeps the column its neighbours' names have. -->
-  <Style Selector=":is(UserControl).in-row Grid.name-edit">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
-  </Style>
-  <Style Selector=":is(UserControl).in-title.in-header Grid.name-edit">
-    <Setter Property="Margin" Value="{StaticResource KpTitleMenuPadding}" />
-  </Style>
-  <Style Selector=":is(UserControl).in-title Grid.name-edit > ctl|KpIcon">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
-  <Style Selector=":is(UserControl).in-title Grid.name-edit > TextBlock.label">
-    <Setter Property="Grid.Row" Value="1" />
-    <Setter Property="Grid.ColumnSpan" Value="1" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="{DynamicResource KpPlaceIconMargin}" />
-  </Style>
-  <Style Selector=":is(UserControl).in-title Grid.name-edit > TextBox.field">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
-    <Setter Property="Grid.Column" Value="2" />
-    <Setter Property="Grid.ColumnSpan" Value="1" />
-  </Style>
-  <Style Selector=":is(UserControl).in-title Grid.name-edit > TextBlock.caption">
-    <Setter Property="Grid.Column" Value="2" />
-    <Setter Property="Grid.ColumnSpan" Value="1" />
   </Style>
   <Style Selector="StackPanel.folder-list">
     <Setter Property="Spacing" Value="{StaticResource KpFolderListSpacing}" />

@@ -303,7 +303,7 @@
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
                     </Grid>
-                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
+                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" Count="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).CountText, FallbackValue={x:Null}}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
                   </Panel>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:FolderRow">

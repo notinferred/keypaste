@@ -27,6 +27,9 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>The icon of the stage being renamed, which its row keeps.</summary>
     internal string? RenamingStageIcon => Columns.FirstOrDefault(column => column.IsRenaming)?.Icon;
 
+    /// <summary>What that row says at its end, which it keeps too.</summary>
+    internal string? RenamingStageState => Columns.FirstOrDefault(column => column.IsRenaming)?.State;
+
     /// <summary>The stage's new name, in lower case with dashes as it is typed.</summary>
     internal string StageRenameTo
     {

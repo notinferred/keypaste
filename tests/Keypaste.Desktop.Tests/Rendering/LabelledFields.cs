@@ -54,9 +54,15 @@ internal static class LabelledFields
         && control is not Keypaste.Desktop.Controls.SearchField
         && !control.Classes.Contains("title")
         && !control.Classes.Contains("item-title")
+        && !IsNameInPlace(control)
         && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)
         && !control.GetVisualAncestors().OfType<FieldRow>().Any(row => row.Classes.Contains("map-row"))
         && control.FindAncestorOfType<FieldRow>()?.LabelContent is not Control { IsVisible: true };
+
+    // A project's or a stage's name typed where it reads is its own row's heading, as an item's title is, once a screen reader is told what it is.
+    private static bool IsNameInPlace(Control control) =>
+        control.GetVisualAncestors().OfType<Border>().Any(row => row.Classes.Contains("name-line"))
+        && !string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(control));
 
     // A grouped row's label over its content labels all of it, as a narrow tag row's does its box under its chips.
     private static bool IsAbove(TextBlock label, Control control, Rect field, TopLevel window)

@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -23,9 +25,20 @@ public sealed class RenameStageTests
     public Task The_name_is_typed_where_it_reads_and_the_keyboard_stays_with_the_stage(int width) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-stage-rename-", Seed);
+        shell.OpenProject().SelectedProfile = "staging";
+        shell.Window.Width = width;
+        shell.Settle();
+        var rows = shell.Window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "StageRows");
+        Control Held() => width == 1280 ? rows.ContainerFromItem(OpenIn(shell).Columns.Single(column => column.Name == "staging"))! : shell.Named<Border>("StageHeader");
+        var name = DrawnName.Of(shell, width == 1280 ? Held() : shell.Named<Button>("StageMenu"), "staging");
+        var (height, says) = (Held().Bounds.Height, Says(Held()));
         var box = Begin(shell, "staging", width);
 
         Assert.True(box.IsFocused);
+        Assert.Equal(height, Held().Bounds.Height);
+        Assert.Equal(says.Except(["staging"]), Says(Held()));
+        Assert.Equal("Stage name", AutomationProperties.GetName(box));
+        name.AssertIs(DrawnName.Of(shell, box));
         Assert.Equal("staging", box.Text);
         Assert.Equal(width == 1280, box.FindAncestorOfType<ListBoxItem>() is not null);
         Retype(shell, box, "qa");
@@ -131,6 +144,8 @@ public sealed class RenameStageTests
         using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
         Assert.Contains("staging", ProjectCatalog.Read(reopened).Projects.Single(found => found.Name == "billing").Environments.Select(stage => stage.Name));
     });
+
+    private static List<string?> Says(Visual holder) => [.. holder.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text)];
 
     private static EnvProjectViewModel OpenIn(RenderedShell shell) => Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
 

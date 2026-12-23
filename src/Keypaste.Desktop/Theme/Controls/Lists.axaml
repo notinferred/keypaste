@@ -96,9 +96,10 @@
       <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter, ^.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
       </Style>
-      <!-- A project's row while its name is typed in it: as high as its label, its input and what is wrong with the name, with no fill, since the edit line marks it. -->
+      <!-- A project's row while its name is typed in it: no fill, since the edit line runs its width, and higher only for what is wrong with the name. -->
       <Style Selector="^.editing">
         <Setter Property="Height" Value="NaN" />
+        <Setter Property="Padding" Value="0" />
       </Style>
       <Style Selector="^.editing /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
@@ -156,7 +157,10 @@
       <Style Selector="^:selected">
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
-      <!-- A stage's row while its name is typed in it has no fill, since the edit line marks it. -->
+      <!-- A stage's row while its name is typed in it, as a project's. -->
+      <Style Selector="^.editing">
+        <Setter Property="Padding" Value="0" />
+      </Style>
       <Style Selector="^.editing /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
       </Style>
