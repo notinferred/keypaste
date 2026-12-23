@@ -1423,6 +1423,8 @@
   <data name="AllEvents" xml:space="preserve"><value>All events</value></data>
   <data name="CheckHistory" xml:space="preserve"><value>Check history</value></data>
   <data name="ReviewImport" xml:space="preserve"><value>Review import</value></data>
+  <data name="ThisExportHasNoItems" xml:space="preserve"><value>This export has no items keypaste can import.</value></data>
+  <data name="FolderNamedMoreThanOnceValue" xml:space="preserve"><value>Nothing can be imported: this vault has {0} folders named {1}. Rename one in KeePassXC.</value></data>
   <data name="WhatComesIn" xml:space="preserve"><value>What comes in</value></data>
   <data name="AlreadyInYourVault" xml:space="preserve"><value>Already in your vault</value></data>
   <data name="ItemsGoIntoFolderValue" xml:space="preserve"><value>All {0} items go into the folder {1}.</value></data>
@@ -1495,8 +1497,12 @@
   <data name="ConnectToolValue" xml:space="preserve"><value>Connect {0}</value></data>
   <data name="AddTheseLinesToValue" xml:space="preserve"><value>Add these lines to {0}’s settings</value></data>
   <data name="KeypasteAddsTheseLines" xml:space="preserve"><value>keypaste adds these lines</value></data>
-  <data name="KeypasteAddsTheseLinesToValue" xml:space="preserve"><value>keypaste adds these lines to {0}</value></data>
-  <data name="KeypasteRunsThisCommandForValue" xml:space="preserve"><value>keypaste runs this command for {0}</value></data>
+  <data name="KeypasteAddsItsLinesTo" xml:space="preserve"><value>keypaste adds its lines to</value></data>
+  <data name="WhatKeypasteChanges" xml:space="preserve"><value>What keypaste changes</value></data>
+  <data name="ShowLines" xml:space="preserve"><value>Show lines</value></data>
+  <data name="HideLines" xml:space="preserve"><value>Hide lines</value></data>
+  <data name="ShowLinesForValue" xml:space="preserve"><value>Show lines for {0}</value></data>
+  <data name="HideLinesForValue" xml:space="preserve"><value>Hide lines for {0}</value></data>
   <data name="ConnectToolsValue" xml:space="preserve"><value>Connect {0} tools</value></data>
   <data name="KeypasteKeptACopyOfTheFile" xml:space="preserve"><value>keypaste kept a copy of the file as it was, beside it.</value></data>
   <data name="Reaches" xml:space="preserve"><value>Reaches</value></data>

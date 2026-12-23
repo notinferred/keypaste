@@ -35,6 +35,8 @@ internal sealed class ConnectToolsViewModel : ObservableObject, IDisposable
             part.IsOneOfSeveral = IsSeveral;
             part.PropertyChanged += OnPartChanged;
         }
+
+        Sort();
     }
 
     internal IReadOnlyList<ConnectClientViewModel> Parts { get; }
@@ -49,6 +51,19 @@ internal sealed class ConnectToolsViewModel : ObservableObject, IDisposable
 
     /// <summary>Whether a tool waits on Connect, so Cancel and Connect show.</summary>
     internal bool IsReady => Ready.Count > 0;
+
+    /// <summary>The tools waiting on Connect with a plan to show, each a row.</summary>
+    internal IReadOnlyList<ConnectClientViewModel> Waiting { get; private set; } = [];
+
+    /// <summary>The tools with something to say of what connecting them did, or why it can't.</summary>
+    internal IReadOnlyList<ConnectClientViewModel> Results { get; private set; } = [];
+
+    internal bool HasWaiting => Waiting.Count > 0;
+
+    internal bool HasResults => Results.Count > 0;
+
+    /// <summary>What heads the waiting rows: the files keypaste adds its lines to, or what it changes where a tool takes a command or a link too.</summary>
+    internal string WaitingHeading => Waiting.Any(part => part.AddsCommand || part.Changes.Count > 1) ? Strings.WhatKeypasteChanges : Strings.KeypasteAddsItsLinesTo;
 
     /// <summary>Whether plans are running, with one still to finish.</summary>
     internal bool IsRunning => Parts.Any(part => part.IsRunning) || (_running && IsReady);
@@ -130,9 +145,19 @@ internal sealed class ConnectToolsViewModel : ObservableObject, IDisposable
         RaiseAll();
     }
 
+    // Keeps a list while its tools are the same, since a view makes its rows again for a new one and the keyboard would lose its place.
+    private void Sort()
+    {
+        Waiting = Kept(Waiting, [.. Ready.Where(part => part.HasPlan)]);
+        Results = Kept(Results, [.. Parts.Where(part => part.ShowsResult)]);
+
+        static IReadOnlyList<ConnectClientViewModel> Kept(IReadOnlyList<ConnectClientViewModel> was, List<ConnectClientViewModel> now) => was.SequenceEqual(now) ? was : now;
+    }
+
     // Every member here is worked out from the parts, so one of them changing may change any.
     private void RaiseAll()
     {
+        Sort();
         OnPropertyChanged(string.Empty);
         ConfirmCommand.NotifyCanExecuteChanged();
         ConnectAgainCommand.NotifyCanExecuteChanged();

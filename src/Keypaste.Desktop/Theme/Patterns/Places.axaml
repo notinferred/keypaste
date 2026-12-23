@@ -26,12 +26,15 @@
                                   name, until lock and End; Grid.access-row each item, what it used and when, 8 under the one before
       ItemsControl.recent-rows    what an agent did lately, 9 apart; Grid.recent-row its mark, the log's sentence and when, 10 apart
       TextBlock.terminal-text     an entry to paste, in a Border.terminal, 16 in and 12 down
-      Button.terminal-copy        its Copy, in the box's top corner
+      Button.terminal-copy        its Copy, in the box's top corner; under, below the box on its edge
       Panel.terminal-lines        lines removed or a command run, 14 in and 10 down
       ItemsControl.choice-indent  choices under the one they belong to, 24 in
       Grid.lines-label            over lines a sheet shows, what they are in the label size and dim, and their file in mono at the end, 6 above
       ctl:BoxedTable.diff         lines keypaste adds, or to paste by hand, on the table fill in its line; SelectableTextBlock.diff-lines
                                   their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
+      :is(TextBlock).in-row       a tool's lines or a note opened under its row, 14 in and 10 up from the next row
+      StackPanel.found-heading    the sheet's title and what was found, 16 over the tools; Panel.sheet-reach the Reaches row of several, 14 over the foot
+      Expander.in-sheet           Set it up by hand, its chevron 12 and on the sheet's edge
       Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 40 high
       ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
@@ -237,6 +240,9 @@
     <Setter Property="Margin" Value="{StaticResource KpTerminalCopyMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>
+  <Style Selector="Button.terminal-copy.under">
+    <Setter Property="Margin" Value="{StaticResource KpTerminalCopyUnderMargin}" />
+  </Style>
   <Style Selector="Panel.terminal-lines">
     <Setter Property="Margin" Value="{StaticResource KpTerminalLinesPad}" />
   </Style>
@@ -270,6 +276,27 @@
   </Style>
   <Style Selector="SelectableTextBlock.diff-lines.plain">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+  </Style>
+  <Style Selector=":is(TextBlock).in-row">
+    <Setter Property="Margin" Value="{StaticResource KpInRowMargin}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="StackPanel.found-heading">
+    <Setter Property="Margin" Value="{StaticResource KpFoundHeadingMargin}" />
+  </Style>
+  <Style Selector="Panel.sheet-reach">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
+  </Style>
+  <!-- In a sheet Set it up by hand starts on the sheet's own edge, so its header has no fill to show it is pointed at. -->
+  <Style Selector="Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader">
+    <Setter Property="Padding" Value="{StaticResource KpInSheetDisclosurePad}" />
+  </Style>
+  <Style Selector="Expander.in-sheet /template/ ctl|KpIcon#Chevron">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeChevron}" />
+  </Style>
+  <Style Selector="Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="StackPanel.finding-page">
     <Setter Property="Spacing" Value="{StaticResource KpFindingPageGap}" />

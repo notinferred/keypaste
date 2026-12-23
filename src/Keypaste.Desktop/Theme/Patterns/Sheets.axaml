@@ -29,8 +29,7 @@
       TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
-      Grid.sheets-counts                what an import brings: a kind in muted, its count at the end in the ink, 20 apart, and its choice; every
-                                        row's count ends on one edge, whether or not the row has a choice
+      Grid.sheets-counts                what an import brings: a kind in muted, its count at the end in the ink, 20 apart, and its choice after it
       Grid.sheets-lands                 an item and where it lands, as a group's row; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
       StackPanel.sheets-options         Import's kinds of file, 2 apart, 14 under the sub line: each RadioButton.radio-row a radio row

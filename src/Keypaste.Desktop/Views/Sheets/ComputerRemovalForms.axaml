@@ -59,7 +59,7 @@
             <Button Name="RemovalGuide" Classes="link" Content="{x:Static res:Strings.SeeTheGuide}" AutomationProperties.HelpText="{x:Static res:Strings.RemoveTheRestByHand}" />
             <TextBlock Text="." />
           </StackPanel>
-          <TextBlock Classes="removal-label label" Text="{x:Static res:Strings.RemovalLeftLabel}" />
+          <TextBlock Classes="removal-label next label" Text="{x:Static res:Strings.RemovalLeftLabel}" />
           <ItemsControl Name="RemovalLeft" ItemsSource="{Binding NotRemoved}" ItemTemplate="{StaticResource RemovalRowTemplate}" />
         </StackPanel>
       </ScrollViewer>

@@ -190,9 +190,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
     }
 
-    /// <summary>Whether it is one of several tools the sheet connects together, so its lines and its by-hand entry say which tool they are for.</summary>
+    /// <summary>Whether it is one of several tools the sheet connects together, each a row naming what it changes, with its lines behind Show lines.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AddsHeading), nameof(ShowsByHand))]
+    [NotifyPropertyChangedFor(nameof(ShowsByHand))]
     internal partial bool IsOneOfSeveral { get; set; }
 
     /// <summary>Whether Set it up by hand is offered: always for one tool, and only for one that failed among several.</summary>
@@ -254,8 +254,29 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>What heads the lines the plan adds: the lines keypaste adds to a file, or the tool's command it runs.</summary>
     internal string AddsHeading =>
         !HasPlan ? string.Empty
-        : AddsCommand ? (IsOneOfSeveral ? UseText.KeypasteRunsThisCommandFor(Client.DisplayName) : Resources.Strings.KeypasteRunsThisCommand)
-        : IsOneOfSeveral ? UseText.KeypasteAddsTheseLinesTo(Client.DisplayName) : Resources.Strings.KeypasteAddsTheseLines;
+        : AddsCommand ? Resources.Strings.KeypasteRunsThisCommand : Resources.Strings.KeypasteAddsTheseLines;
+
+    /// <summary>What the plan changes, a line for each step, as the tool's row among several names it: the file or link it writes, or the command it runs.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<string> Changes { get; private set; } = [];
+
+    /// <summary>Everything the plan adds or runs, exactly, as Show lines opens it: a link it makes first, then the lines or the commands.</summary>
+    [ObservableProperty]
+    internal partial string RowLines { get; private set; } = string.Empty;
+
+    /// <summary>Whether the row's lines are open.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LinesLabel), nameof(LinesName))]
+    internal partial bool ShowsLines { get; private set; }
+
+    /// <summary>What opens or closes the row's lines: Show lines or Hide lines.</summary>
+    internal string LinesLabel => ShowsLines ? Resources.Strings.HideLines : Resources.Strings.ShowLines;
+
+    /// <summary><see cref="LinesLabel"/> with the tool it is for, since each row has one.</summary>
+    internal string LinesName => UseText.LinesFor(Client.DisplayName, ShowsLines);
+
+    [RelayCommand]
+    private void ToggleLines() => ShowsLines = !ShowsLines;
 
     /// <summary>The file the plan edits, shortened to the home; empty for a tool's own command.</summary>
     [ObservableProperty]
@@ -797,6 +818,14 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             ActionNote = Connects ? string.Empty : $"{verb} runs {Client.DisplayName}'s own command.";
         }
 
+        Changes = [.. plan.Steps.Select(step => step switch
+        {
+            McpConfigEdit file => HomeFolder.Shorten(file.Path, _connector.Machine.Home),
+            McpBridgeLink link => HomeFolder.Shorten(link.Link.LinkPath, _connector.Machine.Home),
+            _ => step.Display,
+        })];
+        RowLines = string.Join('\n', plan.Steps.Select(step => step is McpConfigEdit ? AddedLines : step.Display));
+
         if (_narrower is { } narrower)
         {
             var replaced = Sentence(McpClientSetup.ExposureReplaced(narrower));
@@ -842,6 +871,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         ConfigPlace = string.Empty;
         AddsPlace = string.Empty;
         AddedLines = string.Empty;
+        Changes = [];
+        RowLines = string.Empty;
         ActionNote = string.Empty;
         Preview = string.Empty;
         ActionTip = string.Empty;

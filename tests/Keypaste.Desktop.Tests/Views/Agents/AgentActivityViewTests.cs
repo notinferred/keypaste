@@ -309,46 +309,110 @@ public sealed class AgentActivityViewTests
     });
 
     /// <summary>
-    /// Ticking a second tool shows each one's lines under a heading that names it, over one Reaches row for both, and Connect says how many;
-    /// taking a tick away leaves the other tool's part as it is drawn alone (216).
+    /// Ticking more tools gives each a row naming what it changes, its exact lines closed behind Show lines, over one Reaches row, and Connect
+    /// says how many; in the smallest window Reaches and the buttons stay in view. Taking the ticks away leaves the last tool's part as it is
+    /// drawn alone, with its lines shown (216).
     /// </summary>
     [Fact]
-    public Task Several_tools_ticked_show_each_ones_lines_over_one_Reaches_row() => HeadlessSession.On(async () =>
+    public Task Several_tools_ticked_are_a_row_each_over_one_Reaches_row() => HeadlessSession.On(async () =>
     {
-        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        await using var agents = await ThreeTicked();
+        var sheet = Sheet(agents);
+
+        var parts = agents.Model.Tools!.Parts;
+        Assert.Equal(3, parts.Count);
+        Assert.Equal(parts.Select(part => part.Client.DisplayName), On<FieldRow>(sheet, string.Empty).Where(row => row.DataContext is ConnectClientViewModel && row.Label != Resources.Strings.Reaches).Select(row => row.Label));
+        Assert.Equal(parts.SelectMany(part => part.Changes), On<ItemsControl>(sheet, "ConnectChanges").SelectMany(list => list.GetVisualDescendants().OfType<TextBlock>()).Select(change => change.Text));
+        Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectLines"));
+        Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
+        Assert.Empty(On<Expander>(sheet, "ToolManualSetup"));
+        Assert.Empty(On<Expander>(sheet, "ManualSetup"));
+        Assert.Empty(On<Button>(sheet, "OpenInstallLink"));
+        Assert.Single(On<TextBlock>(sheet, "ConnectReach"));
+        var connect = Assert.Single(On<Button>(sheet, "RunConnection"));
+        Assert.True(connect.IsEffectivelyEnabled);
+        Assert.Equal("Connect 3 tools", AutomationProperties.GetName(connect));
+        Assert.Empty(On<Button>(sheet, "CloseSheet"));
+
+        agents.Window.Width = 720;
+        agents.Window.Height = 520;
+        agents.Settle();
+
+        foreach (var kept in new Control[] { On<TextBlock>(sheet, "ConnectReach").Single(), connect, On<Button>(sheet, "CancelConnect").Single() })
+        {
+            Assert.DoesNotContain(kept.GetVisualAncestors(), ancestor => ancestor is ScrollViewer);
+            Assert.InRange(kept.TranslatePoint(new Point(0, kept.Bounds.Height), agents.Window)!.Value.Y, 0, agents.Window.Height);
+        }
+
+        foreach (var box in On<CheckBox>(sheet, "ConnectFoundTool").Where(box => box.IsChecked == true).Take(2).ToList())
+        {
+            box.Command!.Execute(box.CommandParameter);
+        }
+
+        agents.Settle();
+        Assert.Single(On<SelectableTextBlock>(sheet, "ConnectLines"));
+        Assert.Empty(On<Button>(sheet, "ToggleLines"));
+        Assert.Single(On<Expander>(sheet, "ToolManualSetup"));
+        Assert.Equal(agents.Model.Connection!.ActionLabel, AutomationProperties.GetName(connect));
+    });
+
+    /// <summary>
+    /// The keyboard opens and closes one tool's lines in place, keeping its place on the button, which names the tool; the other rows and
+    /// their open lines stay as they were when a choice of tools changes elsewhere.
+    /// </summary>
+    [Fact]
+    public Task Show_lines_opens_one_tools_exact_lines_from_the_keyboard() => HeadlessSession.On(async () =>
+    {
+        await using var agents = await ThreeTicked();
+        var sheet = Sheet(agents);
+        var part = agents.Model.Tools!.Parts[1];
+        var toggle = On<Button>(sheet, "ToggleLines")[1];
+        Assert.Equal(("Show lines", "Show lines for " + part.Client.DisplayName), (toggle.Content, AutomationProperties.GetName(toggle)));
+
+        toggle.Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Enter(agents.Window);
+        agents.Settle();
+
+        var lines = Assert.Single(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
+        Assert.Equal(part.RowLines, lines.Text);
+        Assert.Equal(part.Client.DisplayName, AutomationProperties.GetHelpText(lines));
+        Assert.True(toggle.IsFocused);
+        Assert.Equal(("Hide lines", "Hide lines for " + part.Client.DisplayName), (toggle.Content, AutomationProperties.GetName(toggle)));
+
+        var last = On<CheckBox>(sheet, "ConnectFoundTool").Last(box => box.IsChecked == true);
+        last.Command!.Execute(last.CommandParameter);
+        agents.Settle();
+        Assert.Equal(part.RowLines, Assert.Single(On<SelectableTextBlock>(sheet, "ConnectToolLines")).Text);
+
+        On<Button>(sheet, "ToggleLines")[1].Focus(Avalonia.Input.NavigationMethod.Tab);
+        WindowInput.Enter(agents.Window);
+        agents.Settle();
+        Assert.Empty(On<SelectableTextBlock>(sheet, "ConnectToolLines"));
+    });
+
+    private static async Task<AgentsFirstLevelTests.Agents> ThreeTicked()
+    {
+        var agents = await AgentsFirstLevelTests.Agents.StartAsync(finds: tools => tools.ClaudeCode(connected: false).Cursor(connected: false).GeminiUnreadable());
         agents.Model.StartConnectCommand.Execute(null);
         await agents.Model.Opening;
         agents.Settle();
-        var sheet = agents.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet");
-        T[] On<T>(string name) where T : Control => [.. sheet.GetVisualDescendants().OfType<T>().Where(control => control.Name == name && control.IsEffectivelyVisible)];
-        var second = On<CheckBox>("ConnectFoundTool").First(box => box is { IsChecked: false, IsEffectivelyEnabled: true });
 
-        WindowInput.Tap(agents.Window, second);
-        await agents.Model.Opening;
-        agents.Settle();
+        foreach (var box in On<CheckBox>(Sheet(agents), "ConnectFoundTool").Where(box => box is { IsChecked: false, IsEffectivelyEnabled: true }))
+        {
+            WindowInput.Tap(agents.Window, box);
+            await agents.Model.Opening;
+            agents.Settle();
+        }
 
-        var parts = agents.Model.Tools!.Parts;
-        Assert.Equal(2, parts.Count);
-        Assert.Equal(2, On<CheckBox>("ConnectFoundTool").Count(box => box.IsChecked == true));
-        Assert.Equal(parts.Select(part => part.AddedLines), On<SelectableTextBlock>("ConnectLines").Select(lines => lines.Text));
-        Assert.All(parts, part => Assert.Contains(part.Client.DisplayName, part.AddsHeading, StringComparison.Ordinal));
-        Assert.Single(On<TextBlock>("ConnectReach"));
-        Assert.Empty(On<Expander>("ToolManualSetup"));
-        Assert.Empty(On<Expander>("ManualSetup"));
-        Assert.Empty(On<Button>("OpenInstallLink"));
-        var connect = Assert.Single(On<Button>("RunConnection"));
-        Assert.True(connect.IsEffectivelyEnabled);
-        Assert.Equal("Connect 2 tools", Avalonia.Automation.AutomationProperties.GetName(connect));
-        Assert.Single(On<Button>("CancelConnect"));
-        Assert.Empty(On<Button>("CloseSheet"));
+        return agents;
+    }
 
-        WindowInput.Tap(agents.Window, On<CheckBox>("ConnectFoundTool").First(box => box.IsChecked == true));
-        agents.Settle();
+    private static Border Sheet(AgentsFirstLevelTests.Agents agents) => agents.Window.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ConnectSheet");
 
-        Assert.Single(On<SelectableTextBlock>("ConnectLines"));
-        Assert.Single(On<Expander>("ToolManualSetup"));
-        Assert.Equal(agents.Model.Connection!.ActionLabel, Avalonia.Automation.AutomationProperties.GetName(connect));
-    });
+    // Every control of a kind shown in the sheet, by its name, or any name where none is given.
+    private static T[] On<T>(Border sheet, string name)
+        where T : Control =>
+        [.. sheet.GetVisualDescendants().OfType<T>().Where(control => (name.Length == 0 || control.Name == name) && control.IsEffectivelyVisible)];
 
     /// <summary>Whether the named text is on screen; a closed disclosure may not have made it at all.</summary>
     private static bool Shown(Visual within, string name) =>

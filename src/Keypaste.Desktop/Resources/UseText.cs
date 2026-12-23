@@ -68,11 +68,8 @@ internal static class UseText
     /// <summary>The Connect sheet's primary action with several tools ticked: <c>Connect 2 tools</c>.</summary>
     internal static string ConnectTools(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ConnectToolsValue, count);
 
-    /// <summary>What heads the lines keypaste adds to one of several tools: <c>keypaste adds these lines to Cursor</c>.</summary>
-    internal static string KeypasteAddsTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteAddsTheseLinesToValue, tool);
-
-    /// <summary>What heads the command keypaste runs for one of several tools: <c>keypaste runs this command for Claude Code</c>.</summary>
-    internal static string KeypasteRunsThisCommandFor(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteRunsThisCommandForValue, tool);
+    /// <summary>The accessible name of what opens or closes one tool's lines among several: <c>Show lines for Cursor</c>.</summary>
+    internal static string LinesFor(string tool, bool shown) => string.Format(CultureInfo.CurrentCulture, shown ? Strings.HideLinesForValue : Strings.ShowLinesForValue, tool);
 
     /// <summary>What heads the entry to paste by hand: <c>Add these lines to Cursor’s settings</c>.</summary>
     internal static string AddTheseLinesTo(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.AddTheseLinesToValue, tool);
@@ -970,6 +967,9 @@ internal static class UseText
     /// <summary>Why an import did nothing: a refused one's reason already says that nothing was imported, a failed copy's or save's doesn't.</summary>
     internal static string ImportNotDone(string reason, bool refused) =>
         refused ? reason : $"{reason} Nothing was imported. Correct that, then choose the file again.";
+
+    /// <summary>Why an export can't come in while the vault has its folder twice, and what to do.</summary>
+    internal static string FolderNamedMoreThanOnce(string folder, int count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderNamedMoreThanOnceValue, count, folder);
 
     /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
     internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);

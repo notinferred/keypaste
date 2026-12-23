@@ -204,7 +204,7 @@ internal static partial class ScreenDrawing
             // The vault a registration naming none reaches: the one keypaste chose, the vault in view.
             Keypaste.Core.Settings.ChosenVault.Choose(directory, path, onlyIfNone: false);
 
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post)
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post, web: new DrawnWebLauncher())
             {
                 Tools = () => tools.Connector(),
             };

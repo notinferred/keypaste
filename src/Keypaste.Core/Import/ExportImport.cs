@@ -74,6 +74,9 @@ public sealed class ExportPlan
     /// <summary>Why nothing can be imported, naming groups and never a value; null when the plan can be committed.</summary>
     public string? Refusal { get; }
 
+    /// <summary>The group <see cref="Refusal"/> is about when the vault holds its path more than once, and how often; else null.</summary>
+    public (string Path, int Count)? RepeatedGroup { get; internal init; }
+
     /// <summary>How many items land.</summary>
     public int Landing => Rows.Count(row => row.Lands is not null);
 

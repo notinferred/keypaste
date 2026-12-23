@@ -62,8 +62,11 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <Style Selector="Grid.removal-row > TextBlock.reason">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalReasonMargin}" />
+  </Style>
   <Style Selector="TextBlock.removal-caption">
-    <Setter Property="Margin" Value="{StaticResource KpSheetsSubMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpRemovalCaptionMargin}" />
   </Style>
   <Style Selector="StackPanel.removal-guide">
     <Setter Property="Orientation" Value="Horizontal" />

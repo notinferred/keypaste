@@ -488,19 +488,19 @@
 
   <!-- Connect, as a sheet over the screen (216, A51): the tools found, over the part of each one ticked; or one tool's part alone. A tool's
        part shows the lines keypaste adds, Set it up by hand closed, over the vaults it will reach, then Cancel and Connect <tool>; once
-       connected, whether the tool reaches keypaste and Done. Several ticked reach the same vaults and connect together. -->
+       connected, whether the tool reaches keypaste and Done. Several ticked are a row each over one Reaches, and connect together. -->
   <ctl:WindowSheet Name="ConnectSheet" IsOpen="{Binding HasSheet}">
     <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
-      <Grid RowDefinitions="*,Auto">
+      <Grid RowDefinitions="*,Auto,Auto">
         <ScrollViewer Classes="sheets-scroll">
           <StackPanel Classes="sheet-body">
 
             <Panel IsVisible="{Binding ListsFound}">
             <StackPanel Classes="sheet-body" DataContext="{Binding Sheet}" x:DataType="agentsvm:ConnectSheetViewModel">
-              <StackPanel Classes="place-heading">
+              <StackPanel Classes="found-heading">
                 <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
-                <TextBlock Classes="sheet-sub" Text="{x:Static res:UseText.FoundTheseHere}" IsVisible="{Binding HasFound}" />
+                <TextBlock Classes="sheets-sub" Text="{x:Static res:UseText.FoundTheseHere}" IsVisible="{Binding HasFound}" />
               </StackPanel>
 
               <ItemsControl Name="FoundTools" ItemsSource="{Binding Choices}" IsVisible="{Binding HasFound}">
@@ -518,7 +518,7 @@
               </ItemsControl>
 
               <!-- The entry for any MCP tool, and the name its rules are kept under, while no tool found is ticked. -->
-              <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+              <Expander Name="ManualSetup" Classes="in-sheet" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
                         IsVisible="{Binding !IsChosen}"
                         AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
                 <StackPanel Classes="section">
@@ -618,7 +618,47 @@
 
             <Panel IsVisible="{Binding ConnectsSeveral}">
             <StackPanel Classes="sheet-body" DataContext="{Binding Tools}" x:DataType="agentsvm:ConnectToolsViewModel">
-              <ItemsControl Name="ConnectParts" ItemsSource="{Binding Parts}">
+              <!-- What connecting each tool changes, a row for each, with its exact lines or commands opened in place. -->
+              <StackPanel IsVisible="{Binding HasWaiting}">
+                <Grid Classes="lines-label">
+                  <TextBlock Name="ConnectWaitingHeading" Text="{Binding WaitingHeading}" />
+                </Grid>
+                <ctl:BoxedTable Classes="in-sheet">
+                  <ItemsControl Name="ConnectWaiting" ItemsSource="{Binding Waiting}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <ctl:GroupedRows />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="agentsvm:ConnectClientViewModel">
+                        <StackPanel>
+                          <ctl:FieldRow Classes="boxed tall" Label="{Binding Client.DisplayName}">
+                            <ItemsControl Name="ConnectChanges" ItemsSource="{Binding Changes}">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                  <TextBlock Classes="cell mono" Text="{Binding}" ToolTip.Tip="{Binding}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ctl:FieldRow.Actions>
+                              <Button Name="ToggleLines" Classes="link" Content="{Binding LinesLabel}" Command="{Binding ToggleLinesCommand}"
+                                      AutomationProperties.Name="{Binding LinesName}" />
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                          <SelectableTextBlock Name="ConnectToolLines" Classes="diff-lines in-row" Classes.plain="{Binding AddsCommand}" Text="{Binding RowLines}"
+                                               IsVisible="{Binding ShowsLines}" ctl:ShowInView.Scrolls="True" AutomationProperties.HelpText="{Binding Client.DisplayName}" />
+                          <TextBlock Name="ConnectToolNote" Classes="sheet-sub in-row" Text="{Binding ActionNote}" IsVisible="{Binding ShowsActionNote}"
+                                     ctl:MachineRuns.InText="True" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ctl:BoxedTable>
+              </StackPanel>
+
+              <!-- What became of each: refused before it ran, or connected. -->
+              <ItemsControl Name="ConnectResults" ItemsSource="{Binding Results}" IsVisible="{Binding HasResults}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
                     <StackPanel Classes="sheet-body" />
@@ -626,22 +666,23 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="agentsvm:ConnectClientViewModel">
-                    <StackPanel Classes="sheet-body">
-                      <agents:ConnectPlanView />
-                      <agents:ConnectResultView />
-                    </StackPanel>
+                    <agents:ConnectResultView />
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <agents:ConnectReachView DataContext="{Binding Reaching}" />
             </StackPanel>
             </Panel>
           </StackPanel>
         </ScrollViewer>
 
+        <!-- The one Reaches row of several tools stays in view while their rows scroll. -->
+        <Panel Grid.Row="1" Classes="sheet-reach" IsVisible="{Binding ConnectsSeveral}">
+          <agents:ConnectReachView DataContext="{Binding Tools.Reaching, FallbackValue={x:Null}}" />
+        </Panel>
+
         <!-- The sheet's foot: Open in the tool at the left while it can add keypaste itself; Cancel and Connect while a plan waits,
              Connect again after a failure, Done otherwise. -->
-        <Grid Grid.Row="1" Classes="sheet-foot pinned" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
+        <Grid Grid.Row="2" Classes="sheet-foot pinned" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
           <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}"
                   IsVisible="{Binding Tools.OffersInstallLink, FallbackValue=False}" />
           <StackPanel Grid.Column="2">

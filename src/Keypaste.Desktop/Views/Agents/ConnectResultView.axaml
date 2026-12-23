@@ -26,7 +26,7 @@
     <TextBlock Name="KeptCopy" Classes="sheet-sub" Text="{Binding KeptCopy}" IsVisible="{Binding HasKeptCopy}" />
 
     <!-- The tool's entry to paste into its file by hand, for when connecting here isn't wanted. -->
-    <Expander Name="ToolManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
+    <Expander Name="ToolManualSetup" Classes="in-sheet" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
               IsVisible="{Binding ShowsByHand}"
               AutomationProperties.Name="{x:Static res:Strings.SetItUpByHand}">
       <StackPanel>
@@ -37,7 +37,7 @@
         <ctl:BoxedTable Classes="diff">
           <SelectableTextBlock Name="ToolConfig" Classes="diff-lines plain" Text="{Binding ByHandLines}" />
         </ctl:BoxedTable>
-        <Button Name="CopyToolConfig" Classes="sm terminal-copy" HorizontalAlignment="Right" Content="{x:Static res:Strings.Copy}"
+        <Button Name="CopyToolConfig" Classes="sm terminal-copy under" HorizontalAlignment="Right" Content="{x:Static res:Strings.Copy}"
                 AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
       </StackPanel>
     </Expander>

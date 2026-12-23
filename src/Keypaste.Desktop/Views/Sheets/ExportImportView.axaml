@@ -53,19 +53,14 @@
 
           <!-- The review: how many of each kind come in, what to do with those the vault has a name for, and the one folder it all goes into. -->
           <StackPanel IsVisible="{Binding IsPreviewing}">
-            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatComesIn}" />
-            <ctl:BoxedTable>
-              <StackPanel Grid.IsSharedSizeScope="True">
+            <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatComesIn}" IsVisible="{Binding HasCounts}" />
+            <ctl:BoxedTable IsVisible="{Binding HasCounts}">
+              <StackPanel>
                 <ItemsControl x:Name="ExportKinds" ItemsSource="{Binding Kinds}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sheetsvm:ImportCountRow">
                       <Border Classes="boxed-row">
-                        <Grid Classes="sheets-counts">
-                          <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="Choice" />
-                          </Grid.ColumnDefinitions>
+                        <Grid Classes="sheets-counts" ColumnDefinitions="*,Auto,Auto">
                           <TextBlock Text="{Binding Label}" />
                           <TextBlock Grid.Column="1" Classes="amount" Text="{Binding Count}" />
                         </Grid>
@@ -74,12 +69,7 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border Classes="boxed-row" IsVisible="{Binding HasHeld}">
-                  <Grid Classes="sheets-counts">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="Auto" />
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="Choice" />
-                    </Grid.ColumnDefinitions>
+                  <Grid Classes="sheets-counts" ColumnDefinitions="*,Auto,Auto">
                     <TextBlock Text="{x:Static res:Strings.AlreadyInYourVault}" />
                     <TextBlock Grid.Column="1" Classes="amount" Text="{Binding HeldText}" />
                     <ComboBox x:Name="ExportHeld"
@@ -106,10 +96,11 @@
             <TextBlock Text="{Binding ImportedText}" />
           </StackPanel>
 
-          <!-- Everything that was not imported, each with why. -->
+          <!-- Everything not imported, each with why; open in a review where nothing would land. -->
           <StackPanel IsVisible="{Binding HasNotImported}">
             <ToggleButton x:Name="ShowNotImported"
                           Classes="ghost sm sheets-disclosure sheets-left-out"
+                          IsChecked="{Binding NothingLands, Mode=OneWay}"
                           AutomationProperties.Name="{Binding NotImportedLabel}">
               <StackPanel Classes="icon-label">
                 <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !#ShowNotImported.IsChecked}" />

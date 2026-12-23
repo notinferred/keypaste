@@ -107,10 +107,12 @@ public sealed class ExportSource : IDisposable
             projects.UnionWith(landing.Projects);
         }
 
-        var refusal = ImportSource.RefuseDestination(intoGroup, groupCounts)
-            ?? groups.Select(group => ImportSource.RefuseDestination(group, groupCounts)).FirstOrDefault(refused => refused is not null);
+        var refused = groups.Prepend(intoGroup).FirstOrDefault(group => ImportSource.RefuseDestination(group, groupCounts) is not null);
 
-        return new ExportPlan(intoGroup, rows, losses, [.. projects], refusal);
+        return new ExportPlan(intoGroup, rows, losses, [.. projects], refused is null ? null : ImportSource.RefuseDestination(refused, groupCounts))
+        {
+            RepeatedGroup = refused is null ? null : ImportSource.RepeatedGroup(refused, groupCounts),
+        };
     }
 
     /// <summary>Copies what <paramref name="plan"/> says into <paramref name="target"/> and saves it, all of it or none.</summary>

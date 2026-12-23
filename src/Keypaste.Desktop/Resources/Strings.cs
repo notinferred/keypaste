@@ -477,6 +477,7 @@ public static class Strings
     public static string FolderLoadingOff => Manager.GetString("FolderLoadingOff", CultureInfo.CurrentUICulture)!;
     public static string FolderLoadingOn => Manager.GetString("FolderLoadingOn", CultureInfo.CurrentUICulture)!;
     public static string FolderName => Manager.GetString("FolderName", CultureInfo.CurrentUICulture)!;
+    public static string FolderNamedMoreThanOnceValue => Manager.GetString("FolderNamedMoreThanOnceValue", CultureInfo.CurrentUICulture)!;
     public static string FolderNotLinkedValue => Manager.GetString("FolderNotLinkedValue", CultureInfo.CurrentUICulture)!;
     public static string FolderPermissionFailedValue => Manager.GetString("FolderPermissionFailedValue", CultureInfo.CurrentUICulture)!;
     public static string Folders => Manager.GetString("Folders", CultureInfo.CurrentUICulture)!;
@@ -547,6 +548,8 @@ public static class Strings
     public static string HideARevealedValueAfter => Manager.GetString("HideARevealedValueAfter", CultureInfo.CurrentUICulture)!;
     public static string HideKeypaste => Manager.GetString("HideKeypaste", CultureInfo.CurrentUICulture)!;
     public static string HideKeypasteFromScreenCapture => Manager.GetString("HideKeypasteFromScreenCapture", CultureInfo.CurrentUICulture)!;
+    public static string HideLines => Manager.GetString("HideLines", CultureInfo.CurrentUICulture)!;
+    public static string HideLinesForValue => Manager.GetString("HideLinesForValue", CultureInfo.CurrentUICulture)!;
     public static string HideOthers => Manager.GetString("HideOthers", CultureInfo.CurrentUICulture)!;
     public static string HideSidebar => Manager.GetString("HideSidebar", CultureInfo.CurrentUICulture)!;
     public static string HideValue => Manager.GetString("HideValue", CultureInfo.CurrentUICulture)!;
@@ -638,8 +641,8 @@ public static class Strings
     public static string KeyMenu => Manager.GetString("KeyMenu", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAccount => Manager.GetString("KeypasteAccount", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAddedNothingHereThatNeedsRemoving => Manager.GetString("KeypasteAddedNothingHereThatNeedsRemoving", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteAddsItsLinesTo => Manager.GetString("KeypasteAddsItsLinesTo", CultureInfo.CurrentUICulture)!;
     public static string KeypasteAddsTheseLines => Manager.GetString("KeypasteAddsTheseLines", CultureInfo.CurrentUICulture)!;
-    public static string KeypasteAddsTheseLinesToValue => Manager.GetString("KeypasteAddsTheseLinesToValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCantChangeAIToolsConnectionsHere => Manager.GetString("KeypasteCantChangeAIToolsConnectionsHere", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCantReadItsAgentSettings => Manager.GetString("KeypasteCantReadItsAgentSettings", CultureInfo.CurrentUICulture)!;
     public static string KeypasteCantRecoverThisPassword => Manager.GetString("KeypasteCantRecoverThisPassword", CultureInfo.CurrentUICulture)!;
@@ -667,7 +670,6 @@ public static class Strings
     public static string KeypasteOpensOnlyWebAddressesStartingHttpX58cb44 => Manager.GetString("KeypasteOpensOnlyWebAddressesStartingHttpX58cb44", CultureInfo.CurrentUICulture)!;
     public static string KeypasteRemovesTheseLines => Manager.GetString("KeypasteRemovesTheseLines", CultureInfo.CurrentUICulture)!;
     public static string KeypasteRunsThisCommand => Manager.GetString("KeypasteRunsThisCommand", CultureInfo.CurrentUICulture)!;
-    public static string KeypasteRunsThisCommandForValue => Manager.GetString("KeypasteRunsThisCommandForValue", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsAvailable => Manager.GetString("KeypasteValueIsAvailable", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsReady => Manager.GetString("KeypasteValueIsReady", CultureInfo.CurrentUICulture)!;
     public static string KeypasteVersionValue => Manager.GetString("KeypasteVersionValue", CultureInfo.CurrentUICulture)!;
@@ -1179,6 +1181,8 @@ public static class Strings
     public static string ShowInFileExplorer => Manager.GetString("ShowInFileExplorer", CultureInfo.CurrentUICulture)!;
     public static string ShowInFinder => Manager.GetString("ShowInFinder", CultureInfo.CurrentUICulture)!;
     public static string ShowInFolder => Manager.GetString("ShowInFolder", CultureInfo.CurrentUICulture)!;
+    public static string ShowLines => Manager.GetString("ShowLines", CultureInfo.CurrentUICulture)!;
+    public static string ShowLinesForValue => Manager.GetString("ShowLinesForValue", CultureInfo.CurrentUICulture)!;
     public static string ShowPrompt => Manager.GetString("ShowPrompt", CultureInfo.CurrentUICulture)!;
     public static string ShowSidebar => Manager.GetString("ShowSidebar", CultureInfo.CurrentUICulture)!;
     public static string ShowTheMenu => Manager.GetString("ShowTheMenu", CultureInfo.CurrentUICulture)!;
@@ -1297,6 +1301,7 @@ public static class Strings
     public static string ThisCopyRunsFromAnotherDisk => Manager.GetString("ThisCopyRunsFromAnotherDisk", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyRunsFromTheDiskImage => Manager.GetString("ThisCopyRunsFromTheDiskImage", CultureInfo.CurrentUICulture)!;
     public static string ThisCopyWasUnpackedFromAnArchive => Manager.GetString("ThisCopyWasUnpackedFromAnArchive", CultureInfo.CurrentUICulture)!;
+    public static string ThisExportHasNoItems => Manager.GetString("ThisExportHasNoItems", CultureInfo.CurrentUICulture)!;
     public static string ThisFolder => Manager.GetString("ThisFolder", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoOneTimeCode => Manager.GetString("ThisItemHasNoOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoPasswordToCopy => Manager.GetString("ThisItemHasNoPasswordToCopy", CultureInfo.CurrentUICulture)!;
@@ -1496,6 +1501,7 @@ public static class Strings
     public static string WebsitePlaceholder => Manager.GetString("WebsitePlaceholder", CultureInfo.CurrentUICulture)!;
     public static string WhatComesIn => Manager.GetString("WhatComesIn", CultureInfo.CurrentUICulture)!;
     public static string WhatFailedNeverAnythingFromYourVault => Manager.GetString("WhatFailedNeverAnythingFromYourVault", CultureInfo.CurrentUICulture)!;
+    public static string WhatKeypasteChanges => Manager.GetString("WhatKeypasteChanges", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedHasNotBeenSaved => Manager.GetString("WhatYouTypedHasNotBeenSaved", CultureInfo.CurrentUICulture)!;
     public static string WhatsNew => Manager.GetString("WhatsNew", CultureInfo.CurrentUICulture)!;

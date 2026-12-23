@@ -805,8 +805,10 @@
   <Thickness x:Key="KpMeterMargin">0,12,0,0</Thickness>
   <!-- A statement's icon 9 from its words. -->
   <Thickness x:Key="KpInlineLinkMargin">4,0,0,0</Thickness>
-  <Thickness x:Key="KpRemovalLabelMargin">0,16,0,6</Thickness>
-  <Thickness x:Key="KpRemovalNextLabelMargin">0,12,0,6</Thickness>
+  <Thickness x:Key="KpRemovalLabelMargin">0,18,0,7</Thickness>
+  <Thickness x:Key="KpRemovalNextLabelMargin">0,14,0,7</Thickness>
+  <Thickness x:Key="KpRemovalCaptionMargin">0,7,0,0</Thickness>
+  <Thickness x:Key="KpRemovalReasonMargin">0,4,0,0</Thickness>
   <!-- A foot link's words at the foot of its 20 px target. -->
   <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
 
@@ -979,6 +981,7 @@
   <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
   <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>
   <Thickness x:Key="KpTerminalCopyMargin">8</Thickness>
+  <Thickness x:Key="KpTerminalCopyUnderMargin">0,8,0,0</Thickness>
   <Thickness x:Key="KpTerminalLinesPad">14,10</Thickness>
   <Thickness x:Key="KpChoiceIndent">24,0,0,0</Thickness>
   <!-- An agent's Access right now: 14 in and 12 down, each item 8 under the one before; Recent use's rows 9 apart, their parts 10. -->
@@ -1073,6 +1076,9 @@
   <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
   <x:Double x:Key="KpFoundRowHeight">40</x:Double>
   <Thickness x:Key="KpFoundRowMargin">10,0</Thickness>
+  <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
+  <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
+  <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->

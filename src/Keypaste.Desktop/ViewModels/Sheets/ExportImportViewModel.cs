@@ -137,6 +137,9 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
     internal string GoesIntoAfter => UseText.ItemsGoIntoFolder(Plan?.Landing ?? 0).After;
 
+    /// <summary>Whether the review has anything to count: a kind that comes in, or names the vault already has.</summary>
+    internal bool HasCounts => Kinds.Count > 0 || HasHeld;
+
     /// <summary>Whether <see cref="GoesIntoBefore"/> shows: something lands.</summary>
     internal bool HasLanding => IsPreviewing && Plan is { Refusal: null, Landing: > 0 };
 
@@ -180,7 +183,11 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
     internal string NotImportedLabel => $"Not imported ({UseText.Count(NotImported.Count)})";
 
-    internal bool HasNotImported => IsImported && NotImported.Count > 0;
+    /// <summary>Whether what is left out shows: once imported, and in a review where nothing would land, as the reason Import is unavailable.</summary>
+    internal bool HasNotImported => (IsImported || NothingLands) && NotImported.Count > 0;
+
+    /// <summary>Whether the review holds nothing to import, though nothing in the vault stops it.</summary>
+    internal bool NothingLands => IsPreviewing && Plan is { Refusal: null, Landing: 0 };
 
     /// <summary>What stops the import, or why it failed, or empty.</summary>
     [ObservableProperty]
@@ -231,13 +238,13 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsReading), nameof(IsUnreadable), nameof(IsPreviewing), nameof(IsImported), nameof(CanChooseAnother))]
-    [NotifyPropertyChangedFor(nameof(CardDetail), nameof(HasTrailingMessage), nameof(HasHeld), nameof(HasNotImported), nameof(CanConfirm), nameof(IsReviewing), nameof(HasLanding), nameof(CanGoBack))]
+    [NotifyPropertyChangedFor(nameof(CardDetail), nameof(HasTrailingMessage), nameof(HasHeld), nameof(HasCounts), nameof(NothingLands), nameof(HasNotImported), nameof(CanConfirm), nameof(IsReviewing), nameof(HasLanding), nameof(CanGoBack))]
     [NotifyCanExecuteChangedFor(nameof(BackCommand), nameof(ChooseAnotherCommand), nameof(ConfirmCommand))]
     private partial ExportDialogState State { get; set; } = ExportDialogState.Reading;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeldCount), nameof(NotImportedLabel), nameof(HasNotImported), nameof(ConfirmText), nameof(CanConfirm))]
-    [NotifyPropertyChangedFor(nameof(HasHeld), nameof(HeldText), nameof(Kinds), nameof(GoesIntoBefore), nameof(GoesIntoAfter), nameof(HasLanding))]
+    [NotifyPropertyChangedFor(nameof(HasHeld), nameof(HeldText), nameof(Kinds), nameof(HasCounts), nameof(NothingLands), nameof(GoesIntoBefore), nameof(GoesIntoAfter), nameof(HasLanding))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand))]
     private partial ExportPlan? Plan { get; set; }
 
@@ -358,7 +365,13 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
             NotImported.Add(new ExportLossRow(loss.Index < 0 ? string.Empty : Show(loss.Item), $"{Prose(loss.Part)}: {Prose(loss.Reason)}"));
         }
 
-        Message = plan.Refusal is { } refusal ? $"Nothing can be imported: {Prose(refusal)}. Choose another file." : string.Empty;
+        Message = plan switch
+        {
+            { RepeatedGroup: { } repeated } => UseText.FolderNamedMoreThanOnce(Show(repeated.Path), repeated.Count),
+            { Refusal: { } refusal } => $"Nothing can be imported: {Prose(refusal)}. Choose another file.",
+            { Rows.Count: 0 } => Strings.ThisExportHasNoItems,
+            _ => string.Empty,
+        };
         Plan = plan;
     }
 

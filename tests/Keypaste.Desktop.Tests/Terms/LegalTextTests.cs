@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.Terms;
 using Keypaste.Desktop.Terms;
 using Xunit;
 

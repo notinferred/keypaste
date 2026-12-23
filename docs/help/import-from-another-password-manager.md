@@ -19,7 +19,7 @@ Bring your passwords into keypaste from another password manager or another KeeP
 
 ## Import a KeePass file
 
-1. Choose **File › Import from another app…** and choose the KeePass file.
+1. Choose **File › Import…** and choose the KeePass file.
 2. Click **Copy into** your vault. To keep using that file as it is instead, click **Open as its own vault**.
 3. Type the file's password under **Password for this file**, choose its key file if it has one, and click **Unlock**.
 4. Click **Import**.

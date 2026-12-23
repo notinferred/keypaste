@@ -379,6 +379,49 @@ public sealed class ExportImportViewModelTests : IDisposable
         Assert.Equal(1, asked);
     }
 
+    /// <summary>Skipping every item leaves nothing to bring, so the review names each one and why while Import is unavailable; keeping them again puts it back.</summary>
+    [Fact]
+    public async Task A_review_where_everything_is_skipped_names_what_is_left_out()
+    {
+        File.WriteAllText(_path, """
+            { "encrypted": false, "folders": [ { "id": "w", "name": "Work" } ], "items": [ { "type": 1, "folderId": "w", "name": "GitHub", "login": { "password": "bw-pw-a" } } ] }
+            """);
+        using var import = NewImport();
+        await import.ReadAsync();
+        Assert.False(import.HasNotImported);
+
+        import.HeldChoice = "Skip them";
+
+        Assert.False(import.ConfirmCommand.CanExecute(null));
+        Assert.True(import.HasNotImported);
+        Assert.Equal(new ExportLossRow("Work/GitHub", "skipped: 'GitHub' is already an item there"), import.NotImported[0]);
+
+        import.HeldChoice = "Keep both";
+
+        Assert.True(import.ConfirmCommand.CanExecute(null));
+        Assert.False(import.HasNotImported);
+        AssertNoValue(import);
+    }
+
+    /// <summary>An export keypaste reads no item from says so, and names each record it leaves out with why.</summary>
+    [Theory]
+    [InlineData("""[ { "type": 99, "name": "Odd" } ]""", "item Odd: keypaste does not read Bitwarden's item type 99")]
+    [InlineData("[]", null)]
+    public async Task A_review_of_an_export_with_nothing_to_bring_says_why(string items, string? left)
+    {
+        File.WriteAllText(_path, $$"""{ "encrypted": false, "folders": [], "items": {{items}} }""");
+        using var import = NewImport();
+
+        await import.ReadAsync();
+
+        Assert.True(import.IsPreviewing, import.Message);
+        Assert.False(import.ConfirmCommand.CanExecute(null));
+        Assert.Equal("This export has no items keypaste can import.", import.Message);
+        Assert.False(import.HasCounts);
+        Assert.True(import.HasNotImported);
+        Assert.Equal(left is not null, import.NotImported.Any(loss => loss.What == left));
+    }
+
     /// <summary>With two folders named imports, neither is the one, so nothing is imported and the sheet says why.</summary>
     [Fact]
     public async Task A_folder_the_vault_has_twice_stops_the_import_and_says_why()
@@ -388,7 +431,7 @@ public sealed class ExportImportViewModelTests : IDisposable
 
         await import.ReadAsync();
 
-        Assert.StartsWith("Nothing can be imported: ", import.Message, StringComparison.Ordinal);
+        Assert.Equal("Nothing can be imported: this vault has 2 folders named imports. Rename one in KeePassXC.", import.Message);
         Assert.False(import.HasLanding);
         Assert.False(import.ConfirmCommand.CanExecute(null));
     }

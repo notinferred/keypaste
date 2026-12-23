@@ -256,7 +256,6 @@ public sealed class AgentActivityViewModelTests
         model.Sheet.TickCommand.Press(first.Row);
         Assert.Equal(other.Row.Tool, model.Connection!.Client);
         Assert.Equal("Connect " + other.Title, model.Tools!.ActionLabel);
-        Assert.DoesNotContain(other.Title, model.Connection.AddsHeading, StringComparison.Ordinal);
 
         model.Sheet.TickCommand.Press(other.Row);
         Assert.False(model.Sheet.IsChosen);
@@ -280,8 +279,13 @@ public sealed class AgentActivityViewModelTests
         var original = await File.ReadAllTextAsync(file, Token);
         var (claude, cursor) = (Part(model, "claude-code"), Part(model, "cursor"));
 
-        Assert.Equal("keypaste runs this command for Claude Code", claude.AddsHeading);
-        Assert.Equal("keypaste adds these lines to Cursor", cursor.AddsHeading);
+        Assert.Equal([claude, cursor], model.Tools!.Waiting);
+        Assert.Equal("What keypaste changes", model.Tools.WaitingHeading);
+        Assert.Equal(claude.Preview.Split('\n'), claude.Changes);
+        Assert.Equal(claude.Preview, claude.RowLines);
+        Assert.Single(cursor.Changes);
+        Assert.EndsWith("mcp.json", cursor.Changes[0], StringComparison.Ordinal);
+        Assert.Equal(cursor.AddedLines, cursor.RowLines);
         Assert.False(claude.ShowsByHand);
         Assert.Contains("--client-label", cursor.AddedLines, StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllTextAsync(file, Token));
@@ -290,6 +294,7 @@ public sealed class AgentActivityViewModelTests
         await model.Tools!.ConfirmCommand.PressAsync();
         await model.Looking.WaitAsync(_connect, Token);
 
+        Assert.Empty(model.Tools.Waiting);
         Assert.StartsWith("Connected Claude Code to this vault.", claude.Message, StringComparison.Ordinal);
         Assert.StartsWith("Connected Cursor to this vault.", cursor.Message, StringComparison.Ordinal);
         Assert.Contains(tools.Runner.Changes, call => call.StartsWith("claude mcp add", StringComparison.Ordinal) && call.Contains("--client-label claude-code", StringComparison.Ordinal));
@@ -625,7 +630,6 @@ public sealed class AgentActivityViewModelTests
         Assert.True(model.IsUnavailable);
     }
 
-    /// <summary>The app's authority on a manual clock with a scripted person, attached to over its real endpoint.</summary>
     /// <summary>The Connect sheet open with the tools named ticked, or every tool it can connect.</summary>
     private static async Task<AgentActivityViewModel> Ticked(App app, FakeTools tools, params string[] keys)
     {
@@ -645,6 +649,7 @@ public sealed class AgentActivityViewModelTests
 
     private static ConnectClientViewModel Part(AgentActivityViewModel model, string client) => model.Tools!.Parts.Single(part => part.Client.Id == client);
 
+    /// <summary>The app's authority on a manual clock with a scripted person, attached to over its real endpoint.</summary>
     private sealed class App : IAsyncDisposable
     {
         private readonly ApproverClient _client;
