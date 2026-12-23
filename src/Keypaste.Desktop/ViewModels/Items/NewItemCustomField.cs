@@ -8,7 +8,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
 /// A field the person named, added with Add field, with its field type, or a template's own; a hidden one's value is masked and read
-/// once, at Save. A named field's type is guessed from its name and a pasted value until the person chooses one, so a secret starts hidden, and a
+/// once, at Save. A named field's type is guessed from its name and its value until the person chooses one, so a secret starts hidden, and a
 /// guess never uncovers a value typed masked.
 /// </summary>
 internal sealed partial class NewItemCustomField : ObservableObject, ITypedField, IDisposable
@@ -23,7 +23,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     private bool _typeChosen;
 
-    // Whether a value is moving to its type's input, which is no paste of its own.
+    // Whether a value is moving to its type's input, which is no typing of its own.
     private bool _moving;
 
     internal NewItemCustomField(bool isProtected, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, string presetName = "")
@@ -275,13 +275,17 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         GuessType();
     }
 
-    // Only a paste adds more than one character, so a type never changes under a value being typed.
-    partial void OnValueChanged(string oldValue, string newValue)
+    // A value typed or pasted in the clear guesses its type from the field's name and its shape, as Edit's does.
+    partial void OnValueChanged(string value)
     {
-        if (newValue.Length > oldValue.Length + 1)
+        // The plain box can write its text once more after the value moved behind the mask.
+        if (!IsPreset && value.Length > 0 && TakesSecret && Secret.HasValue)
         {
-            GuessType();
+            Value = string.Empty;
+            return;
         }
+
+        GuessType();
     }
 
     // The name and the value's shape guess the type until the person chooses one.

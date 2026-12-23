@@ -777,6 +777,76 @@ public sealed class ItemEditTests
         Assert.Contains(file.Fields(_github)!, field => field is { Name: "DEPLOY_KEY", IsProtected: true });
     });
 
+    /// <summary>A secret typed or pasted into a new field's plain box leaves none of itself there once it moves behind the mask: not in the box, its undo, what a screen reader hears or what Save writes.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_secret_that_moves_behind_the_mask_leaves_nothing_in_the_plain_box(bool pasted) => HeadlessSession.On(async () =>
+    {
+        const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
+        using var shell = new RenderedShell("keypaste-edit-leftover-");
+        var entries = OpenGithub(shell);
+        PressButton(shell, "AddEditedField");
+        var added = entries.Detail!.AddedFields[^1];
+        WindowInput.Type(shell.Window, "Host");
+        var plain = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added));
+        WindowInput.Click(shell.Window, plain);
+        await SwappedSecret.EnterAsync(shell.Window, plain, token, pasted);
+
+        Assert.True(added.TakesSecret);
+        Assert.True(added.Value.Holds(token), "the masked editor does not hold the token as it was entered");
+        SwappedSecret.AssertGone(shell.Window, plain, token);
+        Assert.Equal(string.Empty, added.Text);
+        Assert.Equal((token, true), (added.ToEdit()!.Value, added.ToEdit()!.Protect));
+
+        WindowInput.Backspace(shell.Window, token.Length);
+        Assert.Equal((string.Empty, true), (added.ToEdit()!.Value, added.ToEdit()!.Protect));
+
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        RenderedShell.Drain();
+        SwappedSecret.AssertGone(shell.Window, plain, token);
+        Assert.Equal((string.Empty, false), (added.ToEdit()!.Value, added.ToEdit()!.Protect));
+    });
+
+    /// <summary>A type chosen from the menu hides a value the box no longer has the keyboard for, and the box forgets it all the same.</summary>
+    [Fact]
+    public Task Choosing_Secret_leaves_nothing_in_the_plain_box() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-chosen-");
+        var entries = OpenGithub(shell);
+        PressButton(shell, "AddEditedField");
+        var added = entries.Detail!.AddedFields[^1];
+        WindowInput.Type(shell.Window, "Host");
+        var plain = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added));
+        WindowInput.Click(shell.Window, plain);
+        WindowInput.Type(shell.Window, "correct-horse");
+        Assert.True(plain.CanUndo);
+        shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => ReferenceEquals(box.DataContext, added) && !ReferenceEquals(box, plain)).Focus();
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        RenderedShell.Drain();
+
+        Assert.True(added.Value.Holds("correct-horse"));
+        SwappedSecret.AssertGone(shell.Window, plain, "correct-horse");
+    });
+
+    /// <summary>A value that moves behind the mask while it is typed into takes its caret along, so the keys that follow land where the person was typing.</summary>
+    [Fact]
+    public Task A_guess_that_swaps_the_editor_keeps_the_caret() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-caret-");
+        var entries = OpenGithub(shell);
+        PressButton(shell, "AddEditedField");
+        var added = entries.Detail!.AddedFields[^1];
+        WindowInput.Type(shell.Window, "Host");
+        var plain = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added));
+        WindowInput.Click(shell.Window, plain);
+        SwappedSecret.TypeInTheMiddle(shell.Window, plain);
+
+        Assert.True(added.TakesSecret);
+        Assert.True(added.Value.Holds(SwappedSecret.TypedInTheMiddle), "the keys after the swap landed elsewhere in the token");
+        SwappedSecret.AssertGone(shell.Window, plain, SwappedSecret.TypedInTheMiddle);
+    });
+
     /// <summary>A value whose guessed type swaps its editor keeps the keyboard in its row: a token goes on in the masked editor, a date in the date's box.</summary>
     [Theory]
     [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", true)]

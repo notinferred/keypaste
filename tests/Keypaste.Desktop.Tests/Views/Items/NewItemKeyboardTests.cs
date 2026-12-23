@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
@@ -73,6 +74,71 @@ public sealed class NewItemKeyboardTests
         WindowInput.Type(shell.Window, "-z");
         Assert.True(added.Secret.Holds(token + "-z"));
     });
+
+    /// <summary>A secret typed or pasted into a plainly named field hides as it does in Edit, and leaves none of itself in the plain box.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_secret_in_a_plainly_named_field_hides_and_leaves_nothing_in_the_plain_box(bool pasted) => HeadlessSession.On(async () =>
+    {
+        const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
+        using var shell = new RenderedShell("keypaste-new-item-leftover-");
+        var (added, plain) = PlainField(shell);
+        await SwappedSecret.EnterAsync(shell.Window, plain, token, pasted);
+
+        Assert.Equal((FieldType.Secret, true, string.Empty), (added.Type, added.IsProtected, added.Value));
+        Assert.True(added.Secret.Holds(token), "the masked input does not hold the token as it was entered");
+        SwappedSecret.AssertGone(shell.Window, plain, token);
+
+        WindowInput.Backspace(shell.Window, token.Length);
+        Assert.Equal(string.Empty, added.ComposeValue());
+
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        RenderedShell.Drain();
+        SwappedSecret.AssertGone(shell.Window, plain, token);
+        Assert.Equal(string.Empty, added.ComposeValue());
+    });
+
+    [Fact]
+    public Task A_guess_that_swaps_the_editor_keeps_the_caret() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-caret-");
+        var (added, plain) = PlainField(shell);
+        SwappedSecret.TypeInTheMiddle(shell.Window, plain);
+
+        Assert.True(added.TakesSecret);
+        Assert.True(added.Secret.Holds(SwappedSecret.TypedInTheMiddle), "the keys after the swap landed elsewhere in the token");
+        SwappedSecret.AssertGone(shell.Window, plain, SwappedSecret.TypedInTheMiddle);
+    });
+
+    /// <summary>A type the person chose stays theirs, whatever is typed after.</summary>
+    [Fact]
+    public Task A_chosen_type_stays_while_a_secret_is_typed() => HeadlessSession.On(() =>
+    {
+        const string token = "ghp_0123456789abcdefghijABCDEFGHIJ012345";
+        using var shell = new RenderedShell("keypaste-new-item-chosen-");
+        var (added, plain) = PlainField(shell);
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        WindowInput.Type(shell.Window, token);
+
+        Assert.Equal((FieldType.Text, token, token), (added.Type, added.Value, plain.Text));
+    });
+
+    // A field named Host in New item's sheet, with the keyboard in its plain box.
+    private static (NewItemCustomField Field, TextBox Plain) PlainField(RenderedShell shell)
+    {
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+        items.NewItem!.AddFieldCommand.Execute(null);
+        RenderedShell.Drain();
+        var added = Assert.Single(items.NewItem.AddedCustomFields);
+        added.Name = "Host";
+        RenderedShell.Drain();
+        var plain = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => ReferenceEquals(box.DataContext, added) && !box.Classes.Contains("field-name") && box.IsEffectivelyVisible);
+        WindowInput.Click(shell.Window, plain);
+        return (added, plain);
+    }
 
     private static Control Focused(RenderedShell shell) => Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
 

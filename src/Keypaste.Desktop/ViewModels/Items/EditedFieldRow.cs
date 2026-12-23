@@ -330,6 +330,13 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
         PastedLines = [];
 
+        // The plain box can write its text once more after the value moved behind the mask.
+        if (value.Length > 0 && TakesSecret && Value.HasValue)
+        {
+            Text = string.Empty;
+            return;
+        }
+
         if (!value.StartsWith('@', StringComparison.Ordinal))
         {
             GuessType();

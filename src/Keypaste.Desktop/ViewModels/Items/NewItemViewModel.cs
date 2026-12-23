@@ -403,7 +403,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The fields the person added, under Custom fields.</summary>
     internal IReadOnlyList<NewItemCustomField> AddedCustomFields => [.. CustomFields.Where(custom => !custom.IsPreset)];
 
-    /// <summary>Add field: starts an empty row, whose name and pasted value guess its type.</summary>
+    /// <summary>Add field: starts an empty row, whose name and value guess its type.</summary>
     internal RelayCommand AddFieldCommand { get; }
 
     /// <summary>The fields the person added, in the order they were added.</summary>
