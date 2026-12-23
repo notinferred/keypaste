@@ -22,6 +22,10 @@ internal static class ForeignEdit
             entry.LastModificationTime = at;
         });
 
+    /// <summary>Turns on the file's own setting to protect every item's notes, which decides over each item's flag whenever the file is saved.</summary>
+    internal static void ProtectNotes(string path, string masterPassword) =>
+        InFile(path, masterPassword, database => database.MemoryProtection.ProtectNotes = true);
+
     /// <summary>Saves a copy of an entry beside it under its UUID, which KeePass's format forbids and a file can still hold.</summary>
     internal static void CloneKeepingItsUuid(string path, string masterPassword, string title, string twinTitle, string twinPassword) =>
         InFile(path, masterPassword, database =>

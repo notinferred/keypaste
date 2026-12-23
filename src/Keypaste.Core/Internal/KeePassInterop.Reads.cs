@@ -64,32 +64,33 @@ internal sealed partial class KeePassInterop
     /// <remarks>
     /// The same traversal as <see cref="Collect"/>, so a result can never name a path a listing
     /// would not report, and the recycle bin is skipped for the reason <see cref="Bin"/> gives.
-    /// Only the four fields and the tags are read: <see cref="PwDefs.PasswordField"/> and
-    /// <see cref="PwDefs.NotesField"/> are never touched here, which is what makes
+    /// Only the four fields and the tags are read unless <c>shownAt</c> asks for more, and then only what <see cref="ShownNamesOf"/>
+    /// gives: <see cref="PwDefs.PasswordField"/> and a field that starts hidden are never touched here, which is what makes
     /// <see cref="MatchedFields"/>'s claim about them structural rather than a filter.
     /// </remarks>
     internal IReadOnlyList<EntryMatch> Search(SearchText query) => Search(query, [], default, TimeZoneInfo.Utc);
 
     /// <summary>
     /// Every entry <see cref="Search(SearchText)"/> finds that also meets each of a search's other terms, as a smart group's conditions
-    /// read it by <see cref="SmartItemOf"/>, which reads no value either.
+    /// read it by <see cref="SmartItemOf"/>, which reads no value either. With <paramref name="shownAt"/>, the changes the vault has seen, a word no name holds is also looked for in what else the entry's page
+    /// shows unmasked, as the app's search does; without, names alone are compared, as the terminal's does.
     /// </summary>
-    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now, TimeZoneInfo zone)
+    internal IReadOnlyList<EntryMatch> Search(SearchText query, IReadOnlyList<SmartCondition> filters, DateTimeOffset now, TimeZoneInfo zone, long? shownAt = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<EntryMatch> matches = [];
-        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, matches, Bin());
+        CollectMatches(_database.RootGroup, string.Empty, query, filters, now, zone, shownAt, matches, Bin());
         return matches;
     }
 
-    /// <summary>Every live entry outside keypaste's own groups as a smart group's conditions read it, by the traversal <see cref="Collect"/> uses; no value is read.</summary>
-    internal IReadOnlyList<SmartItem> ReadSmartItems()
+    /// <summary>Every live entry outside keypaste's own groups as a smart group's conditions read it, by the traversal <see cref="Collect"/> uses; no value is read but, with <paramref name="shownAt"/>, what its page shows unmasked.</summary>
+    internal IReadOnlyList<SmartItem> ReadSmartItems(long? shownAt = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<SmartItem> items = [];
-        CollectSmartItems(_database.RootGroup, string.Empty, items, Bin());
+        CollectSmartItems(_database.RootGroup, string.Empty, shownAt, items, Bin());
         return items;
     }
 
@@ -536,9 +537,16 @@ internal sealed partial class KeePassInterop
         IReadOnlyList<SmartCondition> filters,
         DateTimeOffset now,
         TimeZoneInfo zone,
+        long? shownAt,
         List<EntryMatch> matches,
         PwGroup? bin)
     {
+        // keypaste's own records are never compared by what they hold.
+        if (shownAt is not null && ReservedGroups.IsReserved(groupPath))
+        {
+            return;
+        }
+
         foreach (PwEntry entry in group.Entries)
         {
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField));
@@ -558,7 +566,9 @@ internal sealed partial class KeePassInterop
             var url = ReadField(entry, PwDefs.UrlField);
             var names = SearchMatcher.PeopleNames(name, ReadField(entry, PwDefs.UserNameField), url, TagsOf(entry));
 
-            if (EntryMatch.Of(name, uuid, SearchMatcher.Match(query, names), url) is { } match)
+            var hit = shownAt is { } changes ? SearchMatcher.Match(query, names, () => ShownNamesOf(entry, changes)) : SearchMatcher.Match(query, names);
+
+            if (EntryMatch.Of(name, uuid, hit, url) is { } match)
             {
                 matches.Add(match);
             }
@@ -571,11 +581,11 @@ internal sealed partial class KeePassInterop
                 continue;
             }
 
-            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, matches, bin);
+            CollectMatches(child, ChildPath(groupPath, child.Name), query, filters, now, zone, shownAt, matches, bin);
         }
     }
 
-    private void CollectSmartItems(PwGroup group, string groupPath, List<SmartItem> items, PwGroup? bin)
+    private void CollectSmartItems(PwGroup group, string groupPath, long? shownAt, List<SmartItem> items, PwGroup? bin)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -584,14 +594,15 @@ internal sealed partial class KeePassInterop
 
         foreach (PwEntry entry in group.Entries)
         {
-            items.Add(SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }));
+            var item = SmartItemOf(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() });
+            items.Add(shownAt is { } changes ? item with { Shown = ShownNamesOf(entry, changes) } : item);
         }
 
         foreach (PwGroup child in group.Groups)
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectSmartItems(child, ChildPath(groupPath, child.Name), items, bin);
+                CollectSmartItems(child, ChildPath(groupPath, child.Name), shownAt, items, bin);
             }
         }
     }

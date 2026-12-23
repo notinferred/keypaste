@@ -15,6 +15,9 @@ public sealed record EntryField(string Name, bool IsProtected, bool IsReadOnly)
 
     /// <summary>Whether keypaste guessed <see cref="Type"/> and the person has not yet confirmed it.</summary>
     public bool IsTypeGuessed { get; init; }
+
+    /// <summary>Whether the item marks the field to start hidden, whatever its type; <see cref="FieldTypes.StartsHidden"/> reads it.</summary>
+    public bool IsMarkedHidden { get; init; }
 }
 
 /// <summary>One change to one custom field, for <see cref="Vault.SetFields"/>.</summary>

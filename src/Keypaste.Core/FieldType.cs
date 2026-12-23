@@ -118,6 +118,15 @@ public static class FieldTypes
     /// <summary>How a <see cref="FieldType.Date"/> field's value is written.</summary>
     public const string DateFormat = "yyyy-MM-dd";
 
+    /// <summary>How the app draws a <see cref="FieldType.Date"/> field's value, in the person's own month names.</summary>
+    public const string ShownDateFormat = "d MMM yyyy";
+
+    /// <summary>What the app draws beside a checked <see cref="FieldType.Checkbox"/>, which its search reads for it.</summary>
+    public const string CheckedWord = "Yes";
+
+    /// <summary>What the app draws beside an unchecked <see cref="FieldType.Checkbox"/>.</summary>
+    public const string UncheckedWord = "No";
+
     /// <summary>Every type, in menu order: those that can be shown, then those asked, then the special ones.</summary>
     public static IReadOnlyList<FieldTypeDescriptor> All => _all;
 
@@ -180,6 +189,35 @@ public static class FieldTypes
 
         return field.Type ?? (KnownPlainFields.IsPlain(field.Name, false, kind) ? FieldType.Text : FieldType.Secret);
     }
+
+    /// <summary>Whether a field's value is masked until the person shows it: the one rule for a field, which reads it as the item's page draws it.</summary>
+    /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/>.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <returns><see langword="true"/> for a field the file protects or the item marks hidden, whatever its type, and otherwise what its type says.</returns>
+    public static bool StartsHidden(EntryField field, ItemKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        return field.IsProtected || field.IsMarkedHidden || Of(DrawnAs(field, kind)).StartsHidden;
+    }
+
+    /// <summary>Whether the item's page shows a field's stored value with nothing pressed, which is what search may read of it.</summary>
+    /// <param name="field">The field, as <see cref="StartsHidden"/> takes it.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <returns>
+    /// <see langword="true"/> for a Text, URL, Email, Date, Checkbox or Note that does not start hidden; never for a type whose page shows
+    /// something else in the value's place, such as a one-time code's current code or a reference's source.
+    /// </returns>
+    public static bool ShowsValue(EntryField field, ItemKind kind)
+    {
+        var drawn = DrawnAs(field, kind);
+
+        return (drawn == FieldType.Note || Of(drawn).Group == FieldMenuGroup.CanBeShown) && !StartsHidden(field, kind);
+    }
+
+    /// <summary>The type a field's row draws: <see cref="ShownAs"/>, with a kind's own text of several lines drawn as a note.</summary>
+    private static FieldType DrawnAs(EntryField field, ItemKind kind) =>
+        ShownAs(field, kind) is var shown && shown == FieldType.Text && KindFieldNames.HoldsLines(kind, field.Name) ? FieldType.Note : shown;
 
     /// <summary>The fixed type of one of KeePass's standard fields.</summary>
     /// <param name="field">The standard field's name as KeePass stores it, such as <c>Password</c>.</param>

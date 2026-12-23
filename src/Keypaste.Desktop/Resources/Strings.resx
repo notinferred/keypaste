@@ -1170,6 +1170,10 @@
   <data name="MatchedTagValue" xml:space="preserve"><value>tag {0}</value></data>
   <data name="InFolderValue" xml:space="preserve"><value>in {0}</value></data>
   <data name="MatchedTagsValue" xml:space="preserve"><value>tags {0}</value></data>
+  <data name="MatchedFieldValue" xml:space="preserve"><value>field {0}</value></data>
+  <data name="MatchedFieldsValue" xml:space="preserve"><value>fields {0}</value></data>
+  <data name="MatchedAttachmentValue" xml:space="preserve"><value>attachment {0}</value></data>
+  <data name="MatchedAttachmentsValue" xml:space="preserve"><value>attachments {0}</value></data>
   <data name="TitleContains" xml:space="preserve"><value>Title contains</value></data>
   <data name="UsernameContains" xml:space="preserve"><value>Username contains</value></data>
   <data name="ChangedWithinDays" xml:space="preserve"><value>Changed within (days)</value></data>
