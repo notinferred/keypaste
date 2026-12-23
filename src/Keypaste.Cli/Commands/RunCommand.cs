@@ -478,7 +478,7 @@ internal static class RunCommand
                     exit = Fail(
                         context,
                         $"{OneLine(found.Path)} names no project, so nothing in it was used and nothing was started; " +
-                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, or pass {EnvFile.Name} to run it as named");
+                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, after `keypaste lock` if the app has the vault unlocked, or pass {EnvFile.Name} to run it as named");
                     return false;
             }
 

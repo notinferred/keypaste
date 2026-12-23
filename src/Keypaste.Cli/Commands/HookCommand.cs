@@ -442,7 +442,7 @@ internal static class HookCommand
                     return null;
 
                 case SealedEnvFileRead.NoHeader:
-                    unusable = $"{found.Path} names no project (give it one with `keypaste project use <project>` in {found.Folder})";
+                    unusable = $"{found.Path} names no project (run `keypaste lock`, then `keypaste project use <project>` in {found.Folder} to give it one)";
                     return null;
 
                 case SealedEnvFileRead.Read when bytes.Length > ApproverWire.MaximumSealedFileBytes:

@@ -70,7 +70,7 @@ Sealing a file that is here is your word that it is right, as Seal again is when
   ✓ sealed .env.keypaste for acme-api · this folder allowed on this computer · 1 literal in the clear
 ```
 
-It opens the vault itself, so while the app has the vault unlocked it is refused. `keypaste run` in the folder then asks in the app to seal a changed file again, and Export .env.keypaste… there writes a new one; to give a file its first project line, run `keypaste lock`, then `keypaste project use <project>`.
+It opens the vault itself, so while the app has the vault unlocked it is refused. `keypaste run` in the folder then asks in the app to seal a changed file again. To give a file its first project line, run `keypaste lock`, then `keypaste project use <project>`; Export .env.keypaste… in the app replaces the file instead, without your own lines.
 
 <a id="how-keypaste-reads-a-env"></a>
 

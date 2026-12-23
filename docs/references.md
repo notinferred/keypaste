@@ -63,7 +63,7 @@ A teammate who holds the vault seals their own edit, so it loads on your compute
 
 On macOS and Linux a `.env.keypaste` another user owns is passed over as if it were not there, and the search goes on up. Outside your home folder, with no repository root on the way, the search reaches the filesystem's root, through folders such as `/tmp` that anyone can write to; this way a file someone else put there neither blocks your folder nor asks you anything. A file whose owner keypaste could not read is refused, never passed over. Windows reads no owner, so there the search goes up only to your home folder or a repository's root: in a folder under neither, only that folder's own file is used, and never one further up toward the drive's root.
 
-A file without a project line, as keypaste wrote before 1.0.1, is not sealed, and `run`, the shell hook and the app refuse it: `keypaste project use <project>` in the folder gives it its project line and seals it, after showing you every line.
+A file without a project line, as keypaste wrote before 1.0.1, is not sealed, and `run`, the shell hook and the app refuse it: `keypaste project use <project>` in the folder, after `keypaste lock` if the app has the vault unlocked, shows you every line, then gives it its project line and seals it.
 
 ### Allow this folder
 

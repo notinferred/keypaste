@@ -53,7 +53,7 @@ public sealed partial class SessionAuthority
                 return Refuse(
                     AuditMethod.InvalidRequest,
                     EnvOutcome.Invalid,
-                    $"{EnvReferenceFile.FileName} in {ShownLine(folder)} names no project, so nothing in it was used; run `keypaste project use <project>` there to give it its project line and seal it");
+                    $"{EnvReferenceFile.FileName} in {ShownLine(folder)} names no project, so nothing in it was used; run `keypaste lock`, then `keypaste project use <project>` there to give it its project line and seal it");
 
             case SealedEnvFileRead.Refused:
                 return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, $"{EnvReferenceFile.FileName} in {ShownLine(folder)} cannot be used: {problem}");

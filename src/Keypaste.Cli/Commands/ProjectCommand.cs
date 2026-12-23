@@ -109,7 +109,7 @@ internal static class ProjectCommand
                 return false;
 
             case SealedEnvFileRead.NoHeader:
-                error = $"{found.Path} names no project; name one, or give the file its project line with `keypaste project use <project>` in {found.Folder}";
+                error = $"{found.Path} names no project; name one, or give the file its project line with `keypaste project use <project>` in {found.Folder}, after `keypaste lock` if the app has the vault unlocked";
                 return false;
         }
 

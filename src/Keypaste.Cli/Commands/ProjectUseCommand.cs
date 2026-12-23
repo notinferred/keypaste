@@ -31,7 +31,8 @@ internal static class ProjectUseCommand
             + $"writes a {EnvReferenceFile.FileName} here that names the project and is sealed with its seal key, or seals the one here "
             + "as it is, and remembers on this computer that this folder uses that project. `keypaste run` and the shell hook in this "
             + "folder then load the stage you choose, dev unless `keypaste stage` or --stage picks another. it opens the vault here, so it is "
-            + "refused while the keypaste app has it unlocked: `keypaste run` then asks in the app to seal a changed file again.\n\n"
+            + "refused while the keypaste app has it unlocked: run `keypaste lock` first. for a file you changed, `keypaste run` here also asks "
+            + "in the app to seal it again.\n\n"
             + "a file here whose seal does not hold is printed against the copy last verified on this computer, every literal with its "
             + "value, and sealed only when you answer y; --yes answers for you and still prints it.",
         Execute)
@@ -134,7 +135,20 @@ internal static class ProjectUseCommand
                 writer.WriteBoolean("folder_allowed", allowed);
                 writer.WriteNumber("literals", literals);
             });
-        });
+        }, inApp: InApp(existing));
+    }
+
+    /// <summary>What the app itself can do for this folder while it has the vault open: it seals a changed file again, and never gives a file its first project line.</summary>
+    private static string InApp(byte[]? existing)
+    {
+        if (existing is null)
+        {
+            return "Link this folder there, with ⋯ › Export .env.keypaste…";
+        }
+
+        return SealedEnvFile.TryRead(existing, out _, out _) == SealedEnvFileRead.Read
+            ? "Run `keypaste run` here and choose Seal again there"
+            : "Replace this file there, without its own lines, with ⋯ › Export .env.keypaste…";
     }
 
     /// <summary>Whether the file here already holds its seal, so sealing it again seals nothing the person has not accepted.</summary>
