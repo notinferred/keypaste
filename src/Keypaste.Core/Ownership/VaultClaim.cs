@@ -60,7 +60,7 @@ public sealed class VaultClaim : IDisposable
     public VaultOwner Owner { get; }
 
     /// <summary>Whether this process still holds the vault: false once the claim is released.</summary>
-    internal bool IsHeld => !_disposed;
+    public bool IsHeld => !_disposed;
 
     /// <summary>Refuses a write to <paramref name="vaultPath"/> under this claim unless it still holds that vault.</summary>
     /// <param name="vaultPath">The vault about to be written.</param>

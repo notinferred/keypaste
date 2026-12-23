@@ -204,7 +204,7 @@ public sealed class SearchShortcutHandBackTests
             using var fixture = new TempVault();
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
             using var running = await Running.UnlockedAsync(fixture, keys: keys);
-            Assert.Equal(QuickUnlockOutcome.Done, running.App.Authority!.Session.KeepForQuickUnlock());
+            Assert.True(running.App.Authority!.Session.KeepsQuickUnlock);
             await running.LockAsync();
             Assert.True(running.UnlockScreen.LeadsWithQuickUnlock);
             running.Main.Close();
@@ -302,7 +302,7 @@ public sealed class SearchShortcutHandBackTests
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
             var clock = new ManualClock(AppClock.Start);
             using var running = await Running.UnlockedAsync(fixture, keys: keys, options: new Options(Clock: clock));
-            Assert.Equal(QuickUnlockOutcome.Done, running.App.Authority!.Session.KeepForQuickUnlock());
+            Assert.True(running.App.Authority!.Session.KeepsQuickUnlock);
             await running.LockAsync();
             running.Main.Close();
 

@@ -185,7 +185,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>Whether this computer unlocks the vault with Touch ID or Windows Hello: the row's switch.</summary>
     internal bool QuickUnlockOn => _session.KeepsQuickUnlock;
 
-    /// <summary>Turns the quick unlock off for this vault, or on once the person confirms with it, as the unlock after a password does.</summary>
+    /// <summary>Turns the quick unlock off for this vault, or on once the person answers it.</summary>
     [RelayCommand]
     private async Task ChangeQuickUnlockAsync()
     {

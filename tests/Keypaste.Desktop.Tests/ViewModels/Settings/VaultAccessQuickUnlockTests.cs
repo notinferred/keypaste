@@ -22,7 +22,11 @@ public sealed class VaultAccessQuickUnlockTests : IDisposable
     {
         _session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _fixture.Home, quickUnlock: _touchId);
         using var master = TempVault.Secret(TempVault.Password);
+
+        // Unlocked where Touch ID couldn't ask, so each test starts with it off.
+        _touchId.Available = false;
         Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        _touchId.Available = true;
         _access = new VaultAccessViewModel(_session, _fixture.Home, picker: null);
     }
 
@@ -52,7 +56,7 @@ public sealed class VaultAccessQuickUnlockTests : IDisposable
     [Fact]
     public async Task Change_turns_it_off_without_asking_and_the_next_unlock_after_a_lock_needs_the_password()
     {
-        Assert.Equal(QuickUnlockOutcome.Done, _session.KeepForQuickUnlock());
+        Assert.Equal(QuickUnlockOutcome.Done, _session.TurnOnQuickUnlock());
         Assert.Equal("On", _access.QuickUnlockState);
 
         await _access.ChangeQuickUnlockCommand.ExecuteAsync(null);

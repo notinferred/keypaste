@@ -178,7 +178,7 @@ public sealed class LockDuringUnlockTests : IDisposable
     {
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
-        Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+        Assert.True(session.KeepsQuickUnlock);
     }
 
     private sealed class NobodyAnswers : IApprovalChannel

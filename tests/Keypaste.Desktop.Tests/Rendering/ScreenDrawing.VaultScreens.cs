@@ -239,7 +239,7 @@ internal static partial class ScreenDrawing
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(files.Personal, master.Value));
             }
 
-            Assert.Equal(QuickUnlockOutcome.Done, session.KeepForQuickUnlock());
+            Assert.True(session.KeepsQuickUnlock);
             session.Lock(VaultLockReason.Manual);
             using var unlock = new UnlockViewModel(session, files.Home, new FakeVaultFilePicker(), () => { });
             var window = ShowInFront(new UnlockView { DataContext = unlock });

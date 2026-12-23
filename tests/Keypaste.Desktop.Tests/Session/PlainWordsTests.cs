@@ -282,7 +282,7 @@ public sealed partial class PlainWordsTests
             Assert.Equal(UnlockOutcome.Opened, vaultSession.TryUnlock(fixture.Path_, master.Value));
         }
 
-        Assert.Equal(QuickUnlockOutcome.Done, vaultSession.KeepForQuickUnlock());
+        Assert.True(vaultSession.KeepsQuickUnlock);
         vaultSession.Lock(VaultLockReason.Manual);
 
         using (var resumable = new UnlockViewModel(vaultSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Manual))
@@ -298,7 +298,7 @@ public sealed partial class PlainWordsTests
                 Assert.Equal(UnlockOutcome.Opened, touchIdSession.TryUnlock(fixture.Path_, master.Value));
             }
 
-            Assert.Equal(QuickUnlockOutcome.Done, touchIdSession.KeepForQuickUnlock());
+            Assert.True(touchIdSession.KeepsQuickUnlock);
             touchIdSession.Lock(VaultLockReason.Manual);
 
             using var resumable = new UnlockViewModel(touchIdSession, fixture.Home, picker, () => { }, lockedBy: VaultLockReason.Manual);

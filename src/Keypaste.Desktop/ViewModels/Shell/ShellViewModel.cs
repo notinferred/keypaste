@@ -1445,6 +1445,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Puts the browser back in front once a new login it asked for is saved or cancelled; none leaves the window where it is.</summary>
     internal Action? HandBack { get; init; }
 
+    /// <summary>Shows a vault whose unlock, started from its form here, ended after this shell was replaced; none leaves it unshown.</summary>
+    internal Action<AppVaultSession>? OpenedAfterClosing { get; init; }
+
     /// <summary>Lists the requests waiting for a locked vault on its form in the list's room, and keeps its field asleep as the unlock screen's; null lists none.</summary>
     internal Action<UnlockViewModel>? FollowLockedForm { get; init; }
 

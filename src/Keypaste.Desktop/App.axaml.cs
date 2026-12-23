@@ -310,7 +310,7 @@ internal sealed partial class App : Application, IDisposable
             OpenWindowAtPersonsAct,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenGeneratorCommand.Press(); },
             LockAtPersonsAct,
-            () => _vaults?.Unlocked.Count > 0,
+            () => _vaults?.CanLock == true,
             () => { OpenWindowAtPersonsAct(); _shell?.OpenSettings(SettingsSectionChoice.General); },
             Quit,
             () => AppTray.Status(_vaults is { } vaults ? [.. vaults.Unlocked.Select(vault => Path.GetFileNameWithoutExtension(vaults.PathOf(vault.Session) ?? string.Empty))] : []));
@@ -1631,7 +1631,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // A lock that came while Touch ID or Windows Hello still asked closed the vault again, so the unlock screen stays.
+        // A lock can close the vault between its opening and this, so the unlock screen stays.
         if (!_session.IsUnlocked)
         {
             return;
@@ -1660,6 +1660,19 @@ internal sealed partial class App : Application, IDisposable
             {
                 _ = shell.MoveToolsAsync(move.From, move.To);
             }
+        }
+    }
+
+    /// <summary>A vault unlocked from its own form shows in the shell, or in a new one where every other vault locked while Touch ID or Windows Hello asked.</summary>
+    private void ShowUnlocked(AppVaultSession session)
+    {
+        if (_shell is { } shell)
+        {
+            shell.UnlockedElsewhere(session);
+        }
+        else if (_vaults?.Unlocked.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is { } open)
+        {
+            ShowShell(open, null);
         }
     }
 
@@ -1698,6 +1711,7 @@ internal sealed partial class App : Application, IDisposable
             Away = _away,
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
+            OpenedAfterClosing = ShowUnlocked,
             FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
             HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
@@ -1800,6 +1814,12 @@ internal sealed partial class App : Application, IDisposable
 
         if (vault is not null && LockedListed(vault) is { } locked)
         {
+            // Its unlock already waits for Touch ID or Windows Hello, whose answer opens it for this request too; a second form would ask again.
+            if (locked.Session.CanLock)
+            {
+                return;
+            }
+
             // A card already on this vault, or on one whose password is half typed, stays, and lists this request among its rows.
             if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } form && (Core.Settings.ChosenVault.Same(shown, vault) || form.MaskedLength > 0))
             {
@@ -1847,7 +1867,7 @@ internal sealed partial class App : Application, IDisposable
             () => Dispatcher.UIThread.Post(() =>
             {
                 CloseUnlockCard();
-                _shell?.UnlockedElsewhere(session);
+                ShowUnlocked(session);
             }),
             action => Dispatcher.UIThread.Post(action),
             paste: Clipboards(_window!).TryPasteIntoAsync,

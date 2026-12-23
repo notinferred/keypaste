@@ -100,6 +100,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     internal IReadOnlyList<OpenVault> Unlocked => [.. All.Where(vault => vault.Session.IsUnlocked)];
 
+    /// <summary>Whether a person's lock would close anything, one whose unlock waits for Windows Hello or Touch ID included.</summary>
+    internal bool CanLock => All.Any(vault => vault.Session.CanLock);
+
     /// <summary>The vaults the window lists: every one open, but the vault in view while it stays closed.</summary>
     internal IReadOnlyList<OpenVault> Listed
     {
@@ -242,6 +245,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 #pragma warning disable CA2000
         var vault = new OpenVault(session, authority, new VaultFileWatch(session));
 #pragma warning restore CA2000
+        session.Locking += OnLocking;
         session.Locked += OnLocked;
         session.Opened += OnOpened;
 
@@ -287,12 +291,41 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>Locks every vault for <paramref name="reason"/>.</summary>
-    internal void LockAll(VaultLockReason reason)
+    internal void LockAll(VaultLockReason reason) => LockInTurn(All, reason);
+
+    // A vault's lock can wait for its saves, so every unlock ends first: none of these can open while another is still saving.
+    private static void LockInTurn(IReadOnlyList<OpenVault> vaults, VaultLockReason reason)
     {
-        foreach (var vault in All)
+        EndUnlocks(vaults, reason);
+
+        foreach (var vault in vaults)
         {
             vault.Session.Lock(reason);
         }
+    }
+
+    private static void EndUnlocks(IReadOnlyList<OpenVault> vaults, VaultLockReason reason)
+    {
+        foreach (var vault in vaults)
+        {
+            vault.Session.EndUnlocks(reason);
+        }
+    }
+
+    /// <summary>
+    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, when it is being unlocked or has just opened; on
+    /// any thread.
+    /// </summary>
+    /// <returns>Whether there was anything to lock.</returns>
+    internal bool LockRequested(string path)
+    {
+        if (All.FirstOrDefault(vault => vault.Session.Holds(path)) is not { } held)
+        {
+            return false;
+        }
+
+        held.Session.Lock(VaultLockReason.Requested);
+        return true;
     }
 
     /// <summary>Locks every vault as <see cref="LockAll"/> does, on a thread of its own, for a lock asked on the UI thread.</summary>
@@ -465,6 +498,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             _preferences.Changed -= OnPreferencesChanged;
         }
 
+        EndUnlocks(vaults, VaultLockReason.Shutdown);
+
         foreach (var vault in vaults)
         {
             Drop(vault);
@@ -473,21 +508,22 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     private void Drop(OpenVault vault)
     {
+        vault.Session.Locking -= OnLocking;
         vault.Session.Locked -= OnLocked;
         vault.Session.Opened -= OnOpened;
         vault.Watch.Dispose();
         vault.Authority.Dispose();
     }
 
+    // The vault may first wait for its saves, and the others lock only after it, so their unlocks end now.
+    private void OnLocking(object? sender, VaultLockReason reason) => EndUnlocks(LockedWith(sender, reason), reason);
+
+    private List<OpenVault> LockedWith(object? sender, VaultLockReason reason) =>
+        LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)) ? [.. All.Where(vault => !ReferenceEquals(vault.Session, sender))] : [];
+
     private void OnLocked(object? sender, VaultLockReason reason)
     {
-        if (LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)))
-        {
-            foreach (var other in All.Where(vault => !ReferenceEquals(vault.Session, sender)))
-            {
-                other.Session.Lock(reason);
-            }
-        }
+        LockInTurn(LockedWith(sender, reason), reason);
 
         Locked?.Invoke(sender, reason);
     }

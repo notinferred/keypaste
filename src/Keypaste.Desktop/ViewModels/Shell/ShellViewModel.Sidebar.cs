@@ -494,6 +494,7 @@ internal sealed partial class ShellViewModel
     {
         if (_disposed)
         {
+            OpenedAfterClosing?.Invoke(vault.Session);
             return;
         }
 

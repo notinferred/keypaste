@@ -80,6 +80,7 @@
             <TextBlock Text="{x:Static res:Strings.Unlocking}" IsVisible="{Binding Busy}" />
           </StackPanel>
         </Button>
+        <TextBlock Name="CardKeeping" Classes="claim-line unlock-message" TextWrapping="Wrap" Text="{Binding KeepingNote}" IsVisible="{Binding IsKeepingQuickUnlock}" />
       </StackPanel>
 
       <!-- Every request left unanswered: the card stays to say so until the person dismisses it, as the card family's Expired does. -->
