@@ -40,7 +40,7 @@ internal sealed partial class EntriesViewModel
     private IEnumerable<(string Key, string Title, IReadOnlyList<EntryRow> Rows)> ResultSections()
     {
         var words = string.Join(' ', SearchQuery.Read(Search).Words);
-        bool ExactTitle(EntryRow row) => string.Equals(row.DisplayTitle, words, StringComparison.OrdinalIgnoreCase);
+        bool ExactTitle(EntryRow row) => string.Equals(row.DisplayTitle, words, StringComparison.OrdinalIgnoreCase) || (row.IsVariable && string.Equals(row.Title, words, StringComparison.OrdinalIgnoreCase));
 
         List<EntryRow> top = words.Length == 0 ? [] : [.. Rows.Where(ExactTitle)];
         if (top.Count == 0 || top.Count == Rows.Count)

@@ -64,10 +64,19 @@ internal sealed class UnlockedScreens : IDisposable
 
     internal EnvSetsViewModel EnvSets => _envSets ?? throw new InvalidOperationException("The env screen is built only with envSets: true.");
 
-    /// <summary>Selects the item <paramref name="name"/> in Items and returns its pane.</summary>
+    /// <summary>Opens the item <paramref name="name"/> in Items, one All items leaves out too, and returns its pane.</summary>
     internal EntryDetailViewModel Open(EntryName name)
     {
-        Entries.Selected = Entries.Rows.Single(row => row.Title == name.Title && row.GroupPath == name.GroupPath);
+        if (Entries.Rows.SingleOrDefault(row => row.Title == name.Title && row.GroupPath == name.GroupPath) is { } listed)
+        {
+            Entries.Selected = listed;
+        }
+        else
+        {
+            Entries.ShowItem(name with { Uuid = Session.Unlocked!.EntryUuid(name) }, Session);
+            Assert.Equal((name.GroupPath, name.Title), (Entries.Selected?.GroupPath, Entries.Selected?.Title));
+        }
+
         return Entries.Detail!;
     }
 

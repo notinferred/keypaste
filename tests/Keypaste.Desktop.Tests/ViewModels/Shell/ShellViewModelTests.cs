@@ -65,7 +65,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
         Assert.Equal(shell.VaultInView.Title, shell.VaultHeading.Title);
-        Assert.Equal(["All items 4", "Favorites", "Projects", "billing", "Folders", "Work 1", "Trash"], Titles(shell));
+        Assert.Equal(["All items 2", "Favorites", "Projects", "billing", "Folders", "Work 1", "Trash"], Titles(shell));
     }
 
     /// <summary>The kinds leave the sidebar for the list header's All kinds menu, which narrows All items, and Projects and Trash are places of their own.</summary>
@@ -83,13 +83,13 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal(shell.Place(ItemPlace.All), shell.SelectedSidebarRow);
         Assert.Equal([true], entries.KindChoices.Where(choice => choice.Kind == ItemPlace.Logins).Select(choice => choice.IsChosen));
 
-        // The kind holds while the screen is made again, and All kinds lists every item once more.
+        // The kind holds while the screen is made again, and All kinds lists All items once more.
         shell.GoTo(2);
         shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
         entries = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.Equal("Logins", entries.KindTitle);
         entries.ChooseKindCommand.Execute(ItemPlace.All);
-        Assert.Equal(4, entries.Rows.Count);
+        Assert.Equal(2, entries.Rows.Count);
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.Trash);
         Assert.IsType<TrashViewModel>(shell.Content);
@@ -201,9 +201,9 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.False(detail.ToggleBrowserFillCommand.CanExecute(null));
     }
 
-    /// <summary>The sidebar lists a vault's places and no group, and its All items lists the items of every group together.</summary>
+    /// <summary>The sidebar lists a vault's places and no group, and its All items lists the items of every group together, a project's own variables aside.</summary>
     [Fact]
-    public void The_sidebar_lists_no_group_and_All_items_lists_every_groups_items()
+    public void The_sidebar_lists_no_group_and_All_items_lists_every_groups_items_but_a_projects_variables()
     {
         using var shell = Shell();
 
@@ -212,8 +212,9 @@ public sealed class ShellViewModelTests : IDisposable
 
         shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
         var entries = Assert.IsType<EntriesViewModel>(shell.Content);
-        Assert.Contains(entries.Rows, row => row.GroupPath == "env/billing");
         Assert.Contains(entries.Rows, row => row.GroupPath == "Work");
+        Assert.Contains(entries.Rows, row => row.GroupPath.Length == 0);
+        Assert.DoesNotContain(entries.Rows, row => row.GroupPath == "env/billing");
     }
 
     /// <summary>An identity, an SSH key and a Wi-Fi network, which no other kind lists, are listed under Other, the All kinds menu's last.</summary>
@@ -232,7 +233,7 @@ public sealed class ShellViewModelTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 
-        Assert.Equal(["All items 8", "Favorites", "Projects", "billing", "Folders", "Work 5", "Trash"], Titles(shell));
+        Assert.Equal(["All items 6", "Favorites", "Projects", "billing", "Folders", "Work 5", "Trash"], Titles(shell));
 
         var entries = shell.ShowKind(ItemPlace.Other);
         Assert.Equal("Other", entries.KindTitle);
@@ -337,7 +338,7 @@ public sealed class ShellViewModelTests : IDisposable
     {
         using var shell = Shell();
 
-        Assert.Equal("4", ((PlaceRow)shell.Place(ItemPlace.All)).Count);
+        Assert.Equal("2", ((PlaceRow)shell.Place(ItemPlace.All)).Count);
         Assert.Equal([new ProjectRow("billing", 2)], shell.Projects);
     }
 

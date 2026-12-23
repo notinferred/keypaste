@@ -478,10 +478,13 @@ internal static class UseText
             { Way: EntryChangeWay.Agent, By: { Length: > 0 } agent } => string.Format(CultureInfo.CurrentCulture, Strings.ValueByValue, ago, EntryNameSanitizer.Sanitize(agent).Text),
             { Way: EntryChangeWay.Terminal } => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromATerminal, ago),
             { Way: EntryChangeWay.Merge } => string.Format(CultureInfo.CurrentCulture, Strings.ValueMergedFromAnotherProgram, ago),
-            _ when byYou => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, ago),
+            _ when byYou => ByYou(ago),
             _ => ago,
         };
     }
+
+    /// <summary>"4 Dec 2026, by you": when the person did something in this app.</summary>
+    internal static string ByYou(string when) => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, when);
 
     private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 
@@ -609,7 +612,7 @@ internal static class UseText
     internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Select(note => note switch
     {
         DotEnvNoteKind.InlineCommentRemoved => Strings.ReadingLeftOutComment,
-        DotEnvNoteKind.LiteralInterpolation => Strings.ReadingKeptLiteral,
+        DotEnvNoteKind.LiteralInterpolation => string.Format(CultureInfo.CurrentCulture, Strings.ReadingKeptLiteral, "$NAME", "${NAME}"),
         _ => throw new ArgumentOutOfRangeException(nameof(notes), note, "a note with no sentence"),
     }));
 
@@ -1013,7 +1016,10 @@ internal static class UseText
     internal static string SearchScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchScopeValue, scope);
 
     /// <summary>What joins the parts of a suggestion's second line.</summary>
-    internal const string DetailSeparator = " · ";
+    public const string DetailSeparator = " · ";
+
+    /// <summary>What stands between a project and its stages.</summary>
+    public const string StageMark = " › ";
 
     /// <summary>A folder's, tag's or website's suggestion's second line: the term it writes and how many items it holds.</summary>
     internal static string TermWithCount(string term, int count) => Plural(count, Strings.TermWithOneValue, Strings.TermWithCountValue, term);
@@ -1038,6 +1044,18 @@ internal static class UseText
 
     /// <summary>The folder a search found an item by, such as "in Work".</summary>
     internal static string InFolder(string folder) => string.Format(CultureInfo.CurrentCulture, Strings.InFolderValue, folder);
+
+    /// <summary>A project's stage as a line names it, such as "billing › prod".</summary>
+    internal static string ProjectStage(ProjectMembership stage) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ProjectStageValue, EntryNameSanitizer.Sanitize(stage.Project).Text, EntryNameSanitizer.Sanitize(stage.Environment).Text);
+
+    /// <summary>Where a variable is on one line, such as "billing › prod", "2 stages in billing" or "3 stages in 2 projects".</summary>
+    internal static string StageLine(StageSummary where) => where switch
+    {
+        { Project: { } project, Stage: { } stage } => ProjectStage(new ProjectMembership(project, stage)),
+        { Project: { } project } => string.Format(CultureInfo.CurrentCulture, Strings.StagesInProjectValue, where.Stages, EntryNameSanitizer.Sanitize(project).Text),
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.StagesInProjectsValue, where.Stages, where.Projects),
+    };
 
     /// <summary>The tags a search found an item by, such as "tag work" or "tags work, aws".</summary>
     internal static string MatchedTags(IEnumerable<string> tags)

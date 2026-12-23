@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views.Items;
 
@@ -55,7 +56,7 @@ internal sealed partial class EntriesView : UserControl
         AddHandler(PointerPressedEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
 
         // Clear search leaves with the empty list it sat in, so the keyboard goes to the list it brings back rather than to nothing.
-        list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected ?? (_entries?.Rows is [var first, ..] ? first : null)), DispatcherPriority.Loaded);
+        list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected), DispatcherPriority.Loaded);
     }
 
     // The row, its eye and its Copy button all belong to the same value.
@@ -249,14 +250,33 @@ internal sealed partial class EntriesView : UserControl
             DispatcherPriority.Loaded);
     }
 
+    /// <summary>An empty list has no row for the keyboard, so it goes to what the empty list offers, or to the sidebar's place it lists.</summary>
+    private void FocusEmptyList()
+    {
+        if (this.FindControl<ItemListView>("List")!.ListEmpty.GetVisualDescendants().OfType<Button>().FirstOrDefault(offer => offer.IsEffectivelyVisible) is { } offer)
+        {
+            offer.Focus(NavigationMethod.Tab);
+        }
+        else
+        {
+            this.FindAncestorOfType<ShellView>()?.FocusChosenRow();
+        }
+    }
+
+    /// <summary>Gives the keyboard to a row, or to the first item when the list has no such row, as for an open variable that All items leaves out.</summary>
     private void FocusRow(object? row)
     {
-        var index = row is null ? -1 : _rows.Items.IndexOf(row);
+        if (_rows.ItemCount == 0)
+        {
+            FocusEmptyList();
+            return;
+        }
+
+        var index = _rows.Items.IndexOf(row);
 
         if (index < 0)
         {
-            _rows.Focus(NavigationMethod.Tab);
-            return;
+            index = Math.Max(_rows.Items.IndexOf(_rows.Items.OfType<EntryRow>().FirstOrDefault()), 0);
         }
 
         _rows.ScrollIntoView(index);

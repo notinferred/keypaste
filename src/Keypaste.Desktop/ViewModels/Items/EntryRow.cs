@@ -154,6 +154,8 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && string.Equals(Url, other.Url, StringComparison.Ordinal)
         && Kind == other.Kind
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
+        && string.Equals(Variable, other.Variable, StringComparison.Ordinal)
+        && string.Equals(StageLine, other.StageLine, StringComparison.Ordinal)
         && Fields == other.Fields
         && SearchScore == other.SearchScore
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal)
@@ -211,6 +213,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The title as a sentence names this item, with its tell when another item has the path too.</summary>
     internal string DisplayName => SameNameTells.WithTell(DisplayTitle, SharedNameTell);
 
+    /// <summary>The item as a sentence away from its row names it: <see cref="DisplayName"/>, or a variable with its stages, such as "API_TOKEN (billing › prod)".</summary>
+    internal string SentenceName => IsVariable ? SameNameTells.WithTell(DisplayTitle, BelowLine) : DisplayName;
+
     /// <summary>The entry's full path, as a person reads and types it.</summary>
     /// <remarks>
     /// <b>A label and a lookup, not an identity</b> — see <see cref="Name"/>. It carries the title
@@ -219,8 +224,8 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// </remarks>
     internal string Path => GroupPath.Length == 0 ? Title : GroupPath + "/" + Title;
 
-    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it; an unnamed item's site, else its username.</summary>
-    internal string DisplayTitle => Presentation.UnnamedItem.Shown(Title, Url, Username);
+    /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it; a variable's name, or an unnamed item's site, else its username.</summary>
+    internal string DisplayTitle => Presentation.UnnamedItem.Shown(Variable ?? Title, Url, Username);
 
     /// <summary>Whether the item has no title, so its row shows its site or username in the title's place, muted.</summary>
     internal bool IsUnnamed => Presentation.UnnamedItem.IsUnnamed(Title);
@@ -228,7 +233,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
     public override string ToString() =>
-        string.Join(", ", new[] { DisplayTitle, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, HasAgentMark ? UseText.AgentUsedIt(LastUsedText) : LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
+        string.Join(", ", new[] { DisplayTitle, StageLine, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, HasAgentMark ? UseText.AgentUsedIt(LastUsedText) : LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
 
     /// <summary>The entry's username, as the vault holds it. Never drawn; see <see cref="DisplayUsername"/>.</summary>
     internal string Username { get; init; } = string.Empty;
@@ -242,6 +247,15 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The URL column, scrubbed as the item's preview scrubs it.</summary>
     internal string DisplayUrl => DisplayTextSanitizer.Sanitize(Url, DisplayTextSanitizer.MaximumLength).Text;
 
+    /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
+    internal string? Variable { get; init; }
+
+    /// <summary>Where a project variable of its own is, such as "billing › dev" or "3 stages in 2 projects", drawn under its name wherever it is listed; empty for any other item.</summary>
+    internal string StageLine { get; init; } = string.Empty;
+
+    /// <summary>Whether the item is a project variable of its own, which All items leaves to its project and to search.</summary>
+    internal bool IsVariable => Variable is not null;
+
     /// <summary>
     /// The row's second line: why it is in a result, what tells it from another of its title, its username, or its kind, followed by its
     /// folder when only the folder matched, such as "maya@acme.dev · in Work"; never a password or a field's value.
@@ -253,19 +267,29 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal bool ShowsDetail => Why.Length > 0 || FolderReason.Length > 0 || SharedNameTell is { Length: > 0 } || SharedTitleTell is { Length: > 0 } || (Fields & MatchedFields.Username) != 0;
 
     /// <summary>
-    /// Whether the detail is what tells the row from another of its title, drawn on a line under its name (A11), rather than why a search found
-    /// it, drawn at the row's end (A13).
+    /// Whether a line under the name says what tells the row from another of its title (A11) or which stages a variable is in, rather than why a
+    /// search found it, drawn at the row's end (A13).
     /// </summary>
-    internal bool TellsBelow => ShowsDetail && Why.Length == 0 && FolderReason.Length == 0 && (Fields & MatchedFields.Username) == 0;
+    internal bool TellsBelow => IsVariable || (ShowsDetail && !SaysWhyFound);
 
     /// <summary>Whether the detail is why a search found the row, at its end.</summary>
-    internal bool ShowsDetailAtEnd => ShowsDetail && !TellsBelow;
+    internal bool ShowsDetailAtEnd => ShowsDetail && SaysWhyFound;
+
+    private bool SaysWhyFound => Why.Length > 0 || FolderReason.Length > 0 || (Fields & MatchedFields.Username) != 0;
+
+    /// <summary>The line under the name: a variable's stages, and its tell where another item has its path too, or what tells any other item from one of its title.</summary>
+    internal string BelowLine => !IsVariable ? SecondLine
+        : SharedNameTell is { Length: > 0 } tell ? StageLine + UseText.DetailSeparator + tell
+        : StageLine;
+
+    /// <summary>Where the search found its words in <see cref="BelowLine"/>; none in a variable's stages, which the search reads as tags.</summary>
+    internal IReadOnlyList<TextSpan> BelowLineMarks => IsVariable ? [] : SecondLineMarks;
 
     /// <summary>
     /// Whether the title is a machine name, drawn in the monospace: one word with no space that holds a dot, a dash, an underscore or a slash, as
     /// <c>.env.newsletter</c>, <c>github-deploy</c> or <c>STRIPE_KEY</c> do; a web address such as <c>dashboard.example.com</c> reads as words.
     /// </summary>
-    internal bool IsMachineName => IsMachineTitle(DisplayTitle);
+    internal bool IsMachineName => IsVariable || IsMachineTitle(DisplayTitle);
 
     internal static bool IsMachineTitle(string title)
     {
@@ -320,9 +344,6 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>Whether the item carries the shared tag, which lists it in Shared with me.</summary>
     internal bool IsShared { get; init; }
 
-    /// <summary>Whether a project tag makes the item one of a project's variables.</summary>
-    internal bool InProject { get; init; }
-
     /// <summary>The project its stage tag puts it in, by name, or empty.</summary>
     internal string Project { get; init; } = string.Empty;
 
@@ -349,7 +370,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal IReadOnlyList<MatchMarks> Marks { get; init; } = [];
 
     /// <summary>Where the search found its words in the title the row draws; none where scrubbing changed what it draws.</summary>
-    internal IReadOnlyList<TextSpan> TitleMarks => string.Equals(DisplayTitle, Title, StringComparison.Ordinal) ? SpansIn(MatchedFields.Title) : [];
+    internal IReadOnlyList<TextSpan> TitleMarks =>
+        string.Equals(DisplayTitle, Title, StringComparison.Ordinal) ? SpansIn(MatchedFields.Title)
+        : IsVariable && Title.StartsWith(DisplayTitle, StringComparison.Ordinal) ? [.. SpansIn(MatchedFields.Title).Where(span => span.Start < DisplayTitle.Length).Select(span => span with { Length = Math.Min(span.Length, DisplayTitle.Length - span.Start) })]
+        : [];
 
     /// <summary>Where the search found its words in the username the row draws; none where scrubbing changed what it draws.</summary>
     internal IReadOnlyList<TextSpan> UsernameMarks => string.Equals(DisplayUsername, Username, StringComparison.Ordinal) ? SpansIn(MatchedFields.Username) : [];
@@ -393,10 +417,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal EntryKind Kind { get; init; }
 
     /// <summary>The icon the row draws for its kind.</summary>
-    internal string Icon => EntryKinds.Icon(Kind);
+    internal string Icon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind);
 
     /// <summary>The kind column: login, note and so on.</summary>
-    internal string KindLabel => EntryKinds.Label(Kind);
+    internal string KindLabel => IsVariable ? Resources.Strings.Variable : EntryKinds.Label(Kind);
 
     /// <summary>What a match the row does not draw was found in, the website or tags by name; empty when the title or the username shows it.</summary>
     /// <remarks>A tag is a label, scrubbed as a name is.</remarks>
@@ -416,9 +440,10 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
                 reasons.Add(Resources.Strings.URL);
             }
 
-            if (Fields.HasFlag(MatchedFields.Tag) && Tags.Count > 0)
+            // The line under a variable's name already says its projects' tags.
+            if (Fields.HasFlag(MatchedFields.Tag) && Tags.Where(tag => !IsVariable || ProjectTag.Read(tag).Kind != ProjectTagKind.Member).ToList() is { Count: > 0 } tags)
             {
-                reasons.Add(UseText.MatchedTags(Tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text)));
+                reasons.Add(UseText.MatchedTags(tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text)));
             }
 
             return string.Join(", ", reasons);

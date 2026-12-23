@@ -102,7 +102,7 @@ internal sealed class EntryRevisionRow : ObservableObject, IRevealSource
         DisplayTextSanitizer.Sanitize(_notes, DisplayTextSanitizer.MaximumNotesLength).Text;
 
     /// <summary>Whether its title is not the item's now; the list names it only then.</summary>
-    internal bool TitleDiffers => !string.Equals(DisplayTitle, _owner.Current.DisplayTitle, StringComparison.Ordinal);
+    internal bool TitleDiffers => !string.Equals(Title, _owner.Current.Title, StringComparison.Ordinal);
 
     internal bool PasswordDiffers { get; }
 

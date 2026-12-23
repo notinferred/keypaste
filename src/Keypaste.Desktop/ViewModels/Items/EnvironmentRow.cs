@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Projects;
 
 namespace Keypaste.Desktop.ViewModels.Items;
@@ -23,7 +24,9 @@ internal sealed class EnvironmentRow
 
         Label = EntryNameSanitizer.Sanitize($"{environment.Project} · {environment.Environment}").Text;
         Tag = tags.FirstOrDefault(chip => chip.IsProject && chip.Display == Label);
-        Stage = EntryNameSanitizer.Sanitize($"{environment.Project} › {environment.Environment}").Text;
+        Project = environment.Project;
+        StageName = EntryNameSanitizer.Sanitize(environment.Environment).Text;
+        Stage = UseText.ProjectStage(new ProjectMembership(environment.Project, environment.Environment));
         IsProtected = EnvProfileNames.IsProtected(environment.Environment);
         IsUnusable = environment.Problems.Count > 0;
         Status = IsUnusable
@@ -44,6 +47,15 @@ internal sealed class EnvironmentRow
 
     /// <summary>The project and stage as Details' Projects row writes them, "billing › prod".</summary>
     internal string Stage { get; }
+
+    /// <summary>The project's own name, by which the lines of one project come together.</summary>
+    internal string Project { get; }
+
+    /// <summary>The stage's name alone, which a line that names its project once links.</summary>
+    internal string StageName { get; }
+
+    /// <summary>Opens the stage in Projects.</summary>
+    internal System.Windows.Input.ICommand? OpenCommand { get; init; }
 
     /// <summary>Whether the stage is protected, which Details marks with its tag in place of the status.</summary>
     internal bool IsProtected { get; }

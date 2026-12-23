@@ -21,7 +21,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class EntryDetailViewModel
 {
     /// <summary>The kind's icon, which the header's tile draws.</summary>
-    internal string KindIcon => EntryKinds.Icon(Kind);
+    internal string KindIcon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind);
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)

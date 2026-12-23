@@ -2207,6 +2207,34 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Each item outside the recycle bin that is a project variable of its own, with its stages; no value is read.</summary>
+    /// <returns>The items, depth-first.</returns>
+    public IReadOnlyList<VariableItem> ReadVariableItems()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadVariableItems();
+        }
+    }
+
+    /// <summary>One item as the project variable of its own it is, as <see cref="ReadVariableItems"/> judges it.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The variable, or null for any other item or when no item answers to the name.</returns>
+    /// <exception cref="VaultException">More than one item answers to that name.</exception>
+    public VariableItem? ReadVariableItem(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadVariableItem(name);
+        }
+    }
+
     /// <summary>Every entry outside the recycle bin that carries a tag of its own, with those tags.</summary>
     /// <returns>Each such entry depth-first; two entries sharing a name are both listed.</returns>
     public IReadOnlyList<EntryTags> ReadTags()

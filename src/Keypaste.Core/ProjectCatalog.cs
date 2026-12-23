@@ -198,20 +198,24 @@ public sealed class ProjectCatalog
             .Select(project => new ProjectListing(
                 project,
                 [
-                    .. tagged[project]
+                    .. InStageOrder(tagged[project], environment => environment.Key)
                         .Select(environment => new ProjectEnvironment(
                             environment.Key,
                             EnvProfileNames.IsProtected(environment.Key),
-                            [.. environment.Value.Distinct().OrderBy(entry => Path(entry), StringComparer.Ordinal)]))
-                        .OrderBy(environment => !string.Equals(environment.Name, EnvProfileNames.Default, StringComparison.Ordinal))
-                        .ThenBy(environment => environment.IsProtected)
-                        .ThenBy(environment => environment.Name, StringComparer.Ordinal),
+                            [.. environment.Value.Distinct().OrderBy(entry => Path(entry), StringComparer.Ordinal)])),
                 ]));
 
         return new ProjectCatalog(
             [.. projects],
             [.. problems.OrderBy(problem => Path(problem.Entry), StringComparer.Ordinal).ThenBy(problem => problem.Tag, StringComparer.Ordinal)]);
     }
+
+    /// <summary>A project's stages as every listing orders them: <c>dev</c> first, protected ones last, the rest by name.</summary>
+    internal static IEnumerable<T> InStageOrder<T>(IEnumerable<T> stages, Func<T, string> nameOf) =>
+        stages
+            .OrderBy(stage => !string.Equals(nameOf(stage), EnvProfileNames.Default, StringComparison.Ordinal))
+            .ThenBy(stage => EnvProfileNames.IsProtected(nameOf(stage)))
+            .ThenBy(nameOf, StringComparer.Ordinal);
 
     private static string Path(EntryName entry) => entry.GroupPath.Length == 0 ? entry.Title : entry.GroupPath + "/" + entry.Title;
 }

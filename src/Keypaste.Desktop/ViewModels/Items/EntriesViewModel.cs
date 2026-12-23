@@ -153,6 +153,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ShowsListMenus));
         OnPropertyChanged(nameof(ListCount));
         _pinned = null;
         Filter();
@@ -223,6 +224,40 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         return tags;
     }
 
+    /// <summary>Each project variable that is an item of its own, by its UUID and name; read once for a whole list or count.</summary>
+    internal static Dictionary<(string Uuid, EntryName Name), VariableItem> VariablesByItem(Vault vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        Dictionary<(string, EntryName), VariableItem> variables = [];
+
+        foreach (var variable in vault.ReadVariableItems())
+        {
+            variables.TryAdd((variable.Name.Uuid!, variable.Name), variable);
+        }
+
+        return variables;
+    }
+
+    /// <summary>Whether the list finds project variables with no search typed, as the search field's own list does.</summary>
+    internal bool FindsVariables
+    {
+        get => _findsVariables;
+        init
+        {
+            _findsVariables = value;
+            Filter();
+        }
+    }
+
+    private readonly bool _findsVariables;
+
+    /// <summary>Whether the list shows All items or a kind of them, which leave out the project variables that their projects and search list.</summary>
+    private bool LeavesOutVariables => !IsSearching && !FindsVariables && Place is not (ItemPlace.Favorites or ItemPlace.Shared or ItemPlace.Folder or ItemPlace.Smart);
+
+    /// <summary>Whether All items is empty only because every item of the vault is a project variable.</summary>
+    private bool HoldsOnlyVariables => Place == ItemPlace.All && LeavesOutVariables && _all.Count > 0 && _all.All(row => row.IsVariable);
+
     /// <summary>What the list header names, which is what the search covers: the place showing.</summary>
     internal string ListTitle => IsSearching ? Strings.SearchResults : Place switch
     {
@@ -236,12 +271,15 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>What matches the search and the place, in the table's order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
+    [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListMenus), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
     /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while it shows none of the vault's items.</summary>
-    internal string ListCount => Rows.Count > 0 || ListEmptyIsVaultEmpty ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    internal string ListCount => Rows.Count > 0 || !ShowsListMenus ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+
+    /// <summary>Whether the header offers its menus to sort, group and narrow the list: not while All items has nothing of the vault's to list.</summary>
+    internal bool ShowsListMenus => !ListEmptyIsVaultEmpty && !HoldsOnlyVariables;
 
     /// <summary>Whether the list has nothing to show, not even the item being made, so it says why instead of standing blank.</summary>
     internal bool ShowsListEmpty => Rows.Count == 0 && !IsAdding && _session.Unlocked is not null;
@@ -258,6 +296,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 ? Strings.NoItemsMatchThisSavedSearch
             : Place != ItemPlace.All
                 ? UseText.NoItemsIn(ListTitle)
+            : HoldsOnlyVariables
+                ? Strings.OnlyProjectVariables
                 : Strings.NoItemsYet;
 
     /// <summary>Whether a search found nothing, so clearing it is the next step.</summary>
@@ -305,6 +345,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ListEmptyNote));
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
                 OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+                OnPropertyChanged(nameof(ShowsListMenus));
                 OnPropertyChanged(nameof(ListCount));
                 // A new query is a new question, so an entry held in the list by the last one stops
                 // being held by this one.
@@ -372,6 +413,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// value and the list highlights it the moment it comes back.
     /// </para>
     /// <para>
+    /// A variable opened beside a list that leaves it out is selected with no row of its own there: a
+    /// row put in while it is open and taken out at the next choice would move the rows under that choice.
+    /// </para>
+    /// <para>
     /// While the add form stands in the pane's place no row is selected, so the list does not
     /// highlight an entry the pane is not showing; choosing one closes the form.
     /// </para>
@@ -379,7 +424,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal EntryRow? Selected
     {
         get => _selection is not null && !IsAdding
-            ? Rows.FirstOrDefault(IsSelected)
+            ? Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null)
             : null;
         set
         {
@@ -441,7 +486,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>What the confirmation asks, which only a vault with its Trash turned off asks, since there a delete is for good.</summary>
     internal string DeletePrompt =>
-        Selected is { } row ? $"Delete {row.DisplayName} for good?" : string.Empty;
+        Selected is { } row ? $"Delete {row.SentenceName} for good?" : string.Empty;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;
@@ -655,10 +700,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>The list's row for the item being made, at the top of the list while its form is open, or null.</summary>
     internal NewItemRow? NewRow => _newItem?.SelectedTemplate is { } kind ? _newRow ??= new NewItemRow(UseText.NewOfKind(kind.Label), kind.Icon) : null;
 
-    /// <summary>What the list shows chosen: the item being made while its form is open, else the selected row; choosing a row chooses it.</summary>
+    /// <summary>What the list shows chosen: the item being made while its form is open, else the selected row, or none while it leaves that item out; choosing a row chooses it.</summary>
     internal object? ListSelection
     {
-        get => (object?)NewRow ?? Selected;
+        get => (object?)NewRow ?? (IsAdding ? null : Rows.FirstOrDefault(IsSelected));
         set
         {
             if (value is EntryRow row)
@@ -724,6 +769,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _sorted = null;
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ShowsListMenus));
         OnPropertyChanged(nameof(ListCount));
         OnPropertyChanged(nameof(ListEmptyNote));
 
@@ -754,6 +800,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         IReadOnlyDictionary<string, PersonUse> used;
         HashSet<(string, string)> favorites;
         HashSet<(string, string)> shared;
+        Dictionary<(string Uuid, EntryName Name), VariableItem> variables;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
 
         try
@@ -762,6 +809,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             modified = vault.ReadModifiedTimes();
             used = vault.ReadUses();
             tags = TagsByName(vault);
+            variables = VariablesByItem(vault);
             favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
             shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
@@ -786,12 +834,13 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
+                Variable = variables.GetValueOrDefault((entry.Uuid!, EntryName.Of(entry))) is var variable ? variable?.Variable : null,
+                StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where),
                 Username = entry.Username,
                 Url = entry.Url,
                 Modified = modified.TryGetValue(entry.Uuid!, out var changed) ? changed : null,
                 IsFavorite = favorites.Contains((entry.GroupPath, entry.Title)),
                 IsShared = shared.Contains((entry.GroupPath, entry.Title)),
-                InProject = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Any(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member),
                 Project = tags.GetValueOrDefault((entry.GroupPath, entry.Title), []).Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member)?.Project ?? string.Empty,
                 ChangedText = modified.TryGetValue(entry.Uuid!, out var at) ? UseText.Changed(at) : string.Empty,
                 CopiedTicks = used.TryGetValue(entry.Uuid!, out var use) ? use.LastUsed.UtcTicks : null,
@@ -904,6 +953,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ShowsListMenus));
         OnPropertyChanged(nameof(ListCount));
     }
 
@@ -957,7 +1007,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, Withdraw = notice => Error = Error == notice ? null : Error, Tell = (said, saved) => ReportAttachment(said, saved, session), VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, Withdraw = notice => Error = Error == notice ? null : Error, Tell = (said, saved) => ReportAttachment(said, saved, session), VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OpenStage = stage => OpenStage?.Invoke(stage, session), OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
         TellPaneAboutItsName(detail);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;
@@ -1008,6 +1058,16 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
+    /// <summary>Opens an item the shell was asked to show, whether or not the list lists it; a name the vault no longer holds changes nothing.</summary>
+    internal void ShowItem(EntryName name, AppVaultSession vault)
+    {
+        if (_all.Any(row => row.Is(name) && SameVault(row, vault)))
+        {
+            SelectIfListed(name, vault);
+            ShowHeldChange();
+        }
+    }
+
     private void Pin(EntryName? name, AppVaultSession? vault)
     {
         _pinned = name;
@@ -1045,7 +1105,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         // held only until the query changes, which is when they asked a different question.
         if (_pinned is { } pin && !rows.Any(row => row.Is(pin) && SameVault(row, _pinnedVault)))
         {
-            if (_all.FirstOrDefault(row => row.Is(pin) && SameVault(row, _pinnedVault)) is { } held)
+            if (_all.FirstOrDefault(row => row.Is(pin) && SameVault(row, _pinnedVault)) is { } held && !(held.IsVariable && LeavesOutVariables))
             {
                 rows.Insert(0, held);
             }
@@ -1060,7 +1120,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         ItemPlace.Shared => row.IsShared,
         ItemPlace.Folder => IsHome(row) && string.Equals(row.GroupPath, _folder, StringComparison.Ordinal),
         ItemPlace.Smart => IsHome(row) && _smartMatches.Contains(row.Uuid),
-        _ => ItemPlaces.Holds(Place, row.Kind),
+        _ => ItemPlaces.Holds(Place, row.Kind) && !(row.IsVariable && LeavesOutVariables),
     };
 
     /// <summary>Every row under the order in force, sorted once per reload, order or change of a sorted last use rather than per keystroke.</summary>
@@ -1202,6 +1262,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>What an item's Import as variables does: previews its <c>.env</c> text in a project of the vault it is in; null offers nothing.</summary>
     internal Action<EntryName, AppVaultSession>? ImportAsVariables { get; init; }
 
+    /// <summary>Opens a project's stage of a vault in Projects, as a variable's page and Details' Projects row do; the shell's.</summary>
+    internal Action<ProjectMembership, AppVaultSession>? OpenStage { get; init; }
+
     /// <summary>Opens New item in the vault in view, as the template's form.</summary>
     private void Open(ItemTemplate template)
     {
@@ -1315,7 +1378,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var (outcome, recycled) = write.Value;
-        var name = row.DisplayName;
+        var name = row.SentenceName;
 
         if (outcome == DeletionOutcome.Recycled)
         {

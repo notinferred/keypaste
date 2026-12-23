@@ -539,7 +539,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </remarks>
     internal string? RenameAgentNote =>
         IsEditing && DraftTitle.Trim() != _editOpenedWith.Title && SeeingByName is { Count: > 0 } agents
-            ? $"{string.Join(", ", agents)} sees {DisplayTitle} by its title; renaming it can hide it from {string.Join(", ", agents)}."
+            ? $"{string.Join(", ", agents)} sees {UnnamedItem.Shown(Title, Url, Username)} by its title; renaming it can hide it from {string.Join(", ", agents)}."
             : null;
 
     /// <summary>The person's own custom fields while the item is edited, in the order the item lists them and then the ones the edit adds.</summary>
@@ -597,11 +597,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The project environments the item's own tags put it in, for the Environments card.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(ShowsEnvironments), nameof(ProjectLines))]
     internal partial IReadOnlyList<EnvironmentRow> Environments { get; private set; } = [];
 
+    /// <summary>Details' Projects row: the one stage's <see cref="EnvironmentRow"/>, or a <see cref="StageGroup"/> for each project of several stages.</summary>
+    internal IReadOnlyList<object> ProjectLines => Environments.Count < 2 ? Environments
+        : [.. Environments.GroupBy(stage => stage.Project, StringComparer.Ordinal).Select(project => new StageGroup(project.Key, [.. project]))];
+
     /// <summary>Whether the Environments card shows: the item's own tags put it in a project.</summary>
-    internal bool ShowsEnvironments => Environments.Count > 0 && !IsProjectItem;
+    internal bool ShowsEnvironments => Environments.Count > 0 && (IsVariable || !IsProjectItem);
 
     /// <summary>
     /// Each field whose value an agent supplied, while it is still that value: "STRIPE_KEY: Supplied by claude-code on 6 Dec 2026;
@@ -1251,7 +1255,29 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
-    internal string KindLabel => EntryKinds.Label(Kind);
+    internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
+
+    /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVariable), nameof(DisplayTitle), nameof(KindLabel), nameof(KindIcon), nameof(IsMachineTitle), nameof(Subtitle), nameof(HasLocationLine), nameof(ShowsEnvironments))]
+    internal partial string? Variable { get; private set; }
+
+    /// <summary>Where a project variable is, as its row in a list says it; empty for any other item.</summary>
+    [ObservableProperty]
+    internal partial string StageLine { get; private set; } = string.Empty;
+
+    /// <summary>Opens the one stage a variable is in, or null when it is in several, which Details links.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LinksStage))]
+    internal partial RelayCommand? OpenOnlyStageCommand { get; private set; }
+
+    internal bool LinksStage => OpenOnlyStageCommand is not null;
+
+    /// <summary>Whether the item is a project variable of its own, whose stages stand under its title and in Details in its folder's place.</summary>
+    internal bool IsVariable => Variable is not null;
+
+    /// <summary>Opens one of the item's stages in Projects; the shell's.</summary>
+    internal Action<ProjectMembership>? OpenStage { get; init; }
 
     /// <summary>Whether the item is a project's variables, whose pane holds its variables and Details alone, as the main window draws it.</summary>
     internal bool IsProjectItem => Kind == EntryKind.Project;
@@ -1290,7 +1316,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         : Location.Length > 0 ? Location
         : Strings.NoFolder;
 
-    internal bool HasLocationLine => LocationLine.Length > 0;
+    internal bool HasLocationLine => !IsVariable && LocationLine.Length > 0;
 
     /// <summary>Each group down to this entry.</summary>
     internal string Location => string.Join(" › ", _groupPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(group => EntryNameSanitizer.Sanitize(group).Text));
@@ -1406,14 +1432,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The <c>kp://</c> reference that names this entry, or null for one no reference resolves.</summary>
     internal string? Reference { get; private set; }
 
-    /// <summary>The title as the pane draws it; an unnamed item's site, else its username, until the person names it.</summary>
-    internal string DisplayTitle => UnnamedItem.Shown(_title, Url, Username);
+    /// <summary>The title as the pane draws it; a variable's name, or an unnamed item's site, else its username, until the person names it.</summary>
+    internal string DisplayTitle => UnnamedItem.Shown(Variable ?? _title, Url, Username);
 
     /// <summary>Whether the item has no title, so the header shows its site or username in the title's place, muted.</summary>
     internal bool IsUnnamed => UnnamedItem.IsUnnamed(_title);
 
     /// <summary>Whether the title is a machine name, which the header draws in the monospace as the list does.</summary>
-    internal bool IsMachineTitle => EntryRow.IsMachineTitle(DisplayTitle);
+    internal bool IsMachineTitle => IsVariable || EntryRow.IsMachineTitle(DisplayTitle);
 
     /// <summary>The path as the pane draws it.</summary>
     internal string DisplayPath => EntryNameSanitizer.SanitizePath(_entryPath).Text;
@@ -1720,6 +1746,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         TypeAndRules = null;
         Loosening = null;
         Environments = [];
+        Variable = null;
         DraftTag = string.Empty;
         NewPassword.Dispose();
         History.Dispose();
@@ -1934,7 +1961,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
-            Environments = [.. (_session.ReadEnvironments(vault, Name) ?? []).Select(environment => new EnvironmentRow(environment, Tags))];
+            var variable = vault.ReadVariableItem(Name);
+            var stages = (variable?.Stages ?? []).ToList();
+            Variable = variable?.Variable;
+            StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where);
+            OpenOnlyStageCommand = stages is [var only] ? new RelayCommand(() => OpenStage?.Invoke(only)) : null;
+            Environments = [.. (_session.ReadEnvironments(vault, Name) ?? [])
+                .Select(environment => (Read: environment, Stage: new ProjectMembership(environment.Project, environment.Environment)))
+                .OrderBy(environment => stages.IndexOf(environment.Stage))
+                .Select(environment => new EnvironmentRow(environment.Read, Tags) { OpenCommand = new RelayCommand(() => OpenStage?.Invoke(environment.Stage)) })];
             Origins = [.. vault.FieldOrigins(Name).Where(origin => origin.Kind == FieldOrigin.Supplied)
                 .Select(origin => $"{EntryNameSanitizer.Sanitize(origin.Field, CredentialFields.MaximumFieldLength).Text}: {origin.Shown}")];
             ReadTotp(vault);
