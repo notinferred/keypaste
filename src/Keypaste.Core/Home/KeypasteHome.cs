@@ -156,7 +156,10 @@ public static class KeypasteHome
     public static string PendingSignInsPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), PendingSignInsFileName);
 
+    /// <summary>The home's random identity.</summary>
+    public const string HomeIdFileName = "agents.id";
+
     /// <summary>Resolves this home's random identity, which every vault's sealed rules cover. The file is not created.</summary>
     public static string HomeIdPath(string? fromEnvironment) =>
-        Path.Combine(Resolve(fromEnvironment), "agents.id");
+        Path.Combine(Resolve(fromEnvironment), HomeIdFileName);
 }

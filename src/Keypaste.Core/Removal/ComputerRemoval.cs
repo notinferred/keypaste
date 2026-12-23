@@ -42,6 +42,14 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
     /// <summary>Gets where a replacement kept what was at the terminal link's path, which its removal puts back; otherwise null.</summary>
     public string? Restores { get; init; }
 
+    /// <summary>Gets whether it is keypaste's place in another program, an AI tool or a browser.</summary>
+    public bool Connects => Kind is RemovalKind.AiTool or RemovalKind.Browser;
+
+    /// <summary>Gets each program its name joins: the browsers that share one manifest apart, everything else itself.</summary>
+    internal IReadOnlyList<string> Products => Browser is { } browser ? [browser.ToString(), .. SharesWith.Select(other => other.ToString())] : [Name];
+
+    internal IReadOnlyList<HostBrowser> SharesWith { get; init; } = [];
+
     internal McpSetupPlan? ToolPlan { get; init; }
 
     internal HostBrowser? Browser { get; init; }
@@ -52,6 +60,11 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
 /// <param name="Reason">Why keypaste leaves it.</param>
 public sealed record RemovalNote(string Name, string Reason);
 
+/// <summary>The copy of an AI tool's settings file as it was before keypaste.</summary>
+/// <param name="Tool">The AI tool's name.</param>
+/// <param name="Path">Where the copy is.</param>
+public sealed record ToolOriginal(string Tool, string Path);
+
 /// <summary>What a removal would take out, read when asked.</summary>
 /// <param name="Steps">What it removes, AI tools first, then browsers, the terminal link, Open at login, <c>keypaste:</c> links, the applications menu's entry, the Windows Hello key and Touch ID keys.</param>
 /// <param name="Unchecked">What keypaste could not read, so it cannot tell whether keypaste is there, and leaves.</param>
@@ -60,6 +73,15 @@ public sealed record RemovalPlan(IReadOnlyList<RemovalStep> Steps, IReadOnlyList
 {
     /// <summary>Gets whether there is nothing to remove.</summary>
     public bool IsEmpty => Steps.Count == 0;
+
+    /// <summary>Gets the AI tools whose settings file keypaste copied before its first change, each with where that copy is, which stays.</summary>
+    public IReadOnlyList<ToolOriginal> Originals { get; init; } = [];
+
+    /// <summary>Gets each AI tool and browser it disconnects from keypaste, by name.</summary>
+    public IReadOnlyList<string> Connected => [.. Steps.Where(step => step.Connects).SelectMany(step => step.Products)];
+
+    /// <summary>Gets what it removes of keypaste's own, such as the terminal link and Open at login.</summary>
+    public IReadOnlyList<RemovalStep> Own => [.. Steps.Where(step => !step.Connects)];
 }
 
 /// <summary>What removing one step did.</summary>
@@ -76,7 +98,7 @@ public sealed record RemovalResult(RemovalStep Step, string? Reason)
 
 /// <summary>
 /// Removes what keypaste added to this computer outside its own folder: its entry in each AI tool, its manifest in each
-/// browser, the terminal link it wrote, Open at login, on Linux the handler for <c>keypaste:</c> links and a bare AppImage's menu entry, on Windows its Windows Hello key, and on macOS Touch ID's keys. Vaults, their backups and <c>~/.keypaste</c> are never touched.
+/// browser, the terminal link it wrote, Open at login, on Linux the handler for <c>keypaste:</c> links and a bare AppImage's menu entry, on Windows its Windows Hello key, and on macOS Touch ID's keys. Vaults, their backups and <c>~/.keypaste</c> are never touched; <see cref="AppRemoval"/> removes keypaste itself and its folder.
 /// </summary>
 /// <remarks>
 /// Each part is removed by the code that adds it, so a removal touches exactly what keypaste would: a tool's own command or
@@ -180,7 +202,7 @@ public sealed class ComputerRemoval
             {
                 named.Add(status.Browser);
                 named.UnionWith(status.SharesWith);
-                steps.Add(new RemovalStep(RemovalKind.Browser, string.Join(" and ", [status.Browser, .. status.SharesWith])) { Browser = status.Browser });
+                steps.Add(new RemovalStep(RemovalKind.Browser, string.Join(" and ", [status.Browser, .. status.SharesWith])) { Browser = status.Browser, SharesWith = status.SharesWith });
             }
         }
 
@@ -226,7 +248,7 @@ public sealed class ComputerRemoval
             }
         }
 
-        return new RemovalPlan(steps, unread, leftAlone);
+        return new RemovalPlan(steps, unread, leftAlone) { Originals = Originals() };
 
         // A key left behind opens nothing without the copy it unseals, which ends with the app that kept it, so not checking it finishes the removal.
         static RemovalNote Unchecked(string name, string why) => new(name, $"not checked ({why}); a key left there opens nothing");
@@ -241,6 +263,17 @@ public sealed class ComputerRemoval
 
         return [.. plan.Steps.Select(Removing)];
     }
+
+    // One tool can read another's file, so each copy is named once.
+    private List<ToolOriginal> Originals() =>
+    [
+        .. McpClientCatalog.For(_machine.Platform)
+            .Select(client => (client.DisplayName, File: client.Configuration?.PathOn(_machine)))
+            .Where(tool => tool.File is not null)
+            .Select(tool => new ToolOriginal(tool.DisplayName, McpConfigFile.BackupPath(tool.File!)))
+            .Where(original => File.Exists(original.Path))
+            .DistinctBy(original => original.Path, StringComparer.Ordinal),
+    ];
 
     private static string? ToolOutcome(RemovalStep step, McpSetupResult result) => result.Status switch
     {

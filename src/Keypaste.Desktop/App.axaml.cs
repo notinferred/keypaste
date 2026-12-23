@@ -107,6 +107,7 @@ internal sealed partial class App : Application, IDisposable
     // Set only by the person's own quit (the menus, the quit chord, the tray, closing the window), never by a logout or a system shutdown.
     private bool _quitByPerson;
     private bool _quitAfterRemoval;
+
     private bool _lockedAll;
     private bool _crashed;
     private Core.Settings.WindowLayout? _untouchedLayout;
@@ -259,7 +260,11 @@ internal sealed partial class App : Application, IDisposable
         _window.ShowUpdates(_updates);
         _updates.Start();
 
-        StartSettingUpBrowsers();
+        // After an uninstall that could not remove the app, the browsers it took keypaste out of stay that way until the person stays.
+        if (!NotRemoved)
+        {
+            StartSettingUpBrowsers();
+        }
 
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
@@ -284,6 +289,11 @@ internal sealed partial class App : Application, IDisposable
         }
 
         ShowUnlock(home);
+
+        if (NotRemoved)
+        {
+            _unlock?.ShowAppStayed();
+        }
 
         if (HandedPath is { } handed)
         {
@@ -435,6 +445,12 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>What Help › Uninstall keypaste… looks through and removes; this computer's own unless a test gives another, so no test reaches the person's AI tools.</summary>
     internal Func<ComputerRemoval>? RemovalFor { get; init; }
+
+    /// <summary>What removes this copy and keypaste's folder once the app has quit; only <c>Program</c> gives one, so no other start of the app can remove a program.</summary>
+    internal Func<InstallRoute, AppRemoval?>? AppRemovalFor { get; init; }
+
+    /// <summary>Whether this start follows an uninstall that could not remove the app, which it says.</summary>
+    internal bool NotRemoved { get; init; }
 
     /// <summary>Whether the app sets up each browser keypaste's extension is installed in, at start and every 30 seconds; only <c>Program</c> or a test turns it on, so no other test writes a browser's manifest.</summary>
     internal bool SetsUpBrowsers { get; init; }
@@ -958,16 +974,61 @@ internal sealed partial class App : Application, IDisposable
     {
         var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
 
-        return new(
+        var route = _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null);
+        var app = AppRemovalFor?.Invoke(route);
+        ComputerRemovalViewModel? removal = null;
+        removal = new ComputerRemovalViewModel(
             RemovalFor ?? RemovalFromThisComputer,
             home,
-            _updates?.Route ?? new InstallRoute(InstalledBy.Unknown, null, null),
+            route,
             TimeProvider.System,
             StopSettingUpBrowsers,
             StartSettingUpBrowsers,
             QuitAfterRemoval,
-            KnownVaults(home),
-            signedIn: new AccountStore(home).ReadAsIs() is not null);
+            KnownVaults(home))
+        {
+            App = app,
+            SignOut = () => SignOutAsync(home),
+            QuitThenRemove = stayed => QuitThenRemove(app!, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
+        };
+
+        return removal;
+    }
+
+    private async Task SignOutAsync(string home)
+    {
+        using var own = ShareTransport is null ? ShellViewModel.NewServiceTransport() : null;
+        var signIn = ShellViewModel.AccountSignInOver(ShareTransport ?? own!, home, TimeProvider.System);
+        await signIn.EndForRemovalAsync(signIn.Current).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// The removal starts once quitting is certain, so a quit the person cancels leaves none waiting on it, and the sign-in ends once it has
+    /// started, so one that can't start leaves the person signed in.
+    /// </summary>
+    private void QuitThenRemove(AppRemoval app, Func<HomeContents> taken, Func<Task> signOut, Action stayed, Action failed)
+    {
+        async void Go()
+        {
+            try
+            {
+                app.Start(Environment.ProcessId, taken(), TimeProvider.System.GetUtcNow());
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                failed();
+                return;
+            }
+
+            _quitAfterRemoval = true;
+            await signOut().ConfigureAwait(true);
+            QuitNow();
+        }
+
+        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go, stayed))
+        {
+            Go();
+        }
     }
 
     // The vaults this computer opened before and the one open now, which a cleared list leaves out.

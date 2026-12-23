@@ -1,7 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Text;
+using Keypaste.Core.Install;
 using Keypaste.Core.Login;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Removal;
+using Keypaste.Core.Updates;
 
 namespace Keypaste.Desktop.Tests;
 
@@ -56,4 +59,28 @@ internal sealed class RecordingHelloKey : IWindowsHelloKey
         _present = false;
         return null;
     }
+}
+
+/// <summary>Records what would remove the app and starts nothing, so no test removes a program.</summary>
+internal sealed class RecordedRemoval : IUpdateLauncher
+{
+    internal List<string[]> Started { get; } = [];
+
+    /// <summary>What the system does instead of starting it.</summary>
+    internal Exception? Fails { get; init; }
+
+    public void Start(string fileName, IReadOnlyList<string> arguments)
+    {
+        if (Fails is { } failure)
+        {
+            throw failure;
+        }
+
+        Started.Add([fileName, .. arguments]);
+    }
+
+    /// <summary>What removes a Mac's app, or a Linux package, which asks for a password; neither is on this computer.</summary>
+    internal AppRemoval App(bool package = false, bool everyone = false) => AppRemoval.Find(
+        package ? new InstallRoute(InstalledBy.Apt, null, null) : new InstallRoute(InstalledBy.App, new UpdateTarget(UpdateKind.MacBundle, Architecture.Arm64, "/Applications/keypaste.app"), null),
+        new RemovalPlace(KeypasteProgram.App, "/nowhere/keypaste-app", "/nowhere", null, string.Empty, _ => true, _ => false, () => null, () => everyone) { Launcher = this })!;
 }

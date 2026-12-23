@@ -1516,13 +1516,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private SharingViewModel Sharing(AppVaultSession vault, EntryName? what = null, Action? cancel = null)
     {
         var resolved = ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _);
-#pragma warning disable RS0030 // The shell makes the share service's client.
-        var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
-#pragma warning restore RS0030
         var auditPath = KeypasteHome.AuditPath(Home);
         var service = new ShareService(
 #pragma warning disable RS0030 // The shell makes the share service's client.
-            new ShareClient(transport, endpoint ?? ShareEndpoint.Default),
+            new ShareClient(ServiceTransport, endpoint ?? ShareEndpoint.Default),
 #pragma warning restore RS0030
             _clock,
             KeypasteHome.Resolve(Home),
@@ -1542,13 +1539,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Signs this computer in to the keypaste account, over the share links' transport.</summary>
-    private AccountSignIn AccountSignIn()
+    private AccountSignIn AccountSignIn() => AccountSignInOver(ServiceTransport, KeypasteHome.Resolve(Home), _clock);
+
+    /// <summary>This computer's sign-in, over a transport the caller keeps; an uninstall ends it with no shell open.</summary>
+    internal static AccountSignIn AccountSignInOver(HttpMessageHandler transport, string home, TimeProvider clock)
     {
 #pragma warning disable RS0030 // The shell makes the account service's client.
-        var client = new AccountClient(ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport()));
+        var client = new AccountClient(transport);
 #pragma warning restore RS0030
-        return new AccountSignIn(client, new AccountStore(KeypasteHome.Resolve(Home)), _clock);
+        return new AccountSignIn(client, new AccountStore(home), clock);
     }
+
+    /// <summary>A transport to keypaste's services, for the caller to dispose.</summary>
+#pragma warning disable RS0030 // The one transport the shell's service clients share.
+    internal static HttpMessageHandler NewServiceTransport() => ShareClient.CreateTransport();
+#pragma warning restore RS0030
+
+    private HttpMessageHandler ServiceTransport => ShareTransport ?? (_ownShareTransport ??= NewServiceTransport());
 
     /// <summary>Generate password…, as the generator's popover under the title bar's New, over whatever screen is showing.</summary>
     [ObservableProperty]
@@ -1697,8 +1704,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         CloseReceived();
 #pragma warning disable RS0030 // The shell makes the share service's client.
-        var transport = ShareTransport ?? (_ownShareTransport ??= ShareClient.CreateTransport());
-        var opener = new ShareOpener(new ShareClient(transport, ShareEndpoint.Default), new AccountStore(KeypasteHome.Resolve(Home)));
+        var opener = new ShareOpener(new ShareClient(ServiceTransport, ShareEndpoint.Default), new AccountStore(KeypasteHome.Resolve(Home)));
 #pragma warning restore RS0030
         var received = new ReceiveShareViewModel(
             address,

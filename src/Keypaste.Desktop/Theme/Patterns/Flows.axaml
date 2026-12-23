@@ -19,54 +19,51 @@
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
   </Style>
-  <Style Selector="ctl|Note.removal-stays">
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+  <!-- What goes and what stays, a row each in the boxed table: what it is, then what becomes of it in muted, 20 apart; why it is still there under it. -->
+  <Style Selector="ctl|BoxedTable.removal-table">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalTableMargin}" />
   </Style>
-  <Style Selector="TextBlock.removal-label">
-    <Setter Property="Margin" Value="{StaticResource KpRemovalLabelMargin}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  <Style Selector="Border.boxed-row.removal-row">
+    <Setter Property="Padding" Value="{StaticResource KpTableRowPad}" />
   </Style>
-  <Style Selector="TextBlock.removal-label.next">
-    <Setter Property="Margin" Value="{StaticResource KpRemovalNextLabelMargin}" />
+  <Style Selector="Border.boxed-row.removal-row.tall">
+    <Setter Property="Padding" Value="{StaticResource KpTableTallRowPad}" />
   </Style>
-  <!-- What goes, stays or is left: an icon and its words at the meta size, 9 apart, 28 high at least, its path at the end; why it is left under it. -->
-  <Style Selector="Grid.removal-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpNoteRowGap}" />
-  </Style>
-  <Style Selector="Grid.removal-row > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  <Style Selector="Border.removal-row > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsCountsGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.removal-row > TextBlock">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  <Style Selector="Border.removal-row > Grid > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Grid.removal-row > TextBlock.muted">
+  <Style Selector="Border.removal-row > Grid > TextBlock.becomes">
+    <Setter Property="MaxWidth" Value="{StaticResource KpRemovalValueMaxWidth}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextAlignment" Value="End" />
   </Style>
-  <Style Selector="Grid.removal-row > TextBlock.place">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+  <Style Selector="Border.removal-row > Grid > TextBlock.reason">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-    <Setter Property="TextWrapping" Value="NoWrap" />
-    <Setter Property="TextTrimming" Value="PrefixCharacterEllipsis" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpRemovalPlaceMaxWidth}" />
+    <Setter Property="Margin" Value="{StaticResource KpRemovalReasonMargin}" />
   </Style>
-  <Style Selector="Grid.removal-row > TextBlock.reason, TextBlock.removal-caption">
+  <Style Selector="Border.removal-row > Grid > CheckBox">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- What applies to this computer alone, a line each under the table: 12 under it, 6 apart. -->
+  <Style Selector="ItemsControl.removal-lines">
+    <Setter Property="Margin" Value="{StaticResource KpRemovalLinesMargin}" />
+  </Style>
+  <Style Selector="ItemsControl.removal-lines > ContentPresenter:nth-child(n+2) > TextBlock">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsSubMargin}" />
+  </Style>
+  <Style Selector="ItemsControl.removal-lines > ContentPresenter > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="Grid.removal-row > TextBlock.reason">
-    <Setter Property="Margin" Value="{StaticResource KpRemovalReasonMargin}" />
-  </Style>
-  <Style Selector="TextBlock.removal-caption">
-    <Setter Property="Margin" Value="{StaticResource KpRemovalCaptionMargin}" />
   </Style>
   <Style Selector="StackPanel.removal-guide">
     <Setter Property="Orientation" Value="Horizontal" />

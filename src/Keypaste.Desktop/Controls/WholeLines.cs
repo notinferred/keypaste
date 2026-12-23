@@ -24,7 +24,15 @@ internal sealed class WholeLines : Decorator
         {
             InvalidateArrange();
         }
+
+        if (ScrollsByKeyboard && Child is ScrollViewer scroller && ReferenceEquals(change.Source, scroller))
+        {
+            scroller.Focusable = scroller.Extent.Height > scroller.Viewport.Height + _rounding;
+        }
     });
+
+    /// <summary>Whether a list too long for its room is a Tab stop, so the keyboard scrolls to what no control in it leads to.</summary>
+    public bool ScrollsByKeyboard { get; set; }
 
     protected override Size MeasureOverride(Size availableSize)
     {

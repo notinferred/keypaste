@@ -70,6 +70,9 @@ internal sealed class CliHarness : IDisposable
 
     internal FakeProcessRunner ProcessRunner { get; } = new();
 
+    /// <summary>What runs programs instead, for a test that watches one run.</summary>
+    internal IProcessRunner? Runner { get; set; }
+
     internal FakeConsoleStyle ConsoleStyle { get; } = new();
 
     internal FakeClock Clock { get; } = new();
@@ -85,6 +88,9 @@ internal sealed class CliHarness : IDisposable
 
     /// <summary>The terminal link <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
     internal ICliLink? TerminalLink { get; set; }
+
+    /// <summary>What <c>uninstall</c> removes keypaste itself with; none unless a test names one, so no test removes a program.</summary>
+    internal AppRemoval? AppRemoval { get; set; }
 
     /// <summary>The login entry <c>uninstall</c> removes; none unless a test names one, so no test reaches the real one.</summary>
     internal ILoginItem? LoginItem { get; set; }
@@ -137,12 +143,13 @@ internal sealed class CliHarness : IDisposable
         ClipboardClear = ClearStrategy,
         Environment = new FakeEnvironment(Environment),
         ProcessLauncher = ProcessLauncher,
-        ProcessRunner = ProcessRunner,
+        ProcessRunner = Runner ?? ProcessRunner,
         ConsoleStyle = ConsoleStyle,
         Clock = Clock,
         WorkingDirectory = WorkingDirectory,
         ProcessPath = ProcessPath ?? Path.Combine(Directory, CliProgram.ExecutableName),
         AppImage = () => AppImage,
+        AppRemoval = _ => AppRemoval,
         TerminalLink = () => TerminalLink,
         LoginItem = () => LoginItem,
         LinkHandler = () => LinkHandler,

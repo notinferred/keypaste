@@ -96,6 +96,7 @@ public sealed partial class DesignScaleTests
         ["KpLogEditedMargin"] = "The log's rows reach 12px past the page each side, so an edited row's tint can.",
         ["KpPlaceAddMargin"] = "The + beside a heading reaches 4px past the heading's end and 2px past its foot, the room its 20px target needs around the label's middle.",
         ["KpSheetsScrollOutset"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
+        ["KpSheetsScrollRingMargin"] = "The ring round a list the keyboard scrolls stands in the card's padding, clear of the words it holds.",
         ["KpUseKeyChevronMargin"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
     };
 

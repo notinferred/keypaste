@@ -551,6 +551,7 @@
   <x:Double x:Key="KpCheckboxMixedHeight">2</x:Double>
   <CornerRadius x:Key="KpCheckboxRadius">4</CornerRadius>
   <Thickness x:Key="KpCheckboxCaptionGap">9,0,0,0</Thickness>
+  <Thickness x:Key="KpCheckboxCaptionBeforeGap">0,0,6,0</Thickness>
   <x:Double x:Key="KpRadioSelectedStroke">4</x:Double>
   <Thickness x:Key="KpRadioCaptionGap">10,0,0,0</Thickness>
   <Thickness x:Key="KpRadioRowPad">12,4</Thickness>
@@ -606,9 +607,8 @@
   <!-- A crash report's sheet: its title over the report, its foot under it. -->
   <Thickness x:Key="KpReportTitleMargin">0,0,0,12</Thickness>
   <Thickness x:Key="KpReportFootMargin">0,16,0,0</Thickness>
-  <!-- Uninstalling's sheet: its parts, and the look's words, bar and buttons. -->
-  <x:Double x:Key="KpRemovalRowHeight">28</x:Double>
-  <x:Double x:Key="KpRemovalPlaceMaxWidth">260</x:Double>
+  <!-- Uninstalling's table: what becomes of a row leaves the row's name at least half of it. -->
+  <x:Double x:Key="KpRemovalValueMaxWidth">220</x:Double>
   <!-- A request card's window: the card's 380 and its 24 px shadow band each side. -->
   <x:Double x:Key="KpCardWindowWidth">428</x:Double>
   <Thickness x:Key="KpCardShadowRoom">24</Thickness>
@@ -812,10 +812,9 @@
   <Thickness x:Key="KpMeterMargin">0,12,0,0</Thickness>
   <!-- A statement's icon 9 from its words. -->
   <Thickness x:Key="KpInlineLinkMargin">4,0,0,0</Thickness>
-  <Thickness x:Key="KpRemovalLabelMargin">0,18,0,7</Thickness>
-  <Thickness x:Key="KpRemovalNextLabelMargin">0,14,0,7</Thickness>
-  <Thickness x:Key="KpRemovalCaptionMargin">0,7,0,0</Thickness>
-  <Thickness x:Key="KpRemovalReasonMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpRemovalTableMargin">0,20,0,0</Thickness>
+  <Thickness x:Key="KpRemovalLinesMargin">0,12,0,0</Thickness>
+  <Thickness x:Key="KpRemovalReasonMargin">0,2,0,2</Thickness>
   <!-- A foot link's words at the foot of its 20 px target. -->
   <Thickness x:Key="KpFlowLinkPad">0,2,0,0</Thickness>
 
@@ -1166,4 +1165,5 @@
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
+  <Thickness x:Key="KpSheetsScrollRingMargin">-8,4,-8,0</Thickness>
 </ResourceDictionary>

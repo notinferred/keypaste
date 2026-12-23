@@ -160,6 +160,16 @@ internal static class AccountCommand
             : Refuse(context, change.Message, ExitCode.InternalError);
     });
 
+    /// <summary>This computer's sign-in, read before an uninstall takes its file.</summary>
+    internal static SignedInAccount? SignedIn(CliContext context) => new AccountStore(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable))).Read();
+
+    /// <summary>Ends <paramref name="account"/> on the service and here as keypaste is uninstalled.</summary>
+    internal static void SignOutToUninstall(CliContext context, SignedInAccount? account) => _ = Signing(context, signIn =>
+    {
+        signIn.EndForRemovalAsync(account).GetAwaiter().GetResult();
+        return ExitCode.Success;
+    });
+
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
     private static int Signing(CliContext context, Func<AccountSignIn, int> body)
     {

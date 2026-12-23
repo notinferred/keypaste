@@ -7,6 +7,7 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
@@ -117,6 +118,8 @@ internal static class Program
                         UpdaterFor = CoreUpdater.ForThisProcess,
                         RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
                         MoveFor = MoveToApplications.ForThisProcess,
+                        AppRemovalFor = route => AppRemoval.ForThisProcess(route, KeypasteProgram.App),
+                        NotRemoved = args.Contains(AppRemoval.NotRemovedFlag, StringComparer.Ordinal),
                     },
                     showsInDock: !hidden).StartWithClassicDesktopLifetime(args);
             }),

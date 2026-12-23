@@ -284,6 +284,14 @@
     <Setter Property="Margin" Value="{StaticResource KpSheetsScrollOutset}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
+  <!-- It starts right under the title, so its ring stands below that, clear of the words. -->
+  <Style Selector="ctl|WholeLines > ScrollViewer.sheets-scroll">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border AdornerLayer.IsClipEnabled="False" IsHitTestVisible="False" Margin="{StaticResource KpSheetsScrollRingMargin}" CornerRadius="{DynamicResource KpRadiusSmall}" BoxShadow="{DynamicResource KpFocusInset}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
   <Style Selector="ScrollViewer.sheets-scroll > StackPanel">
     <Setter Property="Margin" Value="{StaticResource KpSheetsScrollInset}" />
   </Style>

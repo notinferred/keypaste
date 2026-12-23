@@ -50,10 +50,12 @@
 # lower app unlocks, it must leave that list and every file in the three folders as 1.0.0 wrote them.
 #
 # Checks, in order: install-lower, fixture, upgrade, data-after-upgrade, interrupted, downgrade-refused,
-# uninstall. A check passes only on its evidence, is unreached when its action could not be done or an
+# uninstall, removes-itself. A check passes only on its evidence, is unreached when its action could not be done or an
 # earlier check failed, and is a contradiction when the action completed and the evidence disagrees.
 # downgrade-refused is not-applicable on Linux and macOS, where an AppImage or a keypaste.app has no installer to
-# refuse one.
+# refuse one. removes-itself puts the AppImage back and answers its keypaste uninstall in a terminal, as a person does: the
+# image and ~/.keypaste must go and the vault stay. It is not-applicable on macOS, where exercise-package-managers.sh does
+# it, and on Windows, where nothing here can answer a terminal's question.
 #
 # Usage:
 #   exercise-desktop-upgrade.sh <rid> <candidates-dir> <cli-version> <cli-dir> <output-dir>
@@ -68,7 +70,7 @@ export KEYPASTE_CRASH_URL=none
 readonly SELF="${BASH_SOURCE[0]}"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 readonly ROOT
-readonly CHECKS=(install-lower fixture upgrade data-after-upgrade interrupted downgrade-refused uninstall)
+readonly CHECKS=(install-lower fixture upgrade data-after-upgrade interrupted downgrade-refused uninstall removes-itself)
 readonly LOWER='0.0.1-upgrade'
 readonly HIGHER='0.0.2-upgrade'
 readonly THIRD='0.0.3-upgrade'
@@ -282,6 +284,19 @@ classify() {
     fi
   fi
   emit uninstall
+
+  if [ "$platform" != linux ]; then
+    result=not-applicable; why='exercise-package-managers.sh removes the Mac app this way'
+    [ "$platform" = macos ] || why='nothing here can answer the question keypaste uninstall asks in a Windows terminal'
+    if [ -n "$blocked" ]; then result=unreached; why="$blocked did not pass"; fi
+  elif judge removes-itself; then
+    if [ "$(fact_of "$dir" app_after_removing_itself)" != absent ]; then result=contradiction; why="the AppImage is still at $(fact_of "$dir" app_after_removing_itself)"
+    elif [ "$(fact_of "$dir" home_after_removing_itself)" != absent ]; then result=contradiction; why="keypaste's folder still holds: $(fact_of "$dir" home_after_removing_itself)"
+    elif [ "$(fact_of "$dir" vault_after_removing_itself)" != identical ]; then result=contradiction; why='the vault changed or went as keypaste removed itself'
+    else result=pass; why="keypaste uninstall removed the AppImage and ~/.keypaste, and the vault is untouched"
+    fi
+  fi
+  emit removes-itself
 }
 
 # --- recording ------------------------------------------------------------------------------------
@@ -969,6 +984,20 @@ uninstall() {
   read_after uninstall
 }
 
+# The image is the higher candidate again, which uninstall just deleted.
+removes_itself() {
+  local app before
+  app="$(candidate "$HIGHER")" || return 1
+  APP="$APPS/$(basename "$app")"
+  place "$app" "$APP"
+  before="$(sha256_of "$VAULT")"
+  answered "$APP" cli uninstall > "$OUT/removes-itself.log" 2>&1 || { echo "keypaste uninstall, answered y, exited $?: $(tail -n 3 "$OUT/removes-itself.log" | tr '\r\n' '  ')"; return 1; }
+  if [ -e "$APP" ]; then fact app_after_removing_itself "$APP"; else fact app_after_removing_itself absent; fi
+  if [ -e "$HOME_DIR" ]; then fact home_after_removing_itself "[$(find "$HOME_DIR" -mindepth 1 | tr '\n' ' ')]"; else fact home_after_removing_itself absent; fi
+  if [ -f "$VAULT" ] && [ "$(sha256_of "$VAULT")" = "$before" ]; then fact vault_after_removing_itself identical; else fact vault_after_removing_itself changed; fi
+  echo "answered y to the AppImage's keypaste uninstall"
+}
+
 # shellcheck disable=SC2016 # PowerShell expands its own variables, not bash.
 environment() {
   local os sha
@@ -1016,7 +1045,7 @@ run_all() {
       if [ "$PLATFORM" = macos ]; then unlock_upgraded; fi
       act interrupt interrupt || true
       if [ "$PLATFORM" = windows ]; then act downgrade downgrade || true; fi
-      act uninstall uninstall || true
+      if act uninstall uninstall && [ "$PLATFORM" = linux ]; then act removes-itself removes_itself || true; fi
     fi
   fi
   app_stop
@@ -1117,12 +1146,16 @@ selftest() {
   passing_linux() {
     passing "$1"
     drop_action "$1" downgrade
+    set_fact "$1" app_after_removing_itself absent
+    set_fact "$1" home_after_removing_itself absent
+    set_fact "$1" vault_after_removing_itself identical
     printf '%s\n' \
       '{"action":"window","status":"ok","detail":"window keypaste"}' \
       '{"action":"unlocked","status":"ok","detail":"found id:LockButton"}' \
       '{"action":"settings","status":"ok","detail":"clicked id:RailSettings at 26,400"}' \
       '{"action":"link-cli","status":"ok","detail":"\u0027id:LinkCli\u0027 is on"}' \
-      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' >> "$work/$1/driver.jsonl"
+      '{"action":"linked","status":"ok","detail":"id:LinkCli is on, its work done"}' \
+      '{"action":"removes-itself","status":"ok","detail":"answered y"}' >> "$work/$1/driver.jsonl"
     set_fact "$1" platform linux
     set_fact "$1" terminal_expected "$link"
     set_fact "$1" shell_profile '/home/runner/.profile; set aside /home/runner/.bash_profile, which read: export NVM_DIR=...'
@@ -1318,6 +1351,14 @@ selftest() {
   set_fact linux-interrupt-broke-the-link terminal_after_interrupt $'fails\t/home/runner/.local/bin/keypaste exited 127: not found'
   passing_linux linux-uninstall-link-gone
   set_fact linux-uninstall-link-gone terminal_after_uninstall absent
+  passing_linux linux-kept-itself
+  set_fact linux-kept-itself app_after_removing_itself /home/runner/Applications/keypaste.AppImage
+  passing_linux linux-kept-its-folder
+  set_fact linux-kept-its-folder home_after_removing_itself '[/home/runner/.keypaste/audit.jsonl ]'
+  passing_linux linux-took-the-vault
+  set_fact linux-took-the-vault vault_after_removing_itself changed
+  passing_linux linux-would-not-remove-itself
+  refuse_action linux-would-not-remove-itself removes-itself 'keypaste uninstall, answered y, exited 2'
 
   # macOS.
   passing_macos macos
@@ -1353,7 +1394,9 @@ selftest() {
   set_fact macos-uninstall-left-the-app installed_app_after_uninstall /Applications/keypaste.app
 
   local check
-  for check in "${CHECKS[@]}"; do expect all-pass "$check" pass; done
+  for check in "${CHECKS[@]}"; do
+    if [ "$check" = removes-itself ]; then expect all-pass "$check" not-applicable; else expect all-pass "$check" pass; fi
+  done
   expect lower-not-installed install-lower unreached
   expect lower-not-installed fixture unreached
   expect lower-not-installed uninstall unreached
@@ -1398,7 +1441,9 @@ selftest() {
   expect no-read-back interrupted unreached
   expect unfinished install-lower harness-failure
   expect unfinished uninstall harness-failure
-  for check in "${CHECKS[@]}"; do expect rehearsal "$check" pass; done
+  for check in "${CHECKS[@]}"; do
+    if [ "$check" = removes-itself ]; then expect rehearsal "$check" not-applicable; else expect rehearsal "$check" pass; fi
+  done
 
   expect install-off-path install-lower contradiction
   expect install-off-path fixture unreached
@@ -1437,9 +1482,13 @@ selftest() {
   expect linux-older-took-the-link upgrade contradiction
   expect linux-interrupt-broke-the-link interrupted contradiction
   expect linux-uninstall-link-gone uninstall pass
+  expect linux-kept-itself removes-itself contradiction
+  expect linux-kept-its-folder removes-itself contradiction
+  expect linux-took-the-vault removes-itself contradiction
+  expect linux-would-not-remove-itself removes-itself unreached
 
   for check in "${CHECKS[@]}"; do
-    if [ "$check" = downgrade-refused ]; then expect macos "$check" not-applicable; else expect macos "$check" pass; fi
+    if [ "$check" = downgrade-refused ] || [ "$check" = removes-itself ]; then expect macos "$check" not-applicable; else expect macos "$check" pass; fi
   done
   expect macos-not-linked fixture unreached
   expect macos-no-login-item fixture unreached
