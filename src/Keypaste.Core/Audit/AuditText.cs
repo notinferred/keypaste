@@ -94,7 +94,7 @@ public static class AuditText
                 doubted && unverified!.Contains(entry.Line) ? UnverifiedMark : " ",
                 When(entry),
                 Who(entry),
-                Folded(entry) is { Length: > 0 } folded ? folded : Or(Place(entry)),
+                Or(What(entry)),
                 Or(entry.Decision),
                 entry.ReasonUnread ? $"{Or(entry.Method)} {UnreadMark}" : Or(entry.Method),
             ]);
@@ -139,6 +139,32 @@ public static class AuditText
         AuditActor.Keypaste => entry.Client.Length > 0 ? entry.Client : "keypaste",
         _ => Or(entry.Client),
     };
+
+    // A rule's change names its agent as that agent is recorded, so the row matches the agent's own rows and what --agent finds.
+    private static string What(AuditEntry entry) =>
+        Folded(entry) is { Length: > 0 } folded ? folded
+        : RulesChange(entry, entry.Agent) is { Length: > 0 } change ? (entry.Entry.Length > 0 ? $"{change}, {entry.Entry}" : change)
+        : Place(entry);
+
+    /// <summary>What a line did to an agent's rules or standing answers, in words, for the CLI and the app alike.</summary>
+    /// <param name="entry">A line of the log.</param>
+    /// <param name="agent">The agent the line changed, as the reader names it, or empty when it names none.</param>
+    /// <returns><c>Changed settings for claude-code</c> and the like, or empty for a line that changed none.</returns>
+    public static string RulesChange(AuditEntry entry, string agent)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(agent);
+
+        if (!string.Equals(entry.Tool, AuditTools.AccessChange, StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
+
+        var change = string.Equals(entry.Method, AuditLog.Wire(AuditMethod.UntilLockedEnded), StringComparison.Ordinal) ? "Always allow ended"
+            : entry.Granted ? "Changed settings"
+            : "Asked to change settings";
+        return agent.Length > 0 ? $"{change} for {agent}" : change;
+    }
 
     /// <summary>What a summary or removal line stands for, in words, for the CLI and the app alike.</summary>
     /// <param name="entry">A line of the log.</param>

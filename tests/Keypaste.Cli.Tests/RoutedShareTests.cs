@@ -467,7 +467,7 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.True(_server.Shares.ContainsKey(id), "a link its terminal confirmed was ended");
         Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
-        Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.DoesNotContain(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
     }
 
     /// <summary>A connection attached to the owner as a terminal's is, for sending it edits and receipts by hand.</summary>
@@ -550,7 +550,7 @@ public sealed class RoutedShareTests : IDisposable
         Eventually.Holds(() => !_server.Shares.ContainsKey(first), _ownerWait, "the first link, never confirmed, still opens after a second was made");
         Assert.True(_server.Shares.ContainsKey(second));
         Assert.Equal(1, owner.PendingReceipts);
-        Assert.Contains(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
     }
 
     /// <summary>A terminal older than receipts asks for none, so its link counts as received once the reply is written and is never ended.</summary>
@@ -606,7 +606,7 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.False(_server.Shares.ContainsKey(made), "the link whose reply never reached its terminal still opens");
         Assert.Contains(_server.Requests, seen => seen.Method == HttpMethod.Delete && seen.Uri.AbsolutePath.EndsWith(made, StringComparison.Ordinal));
-        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
         Assert.Empty(Recorded());
     }
 
@@ -658,7 +658,7 @@ public sealed class RoutedShareTests : IDisposable
 
         Assert.True(_server.Shares.ContainsKey(made));
         Assert.DoesNotContain(_server.Requests, seen => seen.Method == HttpMethod.Delete);
-        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal));
+        Assert.Contains(owner.AuditLines(), line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal) && line.Contains("\"undeliverable\"", StringComparison.Ordinal) && line.Contains("\"actor\":\"terminal\"", StringComparison.Ordinal));
     }
 
     /// <summary>Makes a link through the app as a terminal would, and returns its id.</summary>

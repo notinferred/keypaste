@@ -66,8 +66,8 @@ internal sealed record LogRow
     /// <summary>Whether an agent acted, which the actor's agent mark says; never the person, their browser, keypaste's own programs or a token.</summary>
     internal bool ByAgent => Source.Actor == AuditActor.Agent;
 
-    /// <summary>Whether a token's run made the request, in a line an earlier keypaste wrote.</summary>
-    internal bool ByToken => IsTokenRun(Source);
+    /// <summary>Whether the Agents filter lists the row.</summary>
+    internal bool UnderAgents => Source.ListedUnder == AuditActor.Agent;
 
     /// <summary>The sentence's verb, as the record's action says it, or as the log words a value used or asked for: <c>Used</c>, <c>Asked for</c>.</summary>
     internal string Verb { get; private init; } = string.Empty;
@@ -160,8 +160,8 @@ internal sealed record LogRow
     /// <summary>Whether this release was served under a reason no person read (THREATS.md T-12).</summary>
     internal bool ReasonUnread => Source.ReasonUnread;
 
-    /// <summary>Whether the person did this themselves, in keypaste or in their browser, rather than an agent, a terminal or a token asking.</summary>
-    internal bool ByYou => Source.Actor is AuditActor.Person or AuditActor.Browser;
+    /// <summary>Whether the You filter lists the row: what the person did, in keypaste or in their browser.</summary>
+    internal bool UnderYou => Source.ListedUnder is AuditActor.Person or AuditActor.Browser;
 
     /// <summary>Whether the person's paired browser made the request, through keypaste's extension.</summary>
     internal bool ByBrowser => Source.ByBrowser;
@@ -304,9 +304,6 @@ internal sealed record LogRow
     /// <summary>An agent by its tool's display name, or by its own.</summary>
     private static string AgentName(string agent) => McpClientCatalog.Find(agent)?.DisplayName ?? agent;
 
-    /// <summary>What was done to an agent's rules, naming the agent.</summary>
-    private static string ForAgent(string action, AuditEntry entry) => entry.Agent.Length > 0 ? $"{action} for {AgentName(entry.Agent)}" : action;
-
     private static string ActionOf(AuditEntry entry)
     {
         if (Is(entry.Method, "share-created"))
@@ -325,8 +322,7 @@ internal sealed record LogRow
             AuditTools.Summary => "Looked up, in one line for the day",
             AuditTools.Removed => "Removed older days",
             "run" => entry.Granted ? "Ran with" : "Requested",
-            "access_change" when Is(entry.Method, "until-locked-ended") => ForAgent("Always allow ended", entry),
-            "access_change" => ForAgent(entry.Granted ? "Changed settings" : "Asked to change settings", entry),
+            AuditTools.AccessChange => AuditText.RulesChange(entry, AgentName(entry.Agent)),
             "terminal_edit" => entry.Granted ? "Changed from a terminal" : "Asked to change from a terminal",
             AuditTools.ItemExists => "Asked from a terminal whether it exists",
             AuditTools.WaitForUnlock => "Waited for the unlock",

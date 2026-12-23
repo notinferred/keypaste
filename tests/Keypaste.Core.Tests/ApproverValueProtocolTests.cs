@@ -97,6 +97,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
 
         var value = _log.Lines().First(line => line.GetProperty("tool").GetString() == AuditTools.Value);
         Assert.Equal(ValueRequestRules.TypedByThePerson, value.GetProperty("origin").GetString());
+        Assert.Equal("agent", value.GetProperty("actor").GetString());
         LogHoldsNo(_typed);
     }
 
@@ -615,6 +616,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         Assert.Equal(EnvOutcome.Resolved, reply.Set.Outcome);
         Assert.Equal(_typed, reply.Set.Variables.Single(variable => variable.Key == "STRIPE_KEY").Value);
         Assert.Null(Reopened(vault => vault.ReadField(EnvStore.VariableItem("acme", "STRIPE_KEY"), "STRIPE_KEY")));
+        Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Value).GetProperty("actor").GetString());
         LogHoldsNo(_typed);
     }
 

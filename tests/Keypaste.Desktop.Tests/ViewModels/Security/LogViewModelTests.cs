@@ -583,6 +583,26 @@ public sealed class LogViewModelTests : IDisposable
         Assert.Equal("Changed settings for Claude Code", Assert.Single(model.Rows).Action);
     }
 
+    /// <summary>Lines from before lines said who acted, where they can't tell, stay under the filter that listed them: a share and a bundle under You, a pick under Agents, with no mark on any.</summary>
+    [Fact]
+    public void Earlier_lines_that_cannot_tell_stay_under_the_filter_that_listed_them()
+    {
+        static string Line(int seq, string client, string tool, string method) =>
+            $$"""{"v":2,"ts":"2026-07-26T09:0{{seq}}:00.000Z","seq":{{seq}},"pid":1,"client":{"name":"{{client}}"},"tool":"{{tool}}","args":{"entry":"work/github"},"decision":"granted","method":"{{method}}"}""";
+
+        File.WriteAllLines(
+            KeypasteHome.AuditPath(_home.Home),
+            [Line(1, "keypaste share", "share", "share-created"), Line(2, "keypaste token bundle", "token bundle", "token"), Line(3, "keypaste run", "pick_variable_item", "prompt")]);
+        var model = new LogViewModel(_home.Home);
+
+        Assert.Equal(["keypaste run", "keypaste token bundle", "keypaste share"], model.Rows.Select(row => row.Actor));
+        Assert.DoesNotContain(model.Rows, row => row.ByAgent);
+        model.Show(LogFilter.You);
+        Assert.Equal(["keypaste token bundle", "keypaste share"], model.Rows.Select(row => row.Actor));
+        model.Show(LogFilter.Agents);
+        Assert.Equal("keypaste run", Assert.Single(model.Rows).Actor);
+    }
+
     /// <summary>
     /// The browser's requests are the person's, in their browser: Your browser keeps them alone, You keeps them with the
     /// person's shares, and Agents never holds one, so an agent's requests are never mixed with the person's autofill.

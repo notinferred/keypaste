@@ -36,8 +36,8 @@ public sealed class EarlierLinesTests : IDisposable
         { "\"name\":\"keypaste\"", "item_exists", "\"entry\":\"work/github\"", "looked-up", "", AuditActor.Terminal },
         { "\"name\":\"keypaste app\"", "vault_merge", "", "merged", "", AuditActor.Keypaste },
         { "\"name\":\"keypaste app\"", "kind_change", "\"entry\":\"work/github\"", "prompt", "", AuditActor.Person },
-        { "\"name\":\"keypaste share\"", "share", "\"entry\":\"work/github\",\"field\":\"password\"", "share-created", "", AuditActor.Person },
-        { "\"name\":\"keypaste share\"", "share", "\"entry\":\"work/github\",\"field\":\"password\"", "share-revoked", "", AuditActor.Person },
+        { "\"name\":\"keypaste share\"", "share", "\"entry\":\"work/github\",\"field\":\"password\"", "share-created", "", null },
+        { "\"name\":\"keypaste share\"", "share", "\"entry\":\"work/github\",\"field\":\"password\"", "share-revoked", "", null },
         { "\"name\":\"kabnajpeogcbndlfgibmhiichfkgpdla\",\"label\":\"laptop\"", "browser", "\"field\":\"fill\"", "picked", "", AuditActor.Browser },
         { "\"name\":\"kabnajpeogcbndlfgibmhiichfkgpdla\",\"label\":\"laptop\"", "browser", "\"field\":\"remove\"", "removed", "", AuditActor.Person },
         { "\"name\":\"kabnajpeogcbndlfgibmhiichfkgpdla\",\"label\":\"laptop\"", "browser", "\"field\":\"trust\"", "removed", "", AuditActor.Person },
@@ -65,6 +65,59 @@ public sealed class EarlierLinesTests : IDisposable
         var entry = Read(Line(client, tool, args, method, rest));
 
         Assert.Equal((actor, (AuditActor?)null), (entry.Actor, entry.RecordedActor));
+    }
+
+    /// <summary>A refused run of the app's own Run was written as a terminal's is, so only a refusal that came after the person was asked, which the app's Run never is, says a terminal ran it.</summary>
+    [Theory]
+    [InlineData("prompt", AuditActor.Terminal)]
+    [InlineData("timed-out", AuditActor.Terminal)]
+    [InlineData("cooldown", AuditActor.Terminal)]
+    [InlineData("busy", AuditActor.Terminal)]
+    [InlineData("name-denied", AuditActor.Terminal)]
+    [InlineData("invalid-request", null)]
+    [InlineData("out-of-scope", null)]
+    [InlineData("vault-locked", null)]
+    [InlineData("no-session", null)]
+    [InlineData("vault-changed", null)]
+    [InlineData("cancelled", null)]
+    [InlineData("no-approver", null)]
+    [InlineData("failed", null)]
+    public void An_earlier_refused_run_says_a_terminal_ran_it_only_where_the_person_was_asked(string method, AuditActor? actor)
+    {
+        var entry = Read(Line("\"name\":\"keypaste run --session\"", "run", "\"entry\":\"env/acme/dev\"", method, string.Empty).Replace("granted", "denied", StringComparison.Ordinal));
+
+        Assert.Equal((actor, "keypaste run --session"), (entry.Actor, entry.Client));
+        Assert.Equal(actor ?? AuditActor.Agent, entry.ListedUnder);
+    }
+
+    /// <summary>A filter by who acted keeps an earlier line that can't tell where it was listed before lines told: a share and a bundle with the person's, anything else with an agent's.</summary>
+    [Theory]
+    [InlineData("\"name\":\"keypaste share\"", "share", "share-created", null, AuditActor.Person)]
+    [InlineData("\"name\":\"keypaste share\"", "share", "share-revoked", null, AuditActor.Person)]
+    [InlineData("\"name\":\"keypaste token bundle\"", "token bundle", "token", AuditActor.Terminal, AuditActor.Person)]
+    [InlineData("\"name\":\"keypaste run --token\"", "run", "token", AuditActor.Terminal, AuditActor.Agent)]
+    [InlineData("\"name\":\"keypaste run\"", "pick_variable_item", "prompt", null, AuditActor.Agent)]
+    [InlineData("", "a_tool_no_release_had", "prompt", null, AuditActor.Agent)]
+    [InlineData("\"name\":\"keypaste set\"", "terminal_edit", "prompt", AuditActor.Terminal, AuditActor.Terminal)]
+    [InlineData("\"name\":\"keypaste app\"", "request_credential", "prompt", AuditActor.Agent, AuditActor.Agent)]
+    public void An_earlier_line_that_cannot_tell_stays_where_a_filter_listed_it(string client, string tool, string method, AuditActor? actor, AuditActor listed)
+    {
+        var entry = Read(Line(client, tool, string.Empty, method, string.Empty));
+
+        Assert.Equal((actor, (AuditActor?)listed), (entry.Actor, entry.ListedUnder));
+    }
+
+    /// <summary>A line that records who acted is listed under that party alone, whatever its tool, and under none when this keypaste does not know the kind.</summary>
+    [Theory]
+    [InlineData("terminal", "share", "share-created", AuditActor.Terminal)]
+    [InlineData("person", "share", "share-created", AuditActor.Person)]
+    [InlineData("terminal", "pick_variable_item", "prompt", AuditActor.Terminal)]
+    [InlineData("a-later-kind", "share", "share-created", null)]
+    public void A_line_that_names_its_actor_is_listed_under_that_party_alone(string word, string tool, string method, AuditActor? listed)
+    {
+        var entry = Read(Line("\"name\":\"keypaste share\"", tool, string.Empty, method, $",\"actor\":\"{word}\""));
+
+        Assert.Equal((listed, listed), (entry.Actor, entry.ListedUnder));
     }
 
     /// <summary>An earlier change to an agent's rules held the agent as its client's label: it is read as what was changed, and the client's name says who changed it.</summary>

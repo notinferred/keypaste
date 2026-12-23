@@ -175,9 +175,12 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         await client.RequestAsync(Credential() with { ClientName = name, ClientLabel = name }, Token);
         await client.RequestSetAsync(LinkedSet() with { ClientName = name, ClientLabel = name }, Token);
         await client.ReleaseRunAsync(Run() with { ClientName = name, ClientLabel = name }, Token);
+        await client.RequestValueAsync(new ValueRequest { Project = "acme-api", Stage = "dev", Variable = "NEW_KEY", Reason = "seed", Exposure = ["**"], ClientName = name, ClientLabel = name, Vault = VaultPath, Session = "session-one" }, Token);
+        await client.SaveAsync(new SaveRequest { Item = "work/github", Field = "password", Reason = "rotate", Exposure = ["**"], ClientName = name, ClientLabel = name, Vault = VaultPath, Session = "session-one" }, Token);
+        await client.ChangeItemAsync(new ItemChangeRequest { Entry = "work/github", Change = ItemChangeRules.MoveToRecycleBin, Reason = "unused", Exposure = ["**"], ClientName = name, ClientLabel = name, Vault = VaultPath, Session = "session-one" }, Token);
 
         var lines = _log.Lines();
-        Assert.Equal(["find_access", "list_entry_names", "request_credential", "request_linked_set", "run"], lines.Select(line => line.GetProperty("tool").GetString()).Distinct().Order(StringComparer.Ordinal));
+        Assert.Equal(["find_access", "list_entry_names", "request_credential", "request_item_change", "request_linked_set", "request_save", "request_value", "run"], lines.Select(line => line.GetProperty("tool").GetString()).Distinct().Order(StringComparer.Ordinal));
         Assert.All(lines, line => Assert.Equal(("agent", name), (line.GetProperty("actor").GetString(), line.GetProperty("client").GetProperty("name").GetString())));
         Assert.True(AuditReader.TryRead(_log.Path, out var entries, out _, out var error), error);
         Assert.All(entries, entry => Assert.Equal(name, entry.Client));

@@ -32,7 +32,7 @@ public sealed class LogRowActorTests : IDisposable
     {
         var row = Row($$$"""{"v":2,"ts":"2026-12-01T10:00:00.000Z","seq":0,"pid":1,"client":{"name":"{{{name}}}"},"tool":"request_credential","args":{"entry":"work/github","field":"username"},"decision":"granted","method":"prompt","reason":"a person allowed it"}""");
 
-        Assert.Equal((true, false, name), (row.ByAgent, row.ByYou, row.Actor));
+        Assert.Equal((true, false, name), (row.ByAgent, row.UnderYou, row.Actor));
         Assert.Contains($", {name}, an agent, ", row.RowName, StringComparison.Ordinal);
         Assert.Equal("Allowed once", row.Result);
     }
@@ -48,7 +48,7 @@ public sealed class LogRowActorTests : IDisposable
 
         Assert.True(AuditReader.TryRead(Path.Combine(agents.Fixture.Home, "audit.jsonl"), out var entries, out _, out var error), error);
         var row = LogRow.From(Assert.Single(entries, entry => entry.Tool == "access_change"), verified: true, TimeProvider.System);
-        Assert.Equal((LogRow.You, true, false), (row.Actor, row.ByYou, row.ByAgent));
+        Assert.Equal((LogRow.You, true, false), (row.Actor, row.UnderYou, row.ByAgent));
         Assert.StartsWith("Changed settings for Claude Code", row.Sentence, StringComparison.Ordinal);
         Assert.Contains($", {LogRow.You}, Changed settings for Claude Code", row.RowName, StringComparison.Ordinal);
         Assert.DoesNotContain("an agent", row.RowName, StringComparison.Ordinal);
@@ -62,7 +62,7 @@ public sealed class LogRowActorTests : IDisposable
     {
         var row = Row($$$"""{"v":2,"ts":"2026-12-01T10:00:00.000Z","seq":0,"pid":1,"client":{"name":"{{{client}}}","label":"claude-code"},"tool":"access_change","args":{},"decision":"granted","method":"rules-changed","reason":"changed and sealed on this computer"}""");
 
-        Assert.Equal((actor, byYou, false), (row.Actor, row.ByYou, row.ByAgent));
+        Assert.Equal((actor, byYou, false), (row.Actor, row.UnderYou, row.ByAgent));
         Assert.Equal("Changed settings for Claude Code", row.Action);
         Assert.Equal("changed and sealed on this computer", row.Detail);
         Assert.DoesNotContain("an agent", row.RowName, StringComparison.Ordinal);
@@ -80,7 +80,7 @@ public sealed class LogRowActorTests : IDisposable
     {
         var row = Row($$$"""{"v":2,"ts":"2026-12-01T10:00:00.000Z","seq":0,"pid":1,"actor":"{{{kind}}}","client":{"name":"keypaste-something"},"tool":"run","args":{"entry":"env/acme/dev"},"decision":"granted","method":"prompt","reason":"2 variable(s)"}""");
 
-        Assert.Equal((actor, byYou, byAgent), (row.Actor, row.ByYou, row.ByAgent));
+        Assert.Equal((actor, byYou, byAgent), (row.Actor, row.UnderYou, row.ByAgent));
         Assert.Equal(byAgent, row.RowName.Contains(", an agent,", StringComparison.Ordinal));
         Assert.Equal(kind == "hook" ? "Allowed in this terminal" : "Allowed once", row.Result);
     }

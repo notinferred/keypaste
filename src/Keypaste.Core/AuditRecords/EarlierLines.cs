@@ -31,10 +31,20 @@ internal static class EarlierLines
         AuditTools.Run => Ran(line),
         AuditTools.Pick => Picked(line),
 
-        // A share's line says the same whether the app or a terminal made the link, and either is the person's.
-        _ when Is(line.Method, AuditMethod.ShareCreated) || Is(line.Method, AuditMethod.ShareRevoked) => AuditActor.Person,
+        // A share's line says the same whether the app or a terminal made or ended the link.
+        _ when IsShare(line) => null,
         _ when Is(line.Method, AuditMethod.Checkpoint) => AuditActor.Keypaste,
         _ => line.Client.Length > 0 && !IsOwnProgram(line) ? AuditActor.Agent : null,
+    };
+
+    /// <summary>The kind of party a filter by who acted lists an earlier line under, so that one that can't tell stays where it was listed before lines told.</summary>
+    /// <param name="line">A line that names no actor.</param>
+    /// <returns>Who acted where the line can tell; the person for a share or a bundle, and an agent for a token's run and anything else.</returns>
+    internal static AuditActor ListedUnder(AuditEntry line) => line switch
+    {
+        _ when IsShare(line) || line.Tool == AuditTools.TokenBundle => AuditActor.Person,
+        { Tool: AuditTools.Run } when Is(line.Method, AuditMethod.Token) => AuditActor.Agent,
+        _ => ActorOf(line) ?? AuditActor.Agent,
     };
 
     /// <summary>The agent a change to the rules was about, which such a line held as its client's label, or empty.</summary>
@@ -64,9 +74,17 @@ internal static class EarlierLines
         _ when Is(line.Method, AuditMethod.Token) => AuditActor.Terminal,
         _ when Is(line.Method, AuditMethod.Pressed) || line.Reason.EndsWith(RequestRecords.ConfirmedInApp, StringComparison.Ordinal) => AuditActor.Person,
         _ when line.Name.StartsWith(RequestRecords.ShellHookClient, StringComparison.Ordinal) => AuditActor.Hook,
-        _ when IsOwnProgram(line) => AuditActor.Terminal,
+
+        // A run started in the app and refused was written as a terminal's is; only a terminal's is put to the person.
+        _ when IsOwnProgram(line) => line.Name != RequestRecords.SessionRunner || line.Granted || WasPutToThePerson(line) ? AuditActor.Terminal : null,
         _ => AuditActor.Agent,
     };
+
+    private static bool WasPutToThePerson(AuditEntry line) =>
+        Is(line.Method, AuditMethod.Prompt) || Is(line.Method, AuditMethod.TimedOut) || Is(line.Method, AuditMethod.Cooldown)
+        || Is(line.Method, AuditMethod.Busy) || Is(line.Method, AuditMethod.NameDenied);
+
+    private static bool IsShare(AuditEntry line) => Is(line.Method, AuditMethod.ShareCreated) || Is(line.Method, AuditMethod.ShareRevoked);
 
     private static AuditActor? Picked(AuditEntry line) => line switch
     {

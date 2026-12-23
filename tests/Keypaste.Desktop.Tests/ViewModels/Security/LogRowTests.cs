@@ -42,7 +42,7 @@ public sealed class LogRowTests
         Assert.Equal("DATABASE_URL", row.Secrets);
         Assert.Equal("env/acme-api/dev", row.WhereInFull);
         Assert.Equal("Claude Code", row.Actor);
-        Assert.False(row.ByYou);
+        Assert.False(row.UnderYou);
     }
 
     // SECURITY law 3: a set a folder's file released from another unlocked vault names that vault beside the one asked.
@@ -168,10 +168,10 @@ public sealed class LogRowTests
         var unnamed = Row(browser with { Field = "pair", Decision = "denied", Label = string.Empty, Client = string.Empty });
         var removed = Row(browser with { Field = "remove", Method = "removed" });
 
-        Assert.Equal(("Chrome on studio", true, true, false), (fill.Actor, fill.ByYou, fill.ByBrowser, fill.IsLookup));
+        Assert.Equal(("Chrome on studio", true, true, false), (fill.Actor, fill.UnderYou, fill.ByBrowser, fill.IsLookup));
         Assert.Equal(("Listed logins by name", true, true), (lookup.Action, lookup.ByBrowser, lookup.IsLookup));
         Assert.Equal("Your browser", unnamed.Actor);
-        Assert.Equal((LogRow.You, true, false), (removed.Actor, removed.ByYou, removed.ByBrowser));
+        Assert.Equal((LogRow.You, true, false), (removed.Actor, removed.UnderYou, removed.ByBrowser));
         Assert.Contains("extension kabnajpeogcbndlfgibmhiichfkgpdla, pairing Chrome on studio", fill.Detail, StringComparison.Ordinal);
         Assert.DoesNotContain("agent", fill.Detail, StringComparison.Ordinal);
     }
@@ -190,8 +190,8 @@ public sealed class LogRowTests
         Assert.Equal("Stopped allowing a sign-in frame", removed.Action);
 
         // Each is the person's, in their browser but for the trust they removed in keypaste, and none is a lookup to hide.
-        Assert.All([continued, trusted, refused], row => Assert.Equal((true, true, false), (row.ByYou, row.ByBrowser, row.IsLookup)));
-        Assert.Equal((LogRow.You, true, false, false), (removed.Actor, removed.ByYou, removed.ByBrowser, removed.IsLookup));
+        Assert.All([continued, trusted, refused], row => Assert.Equal((true, true, false), (row.UnderYou, row.ByBrowser, row.IsLookup)));
+        Assert.Equal((LogRow.You, true, false, false), (removed.Actor, removed.UnderYou, removed.ByBrowser, removed.IsLookup));
     }
 
     [Fact]
@@ -265,20 +265,20 @@ public sealed class LogRowTests
         Assert.Equal("acme-api · staging", row.WhereInFull);
         Assert.Equal("Token", row.Result);
         Assert.Equal(LogTone.Info, row.Tone);
-        Assert.False(row.ByYou);
+        Assert.False(row.UnderYou);
     }
 
     [Fact]
-    public void A_share_is_yours_and_a_link()
+    public void An_earlier_share_names_the_command_it_holds_and_not_who_and_stays_under_You()
     {
         var row = Row(Entry("share", "granted", "share-created") with { Client = "keypaste share", Entry = "env/acme-api/dev/STRIPE_SECRET_KEY", Field = "password" });
 
-        Assert.Equal(LogRow.You, row.Actor);
+        Assert.Equal("keypaste share", row.Actor);
         Assert.Equal("Shared", row.Action);
         Assert.Equal("STRIPE_SECRET_KEY", row.Secrets);
         Assert.Equal("Shared", row.Result);
         Assert.Equal(LogTone.Muted, row.Tone);
-        Assert.True(row.ByYou);
+        Assert.True(row.UnderYou);
     }
 
     /// <summary>A share reads as a link for its lifetime (A40), read back through the core's own reason format; who it went to stays in the chosen row's account.</summary>
@@ -388,7 +388,7 @@ public sealed class LogRowTests
 
         Assert.Equal("Chrome on studio · 14 lookups on 2026-06-01", $"{row.Actor} · {row.Subject}");
         Assert.Equal(("Looked up, in one line for the day", "Summary", LogTone.Muted), (row.Action, row.Result, row.Tone));
-        Assert.Equal((true, true, true), (row.ByYou, row.ByBrowser, row.IsLookup));
+        Assert.Equal((true, true, true), (row.UnderYou, row.ByBrowser, row.IsLookup));
         Assert.Contains("extension kabnajpeogcbndlfgibmhiichfkgpdla, pairing Chrome on studio", row.Detail, StringComparison.Ordinal);
     }
 

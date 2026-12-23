@@ -720,12 +720,17 @@ public sealed class LogVerbTests : IDisposable
             Record("keypaste app", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
             Record("you", "env/demo/STRIPE_KEY", AuditDecision.Granted, AuditMethod.Prompt),
             RequestRecords.AccessChange(new AuditClient(AuditActor.Person, "keypaste app", "1.0", null), "claude-code", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null),
-            RequestRecords.AccessChange(new AuditClient(AuditActor.Terminal, RequestRecords.RulesClient, "1.0", null), "cursor", string.Empty, AuditDecision.Granted, AuditMethod.RulesChanged, "changed", null, null));
+            RequestRecords.AccessChange(new AuditClient(AuditActor.Terminal, RequestRecords.RulesClient, "1.0", null), "cursor", string.Empty, AuditDecision.Denied, AuditMethod.Prompt, "not changed", null, null),
+            RequestRecords.UntilLockedEnded(byPerson: true, "cursor", "work/github", "password", "id", "removed", null, null));
 
         _cli.AssertExit(ExitCode.Success, _cli.Run("log"));
         Assert.Equal(
-            ["keypaste app (agent)", "you (agent)", "you", "keypaste agents"],
+            ["keypaste app (agent)", "you (agent)", "you", "keypaste agents", "you"],
             _cli.Out.Split(Environment.NewLine).Where(line => line.StartsWith("  2026-07-27", StringComparison.Ordinal)).Select(line => line[23..].Split("  ")[0]));
+
+        Assert.Contains("  Changed settings for claude-code  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Asked to change settings for cursor  ", _cli.Out, StringComparison.Ordinal);
+        Assert.Contains("  Always allow ended for cursor, work/github  ", _cli.Out, StringComparison.Ordinal);
 
         _cli.Stdout.GetStringBuilder().Clear();
         _cli.AssertExit(ExitCode.Success, _cli.Run("log", "--agent", "claude-code", "--json"));

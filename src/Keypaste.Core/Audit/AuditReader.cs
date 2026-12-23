@@ -35,6 +35,9 @@ public sealed record AuditEntry
     /// <remarks>Every reader asks this, and never a client's name, which an agent chooses (THREATS.md T-3).</remarks>
     public AuditActor? Actor => NamesActor || RecordedActor is not null ? RecordedActor : EarlierLines.ActorOf(this);
 
+    /// <summary>The kind of party a filter by who acted lists the line under: the one it records, or on an earlier line the one such a line was always listed under where it can't tell.</summary>
+    public AuditActor? ListedUnder => NamesActor || RecordedActor is not null ? RecordedActor : EarlierLines.ListedUnder(this);
+
     /// <summary>The agent whose rules or standing answers the line changed, or empty on any other line.</summary>
     public string Agent { get; init; } = string.Empty;
 
