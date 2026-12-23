@@ -172,7 +172,7 @@ internal sealed partial class EnvProjectViewModel
     private async Task<bool> RemovedAsync(Removes apply, string again)
     {
         string? stopped = null;
-        var write = await _session.WriteOrTakeBackAsync(vault => apply(vault, out stopped), changed => changed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => apply(vault, out stopped), changed => changed).ConfigureAwait(true);
 
         if (stopped is not { Length: > 0 } && write.Outcome == WriteOutcome.Saved)
         {

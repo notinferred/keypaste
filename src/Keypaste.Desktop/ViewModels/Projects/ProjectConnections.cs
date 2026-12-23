@@ -20,6 +20,9 @@ internal sealed record ProjectConnections
     /// <summary>Says an outcome in the window's toast with a button that takes it back; none says it without one.</summary>
     internal Action<string, ToastAction>? OfferUndo { get; init; }
 
+    /// <summary>Told when that button takes a change back after its project was left, so the screen now in view shows it; none tells nobody.</summary>
+    internal Action? UndoneElsewhere { get; init; }
+
     /// <summary>How the window asks "Discard …?" before something loses what was typed: the draft, what discards it, then what keeps it; none to lose it unasked.</summary>
     internal Action<string, Action, Action?>? AskDiscard { get; init; }
 

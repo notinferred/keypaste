@@ -1180,6 +1180,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
                     OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
+                    UndoneElsewhere = ShowChangeInView,
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -2675,7 +2676,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         ShowDone($"Saved keypaste {TerminalEdit.VerbOf(done.Action)} for {EntryNameSanitizer.SanitizePath(done.Item).Text}");
+        ShowChangeInView();
+    });
 
+    /// <summary>Shows a change made outside the screen in view on it: a terminal's edit, or an Undo pressed after its project was left.</summary>
+    private void ShowChangeInView()
+    {
         switch (Content)
         {
             case EntriesViewModel entries:
@@ -2689,7 +2695,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 env.Reload();
                 break;
         }
-    });
+    }
 
     private void OnEdited(object? sender, VaultEdit edit) => Post(() =>
     {

@@ -1125,6 +1125,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Nothing read out of the vault outlives this.</summary>
     public void Dispose()
     {
+        _left = true;
         Revealed = null;
         Variables = [];
         Profiles = [];

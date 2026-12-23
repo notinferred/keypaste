@@ -383,6 +383,45 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal(["payments › live"], page.ProjectLines.Cast<EnvironmentRow>().Select(line => line.Stage));
     }
 
+    /// <summary>A variable whose page was open goes to Trash with its stage or project, and Items opens on no page of it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_variable_open_when_its_stage_or_project_goes_is_closed(bool wholeProject)
+    {
+        using var shell = Shell();
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        item = item with { Uuid = _personal.Unlocked!.EntryUuid(item) };
+        shell.OpenEntry(item, _personal);
+        Items(shell).Detail!.Environments[0].OpenCommand!.Execute(null);
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+
+        (wholeProject ? project.BeginDeleteCommand : project.Columns.Single(column => column.Name == "prod").Remove!).Execute(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        Assert.Equal(wholeProject, Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject is null);
+        Assert.Equal(!wholeProject, shell.Projects.Any(row => row.Name == "billing"));
+        Assert.DoesNotContain("API_TOKEN (2)", Titles(All(shell)));
+        Assert.Null(Items(shell).Detail);
+        Assert.Contains(_personal.Unlocked!.ReadRecycled(), gone => gone.Title == "API_TOKEN (2)");
+    }
+
+    /// <summary>The same when it goes under its open page, as a merge from another computer does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_stage_or_project_merged_away_closes_its_open_variable(bool wholeProject)
+    {
+        using var shell = Shell();
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        shell.OpenEntry(item with { Uuid = _personal.Unlocked!.EntryUuid(item) }, _personal);
+
+        WriteUnder(shell, _personal, vault => wholeProject ? ProjectDeletion.Preview(vault, "billing").TryApply(vault, out _) : StageRemoval.Preview(vault, "billing", "prod").TryApply(vault, out _));
+
+        Assert.Null(Items(shell).Detail);
+        Assert.Null(Items(shell).Selected);
+    }
+
     /// <summary>A variable kept for what references it is in no project any more, so All items is where it is found.</summary>
     [Theory]
     [InlineData(true)]

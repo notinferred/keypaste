@@ -8,6 +8,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Projects;
 using Xunit;
 
@@ -98,6 +99,48 @@ public sealed class VariableSourceTests
         shell.Settle();
 
         Assert.True(EnvProfileNames.RequiresLiveApproval(Tags(shell.Session)));
+    });
+
+    /// <summary>The notice outlasts Projects, so its Undo pressed over the item's own page shows there too, in its project line and the sidebar's count.</summary>
+    [Fact]
+    public Task Undo_pressed_over_the_items_page_shows_on_that_page() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-take-out-page-", Seed);
+        var project = shell.OpenProject();
+        var count = shell.Shell.ProjectRowNamed("billing")!.CountText;
+        await TakeOut(project);
+        shell.Settle();
+        shell.Shell.OpenEntry(_resend with { Uuid = shell.Session.Unlocked!.EntryUuid(_resend) }, shell.Session);
+        shell.Settle();
+        var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        Assert.Equal(["billing \u203a prod"], Lines(items));
+
+        shell.Shell.Toasts.Shown.Single(shown => shown.Message.StartsWith("Took Resend", StringComparison.Ordinal)).ActCommand.Execute(null);
+        await shell.Session.WritingAsync(() => true);
+        shell.Settle();
+
+        Assert.Same(items, shell.Shell.Content);
+        Assert.Equal(2, items.Detail!.Environments.Count);
+        Assert.Equal(count, shell.Shell.ProjectRowNamed("billing")!.CountText);
+
+        static List<string> Lines(EntriesViewModel items) => [.. items.Detail!.ProjectLines.OfType<EnvironmentRow>().Select(line => line.Stage)];
+    });
+
+    /// <summary>An Undo no save could write changes nothing, says so and leaves the item out, so a later save can't put it back.</summary>
+    [Fact]
+    public Task An_undo_that_cant_be_saved_leaves_the_item_out() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-take-out-undo-fails-", Seed);
+        await TakeOut(shell.OpenProject());
+        shell.Settle();
+        File.WriteAllText(shell.Session.VaultPath!, "not a vault");
+
+        shell.Shell.Toasts.Shown.Single(shown => shown.Message.StartsWith("Took Resend", StringComparison.Ordinal)).ActCommand.Execute(null);
+        await shell.Session.WritingAsync(() => true);
+        shell.Settle();
+
+        Assert.Equal(["env:billing:prod"], Tags(shell.Session));
+        Assert.Contains(shell.Shell.Toasts.Shown, shown => shown.Tone == ToastTone.Warning);
     });
 
     /// <summary>An item another protected stage still holds is asked about as before, so the toast says nothing of agents.</summary>

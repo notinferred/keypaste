@@ -17,6 +17,12 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>Says an outcome with a button that takes it back.</summary>
     internal Action<string, ToastAction>? OfferUndo { get; init; }
 
+    /// <inheritdoc cref="ProjectConnections.UndoneElsewhere"/>
+    internal Action? UndoneElsewhere { get; init; }
+
+    /// <summary>Whether this project was left, so nothing of the vault is read back into it.</summary>
+    private bool _left;
+
     /// <summary>Whether an item is the project's own, made for a value typed in it.</summary>
     private bool IsOwn(EntryName item) => string.Equals(item.GroupPath, EnvConvention.GroupPath(Name), StringComparison.Ordinal);
 
@@ -223,7 +229,7 @@ internal sealed partial class EnvProjectViewModel
     private async Task<bool> RetagAsync(Func<Vault, bool> edit, string unchanged)
     {
         var save = Setup.PrepareSave();
-        var write = await save.WriteAsync(edit, undoes: true).ConfigureAwait(true);
+        var write = await save.WriteAsync(edit).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave ? unchanged : write.Problem("make this change again");
         _report(problem);
 
@@ -252,7 +258,7 @@ internal sealed partial class EnvProjectViewModel
         async Task UndoAsync()
         {
             var save = Setup.PrepareSave();
-            var write = await save.WriteAsync(vault => undo(vault, tags), undoes: true).ConfigureAwait(true);
+            var write = await save.WriteAsync(vault => undo(vault, tags)).ConfigureAwait(true);
 
             if (write.Outcome == WriteOutcome.NothingToSave)
             {
@@ -267,7 +273,14 @@ internal sealed partial class EnvProjectViewModel
                 await Setup.SavedAsync(save).ConfigureAwait(true);
             }
 
-            _screenChanged();
+            if (_left)
+            {
+                UndoneElsewhere?.Invoke();
+            }
+            else
+            {
+                _screenChanged();
+            }
         }
     }
 }

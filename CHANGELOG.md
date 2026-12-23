@@ -333,7 +333,6 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Undo of a move from another screen:** Undo in a move's notice works after you leave the list, where it did nothing. Undoing a move or a folder's deletion with its keys also takes the notice away.
 - **Gaps in the icon rail:** In a narrow window, the icons keep their places after an item or folder changes, where blank gaps opened between them.
 - **Dragging onto a folder:** The outline around a folder you drag items onto has the shape of its row, and the caption stands above it instead of covering its name.
-- **Deleting a project ends its terminals' permission:** A terminal you had allowed to load a project's variables kept that permission after you deleted the project, until the vault locked, so a project of the same name was loaded unasked. Deleting it now ends the permission, as renaming a stage does.
 - **Open item for a tag no stage reads:** Open item, beside a tag that puts its item in no stage, opened Items without choosing the item. It opens the item.
 - **The keyboard after widening the window:** With the keyboard on the project's name, widening the window until the sidebar returned left it on nothing. It moves to the project's row.
 - **Comments after quoted values in a `.env`:** A comment after a quoted value, as in `KEY="value" # note`, was left out without a word. The review counts it among what converting the file loses, and `keypaste project import` names its variable.
