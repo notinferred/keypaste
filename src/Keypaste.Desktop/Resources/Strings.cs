@@ -764,8 +764,6 @@ public static class Strings
     public static string Menu => Manager.GetString("Menu", CultureInfo.CurrentUICulture)!;
     public static string Merge => Manager.GetString("Merge", CultureInfo.CurrentUICulture)!;
     public static string Minimize => Manager.GetString("Minimize", CultureInfo.CurrentUICulture)!;
-    public static string MinimizeToTray => Manager.GetString("MinimizeToTray", CultureInfo.CurrentUICulture)!;
-    public static string MinimizingTheWindowPutsItInTheTray => Manager.GetString("MinimizingTheWindowPutsItInTheTray", CultureInfo.CurrentUICulture)!;
     public static string MinimumDigits => Manager.GetString("MinimumDigits", CultureInfo.CurrentUICulture)!;
     public static string MinimumSymbols => Manager.GetString("MinimumSymbols", CultureInfo.CurrentUICulture)!;
     public static string MinimumsNeedCharacters => Manager.GetString("MinimumsNeedCharacters", CultureInfo.CurrentUICulture)!;

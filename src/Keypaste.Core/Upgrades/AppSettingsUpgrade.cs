@@ -12,6 +12,9 @@ internal static class AppSettingsUpgrade
     /// <summary>The sections where a keypaste whose New menu offered the kinds made last kept them, one for each vault.</summary>
     internal const string KindsUsedSectionName = "new_item";
 
+    /// <summary>Where a keypaste that could minimize its window into the tray kept that choice, in the tray section.</summary>
+    internal const string MinimizeKey = "minimize";
+
     /// <summary>
     /// The window's table sorts as this keypaste reads them: Items' list sorted by Last used, the Recent sort since 1.1, keeps its way
     /// as Recent; one sorted by a column the list no longer offers (Username, URL) goes back to the list's own order, Recent.

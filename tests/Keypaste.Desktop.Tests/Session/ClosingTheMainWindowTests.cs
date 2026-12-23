@@ -263,20 +263,21 @@ public sealed class ClosingTheMainWindowTests
         });
 
     /// <summary>
-    /// With Minimize to tray on, minimizing hides the window into the tray on Windows and Linux, never while an agent's prompt waits,
-    /// and the tray's Open brings it back; a Mac minimizes into the Dock whatever the file says.
+    /// Minimizing never hides the window, with a prompt waiting or none, even for someone whose app.toml from an earlier version asked to
+    /// minimize into the tray; the tray's Open brings a minimized window back.
     /// </summary>
     [Fact]
-    public Task Minimizing_into_the_tray_waits_until_no_prompt_is_waiting() =>
+    public Task Minimizing_keeps_the_window_whatever_an_earlier_version_kept_and_the_trays_Open_restores_it() =>
         HeadlessSession.On(async () =>
         {
             using var fixture = new TempVault();
             var vault = Vault(fixture);
+            File.WriteAllText(KeypasteHome.SettingsPath(fixture.Home), "[[settings]]\nstay_in_tray = 1\n\n[[tray]]\nminimize = 1\nclose_asked = 1\n");
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = true, MinimizeToTray = true, CloseAsked = true });
+            Assert.True(preferences.StaysInTray);
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
@@ -300,7 +301,7 @@ public sealed class ClosingTheMainWindowTests
 
             main.WindowState = WindowState.Normal;
             Minimize(main);
-            Assert.Equal(!DesktopPreferences.OffersMinimizeToTray, main.IsVisible);
+            Assert.True(main.IsVisible, "minimizing hid the window");
 
             Item(app, AppTray.OpenHeader).Command!.Press();
             Assert.True(main.IsVisible);

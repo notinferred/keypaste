@@ -551,7 +551,7 @@ public sealed class WaitingListTests
             await Until(() => app.UnlockCard is null);
 
             await AskAsync(Home, acmePath, "codex", "a value");
-            await Until(() => app.WaitingList!.HasWaiting);
+            await Until(() => app.WaitingList!.WaitsBesidesTheUnlock(acmePath));
             Assert.Null(app.UnlockCard);
 
             clock.Advance(WaitingList.ComesBackAtMost);

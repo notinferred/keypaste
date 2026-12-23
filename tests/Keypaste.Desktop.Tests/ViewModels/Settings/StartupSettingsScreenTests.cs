@@ -44,42 +44,6 @@ public sealed class StartupSettingsScreenTests
     }
 
     [Fact]
-    public void Minimizing_to_the_tray_is_off_by_default_and_offered_on_Windows_and_Linux()
-    {
-        using var fixture = new TempVault();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        var preferences = new DesktopPreferences(fixture.Home);
-        using var screen = new SettingsViewModel(session, fixture.Home, preferences);
-
-        Assert.False(screen.MinimizeToTray);
-        Assert.False(preferences.MinimizesToTray);
-        Assert.Equal(OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), screen.MinimizeToTraySupported);
-    }
-
-    [Fact]
-    public void Minimizing_to_the_tray_survives_a_restart_and_acts_only_while_keypaste_stays_in_the_tray()
-    {
-        using var fixture = new TempVault();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock());
-        var preferences = new DesktopPreferences(fixture.Home);
-
-        using (var screen = new SettingsViewModel(session, fixture.Home, preferences))
-        {
-            screen.StayInTray = true;
-            screen.MinimizeToTray = true;
-            Assert.Equal(DesktopPreferences.OffersMinimizeToTray, preferences.MinimizesToTray);
-
-            screen.StayInTray = false;
-            Assert.False(preferences.MinimizesToTray);
-            Assert.True(screen.MinimizeToTray);
-        }
-
-        var restarted = new DesktopPreferences(fixture.Home);
-        Assert.True(restarted.Current.MinimizeToTray);
-        Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).MinimizeToTray);
-    }
-
-    [Fact]
     public void Open_at_login_writes_and_removes_the_platform_entry()
     {
         using var fixture = new TempVault();

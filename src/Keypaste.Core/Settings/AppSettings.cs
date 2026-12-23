@@ -113,7 +113,6 @@ public sealed record AppSettings
     internal const string UpdateFoundAtKey = "found_at";
     internal const string UpdateInstalledKey = "installed";
     internal const string TraySectionName = "tray";
-    internal const string MinimizeToTrayKey = "minimize";
     internal const string CloseAskedKey = "close_asked";
     internal const string ScreenSectionName = "screen";
     internal const string HideFromCaptureKey = "hide_from_capture";
@@ -264,12 +263,8 @@ public sealed record AppSettings
     /// <summary>The version an update installed at the last quit, until the desktop app's first start on it says so; null otherwise.</summary>
     public string? UpdateInstalled { get; init; }
 
-    /// <summary>Whether minimizing the desktop app's window on Windows or Linux puts it in the tray rather than the taskbar; off until chosen.</summary>
-    /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
-    public bool MinimizeToTray { get; init; }
-
     /// <summary>Whether the desktop app has asked, at a close of its window, whether closing keeps it running in the menu bar or tray; off until asked.</summary>
-    /// <remarks>In <c>[[tray]]</c> beside <see cref="MinimizeToTray"/>; the answer itself is <see cref="StayInTray"/>.</remarks>
+    /// <remarks>In its own section, <c>[[tray]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file; the answer itself is <see cref="StayInTray"/>.</remarks>
     public bool CloseAsked { get; init; }
 
     /// <summary>Whether the desktop app asks Windows to leave its windows out of the system's screen captures; off until chosen.</summary>
@@ -423,17 +418,10 @@ public sealed record AppSettings
             settings = ReadUpdates(updatesRead, settings);
         }
 
-        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray)
+        if (document.Tables.FirstOrDefault(IsTraySection) is { } tray
+            && tray.TryGet(CloseAskedKey, out var asked) && asked.Value.Kind == TomlValueKind.Number)
         {
-            if (tray.TryGet(MinimizeToTrayKey, out var minimize) && minimize.Value.Kind == TomlValueKind.Number)
-            {
-                settings = settings with { MinimizeToTray = minimize.Value.Number != 0 };
-            }
-
-            if (tray.TryGet(CloseAskedKey, out var asked) && asked.Value.Kind == TomlValueKind.Number)
-            {
-                settings = settings with { CloseAsked = asked.Value.Number != 0 };
-            }
+            settings = settings with { CloseAsked = asked.Value.Number != 0 };
         }
 
         if (document.Tables.FirstOrDefault(IsScreenSection) is { } screen
@@ -694,16 +682,18 @@ public sealed record AppSettings
                 }
             }
 
-            if (tray is not null || settings.MinimizeToTray || settings.CloseAsked)
+            var trayKept = tray?.Pairs.Where(pair => pair.Key is not (Upgrades.AppSettingsUpgrade.MinimizeKey or CloseAskedKey)).ToList() ?? [];
+
+            if (trayKept.Count > 0 || settings.CloseAsked)
             {
-                writer.BlankLine().Table(TraySectionName).Number(MinimizeToTrayKey, settings.MinimizeToTray ? 1 : 0, "1 minimizes the desktop app's window into the tray on Windows and Linux");
+                writer.BlankLine().Table(TraySectionName);
 
                 if (settings.CloseAsked)
                 {
                     writer.Number(CloseAskedKey, 1, "1 once the desktop app asked what closing its window does");
                 }
 
-                if (tray is not null && !TryWrite(writer, tray.Pairs.Where(pair => !string.Equals(pair.Key, MinimizeToTrayKey, StringComparison.Ordinal) && !string.Equals(pair.Key, CloseAskedKey, StringComparison.Ordinal))))
+                if (!TryWrite(writer, trayKept))
                 {
                     return false;
                 }

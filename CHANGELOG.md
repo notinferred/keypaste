@@ -214,6 +214,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Where a deleted item comes back:** Trash no longer says, on an item whose folder is gone, that it comes back in No folder; Restore says it when it puts the item there, now also when you restore several at once.
 - **Tags on a new item:** New item has no Tags row. Once the item is saved, Add tag in its ⋯ menu, or Edit, adds one; a project's Add item adds an item to the project.
 - **The Project kind:** New item no longer offers the Project kind; a project's variables are items of their own (above).
+- **Minimize to tray:** On Windows and Linux, minimizing the window always leaves it in the taskbar, whatever you chose before; Settings › General no longer has Minimize to tray. Closing the window still keeps keypaste in the tray while Keep in tray is on.
 - **High contrast:** The app no longer turns to a high-contrast palette when the system asks for more contrast, and Settings › General's Accessibility no longer lists Increase contrast; the app is dark only, as the design specifies.
 
 ### Fixed

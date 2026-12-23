@@ -61,16 +61,6 @@
                                       IsChecked="{Binding StayInTray}" />
                       </ctl:FieldRow.Actions>
                     </ctl:FieldRow>
-                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MinimizeToTray}" IsVisible="{Binding MinimizeToTraySupported}">
-                      <ctl:FieldRow.Actions>
-                        <ToggleSwitch Name="MinimizeToTray"
-                                      AutomationProperties.Name="{x:Static res:Strings.MinimizeToTray}"
-                                      AutomationProperties.HelpText="{x:Static res:Strings.MinimizingTheWindowPutsItInTheTray}"
-                                      ToolTip.Tip="{x:Static res:Strings.MinimizingTheWindowPutsItInTheTray}"
-                                      IsEnabled="{Binding StayInTray}"
-                                      IsChecked="{Binding MinimizeToTray}" />
-                      </ctl:FieldRow.Actions>
-                    </ctl:FieldRow>
                   </ctl:GroupedRows>
                 </ctl:BoxedTable>
               </StackPanel>

@@ -186,22 +186,26 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(stays, AppSettings.Load(SettingsFile).StayInTray);
     }
 
-    [Fact]
-    public void Minimizing_to_the_tray_is_off_until_chosen_and_kept_in_its_own_section()
+    /// <summary>An app.toml from a keypaste that minimized into the tray reads whole, and its next save drops that choice and keeps the rest.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("close_asked = 1\n")]
+    [InlineData("note = \"kept\"\n")]
+    public void An_earlier_files_choice_to_minimize_into_the_tray_is_read_past_and_dropped_on_the_next_save(string beside)
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default);
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nstay_in_tray = 1\n\n[[tray]]\nminimize = 1\n" + beside);
 
-        Assert.DoesNotContain("[[tray]]", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
-        Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
+        Assert.True(AppSettings.TryLoad(SettingsFile, out var settings));
+        Assert.Equal(900, settings.IdleTimeoutSeconds);
+        Assert.True(settings.StayInTray);
+        Assert.Equal(beside.StartsWith("close_asked", StringComparison.Ordinal), settings.CloseAsked);
 
-        AppSettings.Save(SettingsFile, AppSettings.Default with { MinimizeToTray = true });
-
-        Assert.Contains("[[tray]]\nminimize = 1", File.ReadAllText(SettingsFile).ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.True(AppSettings.Load(SettingsFile).MinimizeToTray);
-
-        AppSettings.Save(SettingsFile, AppSettings.Default with { MinimizeToTray = false });
-
-        Assert.False(AppSettings.Load(SettingsFile).MinimizeToTray);
+        Assert.True(AppSettings.Save(SettingsFile, settings));
+        var text = File.ReadAllText(SettingsFile);
+        Assert.DoesNotContain("minimize = ", text, StringComparison.Ordinal);
+        Assert.Equal(beside.Length > 0, text.Contains("[[tray]]", StringComparison.Ordinal));
+        Assert.Contains(beside.Split(" = ")[0], text, StringComparison.Ordinal);
+        Assert.Equal(settings, AppSettings.Load(SettingsFile));
     }
 
     [Fact]

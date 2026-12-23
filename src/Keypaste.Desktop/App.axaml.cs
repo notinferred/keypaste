@@ -70,7 +70,6 @@ internal sealed partial class App : Application, IDisposable
     private TermsGate? _terms;
     private TermsAgreementWindow? _agreeing;
     private MinimizeLock? _minimize;
-    private MinimizeToTray? _minimizeToTray;
     private ActivityWatch? _activity;
     private Shortcuts? _shortcuts;
     private AppCommands? _commands;
@@ -264,7 +263,6 @@ internal sealed partial class App : Application, IDisposable
         _commands = Commands(_window, _session, home);
         _shortcuts = new Shortcuts(_window, _commands);
         _minimize = Watch(_window, _preferences, _session, () => _unlock?.CancelPendingRestore(), _vaults.LockAll);
-        _minimizeToTray = new MinimizeToTray(_window, () => preferences.MinimizesToTray, () => RequestWaits, () => _window?.Hide());
 
         // The menus: the menu bar and the Dock's on macOS, the titlebar's menu button elsewhere.
         if (_commands.Mac)
@@ -801,9 +799,6 @@ internal sealed partial class App : Application, IDisposable
             _preferences.KeepWindow(layout);
         }
     }
-
-    /// <summary>Whether an agent's prompt, or a request on the unlock screen's Waiting to unlock, waits for the person.</summary>
-    private bool RequestWaits => _vaults?.IsAsking == true || _waitingList?.HasWaiting == true;
 
     private void OnMainWindowClosing(object? sender, WindowClosingEventArgs e)
     {
@@ -1955,8 +1950,6 @@ internal sealed partial class App : Application, IDisposable
         InterfaceZoom.Changed -= KeepWindowLayout;
         _minimize?.Dispose();
         _minimize = null;
-        _minimizeToTray?.Dispose();
-        _minimizeToTray = null;
         _activity?.Dispose();
         _activity = null;
         _shortcuts?.Dispose();

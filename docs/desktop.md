@@ -365,8 +365,6 @@ The vault locks after thirty minutes without keyboard or mouse input; Settings a
 
 The first time you close the window, keypaste asks once: "Keep keypaste running in the menu bar so agents can ask?", or in the tray on Windows and Linux, with Keep running and Quit when closed. Keep running is chosen for you, or, if you used an earlier version, what closing did for you then; Done keeps your answer, and Escape leaves the window open and asks again at the next close. Settings › General changes it later as Keep in menu bar, or Keep in tray. Where Linux shows no tray icon, closing quits and nothing is asked. Closing the window with Keep in menu bar, or Keep in tray, on leaves keypaste running with your vaults unlocked: agents are still answered, until a lock. On a Mac the Dock icon stays while a vault is unlocked, so the Dock and ⌘Tab still reach keypaste. With the setting off, closing the window quits.
 
-On Windows and Linux, Minimize to tray, off by default and available while Keep in tray is on, puts the window in the tray instead of the taskbar when you minimize it; the tray icon's Open brings it back. While an agent's prompt or a request in Waiting to unlock waits for you, minimizing leaves the window in the taskbar. On a Mac, minimizing goes to the Dock, as for other apps.
-
 Locking refuses waiting and later agent requests until you unlock. Values already released to an agent, a terminal or the clipboard are not recalled. [SECURITY](../SECURITY.md) states the memory and clipboard limits.
 
 Locking a vault also ends every Always allow kept until it locks; another open vault keeps its own.
