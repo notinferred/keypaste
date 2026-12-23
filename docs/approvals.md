@@ -46,7 +46,7 @@ Where several requests wait, the card says which it is, such as "2 of 3", with a
 
 ### Several matches, attachments
 
-When several items match the name asked for, you pick one, and only its field is sent. A `request_attachment` releases one attachment by name, at most 5 MiB.
+When several items match the name asked for, you pick one, and only its field is sent. If you choose Always allow, the agent gets that field of the item you picked whenever it asks for that name. A `request_attachment` releases one attachment by name, at most 5 MiB.
 
 <a id="linked-sets"></a>
 
