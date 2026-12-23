@@ -129,6 +129,7 @@ public sealed class CliAppTests
         ["token"] = "removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["run --token"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
         ["run --bundle"] = "was removed in 1.0.1; to run in CI, see Run in CI in keypaste's docs",
+        ["account delete"] = "was removed; to delete your account, email contact@keypaste.com from its address",
     };
 
     private static string Spelling(ReservedName reserved) =>

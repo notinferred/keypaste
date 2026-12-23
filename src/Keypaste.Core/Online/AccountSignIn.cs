@@ -59,14 +59,14 @@ public sealed record SignInLinkOutcome(SignInLinkEnd End, SignedInAccount? Accou
 /// <param name="Message">Why the service could not be asked, or empty.</param>
 public sealed record AccountStatus(SignedInAccount? Account, AccountDetails? Details, string Message);
 
-/// <summary>What signing out or deleting did.</summary>
+/// <summary>What signing out did.</summary>
 /// <param name="Ok">Whether it did what was asked.</param>
 /// <param name="Message">What went wrong, or empty.</param>
 public sealed record AccountChange(bool Ok, string Message);
 
 /// <summary>
-/// Signs this computer in to a keypaste account and out of it, and deletes the account: what the app and the CLI both do
-/// with <see cref="AccountClient"/> and <see cref="AccountStore"/>.
+/// Signs this computer in to a keypaste account and out of it: what the app and the CLI both do with
+/// <see cref="AccountClient"/> and <see cref="AccountStore"/>.
 /// </summary>
 /// <remarks>
 /// Signing in mails a link, and this computer keeps the sign-in in <see cref="PendingSignIns"/>. The link opens keypaste
@@ -362,30 +362,6 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
         if (failure != ShareFailure.None)
         {
             return new AccountChange(false, $"{AccountClient.Describe(failure)}, so this computer is still signed in");
-        }
-
-        return Forgotten(account);
-    }
-
-    /// <summary>Deletes the account, its tokens and its live links on the service, then forgets the sign-in here.</summary>
-    public async Task<AccountChange> DeleteAsync(CancellationToken ct)
-    {
-        if (_store.Read() is not { } account)
-        {
-            return new AccountChange(false, "this computer is not signed in to a keypaste account");
-        }
-
-        var failure = await _client.DeleteAsync(account.Token, ct).ConfigureAwait(false);
-
-        if (failure == ShareFailure.AccountRequired)
-        {
-            _store.Forget(account.Token);
-            return new AccountChange(false, "this computer's sign-in had ended, so nothing was deleted; sign in again to delete the account");
-        }
-
-        if (failure != ShareFailure.None)
-        {
-            return new AccountChange(false, $"{AccountClient.Describe(failure)}, so the account was not deleted");
         }
 
         return Forgotten(account);

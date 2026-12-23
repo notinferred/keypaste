@@ -443,22 +443,6 @@ internal sealed class FakeShareServer : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
 
-        if (path == "/v1/account" && method == HttpMethod.Delete)
-        {
-            foreach (var token in Tokens.Where(pair => pair.Value == account).Select(pair => pair.Key).ToList())
-            {
-                Tokens.Remove(token);
-            }
-
-            foreach (var id in Shares.Where(pair => pair.Value.Account == account).Select(pair => pair.Key).ToList())
-            {
-                Shares.Remove(id);
-            }
-
-            Accounts.Remove(account);
-            return new HttpResponseMessage(HttpStatusCode.NoContent);
-        }
-
         return NotFound();
     }
 

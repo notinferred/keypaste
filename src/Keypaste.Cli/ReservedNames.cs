@@ -53,6 +53,7 @@ internal static class ReservedNames
         new(["token"], $"keypaste token: removed in 1.0.1; {_ciInstead}"),
         new(["run"], $"keypaste run: --token was removed in 1.0.1; {_ciInstead}") { Flag = "--token" },
         new(["run"], $"keypaste run: --bundle was removed in 1.0.1; {_ciInstead}") { Flag = "--bundle" },
+        ReservedName.Removed("keypaste account delete", "to delete your account, email contact@keypaste.com from its address"),
 
         // Held rather than removed: no release had it, and moving items may take it later.
         new(["mv"], "keypaste: keypaste mv is not a command; rename an item or a field in the keypaste app"),

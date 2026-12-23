@@ -324,8 +324,6 @@ public static class Strings
     public static string DefaultVault => Manager.GetString("DefaultVault", CultureInfo.CurrentUICulture)!;
     public static string DefaultWord => Manager.GetString("DefaultWord", CultureInfo.CurrentUICulture)!;
     public static string Delete => Manager.GetString("Delete", CultureInfo.CurrentUICulture)!;
-    public static string DeleteAccount => Manager.GetString("DeleteAccount", CultureInfo.CurrentUICulture)!;
-    public static string DeleteAccountEllipsis => Manager.GetString("DeleteAccountEllipsis", CultureInfo.CurrentUICulture)!;
     public static string DeleteAllGeneratedQuestion => Manager.GetString("DeleteAllGeneratedQuestion", CultureInfo.CurrentUICulture)!;
     public static string DeleteAllGeneratedQuestionOne => Manager.GetString("DeleteAllGeneratedQuestionOne", CultureInfo.CurrentUICulture)!;
     public static string DeleteFieldPrompt => Manager.GetString("DeleteFieldPrompt", CultureInfo.CurrentUICulture)!;
@@ -343,7 +341,6 @@ public static class Strings
     public static string DeleteSourceWarningValue => Manager.GetString("DeleteSourceWarningValue", CultureInfo.CurrentUICulture)!;
     public static string DeleteThisReportItWontBeSent => Manager.GetString("DeleteThisReportItWontBeSent", CultureInfo.CurrentUICulture)!;
     public static string DeleteValue => Manager.GetString("DeleteValue", CultureInfo.CurrentUICulture)!;
-    public static string DeleteYourKeypasteAccount => Manager.GetString("DeleteYourKeypasteAccount", CultureInfo.CurrentUICulture)!;
     public static string Deleted => Manager.GetString("Deleted", CultureInfo.CurrentUICulture)!;
     public static string DeletedFrom => Manager.GetString("DeletedFrom", CultureInfo.CurrentUICulture)!;
     public static string DeletedItems => Manager.GetString("DeletedItems", CultureInfo.CurrentUICulture)!;
@@ -1521,7 +1518,6 @@ public static class Strings
     public static string YourAccountMakesShareLinks => Manager.GetString("YourAccountMakesShareLinks", CultureInfo.CurrentUICulture)!;
     public static string YourBrowser => Manager.GetString("YourBrowser", CultureInfo.CurrentUICulture)!;
     public static string YourHardwareKeyAsksForATouchWhenItSaves => Manager.GetString("YourHardwareKeyAsksForATouchWhenItSaves", CultureInfo.CurrentUICulture)!;
-    public static string YourKeypasteAccountWasDeleted => Manager.GetString("YourKeypasteAccountWasDeleted", CultureInfo.CurrentUICulture)!;
     public static string YourRuleForX => Manager.GetString("YourRuleForX", CultureInfo.CurrentUICulture)!;
     public static string YourVaultFileStays => Manager.GetString("YourVaultFileStays", CultureInfo.CurrentUICulture)!;
     public static string YourVaultsStayOnThisComputer => Manager.GetString("YourVaultsStayOnThisComputer", CultureInfo.CurrentUICulture)!;

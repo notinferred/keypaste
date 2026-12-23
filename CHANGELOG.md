@@ -202,6 +202,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Removed
 
+- **Delete account:** Settings › Account, the app menu and `keypaste account delete` no longer delete your keypaste account. To delete it, email contact@keypaste.com from its address; its share links then stop opening. A script that runs `keypaste account delete` now gets that answer and exit code 1. Both sign-outs work as before.
 - **Lock when minimized:** Settings no longer has this switch, and minimizing the window locks nothing. If you had it on, your vaults now lock on sleep and when the screen locks instead, both on until you turn them off, and after the idle time as before. On a Linux desktop that reports neither sleep nor its screen lock, only the idle lock remains. To lock as you step away, press Ctrl+L or ⌘L.
 - **Accounts on one website folded into one row:** Each account is its own row; items sharing a title show their username under the name.
 - **Share's extra choices:** Share makes a link of the whole item or one field, no longer of several chosen fields, always with a passphrase of six generated words; Recipient and Require a passphrase are gone from the app, and `keypaste share` still takes `--passphrase` and `--no-passphrase`. Revoke link left the sheet that makes a link; Security › Shared links revokes it. A link shared with you is saved as a new item with Save, which names the vault it saves to; Add to an item's field and the title box are gone.

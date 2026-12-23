@@ -1253,13 +1253,9 @@ internal static partial class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.Account;
         WindowInput.Drain();
         Save(window, output, "04-settings-account");
-        settingsScreen.Account!.AskDeleteCommand.Execute(null);
-        WindowInput.Drain();
-        Save(window, output, "04-settings-account-delete");
-        settingsScreen.Account.CancelCommand.Execute(null);
 
         // Signed out, the link sent: the sign-in sheet over Settings (121).
-        var account = settingsScreen.Account;
+        var account = settingsScreen.Account!;
         SetDrawnState(account, nameof(AccountViewModel.IsSignedIn), false);
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.WaitingText), "We sent a link to sam@acme.dev. Open it on this computer, or type the code its page shows.");
         SetDrawnState(account.SignIn, nameof(AccountSignInViewModel.IsWaiting), true);

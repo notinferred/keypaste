@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Settings;
 
-/// <summary>Settings › Account against a fake account service: which account, signing out here or everywhere, deleting, and signing in.</summary>
+/// <summary>Settings › Account against a fake account service: which account, signing out here or everywhere, and signing in.</summary>
 [Trait("Level", "Integration")]
 public sealed class AccountViewModelTests : IDisposable
 {
@@ -37,7 +37,6 @@ public sealed class AccountViewModelTests : IDisposable
         Assert.NotEmpty(screen.SignedInOn);
         Assert.True(screen.SignOutCommand.CanExecute(null));
         Assert.False(screen.SignOutEverywhereCommand.CanExecute(null));
-        Assert.False(screen.DeleteCommand.CanExecute(null));
         Assert.Empty(_server.Requests);
     }
 
@@ -90,26 +89,6 @@ public sealed class AccountViewModelTests : IDisposable
 
         Assert.True(screen.IsSignedIn);
         Assert.Equal("api.keypaste.com could not be reached, so this computer is still signed in.", _said.Last);
-    }
-
-    [Fact]
-    public async Task DeleteAccount_AsksFirst_ThenDeletesIt()
-    {
-        TestAccount.SignIn(_home);
-        using var screen = Screen();
-
-        Assert.False(screen.DeleteCommand.CanExecute(null));
-        screen.AskDeleteCommand.Execute(null);
-        Assert.True(screen.IsConfirmingDelete);
-        Assert.False(screen.IsConfirmingSignOutEverywhere);
-        Assert.Empty(_server.Requests);
-
-        await screen.DeleteCommand.ExecuteAsync(null);
-
-        Assert.Equal("Your keypaste account was deleted.", _said.Last);
-        Assert.Empty(_server.Accounts);
-        Assert.False(screen.IsSignedIn);
-        Assert.False(screen.IsConfirmingDelete);
     }
 
     [Fact]
