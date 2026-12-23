@@ -297,7 +297,7 @@ public sealed class TypingLookTests
                 WindowInput.Drain();
                 Assert.True(row.IsSelected);
                 Assert.Equal(before, row.Bounds);
-                Assert.Equal(Application.Current!.FindResource(window.ActualThemeVariant, "KpFocusInset"), face.BoxShadow);
+                Assert.Equal(Application.Current!.FindResource(window.ActualThemeVariant, "KpFocusRow"), face.BoxShadow);
                 Assert.Empty(AdornerLayer.GetAdornerLayer(row)!.Children);
                 var frame = Pixels.Capture(window);
                 var bounds = Bounds(face, window);

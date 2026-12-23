@@ -27,9 +27,6 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpHoverButtonGap}" />
   </Style>
-  <Style Selector="ctl|HoverActions:faint StackPanel.slot-buttons">
-    <Setter Property="Spacing" Value="{StaticResource KpCellActionGap}" />
-  </Style>
 
   <!-- Hover buttons keep the standard button's disabled state and focus ring. -->
   <Style Selector="Button.hover-button">

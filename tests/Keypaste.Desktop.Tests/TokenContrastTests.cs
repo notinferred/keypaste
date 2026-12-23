@@ -18,13 +18,10 @@ public sealed class TokenContrastTests
     private const double _edge = 3;
     private const double _visibleChange = 1.3;
 
-    // White on the accent is the design's primary button, at 3:1.
-    private const double _onAccent = 3;
-
     private static readonly string[] _grounds =
         ["KpWindow", "KpSurface", "KpPaneSide", "KpPaneList", "KpPaneItem", "KpFillHover", "KpFillControl", "KpFillTable", "KpSel", "KpBgPanel"];
 
-    private static readonly string[] _accentFills = ["AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed"];
+    private static readonly string[] _mainButtonFills = ["AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed"];
 
     /// <summary>The Fluent theme's copies of the control edge, at rest and under the pointer, which stock fields and choices draw.</summary>
     private static readonly (string AtRest, string PointerOver)[] _controlEdges =
@@ -96,11 +93,11 @@ public sealed class TokenContrastTests
     });
 
     [Fact]
-    public Task Text_on_the_accent_reads() => HeadlessSession.On(() =>
+    public Task A_main_buttons_words_read_at_rest_pointed_at_and_pressed() => HeadlessSession.On(() =>
     {
-        foreach (var fill in _accentFills)
+        foreach (var fill in _mainButtonFills)
         {
-            AssertReads(Colour("KpOnAccent"), Colour(fill), _onAccent, $"KpOnAccent on {fill}");
+            AssertReads(Colour("KpOnAccent"), Colour(fill), _text, $"KpOnAccent on {fill}");
         }
     });
 

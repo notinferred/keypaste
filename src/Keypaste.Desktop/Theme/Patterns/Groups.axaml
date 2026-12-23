@@ -27,12 +27,17 @@
   </Style>
 
   <!-- An inset adorner stays inside the viewport and leaves the edit and error lines on the field. -->
-  <Style Selector="ctl|FieldRow.item-field, Button.place-row">
+  <Style Selector="Button.place-row, RadioButton.radio-row, Button.boxed-row, Button.projects-start">
     <Setter Property="FocusAdorner">
       <FocusAdornerTemplate>
-        <Border IsHitTestVisible="False"
-                CornerRadius="{Binding $self.((TemplatedControl)(AdornerLayer.AdornedElement)).CornerRadius}"
-                BoxShadow="{DynamicResource KpFocusInset}" />
+        <Border IsHitTestVisible="False" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocusRow}" />
+      </FocusAdornerTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field">
+    <Setter Property="FocusAdorner">
+      <FocusAdornerTemplate>
+        <Border IsHitTestVisible="False" Margin="{DynamicResource KpFieldRowReach}" CornerRadius="{DynamicResource KpRadiusRow}" BoxShadow="{DynamicResource KpFocusRow}" />
       </FocusAdornerTemplate>
     </Setter>
   </Style>

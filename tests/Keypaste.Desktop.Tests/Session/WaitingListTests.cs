@@ -413,7 +413,7 @@ public sealed class WaitingListTests
             var unlock = card.FindControl<Button>("CardUnlock")!;
             Assert.True(unlock.IsEffectivelyVisible);
             Assert.False(unlock.IsEffectivelyEnabled);
-            AssertFace(Face(unlock), "KpAccent", "KpOnAccent");
+            AssertFace(Face(unlock), "AccentButtonBackground", "KpOnAccent");
             Assert.Equal(0, Face(unlock).BoxShadow.Count);
 
             clock.Advance(WaitingToUnlock.Expiry);

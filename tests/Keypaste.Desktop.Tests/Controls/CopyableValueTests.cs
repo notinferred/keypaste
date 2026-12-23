@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
@@ -337,6 +338,37 @@ public sealed class CopyableValueTests
 
         Assert.False(username.RevealToggle!.IsVisible, "a plain value offers to reveal");
         Assert.True(password.RevealToggle!.IsVisible, "a masked value offers no reveal");
+    });
+
+    /// <summary>A row's buttons stand 4 apart, words or icons alone, and what the value may draw in ends before the first of them however many there are.</summary>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task A_rows_buttons_stand_4_apart_and_a_shown_value_ends_before_them(double width, double height) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-copy-gap-");
+        var value = Open(shell, new ManualClock(), "CopyPasswordValue");
+        (shell.Window.Width, shell.Window.Height) = (width, height);
+        shell.Settle();
+        double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
+        double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), shell.Window)!.Value.X;
+        var end = Right(value);
+
+        foreach (var opens in new[] { false, true })
+        {
+            value.CommandClick = opens ? new RelayCommand(() => { }) : null;
+            foreach (var shown in new[] { true, false })
+            {
+                value.RevealToggle.Toggle();
+                shell.Hover(value);
+                shell.Frame();
+                Button[] buttons = opens ? [value.RevealToggle, value.OpenButton, value.CopyButton] : [value.RevealToggle, value.CopyButton];
+                Assert.All(buttons.Zip(buttons.Skip(1)), pair => Assert.Equal(4, Left(pair.Second) - Right(pair.First), 0.5));
+                Assert.Equal(end, Right(buttons[^1]), 0.5);
+                var secret = shell.Named<RevealedValue>("CurrentPassword");
+                Assert.True(Right(secret) <= Left(buttons[0]), $"{(shown ? "shown" : "masked")}, the value ends at {Right(secret)}, over the buttons at {Left(buttons[0])}");
+            }
+        }
     });
 
     [Fact]

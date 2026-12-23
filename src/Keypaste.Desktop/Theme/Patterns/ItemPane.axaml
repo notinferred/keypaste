@@ -142,11 +142,11 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
-  <!-- The row's hover shadow reaches into the pane margin. Only the scroll viewport should clip it. -->
-  <Style Selector="Border#ItemFields ctl|GroupedRows > ContentControl,
-                   Border#ItemFields ctl|GroupedRows > ItemsControl,
-                   Border#ItemFields ItemsControl#CustomFields,
-                   Border#ItemFields ctl|FieldRow.item-field">
+  <!-- The row's hover fill reaches into the pane margin. Only the scroll viewport should clip it. -->
+  <Style Selector="Border.fields ctl|GroupedRows > ContentControl,
+                   Border.fields ctl|GroupedRows > ItemsControl,
+                   Border.fields ItemsControl#CustomFields,
+                   Border.fields ctl|FieldRow.item-field">
     <Setter Property="ClipToBounds" Value="False" />
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field">
@@ -165,14 +165,12 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field.add-row">
     <Setter Property="Focusable" Value="False" />
   </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
+  <Style Selector="Border.fields ctl|FieldRow.item-field /template/ Border#Fill">
+    <Setter Property="Margin" Value="{DynamicResource KpFieldRowReach}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Fill">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-  </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Surface">
-    <Setter Property="BoxShadow" Value="{DynamicResource KpRowHoverReach}" />
-  </Style>
-  <Style Selector="ctl|FieldRow.item-field.editing:pointerover, ctl|FieldRow.item-field.draft:pointerover">
-    <Setter Property="Background" Value="Transparent" />
   </Style>
   <!-- A row keeps its error line, with the keyboard cue just above it as on a password field. -->
   <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface,
@@ -581,7 +579,7 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpMarkWordsSpacing}" />
   </Style>
-  <!-- A generated password's row: the masked value from the value column, its eye and Copy at the row's end, 2 apart. -->
+  <!-- A generated password's row: the masked value from the value column, its eye and Copy at the row's end. -->
   <Style Selector="ctl|RevealedValue.generated">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="VerticalAlignment" Value="Center" />

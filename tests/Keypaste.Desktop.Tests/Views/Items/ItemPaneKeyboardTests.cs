@@ -1,6 +1,10 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -59,6 +63,49 @@ public sealed class ItemPaneKeyboardTests
 
         Assert.Equal(Resources.Strings.FieldTypeOfValue.Replace("{0}", "API_TOKEN", StringComparison.Ordinal), Spoken(In("EditedFieldType")));
         Assert.Equal(Resources.Strings.MoreForValue.Replace("{0}", "API_TOKEN", StringComparison.Ordinal), Spoken(In("EditedFieldMenu")));
+    });
+
+    /// <summary>A row on the pane, an item's field or a stage's variable, is lit wherever the pointer is on it, the space between its name and its
+    /// value too, and lights and outlines itself 12 past each side in the selected row's corners, with nothing cutting the ends off.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_row_lights_across_its_empty_space_and_takes_one_line_from_the_keyboard(bool variable) => HeadlessSession.On(() =>
+    {
+        using var shell = variable ? new RenderedShell("keypaste-row-look-") : Open();
+        if (variable)
+        {
+            shell.OpenProject();
+        }
+
+        var row = variable
+            ? shell.Window.GetVisualDescendants().OfType<FieldRow>().First(field => field.Classes.Contains("variable-row"))
+            : Row(shell, "Username");
+        var fill = row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Fill" && part.TemplatedParent == row);
+        var hover = row.FindResource(row.ActualThemeVariant, "KpFillHover");
+        WindowInput.Leave(shell.Window);
+        Assert.Null(fill.Background);
+
+        foreach (var share in new[] { 0.02, 0.2, 0.31, 0.5, 0.7 })
+        {
+            WindowInput.Leave(shell.Window);
+            shell.Window.MouseMove(row.TranslatePoint(new Point(row.Bounds.Width * share, row.Bounds.Height / 2), shell.Window)!.Value);
+            Assert.True(row.IsPointerOver, $"{share} of the way along, the row has no pointer");
+            Assert.Equal(hover, fill.Background);
+        }
+
+        var whole = new Rect(-12, 0, row.Bounds.Width + 24, row.Bounds.Height);
+        Assert.Equal(whole, fill.Bounds);
+        Assert.DoesNotContain(fill.GetVisualAncestors().OfType<Control>().Where(part => part.ClipToBounds), part =>
+            part.TranslatePoint(default, row)!.Value.X > -12 || part.TranslatePoint(new Point(part.Bounds.Width, 0), row)!.Value.X < whole.Right);
+
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        var line = AdornerLayer.GetAdornerLayer(row)!.Children.OfType<Border>().Single(part => AdornerLayer.GetAdornedElement(part) == row);
+        Assert.Equal(whole.Size, line.Bounds.Size);
+        Assert.Equal(fill.CornerRadius, line.CornerRadius);
+        Assert.Equal(1, line.BoxShadow.Count);
+        Assert.Equal((1, true), (line.BoxShadow[0].Spread, line.BoxShadow[0].IsInset));
     });
 
     private static RenderedShell Open()
