@@ -241,16 +241,18 @@
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
   <Style Selector=":is(UserControl).in-title Grid.name-edit">
-    <Setter Property="MinHeight" Value="{DynamicResource KpBarHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpProjectNameTitleMargin}" />
+  </Style>
+  <!-- A stage's name that opens a menu keeps its words where the plain name has them: 6 to its button, 8 in it. -->
+  <Style Selector="Border.item-header > Grid.title-opens">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
   <!-- In a list's row the name keeps the column its neighbours' names have. -->
   <Style Selector=":is(UserControl).in-row Grid.name-edit">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
   </Style>
   <Style Selector=":is(UserControl).in-title.in-header Grid.name-edit">
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Margin" Value="{StaticResource KpTitleMenuPadding}" />
   </Style>
   <Style Selector=":is(UserControl).in-title Grid.name-edit > ctl|KpIcon">
     <Setter Property="IsVisible" Value="False" />

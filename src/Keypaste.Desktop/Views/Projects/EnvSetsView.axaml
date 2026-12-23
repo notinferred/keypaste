@@ -155,7 +155,7 @@
 
     <DockPanel>
       <Panel DockPanel.Dock="Top" IsVisible="{Binding #Split.ShowsBack}">
-        <projects:ProjectSwitcher IsVisible="{Binding ShowsStages}" />
+        <projects:ProjectSwitcher Classes="in-pane" IsVisible="{Binding ShowsStages}" />
       </Panel>
 
       <!-- New project's header, as a new item's: the name typed in place on the edit line, the danger line and why under it when it is refused,
@@ -203,18 +203,19 @@
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:EnvProjectViewModel">
             <Border x:Name="StageHeader" Classes="item-header">
-              <Grid ColumnDefinitions="Auto,*,Auto">
+              <Grid ColumnDefinitions="Auto,*,Auto" Classes.title-opens="{Binding #Split.ShowsBack}">
                 <ctl:IconTile x:Name="StageTile" Icon="{Binding StageIcon}" />
                 <StackPanel Grid.Column="1" Classes="item-heading">
-                  <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis">
-                    <TextBlock.IsVisible>
-                      <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                  <TextBlock x:Name="StageTitle" Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !#Split.ShowsBack}" />
+                  <!-- With no room for the list, the stage's name opens the others and is renamed here; the project's name, over it, isn't said twice. -->
+                  <projects:StageSwitcher>
+                    <projects:StageSwitcher.IsVisible>
+                      <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="!IsRenamingShownStage" />
-                        <Binding Path="!#Split.ShowsBack" />
+                        <Binding Path="#Split.ShowsBack" />
                       </MultiBinding>
-                    </TextBlock.IsVisible>
-                  </TextBlock>
-                  <!-- With no room for the list, the stage in view is renamed here. -->
+                    </projects:StageSwitcher.IsVisible>
+                  </projects:StageSwitcher>
                   <projects:StageNameEdit Classes="in-title in-header">
                     <projects:StageNameEdit.IsVisible>
                       <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -223,7 +224,7 @@
                       </MultiBinding>
                     </projects:StageNameEdit.IsVisible>
                   </projects:StageNameEdit>
-                  <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock x:Name="StageSubtitle" Classes="item-sub mono" Text="{Binding StageSubtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !#Split.ShowsBack}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Classes="item-toolbar" VerticalAlignment="Center">
                   <Button x:Name="CopyAsDotEnv" Classes="capsule" IsVisible="{Binding !IsEmptySetup}" Command="{Binding Copy.CopyDotEnvCommand}"

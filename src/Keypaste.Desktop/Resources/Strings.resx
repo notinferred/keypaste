@@ -1702,4 +1702,5 @@
   <data name="GetTheNewTag" xml:space="preserve"><value>{0} get the new tag.</value></data>
   <data name="RenameToName" xml:space="preserve"><value>Rename to {0}</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
+  <data name="StagesMenu" xml:space="preserve"><value>Stages menu</value></data>
 </root>

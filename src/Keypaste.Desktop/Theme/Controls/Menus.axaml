@@ -58,6 +58,10 @@
       <Style Selector="^:not(:separator) /template/ TextBlock#PART_InputGestureText">
         <Setter Property="Text" Value="{Binding $parent[MenuItem].InputGesture, Converter={x:Static ctl:MenuKeys.Converter}}" />
       </Style>
+      <!-- A menu whose rows show no shortcut keeps no column for them, so a state reaches the row's end. -->
+      <Style Selector="^.no-keys /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
       <Style Selector="^.heading">
         <Setter Property="Focusable" Value="False" />
       </Style>

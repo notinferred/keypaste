@@ -20,7 +20,7 @@
         </AutomationProperties.Name>
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Classes="list-title mono" Text="{Binding OpenProject.DisplayName, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          <ctl:KpIcon Grid.Column="1" Classes="dim chevron" Icon="chevron-down" VerticalAlignment="Center" />
+          <ctl:KpIcon Grid.Column="1" Icon="chevron-down" VerticalAlignment="Center" />
         </Grid>
         <Button.Flyout>
           <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />

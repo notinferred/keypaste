@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml;
@@ -19,12 +20,21 @@ internal sealed partial class EnvSetsView : UserControl
 {
     private EnvSetsViewModel? _screen;
     private EnvProjectViewModel? _project;
+    private Visual? _lastFocused;
 
     public EnvSetsView()
     {
         AvaloniaXamlLoader.Load(this);
         var stages = this.FindControl<ListBox>("StageRows")!;
         stages.SelectionChanged += OnStageChosen;
+        AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
+        this.FindControl<ListDetail>("Split")!.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ListDetail.ShowsBackProperty)
+            {
+                Dispatcher.UIThread.Post(KeepFocusOnTheStage, DispatcherPriority.Background);
+            }
+        };
         stages.ContainerPrepared += (_, e) => e.Container.Classes.Set("editing", e.Container.DataContext is EnvProfileColumn { IsRenaming: true });
     }
 
@@ -55,21 +65,29 @@ internal sealed partial class EnvSetsView : UserControl
     // A stage's name saved or left hands the keyboard to the stage, whose row is made again.
     private void OnProjectChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(EnvProjectViewModel.RenamingStage) || _project is not { IsRenamingStage: false })
+        if (e.PropertyName == nameof(EnvProjectViewModel.RenamingStage) && _project is { IsRenamingStage: false })
+        {
+            Dispatcher.UIThread.Post(KeepFocusOnTheStage, DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>Where the list goes and its stage's name opens a menu in its place, or the other way, the keyboard follows the stage.</summary>
+    private void KeepFocusOnTheStage()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true }
+            || _lastFocused?.GetSelfAndVisualAncestors().Any(visual => visual is Control { Name: "StageRows" or "AddStage" or "StageMenu" or "StageRenameBox" }) != true)
         {
             return;
         }
 
-        Dispatcher.UIThread.Post(
-            () =>
+        var shown = this.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible).ToList();
+        var stage = shown.FirstOrDefault(control => control.Name == "StageRenameBox")
+            ?? shown.OfType<ListBox>().FirstOrDefault(list => list.Name == "StageRows") switch
             {
-                if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Control { IsEffectivelyVisible: true }
-                    && this.FindControl<ListBox>("StageRows") is { } stages)
-                {
-                    (stages is { IsEffectivelyVisible: true, SelectedItem: { } chosen } ? stages.ContainerFromItem(chosen) : MoreButton)?.Focus();
-                }
-            },
-            DispatcherPriority.Background);
+                { SelectedItem: { } chosen } stages => stages.ContainerFromItem(chosen),
+                _ => shown.FirstOrDefault(control => control.Name == "StageMenu"),
+            };
+        stage?.Focus();
     }
 
     private Button? MoreButton => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "ProjectMore");
