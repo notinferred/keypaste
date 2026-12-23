@@ -23,7 +23,7 @@ internal static class LockedVault
         return token is not null;
     }
 
-    /// <summary>Ends an unlock of <paramref name="vaultPath"/> that waits for Windows Hello or Touch ID in the app, for <c>keypaste lock</c>.</summary>
+    /// <summary>Ends an unlock of <paramref name="vaultPath"/> under way in the app, for <c>keypaste lock</c>.</summary>
     /// <param name="vaultPath">The vault.</param>
     /// <param name="context">The terminal.</param>
     /// <param name="cancellationToken">Ends the exchange.</param>

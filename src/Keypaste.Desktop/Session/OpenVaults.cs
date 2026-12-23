@@ -245,6 +245,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 #pragma warning disable CA2000
         var vault = new OpenVault(session, authority, new VaultFileWatch(session));
 #pragma warning restore CA2000
+        session.Locking += OnLocking;
         session.Locked += OnLocked;
         session.Opened += OnOpened;
 
@@ -312,8 +313,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>
-    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, when it is being unlocked and Windows Hello or Touch ID still
-    /// asks, or has just opened; on any thread.
+    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, when it is being unlocked or has just opened; on
+    /// any thread.
     /// </summary>
     /// <returns>Whether there was anything to lock.</returns>
     internal bool LockRequested(string path)
@@ -507,18 +508,22 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     private void Drop(OpenVault vault)
     {
+        vault.Session.Locking -= OnLocking;
         vault.Session.Locked -= OnLocked;
         vault.Session.Opened -= OnOpened;
         vault.Watch.Dispose();
         vault.Authority.Dispose();
     }
 
+    // The vault may first wait for its saves, and the others lock only after it, so their unlocks end now.
+    private void OnLocking(object? sender, VaultLockReason reason) => EndUnlocks(LockedWith(sender, reason), reason);
+
+    private List<OpenVault> LockedWith(object? sender, VaultLockReason reason) =>
+        LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)) ? [.. All.Where(vault => !ReferenceEquals(vault.Session, sender))] : [];
+
     private void OnLocked(object? sender, VaultLockReason reason)
     {
-        if (LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)))
-        {
-            LockInTurn([.. All.Where(vault => !ReferenceEquals(vault.Session, sender))], reason);
-        }
+        LockInTurn(LockedWith(sender, reason), reason);
 
         Locked?.Invoke(sender, reason);
     }

@@ -16,7 +16,7 @@ namespace Keypaste.Core.Ownership;
 /// a token while <see cref="WaitingToUnlock"/> holds it. A failed write withdraws and records the wait. <c>wait-state</c> asks
 /// where a token stands. <c>notice</c> shows a lookup another vault answered. <c>cancel-wait</c> ends an agent's
 /// wait or withdraws a notice and says whether the app recorded it. <c>lock</c>, which <c>keypaste lock</c> sends, ends an unlock of the
-/// vault that waits for Windows Hello or Touch ID after its password, and says whether there was one. A line
+/// vault under way, its Windows Hello or Touch ID question included, and says whether there was one. A line
 /// longer than <see cref="EndpointLines.LongestLine"/>, or none within a second on the app's clock, gets nothing, and anything the
 /// app cannot read is refused (SECURITY.md law 7).
 /// </para>
@@ -93,7 +93,7 @@ public sealed class LockedAppEndpoint : IDisposable
         return new LockedAppEndpoint(name, vault, waiting, added, unreachable, clock ?? TimeProvider.System, lockNow);
     }
 
-    /// <summary>Asks the app listening on <paramref name="name"/> to end an unlock of its vault that waits for Windows Hello or Touch ID.</summary>
+    /// <summary>Asks the app listening on <paramref name="name"/> to end an unlock of its vault under way.</summary>
     /// <param name="name">From <see cref="NameFor"/>.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>

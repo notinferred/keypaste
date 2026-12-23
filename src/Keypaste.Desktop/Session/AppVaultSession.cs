@@ -219,6 +219,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <remarks>Answered through <see cref="Lifetime"/>, so resolving is not activity and a passed idle deadline refuses.</remarks>
     internal SessionEnvResolver Environments { get; }
 
+    /// <summary>Raised as a lock of an open vault begins, before it waits for the vault's saves, on the thread that locks it.</summary>
+    internal event EventHandler<VaultLockReason>? Locking;
+
     /// <summary>Raised once the vault is closed to new reads, after it has been disposed unless a read borrowed it, then within <see cref="VaultReads.FinishWithin"/>.</summary>
     internal event EventHandler<VaultLockReason>? Locked;
 
@@ -804,7 +807,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal UnlockOutcome TryUnlock(
         string path, ReadOnlySpan<char> master, string? keyfilePath = null, int? hardwareKeySlot = null, bool asksBeforeUpgrade = true, long? asked = null, Action<Task>? keeping = null)
     {
+        ArgumentNullException.ThrowIfNull(path);
         var locks = asked ?? LocksSoFar;
+        var attempt = new object();
+        _opening[attempt] = VaultIdentity.Of(_home, path);
 
         try
         {
@@ -812,14 +818,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
         finally
         {
+            _opening.TryRemove(attempt, out _);
             ReleaseRestoring();
         }
     }
 
     private UnlockOutcome Unlock(string path, ReadOnlySpan<char> master, string? keyfilePath, int? hardwareKeySlot, bool asksBeforeUpgrade, long locks, Action<Task>? keeping)
     {
-        ArgumentNullException.ThrowIfNull(path);
-
         LastHardwareKeyFailure = null;
 
         if (!File.Exists(path))
@@ -1035,12 +1040,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>Whether this session holds the vault at <paramref name="path"/>, open or still asking to keep its unlock (<see cref="AskToKeep"/>).</summary>
+    /// <summary>The vault each unlock under way is opening, from the call until it returns, so <see cref="Holds"/> sees it before it is open.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<object, VaultIdentity> _opening = new();
+
+    /// <summary>Whether this session holds the vault at <paramref name="path"/>, open or being unlocked.</summary>
     internal bool Holds(string path)
     {
         lock (_gate)
         {
-            return _claim?.Names(path) == true || _asked?.Claim.Names(path) == true;
+            return _opening.Values.Any(vault => vault.Names(path)) || _claim?.Names(path) == true || _asked?.Claim.Names(path) == true;
         }
     }
 
@@ -1108,8 +1116,22 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal UnlockOutcome TryResume(string path, bool asksBeforeUpgrade = true, long? asked = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-
         var locks = asked ?? LocksSoFar;
+        var attempt = new object();
+        _opening[attempt] = VaultIdentity.Of(_home, path);
+
+        try
+        {
+            return Resume(path, asksBeforeUpgrade, locks);
+        }
+        finally
+        {
+            _opening.TryRemove(attempt, out _);
+        }
+    }
+
+    private UnlockOutcome Resume(string path, bool asksBeforeUpgrade, long locks)
+    {
         LastHardwareKeyFailure = null;
         LastQuickUnlock = null;
 
@@ -1146,7 +1168,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             kept?.Dispose();
             Release(claim);
             LastQuickUnlock = opening;
-            return UnlockOutcome.QuickUnlockRefused;
+
+            // A lock that forces the full unlock dropped the copy while the person was asked.
+            return opening == QuickUnlockOutcome.Unreadable && LocksSoFar != locks ? UnlockOutcome.LockedMeanwhile : UnlockOutcome.QuickUnlockRefused;
         }
 
         using var parts = kept;
@@ -2674,6 +2698,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         // A save waiting for a touch fails and writes nothing, rather than finishing into a closed vault, and first, so no lock waits for a touch.
         CancelHardwareKeyWait();
 
+        if (IsUnlocked)
+        {
+            Locking?.Invoke(this, reason);
+        }
+
         // Quitting and the locks nobody asked for let a change the window was saving reach the file first, as long as quitting waits for the uses' save;
         // otherwise the write queued behind it would answer its screen as locked.
         if (reason is VaultLockReason.Shutdown or VaultLockReason.Idle or VaultLockReason.Closed or VaultLockReason.Slept or VaultLockReason.ScreenLocked)
@@ -2711,6 +2740,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             if (!AllowsQuickResume(reason))
             {
                 ForgetQuickUnlock(_claim?.Vault);
+
+                foreach (var opening in _opening.Values)
+                {
+                    ForgetQuickUnlock(opening);
+                }
             }
 
             EndAsked(AllowsQuickResume(reason));

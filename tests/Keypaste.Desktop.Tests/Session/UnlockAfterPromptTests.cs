@@ -363,6 +363,147 @@ public sealed class UnlockAfterPromptTests : IDisposable
         Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
     }
 
+    /// <summary>The vault left alone waits for its own save before its idle lock, and then locks the others: their unlocks end before that wait.</summary>
+    [Fact]
+    public async Task While_the_vault_locked_by_idleness_is_still_saving_the_unlock_of_another_has_ended()
+    {
+        using var vaults = Vaults();
+        var saving = vaults.InView.Session;
+        Assert.Equal(UnlockOutcome.Opened, Open(saving));
+        var askedPath = Copy("asked.kdbx");
+        var asking = vaults.Add(askedPath).Session;
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = Task.Run(() => Open(asking, askedPath), Token);
+        await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
+        using var save = new ManualResetEventSlim();
+        var written = saving.WriteAsync(_ => { save.Wait(_wait); return false; }, changed => changed);
+
+        var locking = saving.LockAsync(VaultLockReason.Idle);
+
+        try
+        {
+            await Eventually.HoldsAsync(() => !asking.CanLock, TimeSpan.FromSeconds(3), "the unlock still waited for its answer while the idle vault saved");
+            Assert.True(saving.IsUnlocked, "nothing was still saving");
+            prompt.Answer();
+            Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
+        }
+        finally
+        {
+            save.Set();
+            await written;
+            await locking;
+        }
+
+        Assert.Empty(vaults.Unlocked);
+    }
+
+    /// <summary>A vault that locks alone, though it saves first, leaves another's unlock to its answer.</summary>
+    [Fact]
+    public async Task A_vault_closed_alone_ends_no_other_vaults_unlock()
+    {
+        using var vaults = Vaults();
+        Assert.Equal(UnlockOutcome.Opened, Open(vaults.InView.Session));
+        var askedPath = Copy("asked.kdbx");
+        var asking = vaults.Add(askedPath).Session;
+        using var prompt = new HeldPrompt(_touchId);
+        var unlocking = Task.Run(() => Open(asking, askedPath), Token);
+        await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
+
+        vaults.LockAlone(vaults.InView);
+        prompt.Answer();
+
+        Assert.Equal(UnlockOutcome.Opened, await unlocking);
+    }
+
+    /// <summary>One unlock ended by its own idle lock had no vault open, so no other vault locks with it and another's unlock goes on.</summary>
+    [Fact]
+    public async Task An_unlock_ended_by_its_idle_lock_ends_no_other_vaults_unlock()
+    {
+        using var vaults = Vaults();
+        var idle = vaults.InView.Session;
+        var otherPath = Copy("asked.kdbx");
+        var other = vaults.Add(otherPath).Session;
+        using var prompt = new HeldPrompt(_touchId);
+        var first = Task.Run(() => Open(idle), Token);
+        var second = Task.Run(() => Open(other, otherPath), Token);
+        await Eventually.HoldsAsync(() => _touchId.Asked == 2, _wait, "the unlocks asked nothing");
+
+        idle.Lock(VaultLockReason.Idle);
+        prompt.Answer();
+
+        Assert.Equal((UnlockOutcome.LockedMeanwhile, UnlockOutcome.Opened), (await first, await second));
+    }
+
+    /// <summary><c>keypaste lock</c> while the key is still being checked, a YubiKey's touch the longest of it: the unlock it finds under way opens nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Keypaste_lock_ends_an_unlock_whose_key_is_still_being_checked(bool waitingForTouch) => HeadlessSession.On(async () =>
+    {
+        var device = new SoftwareYubiKey(Convert.FromHexString("5a6b7c8d9e0f112233445566778899aabbccddee")) { RequiresTouch = true };
+        var path = Path.Combine(_fixture.Home, "yubikey.kdbx");
+        using (var key = new HardwareKey(device, 2))
+        using (var created = ClaimedVault.CreateWith(path, TempVault.Password, null, key))
+        {
+            created.Save();
+        }
+
+        using var vaults = Vaults(() => new(CheapKeyDerivation.Policy, _clock, home: _fixture.Home, hardwareKeys: device, quickUnlock: _touchId));
+        using var list = new WaitingList(vaults, new WaitingToUnlock(_clock), _clock, _ => { });
+        var session = vaults.InView.Session;
+        using var form = Form(session, path: path);
+        list.Watch(form);
+        var name = LockedAppEndpoint.NameFor(VaultIdentity.Of(_fixture.Home, path));
+        Assert.False(await LockedAppEndpoint.LockAsync(name, Token), "there was an unlock to end before one began");
+        device.NeverTouched = waitingForTouch;
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var locked = new ManualResetEventSlim();
+        session.WaitingForTouch += (_, waiting) =>
+        {
+            // With the key touched, the unlock is held here, between the touch and the file's opening, until the lock has come.
+            if (waiting == waitingForTouch && reached.TrySetResult() && !waiting)
+            {
+                locked.Wait(_wait);
+            }
+        };
+
+        var unlocking = Task.Run(() => Open(session, path, 2), Token);
+        await reached.Task.WaitAsync(_wait, Token);
+        var ended = await LockedAppEndpoint.LockAsync(name, Token);
+        locked.Set();
+        var outcome = await unlocking.WaitAsync(_wait, Token);
+        device.NeverTouched = false;
+
+        Assert.True(ended, "keypaste lock found nothing to lock");
+        Assert.NotEqual(UnlockOutcome.Opened, outcome);
+        Assert.Equal((false, 0), (session.IsUnlocked, _touchId.Asked));
+        Assert.False(await LockedAppEndpoint.LockAsync(name, Token), "an unlock that ended was still found");
+        Assert.Equal(UnlockOutcome.Opened, await Task.Run(() => Open(session, path, 2), Token));
+    });
+
+    /// <summary>The same command while Touch ID is asked in place of the password: its answer opens nothing, and it can't open the vault again.</summary>
+    [Fact]
+    public Task Keypaste_lock_ends_a_quick_unlock_still_asking() => HeadlessSession.On(async () =>
+    {
+        using var vaults = Vaults();
+        using var list = new WaitingList(vaults, new WaitingToUnlock(_clock), _clock, _ => { });
+        var session = vaults.InView.Session;
+        using var form = Form(session);
+        list.Watch(form);
+        Assert.Equal(UnlockOutcome.Opened, Open(session));
+        session.Lock(VaultLockReason.Manual);
+        await Until(() => ApproverEndpoint.MayListen(Name));
+        using var prompt = new HeldPrompt(_touchId);
+        var resuming = Task.Run(() => session.TryResume(_fixture.Path_), Token);
+        await Until(() => prompt.IsUp);
+
+        Assert.True(await LockedAppEndpoint.LockAsync(Name, Token), "keypaste lock found nothing to lock");
+        prompt.Answer();
+
+        Assert.Equal(UnlockOutcome.LockedMeanwhile, await resuming);
+        Assert.Equal((false, false), (session.IsUnlocked, session.CanResume(_fixture.Path_)));
+    });
+
     /// <summary>A lock of every vault ends the unlocks under way before it waits for any vault's saves, so the answer can't open one while another is saving.</summary>
     [Theory]
     [InlineData("lock")]
@@ -597,13 +738,15 @@ public sealed class UnlockAfterPromptTests : IDisposable
 
     private AppVaultSession NewSession() => new(CheapKeyDerivation.Policy, _clock, home: _fixture.Home, quickUnlock: _touchId);
 
-    private OpenVaults Vaults()
+    private OpenVaults Vaults(Func<AppVaultSession>? sessions = null)
     {
+        var next = sessions ?? NewSession;
+
         // The open vaults own every session and authority made here.
 #pragma warning disable CA2000
         return new OpenVaults(
-            NewSession(),
-            NewSession,
+            next(),
+            next,
             (vaults, session) => new AppAuthority(session, approverOverride: null, () => new NobodyToAsk(), turns: vaults.Turns, otherKeys: () => vaults.KeysBesides(session), pairings: vaults.Pairings));
 #pragma warning restore CA2000
     }

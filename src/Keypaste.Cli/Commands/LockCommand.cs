@@ -9,8 +9,8 @@ namespace Keypaste.Cli.Commands;
 /// <remarks>
 /// The owner answers once its lock has ended the session the verb attached to, so "locked" is never
 /// printed about a vault that is still being served, and the verb asks nothing more on a connection the
-/// lock is closing. With the vault locked in the app, the verb also ends an unlock of it that waits for
-/// Windows Hello or Touch ID after its password, which would otherwise open it once answered.
+/// lock is closing. With the vault locked in the app, the verb also ends an unlock of it under way, whose key is
+/// being checked or whose Windows Hello or Touch ID question waits, which would otherwise open it a moment later.
 /// </remarks>
 internal static class LockCommand
 {

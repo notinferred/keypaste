@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
@@ -275,6 +276,9 @@ public sealed class UnlockAfterPromptInTheAppTests
             Vault = ClosingTheMainWindowTests.Vault(Fixture);
             Assert.True(AppClaim.TryAcquire(Fixture.Home, out var claim));
             _claim = claim;
+
+            // The app's home is every test's, so the unlock screen shows this vault only once it is the recent one there.
+            RecentVaults.Save(KeypasteHome.RecentPath(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable))), [new RecentVault(Vault, DateTimeOffset.UnixEpoch)]);
             Attach(Lifetime);
             App = new App
             {
