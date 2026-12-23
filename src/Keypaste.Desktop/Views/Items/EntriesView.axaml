@@ -169,23 +169,7 @@
                         IsChecked="{Binding IsChecked}"
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
-                <!-- Its type, shown only while the row is edited: a chip that opens the grouped type menu on it, marked "guessed" until the person chooses. -->
-                <Button x:Name="EditedFieldType" Grid.Column="1" Classes="ghost sm type-chip" HorizontalAlignment="Right" VerticalAlignment="Center" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}" IsVisible="{Binding IsNamed}"
-                        ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
-                        AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
-                  <!-- A dock panel, not a stack: a stack gives its words all the width they ask for, so they would never trim and the chip would cut them. -->
-                  <DockPanel>
-                    <ctl:KpIcon Classes="muted small chip-lead" DockPanel.Dock="Left" Icon="eye-off" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
-                    <ctl:KpIcon Classes="small chip-trail" DockPanel.Dock="Right" Icon="chevron-down" VerticalAlignment="Center" />
-                    <ctl:TagChip DockPanel.Dock="Left" Classes="guessed chip-lead" IsVisible="{Binding IsTypeGuessed}" />
-                    <TextBlock Classes="caption" Text="{Binding TypeName}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                  </DockPanel>
-                  <Button.Flyout>
-                    <ctl:Popover Placement="BottomEdgeAlignedRight">
-                      <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
-                    </ctl:Popover>
-                  </Button.Flyout>
-                </Button>
+                <items:FieldTypeChip Grid.Column="1" />
             </Grid>
             <ctl:FieldCell.Actions>
               <Grid Classes="cell-actions">

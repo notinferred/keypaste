@@ -40,7 +40,7 @@ public sealed class NewItemKeyboardTests
         string[] order =
         [
             Resources.Strings.Cancel, Resources.Strings.Username, Resources.Strings.Password, Resources.Strings.GenerateAPassword, Resources.Strings.URL,
-            Resources.Strings.OneTimeCode, Resources.Strings.AddSetupKey, Resources.Strings.Notes, Resources.Strings.AddAField, Resources.Strings.Title,
+            Resources.Strings.OneTimeCode, Resources.Strings.AddSetupKey, Resources.Strings.Notes, Resources.Strings.AddField, Resources.Strings.Title,
         ];
         Assert.Equal(order, order.Where(names.Contains));
         Assert.True(order.Select(name => names.IndexOf(name)).SequenceEqual(order.Select(name => names.IndexOf(name)).Order()), string.Join(" → ", names));

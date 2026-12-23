@@ -90,8 +90,8 @@ public sealed class NewItemSheetTests
         Assert.Contains("row-action", generate.Classes);
         Assert.True(Left(generate, shell) > Left(shell.Named<MaskedInput>("NewEntryPassword"), shell), "Generate is not at the password's end");
 
-        Assert.Contains("field-add", shell.Named<Button>("AddFieldMenu").Classes);
-        Assert.NotNull(shell.Named<Button>("AddFieldMenu").FindAncestorOfType<FieldRow>());
+        Assert.Contains("field-add", shell.Named<Button>("AddNewItemField").Classes);
+        Assert.NotNull(shell.Named<Button>("AddNewItemField").FindAncestorOfType<FieldRow>());
 
         var save = shell.Named<Button>("CreateItem");
         var cancel = shell.Named<Button>("CancelNewItem");
@@ -231,14 +231,25 @@ public sealed class NewItemSheetTests
         Assert.Equal(Strings.Save, shell.Named<Button>("CreateItem").Content);
         Assert.Equal(Strings.NoFolder, shell.Named<TextBlock>("NewItemLocation").Text);
 
-        var addField = shell.Named<Button>("AddFieldMenu");
-        Assert.Equal(Strings.AddAField, Avalonia.Automation.AutomationProperties.GetName(addField));
-        var (menu, _) = shell.OpenMenu("AddFieldMenu");
-        Menus.Choose(menu, Menus.Rows(menu).Single(item => Equals(item.CommandParameter, NewItemField.CustomField)));
+        var addField = shell.Named<Button>("AddNewItemField");
+        Assert.Null(addField.Flyout);
+        shell.Tap(addField);
+        RenderedShell.Drain();
 
-        Assert.False(menu.IsOpen);
-        Assert.Single(items.NewItem!.CustomFields);
-        Assert.True(shell.Named<ItemsControl>("NewItemCustomFields").IsEffectivelyVisible);
+        // The row starts empty with its name holding the keyboard, and its chip opens the grouped type menu on the guess.
+        var added = Assert.Single(items.NewItem!.CustomFields);
+        var rows = shell.Named<ItemsControl>("NewItemCustomFields");
+        Assert.True(rows.IsEffectivelyVisible);
+        var name = Assert.IsType<TextBox>(shell.Window.FocusManager?.GetFocusedElement());
+        Assert.Contains("field-name", name.Classes);
+        Assert.Same(added, name.DataContext);
+
+        WindowInput.Type(shell.Window, "Region");
+        Assert.Equal("Region", added.Name);
+        var chip = rows.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "EditedFieldType");
+        Assert.True(chip.IsEffectivelyVisible);
+        Assert.Contains(chip.GetVisualDescendants().OfType<TagChip>(), guessed => guessed.IsEffectivelyVisible && guessed.Classes.Contains("guessed"));
+        Assert.IsType<FieldTypeMenuView>(Assert.IsType<Popover>(chip.Flyout).Content);
     });
 
     [Fact]

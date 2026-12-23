@@ -10,7 +10,6 @@
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
-  <data name="AddAField" xml:space="preserve"><value>Add a field</value></data>
   <data name="AddAStageSuchAsStagingOrProd" xml:space="preserve"><value>Add a stage, such as staging or prod</value></data>
   <data name="AddAStage" xml:space="preserve"><value>Add a stage</value></data>
   <data name="AddAVariable" xml:space="preserve"><value>Add a variable</value></data>

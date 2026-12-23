@@ -1,6 +1,6 @@
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>A field the New item form can hold; the button on its left offers the ones not yet added.</summary>
+/// <summary>A standard field an item can hold: what a kind's template starts with, and where Edit opens.</summary>
 internal enum NewItemField
 {
     Username,
@@ -9,6 +9,4 @@ internal enum NewItemField
     OneTimeCode,
     Notes,
     Tags,
-    CustomField,
-    ProtectedField,
 }

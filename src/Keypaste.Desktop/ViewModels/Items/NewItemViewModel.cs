@@ -98,7 +98,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         GenerateCommand = new RelayCommand(Generate);
         OpenGeneratorCommand = new RelayCommand(OpenGenerator, () => ShowsPassword);
         CloseGeneratorCommand = new RelayCommand(CloseGenerator);
-        AddFieldCommand = new RelayCommand<NewItemField>(AddField);
+        AddFieldCommand = new RelayCommand(AddField);
         SwitchTemplateCommand = new RelayCommand<ItemTemplate>(SwitchTemplate, template => _template is { } now && now != template);
 
         // A password Generate filled stops being regenerated once the person types or pastes over it.
@@ -387,25 +387,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>What closing this form by Save or Cancel does after it closes, for a form the browser asked for; null otherwise.</summary>
     internal Action? HandBack { get; private set; }
 
-    /// <summary>The options the add button lists, those not yet in the form; a custom or protected field can be added again.</summary>
-    internal IReadOnlyList<NewItemFieldOption> FieldOptions { get; private set; } = [];
-
     private static readonly string[] _fieldProperties =
     [
         nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString), nameof(ShowsConnectionStringHelp),
         nameof(ShowsNotes),
-        nameof(FieldOptions), nameof(HasFieldOptions), nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
-    ];
-
-    private static readonly NewItemFieldOption[] _allOptions =
-    [
-        new(NewItemField.Username, "Username", "user"),
-        new(NewItemField.Password, "Password", "password"),
-        new(NewItemField.Url, "Website", "link"),
-        new(NewItemField.OneTimeCode, "One-time code", "one-time-code"),
-        new(NewItemField.Notes, "Notes", "file-text"),
-        new(NewItemField.CustomField, "Custom field", "plus"),
-        new(NewItemField.ProtectedField, "Protected field", "shield-check"),
+        nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
     ];
 
     /// <summary>The template's own custom fields drawn above the username, such as a card's Number or a database's Port.</summary>
@@ -417,14 +403,13 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>The fields the person added, under Custom fields.</summary>
     internal IReadOnlyList<NewItemCustomField> AddedCustomFields => [.. CustomFields.Where(custom => !custom.IsPreset)];
 
-    internal RelayCommand<NewItemField> AddFieldCommand { get; }
+    /// <summary>Add field: starts an empty row, whose name and pasted value guess its type.</summary>
+    internal RelayCommand AddFieldCommand { get; }
 
     /// <summary>The fields the person added, in the order they were added.</summary>
     internal ObservableCollection<NewItemCustomField> CustomFields { get; } = [];
 
     internal bool ShowsNotes => _hasNotes;
-
-    internal bool HasFieldOptions => FieldOptions.Count > 0;
 
     private void ApplyTemplate(TemplateChoice choice)
     {
@@ -463,8 +448,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
     private void FieldsChanged()
     {
-        FieldOptions = [.. _allOptions.Where(option => option.Field is NewItemField.CustomField or NewItemField.ProtectedField || !Has(option.Field)).Select(option => option with { Command = AddFieldCommand })];
-
         foreach (var name in _fieldProperties)
         {
             OnPropertyChanged(name);
@@ -474,48 +457,9 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         OpenGeneratorCommand.NotifyCanExecuteChanged();
     }
 
-    private bool Has(NewItemField field) => field switch
+    private void AddField()
     {
-        NewItemField.Username => _hasUsername,
-        NewItemField.Password => _hasPassword,
-        NewItemField.Url => _hasUrl,
-        NewItemField.OneTimeCode => _hasOneTimeCode,
-        NewItemField.Notes => _hasNotes,
-        _ => false,
-    };
-
-    private void AddField(NewItemField field)
-    {
-        switch (field)
-        {
-            case NewItemField.Username:
-                _hasUsername = true;
-                break;
-            case NewItemField.Password:
-                _hasPassword = true;
-                if (_generatePassword)
-                {
-                    FillPassword();
-                }
-
-                break;
-            case NewItemField.Url:
-                _hasUrl = true;
-                break;
-            case NewItemField.OneTimeCode:
-                _hasOneTimeCode = true;
-                break;
-            case NewItemField.Notes:
-                _hasNotes = true;
-                break;
-            case NewItemField.CustomField:
-            case NewItemField.ProtectedField:
-                CustomFields.Add(new NewItemCustomField(field == NewItemField.ProtectedField, RemoveCustomField, _clipboard));
-                break;
-            default:
-                break;
-        }
-
+        CustomFields.Add(new NewItemCustomField(false, RemoveCustomField, _clipboard));
         FieldsChanged();
     }
 
@@ -1123,17 +1067,17 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         var taken = fields.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
         var refused = false;
 
-        foreach (var field in CustomFields.Where(field => !field.IsUntouchedPreset))
+        foreach (var field in CustomFields.Where(field => !field.IsUntouched))
         {
             var name = field.Name.Trim();
 
-            if (field.RefusesName(taken))
+            if (field.Refuses(taken))
             {
                 refused = true;
                 continue;
             }
 
-            fields.Add(new FieldWrite(name, field.ComposeValue(), field.IsProtected, field.IsPreset ? null : field.Type));
+            fields.Add(new FieldWrite(name, field.ComposeValue(), field.IsProtected, field.IsPreset ? null : field.Type, field.IsTypeGuessed));
         }
 
         return !refused;

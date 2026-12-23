@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// field made plain keeps its value until a new one is typed, and is shown in the clear once saved.
 /// </para>
 /// </remarks>
-internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
+internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IDisposable
 {
     private readonly bool _openedProtected;
     private readonly FieldType _openedType;
@@ -212,17 +212,23 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether its value is one line of text: text, a web address, an email address, or a value typed in the clear before it was typed hidden.</summary>
     internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference;
 
-    /// <summary>The grouped type menu its chip opens, on its type, marked "guessed" while it is keypaste's guess.</summary>
-    internal FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
+    /// <inheritdoc/>
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
 
-    /// <summary>The type's name on its chip.</summary>
-    internal string TypeName => FieldTypeWords.Name(Type);
+    /// <inheritdoc/>
+    public string TypeName => FieldTypeWords.Name(Type);
 
-    /// <summary>Whether its type starts hidden, which its chip marks with the eye-off icon.</summary>
-    internal bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
+    /// <inheritdoc/>
+    public bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
 
-    /// <summary>Whether its type is keypaste's guess, from its name and value, until the person chooses one.</summary>
-    internal bool IsTypeGuessed => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
+    /// <inheritdoc/>
+    public bool IsTypeGuessed => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
+
+    /// <inheritdoc/>
+    public string TypeSubject => DisplayName;
+
+    /// <inheritdoc/>
+    public bool OffersType => IsNamed;
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
@@ -290,7 +296,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
 
     /// <summary>The name being typed; a new field's type follows it until the person chooses one, so a name like a secret's starts hidden.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(NameProblem), nameof(HasNameProblem), nameof(DisplayName), nameof(TypeSubject))]
     internal partial string Name { get; set; }
 
     partial void OnNameChanged(string value)
@@ -455,7 +461,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, IDisposable
     /// <summary>Whether keypaste leaves the field to KeePassXC, so the row offers nothing that changes it.</summary>
     internal bool IsReadOnly { get; }
 
-    internal bool IsWritable => !IsReadOnly;
+    /// <inheritdoc/>
+    public bool IsWritable => !IsReadOnly;
 
     /// <summary>The editable value of a hidden field, including a replacement cleared to empty.</summary>
     internal SecretField Value { get; }

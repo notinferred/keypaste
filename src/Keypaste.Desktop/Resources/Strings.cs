@@ -34,7 +34,6 @@ public static class Strings
     public static string ActivityCheckedRecordsWereEdited => Manager.GetString("ActivityCheckedRecordsWereEdited", CultureInfo.CurrentUICulture)!;
     public static string ActivityLog => Manager.GetString("ActivityLog", CultureInfo.CurrentUICulture)!;
     public static string ActualSize => Manager.GetString("ActualSize", CultureInfo.CurrentUICulture)!;
-    public static string AddAField => Manager.GetString("AddAField", CultureInfo.CurrentUICulture)!;
     public static string AddANote => Manager.GetString("AddANote", CultureInfo.CurrentUICulture)!;
     public static string AddANoteQuestion => Manager.GetString("AddANoteQuestion", CultureInfo.CurrentUICulture)!;
     public static string AddANumber => Manager.GetString("AddANumber", CultureInfo.CurrentUICulture)!;

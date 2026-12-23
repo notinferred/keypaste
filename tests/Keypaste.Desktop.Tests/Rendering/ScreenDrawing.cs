@@ -1519,8 +1519,6 @@ internal static partial class ScreenDrawing
         Save(window, output, "13d-secrets-new-720");
         window.Width = newItemWidth;
 
-        SaveMenu(window, "AddFieldMenu", output, "13e-secrets-new-field-options");
-
         // The username box completes the best username the vault already uses in grey, and Down lists the others.
         var usernameBox = window.GetVisualDescendants().OfType<UsernameBox>().Single(box => box.Name == "NewEntryUsername");
         usernameBox.GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
@@ -1548,7 +1546,7 @@ internal static partial class ScreenDrawing
         LetThePopoverSettle();
 
         // A login with one custom field added, as the target draws it.
-        entries.NewItem.AddFieldCommand.Execute(NewItemField.CustomField);
+        entries.NewItem.AddFieldCommand.Execute(null);
         entries.NewItem.CustomFields[^1].Name = "Region";
         entries.NewItem.CustomFields[^1].Value = "us-east-1";
         Save(window, output, "13l-items-new-login-custom-field");

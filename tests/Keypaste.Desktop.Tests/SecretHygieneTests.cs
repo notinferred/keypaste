@@ -1025,10 +1025,11 @@ public sealed class SecretHygieneTests
         form.Host = SentinelProject;
         form.KeyName = SentinelEnvKey;
         form.Notes = SentinelNotes;
-        form.AddFieldCommand.Execute(NewItemField.CustomField);
+        form.AddFieldCommand.Press();
         form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Text);
         form.CustomFields[^1].Name = SentinelOtherProject;
-        form.AddFieldCommand.Execute(NewItemField.ProtectedField);
+        form.AddFieldCommand.Press();
+        form.CustomFields[^1].TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
 
         foreach (var row in form.CustomFields)
         {

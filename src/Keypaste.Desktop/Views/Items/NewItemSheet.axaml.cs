@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 
 namespace Keypaste.Desktop.Views.Items;
@@ -21,6 +22,8 @@ internal sealed partial class NewItemSheet : UserControl
             }
         };
 
+        this.FindControl<Button>("AddNewItemField")!.Click += (_, _) => FocusAddedField();
+
         // A title or username the form starts with is taken whole when the keyboard reaches it, so typing replaces it.
         this.FindControl<TextBox>("NewItemTitle")!.GotFocus += (sender, e) =>
         {
@@ -37,6 +40,20 @@ internal sealed partial class NewItemSheet : UserControl
             }
         };
     }
+
+    // After the command the click runs, which adds the row, so the keyboard starts in its name.
+    private void FocusAddedField() =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.FindControl<ItemsControl>("NewItemCustomFields") is { ItemCount: > 0 } added
+                    && added.ContainerFromIndex(added.ItemCount - 1)?.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Classes.Contains("field-name")) is { } name)
+                {
+                    name.BringIntoView();
+                    name.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Background);
 
     private void FocusTitle()
     {

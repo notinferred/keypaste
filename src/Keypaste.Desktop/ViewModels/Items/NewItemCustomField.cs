@@ -1,15 +1,16 @@
 using System.Globalization;
 using Keypaste.Core;
+using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
-/// A field the person named, added from the list, with its field type, or a template's own; a hidden one's value is masked and read
-/// once, at Save. A named field's type follows its name until the person chooses one, so a name like a secret's starts hidden.
+/// A field the person named, added with Add field, with its field type, or a template's own; a hidden one's value is masked and read
+/// once, at Save. A named field's type is guessed from its name and a pasted value until the person chooses one, so a secret starts hidden.
 /// </summary>
-internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
+internal sealed partial class NewItemCustomField : ObservableObject, ITypedField, IDisposable
 {
     private readonly Action<NewItemCustomField> _remove;
 
@@ -21,6 +22,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     private bool _typeChosen;
 
+    // Whether a value is moving to its type's input, which is no paste of its own.
+    private bool _moving;
+
     internal NewItemCustomField(bool isProtected, Action<NewItemCustomField> remove, ClipboardCountdown clipboard, string presetName = "")
     {
         _presetProtected = isProtected;
@@ -28,8 +32,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
         _presetName = presetName;
         Type = isProtected ? FieldType.Secret : FieldTypeGuesser.Guess(presetName, string.Empty, isProtected: false);
         _typeChosen = isProtected;
-        Name = presetName;
         Secret = new SecretField(clipboard);
+        Name = presetName;
+        Secret.Pasted += (_, _) => GuessType();
         Revealed = new SecretFieldReveal(Secret);
         RemoveCommand = new RelayCommand(() => _remove(this));
         PropertyChanged += (_, e) =>
@@ -104,32 +109,45 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     /// <summary>Whether it is protected once saved: a template's as its template says, a named one as its type says.</summary>
     internal bool IsProtected => IsPreset ? _presetProtected : FieldWrite.ProtectsNew(Type);
 
-    /// <summary>A named field's type, which its type menu chooses; a template's own field keeps its template's.</summary>
+    /// <summary>A named field's type, which its type chip shows and changes; a template's own field keeps its template's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice), nameof(TakesCell), nameof(TypeMenu))]
+    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden))]
     internal partial FieldType Type { get; private set; }
 
-    /// <summary>Whether its value is typed in the row's input cell, as text or a secret; a date, a checkbox and a built value draw their own.</summary>
-    internal bool TakesCell => TakesSecret || TakesText;
+    /// <inheritdoc/>
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => type is not (FieldType.Passkey or FieldType.File));
 
-    /// <summary>The field's menu's types, the one it has marked; only a field the person named offers them.</summary>
-    internal IReadOnlyList<FieldTypeMenuItem> TypeMenu => [.. FieldTypeChoice.All.Select(choice => new FieldTypeMenuItem(choice, choice.Type == Type, ChooseTypeCommand))];
+    /// <inheritdoc/>
+    public string TypeName => FieldTypeWords.Name(Type);
 
-    /// <summary>Sets the field's type from its menu.</summary>
-    internal RelayCommand<FieldTypeChoice> ChooseTypeCommand => _chooseType ??= new RelayCommand<FieldTypeChoice>(choice => TypeChoice = choice!, _ => !IsPreset);
+    /// <inheritdoc/>
+    public bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
 
-    private RelayCommand<FieldTypeChoice>? _chooseType;
+    /// <inheritdoc/>
+    public bool IsTypeGuessed => !IsPreset && !_typeChosen;
 
-    /// <summary>The type menu's choice.</summary>
+    /// <inheritdoc/>
+    public string TypeSubject => Spoken;
+
+    /// <inheritdoc/>
+    public bool OffersType => !IsPreset;
+
+    /// <inheritdoc/>
+    public bool IsWritable => true;
+
+    /// <summary>The type menu's choice, which ends the guess even when it is the type guessed.</summary>
     internal FieldTypeChoice TypeChoice
     {
         get => FieldTypeChoice.Of(Type);
         set
         {
-            if (value is not null && value.Type != Type)
+            if (value is not null && (value.Type != Type || !_typeChosen))
             {
                 _typeChosen = true;
                 Type = value.Type;
+                MoveValue();
+                OnPropertyChanged(nameof(IsTypeGuessed));
+                OnPropertyChanged(nameof(TypeChooser));
             }
         }
     }
@@ -185,20 +203,17 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     /// <summary>Whether a template named it, so its row shows the name as its label rather than a box to type one in.</summary>
     internal bool IsPreset => _presetName.Length > 0;
 
-    /// <summary>Whether it is a template's field still as the template named it with nothing in it, which Save leaves out.</summary>
-    internal bool IsUntouchedPreset => _presetName.Length > 0 && Name == _presetName && !HasValue;
+    /// <summary>Whether it is still as it started, a template's field or an added row left empty, which Save leaves out.</summary>
+    internal bool IsUntouched => Name.Trim() == _presetName && !HasValue;
 
     // A built value is the form's, not typed, so it never makes its row touched.
     private bool HasValue => !IsBuilt && (Secret.HasValue || Value.Length > 0);
 
-    /// <summary>The value Save writes: the input of the type it has now first, then one typed under another type before the change, so changing type never drops what was typed.</summary>
-    internal string ComposeValue() =>
-        IsProtected
-            ? Secret.HasValue ? Secret.Compose() : Value
-            : Value.Length > 0 ? Value : Secret.HasValue ? Secret.Compose() : string.Empty;
+    /// <summary>The value Save writes, from the input its type is typed in.</summary>
+    internal string ComposeValue() => Secret.HasValue ? Secret.Compose() : Value;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNameProblem), nameof(Spoken))]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(Spoken), nameof(TypeSubject))]
     internal partial string Name { get; set; } = string.Empty;
 
     /// <summary>The value of a plain field.</summary>
@@ -225,23 +240,24 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
     internal SecretFieldReveal Revealed { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNameProblem))]
-    internal partial string? NameProblem { get; private set; }
+    [NotifyPropertyChangedFor(nameof(HasProblem))]
+    internal partial string? Problem { get; private set; }
 
-    internal bool HasNameProblem => NameProblem is not null;
+    internal bool HasProblem => Problem is not null;
 
-    /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and says whether it is refused.</summary>
-    internal bool RefusesName(ISet<string> taken)
+    /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and that a one-time code holds its setup, and says whether the field is refused.</summary>
+    internal bool Refuses(ISet<string> taken)
     {
         var name = Name.Trim();
 
-        NameProblem =
+        Problem =
             name.Length == 0 ? "Name this field." :
             !FieldNameRules.IsWritable(name, out var error) ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".") :
             !taken.Add(name) ? $"The item already has a field named {EntryNameSanitizer.Sanitize(name).Text}." :
+            !IsPreset && Type == FieldType.OneTimeCode && TotpSetup.LooksLikeACode(ComposeValue()) ? TotpSetup.CodeRefusal :
             null;
 
-        return HasNameProblem;
+        return HasProblem;
     }
 
     internal RelayCommand RemoveCommand { get; }
@@ -250,16 +266,53 @@ internal sealed partial class NewItemCustomField : ObservableObject, IDisposable
 
     partial void OnNameChanged(string value)
     {
-        NameProblem = null;
+        Problem = null;
 
-        if (!IsPreset && !_typeChosen)
+        GuessType();
+    }
+
+    // Only a paste adds more than one character, so a type never changes under a value being typed.
+    partial void OnValueChanged(string oldValue, string newValue)
+    {
+        if (newValue.Length > oldValue.Length + 1)
         {
-            Type = FieldTypeGuesser.Guess(value.Trim(), string.Empty, isProtected: false);
+            GuessType();
         }
+    }
+
+    // The name and the value's shape guess the type until the person chooses one; the guesser keeps a secret-looking value hidden.
+    private void GuessType()
+    {
+        if (!IsPreset && !_typeChosen && !_moving)
+        {
+            Type = FieldTypeGuesser.Guess(Name.Trim(), ComposeValue(), isProtected: false);
+            MoveValue();
+        }
+    }
+
+    // A value follows its type to the input that type is typed in, as the item pane's Add field moves it.
+    private void MoveValue()
+    {
+        _moving = true;
+
+        if (IsProtected && Value.Length > 0)
+        {
+            Secret.Replace(Value);
+            Value = string.Empty;
+        }
+        else if (!IsProtected && Secret.HasValue)
+        {
+            Value = Secret.Compose();
+            Secret.Clear();
+        }
+
+        _moving = false;
     }
 
     public void Dispose()
     {
+        // Clearing the name and the value is no typing, so neither guesses a type.
+        _moving = true;
         Secret.Dispose();
         Name = string.Empty;
         Value = string.Empty;
