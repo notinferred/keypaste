@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -47,6 +48,25 @@ public sealed class RemoveStageTests
         Assert.Equal(4, shell.Session.Read(vault => vault.ReadRecycled().Count, 0));
         Assert.Empty(shell.Session.Read(vault => vault.Tags(_stripe) ?? [], ["unread"]));
         Assert.Equal(["dev"], Stages(shell.Session));
+    });
+
+    /// <summary>The item that stays was untagged on purpose, so the project's record says nothing of it.</summary>
+    [Fact]
+    public Task Removing_a_stage_of_a_project_with_a_record_shows_no_unmatched_notice() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-remove-stage-record-", vault =>
+        {
+            Seed(vault);
+            Assert.True(ProjectRecords.Ensure(vault, "billing").Changed);
+        });
+        var project = shell.OpenProject();
+        project.Columns.Single(column => column.Name == "prod").Remove!.Execute(null);
+
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Equal(["dev"], Stages(shell.Session));
+        Assert.Null(project.RecordNotice);
     });
 
     /// <summary>An item another protected stage still holds, or a stage that protected nothing, says nothing about agents.</summary>

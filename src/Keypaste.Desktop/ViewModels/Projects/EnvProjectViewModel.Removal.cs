@@ -87,7 +87,8 @@ internal sealed partial class EnvProjectViewModel
         CloseForms();
         var removal = StageRemoval.Preview(vault, Name, stage);
         var shown = EntryNameSanitizer.Sanitize(stage).Text;
-        var own = EnvResolution.List(vault, Name, stage).Sources.ToLookup(source => removal.ToTrash.Contains(source.Entry));
+        var trashed = removal.ToTrash.Select(entry => entry.Uuid).ToHashSet(StringComparer.Ordinal);
+        var own = EnvResolution.List(vault, Name, stage).Sources.ToLookup(source => trashed.Contains(source.HeldBy.Uuid));
         List<string> typed = [.. own[true].Select(source => EntryNameSanitizer.Sanitize(source.Key).Text)];
         var linked = own[false].Count();
         var named = typed.Count > _mostNamed ? typed[.._mostNamed] : typed;

@@ -933,7 +933,7 @@ internal sealed partial class ShellViewModel
             projects = listed;
         }
 
-        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Members).Distinct().Count()))];
+        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid)).Count()))];
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

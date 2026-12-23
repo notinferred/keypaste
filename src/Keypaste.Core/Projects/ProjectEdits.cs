@@ -220,7 +220,7 @@ public sealed class ProjectRename
         foreach (var tagged in Retagged)
         {
             var entry = MovesGroup && home.Contains(tagged)
-                ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title)
+                ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title) { Uuid = tagged.Entry.Uuid }
                 : tagged.Entry;
             vault.RemoveTags(entry, tagged.Tags);
 

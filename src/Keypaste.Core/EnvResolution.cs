@@ -119,6 +119,9 @@ public sealed record EnvSource(string Key, EntryName Entry, string Field)
     /// <remarks>Two sources read alike whatever their items, as two <see cref="EntryName"/>s do; <see cref="EnvPreview.SameAs"/> compares this.</remarks>
     internal string? Item { get; init; }
 
+    /// <summary><see cref="Entry"/> with its UUID, for a person's screen, which reaches that item alone when another shares its name.</summary>
+    public EntryName HeldBy => Entry with { Uuid = Item };
+
     /// <summary>Whether the two read alike: one variable, from one field of an entry of one name.</summary>
     /// <param name="other">The other source.</param>
     /// <returns>Whether their keys, entry names and fields are the same.</returns>

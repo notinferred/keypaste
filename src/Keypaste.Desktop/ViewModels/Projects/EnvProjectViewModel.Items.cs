@@ -32,7 +32,7 @@ internal sealed partial class EnvProjectViewModel
     {
         try
         {
-            return vault.FollowReference(source.Entry, source.Field)?.Reached;
+            return vault.FollowReference(source.HeldBy, source.Field)?.Reached;
         }
         catch (VaultException)
         {
@@ -44,7 +44,7 @@ internal sealed partial class EnvProjectViewModel
     private EnvKeyRow Sourced(EnvKeyRow row)
     {
         var follows = row.Variable?.Follows;
-        var held = row.Selected.IsOwn ? null : row.Variable?.Source.Entry;
+        var held = row.Selected.IsOwn ? null : row.Variable?.Source.HeldBy;
         var opens = follows?.Item ?? held;
 
         return row with
@@ -113,17 +113,16 @@ internal sealed partial class EnvProjectViewModel
         }
 
         CloseKeyForms();
-        var members = MembersOf(stage).ToHashSet();
+        var members = MembersOf(stage).Select(member => member.Uuid).ToHashSet(StringComparer.Ordinal);
 
         // Another project's own variable is reached there, not lent out from here.
         var elsewhere = vault.ReadVariableItems().Where(variable => variable.Stages.All(held => held.Project != Name)).Select(variable => variable.Name.Uuid).ToHashSet(StringComparer.Ordinal);
         Candidates =
         [
             .. vault.ReadEntries()
-                .Where(entry => !elsewhere.Contains(entry.Uuid))
-                .DistinctBy(EntryName.Of)
-                .Where(entry => !members.Contains(EntryName.Of(entry)))
-                .Select(entry => new EnvEntryCandidate(EntryName.Of(entry), TitleOf(EntryName.Of(entry)), EntryKinds.Icon(EntryKinds.Of(entry)), UseText.InStages(Elsewhere(EntryName.Of(entry), stage))))
+                .Where(entry => !elsewhere.Contains(entry.Uuid) && !members.Contains(entry.Uuid))
+                .Select(entry => (Name: EntryName.Of(entry) with { Uuid = entry.Uuid }, Icon: EntryKinds.Icon(EntryKinds.Of(entry))))
+                .Select(entry => new EnvEntryCandidate(entry.Name, TitleOf(entry.Name), entry.Icon, UseText.InStages(Elsewhere(entry.Name, stage))))
                 .OrderBy(candidate => candidate.Display, StringComparer.Ordinal),
         ];
         EntryFilter = string.Empty;

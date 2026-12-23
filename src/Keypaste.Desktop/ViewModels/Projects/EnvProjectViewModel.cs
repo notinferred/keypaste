@@ -361,7 +361,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What the replace form is headed with.</summary>
     /// <remarks>An entry several environments read is named with each of them, since every one gets the new value.</remarks>
     internal string ReplacePrompt => Replacing is { } row
-        ? $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source.Entry)}. The old one stays in the item's history."
+        ? $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source.HeldBy)}. The old one stays in the item's history."
         : string.Empty;
 
     /// <summary>The key and the item in <see cref="ReplacePrompt"/>, for its mono runs.</summary>
@@ -419,7 +419,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (ReferenceEquals(field, ReplacementValue) && !field.IsGenerated && Replacing is { } row)
         {
             using var read = _session.Read();
-            saved = read.Vault?.ReadGeneratorSettings(row.Source.Entry);
+            saved = read.Vault?.ReadGeneratorSettings(row.Source.HeldBy);
         }
 
         GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
@@ -438,7 +438,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         using (var read = _session.Read())
         {
-            uuid = read.Vault?.EntryUuid(row.Source.Entry);
+            uuid = read.Vault?.EntryUuid(row.Source.HeldBy);
         }
 
         return GeneratorHistoryViewModel.KeepAsync(_session, value, uuid, row.Source.Field);
@@ -519,7 +519,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>What the confirmation asks.</summary>
     internal string RemovePrompt => Removing is { } row
-        ? $"Remove {row.DisplayKey} from {EntryNameSanitizer.Sanitize(row.Source.Entry.Title).Text}{ReadBy(row.Source.Entry)}?"
+        ? $"Remove {row.DisplayKey} from {EntryNameSanitizer.Sanitize(row.Source.Entry.Title).Text}{ReadBy(row.Source.HeldBy)}?"
         : string.Empty;
 
     /// <summary>The other environments an entry serves, the open project's by name and another project's as <c>project/environment</c>.</summary>
@@ -633,7 +633,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 .Select(found => new EnvVariableRow(this, found.Second, found.First.Value.Length, SelectedProfile, ids.GetValueOrDefault(found.Second.Key))
                 {
                     Follows = found.Follows,
-                    ItemIcon = IconOf(vault, found.Follows?.Item ?? found.Second.Entry),
+                    ItemIcon = IconOf(vault, found.Follows?.Item ?? found.Second.HeldBy),
                 }),
         ];
 
@@ -660,7 +660,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>
     /// What Copy reference copies: the row's reference with its variable's ID, which the project's record is given and saved the first
-    /// time; a save that fails leaves the ID in the open vault, which the next save writes.
+    /// time; a save that fails leaves the reference without one.
     /// </summary>
     internal async Task<string> ReferenceWithIdAsync(EnvVariableRow row)
     {
@@ -685,7 +685,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The entries tagged into one of this project's environments.</summary>
     private IReadOnlyList<EntryName> MembersOf(string environment) =>
-        _catalog?.Find(Name, environment)?.Members ?? [];
+        _catalog?.Find(Name, environment)?.Items ?? [];
 
     private void ListEnvironments(Vault vault)
     {
@@ -784,7 +784,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                     ? [.. holders.Select((holder, index) => new EnvPickChoice(
                         TitleOf(holder.Source.Entry),
                         known.HolderOrigins.ElementAtOrDefault(index) ?? string.Empty,
-                        known.Picked && sources is [var answers] && answers == holder.Source.Entry,
+                        known.Picked && sources is [var answers] && string.Equals(answers.Uuid, holder.Item, StringComparison.Ordinal),
                         new AsyncRelayCommand(() => PickItemAsync(new EnvClash(Name, profile, key, holders), index))))]
                     : [],
             };
@@ -1069,7 +1069,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         try
         {
-            return vault.ReadField(row.Source.Entry, row.Source.Field);
+            return vault.ReadField(row.Source.HeldBy, row.Source.Field);
         }
         catch (VaultException e)
         {
@@ -1095,7 +1095,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         try
         {
             using var read = _session.Read();
-            fill = read.Vault?.FillPlaceholders(row.Source.Entry, value);
+            fill = read.Vault?.FillPlaceholders(row.Source.HeldBy, value);
         }
         catch (VaultException e)
         {
@@ -1201,7 +1201,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
                 if (usedRecipe is { } recipe && plan.Refusal is null && plan.WritesAnything)
                 {
-                    vault.RememberGeneratorSettings(row.Source.Entry, recipe, keepRevision: false);
+                    vault.RememberGeneratorSettings(row.Source.HeldBy, recipe, keepRevision: false);
                 }
 
                 return plan;

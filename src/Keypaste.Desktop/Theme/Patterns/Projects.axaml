@@ -135,7 +135,10 @@
   <Style Selector="TextBlock.value-source.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
+  <!-- A value's cell keeps a line's width around its padding, so this does too and its words start where the values do. -->
   <Style Selector="Button.not-set">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
     <Setter Property="Padding" Value="{StaticResource KpValueCellPadding}" />
     <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
     <Setter Property="HorizontalAlignment" Value="Left" />

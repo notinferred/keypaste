@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
@@ -79,6 +80,26 @@ public sealed class VariableSourceTests
         Assert.True(Row(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!, "RESEND_API_KEY").HasValue);
         using var reopened = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
         Assert.Contains("env:billing", reopened.Tags(_resend)!);
+    });
+
+    /// <summary>An item taken out on purpose is no change made in another app, so the project's record says nothing of it.</summary>
+    [Fact]
+    public Task Taking_an_item_out_of_a_project_with_a_record_shows_no_unmatched_notice() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-take-out-record-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.RemoveTags(_resend, ["env:billing:prod"]));
+            Assert.True(ProjectRecords.Ensure(vault, "billing").Changed);
+        });
+        var project = shell.OpenProject();
+        Assert.Null(project.RecordNotice);
+
+        await TakeOut(project);
+        shell.Settle();
+
+        Assert.Empty(Tags(shell.Session));
+        Assert.Null(project.RecordNotice);
     });
 
     /// <summary>Taken out of its last protected stage, an item says what that changes for agents, and Undo protects it again.</summary>

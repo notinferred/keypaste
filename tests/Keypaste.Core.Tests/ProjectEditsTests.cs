@@ -315,6 +315,21 @@ public sealed class ProjectEditsTests : IDisposable
         Assert.Contains(kept.Uuid, removal.ToUntag.Select(member => member.Entry.Uuid));
     }
 
+    /// <summary>Two items of one name in the project's own group are each reached by its UUID, so a rename moves and tags both.</summary>
+    [Fact]
+    public void Renaming_a_project_reaches_both_of_two_own_items_of_one_name()
+    {
+        var twin = ProjectVariables.AddTwin(_vault, "acme", "prod", "TWIN_KEY", "twin");
+        var home = _vault.ReadTags().Select(tagged => tagged.Name).Single(entry => entry == twin && entry.Uuid != twin.Uuid);
+
+        Assert.True(ProjectRename.Preview(_vault, "acme", "billing").TryApply(_vault, out var problem), problem);
+
+        Assert.Equal(["env:billing:prod"], _vault.Tags(home));
+        Assert.Equal(["env:billing:prod"], _vault.Tags(twin));
+        Assert.All((string[])[home.Uuid!, twin.Uuid!], uuid => Assert.Equal("env/billing", _vault.ReadEntries().Single(entry => entry.Uuid == uuid).GroupPath));
+        Assert.DoesNotContain(ProjectCatalog.Read(_vault).Projects, project => project.Name == "acme");
+    }
+
     [Theory]
     [InlineData("dev", "dev can't be removed")]
     [InlineData("qa", "no item is in acme/qa")]

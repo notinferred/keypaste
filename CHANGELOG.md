@@ -333,6 +333,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Undo of a move from another screen:** Undo in a move's notice works after you leave the list, where it did nothing. Undoing a move or a folder's deletion with its keys also takes the notice away.
 - **Gaps in the icon rail:** In a narrow window, the icons keep their places after an item or folder changes, where blank gaps opened between them.
 - **Dragging onto a folder:** The outline around a folder you drag items onto has the shape of its row, and the caption stands above it instead of covering its name.
+- **Two items of one name in a project:** A project holding two items with the same title in one folder, as a duplicate made in another KeePass app leaves them, is now renamed whole; before, renaming it stopped halfway. Replacing or removing a value on one of them still asks you to rename one first.
+- **The notice of unmatched IDs:** Taking an item out of a project, or removing a stage, no longer says its variables are "no longer on" their item. A reference to one by its ID is refused while the item is out and works again after Undo.
 - **Open item for a tag no stage reads:** Open item, beside a tag that puts its item in no stage, opened Items without choosing the item. It opens the item.
 - **The keyboard after widening the window:** With the keyboard on the project's name, widening the window until the sidebar returned left it on nothing. It moves to the project's row.
 - **Comments after quoted values in a `.env`:** A comment after a quoted value, as in `KEY="value" # note`, was left out without a word. The review counts it among what converting the file loses, and `keypaste project import` names its variable.
