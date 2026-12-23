@@ -18,35 +18,83 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Shell;
 
 /// <summary>
-/// The title bar's New is the one add control: it opens a menu of the common kinds, then Project…, Folder…, Import… and Generate password (⌥⌘G), naming the vault only while several are unlocked (final 310); ⌘N makes the kind the list shows, else a login.
+/// The title bar's New is the one add control: it opens a menu of the common kinds, then Project…, Folder…, Import… and Generate password (⌥⌘G), naming the vault only while several are unlocked (final 310); ⌘N opens the same menu with Login chosen.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class ItemAddMenuTests
 {
     private static readonly KeyModifiers _command = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
-    [Fact]
-    public Task New_opens_its_menu_and_the_chord_makes_the_kind_the_list_shows_else_a_login() => HeadlessSession.On(() =>
+    /// <summary>The chord opens the menu wherever the person is, a list narrowed to one kind and Projects included, and Return takes Login.</summary>
+    [Theory]
+    [InlineData("All items")]
+    [InlineData("API keys")]
+    [InlineData("Projects")]
+    [InlineData("Settings")]
+    public Task The_chord_opens_News_menu_with_Login_chosen_and_Return_takes_it(string from) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-add-face-");
-        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        switch (from)
+        {
+            case "Projects":
+                shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+                break;
+            case "Settings":
+                shell.Shell.Current = Destinations.Of(DestinationKind.Settings);
+                break;
+            default:
+                shell.Show<EntriesViewModel>(DestinationKind.Entries).ChooseKindCommand.Execute(from == "API keys" ? ItemPlace.ApiKeys : ItemPlace.All);
+                break;
+        }
+
+        RenderedShell.Drain();
         var button = shell.Named<Button>("NewButton");
-
-        Assert.NotNull(button.Flyout);
+        Assert.Contains("primary", button.Classes);
         Assert.Equal(Strings.NewLabel, Avalonia.Automation.AutomationProperties.GetName(button));
-        var newItem = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.NewItemLabel);
+        var menu = Assert.IsType<ButtonMenu>(button.Flyout);
 
-        shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run();
+        shell.Commands.ForChord(Key.N, _command)!.Run();
         RenderedShell.Drain();
-        Assert.Equal(ItemTemplate.Login, items.NewItem!.Template);
-        items.CancelAddCommand.Execute(null);
+        Menus.WaitOutTheEntrance();
+        Assert.True(menu.IsOpen, "the chord did not open New's menu");
+        var chosen = Assert.Single(menu.Items.OfType<MenuItem>(), row => row.IsSelected);
+        Assert.Equal(ItemTemplate.Login, chosen.CommandParameter);
+        Assert.Equal(new KeyGesture(Key.Enter), chosen.InputGesture);
+
+        var drawn = TopLevel.GetTopLevel(Menus.Presenter(menu))!;
+        drawn.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        drawn.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Menus.WaitOutTheExit(menu);
+        Assert.Equal(ItemTemplate.Login, Assert.IsType<EntriesViewModel>(shell.Shell.Content).NewItem?.Template);
+    });
+
+    /// <summary>The key that takes a row stands on the chosen one alone, so it never names a row Return would not make.</summary>
+    [Fact]
+    public Task The_return_key_follows_the_chosen_row_and_Escape_puts_the_keyboard_back_where_the_chord_took_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-item-add-return-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var row = shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.SelectedSidebarRow!)!;
+        row.Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
 
-        items.ChooseKindCommand.Execute(ItemPlace.ApiKeys);
+        shell.Commands.ForChord(Key.N, _command)!.Run();
         RenderedShell.Drain();
-        shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run();
+        Menus.WaitOutTheEntrance();
+        var menu = (ButtonMenu)shell.Named<Button>("NewButton").Flyout!;
+        var drawn = TopLevel.GetTopLevel(Menus.Presenter(menu))!;
+        drawn.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
+        drawn.KeyReleaseQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
         RenderedShell.Drain();
-        Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
+        Assert.Equal([ItemTemplate.Password], menu.Items.OfType<MenuItem>().Where(item => item.InputGesture == new KeyGesture(Key.Enter)).Select(item => item.CommandParameter));
+
+        drawn.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        drawn.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Menus.WaitOutTheExit(menu);
+        Assert.Same(row, shell.Window.FocusManager?.GetFocusedElement());
     });
 
     [Fact]
@@ -71,10 +119,9 @@ public sealed class ItemAddMenuTests
         Assert.All(rows, row => Assert.IsType<KpIcon>(row.Icon));
         Assert.Equal(rows.Select(row => row.Header), Menus.Rows(menu).Where(row => row.IsVisible).Select(row => row.Header));
 
-        // In All items ⌘N makes a login, so the login's row carries it; Generate password carries ⌥⌘G, as the app's command does.
-        var kinds = rows.SkipLast(rest.Length).ToList();
-        Assert.Equal(new KeyGesture(Key.N, _command), kinds[0].InputGesture);
-        Assert.All(kinds.Skip(1), row => Assert.Null(row.InputGesture));
+        // No row carries ⌘N, which opens this menu; Generate password carries ⌥⌘G, as the app's command does.
+        Assert.DoesNotContain(rows, row => row.InputGesture?.Key == Key.N);
+        Assert.All(rows.SkipLast(1).Where(row => !row.IsSelected), row => Assert.Null(row.InputGesture));
         Assert.Equal(OperatingSystem.IsMacOS() ? new KeyGesture(Key.G, _command | KeyModifiers.Alt) : null, rows[^1].InputGesture);
         var file = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries;
         Assert.Equal(rows[^1].InputGesture, file.OfType<AppCommand>().Single(command => command.Header == AppCommands.GenerateHeader).Keys is [var generate, ..] ? generate : null);
@@ -300,7 +347,7 @@ public sealed class ItemAddMenuTests
     });
 
     [Fact]
-    public Task In_a_place_of_one_kind_the_chord_makes_its_kind_and_the_menu_stays_the_same() => HeadlessSession.On(() =>
+    public Task In_a_place_of_one_kind_the_menu_stays_the_same() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-item-add-chord-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -309,15 +356,6 @@ public sealed class ItemAddMenuTests
 
         var (menu, _) = shell.OpenMenu("NewButton");
         Assert.Equal(TemplateChoice.Common.Select(kind => (object)kind.Template), menu.Items.OfType<MenuItem>().Select(row => row.CommandParameter).OfType<ItemTemplate>().Cast<object>());
-
-        // No row makes an API key, so none carries the chord.
-        Assert.DoesNotContain(menu.Items.OfType<MenuItem>(), row => row.InputGesture == new KeyGesture(Key.N, _command));
-        menu.Hide();
-        Menus.WaitOutTheExit(menu);
-
-        var newItem = shell.Commands.Menus.Single(group => group.Header == Strings.FileMenu).Entries.OfType<AppCommand>().Single(command => command.Header == Strings.NewItemLabel);
-        shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run();
-        Assert.Equal(ItemTemplate.ApiKey, items.NewItem!.Template);
     });
 
     [Fact]

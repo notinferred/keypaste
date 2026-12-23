@@ -649,6 +649,7 @@
                         Classes="capsule icon"
                         Classes.favorite="{Binding IsFavorite}"
                         Command="{Binding ToggleFavoriteCommand}"
+                        Click="OnStarPressed"
                         ToolTip.Tip="{Binding FavoriteLabel}"
                         AutomationProperties.Name="{Binding FavoriteLabel}">
                   <Button.IsVisible>

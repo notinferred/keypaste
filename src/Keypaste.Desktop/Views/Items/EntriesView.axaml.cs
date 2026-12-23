@@ -29,6 +29,7 @@ internal sealed partial class EntriesView : UserControl
     private EntryDetailViewModel? _detail;
     private EntryRow? _opened;
     private Button? _noteOpener;
+    private (Button Button, bool ByKeyboard)? _starHeld;
 
     public EntriesView()
     {
@@ -693,6 +694,12 @@ internal sealed partial class EntriesView : UserControl
             FocusEditFrom(_detail, focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
         }
 
+        if (e.PropertyName == nameof(EntryDetailViewModel.IsSaving) && _detail is { IsSaving: false } && _starHeld is { } star)
+        {
+            _starHeld = null;
+            Dispatcher.UIThread.Post(() => ReturnKeyboardTo(star.Button, star.ByKeyboard), DispatcherPriority.Loaded);
+        }
+
         // The popup sits in the pane's template, a name scope of its own.
         if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules)
             || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypeAndRulesPopup") is not { } popup)
@@ -709,6 +716,19 @@ internal sealed partial class EntriesView : UserControl
         else
         {
             popup.IsOpen = false;
+        }
+    }
+
+    // The pane takes no input while it saves, which would leave the keyboard on nothing once the star was pressed.
+    private void OnStarPressed(object? sender, RoutedEventArgs e) =>
+        _starHeld = sender is Button { IsFocused: true } star ? (star, star.Classes.Contains(":focus-visible")) : null;
+
+    // Only while nothing else took the keyboard meanwhile.
+    private void ReturnKeyboardTo(Button star, bool byKeyboard)
+    {
+        if (star.IsEffectivelyVisible && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+        {
+            star.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
         }
     }
 

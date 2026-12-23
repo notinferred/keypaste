@@ -247,7 +247,14 @@ public sealed class AppCommandsTests : IDisposable
         Find(commands, "Settings…").Run();
         Assert.Equal(DestinationKind.Settings, shell.Current.Kind);
 
+        // New item… brings the window forward, since its menu opens there.
+        var menus = 0;
+        shell.NewMenuRequested += (_, _) => menus++;
         Find(commands, "New item…").Run();
+        Assert.Equal((1, 1), (menus, front));
+        Assert.Equal(DestinationKind.Settings, shell.Current.Kind);
+
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
         var adding = Assert.IsType<EntriesViewModel>(shell.Content);
         Assert.NotNull(adding.NewItem);
         Assert.False(Find(commands, "Agents").CanRun(), "a menu command waits behind the New item sheet");
@@ -263,7 +270,7 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(new string?[] { null }, opened);
 
         Find(commands, "Bring all to front").Run();
-        Assert.Equal(1, front);
+        Assert.Equal(2, front);
 
         Find(commands, "Lock").Run();
         Eventually.Holds(() => !_session.IsUnlocked, TimeSpan.FromSeconds(10), "Lock did not lock");

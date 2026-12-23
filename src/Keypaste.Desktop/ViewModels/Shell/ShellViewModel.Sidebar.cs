@@ -89,9 +89,6 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether All items, one of its places, Projects or Trash is in view: what the sidebar's main list chooses.</summary>
     internal bool ShowsItemsPlace => Destinations.PlaceOf(_current).Kind == DestinationKind.Entries;
 
-    /// <summary>Whether New's face and ⌘N start a project rather than an item: on Projects, which lists projects.</summary>
-    internal bool NewStartsProject => _current.Kind == DestinationKind.EnvSets;
-
     /// <summary>The sidebar's 56 px icon rail stands in its place: in a window under the rail's width, or once the person hid the sidebar.</summary>
     internal bool ShowsRail => IsNarrow || SidebarHidden;
 
@@ -141,8 +138,8 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// The sidebar's places above its foot, for the vault in view: All items, Favorites, Shared with me once it holds an item, Projects and its projects,
-    /// Folders and its folders, then Trash.
+    /// The sidebar's places above its foot, for the vault in view: All items, Favorites once it holds a starred item, Shared with me once an item from
+    /// a share link is added, and Trash; then Projects and its projects, and Folders and its folders.
     /// </summary>
     /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it.</remarks>
     [ObservableProperty]
@@ -582,10 +579,16 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// The vault the items screen is on, which New adds to: the vault in view, or the first open one where a place listing every open vault
-    /// outlasts that vault's lock.
+    /// The vault New adds to, which its menu names: the vault in view, or the first open one while that is locked, as on a place listing every
+    /// open vault, which outlasts the lock, or on Settings.
     /// </summary>
-    private VaultSection VaultForItems => _allAccounts && _itemsVault.IsLocked && UnlockedSections is [var open, ..] ? open : _itemsVault;
+    private VaultSection VaultForItems => _itemsVault.IsLocked && UnlockedSections is [var open, ..] ? open : _itemsVault;
+
+    /// <summary>Raised when ⌘N asks for New's menu.</summary>
+    internal event EventHandler? NewMenuRequested;
+
+    /// <summary>File › New item… and ⌘N: opens New's menu, where the person chooses what to make.</summary>
+    internal void OpenNewMenu() => NewMenuRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>One of New's templates: its form, saving in the vault its menu names.</summary>
     [RelayCommand]
@@ -597,12 +600,14 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether New adds to one of several unlocked vaults, so its menu names the one.</summary>
     internal bool AddsToOneOfSeveralVaults => UnlockedSections.Count > 1;
 
-    /// <summary>The kind New's face and ⌘N make: the place's in view, else a login.</summary>
-    internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.KindOrPlace) : null) ?? ItemTemplate.Login);
-
     private EntriesViewModel? OnItemsPlace()
     {
-        if (_current.Kind != DestinationKind.Entries)
+        // A locked vault's items are its unlock form, so the item goes to the vault New's menu names.
+        if (_itemsVault.IsLocked && !_allAccounts)
+        {
+            ShowPlace(VaultForItems, ItemPlace.All);
+        }
+        else if (_current.Kind != DestinationKind.Entries)
         {
             Current = Destinations.Of(DestinationKind.Entries);
         }
@@ -732,8 +737,12 @@ internal sealed partial class ShellViewModel
         var vault = _itemsVault;
         List<object> rows = [new PlaceRow(vault, ItemPlace.All, vault.IsLocked ? string.Empty : Shown(vault.CountOf(ItemPlace.All)))];
 
-        // Favorites and Shared with me list every open vault's, as the search's All vaults does.
-        rows.Add(new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(open => open.CountOf(ItemPlace.Favorites)))));
+        // Favorites and Shared with me list every open vault's, as the search's All vaults does. Favorites waits until the vault in view has a
+        // starred item, or while it is the place in view, so a star taken off there by mistake can be put back.
+        if (HasFavorites || _place == ItemPlace.Favorites)
+        {
+            rows.Add(new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(open => open.CountOf(ItemPlace.Favorites)))));
+        }
 
         // Shared with me waits until an item from a share link is added, or while it is the place in view.
         var shared = Account.Vaults.Sum(open => open.CountOf(ItemPlace.Shared));
@@ -747,6 +756,7 @@ internal sealed partial class ShellViewModel
             return rows;
         }
 
+        rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         rows.Add(new SectionRow(ItemPlace.Environments));
         rows.AddRange(_projects);
 
@@ -762,8 +772,20 @@ internal sealed partial class ShellViewModel
             rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, folder.Count)));
         }
 
-        rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         return rows;
+    }
+
+    private bool HasFavorites => _itemsVault.CountOf(ItemPlace.Favorites) > 0;
+
+    /// <summary>Leaving Favorites once the vault in view has none: its row goes, and coming back to the items lists them all.</summary>
+    private void ForgetEmptyFavorites()
+    {
+        if (_place == ItemPlace.Favorites && !HasFavorites)
+        {
+            _place = ItemPlace.All;
+            _allAccounts = false;
+            RebuildSidebar();
+        }
     }
 
     private static string Shown(int count) => UseText.Count(count, hideZero: true);
@@ -887,7 +909,8 @@ internal sealed partial class ShellViewModel
         var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
         RememberDroppedEdit(replacing: contentLocked);
 
-        if (_itemsVault.IsLocked)
+        // A place listing every open vault outlasts the lock of the one in view.
+        if (_itemsVault.IsLocked && !_allAccounts)
         {
             _place = ItemPlace.All;
             _folder = null;
