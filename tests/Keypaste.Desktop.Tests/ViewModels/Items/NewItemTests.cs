@@ -347,13 +347,13 @@ public sealed class NewItemTests : IDisposable
         Assert.Contains(added.TypeChooser.Options, option => option is { Type: FieldType.Text, IsChosen: true, IsGuessed: true });
 
         added.Value = "https://eu.example.com";
-        added.SettleTypeCommand.Execute(true);
+        added.SettleTypeCommand.Execute(null);
         Assert.Equal((FieldType.Url, true), (added.Type, added.IsTypeGuessed));
 
         added.TypeChooser.Options.Single(option => option.Type == FieldType.Email).Command.Press(added.TypeChooser.Options.Single(option => option.Type == FieldType.Email));
         Assert.Equal((FieldType.Email, false), (added.Type, added.IsTypeGuessed));
         added.Value = "https://us.example.com";
-        added.SettleTypeCommand.Execute(true);
+        added.SettleTypeCommand.Execute(null);
         Assert.Equal(FieldType.Email, added.Type);
 
         _entries.ConfirmAddCommand.Press();

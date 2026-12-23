@@ -85,7 +85,7 @@ public sealed class SecretEditorTests
         using var shell = new RenderedShell("keypaste-secret-editor-copy-");
         var (detail, editor) = EditPassword(shell);
         var clipboardBefore = shell.Clipboard.Content;
-        detail.MaskEdit(EditMasks.Timer);
+        detail.EditSecrets.MaskFor(EditMasks.Timer);
 
         var items = editor.ContextMenu!.Items.OfType<MenuItem>().ToList();
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
@@ -247,7 +247,7 @@ public sealed class SecretEditorTests
         using var shell = new RenderedShell();
         var (detail, editor) = EditPassword(shell);
         Assert.True(shell.Named<Control>("DraftUrl").Focus());
-        detail.MaskEdit(EditMasks.Timer);
+        detail.EditSecrets.MaskFor(EditMasks.Timer);
 
         var style = TextStyle.Of(editor);
         var mask = new string('•', 12);
@@ -273,12 +273,12 @@ public sealed class SecretEditorTests
         detail.NewNotes.Replace("one\ntwo\nthree\nfour");
         shell.Settle();
         Assert.True(notes.DesiredSize.Height > single.Height);
-        detail.MaskEdit(EditMasks.Timer);
+        detail.EditSecrets.MaskFor(EditMasks.Timer);
         shell.Settle();
         Assert.False(notes.ShowsValue);
         Assert.Equal(single, notes.DesiredSize);
 
-        detail.EditTouched();
+        detail.EditSecrets.Touched();
         shell.Settle();
         Assert.True(notes.DesiredSize.Height > single.Height);
         notes.IsEnabled = false;

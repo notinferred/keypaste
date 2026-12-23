@@ -1,16 +1,70 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>One <c>KEY=value</c> line pasted into Add field, as its review lists it before Add N fields makes it a field of its own.</summary>
-/// <param name="Name">The line's key, which names the field.</param>
-/// <param name="Value">The line's value, as the person pasted it.</param>
-internal sealed record PastedLine(string Name, string Value)
+/// <summary>
+/// One <c>KEY=value</c> line pasted into a field being added, as its review lists it: the field it would become, its type changed on its chip.
+/// Its value stays in memory that is wiped once the review ends.
+/// </summary>
+internal sealed partial class PastedLine : ObservableObject, ITypedField, IDisposable
 {
-    /// <summary>The type the field would take, guessed from its name and value as a typed field's is.</summary>
-    internal FieldType Type { get; } = FieldTypeGuesser.Guess(Name, Value, isProtected: false);
+    internal PastedLine(string name, string value, ClipboardCountdown clipboard)
+    {
+        Name = name;
+        Guessed = FieldTypeChoice.KeepingLines(FieldTypeGuesser.Guess(name, value, isProtected: false), value);
+        Type = Guessed;
+        Value = new SecretField(clipboard);
+        Value.Replace(value);
+    }
 
-    internal string TypeName => FieldTypeWords.Name(Type);
+    /// <summary>The line's key, which names the field.</summary>
+    internal string Name { get; private set; }
 
     internal string DisplayName => EntryNameSanitizer.Sanitize(Name).Text;
+
+    internal SecretField Value { get; }
+
+    /// <summary>The type its name and value read as, whatever the person chose since.</summary>
+    internal FieldType Guessed { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden))]
+    internal partial FieldType Type { get; private set; }
+
+    /// <inheritdoc/>
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, Choose, type => type is not (FieldType.Passkey or FieldType.File));
+
+    /// <inheritdoc/>
+    public string TypeName => FieldTypeWords.Name(Type);
+
+    /// <inheritdoc/>
+    public bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
+
+    /// <inheritdoc/>
+    public bool IsTypeGuessed { get; private set; } = true;
+
+    /// <inheritdoc/>
+    public string TypeSubject => DisplayName;
+
+    /// <inheritdoc/>
+    public bool OffersType => true;
+
+    /// <inheritdoc/>
+    public bool IsWritable => true;
+
+    private void Choose(FieldType type)
+    {
+        IsTypeGuessed = false;
+        Type = type;
+        OnPropertyChanged(nameof(IsTypeGuessed));
+        OnPropertyChanged(nameof(TypeChooser));
+    }
+
+    public void Dispose()
+    {
+        Value.Dispose();
+        Name = string.Empty;
+    }
 }

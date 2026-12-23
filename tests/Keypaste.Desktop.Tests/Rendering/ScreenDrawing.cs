@@ -1534,7 +1534,8 @@ internal static partial class ScreenDrawing
         Granted(demo.Home, clock, new EntryName("env/acme-api", ".env.staging"), "claude-code", vaultKey, TimeSpan.FromHours(3));
         Granted(demo.Home, clock, new EntryName("Work", "github"), "claude-code", vaultKey, TimeSpan.FromDays(2));
 
-        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: new FakeClipboard(), clock: clock);
+        var clipboard = new FakeClipboard();
+        using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: clipboard, clock: clock);
         var window = new MainWindow { Width = _width, Height = _height };
         var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null });
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell, Commands = commands };
@@ -1631,6 +1632,14 @@ internal static partial class ScreenDrawing
         entries.NewItem.CustomFields[^1].Name = "Region";
         entries.NewItem.CustomFields[^1].Value = "us-east-1";
         Save(window, output, "13l-items-new-login-custom-field");
+
+        // Several KEY=value lines pasted into a field with no name, as New item and Edit both review them (A10).
+        clipboard.Plant("GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\nNEXT_PUBLIC_ANALYTICS_COLLECTOR_ENDPOINT=https://collector.staging.example.com/v2/events\nDEBUG=true");
+        entries.NewItem.AddFieldCommand.Execute(null);
+        _ = entries.NewItem.CustomFields[^1].Secret.PasteAt(0);
+        WindowInput.Drain();
+        Assert.True(entries.NewItem.CustomFields[^1].Paste.IsOffered);
+        Save(window, output, "13p-items-new-login-pasted-lines");
         entries.CancelAddCommand.Press();
 
         entries.BeginAddOfKindCommand.Press(ItemTemplate.ApiKey);
@@ -1779,6 +1788,10 @@ internal static partial class ScreenDrawing
         entries.Detail.BeginAddFieldCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20h-secrets-add-field-row");
+        _ = entries.Detail.AddedFields[^1].Value.PasteAt(0);
+        WindowInput.Drain();
+        Assert.True(entries.Detail.AddedFields[^1].Paste.IsOffered);
+        Save(window, output, "20i-secrets-add-field-pasted-lines");
         entries.Detail.CancelCommand.Press();
 
         // The tags edited in place: a project tag removed, which the keep names before it writes.

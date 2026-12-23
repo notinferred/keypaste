@@ -249,7 +249,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(FieldType.Secret, added.Type);
         added.Name = "Deploy hook";
         added.Text = "https://hooks.acme.dev/deploy";
-        added.SettleTypeCommand.Execute(true);
+        added.SettleTypeCommand.Execute(null);
         Assert.Equal(FieldType.Url, added.Type);
         Assert.True(added.IsTypeGuessed);
         Assert.True(added.TakesText);

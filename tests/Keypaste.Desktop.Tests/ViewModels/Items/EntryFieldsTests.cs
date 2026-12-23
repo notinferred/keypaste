@@ -558,18 +558,18 @@ public sealed class EntryFieldsTests : IDisposable
 
     /// <summary>One KEY=value line pasted into Add field names the field and fills its value, its type guessed from both (A10, paste-env-one).</summary>
     [Fact]
-    public void One_pasted_env_line_names_the_new_field_and_fills_its_value()
+    public async Task One_pasted_env_line_names_the_new_field_and_fills_its_value()
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
         detail.BeginAddFieldCommand.Press();
         var added = detail.EditedFields[^1];
 
-        added.Text = "GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z";
-        added.SettleTypeCommand.Execute(true);
+        context.Clipboard.Plant("GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z");
+        await added.Value.PasteAt(0);
 
         Assert.Equal("GITHUB_TOKEN", added.Name);
-        Assert.False(added.OffersPastedLines);
+        Assert.False(added.Paste.IsOffered);
         Assert.Equal(FieldType.Secret, added.Type);
         Assert.Equal("ghp_8sK2xQ7vTn4LmP0wRb9Z", added.Value.Compose());
         Assert.Empty(added.Text);
@@ -584,15 +584,15 @@ public sealed class EntryFieldsTests : IDisposable
         detail.BeginAddFieldCommand.Press();
         var added = detail.EditedFields[^1];
 
-        added.Text = "GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\nGITHUB_APP_ID=412907\nGITHUB_WEBHOOK_SECRET=whsec_Tq7v9fK2Lm4x\n";
-        added.SettleTypeCommand.Execute(true);
+        context.Clipboard.Plant("GITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\nGITHUB_APP_ID=412907\nGITHUB_WEBHOOK_SECRET=whsec_Tq7v9fK2Lm4x\n");
+        await added.Value.PasteAt(0);
 
-        Assert.True(added.OffersPastedLines);
-        Assert.Equal("3 lines pasted", added.PastedSummary);
-        Assert.Equal("Add 3 fields", added.AddPastedLabel);
+        Assert.True(added.Paste.IsOffered);
+        Assert.Equal("3 lines pasted", added.Paste.Summary);
+        Assert.Equal("Add 3 fields", added.Paste.AddLabel);
         Assert.Equal(string.Empty, added.Name);
 
-        await added.AddPastedLinesCommand.PressAsync();
+        added.Paste.AddCommand.Press();
         Assert.True(detail.IsEditing, "adding the pasted lines saved before Save");
         detail.SaveCommand.Press();
 
@@ -614,7 +614,8 @@ public sealed class EntryFieldsTests : IDisposable
         detail.BeginAddFieldCommand.Press();
         var added = detail.AddedFields[^1];
 
-        added.TakeLine(new PastedLine("RUNBOOK", "line one\nline two"));
+        using var line = new PastedLine("RUNBOOK", "line one\nline two", context.Countdown);
+        added.Take(line, typing: false);
 
         Assert.Equal(FieldType.Note, added.Type);
         Assert.True(added.TakesSecret, "a Note's value is not drawn");
@@ -626,23 +627,26 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Equal("line one\nline two", Read("RUNBOOK"));
     }
 
-    /// <summary>Keep as one value leaves the paste whole, as one Note's lines, for the person to name.</summary>
-    [Fact]
-    public void Pasted_env_lines_kept_as_one_value_stay_whole()
+    /// <summary>Keep as one value leaves the paste whole for the person to name: a Note's lines, or a Secret when any line reads as one, never less hidden than a line.</summary>
+    [Theory]
+    [InlineData("DEBUG=true\nHOMEPAGE=https://eu.example.com", FieldType.Note)]
+    [InlineData("A=1\nB=2", FieldType.Secret)]
+    [InlineData("REGION=eu\nGITHUB_TOKEN=ghp_8sK2xQ7vTn4LmP0wRb9Z\n", FieldType.Secret)]
+    public async Task Pasted_env_lines_kept_as_one_value_stay_whole(string pasted, FieldType type)
     {
         using var context = new UnlockedScreens(_vaultPath, _master);
         var detail = context.Open(_checking);
         detail.BeginAddFieldCommand.Press();
         var added = detail.EditedFields[^1];
-        const string pasted = "A=1\nB=2";
-        added.Text = pasted;
-        added.SettleTypeCommand.Execute(true);
+        context.Clipboard.Plant(pasted);
+        await added.Value.PasteAt(0);
 
-        added.KeepPasteWholeCommand.Press();
+        added.Paste.KeepWholeCommand.Press();
 
-        Assert.False(added.OffersPastedLines);
-        Assert.Equal(FieldType.Note, added.Type);
-        Assert.Equal(pasted, added.Value.HasValue ? added.Value.Compose() : added.Text);
+        Assert.False(added.Paste.IsOffered);
+        Assert.Equal(type, added.Type);
+        Assert.Equal(pasted, added.Value.Compose());
+        Assert.Equal(string.Empty, added.Text);
         Assert.Equal(string.Empty, added.Name);
     }
 

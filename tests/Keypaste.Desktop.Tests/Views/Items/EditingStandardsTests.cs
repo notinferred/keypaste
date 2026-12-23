@@ -141,7 +141,7 @@ public sealed class EditingStandardsTests
         Assert.Contains(items, item => (string?)item.Header == Resources.Strings.Paste);
 
         var before = shell.Clipboard.SetCount;
-        Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.MaskEdit(EditMasks.Menu);
+        Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!.EditSecrets.MaskFor(EditMasks.Menu);
         Chord(shell, PhysicalKey.A, Command);
         Assert.Equal(5, editor.SelectionLength);
         Chord(shell, PhysicalKey.C, Command);

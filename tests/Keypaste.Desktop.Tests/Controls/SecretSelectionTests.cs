@@ -338,7 +338,7 @@ public sealed class SecretSelectionTests
         var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
         Press(shell.Window, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
         Assert.True(editor.CanCopy);
-        detail.MaskEdit(EditMasks.Timer);
+        detail.EditSecrets.MaskFor(EditMasks.Timer);
         shell.Settle();
         Assert.False(editor.CanCopy);
         var menu = shell.Commands.Menus.Single(group => group.Header == Resources.Strings.EditMenu).Entries.OfType<AppCommand>();
@@ -363,7 +363,7 @@ public sealed class SecretSelectionTests
         shell.Window.KeyPressQwerty(PhysicalKey.C, command);
         WindowInput.Drain();
         Assert.False(editor.ShowsValue);
-        detail.EditTouched();
+        detail.EditSecrets.Touched();
         Assert.True(editor.ShowsValue);
         shell.Window.KeyPressQwerty(PhysicalKey.C, command);
         shell.Window.KeyReleaseQwerty(PhysicalKey.C, command);
@@ -396,7 +396,7 @@ public sealed class SecretSelectionTests
         var button = action is "SaveEdit" or "CancelEdit" ? shell.Named<Button>(action)
             : Assert.Single(row.GetVisualDescendants().OfType<Button>(), item => item.Name == action);
         Assert.True(button.Focus(NavigationMethod.Tab));
-        detail.MaskEdit(EditMasks.Timer);
+        detail.EditSecrets.MaskFor(EditMasks.Timer);
         shell.Settle();
         Assert.True(button.IsFocused);
         Assert.False(editor.ShowsValue);

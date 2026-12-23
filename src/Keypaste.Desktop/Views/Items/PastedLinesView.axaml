@@ -1,0 +1,43 @@
+<!-- KEY=value lines pasted into a field with no name yet, in that field's place, the same in Edit and in New item: each line the row of the field it
+     would become, then Keep as one value or Add N fields (A10, paste-env-lines). The values are drawn as Edit draws its secrets and hide with them;
+     none is in a text control or read by assistive technology. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Items"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:items="using:Keypaste.Desktop.Views.Items"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             x:Class="Keypaste.Desktop.Views.Items.PastedLinesView"
+             x:DataType="vm:FieldPaste">
+  <StackPanel Classes="pasted" ctl:FormKeys.Confirm="{Binding AddCommand}">
+    <ItemsControl ItemsSource="{Binding Lines}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:PastedLine">
+          <ctl:FieldRow Classes="item-field editing pasted-line mono-label" Label="{Binding DisplayName}">
+            <ctl:FieldRow.Actions>
+              <items:FieldTypeChip MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
+            </ctl:FieldRow.Actions>
+            <ctl:FieldCell Classes="in-place no-slot">
+              <ctl:SecretEditor Classes="in-place"
+                                Focusable="False"
+                                IsHitTestVisible="False"
+                                ShowsWhileInFront="True"
+                                Masked="{Binding $parent[items:PastedLinesView].((vm:FieldPaste)DataContext).Secrets.IsMasked, FallbackValue=True}"
+                                Sink="{Binding Value}"
+                                MaskedLength="{Binding Value.MaskedLength}"
+                                AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+            </ctl:FieldCell>
+          </ctl:FieldRow>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ctl:Note x:Name="PasteNote">
+      <Grid Classes="note-line" ColumnDefinitions="Auto,*,Auto,Auto">
+        <ctl:KpIcon Classes="muted small" Icon="braces" />
+        <TextBlock Grid.Column="1" Text="{Binding Summary}" ctl:Announcer.Says="{Binding Summary}" />
+        <Button x:Name="KeepPasteWhole" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.KeepAsOneValue}" Command="{Binding KeepWholeCommand}" />
+        <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddLabel}" Command="{Binding AddCommand}" ctl:FocusOn.Requests="{Binding OfferRequests}" />
+      </Grid>
+    </ctl:Note>
+  </StackPanel>
+</UserControl>

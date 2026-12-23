@@ -298,7 +298,7 @@ internal sealed partial class EntryDetailViewModel
             offered.Editor = AllEditedFields.FirstOrDefault(row => row.IsNew && row.IsTemplate && row.Preset!.Name == offered.Name);
         }
 
-        StartEditTimer();
+        EditSecrets.Start();
         return true;
     }
 
@@ -306,7 +306,19 @@ internal sealed partial class EntryDetailViewModel
     /// Whether every secret of the open edit is masked: the window lost focus, minimized or hid, a menu opened, or the edit sat untouched for
     /// <see cref="Mask.HideRevealedAfter"/>. The edit stays open and unsaved.
     /// </summary>
-    internal bool IsEditMasked => _maskedBy != EditMasks.None;
+    internal bool IsEditMasked => EditSecrets.IsMasked;
+
+    /// <summary>Hides and shows the open edit's secrets together, those of a paste it reviews too.</summary>
+    internal ShownSecrets EditSecrets => _editSecrets ??= WatchedSecrets();
+
+    private ShownSecrets? _editSecrets;
+
+    private ShownSecrets WatchedSecrets()
+    {
+        var secrets = new ShownSecrets(Clock, _post, CancelEditPastes);
+        secrets.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsEditMasked));
+        return secrets;
+    }
 
     // An edit can change a field's type. A looser choice must not give Copy to a protected setup value.
     private ItemField? EditedPassword(SecretField? value)
@@ -343,13 +355,8 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    // Why the open edit is masked; each way back clears only its own reason, so the window coming back doesn't show what the minute hid.
-    private EditMasks _maskedBy;
-
     /// <summary>What times Hide a revealed value after.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
-
-    private ITimer? _editShows;
 
     private void CancelEditPastes()
     {
@@ -360,63 +367,6 @@ internal sealed partial class EntryDetailViewModel
         {
             row.Value.CancelPaste();
         }
-    }
-
-    /// <summary>Masks every secret of the open edit for <paramref name="why"/>, leaving it open.</summary>
-    internal void MaskEdit(EditMasks why)
-    {
-        if (IsEditing)
-        {
-            if (why == EditMasks.Timer)
-            {
-                CancelEditPastes();
-            }
-
-            SetMasks(_maskedBy | why);
-        }
-    }
-
-    /// <summary>The window is in front again: what its leaving masked shows again; a menu's or the minute's mask waits for the person's next key or click.</summary>
-    internal void WindowBack()
-    {
-        if (IsEditing)
-        {
-            SetMasks(_maskedBy & ~EditMasks.Window);
-        }
-    }
-
-    /// <summary>The person's key or click in the open edit: its secrets show again, for another <see cref="Mask.HideRevealedAfter"/>.</summary>
-    internal void EditTouched()
-    {
-        if (!IsEditing)
-        {
-            return;
-        }
-
-        SetMasks(EditMasks.None);
-        _editShows?.Change(Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
-    }
-
-    private void SetMasks(EditMasks masks)
-    {
-        if (masks != _maskedBy)
-        {
-            _maskedBy = masks;
-            OnPropertyChanged(nameof(IsEditMasked));
-        }
-    }
-
-    private void StartEditTimer()
-    {
-        _editShows?.Dispose();
-        _editShows = Clock.CreateTimer(_ => _post(() => MaskEdit(EditMasks.Timer)), null, Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
-    }
-
-    private void StopEditTimer()
-    {
-        _editShows?.Dispose();
-        _editShows = null;
-        SetMasks(EditMasks.None);
     }
 
     /// <summary>Ends the edit's rows as <see cref="EndEdit"/> ends the drafts: each row shows its value again.</summary>
@@ -433,7 +383,7 @@ internal sealed partial class EntryDetailViewModel
             row.Editor = null;
         }
 
-        StopEditTimer();
+        EditSecrets.Stop();
     }
 
     /// <summary>The Delete key on a selected field outside Edit: asks "Delete <i>field</i>?" first.</summary>

@@ -1216,6 +1216,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         NewItem = new NewItemViewModel(_session, _clipboard, template)
         {
             GeneratorPreferences = GeneratorPreferences,
+            Clock = Clock,
+            Post = _post ?? (run => run()),
             Toast = Toast,
             VaultName = AddsToOneOfSeveralVaults?.Invoke() == true ? VaultTitle : null,
             Folder = Place == ItemPlace.Folder ? _folder ?? string.Empty : string.Empty,

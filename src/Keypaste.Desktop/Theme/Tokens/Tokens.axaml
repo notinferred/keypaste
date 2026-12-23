@@ -374,6 +374,8 @@
   <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
   <!-- A note over the item's rows: 6 more than the rows' 6 under the hint, so 12 under the note. -->
   <Thickness x:Key="KpNoteUnder">0,0,0,6</Thickness>
+  <!-- A paste's note under its lines, off the last line's edit line. -->
+  <x:Double x:Key="KpPastedNoteGap">12</x:Double>
   <!-- A 20px link can sit in a 16px line without shrinking its target. -->
   <Thickness x:Key="KpInlineLinkOutset">0,-2</Thickness>
   <Thickness x:Key="KpAgentMarkAfter">8,0,0,0</Thickness>

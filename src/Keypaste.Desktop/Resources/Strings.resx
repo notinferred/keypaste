@@ -1504,6 +1504,7 @@
   <data name="ValueLinesPastedOne" xml:space="preserve"><value>{0} line pasted</value></data>
   <data name="AddValueFields" xml:space="preserve"><value>Add {0} fields</value></data>
   <data name="AddValueFieldsOne" xml:space="preserve"><value>Add {0} field</value></data>
+  <data name="ThisFieldKeepsOneLine" xml:space="preserve"><value>This field keeps one line, so nothing was pasted.</value></data>
   <data name="KeepAsOneValue" xml:space="preserve"><value>Keep as one value</value></data>
   <data name="ValueByValue" xml:space="preserve"><value>{0}, by {1}</value></data>
   <data name="ValueFromATerminal" xml:space="preserve"><value>{0}, from a terminal</value></data>

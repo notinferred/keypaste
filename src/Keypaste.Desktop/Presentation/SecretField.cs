@@ -207,23 +207,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
             return 0;
         }
 
-        // A discarded reply must never land in the field, even briefly.
-        var request = new object();
-        _pendingPaste = request;
-        using var pasted = new SecretBuffer();
-        var outcome = TakesLines
-            ? await clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true)
-            : await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
+        using var pasted = await ReadPasteAsync(TakesLines || TakesSecretLines).ConfigureAwait(true);
 
-        if (_disposed || !ReferenceEquals(_pendingPaste, request))
-        {
-            return 0;
-        }
-
-        CancelPaste();
-        Note = NoteFor(outcome);
-
-        if (outcome != PasteOutcome.Pasted || pasted.Length == 0)
+        if (pasted is null)
         {
             return 0;
         }
@@ -240,8 +226,78 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return pasted.Length;
     }
 
-    /// <summary>Whether a paste takes lines, as notes do, rather than one line.</summary>
+    /// <summary>
+    /// Reads the clipboard into memory the caller wipes, saying in <see cref="Note"/> why when there is nothing to use; null then, and when the field
+    /// was closed, edited or pasted into again while the clipboard was read.
+    /// </summary>
+    /// <param name="lines">Whether several lines are taken, whole and with their line ends; a line alone loses the one it ended with.</param>
+    internal Task<SecretBuffer?> ReadPasteAsync(bool lines) => ReadPasteAsync(lines, plain: false);
+
+    /// <summary>Reads the clipboard as <see cref="ReadPasteAsync(bool)"/> does, for a plain box: lines, tabs and a line end stay as they are.</summary>
+    internal Task<SecretBuffer?> ReadPlainPasteAsync() => ReadPasteAsync(lines: true, plain: true);
+
+    private async Task<SecretBuffer?> ReadPasteAsync(bool lines, bool plain)
+    {
+        // A discarded reply must never land in the field, even briefly.
+        var request = new object();
+        _pendingPaste = request;
+        var pasted = new SecretBuffer();
+
+        try
+        {
+            var outcome = lines
+                ? await clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true)
+                : await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
+
+            // A space alone is no line, yet a plain box takes one.
+            if (outcome == PasteOutcome.Empty && plain)
+            {
+                outcome = await clipboard.TryPasteIntoAsync(pasted).ConfigureAwait(true);
+            }
+
+            if (_disposed || !ReferenceEquals(_pendingPaste, request))
+            {
+                return null;
+            }
+
+            if (outcome == PasteOutcome.Pasted && lines && !plain && !TakesLines && !HasLines(pasted.Value.TrimEnd("\r\n")))
+            {
+                using var read = pasted;
+                pasted = new SecretBuffer();
+                outcome = SecretInput.Accept(read.Value, pasted);
+            }
+
+            CancelPaste();
+            Note = NoteFor(outcome);
+
+            if (outcome != PasteOutcome.Pasted || pasted.Length == 0)
+            {
+                return null;
+            }
+
+            var taken = pasted;
+            pasted = null;
+            return taken;
+        }
+        finally
+        {
+            pasted?.Dispose();
+        }
+    }
+
+    /// <summary>Whether a paste takes lines as notes do, each as it is.</summary>
     internal bool TakesLines { get; set; }
+
+    /// <summary>Whether a paste takes a secret of several lines, such as a private key, whole; a line alone still loses the line end it was copied with.</summary>
+    internal bool TakesSecretLines { get; set; }
+
+    /// <summary>Whether the value holds more than one line.</summary>
+    internal bool HoldsLines => !_disposed && HasLines(_buffer.Value);
+
+    internal static bool HasLines(ReadOnlySpan<char> value) => value.IndexOfAny('\r', '\n') >= 0;
+
+    /// <summary>Says <paramref name="note"/> under the field, or nothing when it is empty.</summary>
+    internal void Say(string note) => Note = _disposed ? string.Empty : note;
 
     /// <summary>Starts the field from a stored value, so its row edits that value in place; the value arrives as the string the vault keeps it as (THREATS T-18).</summary>
     internal void Load(string value)
@@ -411,6 +467,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
+        OnPropertyChanged(nameof(HoldsLines));
         OnPropertyChanged(nameof(Note));
     }
 
@@ -451,5 +508,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         _changedSinceLoad = loaded ? false : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
+        OnPropertyChanged(nameof(HoldsLines));
     }
 }

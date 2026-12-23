@@ -1681,7 +1681,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     public void Dispose()
     {
         _disposed = true;
-        StopEditTimer();
+        _editSecrets?.Dispose();
         FollowSecurity(null);
         CloseGenerator();
         FormClosed = null;
@@ -2321,23 +2321,22 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, preset, text, Layout.Kind) { Picks = PickFields, AddsPastedLines = AddPastedLinesAsync };
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
 
     /// <summary>
-    /// Add N fields: each <c>KEY=value</c> line pasted into a new field becomes a field of its own, named by its key, its type guessed from its
-    /// name and value, the first in the field it was pasted into; Save writes them all at once.
+    /// Add N fields: each <c>KEY=value</c> line pasted into a new field after the first becomes a field of its own under it, named by its key, with
+    /// the type on its chip; Save writes them all at once.
     /// </summary>
-    private Task AddPastedLinesAsync(EditedFieldRow pasted)
+    private void AddPastedFields(EditedFieldRow pasted, IReadOnlyList<PastedLine> lines)
     {
-        foreach (var line in pasted.PastedLines.Skip(1))
-        {
-            var row = NewEditedField(null);
-            EditedFields.Add(row);
-            row.TakeLine(line);
-        }
+        var at = EditedFields.IndexOf(pasted);
 
-        pasted.TakeFirstPastedLine();
-        return Task.CompletedTask;
+        foreach (var line in lines)
+        {
+            EditedFields.Add(NewEditedField(null));
+            EditedFields.Move(EditedFields.Count - 1, ++at);
+            EditedFields[at].Take(line, typing: false);
+        }
     }
 
     /// <summary>Moves one of the person's own fields up or down among them, which Save writes as the item's field order.</summary>
@@ -2503,7 +2502,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         foreach (var row in AllEditedFields)
         {
-            row.SettleTypeCommand.Execute(false);
+            row.SettleTypeCommand.Execute(null);
         }
 
         // An edit that changed nothing closes without a save.
