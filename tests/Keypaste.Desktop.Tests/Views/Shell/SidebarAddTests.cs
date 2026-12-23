@@ -278,6 +278,9 @@ public sealed class SidebarAddTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var plus = shell.Named<Button>("NewProjectButton");
         Assert.Equal(Strings.NewProject, AutomationProperties.GetName(plus));
+        var projectsLabel = plus.FindAncestorOfType<ListBoxItem>()!.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == Strings.Projects);
+        double Middle(Control part) => part.TranslatePoint(new Point(0, part.Bounds.Height / 2), shell.Window)!.Value.Y;
+        Assert.Equal(Middle(projectsLabel), Middle(plus), 1.0);
 
         WindowInput.Press(shell.Window, plus);
         WindowInput.Release(shell.Window, plus);

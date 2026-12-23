@@ -854,16 +854,19 @@
               <DataTemplate x:DataType="presentation:EntryTagChip">
                 <ctl:TagChip Classes="item-tag removable action-row" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
                              ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                  <DockPanel>
-                    <ctl:HoverActions DockPanel.Dock="Right">
+                  <!-- The × lies over the words' end while the chip is pointed at or holds the keyboard, so a chip is as wide as its words. -->
+                  <Panel>
+                    <DockPanel Margin="{StaticResource KpTagPadding}">
+                      <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Margin="{StaticResource KpTagMarkMargin}" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
+                      <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ctl:HoverActions HorizontalAlignment="Right">
                       <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
                               AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
                         <ctl:KpIcon Classes="small" Icon="x" />
                       </Button>
                     </ctl:HoverActions>
-                    <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Margin="{StaticResource KpTagMarkMargin}" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
-                    <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
-                  </DockPanel>
+                  </Panel>
                 </ctl:TagChip>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

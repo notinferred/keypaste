@@ -201,6 +201,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     /// <summary>What the name box and the remove button are called: the field's name, or its kind while it has none.</summary>
     internal string Spoken => Name.Trim().Length > 0 ? Name.Trim() : Kind;
 
+    /// <summary>Whether its name is a machine name, such as a variable's, which its row sets in the monospace as a saved item's row does.</summary>
+    internal bool IsMachineName => EntryRow.IsMachineTitle(Name.Trim());
+
     /// <summary>Whether a template named it, so its row shows the name as its label rather than a box to type one in.</summary>
     internal bool IsPreset => _presetName.Length > 0;
 
@@ -214,7 +217,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     internal string ComposeValue() => Secret.HasValue ? Secret.Compose() : Value;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(Spoken), nameof(TypeSubject))]
+    [NotifyPropertyChangedFor(nameof(HasProblem), nameof(Spoken), nameof(TypeSubject), nameof(IsMachineName))]
     internal partial string Name { get; set; } = string.Empty;
 
     /// <summary>The value of a plain field.</summary>

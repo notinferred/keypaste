@@ -137,8 +137,8 @@
               WindowDecorationProperties.ElementRole="TitleBar">
         <Panel>
           <DockPanel IsHitTestVisible="False">
-            <Border Name="SidebarTint" Width="{DynamicResource KpSideWidth}" Background="{DynamicResource KpPaneSide}" />
-            <Border Name="ListTint" Width="{DynamicResource KpListWidth}" Background="{DynamicResource KpPaneList}" />
+            <Border Name="SidebarTint" Background="{DynamicResource KpPaneSide}" />
+            <Border Name="ListTint" Background="{DynamicResource KpPaneList}" />
             <Border Background="{DynamicResource KpPaneItem}" />
           </DockPanel>
           <Grid Name="TitleColumns" ColumnDefinitions="Auto,*,Auto,Auto">

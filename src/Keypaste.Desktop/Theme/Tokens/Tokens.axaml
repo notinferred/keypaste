@@ -363,7 +363,7 @@
   <x:Double x:Key="KpTagInputMinWidth">80</x:Double>
   <!-- Makes a line of 24 px tags as tall as the 28 px input, so a wrapped row keeps the first line where one line has it. -->
   <Thickness x:Key="KpDraftTagsMargin">0,2</Thickness>
-  <Thickness x:Key="KpTagsLabelMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpCellLabelMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpTagMarkMargin">0,0,4,0</Thickness>
   <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
   <!-- A note over the item's rows: 6 more than the rows' 6 under the hint, so 12 under the note. -->
@@ -381,6 +381,7 @@
   <x:Double x:Key="KpItemHeadingSpacing">4</x:Double>
   <x:Double x:Key="KpTitleLineHeight">24</x:Double>
   <x:Double x:Key="KpTitleLineHeightMono">26.4</x:Double>
+  <x:Double x:Key="KpNewTitleHeight">26</x:Double>
   <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
   <x:Double x:Key="KpValueCellHeight">28</x:Double>
   <!-- A field's row and its value's cell: the row 14 in from its group's edges and 38 high at least, its columns 5 from its top and bottom
@@ -419,9 +420,6 @@
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
   <x:Double x:Key="KpHealthHeight">18</x:Double>
-  <Thickness x:Key="KpTitleCellPadding">8,0,0,0</Thickness>
-  <!-- A value cell's inset, its 8 and its 1 edge, taken back where words in a cell line up with words outside one. -->
-  <Thickness x:Key="KpCellOutdent">-9,0,0,0</Thickness>
   <!-- The item pane's column, its header and the note above the rows: the pane's 36 at each side, the header 30 down and 18 over the rows. -->
   <Thickness x:Key="KpItemHeaderPad">36,30,36,18</Thickness>
   <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
@@ -470,6 +468,8 @@
   <Thickness x:Key="KpUrlNoteMargin">8,0,0,0</Thickness>
   <!-- The notes' editor: a fixed height that scrolls, so the rows under it never move. -->
   <x:Double x:Key="KpNotesEditorHeight">96</x:Double>
+  <!-- Centres one line in its cell, and starts more where that line starts. -->
+  <Thickness x:Key="KpNotesEditorMargin">0,5</Thickness>
   <!-- A form's lines, its buttons and the pane's forms, 8 apart. -->
   <x:Double x:Key="KpFormSpacing">8</x:Double>
   <Thickness x:Key="KpSaveLineMargin">0,0,0,4</Thickness>
@@ -654,7 +654,7 @@
   <x:Double x:Key="KpNewItemTitleWidth">420</x:Double>
   <GridLength x:Key="KpNewItemTitleGrow">1000*</GridLength>
   <GridLength x:Key="KpNewItemTitleRest">*</GridLength>
-  <Thickness x:Key="KpNewItemRowsMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpNewItemRowsMargin">0,4,0,0</Thickness>
   <Thickness x:Key="KpEyeRoom">0,0,5,0</Thickness>
   <Thickness x:Key="KpRowHelpMargin">0,6,0,4</Thickness>
   <x:Double x:Key="KpRowActionHeight">26</x:Double>
@@ -714,7 +714,7 @@
   <x:Double x:Key="KpStartRowGap">14</x:Double>
   <x:Double x:Key="KpInlineGap">6</x:Double>
   <x:Double x:Key="KpPlaceAddSize">20</x:Double>
-  <Thickness x:Key="KpPlaceAddMargin">0,0,-4,-4</Thickness>
+  <Thickness x:Key="KpPlaceAddMargin">0,0,-4,-2</Thickness>
   <x:Double x:Key="KpSetupTableGap">2</x:Double>
   <x:Double x:Key="KpStepRowHeight">44</x:Double>
   <x:Double x:Key="KpStepDotSize">20</x:Double>

@@ -498,6 +498,29 @@ public sealed class PaneWidthsTests
         }
     });
 
+    /// <summary>The title bar's tints end where the panes under them do in the smallest window too, beside the rail, with the list alone or an item in its place.</summary>
+    [Fact]
+    public Task The_title_bar_tints_follow_the_rail_and_the_one_pane_beside_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-title-bar-rail-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.Selected = null;
+        shell.Window.Width = 720;
+        shell.Settle();
+        var rail = shell.Named<Border>("SidebarTint").Bounds.Width;
+        Assert.InRange(rail, 40, 80);
+        Assert.Equal(720 - rail, shell.Named<Border>("ListTint").Bounds.Width);
+
+        items.Selected = items.Rows[0];
+        shell.Settle();
+        Assert.Equal(rail, shell.Named<Border>("SidebarTint").Bounds.Width);
+        Assert.Equal(0, shell.Named<Border>("ListTint").Bounds.Width);
+
+        shell.Window.Width = 1280;
+        shell.Settle();
+        Assert.Equal(320, shell.Named<Border>("ListTint").Bounds.Width);
+    });
+
     private static void ShowRecentAccess(EntryRow row)
     {
         var released = EntryActivity.Build(

@@ -107,6 +107,32 @@ public sealed class NewItemSheetTests
     });
 
     [Fact]
+    public Task A_new_database_is_the_lists_chosen_row_and_names_its_variable_in_the_monospace() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-row-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.Selected = items.Rows[0];
+        shell.Settle();
+        items.BeginAddOfKindCommand.Execute(ItemTemplate.Database);
+        shell.Settle();
+
+        var list = shell.Named<ListBox>("Rows");
+        var chosen = Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>(), row => row.IsSelected);
+        Assert.IsType<NewItemRow>(chosen.DataContext);
+        Assert.Null(shell.Named<Border>("NewItemDialog").Background);
+
+        var variable = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.Label == "DATABASE_URL" && row.IsEffectivelyVisible);
+        Assert.Contains("mono-label", variable.Classes);
+        Assert.All(
+            shell.Window.GetVisualDescendants().OfType<FieldRow>().Where(row => row.Label == "Host" && row.IsEffectivelyVisible),
+            row => Assert.DoesNotContain("mono-label", row.Classes));
+
+        items.CancelAddCommand.Execute(null);
+        shell.Settle();
+        Assert.All(list.GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.IsSelected), row => Assert.IsType<EntryRow>(row.DataContext));
+    });
+
+    [Fact]
     public Task An_invalid_key_name_marks_the_whole_row_until_corrected() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-key-name-");

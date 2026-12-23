@@ -911,7 +911,7 @@
                         </ctl:FieldRow>
 
                         <!-- The item's own tags, edited in Edit, where a project's is a chip too. -->
-                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field tags-row" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
+                        <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>
                           <!-- Edited in place: the tags as chips with ×, and a box whose Return adds one; a project tag change is named before it is kept. -->

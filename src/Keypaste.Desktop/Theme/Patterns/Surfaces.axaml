@@ -117,7 +117,10 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <!-- Keep the whole round target inside its host so the edge also takes a press. -->
+  <!-- Keep the whole round target inside its host so the edge also takes a press. The words carry the chip's padding, so the target reaches its end. -->
+  <Style Selector="ctl|TagChip.removable">
+    <Setter Property="Padding" Value="0" />
+  </Style>
   <Style Selector="ctl|TagChip.removable DockPanel > TextBlock">
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -133,13 +136,14 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
-  <!-- Round and bare on the chip's own ground until pointed at, so the chip never shows a square inside its pill. -->
-  <Style Selector="Button.chip-remove /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
+  <!-- On an opaque ground, since it lies over the words' end. -->
+  <Style Selector="Button.chip-remove /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.chip-remove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpSurface}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="Button.chip-remove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource KpSel}" />
+  <Style Selector="Button.chip-remove:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
 

@@ -123,7 +123,7 @@ public sealed class HoverActionsTests
             WindowInput.Drain();
             Assert.Equal(1, chipSlot.Opacity);
             Assert.Equal((24d, 24d), (remove.Bounds.Width, remove.Bounds.Height));
-            Assert.Equal((38d, 24d), (tag.Bounds.Width, tag.Bounds.Height));
+            Assert.Equal((24d, 24d), (tag.Bounds.Width, tag.Bounds.Height));
             Assert.Equal(remove.Bounds.Size, chipSlot.Bounds.Size);
             DrawnFrame.AssertDrawn(window);
             foreach (var edge in new[] { new Point(12, 1), new Point(1, 12), new Point(12, 23), new Point(23, 12) })

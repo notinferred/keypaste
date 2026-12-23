@@ -16,9 +16,9 @@
     <!-- A custom field's row: a template's own labelled by its name, one the person adds with its name typed where the label reads, its type on
          the chip Edit's rows have, and Remove in its ⋯ menu; a hidden value is typed in the drawn secret editor. -->
     <DataTemplate x:Key="CustomFieldRow" x:DataType="itemsvm:NewItemCustomField">
-      <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasProblem}" Label="{Binding Name}" Classes.top-label="{Binding TakesLines}">
+      <ctl:FieldRow Classes="item-field draft adaptive" DataValidationErrors.HasErrors="{Binding HasProblem}" Label="{Binding Name}" Classes.mono-label="{Binding IsMachineName}" Classes.top-label="{Binding TakesLines}">
         <ctl:FieldRow.LabelContent>
-          <TextBox Classes="bare field-name" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="{x:Static res:Strings.FieldName}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+          <TextBox Classes="bare field-name" Classes.mono="{Binding IsMachineName}" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" PlaceholderText="{x:Static res:Strings.FieldName}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <ctl:FieldRow.Actions>
           <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">
@@ -82,9 +82,11 @@
                 <ColumnDefinition Width="{DynamicResource KpNewItemTitleGrow}" MaxWidth="{DynamicResource KpNewItemTitleWidth}" />
                 <ColumnDefinition Width="{DynamicResource KpNewItemTitleRest}" />
               </Grid.ColumnDefinitions>
-              <ctl:FieldCell Classes="in-place new-title" HasError="{Binding HasTitleProblem}">
-                <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
-              </ctl:FieldCell>
+              <Panel Classes="title-cells">
+                <ctl:FieldCell Classes="in-place new-title" HasError="{Binding HasTitleProblem}">
+                  <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                </ctl:FieldCell>
+              </Panel>
             </Grid>
             <TextBlock Classes="item-sub" Text="{Binding SelectedTemplate.Label, FallbackValue={x:Null}}" />
             <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True" Classes="caption danger" TextWrapping="Wrap"

@@ -150,10 +150,34 @@ internal sealed partial class ShellView : UserControl
             split.ListWidth = list;
         }
 
-        this.FindControl<Border>("SidebarTint")!.Width = sidebar;
-        this.FindControl<Border>("ListTint")!.Width = list;
+        this.FindControl<Border>("SidebarTint")!.Width = column;
+        FollowPanes(split);
         SpaceSidebar(amount);
     }
+
+    private ListDetail? _split;
+
+    private void FollowPanes(ListDetail? split)
+    {
+        if (!ReferenceEquals(split, _split))
+        {
+            if (_split is not null)
+            {
+                _split.PanesShown -= TintListColumn;
+            }
+
+            _split = split;
+
+            if (_split is not null)
+            {
+                _split.PanesShown += TintListColumn;
+            }
+        }
+
+        TintListColumn();
+    }
+
+    private void TintListColumn() => this.FindControl<Border>("ListTint")!.Width = _split?.ListSpan ?? 0;
 
     private static double Between(double full, double narrow, double amount) => full + ((narrow - full) * amount);
 

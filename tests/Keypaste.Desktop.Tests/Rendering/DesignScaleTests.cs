@@ -90,12 +90,11 @@ public sealed partial class DesignScaleTests
     /// <summary>Every token that holds a negative margin, and the room it gives back. Anything else moves the element rather than joining this list.</summary>
     private static readonly Dictionary<string, string> _negativeMargins = new()
     {
-        ["KpCellOutdent"] = "A value cell's inset is taken back where its words line up with words outside a cell.",
         ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
         ["KpFormLineOutset"] = "A form field's content keeps its room and place while its line rises a pixel.",
         ["KpInlineLinkOutset"] = "A link keeps its 20px target in a 16px line without making the line taller.",
         ["KpLogEditedMargin"] = "The log's rows reach 12px past the page each side, so an edited row's tint can.",
-        ["KpPlaceAddMargin"] = "The + beside a heading reaches 4px past the heading's end and foot, the room its 20px target needs.",
+        ["KpPlaceAddMargin"] = "The + beside a heading reaches 4px past the heading's end and 2px past its foot, the room its 20px target needs around the label's middle.",
         ["KpSheetsScrollOutset"] = "A scroll viewer leaves a focused field its glow and takes the card's padding for its bar.",
         ["KpUseKeyChevronMargin"] = "Use a key's chevron sits 2px closer to its words, as the kit draws a chevron after a label.",
     };

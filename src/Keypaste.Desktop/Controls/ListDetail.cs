@@ -45,6 +45,9 @@ internal sealed class ListDetail : Panel
     /// <summary>The keyboard was in a pane that has just hidden, so the screen decides where it goes.</summary>
     internal event Action<Pane>? HidKeyboardPane;
 
+    /// <summary>The panes on show may have changed, so what is drawn over them, as the title bar's tints are, can follow.</summary>
+    internal event Action? PanesShown;
+
     static ListDetail() => AffectsMeasure<ListDetail>(ShowsListProperty, ShowsDetailProperty, ListWidthProperty, DetailLeastProperty);
 
     internal double ListWidth
@@ -99,6 +102,9 @@ internal sealed class ListDetail : Panel
         Dispatcher.UIThread.Post(ShowWhatFits, DispatcherPriority.Loaded);
     }
 
+    /// <summary>The width the list covers: its own beside the detail, all of it alone, none while the detail stands in its place.</summary>
+    internal double ListSpan => !ShowsList ? 0 : Fits(Bounds.Width) ? ListWidth : ShowsDetail ? 0 : Bounds.Width;
+
     /// <summary>Whether the list shows and the width cannot also hold the detail.</summary>
     internal bool ListStandsAlone => ShowsList && !Fits(Bounds.Width);
 
@@ -128,6 +134,8 @@ internal sealed class ListDetail : Panel
         {
             HidKeyboardPane?.Invoke(Pane.Detail);
         }
+
+        PanesShown?.Invoke();
     }
 
     protected override Size MeasureOverride(Size availableSize)
