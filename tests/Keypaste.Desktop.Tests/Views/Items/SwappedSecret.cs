@@ -31,6 +31,24 @@ internal static class SwappedSecret
         RenderedShell.Drain();
     }
 
+    /// <summary>
+    /// Types <paramref name="text"/> faster than the window's queue runs, as an auto-type tool or a text expander does: every key is delivered
+    /// before anything queued by the first.
+    /// </summary>
+    internal static void Burst(Window window, string text)
+    {
+        RenderedShell.Drain();
+        // The window's own typing runs its queue before and after each key.
+        var type = window.PlatformImpl!.GetType().GetInterfaces().Single(face => face.Name == "IHeadlessWindow").GetMethod("TextInput")!;
+
+        foreach (var c in text)
+        {
+            type.Invoke(window.PlatformImpl, [c.ToString()]);
+        }
+
+        RenderedShell.Drain();
+    }
+
     /// <summary>Types a token without its underscore, then the rest of its prefix where it belongs, which makes it a token at the first of those keys.</summary>
     internal static void TypeInTheMiddle(Window window, TextBox plain)
     {
@@ -45,6 +63,30 @@ internal static class SwappedSecret
 
         Assert.Equal(3, plain.CaretIndex);
         WindowInput.Type(window, "_XYZ");
+    }
+
+    /// <summary>As <see cref="TypeInTheMiddle"/>, over a selected character.</summary>
+    internal static void TypeOverASelection(Window window)
+    {
+        WindowInput.Type(window, "ghpA0123456789abcdefghijABCD");
+        window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+
+        for (var i = 0; i < 3; i++)
+        {
+            window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.None);
+        }
+
+        window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        WindowInput.Type(window, "_XYZ");
+    }
+
+    /// <summary>Deletes the character that kept a token from being one, then types where the caret was: "Q" before it.</summary>
+    internal static void DeleteThenType(Window window)
+    {
+        WindowInput.Type(window, "~ghp_0123456789abcdefghijABCD");
+        window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        WindowInput.Type(window, "Q");
     }
 
     /// <summary>No text box, undo step or screen reader's text in the window holds any part of <paramref name="secret"/> long enough to tell.</summary>

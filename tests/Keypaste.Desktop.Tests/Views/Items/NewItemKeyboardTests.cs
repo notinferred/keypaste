@@ -124,6 +124,75 @@ public sealed class NewItemKeyboardTests
         Assert.Equal((FieldType.Text, token, token), (added.Type, added.Value, plain.Text));
     });
 
+    /// <summary>
+    /// Every key typed into a field's value stays in it, whatever the value looks like on the way, and its type is guessed from the whole value
+    /// once the keyboard leaves the box. Only a secret's shape changes the box under the keys, to hide them.
+    /// </summary>
+    [Theory]
+    [InlineData("truenas.local", FieldType.Text)]
+    [InlineData("true ", FieldType.Checkbox)]
+    [InlineData("true", FieldType.Checkbox)]
+    [InlineData("falsehood", FieldType.Text)]
+    [InlineData("2026-12-01 14:30", FieldType.Text)]
+    [InlineData("2026-12-01 ", FieldType.Text)]
+    [InlineData("2026-12-01", FieldType.Date)]
+    [InlineData("sam@northwind.dev", FieldType.Email)]
+    [InlineData("sam@northwind.dev or it@northwind.dev", FieldType.Text)]
+    [InlineData("https://eu.example.com", FieldType.Url)]
+    [InlineData("https://eu.example.com and https://us.example.com", FieldType.Text)]
+    [InlineData("8080", FieldType.Text)]
+    [InlineData("123456", FieldType.Text)]
+    [InlineData("a=b", FieldType.Text)]
+    [InlineData("otpauth://totp/Acme:sam?secret=JBSWY3DPEHPK3PXP", FieldType.OneTimeCode)]
+    public Task A_typed_value_is_kept_whole_and_typed_when_left(string typed, FieldType type) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-typed-");
+        var (added, _) = PlainField(shell);
+
+        foreach (var c in typed)
+        {
+            WindowInput.Type(shell.Window, c.ToString());
+            Assert.True(added.Type == FieldType.Text || added.TakesSecret, $"the type became {added.Type} under the keys");
+        }
+
+        Assert.Equal(typed, added.ComposeValue());
+        shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => ReferenceEquals(box.DataContext, added) && box.Classes.Contains("field-name")).Focus();
+        RenderedShell.Drain();
+
+        Assert.Equal((type, true, typed), (added.Type, added.IsTypeGuessed, added.ComposeValue()));
+    });
+
+    [Theory]
+    [InlineData("2026-12-01", FieldType.Date)]
+    [InlineData("true", FieldType.Checkbox)]
+    [InlineData("https://eu.example.com", FieldType.Url)]
+    public Task A_pasted_value_is_typed_at_once(string pasted, FieldType type) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-pasted-");
+        var (added, plain) = PlainField(shell);
+        await SwappedSecret.EnterAsync(shell.Window, plain, pasted, pasted: true);
+
+        Assert.Equal((type, pasted), (added.Type, added.ComposeValue()));
+    });
+
+    /// <summary>Keys that arrive before the window's queue runs follow the value behind the mask, so a token sent in one burst is kept whole.</summary>
+    [Theory]
+    [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345")]
+    [InlineData("2026-12-01 14:30")]
+    public Task A_burst_of_keys_is_kept_whole(string typed) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-burst-");
+        var (added, plain) = PlainField(shell);
+        SwappedSecret.Burst(shell.Window, typed);
+
+        Assert.Equal(typed, added.ComposeValue());
+
+        if (added.TakesSecret)
+        {
+            SwappedSecret.AssertGone(shell.Window, plain, typed);
+        }
+    });
+
     // A field named Host in New item's sheet, with the keyboard in its plain box.
     private static (NewItemCustomField Field, TextBox Plain) PlainField(RenderedShell shell)
     {

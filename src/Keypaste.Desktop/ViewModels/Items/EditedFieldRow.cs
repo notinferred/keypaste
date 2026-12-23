@@ -158,7 +158,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
             return;
         }
 
-        if (DrawsValue(newValue) && Text.Length > 0 && !Text.StartsWith('@'))
+        if (DrawsValue(newValue) && Text.Length > 0 && !Text.StartsWith('@', StringComparison.Ordinal))
         {
             Value.Replace(Text);
             Text = string.Empty;
@@ -171,13 +171,35 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
     }
 
     // A new field's name and the value it holds, wherever that is typed, guess its type until the person chooses one.
-    private void GuessType()
+    private void GuessType(bool typing = false)
     {
         if (!_opening && !_takingPaste && IsNew && IsNamed && !_typeChosen)
         {
-            Type = FieldTypeChoice.Guess(Name, Value, Text, Type, DrawsValue);
+            Type = FieldTypeChoice.Guess(Name, Value, Text, Type, typing, DrawsValue);
         }
     }
+
+    /// <summary>Guesses the type from a value that is complete: one pasted (true), or typed and left or saved (false). A paste may also be KEY=value lines.</summary>
+    internal RelayCommand<bool> SettleTypeCommand => _settleType ??= new RelayCommand<bool>(pasted =>
+    {
+        if (pasted && IsNew && IsNamed && ReadPastedLines(Text) is { } lines)
+        {
+            if (lines.Count == 1)
+            {
+                TakeLine(lines[0]);
+            }
+            else
+            {
+                PastedLines = lines;
+            }
+        }
+        else if (!OffersPastedLines && !Text.StartsWith('@', StringComparison.Ordinal))
+        {
+            GuessType();
+        }
+    });
+
+    private RelayCommand<bool>? _settleType;
 
     /// <summary>The type menu's choice, which sets <see cref="Type"/> as the person's own.</summary>
     internal FieldTypeChoice TypeChoice
@@ -306,7 +328,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
         GuessType();
     }
 
-    // A new field's value typed or pasted in the clear guesses its type from its name and its shape, as a pasted value does.
+    // A new field's value that looks like a secret hides as it is typed. Any other type waits until the value is complete.
     partial void OnTextChanged(string value)
     {
         if (_opening || _takingPaste || !IsNew || !IsNamed)
@@ -314,21 +336,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
             return;
         }
 
-        if (ReadPastedLines(value) is { } lines)
-        {
-            if (lines.Count == 1)
-            {
-                TakeLine(lines[0]);
-            }
-            else
-            {
-                PastedLines = lines;
-            }
-
-            return;
-        }
-
-        PastedLines = [];
+        PastedLines = OffersPastedLines ? ReadPastedLines(value) ?? [] : [];
 
         // The plain box can write its text once more after the value moved behind the mask.
         if (value.Length > 0 && TakesSecret && Value.HasValue)
@@ -339,7 +347,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, ID
 
         if (!value.StartsWith('@', StringComparison.Ordinal))
         {
-            GuessType();
+            GuessType(typing: true);
         }
     }
 

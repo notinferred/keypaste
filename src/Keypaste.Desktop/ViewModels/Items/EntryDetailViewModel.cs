@@ -2501,6 +2501,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return;
         }
 
+        foreach (var row in AllEditedFields)
+        {
+            row.SettleTypeCommand.Execute(false);
+        }
+
         // An edit that changed nothing closes without a save.
         if (!ChangesOutsideFieldRows() && !AllEditedFields.Any(row => row.IsChanged))
         {

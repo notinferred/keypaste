@@ -1069,6 +1069,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
 
         foreach (var field in CustomFields.Where(field => !field.IsUntouched))
         {
+            field.SettleTypeCommand.Execute(false);
             var name = field.Name.Trim();
 
             if (field.Refuses(taken))

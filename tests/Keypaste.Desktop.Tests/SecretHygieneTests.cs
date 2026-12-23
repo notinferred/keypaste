@@ -836,6 +836,7 @@ public sealed class SecretHygieneTests
         detail.AddEditedFieldCommand.Press();
         var pasted = detail.EditedFields[^1];
         pasted.Text = $"{SentinelEnvKey}={SentinelEnvValue}\nSECOND={SentinelOtherEnvValue}";
+        pasted.SettleTypeCommand.Execute(true);
         Assert.True(pasted.OffersPastedLines);
 
         session.Lock(VaultLockReason.Manual);

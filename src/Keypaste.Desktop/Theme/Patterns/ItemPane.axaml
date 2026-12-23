@@ -159,7 +159,7 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
-  <Style Selector="Border.fields ctl|FieldRow.item-field:pointerover /template/ Border#Surface">
+  <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Surface">
     <Setter Property="BoxShadow" Value="{DynamicResource KpRowHoverReach}" />
   </Style>
   <Style Selector="ctl|FieldRow.item-field.editing:pointerover, ctl|FieldRow.item-field.draft:pointerover">

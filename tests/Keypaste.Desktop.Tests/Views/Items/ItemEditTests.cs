@@ -808,6 +808,142 @@ public sealed class ItemEditTests
         Assert.Equal((string.Empty, false), (added.ToEdit()!.Value, added.ToEdit()!.Protect));
     });
 
+    /// <summary>
+    /// Every key typed into a new field's value stays in it, whatever the value looks like on the way, and its type is guessed from the whole
+    /// value once the keyboard leaves the box. Only a secret's shape changes the box under the keys, to hide them.
+    /// </summary>
+    [Theory]
+    [InlineData("truenas.local", FieldType.Text)]
+    [InlineData("true ", FieldType.Checkbox)]
+    [InlineData("true", FieldType.Checkbox)]
+    [InlineData("falsehood", FieldType.Text)]
+    [InlineData("2026-12-01 14:30", FieldType.Text)]
+    [InlineData("2026-12-01 ", FieldType.Text)]
+    [InlineData("2026-12-01", FieldType.Date)]
+    [InlineData("sam@northwind.dev", FieldType.Email)]
+    [InlineData("sam@northwind.dev or it@northwind.dev", FieldType.Text)]
+    [InlineData("https://eu.example.com", FieldType.Url)]
+    [InlineData("https://eu.example.com and https://us.example.com", FieldType.Text)]
+    [InlineData("8080", FieldType.Text)]
+    [InlineData("123456", FieldType.Text)]
+    [InlineData("a=b", FieldType.Text)]
+    [InlineData("otpauth://totp/Acme:sam?secret=JBSWY3DPEHPK3PXP", FieldType.OneTimeCode)]
+    public Task A_typed_value_is_kept_whole_and_typed_when_left(string typed, FieldType type) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-typed-");
+        var (added, plain) = PlainField(shell, OpenGithub(shell));
+
+        foreach (var c in typed)
+        {
+            WindowInput.Type(shell.Window, c.ToString());
+            Assert.True(added.Type == FieldType.Text || added.TakesSecret, $"the type became {added.Type} under the keys");
+        }
+
+        Assert.Equal(typed, added.ToEdit()!.Value);
+        shell.Window.GetVisualDescendants().OfType<TextBox>().First(box => ReferenceEquals(box.DataContext, added) && !ReferenceEquals(box, plain)).Focus();
+        RenderedShell.Drain();
+
+        Assert.Equal((type, true, typed), (added.Type, added.IsTypeGuessed, added.ToEdit()!.Value));
+    });
+
+    /// <summary>A pasted value is complete, so its type is guessed at once.</summary>
+    [Theory]
+    [InlineData("2026-12-01", FieldType.Date)]
+    [InlineData("true", FieldType.Checkbox)]
+    [InlineData("https://eu.example.com", FieldType.Url)]
+    public Task A_pasted_value_is_typed_at_once(string pasted, FieldType type) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-pasted-");
+        var (added, plain) = PlainField(shell, OpenGithub(shell));
+        await SwappedSecret.EnterAsync(shell.Window, plain, pasted, pasted: true);
+
+        Assert.Equal((type, pasted), (added.Type, added.ToEdit()!.Value));
+    });
+
+    /// <summary>Save types a value whose box still has the keyboard.</summary>
+    [Fact]
+    public Task Save_types_the_value_still_being_typed() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-saved-");
+        var entries = OpenGithub(shell);
+        var (added, _) = PlainField(shell, entries);
+        WindowInput.Type(shell.Window, "2026-12-01");
+        await entries.Detail!.SaveCommand.PressAsync();
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Contains(file.Fields(_github)!, field => field is { Name: "Host", Type: FieldType.Date, IsTypeGuessed: true });
+        Assert.Equal("2026-12-01", file.ReadField(_github, "Host"));
+    });
+
+    [Fact]
+    public Task Typing_over_a_selection_keeps_the_caret_across_the_swap() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-selection-");
+        var (added, _) = PlainField(shell, OpenGithub(shell));
+        SwappedSecret.TypeOverASelection(shell.Window);
+
+        Assert.True(added.TakesSecret);
+        Assert.True(added.Value.Holds(SwappedSecret.TypedInTheMiddle), "the keys after the swap landed elsewhere in the token");
+    });
+
+    [Fact]
+    public Task Deleting_into_a_secret_keeps_the_caret_across_the_swap() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-delete-");
+        var (added, _) = PlainField(shell, OpenGithub(shell));
+        SwappedSecret.DeleteThenType(shell.Window);
+
+        Assert.True(added.TakesSecret);
+        Assert.True(added.Value.Holds("Qghp_0123456789abcdefghijABCD"), "the key after the swap landed elsewhere in the token");
+    });
+
+    /// <summary>The box's own menu takes the keyboard only for a moment, so the value is still being typed.</summary>
+    [Fact]
+    public Task The_boxs_menu_is_not_leaving_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-menu-");
+        var (added, plain) = PlainField(shell, OpenGithub(shell));
+        WindowInput.Type(shell.Window, "true");
+        plain.ContextFlyout!.ShowAt(plain);
+        RenderedShell.Drain();
+        Assert.Equal(FieldType.Text, added.Type);
+        plain.ContextFlyout.Hide();
+        RenderedShell.Drain();
+        Assert.True(plain.IsFocused);
+        WindowInput.Type(shell.Window, "nas.local");
+
+        Assert.Equal((FieldType.Text, "truenas.local"), (added.Type, added.Text));
+    });
+
+    /// <summary>Keys that arrive before the window's queue runs follow the value behind the mask, so a token sent in one burst is kept whole.</summary>
+    [Theory]
+    [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345")]
+    [InlineData("2026-12-01 14:30")]
+    public Task A_burst_of_keys_is_kept_whole(string typed) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-burst-");
+        var (added, plain) = PlainField(shell, OpenGithub(shell));
+        SwappedSecret.Burst(shell.Window, typed);
+
+        Assert.Equal(typed, added.ToEdit()!.Value);
+
+        if (added.TakesSecret)
+        {
+            SwappedSecret.AssertGone(shell.Window, plain, typed);
+        }
+    });
+
+    // A new field named Host in Edit, with the keyboard in its plain box.
+    private static (EditedFieldRow Field, TextBox Plain) PlainField(RenderedShell shell, EntriesViewModel entries)
+    {
+        PressButton(shell, "AddEditedField");
+        var added = entries.Detail!.AddedFields[^1];
+        WindowInput.Type(shell.Window, "Host");
+        var plain = shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added));
+        WindowInput.Click(shell.Window, plain);
+        return (added, plain);
+    }
+
     /// <summary>A type chosen from the menu hides a value the box no longer has the keyboard for, and the box forgets it all the same.</summary>
     [Fact]
     public Task Choosing_Secret_leaves_nothing_in_the_plain_box() => HeadlessSession.On(() =>
@@ -852,7 +988,7 @@ public sealed class ItemEditTests
     [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", true)]
     [InlineData("ghp_0123456789abcdefghijABCDEFGHIJ012345", false)]
     [InlineData("2026-12-01", true)]
-    public Task A_guess_that_swaps_the_editor_keeps_the_keyboard_in_the_row(string value, bool whole) => HeadlessSession.On(() =>
+    public Task A_guess_that_swaps_the_editor_keeps_the_keyboard_in_the_row(string value, bool whole) => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-edit-swap-");
         var entries = OpenGithub(shell);
@@ -863,7 +999,7 @@ public sealed class ItemEditTests
 
         if (whole)
         {
-            shell.Window.KeyTextInput(value);
+            await SwappedSecret.EnterAsync(shell.Window, shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && ReferenceEquals(box.DataContext, added)), value, pasted: true);
             RenderedShell.Drain();
         }
         else

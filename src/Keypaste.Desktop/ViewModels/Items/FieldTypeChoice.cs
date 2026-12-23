@@ -41,17 +41,22 @@ internal sealed record FieldTypeChoice(FieldType Type)
 
     /// <summary>
     /// The type guessed for a field a person is adding, from its name and the value it holds. A guess never brings a masked value out: while one is
-    /// filled, a guess whose input shows it leaves the type as it is, and only a type the person chooses shows it.
+    /// filled, a guess whose input shows it leaves the type as it is, and only a type the person chooses shows it. Nor does one swap the input under a
+    /// value still being typed, which is not yet what it looks like, except to hide it.
     /// </summary>
     /// <param name="name">The name typed.</param>
     /// <param name="masked">The value typed masked, which the field holds when it is filled.</param>
     /// <param name="shown">The value typed in the clear, which the field holds otherwise.</param>
     /// <param name="current">The type the field has.</param>
+    /// <param name="typing">Whether the value is still being typed.</param>
     /// <param name="staysMasked">Whether the form keeps a type's value in its masked input.</param>
-    internal static FieldType Guess(string name, SecretField masked, string shown, FieldType current, Func<FieldType, bool> staysMasked)
+    internal static FieldType Guess(string name, SecretField masked, string shown, FieldType current, bool typing, Func<FieldType, bool> staysMasked)
     {
-        var guess = FieldTypeGuesser.Guess(name.Trim(), masked.HasValue ? masked.Compose() : shown, isProtected: false);
-        return masked.HasValue && !staysMasked(guess) ? current : guess;
+        var value = masked.HasValue ? masked.Compose() : shown;
+        var guess = FieldTypeGuesser.Guess(name.Trim(), value, isProtected: false);
+
+        // The date's box shows only a date written exactly, so one with a space around it would look empty there.
+        return ((typing || masked.HasValue) && !staysMasked(guess)) || (guess == FieldType.Date && !FieldTypes.TryReadDate(value, out _)) ? current : guess;
     }
 
     /// <inheritdoc/>

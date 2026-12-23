@@ -101,7 +101,7 @@
                 <ColumnDefinition Width="{DynamicResource KpEditedValueColumn}" />
                 <ColumnDefinition Width="{DynamicResource KpTypeChipColumn}" MaxWidth="{DynamicResource KpTypeChipMaxWidth}" />
               </Grid.ColumnDefinitions>
-            <Panel ctl:EditorSwap.KeepsKeyboard="True">
+            <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}">
               <TextBox x:Name="EditedFieldText"
                        Classes="bare"
                        Classes.mono="{Binding IsMachineName}"

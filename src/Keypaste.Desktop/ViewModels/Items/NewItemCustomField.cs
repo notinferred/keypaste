@@ -146,7 +146,6 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
             {
                 _typeChosen = true;
                 Type = value.Type;
-                MoveValue();
                 OnPropertyChanged(nameof(IsTypeGuessed));
                 OnPropertyChanged(nameof(TypeChooser));
             }
@@ -275,7 +274,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         GuessType();
     }
 
-    // A value typed or pasted in the clear guesses its type from the field's name and its shape, as Edit's does.
+    // A value that looks like a secret hides as it is typed, as Edit's does. Any other type waits until the value is complete.
     partial void OnValueChanged(string value)
     {
         // The plain box can write its text once more after the value moved behind the mask.
@@ -285,15 +284,28 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
             return;
         }
 
-        GuessType();
+        GuessType(typing: true);
     }
 
     // The name and the value's shape guess the type until the person chooses one.
-    private void GuessType()
+    private void GuessType(bool typing = false)
     {
         if (!IsPreset && !_typeChosen && !_moving)
         {
-            Type = FieldTypeChoice.Guess(Name, Secret, Value, Type, type => FieldWrite.ProtectsNew(type));
+            Type = FieldTypeChoice.Guess(Name, Secret, Value, Type, typing, type => FieldWrite.ProtectsNew(type));
+        }
+    }
+
+    /// <summary>Guesses the type from a value that is complete: one pasted (true), or typed and left or saved (false).</summary>
+    internal RelayCommand<bool> SettleTypeCommand => _settleType ??= new RelayCommand<bool>(_ => GuessType());
+
+    private RelayCommand<bool>? _settleType;
+
+    // Before the inputs hear of the type, so the one shown holds the value when it takes the keyboard.
+    partial void OnTypeChanged(FieldType value)
+    {
+        if (Secret is not null)
+        {
             MoveValue();
         }
     }
