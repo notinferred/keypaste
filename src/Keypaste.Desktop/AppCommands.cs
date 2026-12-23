@@ -327,7 +327,7 @@ internal sealed class AppCommands : IShellMenus
         var editFields = Routed(Strings.EditFieldsLabel, Pane, detail => detail.EditCommand);
         var duplicateRow = Routed(Strings.Duplicate, ItemsInView, items => items.DuplicateCommand) with { Icon = "copy", Keys = [DuplicateKeys(Mac)] };
         // The menu bar's takes the chord, so it is off while a field or an edit holds the keyboard; the right-click row shows the chord and always runs.
-        var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && duplicateRow.CanRun() };
+        var duplicate = duplicateRow with { CanRun = () => !InField() && Pane() is not { IsEditing: true } && OneItemInView() is not null && duplicateRow.CanRun() };
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
@@ -953,10 +953,13 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
+    // Delete and Duplicate act on one item, so with several highlighted their keys would change one and leave the rest.
+    private EntriesViewModel? OneItemInView() => ItemsInView() is { Chosen.Count: 1 } items ? items : null;
+
     // Delete acts on what has the keyboard: a field's row asks to remove that field, and while the item is edited only text is deleted, never the item.
     private bool CanDelete() =>
         !InField() && Pane() is not { IsEditing: true }
-        && (Field() is { } field ? field.RemoveCommand.CanExecute(null) : ItemsInView() is { } items && items.DeleteCommand.CanExecute(null));
+        && (Field() is { } field ? field.RemoveCommand.CanExecute(null) : OneItemInView() is { } items && items.DeleteCommand.CanExecute(null));
 
     // Asks first only where nothing could put the item back; a field always asks.
     private void Delete()
@@ -967,7 +970,7 @@ internal sealed class AppCommands : IShellMenus
         }
         else
         {
-            ItemsInView()?.DeleteCommand.Press();
+            OneItemInView()?.DeleteCommand.Press();
         }
     }
 
