@@ -174,3 +174,5 @@ if [ "${#failed[@]}" -gt 0 ]; then
 fi
 
 echo "green in $((SECONDS - start))s"
+
+if then
