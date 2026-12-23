@@ -142,9 +142,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         };
 
         AddEditedFieldCommand = new RelayCommand(AddEditedField, () => IsEditing);
-        AddTagCommand = new AsyncRelayCommand(AddTagAsync, () => DraftTag.Trim().Length > 0);
-        ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
-        CancelTagChangeCommand = new RelayCommand(() => PendingTagChange = null, () => PendingTagChange is not null);
+        AddTagCommand = new RelayCommand(() => AddDraftTag(DraftTag.Trim()), () => DraftTag.Trim().Length > 0);
         BeginSetTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
         ConfirmSetTotpCommand = new AsyncRelayCommand(ConfirmSetTotpAsync, () => IsSettingTotp);
         CancelSetTotpCommand = new RelayCommand(CancelSetTotp, () => IsSettingTotp);
@@ -646,24 +644,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     internal RelayCommand CancelRemoveFieldCommand { get; }
 
-    internal AsyncRelayCommand AddTagCommand { get; }
-
-    /// <summary>A project tag being added or removed, held until the person confirms what it reaches; null otherwise.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsConfirmingTagChange), nameof(TagChangeLines), nameof(TagChangeAction))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmTagChangeCommand), nameof(CancelTagChangeCommand))]
-    internal partial ProjectTagChange? PendingTagChange { get; private set; }
-
-    internal bool IsConfirmingTagChange => PendingTagChange is not null;
-
-    /// <summary>What the pending tag change reaches: its environment and the fields joining or leaving it, never a value.</summary>
-    internal IReadOnlyList<string> TagChangeLines => PendingTagChange?.Describe() ?? [];
-
-    /// <summary>What the confirming button says.</summary>
-    internal string TagChangeAction => PendingTagChange?.Adding == false ? "Remove tag" : "Add tag";
-
-    /// <summary>Writes the pending tag change.</summary>
-    internal AsyncRelayCommand ConfirmTagChangeCommand { get; }
+    internal RelayCommand AddTagCommand { get; }
 
     /// <summary>A kind change held until the person confirms the fields it gives agents more freely, with what it says about them; null otherwise.</summary>
     [ObservableProperty]
@@ -681,9 +662,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Drops the pending kind change, writing nothing.</summary>
     internal RelayCommand CancelKindChangeCommand { get; }
-
-    /// <summary>Drops the pending tag change, writing nothing.</summary>
-    internal RelayCommand CancelTagChangeCommand { get; }
 
     /// <summary>Reads one custom field out of the open vault as it holds it, for a reveal.</summary>
     internal string? ReadField(string field)
@@ -1085,16 +1063,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Called last when a form here closes, which may replace this pane.</summary>
     internal Action? FormClosed { get; set; }
-
-    /// <summary>Removes one of the entry's tags, first asking about a project tag.</summary>
-    internal async Task RemoveTagAsync(EntryTagChip chip)
-    {
-        if (!Ask(chip.Tag, adding: false))
-        {
-            var tag = chip.Tag;
-            await WriteAsync((vault, name) => vault.RemoveTags(name, [tag]), "That tag is no longer on this item.").ConfigureAwait(true);
-        }
-    }
 
     /// <summary>Replaces the password with a generated one, after asking.</summary>
     internal RelayCommand RotateCommand { get; }
@@ -1953,7 +1921,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         try
         {
-            Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag, chip => _ = RemoveTagAsync(chip)))];
+            Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
@@ -2314,78 +2282,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return true;
     }
 
-    private async Task AddTagAsync()
-    {
-        var tag = DraftTag.Trim();
-
-        if (IsEditing)
-        {
-            AddDraftTag(tag);
-            return;
-        }
-
-        if (Tags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal)) || !Ask(tag, adding: true))
-        {
-            await WriteTagAsync(tag, adding: true).ConfigureAwait(true);
-        }
-    }
-
-    /// <summary>Holds a project tag change for the person to confirm.</summary>
-    /// <returns>Whether the tag reaches a project and is now waiting; false for a tag to write at once.</returns>
-    private bool Ask(string tag, bool adding)
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
-        {
-            return false;
-        }
-
-        try
-        {
-            PendingTagChange = ProjectTagChange.Preview(vault, Name, [tag], adding);
-        }
-        catch (VaultException e)
-        {
-            Report(e.Message);
-            return true;
-        }
-
-        Report(null);
-        return PendingTagChange is not null;
-    }
-
-    private async Task ConfirmTagChangeAsync()
-    {
-        if (PendingTagChange is not { } change)
-        {
-            return;
-        }
-
-        PendingTagChange = null;
-        await WriteTagAsync(change.Tags[0], change.Adding).ConfigureAwait(true);
-    }
-
-    private async Task WriteTagAsync(string tag, bool adding)
-    {
-        if (adding)
-        {
-            if (await WriteAsync((vault, name) => vault.AddTag(name, tag), "This item already has that tag.").ConfigureAwait(true))
-            {
-                DraftTag = string.Empty;
-            }
-        }
-        else
-        {
-            await WriteAsync((vault, name) => vault.RemoveTags(name, [tag]), "That tag is no longer on this item.").ConfigureAwait(true);
-        }
-    }
-
     private void BeginEdit()
     {
         // One form at a time: Edit holds every field, so the pane's smaller forms close, a draft in them already asked about.
         RemovingField = null;
-        PendingTagChange = null;
         PendingKindChange = null;
         IsConfirmingRotate = false;
         CloseTotpForms();

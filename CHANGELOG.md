@@ -206,6 +206,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Rules by category:** A rule set by category in `agents.toml`, such as for passwords or notes, is no longer read; the app's Agents pages list types in its place (above).
 - **The Usernames switch:** Usernames are Text, released by default and logged, as every Text field is; a rule on Text, for every agent or one, keeps them back.
 - **Item pane rows:** The Modified row is gone, since Details' Changed says when an item last changed and, where keypaste knows, who changed it; Details' Browser row and its Agents row's Activity button are gone, and History and Add tag moved to the item's ⋯ menu. An item with no tags shows no Tags row. The name column no longer widens by dragging. Generated passwords sit in a table of their own above Details, with Reveal and Copy; Use is gone from it.
+- **A tag's own menu:** Right-clicking a tag opens the item's menu, and Make a saved search and Remove tag are gone. To save a search for a tag, search for it and choose Save this search; Edit removes a tag with its ×.
 - **The Project kind:** New item no longer offers the Project kind; a project's variables are items of their own (above).
 - **High contrast:** The app no longer turns to a high-contrast palette when the system asks for more contrast, and Settings › General's Accessibility no longer lists Increase contrast; the app is dark only, as the design specifies.
 

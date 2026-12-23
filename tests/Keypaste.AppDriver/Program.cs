@@ -459,8 +459,10 @@ internal sealed class Driver(string home)
         {
             var detail = Select(entries, entry);
 
+            Press(detail.EditCommand, "Edit");
             detail.DraftTag = tag;
             Press(detail.AddTagCommand, "Add tag");
+            Press(detail.SaveCommand, "Save");
             return Answer(entries, detail, decline) ?? (entries.Error is not null ? Refused(entries.Error) : Did($"tagged {entry} {tag}"));
         });
 
@@ -468,33 +470,35 @@ internal sealed class Driver(string home)
         WithEntriesAsync(vault, entries =>
         {
             var detail = Select(entries, entry);
-            var chip = detail.Tags.SingleOrDefault(chip => chip.Tag == tag)
+            Press(detail.EditCommand, "Edit");
+            var chip = detail.DraftTags.SingleOrDefault(chip => chip.Tag == tag)
                 ?? throw new DriverException($"'{entry}' has no chip for the tag '{tag}'");
 
-            Press(chip.RemoveCommand, "Remove tag");
+            Press(chip.RemoveCommand!, "Remove tag");
+            Press(detail.SaveCommand, "Save");
             return Answer(entries, detail, decline) ?? (entries.Error is not null ? Refused(entries.Error) : Did($"untagged {entry} {tag}"));
         });
 
     /// <summary>Prints what a project tag change says it reaches, then confirms or cancels it; null when nothing was asked.</summary>
     private static int? Answer(EntriesViewModel entries, EntryDetailViewModel detail, bool decline)
     {
-        if (!detail.IsConfirmingTagChange)
+        if (!detail.IsConfirmingSave)
         {
             return decline ? Refused("nothing was asked, so there was nothing to decline") : null;
         }
 
-        foreach (var line in detail.TagChangeLines)
+        foreach (var line in detail.SaveLines)
         {
             Console.Out.WriteLine($"asked: {line}");
         }
 
         if (decline)
         {
-            Press(detail.CancelTagChangeCommand, "Cancel");
+            Press(detail.CancelCommand, "Cancel");
             return Did("declined");
         }
 
-        Press(detail.ConfirmTagChangeCommand, detail.TagChangeAction);
+        Press(detail.SaveCommand, "Save");
         return entries.Error is not null ? Refused(entries.Error) : null;
     }
 

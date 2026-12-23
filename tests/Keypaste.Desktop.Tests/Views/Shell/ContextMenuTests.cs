@@ -243,8 +243,9 @@ public sealed class ContextMenuTests
         Assert.False(recommendations.Rows.Single().IsDismissed);
     });
 
+    // A tag has no menu of its own: a right-click on one opens the item's, whose Add tag opens Edit, where each tag has its ×.
     [Fact]
-    public Task A_tags_menu_removes_it() => HeadlessSession.On(() =>
+    public Task A_tags_right_click_opens_the_items_menu() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(
             "keypaste-context-tag-",
@@ -259,9 +260,16 @@ public sealed class ContextMenuTests
         var chip = entries.Detail!.Tags.Single();
         var drawn = shell.Window.GetVisualDescendants().OfType<Control>().First(control => Equals(control.DataContext, chip) && control.IsEffectivelyVisible);
 
-        Choose(RightClick(shell.Window, drawn), chip.RemoveLabel);
+        var menu = RightClick(shell.Window, drawn);
+        Assert.Contains("Copy password", Headers(menu));
+        Assert.DoesNotContain(chip.RemoveLabel, Headers(menu));
+        Choose(menu, "Add tag");
         shell.Settle();
 
+        Assert.True(entries.Detail!.IsEditing);
+        entries.Detail.DraftTags.Single().RemoveCommand!.Press();
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
         Assert.Empty(entries.Detail!.Tags);
     });
 

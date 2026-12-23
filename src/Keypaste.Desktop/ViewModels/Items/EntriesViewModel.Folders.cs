@@ -308,9 +308,6 @@ internal sealed partial class EntriesViewModel
     /// <summary>What one Move to folder did: each item's name before and after, or the row refused and why, when nothing moved.</summary>
     private sealed record FolderMove(IReadOnlyList<(EntryName From, EntryName To)> Moved, EntryRow? RefusedRow, OrganizeOutcome Refusal);
 
-    /// <summary>The vault of the item the pane shows, or null while none is open.</summary>
-    internal AppVaultSession? OpenItemVault => Detail is null ? null : _selectionVault ?? _session;
-
     /// <summary>Tells the shell a vault's folders or their counts changed, so its sidebar counts them again.</summary>
     internal Action<AppVaultSession>? FoldersChanged { get; init; }
 }

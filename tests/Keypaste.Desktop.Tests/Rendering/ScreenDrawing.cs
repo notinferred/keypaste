@@ -1705,7 +1705,7 @@ internal static partial class ScreenDrawing
 
         // The tags edited in place: a project tag removed, which the keep names before it writes.
         entries.Detail.EditCommand.Press();
-        entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand.Execute(null);
+        entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand!.Execute(null);
         entries.Detail.SaveCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20d-secrets-edit-reaches");

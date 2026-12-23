@@ -1358,7 +1358,7 @@
                       </ctl:GroupedRows>
                     </ctl:BoxedTable>
                   </StackPanel>
-                  <!-- The pane's smaller forms: an attachment's removal, a project tag change, a field's removal and the one-time code's setup and removal. -->
+                  <!-- The pane's smaller forms: an attachment's removal, a kind change, a field's removal and the one-time code's setup and removal. -->
                   <StackPanel Classes="pane-forms">
                     <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
                       <StackPanel Classes="form-body">
@@ -1383,23 +1383,6 @@
                         <StackPanel Classes="form-buttons">
                           <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelKindChangeCommand}" />
                           <Button Name="ConfirmKindChange" Classes="primary" Content="{x:Static res:Strings.ChangeKind}" Command="{Binding ConfirmKindChangeCommand}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </ctl:Card>
-                    <!-- A project tag is written only after the person has seen the environment and the fields it
-                         reaches. -->
-                    <ctl:Card IsVisible="{Binding IsConfirmingTagChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmTagChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelTagChangeCommand}">
-                      <StackPanel Classes="form-body">
-                        <ItemsControl ItemsSource="{Binding TagChangeLines}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                              <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTagChangeCommand}" />
-                          <Button Name="ConfirmTagChange" Classes="primary" Content="{Binding TagChangeAction}" Command="{Binding ConfirmTagChangeCommand}" />
                         </StackPanel>
                       </StackPanel>
                     </ctl:Card>

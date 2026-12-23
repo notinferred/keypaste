@@ -360,10 +360,11 @@ public sealed class GuiEditIsVisibleToTheCliTests
         }
 
         await detail.SaveCommand.ExecuteAsync(null);
+        detail.EditCommand.Execute(null);
         detail.DraftTag = "env:billing:prod";
-        await detail.AddTagCommand.ExecuteAsync(null);
-        Assert.Contains("Joining billing/prod: API_TOKEN.", detail.TagChangeLines);
-        await detail.ConfirmTagChangeCommand.ExecuteAsync(null);
+        await detail.SaveCommand.ExecuteAsync(null);
+        Assert.Contains("Joining billing/prod: API_TOKEN.", detail.SaveLines);
+        await detail.SaveCommand.ExecuteAsync(null);
 
         Assert.Null(screen.Model.Error);
 

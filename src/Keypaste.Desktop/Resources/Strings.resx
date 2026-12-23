@@ -447,7 +447,6 @@
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
   <data name="RemovePairing" xml:space="preserve"><value>Remove pairing</value></data>
-  <data name="RemoveTag" xml:space="preserve"><value>Remove tag</value></data>
   <data name="ConnectLabel" xml:space="preserve"><value>Connect…</value></data>
   <data name="Vaults" xml:space="preserve"><value>Vaults</value></data>
   <data name="VaultsValueCanReach" xml:space="preserve"><value>Vaults {0} can reach</value></data>
@@ -1036,7 +1035,6 @@
   <data name="NewSmartGroupLabel" xml:space="preserve"><value>New saved search…</value></data>
   <data name="EditSmartGroupLabel" xml:space="preserve"><value>Edit saved search…</value></data>
   <data name="DeleteSmartGroup" xml:space="preserve"><value>Delete saved search</value></data>
-  <data name="MakeASmartGroup" xml:space="preserve"><value>Make a saved search</value></data>
   <data name="AddCondition" xml:space="preserve"><value>Add condition</value></data>
   <data name="RemoveCondition" xml:space="preserve"><value>Remove condition</value></data>
   <data name="SaveSmartGroup" xml:space="preserve"><value>Save</value></data>

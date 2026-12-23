@@ -146,8 +146,9 @@ public sealed class SameNameItemsTests : IDisposable
             detail.EditedFields[^1].Name = "PIN";
             Type(detail.EditedFields[^1].Value, "1234");
             detail.SaveCommand.Press();
+            detail.EditCommand.Press();
             detail.DraftTag = "personal";
-            detail.AddTagCommand.Press();
+            detail.SaveCommand.Press();
 
             Assert.Null(context.Entries.Error);
             Assert.Equal(["PIN"], detail.Fields.Select(field => field.Name));

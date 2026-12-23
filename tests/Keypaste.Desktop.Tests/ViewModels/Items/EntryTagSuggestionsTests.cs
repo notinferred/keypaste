@@ -67,13 +67,15 @@ public sealed class EntryTagSuggestionsTests : IDisposable
     {
         var detail = Select("api/token");
 
+        detail.EditCommand.Press();
         detail.DraftTag = detail.TagSuggestions[0];
         detail.AddTagCommand.Press();
+        detail.SaveCommand.Press();
 
-        Assert.True(detail.IsConfirmingTagChange);
+        Assert.True(detail.IsConfirmingSave);
         Assert.DoesNotContain("env:billing:prod", _session.Unlocked!.Tags(_token)!);
 
-        detail.ConfirmTagChangeCommand.Press();
+        detail.SaveCommand.Press();
 
         Assert.Contains("env:billing:prod", _session.Unlocked.Tags(_token)!);
         Assert.Equal(["env:shop:staging", "finance"], detail.TagSuggestions);

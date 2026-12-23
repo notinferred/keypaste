@@ -755,7 +755,6 @@ public static class Strings
     public static string LowercaseLettersDigitsAndDashesSuchAsX8d843c => Manager.GetString("LowercaseLettersDigitsAndDashesSuchAsX8d843c", CultureInfo.CurrentUICulture)!;
     public static string LowercaseRange => Manager.GetString("LowercaseRange", CultureInfo.CurrentUICulture)!;
     public static string MacOSAsksForAnAdministratorsPasswordToRemoveTheLink => Manager.GetString("MacOSAsksForAnAdministratorsPasswordToRemoveTheLink", CultureInfo.CurrentUICulture)!;
-    public static string MakeASmartGroup => Manager.GetString("MakeASmartGroup", CultureInfo.CurrentUICulture)!;
     public static string MakeItX => Manager.GetString("MakeItX", CultureInfo.CurrentUICulture)!;
     public static string MakeXY => Manager.GetString("MakeXY", CultureInfo.CurrentUICulture)!;
     public static string MapGroupsIntoThisVault => Manager.GetString("MapGroupsIntoThisVault", CultureInfo.CurrentUICulture)!;
@@ -1024,7 +1023,6 @@ public static class Strings
     public static string RemoveKeypaste => Manager.GetString("RemoveKeypaste", CultureInfo.CurrentUICulture)!;
     public static string RemoveKeypasteFromThisComputerHelp => Manager.GetString("RemoveKeypasteFromThisComputerHelp", CultureInfo.CurrentUICulture)!;
     public static string RemovePairing => Manager.GetString("RemovePairing", CultureInfo.CurrentUICulture)!;
-    public static string RemoveTag => Manager.GetString("RemoveTag", CultureInfo.CurrentUICulture)!;
     public static string RemoveTheOneTimeCode => Manager.GetString("RemoveTheOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string RemoveTheOneTimeCodeFromThisItem => Manager.GetString("RemoveTheOneTimeCodeFromThisItem", CultureInfo.CurrentUICulture)!;
     public static string RemoveThePairingValue => Manager.GetString("RemoveThePairingValue", CultureInfo.CurrentUICulture)!;

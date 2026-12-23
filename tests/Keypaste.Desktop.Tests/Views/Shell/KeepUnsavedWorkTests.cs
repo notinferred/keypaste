@@ -28,7 +28,7 @@ public sealed class KeepUnsavedWorkTests
     private static readonly string[] _confirmingForms =
     [
         "new item", "rotate",
-        "new project", "new environment", "paste preview", "replace key", "tag change",
+        "new project", "new environment", "paste preview", "replace key",
         "restore revision", "import env",
     ];
 
@@ -178,11 +178,6 @@ public sealed class KeepUnsavedWorkTests
             case "remove attachment":
                 pane.Attachments.BeginRemove(pane.Attachments.Rows.Single());
                 return new Form(() => pane.Attachments.IsRemoving, () => { }, IsDanger: true);
-
-            case "tag change":
-                pane.DraftTag = "env:billing:staging";
-                pane.AddTagCommand.Press();
-                return new Form(() => pane.IsConfirmingTagChange, () => { });
 
             case "restore revision":
                 pane.History.ToggleCommand.Press();
