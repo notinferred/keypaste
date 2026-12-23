@@ -568,7 +568,6 @@ public sealed class NewItemTests : IDisposable
             nameof(NewItemViewModel.ShowsConnectionStringHelp),
             nameof(NewItemViewModel.ShowsNotes),
             nameof(NewItemViewModel.ShowsTags),
-            nameof(NewItemViewModel.FillsInBrowser),
             nameof(NewItemViewModel.HasPresetRows),
             nameof(NewItemViewModel.FieldOptions),
             nameof(NewItemViewModel.HasFieldOptions),
@@ -680,28 +679,6 @@ public sealed class NewItemTests : IDisposable
         _entries.ConfirmAddCommand.Press();
 
         Assert.Equal([new EntryField("Cardholder name", false, false)], Reopened(new EntryName(string.Empty, "card")).Fields);
-    }
-
-    [Theory]
-    [InlineData("Login", true)]
-    [InlineData("ApiKey", false)]
-    [InlineData("Server", false)]
-    public void Any_item_with_a_username_password_and_website_says_it_fills_in_the_browser(string template, bool fills)
-    {
-        var form = NewItemForm.Open(_entries, template: Enum.Parse<ItemTemplate>(template));
-
-        Assert.Equal(fills, form.FillsInBrowser);
-
-        foreach (var field in new[] { NewItemField.Username, NewItemField.Password, NewItemField.Url }.Where(field => form.FieldOptions.Any(option => option.Field == field)))
-        {
-            form.AddFieldCommand.Execute(field);
-        }
-
-        Assert.True(form.FillsInBrowser);
-
-        form.RemoveFieldCommand.Execute(NewItemField.Url);
-
-        Assert.False(form.FillsInBrowser);
     }
 
     [Fact]

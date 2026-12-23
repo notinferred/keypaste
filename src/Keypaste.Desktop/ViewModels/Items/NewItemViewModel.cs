@@ -463,7 +463,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private static readonly string[] _fieldProperties =
     [
         nameof(ShowsUsername), nameof(ShowsPassword), nameof(ShowsUrl), nameof(ShowsOneTimeCode), nameof(ShowsHost), nameof(ShowsEngine), nameof(ShowsKey), nameof(ShowsConnectionString), nameof(ShowsConnectionStringHelp),
-        nameof(ShowsNotes), nameof(ShowsTags), nameof(FillsInBrowser), nameof(HasPresetRows),
+        nameof(ShowsNotes), nameof(ShowsTags), nameof(HasPresetRows),
         nameof(FieldOptions), nameof(HasFieldOptions), nameof(PresetCustomFields), nameof(TrailCustomFields), nameof(AddedCustomFields),
     ];
 
@@ -478,9 +478,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         new(NewItemField.CustomField, "Custom field", "plus"),
         new(NewItemField.ProtectedField, "Protected field", "shield-check"),
     ];
-
-    /// <summary>Whether the item will fill in the browser, which any item with a username, a password and a website does, whatever its template.</summary>
-    internal bool FillsInBrowser => _hasUsername && _hasPassword && _hasUrl;
 
     /// <summary>Whether any standard field is in the form, whose rows show under the title; the tags have a card of their own.</summary>
     internal bool HasPresetRows => _hasKey || _hasHost || _hasEngine || _hasConnectionString || _hasUsername || _hasPassword || _hasUrl || _hasOneTimeCode || ShowsNotes || CustomFields.Any(custom => custom.IsPreset);
