@@ -82,6 +82,16 @@ public sealed class MachineRunsTests
     });
 
     [Fact]
+    public Task A_named_word_inside_a_longer_one_is_set_where_it_stands_alone() => HeadlessSession.On(() =>
+    {
+        var block = new TextBlock();
+        MachineRuns.SetWords(block, "~/code/billing|billing");
+        block.Text = "From ~/code/billing into billing.";
+
+        Assert.Equal(["From ", "~/code/billing", " into ", "billing", "."], block.Inlines!.OfType<Run>().Select(run => run.Text));
+    });
+
+    [Fact]
     public Task A_later_sentence_replaces_the_runs() => HeadlessSession.On(() =>
     {
         var block = new TextBlock();

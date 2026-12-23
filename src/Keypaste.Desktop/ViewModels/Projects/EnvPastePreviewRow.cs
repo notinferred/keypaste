@@ -11,13 +11,29 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="IsRefused">Whether it is not saved.</param>
 internal sealed record EnvPastePreviewRow(string Key, string Change, string Also, bool IsRefused)
 {
-    internal bool HasAlso => Also.Length > 0;
+    /// <summary>The name with a place to wrap after each <c>_</c>, so one too long for its column breaks between its words.</summary>
+    internal string NameToWrap => Key.Replace("_", "_\u200B", StringComparison.Ordinal);
 
     /// <summary>The whole reason a refused line is refused, for its tooltip; null for any other.</summary>
     internal string? Tip { get; init; }
 
-    /// <summary>The type the line is given, such as "secret, guessed"; empty when it keeps its own.</summary>
-    internal string TypeText { get; init; } = string.Empty;
+    /// <summary>Whether saving writes the line: ticked until the person leaves it out, and never one that is unchanged or refused.</summary>
+    internal bool IsTicked { get; init; }
+
+    /// <summary>Leaves the line out, or takes it in again; off for a line that writes nothing.</summary>
+    internal RelayCommand? Toggle { get; init; }
+
+    /// <summary>Whether the line writes nothing whatever is chosen, so it steps back.</summary>
+    internal bool IsQuiet => !IsTicked && Toggle?.CanExecute(null) != true;
+
+    /// <summary>What saving does to the line and which other stages change with it, after its name.</summary>
+    internal string Status => Also.Length > 0 ? UseText.StatusAnd(Change, Also) : Change;
+
+    /// <summary>What reading a file changed in the line's value, in words and never the value; empty when nothing was, and in a paste's review, which says it under the lines.</summary>
+    internal string Reading { get; init; } = string.Empty;
+
+    /// <summary>What a screen reader hears after the name: what saving does to the line, then what reading changed in it.</summary>
+    internal string Heard => Reading.Length > 0 ? UseText.StatusThen(Status, Reading) : Status;
 
     /// <summary>The type the line is given, or null when it keeps its own.</summary>
     internal FieldType? Type { get; init; }
@@ -25,19 +41,13 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     /// <summary>Whether <see cref="Type"/> is keypaste's guess, which its chip says until the person chooses one.</summary>
     internal bool TypeGuessed { get; init; }
 
-    internal string TypeName => (Type ?? TypeMenu?.Options.FirstOrDefault(option => option.IsChosen)?.Type) is { } type
-        ? FieldTypeWords.Name(type)
-        : string.Empty;
-
-    internal string TypeChip => TypeGuessed && TypeName.Length > 0 ? UseText.Guessed(TypeName) : TypeName;
-
-    /// <summary>What a screen reader hears for the chip, such as "Type of NODE_ENV: guessed Text".</summary>
-    internal string TypeSpoken => UseText.TypeOf(Key, TypeChip);
+    /// <summary>The line's type chip; null for a line whose type is not chosen here.</summary>
+    internal FieldTypeChip? Chip => TypeMenu is { } menu && menu.Options.FirstOrDefault(option => option.IsChosen) is { } chosen
+        ? new FieldTypeChip(Key, chosen.Type, TypeGuessed, menu)
+        : null;
 
     /// <summary>The grouped type menu the chip opens, on the line's type; null for a line whose type is not chosen here.</summary>
     internal FieldTypeMenu? TypeMenu { get; init; }
-
-    internal bool HasTypeMenu => TypeMenu is not null;
 
     /// <summary>"Link to Stripe · password": the one other item's field that holds the same value; empty when none does.</summary>
     internal string LinkLabel { get; init; } = string.Empty;
@@ -50,8 +60,11 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
     /// <summary>Links the line to that field, or copies it again; null when nothing holds its value.</summary>
     internal RelayCommand? ToggleLink { get; init; }
 
-    /// <summary>"→ field on acme-api · dev" beside the name: the item, or the project for one of its own items, and the stage its value is written to; empty for a refused line.</summary>
+    /// <summary>"→ field on acme-api · dev", the name's tooltip: the item, or the project for one of its own items, and the stage its value is written to; empty for a refused line.</summary>
     internal string Destination { get; init; } = string.Empty;
+
+    /// <summary>The name and where it goes, for a name too long for its column.</summary>
+    internal string NameTip => $"{Key} {Destination}".TrimEnd();
 
     /// <summary>What a screen reader hears for the name, such as "DATABASE_URL, field on acme-api, stage dev"; the name alone for a refused line.</summary>
     internal string Spoken { get; init; } = string.Empty;
@@ -70,7 +83,7 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
         row.Change == EnvPasteChange.Refused)
     {
         Tip = row.Change == EnvPasteChange.Refused ? EntryNameSanitizer.SanitizeProse(row.Reason, 1024).Text : null,
-        TypeText = TypeOf(row.Type, row.TypeGuessed),
+        IsTicked = !row.IsLeftOut && row.Change is (EnvPasteChange.New or EnvPasteChange.Replaces),
         Type = row.Type,
         TypeGuessed = row.TypeGuessed,
         LinkLabel = row.LinkTo is { } link ? $"Link to {EntryNameSanitizer.Sanitize(link.Entry.Title).Text} · {EntryNameSanitizer.Sanitize(link.Field).Text}" : string.Empty,
@@ -89,12 +102,8 @@ internal sealed record EnvPastePreviewRow(string Key, string Change, string Also
         AlsoChanges(write.AlsoIn, project),
         false)
     {
-        TypeText = TypeOf(write.Type, write.TypeGuessed),
+        IsTicked = write.Change != EnvWriteChange.Unchanged,
     }.Going(write.Entry, write.IsOwnItem, project, stage);
-
-    /// <summary>A type as a line names it, such as "secret, guessed"; empty for none.</summary>
-    private static string TypeOf(FieldType? type, bool guessed) =>
-        type is { } typed ? FieldTypes.Word(typed) + (guessed ? ", guessed" : string.Empty) : string.Empty;
 
     /// <summary>This row naming where it goes: <paramref name="entry"/> and <paramref name="stage"/>, or the name alone when nothing is written.</summary>
     /// <remarks>

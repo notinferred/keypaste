@@ -100,6 +100,10 @@ internal static class UseText
         return (parts[0], parts[^1]);
     }
 
+    /// <summary>The import sheet's sub line for an item's own text: <c>From deploy notes, in the Personal vault.</c></summary>
+    internal static string VariablesFromItem(string item, string vault) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.VariablesFromItemValue, EntryNameSanitizer.Sanitize(item).Text, vault);
+
     /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
 
@@ -552,7 +556,7 @@ internal static class UseText
     /// <summary>How often an agent was released an item: "once" or "2 times".</summary>
     internal static string Releases(int count) => count == 1 ? Strings.ReleasedOnce : string.Format(CultureInfo.CurrentCulture, Strings.ReleasedValueTimes, count);
 
-    /// <summary>A paste's save button, counting what it adds and replaces: "Add 2 · Replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
+    /// <summary>A paste's save button, counting what it adds and replaces: "Add 2, replace 1", "Add 1" or "Replace 3"; "Save" when it would write nothing.</summary>
     internal static string SaveCounts(int added, int replaced) =>
         (added, replaced) switch
         {
@@ -561,6 +565,35 @@ internal static class UseText
             (_, > 0) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceCountValue, replaced),
             _ => Strings.Save,
         };
+
+    /// <summary>A paste's review: "Paste into dev".</summary>
+    internal static string PasteInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.PasteIntoValue, stage);
+
+    /// <summary>The review of an item's .env text: "Import into dev".</summary>
+    internal static string ImportInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportIntoValue, stage);
+
+    /// <summary>The review of a typed variable whose name the stage holds: "Replace in dev".</summary>
+    internal static string ReplaceIn(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ReplaceInValue, stage);
+
+    /// <summary>Under a review's heading: the project its stage is in, and that nothing is saved yet.</summary>
+    internal static string IntoProjectUntilAdded(string project) => string.Format(CultureInfo.CurrentCulture, Strings.IntoValueUntilAdded, project);
+
+    /// <summary>The same for one variable whose value is replaced.</summary>
+    internal static string IntoProjectUntilReplaced(string project) => string.Format(CultureInfo.CurrentCulture, Strings.IntoValueUntilReplaced, project);
+
+    /// <summary>"replaces the current value, also changes prod": a line's status and the other stages it changes.</summary>
+    internal static string StatusAnd(string change, string also) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndAlso, change, also);
+
+    /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing.</summary>
+    internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Select(note => note switch
+    {
+        DotEnvNoteKind.InlineCommentRemoved => Strings.ReadingLeftOutComment,
+        DotEnvNoteKind.LiteralInterpolation => Strings.ReadingKeptLiteral,
+        _ => throw new ArgumentOutOfRangeException(nameof(notes), note, "a note with no sentence"),
+    }));
+
+    /// <summary>"new. ${...} is stored as written, not filled in.": a line's status, then what reading did to its value, as a screen reader hears them.</summary>
+    internal static string StatusThen(string status, string reading) => string.Format(CultureInfo.CurrentCulture, Strings.StatusThenReading, status, reading);
 
     /// <summary>What a paste's save did, for its toast: "Saved 3 variables in dev."</summary>
     internal static string Saved(int count, string stage) => count == 1
@@ -592,6 +625,9 @@ internal static class UseText
     /// <summary>A file review's heading: "Import .env.staging".</summary>
     internal static string ImportFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportFileValue, file);
 
+    /// <summary>The line under it: "From ~/code/acme-api into acme-api."</summary>
+    internal static string FromFolderIntoProject(string folder, string project) => string.Format(CultureInfo.CurrentCulture, Strings.FromFolderIntoProjectValue, folder, project);
+
     internal static string ReviewStageRule => string.Format(CultureInfo.CurrentCulture, Strings.ReviewStageRuleValue, EnvProfileNames.MaximumLength);
 
     internal static string ImportedIntoStage(string file, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ImportedIntoStageValue, file, stage);
@@ -600,6 +636,20 @@ internal static class UseText
         string.Format(CultureInfo.CurrentCulture, imported ? Strings.ConversionStoppedValue : Strings.ImportFailedValue, file, stage, problem);
 
     internal static string MoveIgnoresFile(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MoveIgnoresFileValue, file);
+
+    /// <summary>What converting loses for good: "Conversion doesn’t keep 3 comment lines or the text after ' #' in 1 value."; empty when nothing.</summary>
+    internal static string ConversionLoses(int commentLines, int cutValues)
+    {
+        var comments = commentLines == 0 ? null : Plural(commentLines, Strings.CommentLinesOne, Strings.CommentLines);
+        var cut = cutValues == 0 ? null : Plural(cutValues, Strings.TextCutFromValuesOne, Strings.TextCutFromValues);
+
+        return (comments, cut) switch
+        {
+            (null, null) => string.Empty,
+            ({ }, { }) => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, string.Format(CultureInfo.CurrentCulture, Strings.ValueOrValue, comments, cut)),
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ConversionDoesntKeepValue, comments ?? cut),
+        };
+    }
 
     internal static string DeleteSourceWarning(string file, string? repository)
     {
@@ -616,24 +666,6 @@ internal static class UseText
 
     /// <summary>"Imported .env and converted it to references in .env.keypaste."</summary>
     internal static string Converted(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ConvertedValue, file);
-
-    /// <summary>An undo's heading: "Undo importing .env".</summary>
-    internal static string UndoImportTitle(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndoImportTitleValue, file);
-
-    /// <summary>"Puts .env back exactly as it was."</summary>
-    internal static string UndoRestoresDotEnv(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndoRestoresDotEnvValue, file);
-
-    /// <summary>".env is there with other contents now, so it stays as it is."</summary>
-    internal static string UndoDotEnvChanged(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndoDotEnvChangedValue, file);
-
-    /// <summary>"Also remove the variables it added to dev: API_KEY, PORT"</summary>
-    internal static string UndoRemoveVariables(string stage, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoRemoveVariablesValue, stage, keys);
-
-    /// <summary>"Changed since the import, so they stay: DATABASE_URL"</summary>
-    internal static string UndoVariablesChanged(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.UndoVariablesChangedValue, keys);
-
-    /// <summary>"Undid importing .env."</summary>
-    internal static string UndidImport(string file) => string.Format(CultureInfo.CurrentCulture, Strings.UndidImportValue, file);
 
     /// <summary>"Delete acme-api?"</summary>
     internal static string DeleteEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteProjectValue, name);
@@ -999,9 +1031,6 @@ internal static class UseText
 
     /// <summary>Why an export can't come in while the vault has its folder twice, and what to do.</summary>
     internal static string FolderNamedMoreThanOnce(string folder, int count) => string.Format(CultureInfo.CurrentCulture, Strings.FolderNamedMoreThanOnceValue, count, folder);
-
-    /// <summary>What shows hidden files in a file dialog, by its keys.</summary>
-    internal static string HiddenFilesWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.HiddenFilesValue, keys);
 
     /// <summary>The search field's accessible name, with the scope the hidden pill would name.</summary>
     internal static string SearchWithScope(string scope) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithScopeValue, scope);

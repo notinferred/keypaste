@@ -36,8 +36,8 @@ public static class ReservedGroups
     public const string Generated = Root + "/generated";
 
     /// <summary>
-    /// What each "Import and convert to references" did, so it can be undone: one entry per conversion, the original
-    /// <c>.env</c>'s bytes in its protected password, since they hold values and are written nowhere outside the vault's encryption.
+    /// What an earlier keypaste kept of each <c>.env</c> it converted to references: one entry per conversion, the original's bytes in its
+    /// protected password. Nothing writes here now, and each entry is deleted 7 days after its conversion.
     /// </summary>
     public const string Imports = Root + "/imports";
 

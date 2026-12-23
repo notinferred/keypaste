@@ -385,11 +385,13 @@ public sealed class ExistingSecretTests : IDisposable
         Assert.True(project.ReplacementValue.IsZeroed);
 
         EnvPasting.Fill(project, "NEW_KEY=" + _typed);
-        project.Paste.CancelNewCommand.Execute(null);
+        project.Paste.CloseAddRowCommand.Execute(null);
         Assert.True(project.Paste.IsZeroed);
 
+        // Cancel comes back to the row, which holds what was typed until it closes.
         await EnvPasting.PreviewAsync(project, "STRIPE_KEY=" + _typed);
         project.Paste.CancelCommand.Execute(null);
+        project.Paste.CloseAddRowCommand.Execute(null);
         Assert.True(project.Paste.IsZeroed);
 
         EnvPasting.Fill(project, "NEW_KEY=" + _typed);

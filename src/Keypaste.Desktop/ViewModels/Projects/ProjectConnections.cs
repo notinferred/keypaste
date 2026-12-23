@@ -1,6 +1,5 @@
 using Keypaste.Core.Processes;
 using Keypaste.Desktop.Preferences;
-using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -14,11 +13,11 @@ internal sealed record ProjectConnections
 
     internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
 
-    /// <summary>Shows an outcome as a toast with a button, such as a conversion's Undo import; null to announce it alone.</summary>
-    internal Action<string, ToastAction>? Offer { get; init; }
-
     /// <summary>Told a project and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
     internal Action<string, string>? StageRenamed { get; init; }
+
+    /// <summary>How the window asks "Discard …?" before something loses what was typed: the draft, what discards it, then what keeps it; none to lose it unasked.</summary>
+    internal Action<string, Action, Action?>? AskDiscard { get; init; }
 
     /// <summary>What a project's folder asks git through, for a test to answer in its place; null for git itself.</summary>
     internal IProcessRunner? FolderGit { get; init; }

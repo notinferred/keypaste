@@ -35,7 +35,6 @@ public sealed class VaultUpgradeTests : IDisposable
     public void The_upgrade_keeps_a_copy_then_converts_every_shape_and_writes_the_version()
     {
         var project = ProjectIdsBefore();
-        AddImportRecord();
         var before = File.ReadAllBytes(_path);
 
         VaultUpgradeReport report;
@@ -98,7 +97,6 @@ public sealed class VaultUpgradeTests : IDisposable
             ["KEY=sk-live-1", "URL=https://api.shop.example", "DB=postgres://shop:pw@db.example/shop"],
             resolved.Variables.Select(variable => $"{variable.Key}={variable.Value}"));
 
-        Assert.Equal([new EntryName("env/shop", "API_KEY")], ImportRecords.Latest(upgraded, "shop", DateTimeOffset.UtcNow, "home-1")!.Added.Select(added => added.Entry));
         Assert.Equal(FieldReferences.To(new EntryName("env/shop", "API_KEY") { Uuid = apiKey }, "API_KEY"), upgraded.ReadField(UpgradeFixture.Deploy, "SHOP_KEY"));
     }
 
@@ -342,16 +340,5 @@ public sealed class VaultUpgradeTests : IDisposable
         var record = ProjectRecords.Find(vault, "shop")!;
         var home = vault.Find(UpgradeFixture.Home)!.Uuid;
         return (record.Id, record.VariableId(home, "API_KEY")!, record.VariableId(home, "api_url")!);
-    }
-
-    /// <summary>Keeps the undo record of an import that added API_KEY to the home item, as the app's Import and convert kept one.</summary>
-    private void AddImportRecord()
-    {
-        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
-        ImportRecords.Keep(
-            vault,
-            new ImportRecord(string.Empty, DateTimeOffset.UtcNow, Path.Combine(_directory, ".env"), "shop", "dev", "home-1") { Added = [new ImportedVariable("API_KEY", UpgradeFixture.Home)] },
-            Encoding.UTF8.GetBytes("API_KEY=sk-live-1\n"));
-        vault.Save();
     }
 }

@@ -79,14 +79,14 @@ public sealed partial class AccessibleDriveTests
         Select(shell, "Projects");
         Select(shell, "billing");
 
-        // Add variable opens the add row by name; its Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Save by name.
+        // Add variable opens the add row by name; its Name takes its value by name; its Value publishes none, so it takes keystrokes as a screen reader's user types them, and Return saves the row.
         Named<IInvokeProvider>(shell, "Add variable", AutomationControlType.Button).Invoke();
         shell.Settle();
         Named<IValueProvider>(shell, "Name of the new variable", AutomationControlType.Edit).SetValue("app added");
         Find(shell, "Value of the new variable", AutomationControlType.Custom).SetFocus();
         RenderedShell.Drain();
         WindowInput.Type(shell.Window, "added-by-keys");
-        Named<IInvokeProvider>(shell, "Save", AutomationControlType.Button).Invoke();
+        Press(shell, PhysicalKey.Enter, RawInputModifiers.None);
         shell.Settle();
 
         Assert.Contains(EnvResolution.List(shell.Session.Unlocked!, "billing", "dev").Variables, variable => variable.Key == "APP_ADDED");

@@ -3,6 +3,7 @@ using Keypaste.Core.Import;
 using Keypaste.Core.Ownership;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Sheets;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
@@ -48,9 +49,10 @@ internal sealed partial class ShellViewModel
                 }
             }
 
-            return ((Content as EnvSetsViewModel)?.OpenProject?.Name ?? (_projects.Count > 0 ? _projects[0].Name : null)) is { } project
-                ? new FileDrop($"Import {name} into {Shown(project)}", () => PreviewDotEnv(project, path), OnItem: false, Icon: "braces")
-                : null;
+            return (Content as EnvSetsViewModel)?.OpenProject?.Name is { } project
+                ? new FileDrop($"Import {name} into {Shown(project)}", () => ReviewDotEnv(_itemsVault, project, path), OnItem: false, Icon: "braces")
+                : _picker is null ? null
+                : new FileDrop($"Import {name}", () => OpenImportSheetAsync(ImportKind.DotEnv, path), OnItem: false, Icon: "braces");
         }
 
         return ItemTakingFiles is { Selected: { } item, Detail: { } detail } && detail.Attachments.RefusalOfDropped(path) is null
@@ -156,9 +158,9 @@ internal sealed partial class ShellViewModel
             || name.StartsWith(".env.", StringComparison.OrdinalIgnoreCase)
             || name.EndsWith(".env", StringComparison.OrdinalIgnoreCase));
 
-    private void PreviewDotEnv(string project, string path) => Leave(() =>
+    private void ReviewDotEnv(VaultSection vault, string project, string path) => Leave(() =>
     {
-        ShowProject(project);
-        (Content as EnvSetsViewModel)?.OpenProject?.Folder.ReviewFile(path);
+        ShowProject(project, vault);
+        (Content as EnvSetsViewModel)?.OpenProject?.Folder.ReviewChosen(path);
     });
 }

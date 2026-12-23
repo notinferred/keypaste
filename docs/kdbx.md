@@ -210,7 +210,7 @@ keypaste keeps its own records in a group `.keypaste` directly under the root gr
 | `.keypaste/tokens` | Scoped token from 1.0.0, holding a verifier, never the token; 1.0.1 writes and verifies none and leaves them as they are |
 | `.keypaste/shares` | Share link, holding its revoke token, never its key |
 | `.keypaste/generated` | Generated password, kept so none is lost; the password is protected |
-| `.keypaste/imports` | `.env` file converted to references, its original bytes protected, kept for a week so the conversion can be undone |
+| `.keypaste/imports` | Written by 1.0.1 and 1.0.2 only: `.env` file converted to references, its original bytes protected; deleted 7 days after the conversion |
 | `.keypaste/projects` | Project, holding its ID, its stages' and variables' IDs and its seal key ([above](#project-records)) |
 | `.keypaste/agents` | Read by no current release; records earlier versions wrote are kept, and marked as below |
 | `.keypaste/browsers` | Read by no current release; pairings earlier versions kept here are removed at the computer's next pairing change, since pairings now live on each computer |
@@ -230,7 +230,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.generator-settings` | Entry | The generator settings last used for this item, as JSON. |
 | `keypaste.generated-for`, `keypaste.generated-field` | Entry in `.keypaste/generated` | The UUID of the item and the field a generated password was made for. |
 | `keypaste.generated-for-browser` | Entry in `.keypaste/generated` | The browser pairing a generated password was made for. |
-| `keypaste.import` | Entry in `.keypaste/imports` | What a conversion to references did, by name, never a value. |
+| `keypaste.import` | Entry in `.keypaste/imports` | What a conversion to references did and when, by name, never a value; only its date is read now. |
 | `keypaste.browser-draft` | Entry | `true` on a login kept as a draft when a generated password was filled on a sign-up page. |
 | `keypaste.browser-any-page` | Entry | `true` to fill the item on any page of its registrable domain. |
 | `keypaste.agent-created` | Entry | The agent whose approved save created the item, so only that agent may ask to delete it for good. |

@@ -8,6 +8,7 @@ using Keypaste.Core.Internal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -335,6 +336,122 @@ public sealed class ShellImportTests : IDisposable
         Assert.True(shell.HasImport);
         window.Close();
     });
+
+    /// <summary>File › Import .env… never chooses the project: with two of them it once opened the first, whose values it could replace.</summary>
+    [Fact]
+    public async Task Import_env_from_the_File_menu_leaves_the_project_to_the_person()
+    {
+        await Project("alpha");
+        await Project("beta");
+        using var shell = NewShell();
+        _picker.DotEnvPath = DotEnv();
+
+        shell.ImportEnvCommand.Press();
+
+        Assert.Null((shell.Content as EnvSetsViewModel)?.OpenProject);
+        var sheet = Assert.IsType<ImportSheetViewModel>(shell.ImportSheet);
+        Assert.True(sheet.IsDotEnv);
+        Assert.Equal(["alpha", "beta"], sheet.Projects);
+        Assert.Null(sheet.Project);
+
+        await sheet.ChooseCommand.PressAsync();
+        Assert.False(sheet.ContinueCommand.CanExecute(null));
+        sheet.Project = "beta";
+        sheet.ContinueCommand.Press();
+
+        Assert.Null(shell.ImportSheet);
+        var beta = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        Assert.Equal("beta", beta.Name);
+        Assert.True(beta.Folder.IsReviewingMove);
+        Assert.Equal("replaces the current value", beta.Folder.MoveRows.Single(row => row.Key == "SHARED").Change);
+        Assert.Equal(("alpha-kept", "beta-kept"), (Kept("alpha"), Kept("beta")));
+    }
+
+    /// <summary>The project in view is offered first, and a CSV on the .env row goes to the export's import, which needs no project.</summary>
+    [Fact]
+    public async Task The_import_sheet_offers_the_project_in_view_and_a_csv_needs_none()
+    {
+        await Project("alpha");
+        await Project("beta");
+        using var shell = NewShell();
+        shell.SelectedSidebarRow = shell.ProjectRowNamed("beta");
+
+        shell.ImportEnvCommand.Press();
+        var sheet = shell.ImportSheet!;
+        Assert.Equal("beta", sheet.Project);
+        Assert.True(sheet.ChoosesProject);
+        Assert.False(sheet.WarnsPlaintext);
+
+        sheet.Project = null;
+        _picker.DotEnvPath = KeePassXcExport();
+        await sheet.ChooseCommand.PressAsync();
+        Assert.False(sheet.ChoosesProject);
+        sheet.ContinueCommand.Press();
+
+        Assert.True(shell.HasExportImport);
+    }
+
+    /// <summary>A vault with no project asks the first one's name, which core's rule checks, and writes nothing before its review.</summary>
+    [Fact]
+    public async Task With_no_project_the_import_sheet_asks_the_first_ones_name()
+    {
+        using var shell = NewShell();
+        _picker.DotEnvPath = DotEnv();
+        shell.ImportEnvCommand.Press();
+        var sheet = shell.ImportSheet!;
+        await sheet.ChooseCommand.PressAsync();
+
+        Assert.True(sheet.NamesProject);
+        Assert.False(sheet.ContinueCommand.CanExecute(null));
+        sheet.Project = "a/b";
+        Assert.True(sheet.HasProjectProblem);
+        Assert.False(sheet.ContinueCommand.CanExecute(null));
+        sheet.Project = "first";
+        sheet.ContinueCommand.Press();
+
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        Assert.Equal("first", project.Name);
+        Assert.True(project.Folder.IsReviewingMove);
+        Assert.Empty(ProjectCatalog.Read(_session.Unlocked!).Projects);
+    }
+
+    /// <summary>A plaintext .env dropped away from any project is not sent to the first one either.</summary>
+    [Fact]
+    public async Task A_dotenv_dropped_outside_a_project_leaves_the_project_to_the_person()
+    {
+        await Project("alpha");
+        await Project("beta");
+        using var shell = NewShell();
+
+        Assert.IsType<FileDrop>(shell.OfferFile(DotEnv())).Take();
+
+        Assert.Null((shell.Content as EnvSetsViewModel)?.OpenProject);
+        Assert.Equal((true, true, null), (shell.ImportSheet!.IsDotEnv, shell.ImportSheet.HasFile, shell.ImportSheet.Project));
+    }
+
+    private string? Kept(string project) =>
+        EnvResolution.Resolve(_session.Unlocked!, project, new ManualClock(AppClock.Start)).Variables.Single(variable => variable.Key == "SHARED").Value;
+
+    /// <summary>A project whose dev holds SHARED.</summary>
+    private async Task Project(string name)
+    {
+        var write = await _session.WriteAsync(
+            vault =>
+            {
+                var item = new EntryName($"env/{name}", "SHARED");
+                vault.CreateVariableItem(item, $"env:{name}", new FieldWrite("SHARED", $"{name}-kept", Protect: true, FieldType.Secret));
+                return true;
+            },
+            changed => changed);
+        Assert.Null(write.Problem("seed the project"));
+    }
+
+    private string DotEnv()
+    {
+        var path = Path.Combine(_vault.Home, ".env");
+        File.WriteAllText(path, "SHARED=from-the-file\nADDED=1\n");
+        return path;
+    }
 
     /// <summary>A CSV as KeePassXC exports one, its root group's one item.</summary>
     private string KeePassXcExport()

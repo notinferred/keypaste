@@ -29,7 +29,7 @@ public sealed class KeepUnsavedWorkTests
     [
         "new item", "rotate",
         "new project", "new environment", "paste preview", "replace key",
-        "restore revision", "import env",
+        "restore revision",
     ];
 
     public static TheoryData<string> ConfirmingForms => [.. _confirmingForms];
@@ -44,7 +44,7 @@ public sealed class KeepUnsavedWorkTests
     public static TheoryData<string> InPlaceEdits => ["add field", "edit"];
 
     public static TheoryData<string> DangerForms =>
-        ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete for good", "empty trash"];
+        ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete for good", "empty trash", "import env"];
 
     private static void Seed(Vault vault)
     {
@@ -124,7 +124,7 @@ public sealed class KeepUnsavedWorkTests
                 var file = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath)!, "import.env");
                 File.WriteAllText(file, "IMPORTED_KEY=value\n");
                 importing.Folder.ReviewFile(file);
-                return new Form(() => importing.Folder.IsReviewingMove, () => { });
+                return new Form(() => importing.Folder.IsReviewingMove, () => { }, IsDanger: true);
 
             case "change access":
                 var accessScreen = shell.Show<SettingsViewModel>(DestinationKind.Settings);

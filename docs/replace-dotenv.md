@@ -74,7 +74,7 @@ In the app, the stage's last row adds one: a Name and a Value. The Name turns in
 
 ## From the desktop app
 
-Projects does steps 1 and 2 in one. New › Project… brings a `.env` from the clipboard or a folder into the project you name, and a project's ⋯ › Import .env… into that one, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it. Undo import, on the toast or the project's ⋯ menu for 7 days, puts the folder back as it was, after showing what it will do ([desktop guide](desktop.md#the-projects-folder)).
+Projects does steps 1 and 2 in one. New › Project… brings a `.env` from the clipboard or a folder into the project you name, and File › Import .env… into the project you choose, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it. Converting can't be undone ([desktop guide](desktop.md#the-projects-folder)).
 
 ## Load them in every terminal
 

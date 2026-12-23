@@ -23,6 +23,8 @@ internal sealed class WindowSheet : Control
 
     internal static readonly StyledProperty<Control?> SheetProperty = AvaloniaProperty.Register<WindowSheet, Control?>(nameof(Sheet));
 
+    internal static readonly StyledProperty<bool> TakesKeyboardProperty = AvaloniaProperty.Register<WindowSheet, bool>(nameof(TakesKeyboard));
+
     /// <summary>Marks the panel that spans the window, where every sheet of the views inside it is shown.</summary>
     public static readonly AttachedProperty<bool> HostsSheetsProperty = AvaloniaProperty.RegisterAttached<WindowSheet, Panel, bool>("HostsSheets");
 
@@ -30,11 +32,20 @@ internal sealed class WindowSheet : Control
 
     private Panel? _host;
 
+    private Control? _before;
+
     /// <summary>Whether the sheet shows over the window.</summary>
     internal bool IsOpen
     {
         get => GetValue(IsOpenProperty);
         set => SetValue(IsOpenProperty, value);
+    }
+
+    /// <summary>Whether the keyboard moves to the sheet's first control as it opens, and back to where it was as it closes.</summary>
+    internal bool TakesKeyboard
+    {
+        get => GetValue(TakesKeyboardProperty);
+        set => SetValue(TakesKeyboardProperty, value);
     }
 
     /// <summary>The sheet: a <c>ctl:SheetBox</c> with the class <c>sheet</c>.</summary>
@@ -64,8 +75,36 @@ internal sealed class WindowSheet : Control
         }
         else if (change.Property == IsOpenProperty)
         {
+            if (TakesKeyboard)
+            {
+                MoveKeyboard(scrim);
+            }
+
             scrim.IsVisible = IsOpen;
         }
+    }
+
+    // After the sheet is laid out: a control not shown yet takes no focus.
+    private void MoveKeyboard(Border scrim)
+    {
+        if (IsOpen)
+        {
+            _before = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() as Control;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (IsOpen && !scrim.IsKeyboardFocusWithin)
+                {
+                    scrim.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled)?.Focus();
+                }
+                else if (!IsOpen && _before is { IsEffectivelyVisible: true, IsFocused: false } before && TopLevel.GetTopLevel(before) is not null)
+                {
+                    before.Focus();
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

@@ -54,9 +54,9 @@ A stage named `prod`, `production`, `prod-…` or `production-…` is asked ever
 
 ### References, not values
 
-`.env.keypaste` holds `kp://` references, so it can be committed, and moving a `.env` into keypaste is checked first and can be undone for 7 days.
+`.env.keypaste` holds `kp://` references, so it can be committed, and moving a `.env` into keypaste is checked first.
 
-**Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values), [T-74](../THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone).
+**Limits →** Deleting `.env` doesn't remove it from git history or backups: [T-64](../THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values).
 
 ### Sealed project files
 

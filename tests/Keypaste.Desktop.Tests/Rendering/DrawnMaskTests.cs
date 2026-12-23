@@ -60,7 +60,7 @@ public sealed class DrawnMaskTests
     public Task A_shell_field_never_draws_what_is_typed(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        NeverDrawn(shell.Window, shell.OpenField(name));
+        NeverDrawn(shell.Window, Open(shell, name));
     });
 
     /// <summary>
@@ -71,10 +71,9 @@ public sealed class DrawnMaskTests
     public Task A_long_typed_value_scrolls_so_its_last_dots_and_the_caret_stay_in_view() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        var field = shell.OpenField("NewVariableValue");
-        WindowInput.Click(shell.Window, field);
+        var editor = shell.OpenNewVariable();
+        WindowInput.Click(shell.Window, editor);
         WindowInput.Type(shell.Window, Secret(60));
-        var editor = field.Editor!;
         Assert.True(editor.HasCaret, "the field has no caret to keep in view");
 
         var frame = shell.Frame();
@@ -102,7 +101,7 @@ public sealed class DrawnMaskTests
     public Task Locking_mid_entry_leaves_neither_value_nor_mask_in_the_next_frame(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        var field = shell.OpenField(name);
+        var field = Open(shell, name);
         var value = Secret(24);
 
         WindowInput.Click(shell.Window, field);
@@ -134,7 +133,7 @@ public sealed class DrawnMaskTests
     public Task A_shell_field_leaves_the_window_surface_the_same_for_any_value(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        Differential(shell.Window, shell.OpenField(name));
+        Differential(shell.Window, Open(shell, name));
     });
 
     /// <summary>
@@ -217,7 +216,7 @@ public sealed class DrawnMaskTests
         Assert.True(difference is null, difference);
     });
 
-    private static void NeverDrawn(Window window, MaskedInput field)
+    private static void NeverDrawn(Window window, Control field)
     {
         NotOnScreenBeforeTyping(window);
         WindowInput.Click(window, field);
@@ -226,11 +225,11 @@ public sealed class DrawnMaskTests
         foreach (var length in new[] { 1, 5, 24, 64 })
         {
             Clear(window, field);
-            Assert.Equal(0, field.MaskedLength);
+            Assert.Equal(0, Length(field));
 
             value = Secret(length);
             WindowInput.Type(window, value);
-            Assert.Equal(length, field.MaskedLength);
+            Assert.Equal(length, Length(field));
 
             var frame = DrawnFrame.Capture(window);
             var within = frame.Of(field, window);
@@ -255,13 +254,13 @@ public sealed class DrawnMaskTests
         // Had the field drawn the characters, the search above would have found them: unmasked, its editor draws the value it holds.
         Clear(window, field);
         WindowInput.Type(window, value[..24]);
-        field.Editor!.AlwaysMasked = false;
+        Editor(field).AlwaysMasked = false;
         WindowInput.Drain();
         var leaked = DrawnFrame.Capture(window);
         Assert.True(leaked.Shows(value[..24], Style(field), leaked.Of(field, window)), $"a value drawn by {field.Name} is not found");
     }
 
-    private static void Differential(Window window, MaskedInput field)
+    private static void Differential(Window window, Control field)
     {
         Assert.Equal(_alpha.Length, _beta.Length);
         Assert.Empty(_alpha.Intersect(_beta));
@@ -277,7 +276,7 @@ public sealed class DrawnMaskTests
         WindowInput.Type(window, _beta);
         var second = WithoutStrength(window);
 
-        Assert.Equal(_beta.Length, field.MaskedLength);
+        Assert.Equal(_beta.Length, Length(field));
         Assert.NotEmpty(second);
 
         // A difference must not hide what the sweeps find, and a whole-surface comparison's message truncates which tuple it was.
@@ -331,27 +330,38 @@ public sealed class DrawnMaskTests
         }
     }
 
+    private static Control Open(RenderedShell shell, string name) => name == "NewVariableValue" ? shell.OpenNewVariable() : shell.OpenField(name);
+
+    /// <summary>The editor that draws the field: a form's masked input holds one, and the add row's value is one.</summary>
+    private static SecretEditor Editor(Control field) => field as SecretEditor ?? ((MaskedInput)field).Editor!;
+
+    private static int Length(Control field) => field is SecretEditor editor ? editor.Sink!.Length : ((MaskedInput)field).MaskedLength;
+
     // Through the sink where there is one, and otherwise by Backspace: Escape would also cancel the form the field stands in.
-    private static void Clear(Window window, MaskedInput field)
+    private static void Clear(Window window, Control field)
     {
-        if (field.Sink is { } sink)
+        if (field is SecretEditor editor)
+        {
+            editor.Sink!.Clear();
+        }
+        else if (field is MaskedInput { Sink: { } sink })
         {
             sink.Clear();
         }
         else
         {
-            WindowInput.Backspace(window, field.MaskedLength);
+            WindowInput.Backspace(window, Length(field));
         }
     }
 
     /// <summary>The face and size the field's editor draws its dots in.</summary>
-    private static TextStyle Style(MaskedInput field) => TextStyle.Of(field.Editor!);
+    private static TextStyle Style(Control field) => TextStyle.Of(Editor(field));
 
     // The dots a field shows of what is typed: all of them, or in a field too narrow for them the last whole ones it scrolls to, a dot short
     // of its width for the caret, since its dots are the mask's spacing apart.
-    private static string Shown(MaskedInput field)
+    private static string Shown(Control field)
     {
-        var editor = field.Editor!;
+        var editor = Editor(field);
         var dot = new FormattedText("•", System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(editor.FontFamily), editor.FontSize, Brushes.Black);
         var fits = (int)Math.Floor((editor.Bounds.Width + editor.MaskSpacing) / (dot.WidthIncludingTrailingWhitespace + editor.MaskSpacing)) - 1;
         return new string('•', Math.Min(editor.Drawn.Length, Math.Max(fits, 1)));

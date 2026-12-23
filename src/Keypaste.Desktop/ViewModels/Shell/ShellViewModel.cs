@@ -128,8 +128,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
         ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
-        ImportCommand = new AsyncRelayCommand(OpenImportSheetAsync, () => _picker is not null && !HasImport);
-        ExportCommand = new RelayCommand(OpenExportSheet, () => _picker is not null && _session.IsUnlocked && !HasImport);
+        ImportCommand = new AsyncRelayCommand(() => OpenImportSheetAsync(), () => _picker is not null && !HasImport);
+        ExportCommand = new RelayCommand(OpenExportSheet, () => _picker is not null && VaultForScreens.Session.IsUnlocked && !HasImport);
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
         FootPlaces = [.. _footOrder.Select(kind => new NavItem(Destinations.Of(kind)) { HasDot = kind == DestinationKind.AgentActivity })];
@@ -370,11 +370,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// whose KeePass header reads, the export dialog for one an export reader recognizes, and otherwise the KeePass database
     /// dialog's refusal, naming the exports it is not either.
     /// </summary>
-    internal void OpenImport(string path)
+    /// <param name="path">The file.</param>
+    /// <param name="into">The vault its items come into, which the import sheet named; null for the vault in view. Nothing opens once it has locked.</param>
+    internal void OpenImport(string path, AppVaultSession? into = null)
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        if (_disposed)
+        var vault = into ?? ShownSession;
+
+        if (_disposed || !vault.IsUnlocked)
         {
             return;
         }
@@ -386,7 +390,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!Core.Import.KdbxImport.TryProbe(path, out _, out _) && Core.Import.ExportImport.Recognize(path, readers) is not null)
         {
-            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post, _picker is null ? null : () => ShowImportSheet(path));
+            var export = new ExportImportViewModel(vault, path, Imported, readers, _picker is null ? null : () => PickImportAsync(vault), _post, _picker is null ? null : () => _ = OpenImportSheetAsync(ImportKind.Export, path, SectionOf(vault)));
 
             export.Closed += (_, _) =>
             {
@@ -402,12 +406,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         var import = new KdbxImportViewModel(
-            _session,
+            vault,
             path,
             _openInPlace ?? ((_, _, _) => _session.Lock(VaultLockReason.Manual)),
             Imported,
             _picker is null ? null : _picker.PickKeyfileAsync,
-            _picker is null ? null : PickImportAsync,
+            _picker is null ? null : () => PickImportAsync(vault),
             Clipboard.TryPasteIntoAsync,
             _post,
             [.. readers.Select(reader => reader.Format)]);
@@ -439,44 +443,125 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private Task OpenImportSheetAsync()
-    {
-        ShowImportSheet();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>The import sheet, empty or with the export its review went back from still chosen.</summary>
-    private void ShowImportSheet(string? export = null)
+    private Task OpenImportSheetAsync(ImportKind kind = ImportKind.KeePass, string file = "", VaultSection? into = null)
     {
         if (_picker is { } picker && !_disposed)
         {
-            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null, export);
+            var vault = into ?? VaultForScreens;
+            ShowImportSheet(vault, close => new ImportSheetViewModel(
+                vault.Title,
+                ProjectsOf(vault),
+                (Content as EnvSetsViewModel)?.OpenProject?.Name,
+                new ImportPickers(picker.PickImportAsync, picker.PickDotEnvAsync),
+                new ImportDestinations(path => OpenImport(path, vault.Session), (project, path) => ReviewDotEnv(vault, project, path)),
+                close)
+            {
+                Kind = kind,
+                File = file,
+            });
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private static string[] ProjectsOf(VaultSection vault) => [.. (vault.Projects ?? []).Select(project => project.Name)];
+
+    /// <summary>Shows an import sheet that names <paramref name="vault"/> until it closes or that vault locks, so its file never goes to another.</summary>
+    private void ShowImportSheet(VaultSection vault, Func<Action, ImportSheetViewModel> made)
+    {
+        ImportSheet?.CancelCommand.Execute(null);
+        ImportSheet = UntilLocked(vault, made, sheet =>
+        {
+            if (ReferenceEquals(ImportSheet, sheet))
+            {
+                ImportSheet = null;
+            }
+        });
+    }
+
+    /// <summary>Makes a sheet that names <paramref name="vault"/>, whose close, or that vault's lock, calls <paramref name="closed"/> with it.</summary>
+    private T UntilLocked<T>(VaultSection vault, Func<Action, T> made, Action<T> closed)
+        where T : class
+    {
+        T? sheet = null;
+        sheet = made(Close);
+        vault.Session.Locked += OnLocked;
+        return sheet;
+
+        void Close()
+        {
+            vault.Session.Locked -= OnLocked;
+
+            if (sheet is not null)
+            {
+                closed(sheet);
+            }
+        }
+
+        void OnLocked(object? sender, VaultLockReason reason)
+        {
+            if (_post is { } post)
+            {
+                post(Close);
+            }
+            else
+            {
+                Close();
+            }
         }
     }
 
     private void OpenExportSheet()
     {
-        if (_disposed || _session.Unlocked is not { } vault)
+        if (_disposed || VaultForScreens is not { Session.Unlocked: { } open } vault)
         {
             return;
         }
 
-        ExportSheet = new ExportSheetViewModel(
-            Path.GetFileNameWithoutExtension(VaultName),
-            vault.ReadEntries().Count,
-            () =>
+        ExportSheet = UntilLocked(
+            vault,
+            close => new ExportSheetViewModel(vault.Title, open.ReadEntries().Count, () => ExportCopyOf(vault), close),
+            sheet =>
             {
-                Current = Destinations.Of(DestinationKind.Settings);
-                (Content as SettingsViewModel)?.ExportCommand.Execute(null);
-            },
-            () => ExportSheet = null);
+                if (ReferenceEquals(ExportSheet, sheet))
+                {
+                    ExportSheet = null;
+                }
+            });
     }
 
-    private async Task PickImportAsync()
+    /// <summary>Opens Settings on <paramref name="vault"/> and asks there where its copy goes; nothing once it has locked, so no other vault is copied in its place.</summary>
+    private void ExportCopyOf(VaultSection vault) => Leave(() =>
+    {
+        if (vault.IsLocked)
+        {
+            return;
+        }
+
+        var shown = SettingsVault();
+        _settingsVault = vault;
+
+        if (_current.Kind != DestinationKind.Settings)
+        {
+            MoveTo(Destinations.Of(DestinationKind.Settings));
+        }
+        else if (shown != vault)
+        {
+            // A reused page's vault picker would write its old choice back.
+            (Content as IDisposable)?.Dispose();
+            Content = null;
+            _openingSettingsSection = SettingsSectionChoice.ThisVault;
+            Show(_current);
+        }
+
+        (Content as SettingsViewModel)?.ExportCommand.Execute(null);
+    });
+
+    private async Task PickImportAsync(AppVaultSession into)
     {
         if (_picker is not null && await _picker.PickImportAsync().ConfigureAwait(true) is { } path)
         {
-            OpenImport(path);
+            OpenImport(path, into);
         }
     }
 
@@ -1046,8 +1131,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     GeneratorPreferences = Preferences,
                     RunCommandCopied = OfferCliLink,
                     ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
-                    Offer = (message, offer) => ShowToast(message, ToastTone.Success, offer),
                     StageRenamed = (project, stage) => EndShellGrants(itemsVault, project, stage),
+                    AskDiscard = AskDiscard,
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1675,8 +1760,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>New environment, from the File menu and, on Environments, New's face and ⌘N: Environments, with its create form open.</summary>
     [RelayCommand]
-    private void NewProject() => Leave(() =>
+    private void NewProject() => StartProject(_itemsVault);
+
+    private void StartProject(VaultSection vault) => Leave(() =>
     {
+        if (vault != _itemsVault)
+        {
+            ShowVaultScreenNow(vault, DestinationKind.EnvSets);
+        }
+
         MoveTo(Destinations.Of(DestinationKind.EnvSets));
 
         if (Content is EnvSetsViewModel env)
@@ -1685,36 +1777,22 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
-    /// <summary>Import .env…, in the File menu: into the first project; with none, create one first.</summary>
+    /// <summary>Import .env…, in the File menu: the import sheet with a <c>.env</c> chosen, where the person says which project it goes into.</summary>
     [RelayCommand]
-    private void ImportEnv()
-    {
-        if (_projects.Count == 0)
-        {
-            NewProject();
-            return;
-        }
-
-        Leave(() =>
-        {
-            ShowProject(_projects[0].Name);
-
-            if ((Content as EnvSetsViewModel)?.OpenProject is { } open)
-            {
-                open.Folder.ChooseFileCommand.Press();
-            }
-        });
-    }
+    private Task ImportEnvAsync() => OpenImportSheetAsync(ImportKind.DotEnv);
 
     /// <summary>
-    /// Import as variables, from an item's menu: its <c>.env</c> text previewed in the project the item is tagged into, else the first project,
-    /// as a paste is; with no project, create one first.
+    /// Import as variables, from an item's menu: its <c>.env</c> text previewed, as a paste is, in the project the item is tagged into, or its
+    /// vault's only one, else the one the person chooses; with no project, one is started in that vault first.
     /// </summary>
     private void ImportItemAsVariables(EntryName item, AppVaultSession session)
     {
-        if (_projects.Count == 0)
+        var vault = SectionOf(session);
+        var projects = ProjectsOf(vault);
+
+        if (projects.Length == 0)
         {
-            NewProject();
+            StartProject(vault);
             return;
         }
 
@@ -1725,11 +1803,19 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             tags = read.Vault?.Tags(item) ?? [];
         }
 
-        var tagged = tags.Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member && _projects.Any(row => row.Name == tag.Project))?.Project;
+        var tagged = tags.Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member && projects.Contains(tag.Project, StringComparer.Ordinal))?.Project;
 
-        Leave(() =>
+        if (tagged is not null || projects.Length == 1)
         {
-            ShowProject(tagged ?? _projects[0].Name);
+            Review(tagged ?? projects[0]);
+            return;
+        }
+
+        ShowImportSheet(vault, close => new ImportSheetViewModel(UseText.VariablesFromItem(item.Title, vault.Title), projects, Review, close));
+
+        void Review(string project) => Leave(() =>
+        {
+            ShowProject(project, vault);
             (Content as EnvSetsViewModel)?.OpenProject?.Paste.ImportFrom(item, session);
         });
     }
@@ -1744,8 +1830,13 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void ShowProject(string project)
+    private void ShowProject(string project, VaultSection? vault = null)
     {
+        if (vault is not null && vault != _itemsVault)
+        {
+            ShowVaultScreenNow(vault, DestinationKind.EnvSets);
+        }
+
         _openProject = project;
         MoveTo(Destinations.Of(DestinationKind.EnvSets));
 
@@ -2626,7 +2717,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Import = null;
         ExportImport?.Dispose();
         ExportImport = null;
-        ImportSheet = null;
+        ImportSheet?.CancelCommand.Execute(null);
         ExportSheet = null;
         _noticeIsMerge = false;
         Notice = null;

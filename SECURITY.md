@@ -282,7 +282,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A sign-in link confirms only a sign-in this computer asked for (1.0.0) [T-62].
 - A file you name with `run --env-file` chooses what a run injects, and so does a folder's file sealed by anyone who holds or held the vault, until Rotate seal key [T-31] [T-75].
 - A sealed file copied into another folder asks again there, but a same-user process holding the unlocked vault can seal any folder's allow (1.0.1) [T-76].
-- Undoing Import and convert to references uses the original `.env`, values included, kept for up to 7 days inside the vault's encryption and never in a file; backups and synced copies keep it until they roll over [T-74].
+- Import and convert to references keeps no copy of the original `.env`. One that 1.0.1 or 1.0.2 kept inside the vault's encryption is never shown or restored and is deleted 7 days after its import; backups and synced copies keep it until they roll over [T-64].
 
 ### Audit
 
@@ -331,6 +331,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-32]: THREATS.md#t-32--a-scoped-token-is-a-bearer-credential
 [T-33]: THREATS.md#t-33--whoever-holds-a-share-link-can-open-it
 [T-62]: THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links
+[T-64]: THREATS.md#t-64--moving-a-folders-env-into-keypaste-could-lose-or-leave-its-values
 [T-66]: THREATS.md#t-66--copy-as-env-puts-a-whole-stage-on-the-clipboard
 [T-35]: THREATS.md#t-35--a-run-keeps-values-out-of-the-result-not-out-of-the-agents-reach
 [T-36]: THREATS.md#t-36--an-agents-settings-bind-only-the-bridge-that-names-them
@@ -358,7 +359,6 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-71]: THREATS.md#t-71--generated-passwords-and-drafts-kept-in-the-vault
 [T-72]: THREATS.md#t-72--the-vault-records-when-and-how-often-each-item-was-copied
 [T-73]: THREATS.md#t-73--another-bridge-under-the-same-label-gets-an-always-allow-within-the-unlock
-[T-74]: THREATS.md#t-74--the-original-env-kept-so-a-conversion-can-be-undone
 [T-75]: THREATS.md#t-75--a-former-holder-of-the-vault-keeps-the-seal-key
 [T-76]: THREATS.md#t-76--a-sealed-file-copied-to-another-folder
 [T-77]: THREATS.md#t-77--an-agent-fishes-for-values-through-missing-value-asks
