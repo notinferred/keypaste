@@ -293,13 +293,16 @@ public sealed class UnlockCardTests
     });
 
     /// <summary>
-    /// A press on the password's row, once the card has been up for its first second, is the person choosing the card, so what they type next is
-    /// kept from its first letter: on a Mac's panel and on Windows the keyboard is there by the press, under an X11 window manager just after it.
+    /// A press on the password's row, on the line that asks for it as on the box, once the card has been up for its first second, is the
+    /// person choosing the card, so what they type next is kept from its first letter: on a Mac's panel and on Windows the keyboard is there by the
+    /// press, under an X11 window manager just after it.
     /// </summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task A_press_on_the_passwords_row_makes_the_box_ready_at_once(bool keyboardFirst)
+    [InlineData("CardPasswordPrompt", true)]
+    [InlineData("CardPasswordPrompt", false)]
+    [InlineData("Password", true)]
+    [InlineData("Password", false)]
+    public Task A_press_on_the_line_or_the_box_makes_the_box_ready_at_once(string part, bool keyboardFirst)
     {
         var keyboard = new FakeWindowKeyboard { Gives = false };
         return WithCard((card, form, clock) =>
@@ -311,7 +314,8 @@ public sealed class UnlockCardTests
             AssertNotReady(card);
 
             keyboard.Gives = keyboardFirst;
-            PressRow(card);
+            WindowInput.Press(card, card.FindControl<Control>(part)!);
+            WindowInput.Release(card, card.FindControl<Control>(part)!);
 
             if (!keyboardFirst)
             {
