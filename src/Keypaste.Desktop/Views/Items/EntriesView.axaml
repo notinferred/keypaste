@@ -916,7 +916,8 @@
                           <Panel>
                           <!-- Edited in place: the tags as chips with ×, and a box whose Return adds one; a project tag change is named before it is kept. -->
                           <ctl:TagEditor x:Name="TagsEditor" IsVisible="{Binding IsEditing}" Tags="{Binding DraftTags}"
-                                         AddCommand="{Binding AddTagCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                                         AddCommand="{Binding AddTagCommand}" RemoveLastCommand="{Binding RemoveLastTagCommand}" RestoreCommand="{Binding RestoreTagCommand}"
+                                         ctl:Announcer.Says="{Binding TagChange}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
                             <AutoCompleteBox x:Name="EditTag" Classes="bare mono" AutomationProperties.Name="{x:Static res:Strings.AddTag}"
                                              AutomationProperties.LabeledBy="{Binding #TagsRow.LabelElement}"
                                              Text="{Binding DraftTag, Mode=TwoWay}" ItemsSource="{Binding TagSuggestions}" />

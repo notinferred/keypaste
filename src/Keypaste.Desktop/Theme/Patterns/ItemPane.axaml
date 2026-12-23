@@ -235,6 +235,15 @@
     </Setter>
   </Style>
 
+  <!-- In Edit each tag brings its own space, which its × takes presses in. -->
+  <Style Selector="ItemsControl.tags.removable">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <WrapPanel Orientation="Horizontal" LineSpacing="{DynamicResource KpTagSpacing}" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+
   <!-- The password's health line: its icon, its words in the secondary text, and Change password… as a link at the line's end. -->
   <Style Selector="Grid.health">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpHealthSpacing}" />

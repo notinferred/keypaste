@@ -98,9 +98,9 @@ public sealed class HoverActionsTests
     {
         var presses = 0;
         var command = new RelayCommand(() => presses++, () => false);
-        var remove = new Button { Classes = { "chip-remove" }, Content = "×" };
+        var remove = new Button { Classes = { "icon" }, Width = 24, Height = 24, Content = "×" };
         var chipSlot = new HoverActions { Content = remove };
-        var tag = new TagChip { Classes = { "item-tag", "removable", "action-row" }, Content = chipSlot };
+        var tag = new TagChip { Classes = { "item-tag", "action-row" }, Content = chipSlot };
         var copy = new CopyableValue { Command = command, Subject = "Name", Content = new TextBlock { Text = "Demo" } };
         var row = new FieldRow { Label = "Name", Content = copy, Actions = tag };
         var window = new Window { Width = 600, Height = 100, Content = row };
@@ -123,7 +123,7 @@ public sealed class HoverActionsTests
             WindowInput.Drain();
             Assert.Equal(1, chipSlot.Opacity);
             Assert.Equal((24d, 24d), (remove.Bounds.Width, remove.Bounds.Height));
-            Assert.Equal((24d, 24d), (tag.Bounds.Width, tag.Bounds.Height));
+            Assert.Equal((38d, 24d), (tag.Bounds.Width, tag.Bounds.Height));
             Assert.Equal(remove.Bounds.Size, chipSlot.Bounds.Size);
             DrawnFrame.AssertDrawn(window);
             foreach (var edge in new[] { new Point(12, 1), new Point(1, 12), new Point(12, 23), new Point(23, 12) })

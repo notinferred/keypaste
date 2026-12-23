@@ -848,26 +848,26 @@
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Template">
       <ControlTemplate>
-        <WrapPanel Margin="{StaticResource KpTagEditorInset}" ItemSpacing="{StaticResource KpTableLabelGap}" LineSpacing="{StaticResource KpTableLabelGap}">
-          <ItemsControl Name="DraftTags" Classes="tags" Margin="{StaticResource KpDraftTagsMargin}" ItemsSource="{TemplateBinding Tags}">
+        <WrapPanel Margin="{StaticResource KpTagEditorInset}" ItemSpacing="{StaticResource KpTagInputGap}" LineSpacing="{StaticResource KpTableLabelGap}">
+          <ItemsControl Name="DraftTags" Classes="tags removable" Margin="{StaticResource KpDraftTagsMargin}" ItemsSource="{TemplateBinding Tags}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="presentation:EntryTagChip">
-                <ctl:TagChip Classes="item-tag removable action-row" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
-                             ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
-                  <!-- The × lies over the words' end while the chip is pointed at or holds the keyboard, so a chip is as wide as its words. -->
-                  <Panel>
-                    <DockPanel Margin="{StaticResource KpTagPadding}">
+                <!-- The × is beside the words at all times. Its target runs from their end across the space before the next tag, so it covers neither. -->
+                <Panel>
+                  <ctl:TagChip Classes="item-tag removable" Classes.mono="{Binding IsEnvTag}" Classes.warn="{Binding IsMalformed}"
+                               ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Spoken}">
+                    <DockPanel>
                       <ctl:KpIcon Classes="small" DockPanel.Dock="Left" Margin="{StaticResource KpTagMarkMargin}" Icon="alert-triangle" IsVisible="{Binding IsMalformed}" />
+                      <!-- The ×'s place in the tag, which the button drawn over it fills. -->
+                      <Border DockPanel.Dock="Right" Width="{StaticResource KpIconSizeChevron}" Margin="{StaticResource KpTagRemoveGap}" />
                       <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
-                    <ctl:HoverActions HorizontalAlignment="Right">
-                      <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
-                              AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
-                        <ctl:KpIcon Classes="small" Icon="x" />
-                      </Button>
-                    </ctl:HoverActions>
-                  </Panel>
-                </ctl:TagChip>
+                  </ctl:TagChip>
+                  <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
+                          AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
+                    <ctl:KpIcon Icon="x" />
+                  </Button>
+                </Panel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

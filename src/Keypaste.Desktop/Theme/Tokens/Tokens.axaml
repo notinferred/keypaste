@@ -235,8 +235,14 @@
   <x:Double x:Key="KpAgentMarkSize">8</x:Double>
   <Thickness x:Key="KpTagPadding">7,0</Thickness>
   <Thickness x:Key="KpDiffTagMargin">6,0,0,0</Thickness>
-  <!-- A tag's Remove target is round: half its 24 height. -->
-  <CornerRadius x:Key="KpTagRemoveRadius">12</CornerRadius>
+  <!-- In Edit a tag's × is 12 wide, 5 after its words and 6 before its end. Its target spans those and the 4 before the next tag. -->
+  <Thickness x:Key="KpRemovableTagPadding">7,0,6,0</Thickness>
+  <Thickness x:Key="KpTagRemoveGap">5,0,0,0</Thickness>
+  <Thickness x:Key="KpRemovableTagMargin">0,0,4,0</Thickness>
+  <Thickness x:Key="KpTagRemovePadding">5,0,10,0</Thickness>
+  <x:Double x:Key="KpTagRemoveWidth">27</x:Double>
+  <!-- With the last tag's own 4, the tag box starts 6 after it. -->
+  <x:Double x:Key="KpTagInputGap">2</x:Double>
   <!-- Tags in a row stand a space apart, a space's width at the body size, as the design sets them in a line of words. -->
   <x:Double x:Key="KpTagSpacing">4</x:Double>
 
@@ -360,7 +366,7 @@
   <x:Double x:Key="KpTableLabelGap">6</x:Double>
   <!-- A tag being edited starts where a cell's words do, past its 8 and its 1 edge, with room to click before a tag is typed. -->
   <Thickness x:Key="KpTagEditorInset">9,0,0,0</Thickness>
-  <x:Double x:Key="KpTagInputMinWidth">80</x:Double>
+  <x:Double x:Key="KpTagInputMinWidth">64</x:Double>
   <!-- Makes a line of 24 px tags as tall as the 28 px input, so a wrapped row keeps the first line where one line has it. -->
   <Thickness x:Key="KpDraftTagsMargin">0,2</Thickness>
   <Thickness x:Key="KpCellLabelMargin">0,6,0,0</Thickness>

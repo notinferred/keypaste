@@ -183,7 +183,7 @@ In a plain value, a click places the cursor, a double-click selects a word and a
 - **Custom fields.** Add field, after the last field, starts an empty row in place, its name ready to type; it starts hidden until it has a name. A field being edited shows its [type](#field-types) as a chip, and its ⋯ holds Generate, Move up, Move down and Remove. Renaming a field a project reads as a variable, or adding or removing a project tag, lists what it changes before Save writes it; Save again writes it.
 - **Delete a field.** The Delete key (Backspace on a Mac) on a field that holds the keyboard, and not being edited, asks "Delete <field>?" first. Once deleted, the notice offers Undo, and the field stays in the item's history.
 - **One-time code.** Paste a site's setup key or `otpauth://` link, and the item shows the live code.
-- **Tags.** Edit opens the tags with the fields, and Add tag in ⋯ adds one: type it and press Return. An item's Tags row leaves out a project tag such as `env:billing:prod`, which Details shows under Projects; Edit lists it as written. The tag box offers every tag the vault's items carry.
+- **Tags.** Edit opens the tags with the fields, and Add tag in ⋯ adds one: type it and press Return. An item's Tags row leaves out a project tag such as `env:billing:prod`, which Details shows under Projects; Edit lists it as written. Each tag has an × while you edit. `Backspace` in the empty tag box removes the last tag, one for each press, and `Ctrl/Cmd Z` in the tag row brings back the tags this edit removed, the last first, once the box has no typing left to undo. The tag box offers every tag the vault's items carry.
 - **Rotate.** Replaces the password with a generated one and keeps the old one in history. It changes the vault only, not the credential at its provider.
 
 #### Field types
@@ -198,7 +198,7 @@ The types and the fields' order are kept in the item as keypaste's own data, whi
 
 Delete moves an item to the vault's Trash, which KeePassXC reads as its Recycle Bin. Choosing an item there shows its fields to read and copy, hidden ones as dots until their eye shows them, and the place it was in, the day it was deleted and the day it was created. A one-time code stays dots, and its attached files are not listed. Nothing can be edited in Trash. Restore puts the item back. If the original folder is gone and keypaste has no path to restore, the item goes to No folder. Delete forever and Empty Trash each ask first in a sheet naming up to three of the items that go, with Cancel holding the keyboard. A vault that has used Trash, holds keypaste's own records or has an item left out of Security's checks is saved as KDBX 4.1, which KeePassXC 2.7 and KeePass 2.48 and later read.
 
-Edit › Undo (`Ctrl/Cmd Z`) reverses the last delete, a field's included, or duplicate, until the next write. An edit is undone through its history.
+Edit › Undo (`Ctrl/Cmd Z`) reverses the last delete, a field's included, or duplicate, until the next write, except in an edit's tag row, where it brings back a removed tag. An edit is undone through its history.
 
 ### Restore an earlier version
 

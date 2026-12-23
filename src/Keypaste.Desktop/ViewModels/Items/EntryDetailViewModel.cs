@@ -142,6 +142,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         };
 
         AddEditedFieldCommand = new RelayCommand(AddEditedField, () => IsEditing);
+        RemoveLastTagCommand = new RelayCommand(() => RemoveDraftTag(DraftTags[^1]), () => DraftTags.Count > 0);
+        RestoreTagCommand = new RelayCommand(RestoreDraftTag, () => _removedTags.Any(removed => !HasDraftTag(removed.Chip.Tag)));
         AddTagCommand = new RelayCommand(() => AddDraftTag(DraftTag.Trim()), () => DraftTag.Trim().Length > 0);
         BeginSetTotpCommand = new RelayCommand(() => LeavingFieldForm(OpenSetTotp), () => !IsSettingTotp && !IsEditing);
         ConfirmSetTotpCommand = new AsyncRelayCommand(ConfirmSetTotpAsync, () => IsSettingTotp);
@@ -638,6 +640,18 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal RelayCommand CancelRemoveFieldCommand { get; }
 
     internal RelayCommand AddTagCommand { get; }
+
+    /// <summary>Removes the edit's last tag.</summary>
+    internal RelayCommand RemoveLastTagCommand { get; }
+
+    /// <summary>Brings back the tag this edit removed last, in its old place; each run goes back one more.</summary>
+    internal RelayCommand RestoreTagCommand { get; }
+
+    /// <summary>The tag Edit just removed or brought back, in words for a screen reader; null once the tags change another way.</summary>
+    [ObservableProperty]
+    internal partial string? TagChange { get; private set; }
+
+    private readonly Stack<(EntryTagChip Chip, int Place)> _removedTags = [];
 
     /// <summary>A kind change held until the person confirms the fields it gives agents more freely, with what it says about them; null otherwise.</summary>
     [ObservableProperty]
@@ -1697,6 +1711,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DisposeEditedFields();
         SaveLines = [];
         DraftTags = [];
+        ForgetRemovedTags();
         DraftTitle = string.Empty;
         CloseTotpForms();
         NewTotp.Dispose();
@@ -2264,9 +2279,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return false;
         }
 
-        if (!DraftTags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal)))
+        if (!HasDraftTag(tag))
         {
             DraftTags = [.. DraftTags, new EntryTagChip(tag, RemoveDraftTag)];
+            TagChange = null;
             SaveLines = [];
         }
 
@@ -2380,8 +2396,37 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     private void RemoveDraftTag(EntryTagChip chip)
     {
+        _removedTags.Push((chip, DraftTags.ToList().IndexOf(chip)));
         DraftTags = [.. DraftTags.Where(other => !ReferenceEquals(other, chip))];
+        TagChange = chip.RemovedSpoken;
         SaveLines = [];
+    }
+
+    private void RestoreDraftTag()
+    {
+        while (_removedTags.TryPop(out var removed))
+        {
+            // Typed again since, it is already here.
+            if (HasDraftTag(removed.Chip.Tag))
+            {
+                continue;
+            }
+
+            var tags = DraftTags.ToList();
+            tags.Insert(Math.Min(removed.Place, tags.Count), removed.Chip);
+            DraftTags = tags;
+            TagChange = removed.Chip.RestoredSpoken;
+            SaveLines = [];
+            return;
+        }
+    }
+
+    private bool HasDraftTag(string tag) => DraftTags.Any(chip => string.Equals(chip.Tag, tag, StringComparison.Ordinal));
+
+    private void ForgetRemovedTags()
+    {
+        _removedTags.Clear();
+        TagChange = null;
     }
 
     private void DisposeEditedFields()
@@ -2435,6 +2480,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewNotes.EndEdit();
         DisposeEditedFields();
         DraftTags = [];
+        ForgetRemovedTags();
         DraftTag = string.Empty;
         SaveLines = [];
     }

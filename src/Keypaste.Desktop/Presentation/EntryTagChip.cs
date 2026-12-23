@@ -53,6 +53,12 @@ internal sealed class EntryTagChip
     /// <summary>What the remove button is called. Names the tag.</summary>
     internal string RemoveLabel => $"Remove the tag {Display}";
 
+    /// <summary>What a screen reader says once the tag is removed in Edit.</summary>
+    internal string RemovedSpoken => $"Removed the tag {Display}";
+
+    /// <summary>What a screen reader says once Undo brings the tag back.</summary>
+    internal string RestoredSpoken => $"Brought back the tag {Display}";
+
     /// <summary>What a screen reader says for the chip, whether it protects and the warning in words.</summary>
     internal string Spoken => string.Join(", ", new[] { Display, IsProtected ? "protected" : string.Empty, IsMalformed ? "malformed" : string.Empty }.Where(part => part.Length > 0));
 

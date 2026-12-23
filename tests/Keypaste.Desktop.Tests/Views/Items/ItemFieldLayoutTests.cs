@@ -207,7 +207,7 @@ public sealed class ItemFieldLayoutTests
 
     /// <summary>
     /// Edit keeps every one-line row at one height with its value on its label's middle, a one-line note and tags with room for their add box included;
-    /// a tag's chip ends with its words, and the title draws no line until it holds the keyboard.
+    /// a tag's chip ends with its words and its ×, and the title draws no line until it holds the keyboard.
     /// </summary>
     [Theory]
     [InlineData(1280)]
@@ -244,7 +244,7 @@ public sealed class ItemFieldLayoutTests
         Assert.All(chips, chip =>
         {
             var words = At(shell, chip.GetVisualDescendants().OfType<TextBlock>().First(text => text.IsEffectivelyVisible));
-            Assert.Equal(words.Left - At(shell, chip).Left, At(shell, chip).Right - words.Right, 1.0);
+            Assert.Equal(23, At(shell, chip).Right - words.Right, 1.0);
         });
 
         var title = shell.Named<TextBox>("DraftTitle");

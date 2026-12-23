@@ -670,14 +670,23 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
-    private bool CanUndo(bool text) =>
-        Focus() is TextBox field ? text && field.CanUndo : !InField() && Items() is { CanUndo: true };
+    private bool CanUndo(bool text) => Focus() switch
+    {
+        TextBox { CanUndo: true } => text,
+        Visual focused when focused.FindAncestorOfType<TagEditor>() is { } tags => tags.CanRestore,
+        TextBox => false,
+        _ => !InField() && Items() is { CanUndo: true },
+    };
 
     private void Undo()
     {
-        if (Text() is { } field)
+        if (Text() is { CanUndo: true } field)
         {
             field.Undo();
+        }
+        else if ((Focus() as Visual)?.FindAncestorOfType<TagEditor>() is { } tags)
+        {
+            tags.Restore();
         }
         else
         {
