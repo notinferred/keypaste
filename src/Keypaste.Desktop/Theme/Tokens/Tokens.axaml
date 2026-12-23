@@ -1152,6 +1152,8 @@
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
+  <Thickness x:Key="KpSheetsOptionsMargin">0,16,0,0</Thickness>
+  <x:Double x:Key="KpSheetsOptionHeight">40</x:Double>
   <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>

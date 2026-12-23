@@ -285,15 +285,20 @@ internal sealed partial class ProjectFolderViewModel : ObservableObject
     {
         if (_picker is not null && await _picker.PickDotEnvAsync(Folder).ConfigureAwait(true) is { } path)
         {
-            // macOS's panel takes a folder too, for the files it holds.
-            if (System.IO.Directory.Exists(path))
-            {
-                BeginFolder(path);
-            }
-            else
-            {
-                ReviewFile(path);
-            }
+            ReviewChosen(path);
+        }
+    }
+
+    /// <summary>Reviews what the <c>.env</c> picker answered: a file, or a folder for the files it holds, since macOS's panel takes both.</summary>
+    internal void ReviewChosen(string path)
+    {
+        if (System.IO.Directory.Exists(path))
+        {
+            BeginFolder(path);
+        }
+        else
+        {
+            ReviewFile(path);
         }
     }
 

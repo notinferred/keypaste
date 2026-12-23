@@ -1446,11 +1446,14 @@
   <data name="ItemsComeIntoValue" xml:space="preserve"><value>Items come into the {0} vault.</value></data>
   <data name="ExportVaultValue" xml:space="preserve"><value>Export {0} vault</value></data>
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
-  <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC export</value></data>
+  <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>
   <data name="EncryptedWithThisVaultsMasterPassword" xml:space="preserve"><value>Encrypted with this vault's master password.</value></data>
   <data name="KdbxExtension" xml:space="preserve"><value>.kdbx</value></data>
   <data name="ExportExtensions" xml:space="preserve"><value>.1pux .json .csv</value></data>
+  <data name="PlaintextEnvOrCsv" xml:space="preserve"><value>Plaintext .env (into a project) or CSV</value></data>
+  <data name="ChooseAProject" xml:space="preserve"><value>Choose a project</value></data>
+  <data name="EnvExtensions" xml:space="preserve"><value>.env .csv</value></data>
   <data name="DisconnectAskedValue" xml:space="preserve"><value>Disconnect {0}?</value></data>
   <data name="DisconnectStatementValue" xml:space="preserve"><value>Removes keypaste from {0}'s settings, so {0} can no longer start keypaste to ask for secrets. Its rules in keypaste stay.</value></data>
   <data name="KeypasteRemovesTheseLines" xml:space="preserve"><value>keypaste removes these lines</value></data>

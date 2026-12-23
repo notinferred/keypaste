@@ -33,9 +33,10 @@
       Grid.sheets-counts                what an import brings: a kind in muted, its count at the end in the ink, 20 apart, and its choice after it
       Grid.sheets-lands                 an item and where it lands, as a group's row; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
-      StackPanel.sheets-options         Import's kinds of file, 2 apart, 14 under the sub line: each RadioButton.radio-row a radio row
+      StackPanel.sheets-options         Import's kinds of file, 2 apart, 16 under the sub line: each 40 high, a RadioButton.radio-row
                                         on the selection fill once chosen, its Grid.sheets-option the kind in words and its extensions in the
-                                        monospace in muted at the end; Border.sheets-format Export's one format, on the selection fill
+                                        monospace in dim at the end; Border.sheets-format Export's one format, on the selection fill
+      Border.sheets-field               a chosen file and its Choose…, on a form field's line
       Grid.sheets-foot                  the footer, 20 under the sheet's body
   -->
 
@@ -376,7 +377,14 @@
 
   <Style Selector="StackPanel.sheets-options">
     <Setter Property="Spacing" Value="{StaticResource KpSheetsOptionsGap}" />
-    <Setter Property="Margin" Value="{StaticResource KpSheetsSpacedMargin}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsOptionsMargin}" />
+  </Style>
+  <Style Selector="StackPanel.sheets-options > RadioButton.radio-row">
+    <Setter Property="MinHeight" Value="{StaticResource KpSheetsOptionHeight}" />
+  </Style>
+  <Style Selector="Border.sheets-field">
+    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
   <Style Selector="Grid.sheets-option">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsFileGap}" />
@@ -388,8 +396,8 @@
   </Style>
   <Style Selector="Grid.sheets-option > TextBlock.extensions">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Border.sheets-format">
     <Setter Property="Padding" Value="{StaticResource KpSheetsFormatPad}" />

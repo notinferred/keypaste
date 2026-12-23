@@ -409,6 +409,8 @@ public sealed class FilesByDragTests
     {
         using var shell = Shell("keypaste-drop-env-");
         var env = FileIn(shell.Home, ".env", "ADDED_KEY=value\n");
+        shell.Shell.OpenProjectCommand.Execute("billing");
+        shell.Settle();
         var at = WindowDrag.Centre(shell.Window, shell.Named<Border>("ContentArea"));
 
         WindowDrag.Over(shell.Window, at, WindowDrag.Files(env));

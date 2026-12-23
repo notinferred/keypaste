@@ -444,16 +444,18 @@ public sealed class ShellViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Items_plus_menu_starts_a_project_and_imports_into_the_first()
+    public void New_project_starts_a_project_and_Import_env_opens_the_import_sheet_on_it()
     {
-        using var shell = Shell();
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clock: _clock, picker: new FakeVaultFilePicker());
 
         shell.NewProjectCommand.Press();
         Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Content).IsAdding);
 
         shell.GoTo(1);
+        Assert.False(shell.HasImportSheet);
         shell.ImportEnvCommand.Press();
-        Assert.Equal("billing", Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject?.Name);
+        Assert.True(shell.ImportSheet?.IsDotEnv);
+        Assert.Equal("billing", shell.ImportSheet?.Project);
     }
 
     /// <summary>A second environment is listed while it is open with nothing in it, and its first variable saves it and keeps it open.</summary>

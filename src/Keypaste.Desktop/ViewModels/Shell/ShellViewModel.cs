@@ -128,7 +128,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         };
         BackCommand = new RelayCommand(() => Current = Destinations.UpOf(Current), () => HasBack);
         ShareCommand = new RelayCommand<EntryName>(OpenShare, item => item is not null && Share is null);
-        ImportCommand = new AsyncRelayCommand(OpenImportSheetAsync, () => _picker is not null && !HasImport);
+        ImportCommand = new AsyncRelayCommand(() => OpenImportSheetAsync(), () => _picker is not null && !HasImport);
         ExportCommand = new RelayCommand(OpenExportSheet, () => _picker is not null && _session.IsUnlocked && !HasImport);
         CancelTouchCommand = new RelayCommand(_session.CancelHardwareKeyWait, () => IsWaitingForTouch);
 
@@ -386,7 +386,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (!Core.Import.KdbxImport.TryProbe(path, out _, out _) && Core.Import.ExportImport.Recognize(path, readers) is not null)
         {
-            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post, _picker is null ? null : () => ShowImportSheet(path));
+            var export = new ExportImportViewModel(_session, path, Imported, readers, _picker is null ? null : PickImportAsync, _post, _picker is null ? null : () => _ = OpenImportSheetAsync(ImportKind.Export, path));
 
             export.Closed += (_, _) =>
             {
@@ -439,19 +439,24 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private Task OpenImportSheetAsync()
-    {
-        ShowImportSheet();
-        return Task.CompletedTask;
-    }
-
-    /// <summary>The import sheet, empty or with the export its review went back from still chosen.</summary>
-    private void ShowImportSheet(string? export = null)
+    private Task OpenImportSheetAsync(ImportKind kind = ImportKind.KeePass, string file = "")
     {
         if (_picker is { } picker && !_disposed)
         {
-            ImportSheet = new ImportSheetViewModel(Path.GetFileNameWithoutExtension(VaultName), picker.PickImportAsync, OpenImport, () => ImportSheet = null, export);
+            ImportSheet = new ImportSheetViewModel(
+                VaultTitle,
+                [.. _projects.Select(project => project.Name)],
+                (Content as EnvSetsViewModel)?.OpenProject?.Name,
+                new ImportPickers(picker.PickImportAsync, picker.PickDotEnvAsync),
+                new ImportDestinations(OpenImport, ReviewDotEnv),
+                () => ImportSheet = null)
+            {
+                Kind = kind,
+                File = file,
+            };
         }
+
+        return Task.CompletedTask;
     }
 
     private void OpenExportSheet()
@@ -1685,26 +1690,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
-    /// <summary>Import .env…, in the File menu: into the first project; with none, create one first.</summary>
+    /// <summary>Import .env…, in the File menu: the import sheet with a <c>.env</c> chosen, where the person says which project it goes into.</summary>
     [RelayCommand]
-    private void ImportEnv()
-    {
-        if (_projects.Count == 0)
-        {
-            NewProject();
-            return;
-        }
-
-        Leave(() =>
-        {
-            ShowProject(_projects[0].Name);
-
-            if ((Content as EnvSetsViewModel)?.OpenProject is { } open)
-            {
-                open.Folder.ChooseFileCommand.Press();
-            }
-        });
-    }
+    private Task ImportEnvAsync() => OpenImportSheetAsync(ImportKind.DotEnv);
 
     /// <summary>
     /// Import as variables, from an item's menu: its <c>.env</c> text previewed in the project the item is tagged into, else the first project,

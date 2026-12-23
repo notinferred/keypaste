@@ -56,6 +56,7 @@ internal static partial class ScreenDrawing
         "final-2026-12-13/screens/401-empty-vault.html",
         "final-2026-12-13/screens/403-search-no-results.html",
         "final-2026-12-13/screens/410-narrow-1100.html",
+        "final-2026-12-13/screens/204-import-sheet.html",
         "final-2026-12-13/screens/209-generator.html",
         "final-2026-12-13/screens/212-update-ready.html",
         "app-additions-2026-12-17/screens/A16-generator-passphrase-advanced.html",
@@ -557,7 +558,7 @@ internal static partial class ScreenDrawing
 
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
-            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ExportReview || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ImportFile or SeededSheet.ExportReview || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
             using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates, ComputerRemoval = () => UnfinishedRemoval(directory) };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
