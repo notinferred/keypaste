@@ -478,10 +478,13 @@ internal static class UseText
             { Way: EntryChangeWay.Agent, By: { Length: > 0 } agent } => string.Format(CultureInfo.CurrentCulture, Strings.ValueByValue, ago, EntryNameSanitizer.Sanitize(agent).Text),
             { Way: EntryChangeWay.Terminal } => string.Format(CultureInfo.CurrentCulture, Strings.ValueFromATerminal, ago),
             { Way: EntryChangeWay.Merge } => string.Format(CultureInfo.CurrentCulture, Strings.ValueMergedFromAnotherProgram, ago),
-            _ when byYou => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, ago),
+            _ when byYou => ByYou(ago),
             _ => ago,
         };
     }
+
+    /// <summary>"4 Dec 2026, by you": when the person did something in this app.</summary>
+    internal static string ByYou(string when) => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, when);
 
     private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 
@@ -609,7 +612,7 @@ internal static class UseText
     internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Select(note => note switch
     {
         DotEnvNoteKind.InlineCommentRemoved => Strings.ReadingLeftOutComment,
-        DotEnvNoteKind.LiteralInterpolation => Strings.ReadingKeptLiteral,
+        DotEnvNoteKind.LiteralInterpolation => string.Format(CultureInfo.CurrentCulture, Strings.ReadingKeptLiteral, "$NAME", "${NAME}"),
         _ => throw new ArgumentOutOfRangeException(nameof(notes), note, "a note with no sentence"),
     }));
 

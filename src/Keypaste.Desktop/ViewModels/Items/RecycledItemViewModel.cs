@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
@@ -33,7 +32,7 @@ internal sealed class RecycledItemViewModel : IDisposable
         PlaceLead = row.IsFromProject ? $"{Strings.Projects} › " : row.OriginalGroupPath is { Length: > 0 } ? $"{Strings.Folders} › " : string.Empty;
         KindLabel = EntryKinds.Label(row.Kind);
         Created = UseText.Day(item.Created);
-        Deleted = session.PersonDeleted(row.Id, row.DeletedAt) ? string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, UseText.Day(row.DeletedAt)) : UseText.Day(row.DeletedAt);
+        Deleted = session.PersonDeleted(row.Id, row.DeletedAt) ? UseText.ByYou(UseText.Day(row.DeletedAt)) : UseText.Day(row.DeletedAt);
         Fields = RowsOf(item, TemplateChoice.For(row.Kind));
     }
 

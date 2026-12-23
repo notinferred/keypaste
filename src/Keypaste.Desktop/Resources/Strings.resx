@@ -884,7 +884,7 @@
   <data name="TextCutFromValues" xml:space="preserve"><value>the text after ' #' in {0} values</value></data>
   <data name="LinesReading" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="ReadingLeftOutComment" xml:space="preserve"><value>Text after ' #' is read as a comment and isn’t imported. If it’s part of the value, quote the value in the file first.</value></data>
-  <data name="ReadingKeptLiteral" xml:space="preserve"><value>$NAME and ${NAME} are stored as written, not filled in.</value></data>
+  <data name="ReadingKeptLiteral" xml:space="preserve"><value>{0} and {1} are stored as written, not filled in.</value></data>
   <data name="StatusThenReading" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
   <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
