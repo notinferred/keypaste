@@ -1210,6 +1210,7 @@
   <data name="KeypasteCouldntRemoveAllOfIt" xml:space="preserve"><value>keypaste couldn't remove all of it</value></data>
   <data name="RemoveTheRestByHand" xml:space="preserve"><value>Remove the rest by hand:</value></data>
   <data name="SeeTheGuide" xml:space="preserve"><value>see the guide</value></data>
+  <data name="AndValueMore" xml:space="preserve"><value>and {0} more</value></data>
   <data name="YourComputerAsksForAnAdministratorsPassword" xml:space="preserve"><value>Your computer asks for an administrator's password.</value></data>
   <data name="ThisRemovesKeypasteForEveryone" xml:space="preserve"><value>This removes keypaste for everyone who uses this computer.</value></data>
   <data name="YourVaultAndItsBackupsStay" xml:space="preserve"><value>Your vault and its backups stay where they are.</value></data>
@@ -1681,4 +1682,16 @@
   <data name="ValueWasntTurnedOn" xml:space="preserve"><value>{0} wasn't turned on</value></data>
   <data name="WorthALookWheneverYouLike" xml:space="preserve"><value>Worth a look, whenever you like</value></data>
   <data name="TheCopiedValueIsStillThere" xml:space="preserve"><value>Another app is using the clipboard, so the copied value is still on it. keypaste keeps trying to clear it.</value></data>
+  <data name="RemoveStageLabel" xml:space="preserve"><value>Remove stage…</value></data>
+  <data name="RemoveStageValue" xml:space="preserve"><value>Remove the {0} stage?</value></data>
+  <data name="RemovesStageValue" xml:space="preserve"><value>Removes {0}. The items its values come from stay.</value></data>
+  <data name="RemovesStageToTrashValue" xml:space="preserve"><value>Removes {0} and moves the values typed in it to Trash.</value></data>
+  <data name="RemovesStageErasingValue" xml:space="preserve"><value>Removes {0} and erases the values typed in it.</value></data>
+  <data name="TypedInToTrashValue" xml:space="preserve"><value>typed in {0} · to Trash</value></data>
+  <data name="TypedInErasedValue" xml:space="preserve"><value>typed in {0} · erased</value></data>
+  <data name="LinkedValues" xml:space="preserve"><value>{0} linked values</value></data>
+  <data name="LinkedValuesOne" xml:space="preserve"><value>{0} linked value</value></data>
+  <data name="TheirItemsStay" xml:space="preserve"><value>their items stay</value></data>
+  <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
+  <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
 </root>

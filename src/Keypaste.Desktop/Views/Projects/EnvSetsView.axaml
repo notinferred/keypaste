@@ -253,6 +253,10 @@
                         <MenuItem Name="ProjectRename" Header="{x:Static res:Strings.RenameProjectLabel}" Command="{Binding BeginRenameCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
                         </MenuItem>
+                        <Separator />
+                        <MenuItem Name="ProjectRemoveStage" Header="{x:Static res:Strings.RemoveStageLabel}" Classes="danger" Command="{Binding BeginRemoveSelectedStageCommand}">
+                          <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Name="ProjectDelete" Header="{x:Static res:Strings.DeleteProjectLabel}" Classes="danger" Command="{Binding BeginDeleteCommand}">
                           <MenuItem.Icon><ctl:KpIcon Icon="trash" /></MenuItem.Icon>
                         </MenuItem>
@@ -814,27 +818,27 @@
     </DockPanel>
   </ctl:ListDetail>
 
-  <!-- Delete project… asks first, as a sheet over the window (422a): the stages and variables that go, then the linked folder; Cancel first and
-       holding the keyboard, and Delete never answers Return. -->
-  <ctl:WindowSheet Name="DeleteSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsConfirmingDelete, FallbackValue=False}">
+  <!-- Delete project… and Remove stage… ask first, in one sheet over the window: what goes and what stays; Cancel first and
+       holding the keyboard, and the button that removes never answers Return. -->
+  <ctl:WindowSheet Name="RemovalSheet" TakesKeyboard="True" IsOpen="{Binding OpenProject.IsConfirmingRemoval, FallbackValue=False}">
     <ctl:SheetBox Classes="sheet">
-      <StackPanel Name="DeleteQuestion" Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
-                  ctl:FormKeys.Cancel="{Binding CancelDeleteCommand, FallbackValue={x:Null}}">
-        <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding DeleteQuestion, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding DeleteQuestion, FallbackValue={x:Null}}" />
+      <StackPanel Classes="sheet-body" DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel"
+                  ctl:FormKeys.Cancel="{Binding CancelRemovalCommand, FallbackValue={x:Null}}">
+        <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Removal.Question, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding Removal.Question, FallbackValue={x:Null}}" />
         <ctl:Note>
           <Grid Classes="note-row" ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{x:Static res:Strings.DeleteProjectStatement}" />
+            <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding Removal.Statement, FallbackValue={x:Null}}" />
           </Grid>
         </ctl:Note>
-        <ctl:BoxedTable>
-          <ItemsControl ItemsSource="{Binding DeleteRows, FallbackValue={x:Null}}">
+        <ctl:BoxedTable IsVisible="{Binding Removal.HasRows, FallbackValue=False}">
+          <ItemsControl ItemsSource="{Binding Removal.Rows, FallbackValue={x:Null}}">
             <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:ProjectDeleteRow">
+              <DataTemplate x:DataType="vm:ProjectRemovalRow">
                 <Border Classes="boxed-row flush">
                   <Grid Classes="sheets-lands" ColumnDefinitions="Auto,*,Auto">
                     <ctl:KpIcon Icon="{Binding Icon}" />
-                    <TextBlock Grid.Column="1" Classes="lands" Text="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Classes="lands" Classes.words="{Binding !IsName}" Text="{Binding Name}" />
                     <TextBlock Grid.Column="2" Classes="amount" Text="{Binding Amount}" />
                   </Grid>
                 </Border>
@@ -844,8 +848,8 @@
         </ctl:BoxedTable>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Grid.Column="1">
-            <Button Name="CancelDelete" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand, FallbackValue={x:Null}}" />
-            <Button Name="ConfirmDelete" Classes="danger" Content="{Binding DeleteAction, FallbackValue={x:Null}}" Command="{Binding ConfirmDeleteCommand, FallbackValue={x:Null}}" />
+            <Button Name="CancelRemoval" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemovalCommand, FallbackValue={x:Null}}" />
+            <Button Name="ConfirmRemoval" Classes="danger" Content="{Binding Removal.Action, FallbackValue={x:Null}}" Command="{Binding ConfirmRemovalCommand, FallbackValue={x:Null}}" />
           </StackPanel>
         </Grid>
       </StackPanel>

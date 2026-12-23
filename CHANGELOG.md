@@ -49,6 +49,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Intel Macs:** The app and the `keypaste` command now come for Intel Macs too, as a DMG and an archive of their own, signed and notarized as Apple silicon's are, and Homebrew's cask and formula install them there. They need macOS 15 or later.
 - **Windows on Arm:** The app and the `keypaste` command now come for Windows on Arm, as an MSI and a ZIP of their own, signed as x64's are, and Scoop and winget install them there. They need Windows 11.
 - **Item icons in Findings:** A finding shows its item's icon, the same one the item list and the open item show for that kind of item. An icon another KeePass app stored for an item stays in the vault file, and keypaste doesn't show it.
+- **Remove a stage:** Remove stage… in a project's ⋯ menu, or in a stage's own menu, removes a stage after a sheet names what goes. Values typed in it move to Trash, from where they can be restored, and linked items stay.
 
 ### Improved
 

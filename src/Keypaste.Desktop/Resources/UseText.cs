@@ -737,6 +737,36 @@ internal static class UseText
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
 
+    /// <summary>"Remove the prod stage?"</summary>
+    internal static string RemoveStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveStageValue, stage);
+
+    /// <summary>What removing a stage no value was typed in does.</summary>
+    internal static string RemovesStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageValue, stage);
+
+    /// <summary>What removing a stage does to the values typed in it.</summary>
+    internal static string RemovesStageToTrash(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageToTrashValue, stage);
+
+    /// <summary>The same in a vault that keeps no Trash.</summary>
+    internal static string RemovesStageErasing(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageErasingValue, stage);
+
+    /// <summary>A value typed in the stage: "typed in prod · to Trash".</summary>
+    internal static string TypedInToTrash(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TypedInToTrashValue, stage);
+
+    /// <summary>The same in a vault that keeps no Trash: "typed in prod · erased".</summary>
+    internal static string TypedInErased(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TypedInErasedValue, stage);
+
+    /// <summary>"Remove prod", the button.</summary>
+    internal static string RemoveNamed(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveValue, stage);
+
+    /// <summary>"Removed prod."</summary>
+    internal static string RemovedStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovedStageValue, stage);
+
+    /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
+    internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
+
+    /// <summary>"1 linked value", "4 linked values".</summary>
+    internal static string LinkedValues(int count) => Plural(count, Strings.LinkedValuesOne, Strings.LinkedValues);
+
     /// <summary>"Renamed acme-api to billing."</summary>
     internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedProjectValue, from, to);
 

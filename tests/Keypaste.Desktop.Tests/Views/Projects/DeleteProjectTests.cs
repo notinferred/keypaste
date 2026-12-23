@@ -25,9 +25,9 @@ public sealed class DeleteProjectTests
         project.BeginDeleteCommand.Press();
         shell.Settle();
 
-        Assert.True(shell.Named<Button>("CancelDelete").IsFocused);
-        Assert.Equal(["dev", "work"], project.DeleteRows.Select(row => Path.GetFileName(row.Name)));
-        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        Assert.True(shell.Named<Button>("CancelRemoval").IsFocused);
+        Assert.Equal(["dev", "work"], project.Removal!.Rows.Select(row => Path.GetFileName(row.Name)));
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
         shell.Settle();
 
         Assert.Empty(Names(shell.Session));
@@ -43,7 +43,7 @@ public sealed class DeleteProjectTests
         project.BeginDeleteCommand.Press();
         File.WriteAllText(shell.Session.VaultPath!, "not a vault");
 
-        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
         shell.Settle();
 
         Assert.Equal(["billing"], Names(shell.Session));
@@ -57,13 +57,13 @@ public sealed class DeleteProjectTests
     {
         shell.OpenProject().BeginDeleteCommand.Press();
         shell.Settle();
-        Assert.True(shell.Named<Button>("ConfirmDelete").IsEffectivelyVisible);
+        Assert.True(shell.Named<Button>("ConfirmRemoval").IsEffectivelyVisible);
 
         shell.Shell.Vaults!.LockAlone(acme);
         shell.Shell.CountWhenAVaultChanged();
         shell.Settle();
 
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ConfirmDelete" && button.IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ConfirmRemoval" && button.IsEffectivelyVisible);
         Assert.Equal(["billing"], Names(shell.Session));
         return Task.CompletedTask;
     });
@@ -73,7 +73,7 @@ public sealed class DeleteProjectTests
     {
         var project = shell.OpenProject();
         project.BeginDeleteCommand.Press();
-        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
         shell.Settle();
 
         Assert.Equal(["shop"], Names(acme.Session));

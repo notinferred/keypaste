@@ -6,7 +6,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>
 /// Deleting an environment sends its own items to Trash and untags every other item, renaming it rewrites its tags and its
 /// own group so its own items stay its own, and each says first exactly what it does and writes nothing when the vault
-/// changed since.
+/// changed since; removing one stage does the same to that stage alone.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ProjectEditsTests : IDisposable
@@ -148,6 +148,95 @@ public sealed class ProjectEditsTests : IDisposable
         ProjectVariables.Set(_vault, "acme", "staging", "API_KEY", "staging-key");
 
         Assert.Equal("staging is already a stage of acme", StageRename.Preview(_vault, "acme", "prod", "staging").Refusal);
+    }
+
+    [Fact]
+    public void Removing_a_stage_trashes_its_own_items_and_untags_the_rest()
+    {
+        var home = ProjectVariables.Home("acme", "prod");
+        var removal = StageRemoval.Preview(_vault, "acme", "prod");
+
+        Assert.Null(removal.Refusal);
+        Assert.Equal([home], removal.ToTrash);
+        Assert.Equal([_stripe], removal.ToUntag.Select(kept => kept.Entry));
+        Assert.True(removal.TryApply(_vault, out var problem), problem);
+
+        Assert.Null(_vault.Find(home));
+        Assert.Equal(["env:acme", "finance"], _vault.Tags(_stripe)!.Order(StringComparer.Ordinal));
+        Assert.Equal("sk", _vault.ReadField(_stripe, "STRIPE_KEY"));
+        Assert.Equal(EnvOutcome.NoProfile, EnvResolution.List(_vault, "acme", "prod").Outcome);
+        Assert.Equal(["API_KEY", "STRIPE_KEY"], EnvResolution.List(_vault, "acme", "dev").Variables.Select(variable => variable.Key));
+    }
+
+    [Fact]
+    public void Restoring_a_removed_stages_item_brings_the_stage_back_under_its_id()
+    {
+        ProjectRecords.Ensure(_vault, "acme");
+        var before = ProjectRecords.Find(_vault, "acme")!.Stages.Single(stage => stage.Name == "prod").Id;
+        Assert.True(StageRemoval.Preview(_vault, "acme", "prod").TryApply(_vault, out _));
+
+        Assert.Equal(RestoreOutcome.Restored, _vault.RestoreRecycled(Assert.Single(_vault.ReadRecycled()).Id));
+
+        Assert.Equal("prod-key", EnvResolution.List(_vault, "acme", "prod").Variables.Single().Value);
+        Assert.Equal(before, ProjectRecords.Find(_vault, "acme")!.Stages.Single(stage => stage.Name == "prod").Id);
+    }
+
+    [Fact]
+    public void An_own_item_in_another_stage_too_stays_when_one_is_removed()
+    {
+        var home = ProjectVariables.Home("acme", "prod");
+        Assert.True(_vault.AddTag(home, "env:acme:staging"));
+
+        var removal = StageRemoval.Preview(_vault, "acme", "prod");
+        Assert.Empty(removal.ToTrash);
+        Assert.True(removal.TryApply(_vault, out var problem), problem);
+
+        Assert.Equal(["env:acme:staging"], _vault.Tags(home));
+    }
+
+    [Fact]
+    public void An_own_item_another_stages_item_references_stays_and_so_does_what_it_references()
+    {
+        var store = new EnvStore(_vault);
+        Assert.Null(store.Set("acme", "prod", "ROOT", "root").Refusal);
+        Assert.Null(store.Set("acme", "prod", "ALONE", "alone").Refusal);
+        var held = _vault.ReadTags().Select(tagged => tagged.Name).ToList();
+        var middle = held.Single(entry => entry.Title == "ROOT");
+        var root = held.Single(entry => entry == ProjectVariables.Home("acme", "prod"));
+        Assert.True(_vault.SetFields(middle, [new FieldWrite("ROOT", FieldReferences.To(root, "API_KEY"))]));
+        Assert.True(_vault.SetFields(_stripe, [new FieldWrite("STRIPE_KEY", FieldReferences.To(middle, "ROOT"))]));
+
+        var removal = StageRemoval.Preview(_vault, "acme", "prod");
+        Assert.Equal(["ALONE"], removal.ToTrash.Select(entry => entry.Title));
+        Assert.True(removal.TryApply(_vault, out var problem), problem);
+
+        var followed = _vault.FollowReference(_stripe, "STRIPE_KEY");
+        Assert.Null(followed?.Refusal);
+        Assert.Equal(root, followed?.Source);
+    }
+
+    [Theory]
+    [InlineData("dev", "dev can't be removed")]
+    [InlineData("qa", "no item is in acme/qa")]
+    public void A_stage_removal_that_is_not_sound_is_refused_and_writes_nothing(string stage, string reason)
+    {
+        var removal = StageRemoval.Preview(_vault, "acme", stage);
+
+        Assert.Contains(reason, removal.Refusal, StringComparison.Ordinal);
+        Assert.False(removal.TryApply(_vault, out _));
+        Assert.NotNull(_vault.Find(ProjectVariables.Home("acme", "dev")));
+        Assert.Empty(_vault.ReadRecycled());
+    }
+
+    [Fact]
+    public void A_stage_removal_shown_before_the_vault_changed_writes_nothing()
+    {
+        var removal = StageRemoval.Preview(_vault, "acme", "prod");
+        Assert.True(_vault.AddTag(_shared, "env:acme:prod"));
+
+        Assert.False(removal.TryApply(_vault, out var problem));
+        Assert.Contains("changed since this was shown", problem, StringComparison.Ordinal);
+        Assert.NotNull(_vault.Find(ProjectVariables.Home("acme", "prod")));
     }
 
     [Fact]

@@ -402,7 +402,12 @@ internal sealed class AppCommands : IShellMenus
         _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
-        _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" }];
+        _stageMenu =
+        [
+            new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" },
+            _line,
+            new AppCommand(Strings.RemoveStageLabel, [], () => Target<EnvProfileColumn>() is { Remove: not null }, () => Target<EnvProfileColumn>()?.Remove?.Execute(null)) { Icon = "trash", IsDestructive = true },
+        ];
         _vaultMenu =
         [
             new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },

@@ -34,6 +34,7 @@ public sealed class UseTextTests
         ["NotKeypastesCounted.count"] = "said only past the few files a line names, so never of one",
         ["SaveCounts.added"] = "a button's count after its verb: Add 1",
         ["SaveCounts.replaced"] = "a button's count after its verb: Replace 1",
+        ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",
         ["ConnectTools.count"] = "never one: a single tool's button names it instead, Connect Cursor",
         ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
     };

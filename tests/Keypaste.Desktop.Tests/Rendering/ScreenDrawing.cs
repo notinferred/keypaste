@@ -3088,7 +3088,7 @@ internal static partial class ScreenDrawing
         project.CancelRenameCommand.Execute(null);
         project.BeginDeleteCommand.Execute(null);
         Save(window, output, "49b-env-delete");
-        project.CancelDeleteCommand.Execute(null);
+        project.CancelRemovalCommand.Execute(null);
 
         // A .env from anywhere, with its two choices.
         var downloads = Directory.CreateDirectory(Path.Combine(demo.Home, "downloads")).FullName;

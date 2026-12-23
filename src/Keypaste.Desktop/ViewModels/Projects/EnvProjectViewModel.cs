@@ -122,9 +122,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         CancelRenameStageCommand = new RelayCommand(CancelRenameStage, () => IsRenamingStage);
         ConfirmRenameCommand = new AsyncRelayCommand(ConfirmRenameAsync, () => IsRenaming && RenameProblem is null);
         CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming);
-        BeginDeleteCommand = new RelayCommand(BeginDelete);
-        ConfirmDeleteCommand = new AsyncRelayCommand(ConfirmDeleteAsync, () => IsConfirmingDelete);
-        CancelDeleteCommand = new RelayCommand(CancelDelete, () => IsConfirmingDelete);
         ShowItemsCommand = new RelayCommand(ShowItems);
         ConfirmTagChangeCommand = new AsyncRelayCommand(ConfirmTagChangeAsync, () => PendingTagChange is not null);
         CancelTagChangeCommand = new RelayCommand(CancelTagChange, () => PendingTagChange is not null);
@@ -303,6 +300,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             if (SetProperty(ref _selectedProfile, value))
             {
                 BeginRenameSelectedStageCommand.NotifyCanExecuteChanged();
+                BeginRemoveSelectedStageCommand.NotifyCanExecuteChanged();
                 OnPropertyChanged(nameof(SelectedIsProtected));
                 if (!_renamingSelected)
                 {
@@ -349,7 +347,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Whether a form, preview or confirmation is open or a variable is ready to save.</summary>
     internal bool IsFormOpen =>
         Paste.CanSaveNew || Paste.IsPreviewing || IsAddingProfile || IsReplacing || IsRemoving || IsAddingEntry || IsConfirmingTagChange
-        || Folder.IsReviewingMove || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingDelete || IsRenamingStage;
+        || Folder.IsReviewingMove || Copy.IsConfirmingCopy || IsRenaming || IsConfirmingRemoval || IsRenamingStage;
 
     /// <summary>The variable whose value is being replaced, or null.</summary>
     /// <remarks>
@@ -693,6 +691,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             CloseEntryForms();
             Copy.Refresh([]);
             Seal.Refresh();
+            Removal = null;
             Profiles = [];
             Matrix = null;
             Columns = [];
@@ -736,6 +735,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         RecordNotice = Unmatched(vault);
 
         Layout();
+        BeginRemoveSelectedStageCommand.NotifyCanExecuteChanged();
         ListEnvironments(vault);
         Folder.Refresh([.. Columns.Select(column => column.Name)]);
         Copy.Refresh(referenceKeys);
@@ -858,6 +858,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 ShowsDefault = _catalog?.Find(Name) is null && string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal),
                 IsRenaming = string.Equals(profile.Name, RenamingStage, StringComparison.Ordinal),
                 Rename = string.Equals(profile.Name, EnvProfileNames.Default, StringComparison.Ordinal) ? null : new RelayCommand(() => BeginRenameStage(profile.Name)),
+                Remove = CanRemoveStage(profile.Name) ? new RelayCommand(() => BeginRemoveStage(profile.Name)) : null,
                 MissingCount = Rows.Count(row => row.Cells.Any(cell => cell.IsMissing && string.Equals(cell.Profile, profile.Name, StringComparison.Ordinal))),
             }),
         ];
@@ -1061,9 +1062,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand CancelRenameCommand { get; }
 
-    /// <summary>Told the project and the stage renamed or removed, by its old name, or null once the project is deleted, so a terminal allowed to load it asks again.</summary>
-    internal Action<string, string?>? EndTerminalGrants { get; init; }
-
     /// <summary>The stage whose name is being edited in place, or null.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRenamingStage), nameof(IsFormOpen))]
@@ -1128,7 +1126,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     {
         CloseKeyForms();
         CancelRename();
-        CancelDelete();
+        CancelRemoval();
         _stageRename = null;
         _stageRenameTo = stage;
         OnPropertyChanged(nameof(StageRenameTo));
@@ -1222,39 +1220,13 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Layout();
     }
 
-    /// <summary>Whether Delete… waits for its answer.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsFormOpen))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmDeleteCommand), nameof(CancelDeleteCommand))]
-    internal partial bool IsConfirmingDelete { get; private set; }
-
-    /// <summary>The question Delete… asks, naming the environment.</summary>
-    internal string DeleteQuestion => UseText.DeleteEnvironment(DisplayName);
-
-    /// <summary>What Delete project… lists as going (422a): the stages with how many there are and the variables, then each linked folder.</summary>
-    internal IReadOnlyList<ProjectDeleteRow> DeleteRows =>
-    [
-        new("braces", string.Join(" · ", Profiles.Select(profile => EntryNameSanitizer.Sanitize(profile.Name).Text)), UseText.StagesAndVariables(Profiles.Count, Count)),
-        .. Seal.AllowedFolders.Select(folder => new ProjectDeleteRow("folder", folder.Shown, Strings.LinkedFolder)),
-    ];
-
-    /// <summary>Delete's button, naming the project it deletes.</summary>
-    internal string DeleteAction => UseText.DeleteNamed(DisplayName);
-
-    internal RelayCommand BeginDeleteCommand { get; }
-
-    internal AsyncRelayCommand ConfirmDeleteCommand { get; }
-
-    internal RelayCommand CancelDeleteCommand { get; }
-
     private ProjectRename? _rename;
-    private ProjectDeletion? _deletion;
     private string _renameTo = string.Empty;
 
     private void BeginRename()
     {
         CloseKeyForms();
-        CancelDelete();
+        CancelRemoval();
         _renameTo = Name;
         OnPropertyChanged(nameof(RenameTo));
         _rename = null;
@@ -1327,53 +1299,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         IsRenaming = false;
         _rename = null;
         RenameProblem = null;
-    }
-
-    private void BeginDelete()
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault)
-        {
-            _report("The vault is locked. Unlock it, then try again.");
-            return;
-        }
-
-        CloseKeyForms();
-        CancelRename();
-        _deletion = ProjectDeletion.Preview(vault, Name);
-        OnPropertyChanged(nameof(DeleteRows));
-        IsConfirmingDelete = true;
-        _report(null);
-    }
-
-    private async Task ConfirmDeleteAsync()
-    {
-        var deletion = _deletion;
-        CancelDelete();
-
-        if (deletion is not null && (deletion.ToTrash.Count > 0 || deletion.ToUntag.Count > 0))
-        {
-            string? stopped = null;
-            var write = await _session.WriteAsync(vault => deletion.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
-
-            if (stopped is { Length: > 0 } || write.Outcome != WriteOutcome.Saved)
-            {
-                _report(stopped is { Length: > 0 } ? EntryNameSanitizer.SanitizeProse(stopped, 1024).Text.TrimEnd('.') + "." : write.Problem("delete it again"));
-                return;
-            }
-        }
-
-        EndTerminalGrants?.Invoke(Name, null);
-        _report(Seal.RemoveAll());
-        _announce(UseText.DeletedEnvironment(DisplayName), ToastTone.Success);
-        Deleted?.Invoke();
-    }
-
-    private void CancelDelete()
-    {
-        IsConfirmingDelete = false;
-        _deletion = null;
     }
 
     /// <summary>Hands a row its value, and takes it away from whichever row had it.</summary>

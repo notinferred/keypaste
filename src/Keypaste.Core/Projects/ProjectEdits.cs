@@ -310,9 +310,7 @@ public sealed class StageRename
         ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(renamed);
 
-        var retagged = (IReadOnlyList<ProjectTagged>)[.. ProjectEdit.Members(vault, project)
-            .Select(tagged => tagged with { Tags = [.. tagged.Tags.Where(tag => string.Equals(ProjectTag.Read(tag).Environment, stage, StringComparison.Ordinal))] })
-            .Where(tagged => tagged.Tags.Count > 0)];
+        var retagged = ProjectEdit.MembersOf(vault, project, stage);
         var stages = ProjectCatalog.Read(vault).Find(project)?.Environments.Select(environment => environment.Name).ToList() ?? [];
         string? refusal = null;
 
@@ -394,6 +392,128 @@ public sealed class StageRename
 
         problem = string.Empty;
         return true;
+    }
+}
+
+/// <summary>
+/// What removing one stage of an environment does, read before anything is written: its own items, under <c>env/&lt;environment&gt;</c>
+/// and in no other stage or environment, go to the recycle bin; every other item in it loses the stage's tag and stays.
+/// </summary>
+/// <remarks>
+/// <para>
+/// An own item that an item staying behind references stays too, untagged, so no other stage loses a value with this one. A recycled
+/// item keeps its history and is restored from Trash with its tags, which brings the stage back; the project's record keeps the
+/// stage's ID for that.
+/// </para>
+/// <para><c>dev</c> is refused, as <see cref="StageRename"/> refuses it: it is the stage a command uses when it names none.</para>
+/// </remarks>
+public sealed class StageRemoval
+{
+    private StageRemoval(string project, string stage, IReadOnlyList<EntryName> toTrash, IReadOnlyList<ProjectTagged> toUntag, bool recycles, string? refusal)
+    {
+        Project = project;
+        Stage = stage;
+        Recycles = recycles;
+        ToTrash = toTrash;
+        ToUntag = toUntag;
+        Refusal = refusal;
+    }
+
+    /// <summary>The environment.</summary>
+    public string Project { get; }
+
+    /// <summary>The stage.</summary>
+    public string Stage { get; }
+
+    /// <summary>The stage's own items, which go to the recycle bin.</summary>
+    public IReadOnlyList<EntryName> ToTrash { get; }
+
+    /// <summary>Whether <see cref="ToTrash"/> can be restored afterwards: false in a vault that keeps no recycle bin, which deletes them.</summary>
+    public bool Recycles { get; }
+
+    /// <summary>The other items in the stage, which lose its tag and stay where they are.</summary>
+    public IReadOnlyList<ProjectTagged> ToUntag { get; }
+
+    /// <summary>Why it cannot be removed, or null.</summary>
+    public string? Refusal { get; }
+
+    /// <summary>Reads what removing the stage does, writing nothing.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The environment.</param>
+    /// <param name="stage">The stage.</param>
+    /// <returns>The removal, or why not in <see cref="Refusal"/>.</returns>
+    public static StageRemoval Preview(Vault vault, string project, string stage)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+
+        var tagged = ProjectEdit.MembersOf(vault, project, stage);
+        var refusal = string.Equals(stage, EnvProfileNames.Default, StringComparison.Ordinal)
+            ? "dev can't be removed: it is the stage a command uses when it names none"
+            : tagged.Count == 0 ? $"no item is in {EntryNameSanitizer.Sanitize(project).Text}/{stage}" : null;
+        var trash = tagged.Where(member => IsOwn(vault, member.Entry, project, stage)).Select(member => member.Entry).ToList();
+        KeepReferenced(vault, trash);
+
+        return new StageRemoval(project, stage, trash, [.. tagged.Where(member => !trash.Contains(member.Entry))], vault.RecyclesItems, refusal);
+    }
+
+    /// <summary>Removes the stage as previewed, or nothing when the vault no longer holds what the preview read.</summary>
+    /// <param name="vault">The open vault, which the caller saves.</param>
+    /// <param name="problem">Why nothing was written, or empty.</param>
+    /// <returns>Whether anything was written.</returns>
+    public bool TryApply(Vault vault, out string problem)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        var now = Preview(vault, Project, Stage);
+
+        if ((now.Refusal ?? Refusal) is { } refused)
+        {
+            problem = refused;
+            return false;
+        }
+
+        if (!now.ToTrash.SequenceEqual(ToTrash) || !now.ToUntag.SequenceEqual(ToUntag) || now.Recycles != Recycles)
+        {
+            problem = $"{EntryNameSanitizer.Sanitize(Project).Text}/{Stage} changed since this was shown, so nothing was removed; look at it again";
+            return false;
+        }
+
+        foreach (var kept in ToUntag)
+        {
+            vault.RemoveTags(kept.Entry, kept.Tags);
+        }
+
+        foreach (var entry in ToTrash)
+        {
+            vault.RemoveEntry(entry, out _);
+        }
+
+        problem = string.Empty;
+        return true;
+    }
+
+    private static bool IsOwn(Vault vault, EntryName entry, string project, string stage) =>
+        EnvConvention.IsHomeGroup(vault.GroupNamesOf(entry) ?? [], project)
+        && (vault.Tags(entry) ?? []).Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member)
+            .All(tag => string.Equals(tag.Project, project, StringComparison.Ordinal) && string.Equals(tag.Environment, stage, StringComparison.Ordinal));
+
+    /// <summary>Takes out of <paramref name="trash"/> each item another item that stays references, and those it references in turn.</summary>
+    private static void KeepReferenced(Vault vault, List<EntryName> trash)
+    {
+        var references = vault.ReadReferences();
+
+        while (true)
+        {
+            var going = trash.Select(entry => entry.Uuid).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var needed = references.Where(held => !going.Contains(held.Key)).SelectMany(held => held.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (trash.RemoveAll(entry => entry.Uuid is { } uuid && needed.Contains(uuid)) == 0)
+            {
+                return;
+            }
+        }
     }
 }
 
@@ -494,7 +614,7 @@ public static class ProjectReferenceRename
     public static bool TryWrite(string path, string text, out string error) => EnvReferenceFile.TryWrite(path, text, replace: true, out error);
 }
 
-/// <summary>What deleting and renaming an environment share.</summary>
+/// <summary>What deleting and renaming an environment and its stages share.</summary>
 internal static class ProjectEdit
 {
     /// <summary>Every live item tagged into the environment, with its member tags for it, in the vault's order.</summary>
@@ -505,6 +625,14 @@ internal static class ProjectEdit
             .Select(tagged => new ProjectTagged(
                 tagged.Name,
                 [.. tagged.Tags.Where(tag => ProjectTag.Read(tag) is { Kind: ProjectTagKind.Member } read && string.Equals(read.Project, project, StringComparison.Ordinal))]))
+            .Where(tagged => tagged.Tags.Count > 0),
+    ];
+
+    /// <summary>Every live item tagged into one stage of the environment, with its member tags for that stage.</summary>
+    internal static IReadOnlyList<ProjectTagged> MembersOf(Vault vault, string project, string stage) =>
+    [
+        .. Members(vault, project)
+            .Select(tagged => tagged with { Tags = [.. tagged.Tags.Where(tag => string.Equals(ProjectTag.Read(tag).Environment, stage, StringComparison.Ordinal))] })
             .Where(tagged => tagged.Tags.Count > 0),
     ];
 }

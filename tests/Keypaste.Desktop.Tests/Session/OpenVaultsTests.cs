@@ -358,8 +358,17 @@ public sealed class OpenVaultsTests : IDisposable
     public Task Deleting_a_project_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
     {
         project.BeginDeleteCommand.Press();
-        await project.ConfirmDeleteCommand.ExecuteAsync(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
         Assert.Empty(_acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
+    });
+
+    /// <summary>Removing the stage ends it, as renaming it does.</summary>
+    [Fact]
+    public Task Removing_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
+    {
+        project.Columns.Single(column => column.Name == "staging").Remove!.Execute(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(project.Columns, column => column.Name == "staging");
     });
 
     /// <summary>A project that couldn't be deleted is still there, so what a terminal was allowed stays.</summary>
@@ -370,7 +379,7 @@ public sealed class OpenVaultsTests : IDisposable
             project.BeginDeleteCommand.Press();
             var held = File.ReadAllBytes(AcmePath);
             File.WriteAllText(AcmePath, "not a vault");
-            await project.ConfirmDeleteCommand.ExecuteAsync(null);
+            await project.ConfirmRemovalCommand.ExecuteAsync(null);
             File.WriteAllBytes(AcmePath, held);
             Assert.Equal(["acme-api"], _acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
         },
