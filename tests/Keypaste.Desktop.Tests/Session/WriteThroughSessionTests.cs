@@ -303,6 +303,48 @@ public sealed class WriteThroughSessionTests
         Assert.NotNull(session.Unlocked!.Find("MINE"));
     }
 
+    /// <summary>An edit taken back leaves an earlier unsaved one, by its name too, since that one is still in the open vault and no save has written it.</summary>
+    [Fact]
+    public async Task An_edit_taken_back_leaves_what_was_unsaved_before_it()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        File.WriteAllText(VaultBackups.DirectoryFor(fixture.Path_), "not a directory");
+        Assert.True(session.Write(vault => Add(vault, "EARLIER"), added => added).Unwritten);
+
+        var write = await session.WriteOrTakeBackAsync(vault => Add(vault, "MINE"), added => added);
+
+        Assert.Equal(WriteOutcome.Failed, write.Outcome);
+        Assert.False(write.Unwritten);
+        Assert.Null(session.Unlocked!.Find("MINE"));
+        Assert.NotNull(session.Unlocked.Find("EARLIER"));
+        Assert.Equal(["EARLIER"], session.Unsaved.Select(name => name.Title));
+    }
+
+    /// <summary>An edit whose own save another program's save refused, but which the merge then wrote, is saved and stays.</summary>
+    [Fact]
+    public async Task An_edit_a_merge_wrote_is_not_taken_back()
+    {
+        using var fixture = new TempVault();
+#pragma warning disable CA2000
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        var session = authority.Session;
+        Unlock(session, fixture);
+        SaveElsewhere(fixture, "ELSEWHERE");
+
+        var write = await session.WriteOrTakeBackAsync(vault => Add(vault, "MINE"), added => added);
+
+        Assert.Equal(WriteOutcome.Saved, write.Outcome);
+        Assert.Null(write.Problem("add this again"));
+        Assert.False(session.HasUnsaved);
+        Assert.NotNull(session.Unlocked!.Find("MINE"));
+        var onDisk = TitlesOnDisk(fixture);
+        Assert.Contains("ELSEWHERE", onDisk);
+        Assert.Contains("MINE", onDisk);
+    }
+
     [Fact]
     public void A_vault_that_locks_during_the_edit_is_reported_locked()
     {

@@ -330,6 +330,96 @@ public sealed class ProjectVariablesDrawnTests
         }
     });
 
+    /// <summary>
+    /// A variable open beside All items, which has no row for it, stays open while folders change and through their Undo, its unsaved edit too, and
+    /// Back by keyboard then goes to the list's first item. Moved out of its project it is an item like any other, and Undo leaves it open as a variable.
+    /// </summary>
+    [Theory]
+    [InlineData("rename", false)]
+    [InlineData("rename", true)]
+    [InlineData("delete", false)]
+    [InlineData("delete", true)]
+    [InlineData("move", false)]
+    public Task An_open_variable_stays_open_while_folders_change(string change, bool edits) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-variables-", vault =>
+        {
+            OwnItem(vault);
+            vault.AddEntry(new VaultEntry { Title = "console", Username = "ada", Password = "a-password-7Jq2", GroupPath = "Work" });
+        });
+        shell.Window.Width = 720;
+        shell.Window.Height = 520;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.OpenEntry(_stripe with { Uuid = shell.Session.Unlocked!.EntryUuid(_stripe) }, shell.Session);
+        RenderedShell.Drain();
+        var items = Assert.IsType<EntriesViewModel>(shell.Shell.Content);
+        var listed = items.Rows.Select(row => row.Title).ToList();
+
+        if (edits)
+        {
+            items.Detail!.EditCommand.Execute(null);
+            items.Detail.DraftUsername = "typed";
+        }
+
+        if (change == "move")
+        {
+            Assert.True(items.MoveChosenAsync("Work").Finish());
+            Assert.Contains("STRIPE_KEY", items.Rows.Select(row => row.Title));
+        }
+        else
+        {
+            var work = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+
+            if (change == "rename")
+            {
+                shell.Shell.RenameFolder(work);
+                shell.Shell.FolderPrompt!.Name = "Job";
+            }
+            else
+            {
+                shell.Shell.DeleteFolder(work);
+            }
+
+            shell.Shell.FolderPrompt!.ConfirmCommand.Execute(null);
+        }
+
+        shell.Settle();
+        AssertOpen();
+
+        if (change != "rename")
+        {
+            Assert.Single(shell.Shell.Toasts.Shown).ActCommand.Execute(null);
+            shell.Settle();
+            AssertOpen();
+        }
+
+        Assert.Equal(listed, items.Rows.Select(row => row.Title));
+
+        if (edits)
+        {
+            items.Detail!.SaveCommand.Execute(null);
+            shell.Settle();
+            Assert.Equal("typed", shell.Session.Unlocked!.Find(_stripe)?.Username);
+            AssertOpen();
+        }
+
+        Assert.True(shell.Named<Button>("BackToList").Focus(NavigationMethod.Tab));
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.Null(items.Detail);
+        Assert.Same(items.Rows[0], Assert.IsType<ListBoxItem>(shell.Window.FocusManager!.GetFocusedElement()).DataContext);
+
+        void AssertOpen()
+        {
+            Assert.False(shell.Shell.HasFolderPrompt);
+            Assert.Equal("STRIPE_KEY", items.Selected?.DisplayTitle);
+            Assert.Equal("STRIPE_KEY", items.Detail?.DisplayTitle);
+            Assert.Equal(edits && items.Detail!.IsEditing ? "typed" : null, items.Detail!.IsEditing ? items.Detail.DraftUsername : null);
+        }
+    });
+
     // The headless platform's list adds a row on Control whatever the system.
     private const RawInputModifiers _command = RawInputModifiers.Control;
 

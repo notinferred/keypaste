@@ -423,9 +423,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// </remarks>
     internal EntryRow? Selected
     {
-        get => _selection is not null && !IsAdding
-            ? Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null)
-            : null;
+        get => IsAdding ? null : OpenRow;
         set
         {
             // The list writes the row it was just told to show, which is no choice to act on.
@@ -443,6 +441,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             MoveSelection(row.Name, SessionOf(row));
         }
     }
+
+    /// <summary>The open item where the list holds it: its row, or a variable's own where the list leaves variables out.</summary>
+    private EntryRow? OpenRow => _selection is null
+        ? null
+        : Rows.FirstOrDefault(IsSelected) ?? (LeavesOutVariables ? _all.FirstOrDefault(row => row.IsVariable && IsSelected(row)) : null);
 
     private bool _changeHeldOff;
 
@@ -782,7 +785,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Filter();
         ApplyAttention();
 
-        if (holdsOpenItem || Rows.Any(row => row.Is(wanted) && SameVault(row, wantedVault)))
+        if (holdsOpenItem || OpenRow is not null)
         {
             SelectIfListed(wanted, wantedVault);
         }
