@@ -1205,6 +1205,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             }
         }
 
+        // Locked while it asked: the form stays, and offers the copy that answer kept.
+        if (!_disposed && !_session.IsUnlocked)
+        {
+            Look();
+        }
+
         if (_disposed && _session.SessionId == unlock)
         {
             _unlocked();

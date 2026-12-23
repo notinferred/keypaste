@@ -88,8 +88,8 @@ public sealed class AwayLockTests
     });
 
     /// <summary>
-    /// One vault still saving holds up neither the others' locks nor the computer past the system's limit; its save is never cut short,
-    /// and it locks once that save is done.
+    /// One vault still saving holds up neither the others' locks nor the computer past the system's limit; a save the window queued that
+    /// ends inside the lock's own wait reaches the file, and the vault locks after it.
     /// </summary>
     [Fact]
     public Task A_slow_save_holds_up_no_other_lock_and_reaches_the_file_before_its_vault_locks() => HeadlessSession.On(async () =>
@@ -125,6 +125,46 @@ public sealed class AwayLockTests
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, slow.TryUnlock(fixture.Path_, master.Value));
         Assert.NotNull(slow.Unlocked!.Find("slow"));
+    });
+
+    /// <summary>
+    /// A password unlock whose Touch ID question is still open when the computer sleeps: the vault locks under the question, and the
+    /// answer opens no window on it. The screen was already there from the lock before, so the lock under the question replaces nothing.
+    /// </summary>
+    [Fact]
+    public Task An_answer_given_after_the_computer_slept_leaves_the_unlock_screen_up() => HeadlessSession.On(async () =>
+    {
+        using var fixture = new TempVault();
+        var touchId = new FakeQuickUnlockKeys("Touch ID");
+        using var running = await Running.UnlockedAsync(fixture, touchId);
+        var session = running.App.Vaults!.InView.Session;
+        await running.App.Vaults.LockAllAsync(VaultLockReason.Manual);
+        await Eventually.HoldsAsync(() => running.Root is UnlockView, TimeSpan.FromSeconds(10), "the lock never reached the window");
+        var screen = running.Root;
+        var form = running.Form;
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        touchId.WhileAsking = () =>
+        {
+            asked.Set();
+            answer.Wait(TimeSpan.FromSeconds(20));
+        };
+
+        var unlocking = running.UnlockAsync(fixture);
+        await Eventually.HoldsAsync(() => asked.IsSet, TimeSpan.FromSeconds(10), "Touch ID never asked");
+        Assert.True(session.IsUnlocked);
+        await running.System.SleepAsync();
+        Assert.False(session.IsUnlocked);
+        answer.Set();
+        await unlocking;
+        WindowInput.Drain();
+
+        Assert.Same(screen, running.Root);
+        Assert.Equal((0, string.Empty, true), (form.MaskedLength, form.Message, form.Resumable));
+
+        touchId.WhileAsking = null;
+        await running.UnlockAsync(fixture);
+        await Eventually.HoldsAsync(() => running.Root is ShellView, TimeSpan.FromSeconds(10), "the vault never opened again");
     });
 
     private static bool HoldsKey(Vault vault)
@@ -279,7 +319,7 @@ public sealed class AwayLockTests
     {
         private readonly ClassicDesktopStyleApplicationLifetime _lifetime = new();
 
-        private Running(TempVault fixture)
+        private Running(TempVault fixture, IQuickUnlockKeys? quickUnlock)
         {
             ClosingTheMainWindowTests.Attach(_lifetime);
             App = new App
@@ -287,7 +327,7 @@ public sealed class AwayLockTests
                 KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = new DesktopPreferences(fixture.Home),
                 Clipboards = _ => Clipboard,
-                QuickUnlockKeys = () => null,
+                QuickUnlockKeys = () => quickUnlock,
                 AwayFor = () => System,
             };
             App.Launch(_lifetime);
@@ -306,19 +346,27 @@ public sealed class AwayLockTests
 
         internal ShellViewModel Shell => Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(Root).DataContext);
 
-        internal static async Task<Running> UnlockedAsync(TempVault fixture)
+        internal UnlockViewModel Form => Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(Root).DataContext);
+
+        /// <summary>Unlocks the vault with its password on the unlock screen.</summary>
+        internal Task UnlockAsync(TempVault fixture)
         {
-            var running = new Running(fixture);
-            running._lifetime.MainWindow!.Show();
-            var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(running.Root).DataContext);
-            Assert.True(unlock.Offer(fixture.Path_));
+            var form = Form;
+            Assert.True(form.Offer(fixture.Path_));
 
             foreach (var c in TempVault.Password)
             {
-                unlock.Type(c);
+                form.Type(c);
             }
 
-            await unlock.UnlockAsync();
+            return form.UnlockAsync();
+        }
+
+        internal static async Task<Running> UnlockedAsync(TempVault fixture, IQuickUnlockKeys? quickUnlock = null)
+        {
+            var running = new Running(fixture, quickUnlock);
+            running._lifetime.MainWindow!.Show();
+            await running.UnlockAsync(fixture);
             await Eventually.HoldsAsync(() => running.Root is ShellView, TimeSpan.FromSeconds(10), "the vault never opened");
             return running;
         }

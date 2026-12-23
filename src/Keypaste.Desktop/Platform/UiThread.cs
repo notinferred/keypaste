@@ -32,14 +32,17 @@ internal static class UiThread
             return;
         }
 
+        var dispatcher = Application.Current!.Dispatcher;
         var frame = new DispatcherFrame();
         _ = StopAsync();
-        Application.Current!.Dispatcher.PushFrame(frame);
+        dispatcher.PushFrame(frame);
 
         async Task StopAsync()
         {
             await work.WaitAsync(limit).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            frame.Continue = false;
+
+            // From a job on the thread itself: Windows's loop sleeps through a frame ended elsewhere until its next message.
+            dispatcher.Post(() => frame.Continue = false, DispatcherPriority.Send);
         }
     }
 

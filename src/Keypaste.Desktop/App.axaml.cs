@@ -1161,7 +1161,7 @@ internal sealed partial class App : Application, IDisposable
     /// Locks every vault as the computer sleeps or its screen locks, off the UI thread, so the clipboard and the window are given back
     /// meanwhile whatever a vault still has to save.
     /// </summary>
-    /// <returns>Completes once the copied value, each vault's key and the vault on screen are gone.</returns>
+    /// <returns>Completes once the copied value, each open vault's key and the vault on screen are gone; an unlock under way is not waited for.</returns>
     private async Task LockWhileAwayAsync(VaultLockReason reason)
     {
         // The unlock screen can hold a checked backup's password one click from an open vault, so that goes too.
@@ -1546,6 +1546,12 @@ internal sealed partial class App : Application, IDisposable
     private void OnUnlocked(int screen)
     {
         if (_window is null || _session is null)
+        {
+            return;
+        }
+
+        // A lock that came while Touch ID or Windows Hello still asked closed the vault again, so the unlock screen stays.
+        if (!_session.IsUnlocked)
         {
             return;
         }

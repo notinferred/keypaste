@@ -3,7 +3,7 @@ namespace Keypaste.Desktop.Platform;
 /// <summary>Finishes what must be done before the computer sleeps, then lets it, or lets it at the limit whatever is left.</summary>
 /// <remarks>
 /// A system that is not answered sleeps anyway once its own limit passes, so the limit given here is below that one. What is still
-/// going then is left to go on: it finishes before the computer is asleep, or once it wakes.
+/// going then is left to go on, before the computer is asleep or once it wakes.
 /// </remarks>
 internal static class BeforeSleep
 {
