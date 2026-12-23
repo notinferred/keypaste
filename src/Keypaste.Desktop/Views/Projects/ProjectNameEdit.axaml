@@ -15,6 +15,7 @@
         <ctl:KpIcon Classes="place-icon" Icon="box" VerticalAlignment="Center" />
         <TextBox Name="RenameTo" Grid.Column="1" Classes="bare mono" VerticalAlignment="Center"
                  Text="{Binding RenameTo, FallbackValue={x:Null}}"
+                 DataValidationErrors.HasErrors="{Binding HasRenameProblem, FallbackValue=False}"
                  ctl:FocusOn.Requests="{Binding RenameFocusRequests, FallbackValue=0}"
                  AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
         <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding $parent[projects:ProjectNameEdit].Count}" />

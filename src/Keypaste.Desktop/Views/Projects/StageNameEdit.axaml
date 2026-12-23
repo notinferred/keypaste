@@ -14,6 +14,7 @@
         <ctl:KpIcon Classes="row-kind" Icon="{Binding RenamingStageIcon, FallbackValue={x:Null}}" VerticalAlignment="Center" />
         <TextBox Name="StageRenameBox" Grid.Column="1" Classes="bare mono" VerticalAlignment="Center"
                  Text="{Binding StageRenameTo, FallbackValue={x:Null}}"
+                 DataValidationErrors.HasErrors="{Binding HasStageRenameProblem, FallbackValue=False}"
                  ctl:FocusOn.Requests="{Binding StageRenameFocusRequests, FallbackValue=0}"
                  AutomationProperties.Name="{x:Static res:Strings.StageName}" />
         <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding RenamingStageState, FallbackValue={x:Null}}" VerticalAlignment="Center" />
