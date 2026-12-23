@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Platform;
 /// through the runtime's <c>object_setClass</c>, once both are seen to lay out alike in memory. Where they don't, the card comes up without
 /// the keyboard, says so by its box, and takes it at a click, which macOS lets switch apps.
 /// </remarks>
-internal sealed class MacCardKeyboard : ICardKeyboard
+internal sealed class MacWindowKeyboard : IWindowKeyboard
 {
     private const string _objc = "/usr/lib/libobjc.A.dylib";
     private const nint _nonactivatingPanel = 1 << 7;
@@ -53,11 +53,11 @@ internal sealed class MacCardKeyboard : ICardKeyboard
         _ = Send(window, "makeFirstResponder:", view);
     }
 
-    public bool Holds(Window card)
+    public bool Holds(Window window)
     {
-        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(window);
 
-        return WindowOf(card) is var window and not 0 && Is(window, "isKeyWindow") && (IsPanel(window) || Is(App, "isActive"));
+        return WindowOf(window) is var native and not 0 && Is(native, "isKeyWindow") && (IsPanel(native) || Is(App, "isActive"));
     }
 
     public nint InUse()

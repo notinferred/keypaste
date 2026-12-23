@@ -42,7 +42,7 @@
         <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Classes="label" Text="New value" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource KpCardInputGap}">
-            <ctl:MaskedInput x:Name="ValueInput" Classes="field" Grid.Column="0"
+            <ctl:MaskedInput x:Name="ValueInput" Classes="field awaits-keyboard" Grid.Column="0"
                              DataContext="{Binding Value}" x:DataType="presentation:SecretField"
                              Sink="{Binding}" MaskedLength="{Binding MaskedLength}"
                              AutomationProperties.Name="{x:Static res:Strings.TheValueToSave}" />

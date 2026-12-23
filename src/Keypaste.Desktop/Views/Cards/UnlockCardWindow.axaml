@@ -60,7 +60,7 @@
           <TextBlock Name="CardPasswordPrompt" Classes="label field-label" Text="{Binding CardPasswordLabel}" />
           <ctl:MaskedInput Name="Password"
                            Sink="{Binding MasterInput}"
-                           Classes="field"
+                           Classes="field awaits-keyboard"
                            DataValidationErrors.HasErrors="{Binding IsPasswordRefused}"
                            Classes.busy="{Binding Busy}"
                            MaskedLength="{Binding MaskedLength}"

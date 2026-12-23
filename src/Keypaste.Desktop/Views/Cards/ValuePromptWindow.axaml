@@ -77,7 +77,7 @@
         <StackPanel Spacing="{StaticResource KpCardFieldGap}" IsVisible="{Binding OnValueStep}">
           <TextBlock Classes="label" Text="{Binding Variable, StringFormat='Value for {0}'}" />
           <!-- Its eye, inside its end, shows what was typed in place of the dots. -->
-          <ctl:MaskedInput x:Name="ValueInput" Classes="field"
+          <ctl:MaskedInput x:Name="ValueInput" Classes="field awaits-keyboard"
                            Sink="{Binding Value}" MaskedLength="{Binding Value.MaskedLength}" RevealSource="{Binding Revealed}"
                            AutomationProperties.Name="{x:Static res:Strings.TheValueToGive}" />
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpCardIconGap}">

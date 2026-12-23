@@ -18,7 +18,7 @@ namespace Keypaste.Desktop.Views.Cards;
 /// keypaste's menu bar or tray icon is, over whatever app is in front, without bringing keypaste's window forward. It takes the keyboard at once,
 /// so the master password goes into keypaste only, never the window that asked, but takes no key until <see cref="ArmingDelay"/> has passed
 /// with none typed, so typing already under way answers nothing and no end of it is left in the box (THREATS.md T-7). Its password field is
-/// disabled until then, and whenever the system has the keyboard elsewhere (<see cref="ICardKeyboard"/>), so the box looks ready only while what
+/// disabled until then, and whenever the system has the keyboard elsewhere (<see cref="KeyboardHold"/>), so the box looks ready only while what
 /// is typed lands in it. As it closes the keyboard goes back to the app the person was in. It is a second view on the vault's own unlock form.
 /// </summary>
 internal sealed partial class UnlockCardWindow : PromptWindow
@@ -29,6 +29,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private const string _arming = "arming";
 
     private readonly TimeProvider _clock;
+    private readonly KeyboardHold _hold;
     private UnlockViewModel? _form;
     private ITimer? _armTimer;
     private int _waits;
@@ -44,6 +45,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     internal UnlockCardWindow(TimeProvider clock)
     {
         _clock = clock;
+        _hold = new KeyboardHold(this, () => Keyboard, clock);
+        _hold.Held += (_, _) => Wait();
         AvaloniaXamlLoader.Load(this);
         FrameCard();
 
@@ -56,8 +59,6 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         Resized += (_, _) => Place();
         Activated += (_, _) =>
         {
-            Wait();
-
             // Read again, as a Mac can still name the app left before while the card loses the keyboard; keypaste's own or none tells nothing.
             if (!_asksSystem && Keyboard.InUse() is var inUse and not 0)
             {
@@ -76,7 +77,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         };
         Closing += (_, _) =>
         {
-            if (Keyboard.Holds(this))
+            if (_hold.Look())
             {
                 Keyboard.GiveBack(_earlier);
             }
@@ -115,8 +116,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <summary>Whether the card takes keys: it has had the keyboard for <see cref="ArmingDelay"/> with none typed.</summary>
     internal bool IsArmed { get; private set; }
 
-    /// <summary>How the card takes the keyboard on this system.</summary>
-    internal ICardKeyboard Keyboard { get; init; } = new SystemCardKeyboard();
+    /// <summary>How the card takes the keyboard on this system, and gives it back.</summary>
+    internal IWindowKeyboard Keyboard { get; init; } = new SystemWindowKeyboard();
 
     /// <summary>Shows the card over the app in use, remembered to be given the keyboard back, or the one <paramref name="replaced"/> remembered.</summary>
     /// <param name="replaced">The card this one takes the place of, still up so the keyboard passes from one to the other.</param>
@@ -164,10 +165,8 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         _armTimer.Dispose();
         _armTimer = null;
 
-        // Told it is active while the system keeps the keyboard elsewhere, the card hears nothing more when it is given it.
-        if (!Keyboard.Holds(this))
+        if (!_hold.Look())
         {
-            Wait();
             return;
         }
 

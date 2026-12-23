@@ -43,7 +43,7 @@
 
         <StackPanel Spacing="{StaticResource KpCardFieldGap}">
           <TextBlock Classes="label" Text="Name" />
-          <TextBox Name="NameBox" Classes="field" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="Name of this pairing" />
+          <TextBox Name="NameBox" Classes="field awaits-keyboard" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Text="{Binding Name}" MaxLength="64" AutomationProperties.Name="Name of this pairing" />
           <TextBlock Name="NameProblemText" Height="{StaticResource KpCardNoteHeight}" Classes="size-13" Foreground="{DynamicResource KpDanger}"
                      ctl:Announcer.Says="{Binding NameProblem}" Text="{Binding NameProblem}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>

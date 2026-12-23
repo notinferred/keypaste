@@ -190,7 +190,7 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning };
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning, Keyboard = WindowKeyboard };
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -234,6 +234,7 @@ internal sealed partial class App : Application, IDisposable
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
         _window = new MainWindow();
+        _ = new KeyboardHold(_window, () => WindowKeyboard, Clock);
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
 
@@ -470,8 +471,8 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
     internal Action? DockIconWithoutFocus { get; init; }
 
-    /// <summary>How the unlock card takes the keyboard over another app and gives it back.</summary>
-    internal ICardKeyboard CardKeyboard { get; init; } = new SystemCardKeyboard();
+    /// <summary>Whether a window has the keyboard, and how the unlock card takes it over another app and gives it back.</summary>
+    internal IWindowKeyboard WindowKeyboard { get; init; } = new SystemWindowKeyboard();
 
     /// <summary>The clock the app measures its waits by, Waiting to unlock and the unlock card's arming among them; a test replaces it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -1893,7 +1894,7 @@ internal sealed partial class App : Application, IDisposable
 
         var replaced = _unlockCard;
         unlock.Wake();
-        var card = new UnlockCardWindow(unlock, Clock) { Keyboard = CardKeyboard };
+        var card = new UnlockCardWindow(unlock, Clock) { Keyboard = WindowKeyboard };
         card.WatchCapture(_captureWarning);
         card.Closed += (_, _) =>
         {

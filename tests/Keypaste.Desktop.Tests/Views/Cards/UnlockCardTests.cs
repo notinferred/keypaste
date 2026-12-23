@@ -12,6 +12,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -131,7 +132,7 @@ public sealed class UnlockCardTests
     [Fact]
     public Task A_card_the_system_gives_no_keyboard_never_looks_ready_until_it_does()
     {
-        var keyboard = new FakeCardKeyboard { Gives = false };
+        var keyboard = new FakeWindowKeyboard { Gives = false };
         return WithCard((card, form, clock) =>
         {
             Assert.True(card.IsActive);
@@ -140,6 +141,9 @@ public sealed class UnlockCardTests
             AssertNotReady(card);
 
             keyboard.Gives = true;
+            clock.Advance(KeyboardHold.Poll);
+            WindowInput.Drain();
+            AssertNotReady(card);
             clock.Advance(UnlockCardWindow.ArmingDelay);
             WindowInput.Drain();
             AssertReady(card);
@@ -163,7 +167,7 @@ public sealed class UnlockCardTests
     [InlineData(true, true, 0)]
     public Task Closing_gives_the_keyboard_back_to_the_app_last_in_use(bool movedAway, bool stayedThere, int given)
     {
-        var keyboard = new FakeCardKeyboard { App = 7 };
+        var keyboard = new FakeWindowKeyboard { App = 7 };
         return WithCard((card, _, _) =>
         {
             if (movedAway)
@@ -187,7 +191,7 @@ public sealed class UnlockCardTests
     [Fact]
     public Task A_card_that_takes_anothers_place_goes_back_to_the_same_app()
     {
-        var keyboard = new FakeCardKeyboard { App = 7 };
+        var keyboard = new FakeWindowKeyboard { App = 7 };
         return WithCard((replaced, form, clock) =>
         {
             keyboard.App = 0;
@@ -240,7 +244,7 @@ public sealed class UnlockCardTests
     [Fact]
     public Task The_app_in_use_is_read_again_as_the_card_takes_the_keyboard_back()
     {
-        var keyboard = new FakeCardKeyboard { App = 7 };
+        var keyboard = new FakeWindowKeyboard { App = 7 };
         return WithCard((card, _, _) =>
         {
             WindowInput.Deactivate(card);
@@ -291,7 +295,7 @@ public sealed class UnlockCardTests
         card.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
 
     /// <summary>Runs <paramref name="test"/> on a ready card over app 7 whose Use Touch ID was pressed, the system's prompt still up.</summary>
-    private static Task WithTouchId(Func<UnlockCardWindow, UnlockViewModel, FakeCardKeyboard, HeldPrompt, Task> test) => HeadlessSession.On(async () =>
+    private static Task WithTouchId(Func<UnlockCardWindow, UnlockViewModel, FakeWindowKeyboard, HeldPrompt, Task> test) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -302,7 +306,7 @@ public sealed class UnlockCardTests
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
         session.Lock(VaultLockReason.Manual);
         using var form = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
-        var keyboard = new FakeCardKeyboard { App = 7 };
+        var keyboard = new FakeWindowKeyboard { App = 7 };
         var card = new UnlockCardWindow(form, clock) { Keyboard = keyboard, Clock = clock };
         card.ShowOver();
         WindowInput.Drain();
@@ -323,7 +327,7 @@ public sealed class UnlockCardTests
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "only a Mac has it");
         System.Runtime.InteropServices.NativeLibrary.Load("libAvaloniaNative", typeof(Avalonia.AvaloniaNativePlatformExtensions).Assembly, null);
 
-        Assert.True(MacCardKeyboard.LayOutAlike());
+        Assert.True(MacWindowKeyboard.LayOutAlike());
     }
 
     private static void AssertNotReady(UnlockCardWindow card)
@@ -344,14 +348,14 @@ public sealed class UnlockCardTests
         Assert.Same(card.FindControl<MaskedInput>("Password")!.Editor, card.FocusManager!.GetFocusedElement());
     }
 
-    private static Task WithCard(Action<UnlockCardWindow, UnlockViewModel, ManualClock> test, FakeCardKeyboard? keyboard = null) => HeadlessSession.On(() =>
+    private static Task WithCard(Action<UnlockCardWindow, UnlockViewModel, ManualClock> test, FakeWindowKeyboard? keyboard = null) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
         var clock = new ManualClock(AppClock.Start);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
         using var form = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
-        var card = new UnlockCardWindow(form, clock) { Keyboard = keyboard ?? new FakeCardKeyboard() };
+        var card = new UnlockCardWindow(form, clock) { Keyboard = keyboard ?? new FakeWindowKeyboard() };
         card.ShowOver();
         WindowInput.Drain();
         test(card, form, clock);
@@ -364,35 +368,5 @@ public sealed class UnlockCardTests
         Assert.Same(label, AutomationProperties.GetLabeledBy(password.Editor!));
         Assert.Equal(Strings.TypeTheVaultPassword, ControlAutomationPeer.CreatePeerForElement(password).GetName());
         Assert.Equal(Strings.TypeTheVaultPassword, ControlAutomationPeer.CreatePeerForElement(password.Editor!).GetName());
-    }
-
-    /// <summary>A system that gives the keyboard or keeps it, while the window is told it is active either way.</summary>
-    private sealed class FakeCardKeyboard : ICardKeyboard
-    {
-        internal bool Gives { get; set; } = true;
-
-        internal nint App { get; set; }
-
-        internal nint GivenTo { get; private set; }
-
-        internal int Taken { get; private set; }
-
-        public void Show(Window card)
-        {
-            card.Show();
-            Take(card);
-        }
-
-        public void Take(Window card)
-        {
-            Taken++;
-            card.Activate();
-        }
-
-        public bool Holds(Window card) => Gives && card.IsActive;
-
-        public nint InUse() => App;
-
-        public void GiveBack(nint earlier) => GivenTo = earlier;
     }
 }

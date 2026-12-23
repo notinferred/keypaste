@@ -71,6 +71,22 @@ public sealed partial class SearchBoxesTests
         }
     }
 
+    /// <summary>Every box a card or the unlock form takes typing in awaits the keyboard, so one added later does too.</summary>
+    [Fact]
+    public void Every_box_on_a_card_and_the_unlock_form_awaits_the_keyboard()
+    {
+        var views = Path.Combine(Desktop(), "Views");
+        var boxes = Directory.EnumerateFiles(Path.Combine(views, "Cards"), "*.axaml")
+            .Append(Path.Combine(views, "Vaults", "UnlockForm.axaml"))
+            .SelectMany(file => System.Xml.Linq.XDocument.Load(file).Descendants()
+                .Where(box => box.Name.LocalName is "MaskedInput" or "SecretEditor" or "TextBox" or "AutoCompleteBox" or "NumericUpDown")
+                .Select(box => (File: Path.GetFileName(file), Classes: ((string?)box.Attribute("Classes") ?? string.Empty).Split(' '))))
+            .ToList();
+
+        Assert.True(boxes.Count >= 8, "the boxes were not found");
+        Assert.All(boxes, box => Assert.True(box.Classes.Contains("awaits-keyboard"), box.File));
+    }
+
     private static string Desktop() => Path.Combine(Root(), "src", "Keypaste.Desktop");
 
     private static string Root()

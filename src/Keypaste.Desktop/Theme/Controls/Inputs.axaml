@@ -1,6 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:Keypaste.Desktop.Controls"
+        xmlns:plat="using:Keypaste.Desktop.Platform"
         xmlns:res="using:Keypaste.Desktop.Resources">
 
   <!--
@@ -493,6 +494,26 @@
   </Style>
   <Style Selector="ctl|MaskedInput.field /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <!-- A box for a secret or a card's value, in a window that may come up over another app, stays at rest while what is typed lands
+       elsewhere (KeyboardHold): no line to type on and no caret. Its focus is kept, and a refusal's red line stays. -->
+  <Style Selector="TextBox.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True]:not(:error):focus /template/ Border#PART_BorderElement,
+                   ctl|MaskedInput.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True]:not(:error):focus-within /template/ Border#Frame">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
+  </Style>
+  <Style Selector="TextBox.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True]:not(:error):focus /template/ Border#PART_BorderElement,
+                   ctl|MaskedInput.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True]:not(:error):focus-within /template/ Panel#Lines,
+                   ctl|MaskedInput.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True]:not(:error):focus-within /template/ Border#Frame > Grid">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] /template/ Border#ErrorFocus">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+  </Style>
+  <Style Selector="TextBox.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True]">
+    <Setter Property="CaretBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="CaretBrush" Value="Transparent" />
   </Style>
   <!-- The eye ends flush with the field while its full target stays inside. -->
   <Style Selector="ctl|MaskedInput.field /template/ Button#PART_Eye">

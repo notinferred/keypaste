@@ -8,7 +8,7 @@ namespace Keypaste.Desktop.Platform;
 /// (<c>SetForegroundWindow</c>), so the window in front is read back; an X11 window manager may refuse too, but tells a window it is active
 /// only once it is, and puts back the window used before when one closes.
 /// </summary>
-internal sealed class SystemCardKeyboard : ICardKeyboard
+internal sealed class SystemWindowKeyboard : IWindowKeyboard
 {
     public void Show(Window card)
     {
@@ -23,12 +23,12 @@ internal sealed class SystemCardKeyboard : ICardKeyboard
         card.Activate();
     }
 
-    public bool Holds(Window card)
+    public bool Holds(Window window)
     {
-        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(window);
 
-        return card.IsActive
-            && (!OperatingSystem.IsWindows() || card.TryGetPlatformHandle() is not { HandleDescriptor: "HWND", Handle: var window } || GetForegroundWindow() == window);
+        return window.IsActive
+            && (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle() is not { HandleDescriptor: "HWND", Handle: var handle } || GetForegroundWindow() == handle);
     }
 
     public nint InUse()
