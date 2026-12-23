@@ -107,7 +107,6 @@ public sealed class TrashTests : IDisposable
 
         Assert.Equal("production", row.DisplayTitle, StringComparer.Ordinal);
         Assert.Equal("servers", row.Where, StringComparer.Ordinal);
-        Assert.True(row.CameFromALiveGroup);
         Assert.Contains("from servers", row.Summary, StringComparison.Ordinal);
     }
 
@@ -121,8 +120,8 @@ public sealed class TrashTests : IDisposable
 
         using var trash = new TrashViewModel(context.Session);
         var row = Assert.Single(trash.Rows);
-        Assert.False(row.CameFromALiveGroup);
-        Assert.Contains("comes back in No folder", row.Origin, StringComparison.Ordinal);
+        Assert.Null(row.OriginalGroupPath);
+        Assert.Equal("from a group that is gone", row.Origin);
         Assert.Contains(row.Origin, row.ToString(), StringComparison.Ordinal);
         trash.Selected = row;
         trash.RestoreCommand.Press();
@@ -132,7 +131,6 @@ public sealed class TrashTests : IDisposable
         Assert.Equal(WriteOutcome.Saved, context.Session.Write(vault => vault.RemoveEntry(new EntryName(string.Empty, "production")), outcome => outcome == DeletionOutcome.Recycled).Outcome);
         using var again = new TrashViewModel(context.Session);
         var outside = Assert.Single(again.Rows);
-        Assert.True(outside.CameFromALiveGroup);
         Assert.Equal("No folder", outside.Where);
         Assert.Equal("from No folder", outside.Origin);
     }

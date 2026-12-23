@@ -970,8 +970,6 @@ internal static class UseText
     internal static string FolderLinkStatus(string folder, bool linked) =>
         string.Format(CultureInfo.CurrentCulture, linked ? Strings.FolderLinkedValue : Strings.FolderNotLinkedValue, folder);
 
-    public static string ComesBackWithoutFolder => string.Format(CultureInfo.CurrentCulture, Strings.ComesBackInValue, Strings.NoFolder);
-
     internal static string RestoredWithoutFolder(string title) => string.Format(CultureInfo.CurrentCulture, Strings.RestoredWithoutFolderValue, title, Strings.NoFolder);
 
     /// <summary>The folder a search found an item by, such as "in Work".</summary>

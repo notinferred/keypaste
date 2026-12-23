@@ -60,7 +60,6 @@
   <data name="Close" xml:space="preserve"><value>Close</value></data>
   <data name="CloseThisMessage" xml:space="preserve"><value>Close this message</value></data>
   <data name="CloseWindow" xml:space="preserve"><value>Close window</value></data>
-  <data name="ComesBackInValue" xml:space="preserve"><value>comes back in {0}</value></data>
   <data name="RestoredWithoutFolderValue" xml:space="preserve"><value>{0} is back in {1} because its folder is gone.</value></data>
   <data name="ConfirmNewMasterPassword" xml:space="preserve"><value>Confirm new master password</value></data>
   <data name="ConfirmRemovingThePairingValue" xml:space="preserve"><value>Confirm removing the pairing {0}</value></data>

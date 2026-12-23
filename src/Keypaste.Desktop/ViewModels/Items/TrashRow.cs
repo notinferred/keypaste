@@ -39,7 +39,7 @@ internal sealed class TrashRow
     /// <summary>The title the vault holds, verbatim. Never drawn; see <see cref="DisplayTitle"/>.</summary>
     internal string Title { get; }
 
-    /// <summary>The group it was deleted from, or null when the vault does not record one.</summary>
+    /// <summary>The group it was deleted from, empty for No folder, or null when that group is gone or the vault records none.</summary>
     internal string? OriginalGroupPath { get; }
 
     /// <summary>When it was moved to the bin.</summary>
@@ -50,13 +50,6 @@ internal sealed class TrashRow
 
     /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
-
-    /// <summary>Whether the group this came from is still in the vault.</summary>
-    /// <remarks>
-    /// An empty path means No folder. A null path means the bin has no live group to name,
-    /// so the item returns to No folder and the row says where it will reappear.
-    /// </remarks>
-    internal bool CameFromALiveGroup => OriginalGroupPath is not null;
 
     /// <summary>Where it came from, as the list draws it.</summary>
     internal string Where => OriginalGroupPath switch
@@ -76,6 +69,6 @@ internal sealed class TrashRow
     /// <summary>What the row says under its name.</summary>
     internal string Summary => $"{Origin} · {When}";
 
-    /// <summary>Where it came from and where it returns if its folder is gone.</summary>
-    internal string Origin => CameFromALiveGroup ? $"from {Where}" : $"from {Where}, {UseText.ComesBackWithoutFolder}";
+    /// <summary>Where it came from, in a line of its own.</summary>
+    internal string Origin => $"from {Where}";
 }
