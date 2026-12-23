@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.Tests.Controls;
 
 /// <summary>
 /// The Reveal toggle: one activation of any kind shows its cell's value, the next hides it, it says which it
-/// will do with no value in what it says, each way out of a reveal hides the value, and time alone is not one.
+/// will do with no value in what it says, each way out of a reveal hides the value, its time passing among them.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class RevealButtonTests
@@ -161,20 +161,61 @@ public sealed class RevealButtonTests
         Assert.Same(second.Cell, RevealedValue.Shown);
     });
 
+    /// <summary>Hide a revealed value after (THREATS T-25): the value goes once it passes, and nothing of it is left waiting.</summary>
     [Fact]
-    public Task It_stays_shown_past_thirty_seconds_and_starts_no_timer() => HeadlessSession.On(() =>
+    public Task Its_time_passing_hides_it() => HeadlessSession.On(() =>
     {
         using var screen = new Screen();
         var before = screen.Clock.PendingTimers;
         screen.Cell.BeginReveal();
+        Assert.Equal(before + 1, screen.Clock.PendingTimers);
+
+        screen.Pass(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
+        Assert.Equal(_value, screen.Cell.Rendered);
+
+        screen.Pass(TimeSpan.FromSeconds(1));
+        Assert.False(screen.Cell.IsRevealed, "Hide a revealed value after left the value shown");
+        Assert.True(screen.Cell.TimedOut);
+        Assert.Null(RevealedValue.Shown);
+        Assert.Equal(before, screen.Clock.PendingTimers);
+    });
+
+    [Fact]
+    public Task A_value_hidden_and_shown_again_has_its_whole_time() => HeadlessSession.On(() =>
+    {
+        using var screen = new Screen();
+        var before = screen.Clock.PendingTimers;
+        screen.Cell.BeginReveal();
+        screen.Pass(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
+        screen.Cell.EndReveal();
         Assert.Equal(before, screen.Clock.PendingTimers);
 
-        screen.Clock.Advance(TimeSpan.FromHours(1));
-        WindowInput.Drain();
+        screen.Cell.BeginReveal();
+        screen.Pass(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
+        Assert.True(screen.Cell.IsRevealed, "the first reveal's time hid the second");
+        Assert.False(screen.Cell.TimedOut);
 
-        Assert.True(screen.Cell.IsRevealed);
-        Assert.Equal(_value, screen.Cell.Rendered);
-        Assert.Same(screen.Cell, RevealedValue.Shown);
+        screen.Pass(TimeSpan.FromSeconds(1));
+        Assert.False(screen.Cell.IsRevealed);
+    });
+
+    /// <summary>A value moving on by itself, as a one-time code does, stays no longer for it; one the person is typing or generating starts its time again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Only_a_change_by_the_persons_hand_starts_its_time_again(bool byHand) => HeadlessSession.On(() =>
+    {
+        using var screen = new Screen();
+        screen.Row.ChangesByHand = byHand;
+        screen.Cell.BeginReveal();
+
+        screen.Pass(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
+        screen.Row.MoveOn();
+        screen.Pass(TimeSpan.FromSeconds(1));
+        Assert.Equal(byHand, screen.Cell.IsRevealed);
+
+        screen.Pass(Mask.HideRevealedAfter);
+        Assert.False(screen.Cell.IsRevealed);
     });
 
     [Fact]
@@ -270,7 +311,7 @@ public sealed class RevealButtonTests
     {
         internal Screen()
         {
-            Cell = new RevealedValue { Source = new Source(), MaskedLength = _value.Length, FontSize = 14 };
+            Cell = new RevealedValue { Source = Row, MaskedLength = _value.Length, FontSize = 14 };
             Button = new RevealButton { Target = Cell, Subject = "the key" };
             Other = new Button { Content = "Elsewhere" };
             Window = new Window
@@ -288,11 +329,19 @@ public sealed class RevealButtonTests
 
         internal Window Window { get; }
 
+        internal Source Row { get; } = new();
+
         internal RevealedValue Cell { get; }
 
         internal RevealButton Button { get; }
 
         internal Button Other { get; }
+
+        internal void Pass(TimeSpan time)
+        {
+            Clock.Advance(time);
+            WindowInput.Drain();
+        }
 
         internal void Tap(PhysicalKey key)
         {
@@ -313,5 +362,11 @@ public sealed class RevealButtonTests
         public string? Reveal() => _value;
 
         public void Conceal() => ConcealCount++;
+
+        public bool ChangesByHand { get; set; }
+
+        public event EventHandler? Changed;
+
+        internal void MoveOn() => Changed?.Invoke(this, EventArgs.Empty);
     }
 }

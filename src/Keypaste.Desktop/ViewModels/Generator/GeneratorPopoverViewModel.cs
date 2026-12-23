@@ -148,6 +148,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <inheritdoc/>
     public event EventHandler? Changed;
 
+    /// <inheritdoc/>
+    public bool ChangesByHand => true;
+
     internal GeneratorViewModel Generator { get; }
 
     internal SecretField Value { get; }

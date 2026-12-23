@@ -57,7 +57,7 @@ public sealed record AppSettings
     public const string WindowSectionName = "window";
 
     /// <summary>
-    /// The three keys the section carries.
+    /// The keys the section carries.
     /// </summary>
     /// <remarks>
     /// <c>internal</c> rather than <c>private</c> for the reason <see cref="AuditText"/> gives: the
@@ -68,9 +68,6 @@ public sealed record AppSettings
 
     /// <summary>Where an earlier app kept its light or dark choice; the app is dark only now, so the next save drops it.</summary>
     internal const string RetiredThemeKey = "theme";
-
-    /// <inheritdoc cref="IdleTimeoutKey"/>
-    internal const string LockWhenMinimizedKey = "lock_when_minimized";
 
     /// <inheritdoc cref="IdleTimeoutKey"/>
     internal const string StayInTrayKey = "stay_in_tray";
@@ -116,6 +113,26 @@ public sealed record AppSettings
     internal const string CloseAskedKey = "close_asked";
     internal const string ScreenSectionName = "screen";
     internal const string HideFromCaptureKey = "hide_from_capture";
+    internal const string ProtectionSectionName = "protection";
+    internal const string LockOnSleepKey = "lock_on_sleep";
+    internal const string LockWithScreenKey = "lock_with_screen";
+    internal const string ClearCopiedKey = "clear_copied_seconds";
+    internal const string HideRevealedKey = "hide_revealed_seconds";
+
+    /// <summary>The shortest a copied or revealed value may be set to stay, in seconds: long enough to paste or read it.</summary>
+    public const int MinimumExposureSeconds = 5;
+
+    /// <summary>How long a copied value stays on the clipboard until chosen, in seconds.</summary>
+    public const int DefaultClearCopiedSeconds = 15;
+
+    /// <summary>The longest a copied value may be set to stay on the clipboard, in seconds.</summary>
+    public const int MaximumClearCopiedSeconds = 60;
+
+    /// <summary>How long a revealed value stays shown until chosen, in seconds.</summary>
+    public const int DefaultHideRevealedSeconds = 60;
+
+    /// <summary>The longest a revealed value may be set to stay shown, in seconds.</summary>
+    public const int MaximumHideRevealedSeconds = 5 * 60;
 
     /// <summary>How many days before an item expires Recommendations lists it, until chosen.</summary>
     public const int DefaultExpiryReminderDays = 14;
@@ -131,7 +148,7 @@ public sealed record AppSettings
     private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
-    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
+    private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, Upgrades.AppSettingsUpgrade.LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
     private static readonly string[] _knownWindowKeys = [WindowBoundsKey, WindowStateKey, WindowListShareKey, WindowSidebarHiddenKey, WindowZoomKey, WindowTableSortsKey, RetiredTableWidthsKey];
 
     private static readonly string[] _header =
@@ -144,6 +161,8 @@ public sealed record AppSettings
     private readonly int _keepLogDays = AuditRetention.DefaultDays;
     private readonly int _expiryReminderDays = DefaultExpiryReminderDays;
     private readonly int _certificateWarningDays = DefaultCertificateWarningDays;
+    private readonly int _clearCopiedSeconds = DefaultClearCopiedSeconds;
+    private readonly int _hideRevealedSeconds = DefaultHideRevealedSeconds;
 
     /// <summary>What the app runs as when there is nothing usable to read.</summary>
     /// <remarks>
@@ -152,7 +171,6 @@ public sealed record AppSettings
     public static AppSettings Default { get; } = new()
     {
         IdleTimeoutSeconds = 1800,
-        LockWhenMinimized = false,
     };
 
     /// <summary>How long the vault stays unlocked with nobody touching it.</summary>
@@ -165,14 +183,6 @@ public sealed record AppSettings
         get => _idleTimeoutSeconds;
         init => _idleTimeoutSeconds = Math.Clamp(value, MinimumIdleTimeoutSeconds, MaximumIdleTimeoutSeconds);
     }
-
-    /// <summary>Whether minimising the window locks the vault.</summary>
-    /// <remarks>
-    /// Off by default. It is a stricter setting than the idle timeout, not a looser one — the
-    /// timeout still applies to a minimised window — so it is safe to leave to the person who wants
-    /// it.
-    /// </remarks>
-    public required bool LockWhenMinimized { get; init; }
 
     /// <summary>Whether closing the window leaves the app in the menu bar or tray, its open vaults unlocked; null until chosen, when the platform decides.</summary>
     public bool? StayInTray { get; init; }
@@ -270,6 +280,32 @@ public sealed record AppSettings
     /// <summary>Whether the desktop app asks Windows to leave its windows out of the system's screen captures; off until chosen.</summary>
     /// <remarks>In its own section, <c>[[screen]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool HideFromCapture { get; init; }
+
+    /// <summary>Whether every vault locks as the computer goes to sleep; on until turned off, and only a 0 in the file turns it off.</summary>
+    /// <remarks>In its own section, <c>[[protection]]</c>, with the three beside it, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
+    public bool LockOnSleep { get; init; } = true;
+
+    /// <summary>Whether every vault locks when the computer's screen locks; on until turned off, and only a 0 in the file turns it off.</summary>
+    /// <remarks>In <c>[[protection]]</c>.</remarks>
+    public bool LockWithScreen { get; init; } = true;
+
+    /// <summary>How long the desktop leaves a copied value on the clipboard, in seconds.</summary>
+    /// <value>Always between <see cref="MinimumExposureSeconds"/> and <see cref="MaximumClearCopiedSeconds"/>, so no file turns the clear off.</value>
+    /// <remarks>In <c>[[protection]]</c>.</remarks>
+    public int ClearCopiedSeconds
+    {
+        get => _clearCopiedSeconds;
+        init => _clearCopiedSeconds = Math.Clamp(value, MinimumExposureSeconds, MaximumClearCopiedSeconds);
+    }
+
+    /// <summary>How long the desktop leaves a revealed value shown, in seconds.</summary>
+    /// <value>Always between <see cref="MinimumExposureSeconds"/> and <see cref="MaximumHideRevealedSeconds"/>, so no file leaves one shown for good.</value>
+    /// <remarks>In <c>[[protection]]</c>.</remarks>
+    public int HideRevealedSeconds
+    {
+        get => _hideRevealedSeconds;
+        init => _hideRevealedSeconds = Math.Clamp(value, MinimumExposureSeconds, MaximumHideRevealedSeconds);
+    }
 
     /// <summary>Whether the person turned Windows Hello or Touch ID off for <paramref name="vault"/>.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
@@ -430,6 +466,17 @@ public sealed record AppSettings
             settings = settings with { HideFromCapture = hide.Value.Number != 0 };
         }
 
+        if (document.Tables.FirstOrDefault(IsProtectionSection) is { } protection)
+        {
+            settings = settings with
+            {
+                LockOnSleep = NumberOf(protection, LockOnSleepKey) != 0,
+                LockWithScreen = NumberOf(protection, LockWithScreenKey) != 0,
+                ClearCopiedSeconds = NumberOf(protection, ClearCopiedKey) ?? DefaultClearCopiedSeconds,
+                HideRevealedSeconds = NumberOf(protection, HideRevealedKey) ?? DefaultHideRevealedSeconds,
+            };
+        }
+
         if (document.Tables.FirstOrDefault(IsShortcutSection) is { } shortcut)
         {
             if (TextOf(shortcut, SearchShortcutKey) is { } search)
@@ -506,8 +553,7 @@ public sealed record AppSettings
         writer
             .BlankLine()
             .Table(SectionName)
-            .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds)
-            .Number(LockWhenMinimizedKey, settings.LockWhenMinimized ? 1 : 0, "1 or 0; this file has no booleans");
+            .Number(IdleTimeoutKey, settings.IdleTimeoutSeconds);
 
         if (settings.StayInTray is { } tray)
         {
@@ -585,6 +631,7 @@ public sealed record AppSettings
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tray = existing.Tables.FirstOrDefault(IsTraySection);
         var screen = existing.Tables.FirstOrDefault(IsScreenSection);
+        var protection = existing.Tables.FirstOrDefault(IsProtectionSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
         try
@@ -709,6 +756,21 @@ public sealed record AppSettings
                 }
             }
 
+            if (protection is not null || !settings.LockOnSleep || !settings.LockWithScreen
+                || settings.ClearCopiedSeconds != DefaultClearCopiedSeconds || settings.HideRevealedSeconds != DefaultHideRevealedSeconds)
+            {
+                writer.BlankLine().Table(ProtectionSectionName)
+                    .Number(LockOnSleepKey, settings.LockOnSleep ? 1 : 0, "0 leaves the vaults unlocked when the computer sleeps")
+                    .Number(LockWithScreenKey, settings.LockWithScreen ? 1 : 0, "0 leaves the vaults unlocked when the screen locks")
+                    .Number(ClearCopiedKey, settings.ClearCopiedSeconds, "how long the desktop app leaves a copied value on the clipboard, 5 to 60")
+                    .Number(HideRevealedKey, settings.HideRevealedSeconds, "how long the desktop app leaves a revealed value shown, 5 to 300");
+
+                if (protection is not null && !TryWrite(writer, protection.Pairs.Where(pair => pair.Key is not (LockOnSleepKey or LockWithScreenKey or ClearCopiedKey or HideRevealedKey))))
+                {
+                    return false;
+                }
+            }
+
             foreach (var vault in settings.AccountVaults.Where(CanRecord))
             {
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
@@ -719,7 +781,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(QuickUnlockOffSectionName).Text(QuickUnlockOffVaultKey, RecentVaults.Portable(vault), _quickUnlockOffComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
 
@@ -832,6 +894,11 @@ public sealed record AppSettings
 
     private static bool IsTraySection(TomlTable table) => string.Equals(table.Name, TraySectionName, StringComparison.Ordinal);
 
+    private static bool IsProtectionSection(TomlTable table) => string.Equals(table.Name, ProtectionSectionName, StringComparison.Ordinal);
+
+    private static int? NumberOf(TomlTable table, string key) =>
+        table.TryGet(key, out var pair) && pair.Value.Kind == TomlValueKind.Number ? pair.Value.Number : null;
+
     private static bool IsScreenSection(TomlTable table) => string.Equals(table.Name, ScreenSectionName, StringComparison.Ordinal);
 
     private static bool IsRetiredSearchSection(TomlTable table) => string.Equals(table.Name, RetiredSearchSectionName, StringComparison.Ordinal);
@@ -882,11 +949,6 @@ public sealed record AppSettings
             table.TryGet(IdleTimeoutKey, out var idle) && idle.Value.Kind == TomlValueKind.Number
                 ? idle.Value.Number
                 : Default.IdleTimeoutSeconds,
-        LockWhenMinimized =
-            table.TryGet(LockWhenMinimizedKey, out var minimized)
-            && minimized.Value.Kind == TomlValueKind.Number
-                ? minimized.Value.Number != 0
-                : Default.LockWhenMinimized,
         StayInTray =
             table.TryGet(StayInTrayKey, out var tray) && tray.Value.Kind == TomlValueKind.Number
                 ? tray.Value.Number != 0

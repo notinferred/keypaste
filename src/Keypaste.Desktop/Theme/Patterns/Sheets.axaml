@@ -407,36 +407,26 @@
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
 
-  <Style Selector="StackPanel.about">
-    <Setter Property="Spacing" Value="{StaticResource KpAboutSectionGap}" />
-  </Style>
-  <Style Selector="StackPanel.about-version">
-    <Setter Property="Spacing" Value="{StaticResource KpAboutVersionGap}" />
-  </Style>
-  <Style Selector="StackPanel.about-licence">
-    <Setter Property="Spacing" Value="{StaticResource KpAboutLicenceGap}" />
-  </Style>
-  <Style Selector="StackPanel.about > StackPanel > TextBlock">
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
   <Style Selector="StackPanel.terms-links">
     <Setter Property="Margin" Value="{StaticResource KpTermsLinksMargin}" />
     <Setter Property="Spacing" Value="{StaticResource KpTermsLinksGap}" />
     <Setter Property="Orientation" Value="Horizontal" />
   </Style>
+  <Style Selector="StackPanel.terms-head">
+    <Setter Property="Margin" Value="{StaticResource KpTermsHeadMargin}" />
+  </Style>
   <Style Selector="ScrollViewer.terms">
     <Setter Property="MaxHeight" Value="{StaticResource KpTermsMaxHeight}" />
   </Style>
-  <Style Selector="ItemsControl.terms-sections">
+  <Style Selector="ItemsControl.terms-blocks">
     <Setter Property="Margin" Value="{StaticResource KpTermsSectionsMargin}" />
   </Style>
-  <Style Selector="StackPanel.terms-section">
-    <Setter Property="Spacing" Value="{StaticResource KpTermsHeadingGap}" />
-  </Style>
-  <Style Selector="ContentPresenter:nth-child(n+2) > StackPanel.terms-section">
-    <Setter Property="Margin" Value="{StaticResource KpTermsSectionMargin}" />
+  <Style Selector="ItemsControl.terms-blocks.long">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <VirtualizingStackPanel />
+      </ItemsPanelTemplate>
+    </Setter>
   </Style>
   <Style Selector="TextBlock.terms-heading">
     <Setter Property="AutomationProperties.HeadingLevel" Value="2" />
@@ -444,13 +434,17 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
+  <Style Selector="ContentPresenter:nth-child(n+2) > Panel > TextBlock.terms-heading">
+    <Setter Property="Margin" Value="{StaticResource KpTermsSectionMargin}" />
+  </Style>
   <Style Selector="SelectableTextBlock.terms-text">
+    <Setter Property="Margin" Value="{StaticResource KpTermsParagraphMargin}" />
     <Setter Property="LineHeight" Value="{StaticResource KpTermsLineHeight}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
-  <Style Selector="ContentPresenter:nth-child(n+2) > SelectableTextBlock.terms-text">
-    <Setter Property="Margin" Value="{StaticResource KpTermsParagraphMargin}" />
+  <Style Selector="SelectableTextBlock.terms-text.first">
+    <Setter Property="Margin" Value="{StaticResource KpTermsFirstParagraphMargin}" />
   </Style>
   <!-- Keep the scrolling text and its keyboard ring above the footer rule. -->
   <Style Selector="Border.terms-foot">

@@ -46,7 +46,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private readonly IAppClipboard _clipboard;
     private readonly TimeProvider _clock;
     private readonly Action<Action> _post;
-    private readonly TimeSpan _window;
+    private readonly Func<TimeSpan> _clearsAfter;
 
     private Task _queue = Task.CompletedTask;
     private long _epoch;
@@ -56,16 +56,21 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private ITimer? _plainShown;
     private DateTimeOffset _startedWall;
     private long _startedStamp;
+    private TimeSpan _window = ClipboardClear.DefaultWindow;
     private string _label = string.Empty;
     private string? _failure;
     private bool _dismissed;
     private bool _disposed;
 
+    /// <param name="clipboard">The clipboard.</param>
+    /// <param name="clock">What the countdown is measured against.</param>
+    /// <param name="post">The hop to the UI thread; none runs in place.</param>
+    /// <param name="clearsAfter">How long a copy stays, asked as each one lands, so a change in Settings holds from the next copy; none is <see cref="ClipboardClear.DefaultWindow"/>.</param>
     internal ClipboardCountdown(
         IAppClipboard clipboard,
         TimeProvider clock,
         Action<Action>? post = null,
-        TimeSpan? window = null)
+        Func<TimeSpan>? clearsAfter = null)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(clock);
@@ -73,7 +78,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _clipboard = clipboard;
         _clock = clock;
         _post = post ?? (run => run());
-        _window = window ?? ClipboardClear.DefaultWindow;
+        _clearsAfter = clearsAfter ?? (() => ClipboardClear.DefaultWindow);
 
         DismissCommand = new RelayCommand(() =>
         {
@@ -381,6 +386,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _owns = true;
         _expected = mine.Hash;
         _label = label;
+        _window = _clearsAfter();
         _startedWall = _clock.GetUtcNow();
         _startedStamp = _clock.GetTimestamp();
 

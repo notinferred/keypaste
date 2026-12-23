@@ -32,6 +32,7 @@ using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Session;
@@ -2130,7 +2131,7 @@ internal static partial class ScreenDrawing
 
     private static void DrawTerms(string output)
     {
-        var terms = new TermsWindow { DataContext = Core.Terms.TermsOfUse.Carried };
+        var terms = new LegalTextWindow { DataContext = LegalText.Terms };
         terms.Show();
         Save(terms, output, "00e-terms-window");
         terms.Close();
@@ -2179,7 +2180,6 @@ internal static partial class ScreenDrawing
             Identity = new RequesterIdentity(ShellLoadPrompt.HookName, "Terminal"),
         };
         DrawWindow(new FileSealWindow(new FileSealViewModel(unsealed)), output, "91b5b-file-seal-unsealed");
-        DrawWindow(new AboutWindow(), output, "00d-about-window");
 
         var run = new RunPrompt
         {

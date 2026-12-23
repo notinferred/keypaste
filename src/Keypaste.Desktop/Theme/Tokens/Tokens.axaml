@@ -408,7 +408,7 @@
   <x:Double x:Key="KpChoiceGap">16</x:Double>
   <!-- A quiet choice in a boxed table: 28 high, its words 8 in, its chevron 12. -->
   <x:Double x:Key="KpQuietSelectHeight">28</x:Double>
-  <Thickness x:Key="KpQuietSelectPad">8,0,4,0</Thickness>
+  <Thickness x:Key="KpQuietSelectPad">8,0,16,0</Thickness>
   <Thickness x:Key="KpQuietSelectWidePad">0,0,4,0</Thickness>
   <!-- An item's mark in Details: its chevron 6 after its value. -->
   <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
@@ -740,6 +740,7 @@
   <x:Double x:Key="KpEyeTarget">24</x:Double>
   <!-- A full-window choice's chevron: the glyph of a 14 px chevron icon, 8 across and 2 in from its end. -->
   <Thickness x:Key="KpQuietSelectGlyphMargin">6,0,0,0</Thickness>
+  <Thickness x:Key="KpQuietSelectWideGlyphMargin">0</Thickness>
   <Thickness x:Key="KpSelectGlyphMargin">0,0,2,0</Thickness>
   <!-- Its list, as the kit's menu under it (A04): 8 under the field, 6 out from each side, so 412 wide over the 400 column; a row's parts 9 apart, a note 18 after the name. -->
   <x:Double x:Key="KpSelectMenuGap">8</x:Double>
@@ -1077,13 +1078,11 @@
 
   <!-- Sheets (Theme/Patterns/Sheets.axaml): import, export and share, their file card, fields, notes and footer, as the app additions' A60 to A62 draw them. -->
   <Thickness x:Key="KpSheetWindowShadowRoom">24</Thickness>
-  <x:Double x:Key="KpAboutSectionGap">16</x:Double>
-  <x:Double x:Key="KpAboutVersionGap">4</x:Double>
-  <x:Double x:Key="KpAboutLicenceGap">2</x:Double>
   <x:Double x:Key="KpTermsMaxHeight">540</x:Double>
-  <Thickness x:Key="KpTermsSectionsMargin">0,22,0,14</Thickness>
+  <Thickness x:Key="KpTermsHeadMargin">0,0,0,16</Thickness>
+  <Thickness x:Key="KpTermsSectionsMargin">4,6,12,14</Thickness>
   <Thickness x:Key="KpTermsSectionMargin">0,16,0,0</Thickness>
-  <x:Double x:Key="KpTermsHeadingGap">4</x:Double>
+  <Thickness x:Key="KpTermsFirstParagraphMargin">0,4,0,0</Thickness>
   <x:Double x:Key="KpTermsLineHeight">20.15</x:Double>
   <Thickness x:Key="KpTermsParagraphMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpTermsFootMargin">0,8,0,0</Thickness>

@@ -4,8 +4,8 @@ using Avalonia.Controls;
 namespace Keypaste.Desktop;
 
 /// <summary>
-/// Sends a window behind the others without minimizing it, so the app the person was in is in front again and a minimize, which can
-/// lock, never happens: Windows's <c>SetWindowPos</c> to the bottom of the order, X11's <c>XLowerWindow</c>. Nothing elsewhere.
+/// Sends a window behind the others without minimizing it, so the app the person was in is in front again and the window
+/// stays where the person left it: Windows's <c>SetWindowPos</c> to the bottom of the order, X11's <c>XLowerWindow</c>. Nothing elsewhere.
 /// </summary>
 internal static class WindowLowering
 {

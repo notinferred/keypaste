@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
@@ -127,42 +126,6 @@ public sealed class LinuxNotificationsTests
 
     private static Task Until(Func<bool> condition) =>
         Eventually.HoldsAsync(condition, _wait, "the bus never reached that state");
-
-    private sealed class PrivateBus : IDisposable
-    {
-        private readonly Process _daemon;
-
-        private PrivateBus(Process daemon, string address)
-        {
-            _daemon = daemon;
-            Address = address;
-        }
-
-        internal string Address { get; }
-
-        internal static PrivateBus Start()
-        {
-            var program = new[] { "/usr/bin/dbus-daemon", "/bin/dbus-daemon" }.FirstOrDefault(File.Exists);
-            Assert.SkipWhen(program is null, "No dbus-daemon to start a private bus with.");
-
-            var start = new ProcessStartInfo(program!, "--session --nofork --print-address")
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-            var daemon = Process.Start(start)!;
-            var address = daemon.StandardOutput.ReadLine();
-            Assert.False(string.IsNullOrEmpty(address), "dbus-daemon printed no address");
-            return new PrivateBus(daemon, address!);
-        }
-
-        public void Dispose()
-        {
-            _daemon.Kill();
-            _daemon.WaitForExit();
-            _daemon.Dispose();
-        }
-    }
 
     /// <summary>What a desktop's settings portal answers, each value in the variant within a variant its Read has always given.</summary>
     private sealed class FakePortal : IDisposable, IPathMethodHandler

@@ -63,7 +63,7 @@ public sealed class ChosenVaultTests : IDisposable
     [Fact]
     public void ChoosingAnother_ReplacesIt_AndKeepsEveryOtherPreference()
     {
-        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900, LockWhenMinimized = true });
+        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900, LockOnSleep = false });
         ChosenVault.Choose(_home, Vault("a.kdbx"), onlyIfNone: true);
 
         Assert.Equal(ChooseOutcome.Chosen, ChosenVault.Choose(_home, Vault("b.kdbx"), onlyIfNone: false));
@@ -71,7 +71,7 @@ public sealed class ChosenVaultTests : IDisposable
         var settings = AppSettings.Load(SettingsFile);
         Assert.Equal(Vault("b.kdbx"), settings.Vault);
         Assert.Equal(900, settings.IdleTimeoutSeconds);
-        Assert.True(settings.LockWhenMinimized);
+        Assert.False(settings.LockOnSleep);
     }
 
     [Fact]

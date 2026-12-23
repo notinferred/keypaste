@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
@@ -12,7 +11,6 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Vaults;
-using Keypaste.Desktop.Views.Sheets;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
@@ -66,28 +64,6 @@ public sealed class BrandMarksTests
         finally
         {
             window.Close();
-        }
-    });
-
-    [Fact]
-    public Task About_uses_the_symbol_alone_with_clearance_above_the_title() => HeadlessSession.On(() =>
-    {
-        var about = new AboutWindow();
-        about.Show();
-
-        try
-        {
-            var symbol = Assert.IsType<BrandMark>(Assert.Single(Visible<BrandOutline>(about)));
-            Assert.Equal(new Size(34, 34), symbol.Bounds.Size);
-            Assert.Equal(24, symbol.InkGeometry!.Bounds.Height, 0.1);
-            Assert.IsType<NoneAutomationPeer>(ControlAutomationPeer.CreatePeerForElement(symbol));
-            var title = Assert.Single(Visible<TextBlock>(about), text => text.Text == "keypaste");
-            Assert.Equal("keypaste", ControlAutomationPeer.CreatePeerForElement(title).GetName());
-            Assert.True(title.TranslatePoint(default, symbol)!.Value.Y - symbol.InkGeometry!.Bounds.Bottom >= 13);
-        }
-        finally
-        {
-            about.Close();
         }
     });
 

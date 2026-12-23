@@ -54,6 +54,10 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <!-- The legal texts Settings › About opens, each the repository's one copy. -->
+    <EmbeddedResource Include="../../LICENSE" LogicalName="Keypaste.Desktop.Legal.LICENSE" />
+    <EmbeddedResource Include="../../PRIVACY.md" LogicalName="Keypaste.Desktop.Legal.PRIVACY.md" />
+    <EmbeddedResource Include="../../THIRD_PARTY_NOTICES.md" LogicalName="Keypaste.Desktop.Legal.THIRD_PARTY_NOTICES.md" />
   </ItemGroup>
 
   <!-- Only ci.yml's packages name where crash reports go; a source build sends none. -->

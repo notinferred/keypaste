@@ -4,14 +4,15 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Theme.Tokens;
 
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A cell that shows dots, and shows a value from when somebody asks until they hide it, they leave it
-/// or its window stops being in front of them.
+/// A cell that shows dots, and shows a value from when somebody asks until they hide it, they leave it,
+/// its window stops being in front of them or Hide a revealed value after passes.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -122,6 +123,7 @@ internal class RevealedValue : Control
 
     private string? _shown;
     private IRevealSource? _reading;
+    private ITimer? _hides;
     private Window? _window;
 
     public RevealedValue() => FlowDirection = FlowDirection.LeftToRight;
@@ -255,6 +257,9 @@ internal class RevealedValue : Control
         set => SetValue(RevealBackgroundProperty, value);
     }
 
+    /// <summary>Whether the last value shown here was hidden by its time passing, rather than by anyone.</summary>
+    internal bool TimedOut { get; private set; }
+
     /// <summary>Whether a value is on screen right now.</summary>
     internal bool IsRevealed => _shown is not null;
 
@@ -309,8 +314,10 @@ internal class RevealedValue : Control
             return;
         }
 
+        TimedOut = false;
         Read(source);
         WatchForLeaving();
+        StartTime();
         Shown = this;
         ShownChanged?.Invoke();
         InvalidateVisual();
@@ -477,6 +484,8 @@ internal class RevealedValue : Control
     private void StopShowing()
     {
         _shown = null;
+        _hides?.Dispose();
+        _hides = null;
 
         if (IsCut)
         {
@@ -503,6 +512,25 @@ internal class RevealedValue : Control
         {
             Shown = null;
             ShownChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Starts the value's time on screen, Hide a revealed value after, or starts it again.</summary>
+    private void StartTime()
+    {
+        _hides?.Dispose();
+
+        // Each start makes a timer of its own, so one already on its way as the value's time began again hides nothing.
+        ITimer? started = null;
+        _hides = started = GetValue(CopyableValue.ClockProperty).CreateTimer(_ => UiThread.Post(() => EndTime(started)), null, Mask.HideRevealedAfter, Timeout.InfiniteTimeSpan);
+    }
+
+    private void EndTime(ITimer? passed)
+    {
+        if (_hides is not null && ReferenceEquals(_hides, passed))
+        {
+            TimedOut = true;
+            EndReveal();
         }
     }
 
@@ -552,6 +580,11 @@ internal class RevealedValue : Control
         {
             EndReveal();
             return;
+        }
+
+        if (source.ChangesByHand)
+        {
+            StartTime();
         }
 
         InvalidateVisual();

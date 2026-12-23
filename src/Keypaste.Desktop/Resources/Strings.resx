@@ -199,7 +199,6 @@
   <data name="LockLabel" xml:space="preserve"><value>Lock</value></data>
   <data name="LockNow" xml:space="preserve"><value>Lock now</value></data>
   <data name="LockAfter" xml:space="preserve"><value>Lock after</value></data>
-  <data name="LockWhenMinimized" xml:space="preserve"><value>Lock when minimized</value></data>
   <data name="LogKeptNinetyDays" xml:space="preserve"><value>90 days</value></data>
   <data name="LogKeptOneYear" xml:space="preserve"><value>1 year</value></data>
   <data name="LogKeptTwoYears" xml:space="preserve"><value>2 years</value></data>
@@ -417,7 +416,6 @@
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="RestoreWindowSize" xml:space="preserve"><value>Restore window size</value></data>
   <data name="AddStageLabel" xml:space="preserve"><value>Add stage…</value></data>
-  <data name="AboutWindowTitle" xml:space="preserve"><value>About keypaste</value></data>
   <data name="AgentSettingsLabel" xml:space="preserve"><value>Rules…</value></data>
   <data name="Attachment" xml:space="preserve"><value>Attachment</value></data>
   <data name="CopyUrl" xml:space="preserve"><value>Copy website</value></data>
@@ -535,7 +533,6 @@
   <data name="Locking" xml:space="preserve"><value>Locking</value></data>
   <data name="Window" xml:space="preserve"><value>Window</value></data>
   <data name="LocksAfterThisLongWithoutAKeyOrClick" xml:space="preserve"><value>Locks after this long without a key or click</value></data>
-  <data name="LocksWhenTheWindowIsMinimized" xml:space="preserve"><value>Locks the vault when you minimize its window</value></data>
   <data name="StartsLockedWithNoWindow" xml:space="preserve"><value>Starts locked, with no window while it stays in the tray</value></data>
   <data name="KeepActivityFor" xml:space="preserve"><value>Keep activity for</value></data>
   <data name="KeepActivityForHelp" xml:space="preserve"><value>How long Activity keeps what agents asked for</value></data>
@@ -1560,4 +1557,18 @@
   <data name="FolderNotLinkedValue" xml:space="preserve"><value>{0} has no verified link on this computer.</value></data>
   <data name="HookNeedsSettingsLink" xml:space="preserve"><value>Link the keypaste command in Settings › General first. Then follow the Shell hook instructions there.</value></data>
   <data name="StartFolderLine" xml:space="preserve"><value>Read its .env files and link it</value></data>
+  <data name="ClearCopiedValuesAfter" xml:space="preserve"><value>Clear copied values after</value></data>
+  <data name="LockOnSleep" xml:space="preserve"><value>Lock on sleep</value></data>
+  <data name="LockWhenTheScreenLocks" xml:space="preserve"><value>Lock when the screen locks</value></data>
+  <data name="Revealing" xml:space="preserve"><value>Revealing</value></data>
+  <data name="HideARevealedValueAfter" xml:space="preserve"><value>Hide a revealed value after</value></data>
+  <data name="Clipboard" xml:space="preserve"><value>Clipboard</value></data>
+  <data name="Build" xml:space="preserve"><value>Build</value></data>
+  <data name="Legal" xml:space="preserve"><value>Legal</value></data>
+  <data name="PrivacyNotice" xml:space="preserve"><value>Privacy notice</value></data>
+  <data name="Licences" xml:space="preserve"><value>Licences</value></data>
+  <data name="LicenceNoWarranty" xml:space="preserve"><value>You may copy, change and share it under that licence, which follows whole. It comes with no warranty, to the extent the law permits.</value></data>
+  <data name="ShowInFinder" xml:space="preserve"><value>Show in Finder</value></data>
+  <data name="ShowInFileExplorer" xml:space="preserve"><value>Show in File Explorer</value></data>
+  <data name="ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
 </root>

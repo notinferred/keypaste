@@ -40,5 +40,7 @@ internal sealed class TypedReveal : IRevealSource
     {
     }
 
+    public bool ChangesByHand => true;
+
     public event EventHandler? Changed;
 }

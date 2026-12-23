@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Generator;
@@ -57,6 +58,28 @@ public sealed class GeneratorSelectionTests
             var scale = shell.Window.RenderScaling;
             return FramePixels.Read(frame, pixels => pixels.Row((int)(point.Y * scale))[4 * (int)(point.X * scale)]);
         }
+    });
+
+    /// <summary>The preview hides after the time any revealed value does, which is not the person hiding it: the next value shows as each one does.</summary>
+    [Fact]
+    public Task The_shown_value_hides_after_its_time_and_the_next_one_shows() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-time-");
+        shell.Window.SetValue(CopyableValue.ClockProperty, shell.Clock);
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Settle();
+        var preview = shell.Named<RevealedValue>("GeneratedValue");
+        shell.Clock.Advance(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
+        shell.Settle();
+        Assert.True(preview.IsRevealed);
+
+        shell.Clock.Advance(TimeSpan.FromSeconds(1));
+        shell.Settle();
+        Assert.False(preview.IsRevealed);
+
+        shell.Shell.GeneratorPopover!.RegenerateCommand.Press();
+        shell.Settle();
+        Assert.True(preview.IsRevealed);
     });
 
     [Theory]

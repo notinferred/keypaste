@@ -220,14 +220,13 @@ public sealed class OpenVaultsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("manual")]
-    [InlineData("minimized")]
-    [InlineData("closed")]
+    [InlineData(nameof(VaultLockReason.Manual))]
+    [InlineData(nameof(VaultLockReason.Closed))]
     public void A_persons_lock_of_either_vault_locks_both(string kind)
     {
         UnlockBoth();
 
-        _acme.Session.Lock(kind switch { "manual" => VaultLockReason.Manual, "minimized" => VaultLockReason.Minimized, _ => VaultLockReason.Closed });
+        _acme.Session.Lock(Enum.Parse<VaultLockReason>(kind));
 
         Assert.False(_personal.Session.IsUnlocked);
         Assert.False(_acme.Session.IsUnlocked);

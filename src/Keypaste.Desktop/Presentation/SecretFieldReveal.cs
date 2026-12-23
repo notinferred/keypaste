@@ -30,5 +30,7 @@ internal sealed class SecretFieldReveal : IRevealSource
     {
     }
 
+    public bool ChangesByHand => true;
+
     public event EventHandler? Changed;
 }

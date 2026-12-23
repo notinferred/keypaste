@@ -45,7 +45,7 @@ public sealed class SettingsViewModelTests
         Assert.Equal("None", model.AgentVault?.Label);
 
         model.AgentVault = model.AgentVaultChoices.Single(choice => choice.Path == fixture.Path_);
-        model.LockWhenMinimized = true;
+        model.LockOnSleep = false;
 
         Assert.True(model.IsThisVaultChosen);
         Assert.False(model.UseThisVaultCommand.CanExecute(null));
@@ -54,7 +54,31 @@ public sealed class SettingsViewModelTests
         Assert.Single(model.AgentVaultChoices);
         Assert.False(model.OffersAgentVaultChoice, "the one vault was offered as a choice");
         Assert.Equal(fixture.Path_, ChosenVault.Read(fixture.Home));
-        Assert.True(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockWhenMinimized);
+        Assert.False(AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home)).LockOnSleep);
+    }
+
+    /// <summary>What the two lists show is what is in force, a time a hand edit wrote included, and a choice is written at once; neither offers never.</summary>
+    [Fact]
+    public void The_clear_and_the_hide_show_the_time_in_force_and_write_the_one_chosen()
+    {
+        using var fixture = new TempVault();
+        var preferences = new DesktopPreferences(fixture.Home);
+        preferences.Update(preferences.Current with { ClearCopiedSeconds = 20 });
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: fixture.Home);
+        using var model = new SettingsViewModel(session, fixture.Home, preferences);
+
+        Assert.Equal(["10 seconds", "15 seconds", "20 seconds", "30 seconds", "1 minute"], model.ClearCopiedChoices.Select(choice => choice.Label));
+        Assert.Equal("20 seconds", model.ClearCopied.Label);
+        Assert.Equal(["15 seconds", "30 seconds", "1 minute", "5 minutes"], model.HideRevealedChoices.Select(choice => choice.Label));
+        Assert.Equal("1 minute", model.HideRevealed.Label);
+
+        model.ClearCopied = model.ClearCopiedChoices.Single(choice => choice.Seconds == 30);
+        model.HideRevealed = model.HideRevealedChoices.Single(choice => choice.Seconds == 15);
+
+        Assert.Equal(TimeSpan.FromSeconds(30), preferences.ClearsCopiedAfter);
+        Assert.Equal(TimeSpan.FromSeconds(15), preferences.HidesRevealedAfter);
+        var saved = AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home));
+        Assert.Equal((30, 15), (saved.ClearCopiedSeconds, saved.HideRevealedSeconds));
     }
 
     [Fact]
@@ -78,7 +102,7 @@ public sealed class SettingsViewModelTests
         using var model = Screen(session, fixture);
         Directory.CreateDirectory(KeypasteHome.SettingsPath(fixture.Home));
 
-        model.LockWhenMinimized = true;
+        model.LockOnSleep = false;
 
         Assert.Equal("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", _said.Last);
     }
