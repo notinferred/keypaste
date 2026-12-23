@@ -308,7 +308,6 @@
   <x:Double x:Key="KpCardNoteHeight">18</x:Double>
   <Thickness x:Key="KpCardInlineLinkMargin">0,0,4,0</Thickness>
   <!-- How long an always-allow lasts, under the line that says it. -->
-  <x:Double x:Key="KpCardLastsGap">2</x:Double>
   <!-- The agent's words: two lines of 19 and nothing more. -->
   <x:Double x:Key="KpCardReasonLineHeight">19</x:Double>
   <x:Double x:Key="KpCardQuoteHeight">38</x:Double>
@@ -988,7 +987,6 @@
   <x:Double x:Key="KpFindingTileSize">30</x:Double>
   <Thickness x:Key="KpFindingKeysIndent">32,0,0,0</Thickness>
   <x:Double x:Key="KpFindingStageWidth">200</x:Double>
-  <x:Double x:Key="KpFindingVaultWidth">140</x:Double>
   <!-- Shared links: a link's row 52 high at least, 14 in and 8 down, its lines 2 apart; a line beside a table 14 in. -->
   <Thickness x:Key="KpShareRowPad">14,8</Thickness>
   <x:Double x:Key="KpShareRowHeight">52</x:Double>
@@ -1076,7 +1074,6 @@
   <x:Double x:Key="KpFixStepGap">12</x:Double>
   <x:Double x:Key="KpStepNumberSize">20</x:Double>
   <CornerRadius x:Key="KpStepNumberRadius">10</CornerRadius>
-  <Thickness x:Key="KpListScopeMargin">18,0,16,8</Thickness>
 
   <!-- Sheets (Theme/Patterns/Sheets.axaml): import, export and share, their file card, fields, notes and footer, as the app additions' A60 to A62 draw them. -->
   <Thickness x:Key="KpSheetWindowShadowRoom">24</Thickness>

@@ -61,10 +61,6 @@
             <TextBlock Classes="claim-line" Text="Protected &#x00B7; asked every time" />
           </StackPanel>
         </Panel>
-        <StackPanel Name="LastsChangedLine" Classes="claim-lasts" IsVisible="{Binding SaysLastsChanged}">
-          <TextBlock Name="LastsChangedText" Classes="claim-line" Text="{Binding LastsChanged}" />
-          <Button Name="LastsSetting" Classes="link" Content="Change it in Settings &#x203A; Agents" Command="{Binding OpenLastsSettingCommand}" />
-        </StackPanel>
         <Border Classes="claim-says">
           <StackPanel>
             <ctl:FirstFit Classes="claim-label" Background="Transparent" ToolTip.Tip="{Binding QuoteNote}">
@@ -78,7 +74,7 @@
             </Border>
           </StackPanel>
         </Border>
-        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
+        <Grid Classes="claim-facts" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" IsVisible="{Binding DetailsOpen}">
           <TextBlock Grid.Row="0" Classes="fact" Text="Tool" />
           <TextBlock Grid.Row="0" Grid.Column="1" Classes="mono" Text="{Binding Tool}" />
           <TextBlock Grid.Row="1" Classes="fact" Text="Label" />
@@ -89,13 +85,11 @@
           <TextBlock Grid.Row="3" Grid.Column="1" Name="ClientText" Text="{Binding Client}" />
           <TextBlock Grid.Row="4" Classes="fact" Text="Process" />
           <TextBlock Grid.Row="4" Grid.Column="1" Name="ProcessText" Classes="mono" Text="{Binding Process}" />
-          <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Name="NoAlwaysText" Text="{Binding NoAlways}"
-                     IsVisible="{Binding NoAlways, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
           <Button Name="AllowOnce" Classes="answer primary" Content="Allow once" Command="{Binding AllowOnceCommand}" />
-          <Button Name="AlwaysAllow" Classes="answer" Content="{Binding AlwaysLabel}" ToolTip.Tip="{Binding AlwaysTip}" IsVisible="{Binding OffersAlways}" Command="{Binding AlwaysAllowCommand}" />
+          <Button Name="AlwaysAllow" Classes="answer" Content="{Binding AlwaysLabel}" IsVisible="{Binding OffersAlways}" Command="{Binding AlwaysAllowCommand}" />
         </UniformGrid>
         <views:PromptFoot />
       </StackPanel>

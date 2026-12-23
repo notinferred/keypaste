@@ -15,7 +15,6 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
     private readonly IReadOnlyList<ItemCandidate> _candidates;
     private readonly bool _offersAlways;
     private readonly Keypaste.Core.Agents.AlwaysAllowLasts _lasts;
-    private readonly bool _saysLastsChanged;
     private readonly string? _agent;
     private readonly string _itemTitle;
     private int _picked = -1;
@@ -27,7 +26,6 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
         _offersAlways = prompt.OffersAlways;
         _lasts = prompt.AlwaysLasts;
-        _saysLastsChanged = prompt.SaysLastsChanged;
         _agent = prompt.Label;
         _candidates = prompt.Candidates;
         Rows = [.. _candidates.Select(candidate => new PickRow(candidate.Group.Length > 0 ? $"{candidate.Group} \u203A {candidate.Title}" : candidate.Title, Details(candidate), prompt.Field, candidate.Protected)
@@ -79,19 +77,6 @@ internal sealed partial class ItemPickViewModel : PromptViewModel
 
     /// <inheritdoc/>
     internal override string AlwaysLine => AlwaysLineFor(_lasts, Agent);
-
-    /// <inheritdoc/>
-    internal override bool SaysLastsChanged => _offersAlways && _saysLastsChanged;
-
-    /// <inheritdoc/>
-    internal override string AlwaysTip => _lasts == Keypaste.Core.Agents.AlwaysAllowLasts.UntilLocked
-        ? $"Don't ask again for {Agent} and this key until the vault locks: it gets the item you pick whenever it asks for {_itemTitle}. Agents \u203a Every agent sets how long this lasts."
-        : $"Don't ask again for {Agent} and this key: it gets the item you pick whenever it asks for {_itemTitle}. Change it in Agents \u203a {Agent}.";
-
-    /// <inheritdoc/>
-    internal override string NoAlways => AnyProtected
-        ? "Always allow: not offered, because an item here is protected and asked about every time."
-        : ApprovalViewModel.NoAlwaysText(_offersAlways, _agent);
 
     /// <summary>The field the agent asked for.</summary>
     internal string Field { get; }

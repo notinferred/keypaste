@@ -7,7 +7,6 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
@@ -42,7 +41,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     private ExpiryReminderChoice _expiryReminder;
     private bool _lockWhenMinimized;
     private bool _stayInTray;
-    private bool _minimizeToTray;
     private bool? _openAtLogin;
     private bool _exporting;
     private CliLinkStatus? _cliStatus;
@@ -68,10 +66,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         // The preferences the app was composed from, not a second read of the same file: what is
         // shown here is what is in force.
         _settings = preferences.Current;
-        _preferences.Changed += FollowInstallUpdates;
         _lockWhenMinimized = _settings.LockWhenMinimized;
         _stayInTray = preferences.StaysInTray;
-        _minimizeToTray = _settings.MinimizeToTray;
 
         IdleChoices = ChoicesFor(_settings.IdleTimeoutSeconds);
         _idle = IdleChoices.Single(choice => choice.Seconds == _settings.IdleTimeoutSeconds);
@@ -430,24 +426,6 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
-    /// <summary>Whether Settings offers Minimize to tray: on Windows and Linux, since a Mac's apps minimize into the Dock.</summary>
-#pragma warning disable CA1822
-    internal bool MinimizeToTraySupported => DesktopPreferences.OffersMinimizeToTray;
-#pragma warning restore CA1822
-
-    /// <summary>Whether minimizing the window hides it into the tray; it acts only while <see cref="StayInTray"/> is on, which shows the icon that brings it back.</summary>
-    internal bool MinimizeToTray
-    {
-        get => _minimizeToTray;
-        set
-        {
-            if (SetProperty(ref _minimizeToTray, value))
-            {
-                Persist(_settings with { MinimizeToTray = value });
-            }
-        }
-    }
-
     /// <summary>Browser fill: pairing a browser and the pairings the vault holds; null where nothing answers browsers.</summary>
     internal BrowserFillViewModel? BrowserFill { get; init; }
 
@@ -774,36 +752,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Writes an exact encrypted copy of the open vault where the person says.</summary>
     internal AsyncRelayCommand ExportCommand { get; }
 
-    /// <summary>Where a save keeps the file it replaces.</summary>
-    /// <remarks>
-    /// The desktop's counterpart to the line the CLI prints when it creates the directory: a
-    /// folder of encrypted vaults appearing beside somebody's file should not be a discovery.
-    /// </remarks>
-    internal string BackupsPath =>
-        _session.VaultPath is { } path ? VaultBackups.DirectoryFor(path) : "none";
-
-    /// <summary>How many copies are there, and how old the newest is. Read each time, never cached.</summary>
-    internal string BackupsSummary => _session.VaultPath is { } path
-        ? VaultBackups.List(path) switch
-        {
-            [] => Strings.NoCopiesYet,
-            [var newest, ..] all => $"{UseText.Copies(all.Count)} · latest {When(newest)}",
-        }
-        : string.Empty;
-
 #pragma warning disable CA1822
     internal string CloseHelp => Strings.ClosingTheWindowKeepsKeypasteRunning;
-
-    internal string BackupsRule =>
-        $"A save keeps the file it replaces: the first save after each unlock, no more often than every " +
-        $"fifteen minutes, keeping the last {VaultBackups.Retained}, one a day for a week and one a week for four weeks. Each copy opens with the master " +
-        "password it was made under, and none of them recovers a forgotten one.";
-
-    internal string RestoreHint =>
-        "To put one back, lock keypaste and choose Restore a backup on the unlock screen.";
-
-    /// <summary>Backups' Learn more: how many copies there are, the rule that keeps them, how one is put back and where they are.</summary>
-    internal string BackupsTip => string.Join("\n", BackupsSummary, BackupsRule, RestoreHint, BackupsPath);
 #pragma warning restore CA1822
 
     /// <summary>Where what an action here did is said: the window's floating notice.</summary>
@@ -869,24 +819,10 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     /// <summary>Zeroes whatever the access form holds; the shell calls this on lock and on leaving.</summary>
     public void Dispose()
     {
-        _preferences.Changed -= FollowInstallUpdates;
         Access.Dispose();
         BrowserFill?.Dispose();
         Account?.Dispose();
     }
-
-    // The update notice's Disable automatic updates turns the switch off behind this screen, which must not save it back on.
-    private void FollowInstallUpdates(object? sender, EventArgs e)
-    {
-        if (_settings.InstallUpdatesAutomatically != _preferences.Current.InstallUpdatesAutomatically)
-        {
-            _settings = _settings with { InstallUpdatesAutomatically = _preferences.Current.InstallUpdatesAutomatically };
-            OnPropertyChanged(nameof(InstallUpdates));
-        }
-    }
-
-    private static string When(VaultBackup backup) =>
-        PersonTime.Moment(backup.TakenAt.ToLocalTime());
 
     private void ChooseAgentVault(string path)
     {

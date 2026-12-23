@@ -34,7 +34,6 @@
                                   their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
       Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 40 high
       ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
-      StackPanel.list-scope       the vault menu over Security's list, in from the list's sides as its header
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
       Grid.login-row              a login a finding names: its icon, its name and line, 10 apart
       StackPanel.fix-steps        how to fix it, 10 apart; Grid.fix-step its number 12 before its words; Border.step-number the
@@ -48,7 +47,7 @@
       StackPanel.finding-stack    a finding and what it offers, 8 apart; finding-line the same in a row, finding-lines its two lines, 2 apart
       Grid.finding-row            a finding's monogram, lines and actions, 12 apart; tight, 8 apart
       ItemsControl.finding-keys   the keys a finding names, under it, 32 in
-      ComboBox.finding-stage, finding-vault   the stage a key moves to, at least 200 wide; the vault the page shows, at least 140
+      ComboBox.finding-stage      the stage a key moves to, at least 200 wide
       ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard
     Shared links (202):
       Border.share-row            a link: 52 high at least, 14 in, under a hairline; its Remove shows while pointed at or holding the keyboard
@@ -272,9 +271,6 @@
   <Style Selector="SelectableTextBlock.diff-lines.plain">
     <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
   </Style>
-  <Style Selector="StackPanel.list-scope">
-    <Setter Property="Margin" Value="{StaticResource KpListScopeMargin}" />
-  </Style>
   <Style Selector="StackPanel.finding-page">
     <Setter Property="Spacing" Value="{StaticResource KpFindingPageGap}" />
   </Style>
@@ -367,9 +363,6 @@
   </Style>
   <Style Selector="ComboBox.finding-stage">
     <Setter Property="MinWidth" Value="{StaticResource KpFindingStageWidth}" />
-  </Style>
-  <Style Selector="ComboBox.finding-vault">
-    <Setter Property="MinWidth" Value="{StaticResource KpFindingVaultWidth}" />
   </Style>
   <Style Selector="ctl|FieldRow.wide /template/ TextBlock#Label">
     <Setter Property="IsVisible" Value="False" />

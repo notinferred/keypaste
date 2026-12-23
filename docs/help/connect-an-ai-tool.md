@@ -11,8 +11,8 @@ Let an AI tool such as Claude Code, Codex or Cursor ask keypaste for a key, and 
 
 1. Click **Agents** at the left of keypaste's window, then click **+** (Connect an AI tool…).
 2. Under **Found on this computer**, click **Connect…** beside your tool.
-3. keypaste says what it will change in the tool. If you have more than one vault, choose which ones it can reach: **All vaults**, which includes vaults you add later, or **Only these**, and tick them.
-4. Click **Add it for me**.
+3. keypaste shows the lines it will add to the tool's settings and the file they go in, or the command it will run. If you have more than one vault, choose which ones it can reach: **All vaults**, which includes vaults you add later, or **Only these**, and tick them.
+4. Click **Connect**, which names your tool, such as **Connect Cursor**.
 5. If keypaste says to restart the tool, quit it and open it again.
 
 ![The Connect an AI tool sheet listing the tools found on this computer](images/connect-ai-tool.png)
@@ -31,7 +31,7 @@ To change which vaults a connected tool reaches, choose it in **Agents**, click 
 
 ## If it doesn't work
 
-- **Your tool isn't listed.** Click **Copy setup prompt** and paste it into your AI tool, which shows you how it would connect. Or open **Set it up by hand** and add what it shows to your tool's settings.
+- **Your tool isn't listed.** Open **Set it up by hand** and add what it shows to your tool's MCP settings. The tool then starts the `keypaste` command, so on a Mac or Linux link the command first in **Settings › General**.
 - **The tool says keypaste is locked or not running.** Every request is refused while your vault is locked. Unlock it in keypaste and ask again.
 - **The tool doesn't see keypaste.** Restart the tool, then start a new conversation in it.
 

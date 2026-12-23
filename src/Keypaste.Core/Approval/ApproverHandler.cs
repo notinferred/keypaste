@@ -114,9 +114,6 @@ public sealed partial class ApproverHandler
     /// <param name="lifetime">The unlock now served.</param>
     public void ServeUntilLocked(SessionLifetime lifetime) => _untilLocked.Serve(lifetime);
 
-    /// <summary>Whether this computer's prompts have said the lasting answer now lasts until the vault locks.</summary>
-    public ILastsNotice LastsNotice { get; init; } = new MemoryLastsNotice();
-
     /// <summary>Whether a release of this entry is asked about live every time, as a protected environment's is.</summary>
     /// <param name="name">The entry.</param>
     /// <returns><see langword="true"/> when every release of it is asked about.</returns>
@@ -623,16 +620,14 @@ public sealed partial class ApproverHandler
             TypedFor = typed,
             OffersAlways = offersAlways,
             AlwaysLasts = lasts,
-            SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
             Typed = decided.Named,
         };
         _askedAs[cooldownKey] = decided.Type;
         var answer = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        Told(prompt, answer);
         var unremembered = answer switch
         {
             ApprovalAnswer.AlwaysAllowed when lasts == AlwaysAllowLasts.UntilLocked => Hold(new UntilLockedAnswer(agent!, itemId!, subject), display, decided.Target.Type),
-            ApprovalAnswer.AlwaysAllowed => Kept(Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true))),
+            ApprovalAnswer.AlwaysAllowed => Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true)),
             _ => null,
         };
         var approved = (answer, lasts, unremembered) switch
@@ -669,34 +664,6 @@ public sealed partial class ApproverHandler
         return _untilLocked.Keep(answer, now.GoverningAgent(answer.Agent), shown, type)
             ? null
             : $"the vault locked, or keypaste already holds {AgentRules.MaximumRemembered} answers until the vault locks";
-    }
-
-    /// <summary>
-    /// Whether a prompt says the lasting answer now lasts until the vault locks: it offers one that does, the rules keep an Always allow
-    /// as an install upgraded from 1.0.0 does, and no prompt the person answered on this computer has said so.
-    /// </summary>
-    private bool SaysLastsChanged(bool offersAlways, AgentRules rules) =>
-        offersAlways && rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilLocked && rules.KeepsAnAlwaysAllow && !LastsNotice.Shown;
-
-    /// <summary>Records that the person answered a prompt saying the lasting answer now lasts until the vault locks; a prompt nobody answered tells nobody.</summary>
-    private void Told(ApprovalPrompt prompt, ApprovalAnswer answer)
-    {
-        if (prompt.SaysLastsChanged && answer is ApprovalAnswer.Denied or ApprovalAnswer.ApprovedOnce or ApprovalAnswer.AlwaysAllowed)
-        {
-            LastsNotice.MarkShown();
-        }
-    }
-
-    /// <summary>Records, once an answer this keypaste keeps until removed holds, that nothing is left to tell about the lasting answer.</summary>
-    /// <returns>What <paramref name="unremembered"/> said.</returns>
-    private string? Kept(string? unremembered)
-    {
-        if (unremembered is null)
-        {
-            LastsNotice.MarkShown();
-        }
-
-        return unremembered;
     }
 
     /// <summary>How the operator's terminal says a prompted release lasts.</summary>
@@ -820,16 +787,14 @@ public sealed partial class ApproverHandler
             Candidates = candidates,
             OffersAlways = offersAlways,
             AlwaysLasts = lasts,
-            SaysLastsChanged = SaysLastsChanged(offersAlways, rules),
             Typed = string.Join(", ", offered.Select(item => Decide(rules, agent, item.Name, request.Field, subject).Named).Distinct(StringComparer.Ordinal)),
         };
         var pick = await _gate.AskPickingAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        Told(prompt, pick.Answer);
         var picked = pick.Picked is { } index ? candidates[index] : null;
         var unremembered = (pick.Answer, picked, lasts) switch
         {
             (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), EntryName.Shown(picked.Name), TypeOf(picked.Name, request.Field)),
-            (ApprovalAnswer.AlwaysAllowed, not null, _) => Kept(Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true))),
+            (ApprovalAnswer.AlwaysAllowed, not null, _) => Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true)),
             _ => null,
         };
         var approved = (pick.Answer, lasts, unremembered) switch

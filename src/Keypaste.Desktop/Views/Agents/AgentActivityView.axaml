@@ -33,16 +33,22 @@
                 <ctl:KpIcon Icon="plus" />
               </Button>
             </Grid>
-            <!-- With several vaults open, the vault whose agents and rules the list shows: each vault keeps its own. Its label stays above it,
-                 since a field is named by a label a person sees. -->
-            <StackPanel Classes="field-stack" IsVisible="{Binding OffersVaultChoice}">
-              <TextBlock Classes="label" Text="{x:Static res:Strings.VaultLabel}" />
-              <ComboBox Name="AgentsVault"
-                        Classes="quiet"
-                        AutomationProperties.Name="{x:Static res:Strings.VaultLabel}"
-                        ItemsSource="{Binding VaultChoices}"
-                        SelectedItem="{Binding ShownVault}" />
-            </StackPanel>
+            <!-- With several vaults open, the vault whose agents and rules the list shows: each vault keeps its own (A50). -->
+            <Button Name="AgentsVault" Classes="ghost kinds-menu" IsVisible="{Binding OffersVaultChoice}">
+              <AutomationProperties.Name>
+                <MultiBinding StringFormat="{}{0}, {1}">
+                  <Binding Source="{x:Static res:Strings.VaultLabel}" />
+                  <Binding Path="ShownVault.Title" FallbackValue="" />
+                </MultiBinding>
+              </AutomationProperties.Name>
+              <StackPanel>
+                <TextBlock Text="{Binding ShownVault.Title, FallbackValue={x:Null}}" />
+                <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
+              </StackPanel>
+              <Button.Flyout>
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding VaultMenu}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
+              </Button.Flyout>
+            </Button>
           </StackPanel>
 
           <!-- Agents › Every agent: the rules every agent follows until its own page adds an exception. -->
@@ -179,9 +185,7 @@
                     <ctl:IconTile Classes="plain" Icon="users" />
                     <StackPanel Grid.Column="1" Classes="place-heading">
                       <TextBlock Classes="place-title" Text="{x:Static res:Strings.EveryAgent}" />
-                      <!-- Its tip says how agents are answered while this app serves the vault, which no drawing shows. -->
-                      <TextBlock Name="AgentsStatus" Classes="caption size-12-5 place-sub" TextWrapping="Wrap" Text="{x:Static res:Strings.EveryAgentFollowsTheseRules}"
-                                 ToolTip.Tip="{Binding Status}" AutomationProperties.HelpText="{Binding Status}" />
+                      <TextBlock Classes="caption size-12-5 place-sub" TextWrapping="Wrap" Text="{x:Static res:Strings.EveryAgentFollowsTheseRules}" />
                     </StackPanel>
                   </Grid>
                 </Border>
@@ -302,12 +306,7 @@
 
                     <!-- Its rules; what every agent gets lives in Agents › Every agent. -->
                     <StackPanel Classes="section">
-                      <StackPanel Classes="cell-words">
-                        <TextBlock Name="LimitsHeading" Classes="section-heading" Text="{Binding Title, StringFormat={x:Static res:Strings.LimitsForValue}}" />
-                        <Border Background="Transparent" ToolTip.Tip="{x:Static res:Strings.RulesPrecedence}" AutomationProperties.Name="{x:Static res:Strings.RulesPrecedence}">
-                          <ctl:KpIcon Classes="small dim" Icon="info" />
-                        </Border>
-                      </StackPanel>
+                      <TextBlock Name="LimitsHeading" Classes="section-heading" Text="{Binding Title, StringFormat={x:Static res:Strings.LimitsForValue}}" />
                       <ctl:BoxedTable>
                         <ctl:GroupedRows>
                           <!-- Which vaults the connected tool's registration reaches; Change… saves another choice into it. -->
@@ -501,7 +500,6 @@
             <StackPanel Classes="place-heading">
               <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.ConnectAnAITool}" />
               <TextBlock Classes="sheet-sub" Text="{x:Static res:UseText.FoundTheseHere}" IsVisible="{Binding HasFound}" />
-              <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.ConnectSheetSub}" IsVisible="{Binding !HasFound}" />
             </StackPanel>
 
             <ItemsControl Name="FoundTools" ItemsSource="{Binding Choices}" IsVisible="{Binding HasFound}">
@@ -517,15 +515,6 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <ctl:Note>
-                <SelectableTextBlock Name="SetupPromptText" Classes="note-text" Text="{x:Static res:Strings.SetupPromptText}" />
-              </ctl:Note>
-              <Button Name="CopySetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CopySetupPromptCommand}" />
-            </StackPanel>
 
             <!-- The entry for any MCP tool, and the name its rules are kept under, while no tool found is ticked. -->
             <Expander Name="ManualSetup" Header="{x:Static res:Strings.SetItUpByHand}" IsExpanded="{Binding SetsUpByHand, Mode=TwoWay}"
@@ -548,11 +537,6 @@
                             AutomationProperties.Name="{x:Static res:Strings.CopyTheConfiguration}" Command="{Binding CopyConfigCommand}" />
                   </Grid>
                 </Border>
-                <WrapPanel Classes="button-row">
-                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PasteItIntoYourAIToolsMcpConfiguration}" ctl:MachineRuns.Words="PATH" />
-                  <Button Name="LinkInSettings" Classes="link" Content="{x:Static res:Strings.LinkItInSettings}"
-                          Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).ShowSettingsCommand}" />
-                </WrapPanel>
               </StackPanel>
             </Expander>
           </StackPanel>
@@ -627,7 +611,7 @@
                 <SelectableTextBlock Name="ConnectLines" Classes="diff-lines" Text="{Binding AddedLines}" Classes.plain="{Binding AddsCommand}" />
               </ctl:BoxedTable>
             </StackPanel>
-            <!-- What connecting or Save changes, and that it replaces a narrower reach the tool's entry holds, said before it is pressed. -->
+            <!-- What Save changes, and that connecting or Save replaces a narrower reach the tool's entry holds, said before it is pressed. -->
             <TextBlock Name="ConnectNote" Classes="sheet-sub" TextWrapping="Wrap" Text="{Binding ActionNote}" ToolTip.Tip="{Binding ActionTip}" IsVisible="{Binding ShowsActionNote}"
                        AutomationProperties.HelpText="{Binding ActionTip}" ctl:MachineRuns.InText="True" />
 
@@ -677,15 +661,6 @@
               <Button Name="CancelReach" Content="{x:Static res:Strings.Cancel}"
                       Command="{Binding #ConnectSheet.((agentsvm:AgentActivityViewModel)DataContext).CloseSheetCommand}" />
               <Button Name="SaveReach" Classes="primary" Classes.busy="{Binding IsRunning}" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmCommand}" />
-            </StackPanel>
-
-            <StackPanel Classes="section" IsVisible="{Binding OffersSetupPrompt}">
-              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.SetupPromptHelp}" />
-              <ctl:Note>
-                <SelectableTextBlock Name="ToolSetupPromptText" Classes="note-text" Text="{Binding SetupPrompt}" />
-              </ctl:Note>
-              <Button Name="CopyToolSetupPrompt" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.CopySetupPrompt}"
-                      Command="{Binding CopySetupPromptCommand}" />
             </StackPanel>
 
             <!-- The tool's entry to paste into its file by hand, for when connecting here isn't wanted. -->

@@ -78,9 +78,6 @@ internal sealed class WaitingList : IDisposable
     /// <summary>A paired browser's requests to a locked keypaste (THREATS.md T-69), or null when the app answers none.</summary>
     internal BrowserUnlocks? BrowserUnlocks { private get; init; }
 
-    /// <summary>Whether any request waits for a vault to unlock.</summary>
-    internal bool HasWaiting => _waiting.Waiting.Count > 0;
-
     /// <summary>Whether a request other than a browser's waits for <paramref name="vault"/>, so the unlock it wakes is not the browser's alone.</summary>
     /// <param name="vault">The vault's path.</param>
     /// <returns><see langword="true"/> when another request waits for it.</returns>

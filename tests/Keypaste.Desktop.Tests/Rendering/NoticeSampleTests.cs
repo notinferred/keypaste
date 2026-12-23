@@ -73,23 +73,13 @@ public sealed class NoticeSampleTests
             var strip = Assert.Single(window.GetVisualDescendants().OfType<Border>(), control => control.Name == "UpdateNotice" && control.IsEffectivelyVisible);
             var update = Assert.IsType<AppUpdates>(strip.DataContext);
             Assert.True(update.IsReady);
-            Assert.Equal(automatic, update.InstallsAutomatically);
+            Assert.Equal(automatic, update.Status.Contains("installs when you quit", StringComparison.OrdinalIgnoreCase));
             Assert.Equal(ready, update.NoticeText);
             Button Action(string name) => strip.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
             var install = Action("UpdateNoticeUpdateNow");
-            var disable = Action("UpdateNoticeDisable");
             Assert.True(install.IsEffectivelyVisible);
             Assert.Same(update.UpdateCommand, install.Command);
             Assert.True(Action("UpdateNoticeWhatsNew").IsEffectivelyVisible);
-            Assert.Equal(automatic, disable.IsEffectivelyVisible);
-            if (automatic)
-            {
-                WindowInput.Tap(window, disable);
-                Assert.False(update.InstallsAutomatically);
-                Assert.False(disable.IsEffectivelyVisible);
-                Assert.True(install.IsEffectivelyVisible);
-            }
-
             WindowInput.Tap(window, Action("UpdateNoticeDismiss"));
             Assert.False(strip.IsEffectivelyVisible);
             Assert.True(update.IsReady);

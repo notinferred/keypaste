@@ -105,7 +105,6 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.True(updates.ShowsNotice);
         Assert.Equal("keypaste 1.0.1 is ready.", updates.NoticeText);
         Assert.True(updates.NoticeOffersUpdateNow);
-        Assert.True(updates.NoticeOffersDisable);
         Assert.True(updates.NoticeOffersWhatsNew);
         Assert.Equal("Update to 1.0.1", updates.UpdateHeader);
         Assert.Equal("Fixes the idle lock.", updates.Notes);
@@ -157,7 +156,6 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.True(updates.ShowsNotice);
         Assert.Equal(updates.Status, updates.NoticeText);
         Assert.False(updates.NoticeOffersUpdateNow);
-        Assert.False(updates.NoticeOffersDisable);
         Assert.True(updates.UpdateCommand.CanExecute(null));
         Assert.True(updates.ShowsResult);
         Assert.False(updates.ShowsReadyStrip);
@@ -436,7 +434,6 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal(UpdateState.Ready, updates.State);
         Assert.True(updates.ShowsNotice);
         Assert.True(updates.NoticeOffersUpdateNow);
-        Assert.False(updates.NoticeOffersDisable);
         Assert.Equal("keypaste 1.0.1 is ready. It installs when you choose Update now.", updates.Status);
         _clock.Advance(AppUpdates.InstallAtQuitAfter * 10);
         Assert.False(updates.InstallAtQuit(1));
@@ -462,7 +459,7 @@ public sealed class AppUpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task Disable_automatic_updates_turns_the_setting_off_and_the_notice_keeps_update_now()
+    public async Task Turning_automatic_installs_off_while_an_update_is_ready_leaves_it_to_update_now()
     {
         InstallUpdatesAutomatically();
         _updater.Offer = Feed("1.0.1");
@@ -472,13 +469,11 @@ public sealed class AppUpdatesTests : IDisposable
         var redrawn = 0;
         updates.PropertyChanged += (_, _) => redrawn++;
 
-        updates.DisableAutomaticUpdatesCommand.Execute(null);
+        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = false });
 
         Assert.True(redrawn > 0);
-        Assert.False(new DesktopPreferences(_home.Path).Current.InstallUpdatesAutomatically);
         Assert.True(updates.ShowsNotice);
         Assert.True(updates.NoticeOffersUpdateNow);
-        Assert.False(updates.NoticeOffersDisable);
         _clock.Advance(AppUpdates.InstallAtQuitAfter);
         Assert.False(updates.InstallAtQuit(1));
     }

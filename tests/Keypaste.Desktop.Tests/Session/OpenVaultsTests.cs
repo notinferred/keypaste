@@ -737,23 +737,24 @@ public sealed class OpenVaultsTests : IDisposable
         var acmeSettings = Assert.IsType<SettingsViewModel>(shell.Content);
         Assert.Equal("acme", acmeSettings.ShownVault?.Title);
         Assert.True(acmeSettings.ShowsThisVault);
-        Assert.Equal(VaultBackups.DirectoryFor(AcmePath), acmeSettings.BackupsPath);
+        Assert.EndsWith("acme.kdbx", acmeSettings.VaultLocation, StringComparison.Ordinal);
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.AgentActivity);
         var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
         Assert.Equal("test", agents.ShownVault?.Title);
-        agents.ShownVault = agents.VaultChoices.Single(choice => choice.Title == "acme");
-        Assert.Equal("acme", Assert.IsType<AgentActivityViewModel>(shell.Content).ShownVault?.Title);
+        Assert.Equal([("test", true), ("acme", false)], agents.VaultMenu.Select(choice => (choice.Label, choice.IsChosen)));
+        agents.VaultMenu.Single(choice => choice.Label == "acme").Command.Execute(null);
+        Assert.Equal("acme", Assert.IsType<AgentActivityViewModel>(shell.Content).VaultMenu.Single(choice => choice.IsChosen).Label);
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Recommendations);
         var security = Assert.IsType<RecommendationsViewModel>(shell.Content);
         Assert.Equal(["All vaults", "test", "acme"], security.VaultChoices.Select(choice => choice.Title));
-        Assert.Equal("All vaults", security.ShownVault?.Title);
+        Assert.Equal([("All vaults", true), ("test", false), ("acme", false)], security.VaultMenu.Select(choice => (choice.Label, choice.IsChosen)));
         Assert.Equal("test", security.VaultHeading);
         Assert.Equal(["acme"], security.AlsoShown.Select(check => check.VaultHeading));
         Assert.Same(_acme.Session, security.AlsoShown[0].Session);
 
-        security.ShownVault = security.VaultChoices.Single(choice => choice.Title == "acme");
+        security.VaultMenu.Single(choice => choice.Label == "acme").Command.Execute(null);
         var acmeOnly = Assert.IsType<RecommendationsViewModel>(shell.Content);
         Assert.Same(_acme.Session, acmeOnly.Session);
         Assert.Empty(acmeOnly.AlsoShown);

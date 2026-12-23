@@ -206,7 +206,6 @@
   <data name="LogKeptForever" xml:space="preserve"><value>Forever</value></data>
   <data name="KeepInMenuBar" xml:space="preserve"><value>Keep in the menu bar when closed</value></data>
   <data name="KeepInTray" xml:space="preserve"><value>Keep in tray</value></data>
-  <data name="MinimizeToTray" xml:space="preserve"><value>Minimize to tray</value></data>
   <data name="Locked" xml:space="preserve"><value>Locked</value></data>
   <data name="LogDayToday" xml:space="preserve"><value>Today</value></data>
   <data name="LogDayUndated" xml:space="preserve"><value>Undated</value></data>
@@ -464,12 +463,8 @@
   <data name="ThisVault" xml:space="preserve"><value>This vault</value></data>
   <data name="Browser" xml:space="preserve"><value>Browser</value></data>
   <data name="FragileKeyFileWarningValue" xml:space="preserve"><value>If {0} is changed or lost, this vault can't be opened. Keep an exact copy somewhere safe, and don't open it in an editor. A KeePass key file can be re-saved safely: choose one under Settings, This vault, Unlock methods.</value></data>
-  <data name="CopySetupPrompt" xml:space="preserve"><value>Copy setup prompt</value></data>
   <data name="CopyTheConfiguration" xml:space="preserve"><value>Copy the configuration</value></data>
-  <data name="SetupPromptCopied" xml:space="preserve"><value>Setup prompt copied. Paste it into your agent.</value></data>
   <data name="ConfigurationCopied" xml:space="preserve"><value>Configuration copied.</value></data>
-  <data name="SetupPromptText" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. Under --tool, `keypaste setup --help` lists the id of each AI tool it connects; find yours. In a terminal, run `keypaste setup --tool &lt;id&gt; --dry-run` with that id, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool &lt;id&gt;` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
-  <data name="SetupPromptForToolValue" xml:space="preserve"><value>Help me connect you to keypaste, which keeps my credentials. In a terminal, run `keypaste setup --tool {0} --dry-run`, which changes nothing, and show me what it would change. Don't connect yourself: I'll run `keypaste setup --tool {0}` in my own terminal. Once I have, run `keypaste doctor` and tell me what it finds. Then use keypaste's tools when you need a credential. Never ask me to paste a secret into this chat.</value></data>
   <data name="AgentsSeeHostsAndReferences" xml:space="preserve"><value>Agents see hosts and references</value></data>
   <data name="AgentsSeeAnItemsHostFieldAndWhichItemsItReferences" xml:space="preserve"><value>A search shows agents the host in an item's Host field and which items its fields reference, and these then reach their AI tool's provider.</value></data>
   <data name="CanSeeHostsAndReferences" xml:space="preserve"><value>Hosts in Host fields, and which items reference others.</value></data>
@@ -547,7 +542,6 @@
   <data name="KeepActivityForHelp" xml:space="preserve"><value>How long Activity keeps what agents asked for</value></data>
   <data name="ForgetEllipsis" xml:space="preserve"><value>Forget…</value></data>
   <data name="ForgetsWhichVaultsOpenedHereNotTheVaults" xml:space="preserve"><value>Forgets which vaults opened here, not the vaults</value></data>
-  <data name="NoCopiesYet" xml:space="preserve"><value>No copies yet</value></data>
   <data name="BrowserFillIsNotAvailableHere" xml:space="preserve"><value>Browser fill isn&apos;t available, because nothing answers browsers for this vault.</value></data>
   <data name="UnpairValue" xml:space="preserve"><value>Unpair {0}?</value></data>
   <data name="UnpairEllipsis" xml:space="preserve"><value>Unpair…</value></data>
@@ -566,7 +560,6 @@
   <data name="ExtensionNotInstalled" xml:space="preserve"><value>Extension not installed</value></data>
   <data name="KeepAsItIs" xml:space="preserve"><value>Keep as it is</value></data>
   <data name="ClosingTheWindowKeepsKeypasteRunning" xml:space="preserve"><value>Closing the window keeps keypaste running, and open vaults stay unlocked until they lock</value></data>
-  <data name="MinimizingTheWindowPutsItInTheTray" xml:space="preserve"><value>Minimizing the window puts it in the tray instead of the taskbar, except while a request waits for you</value></data>
   <data name="Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="No" xml:space="preserve"><value>No</value></data>
   <data name="SetByKeypasteHome" xml:space="preserve"><value>set by KEYPASTE_HOME</value></data>
@@ -604,11 +597,7 @@
   <data name="GoesInValue" xml:space="preserve"><value>Goes in {0}</value></data>
   <data name="ANameIsUpTo64CharactersWithNoQuoteOrSlash" xml:space="preserve"><value>A name is up to 64 characters, with no quote, backslash or slash.</value></data>
   <data name="ConnectAnAITool" xml:space="preserve"><value>Connect an AI tool</value></data>
-  <data name="SetupPromptHelp" xml:space="preserve"><value>Paste this into your AI tool. It shows you what connecting it would change, and you connect it in your terminal.</value></data>
   <data name="AgentsWithTheSameNameShareRules" xml:space="preserve"><value>Agents with the same name share one set of rules. Without a name, it uses the defaults.</value></data>
-  <data name="PasteItIntoYourAIToolsMcpConfiguration" xml:space="preserve"><value>Paste it into your AI tool's MCP configuration. keypaste has to be on your PATH.</value></data>
-  <data name="LinkItInSettings" xml:space="preserve"><value>Link it in Settings</value></data>
-  <data name="RulesPrecedence" xml:space="preserve"><value>An Always allow or Always block for one item decides first, then this agent's own rule, then Every agent.</value></data>
   <data name="RunningIn" xml:space="preserve"><value>Running in</value></data>
   <data name="TheseRulesApplyToEachOne" xml:space="preserve"><value>These rules apply to each one.</value></data>
   <data name="NoNameSoItUsesTheDefaults" xml:space="preserve"><value>No name, so it uses the defaults.</value></data>
@@ -823,7 +812,7 @@
   <data name="CopyTheValue" xml:space="preserve"><value>Copy value</value></data>
   <data name="ShellHook" xml:space="preserve"><value>Shell hook</value></data>
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
-  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder, after you allow it once per terminal. A protected stage never loads on its own.</value></data>
+  <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder.</value></data>
   <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
   <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
   <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
@@ -834,7 +823,6 @@
   <data name="InstallUpdatesHelp" xml:space="preserve"><value>Installs a checked update when you quit keypaste, once 48 hours have passed since keypaste found it and if dl.keypaste.com still offers it. Off by default, so only Update now installs.</value></data>
   <data name="UpdateNow" xml:space="preserve"><value>Update now</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
-  <data name="DisableAutomaticUpdates" xml:space="preserve"><value>Disable automatic updates</value></data>
   <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
   <data name="OpenKeypasteCom" xml:space="preserve"><value>Open keypaste.com</value></data>
   <data name="UpdatedToValue" xml:space="preserve"><value>Updated to {0}.</value></data>
@@ -933,8 +921,6 @@
   <data name="FolderCountOne" xml:space="preserve"><value>{0} folder</value></data>
   <data name="SetCount" xml:space="preserve"><value>{0} sets</value></data>
   <data name="SetCountOne" xml:space="preserve"><value>{0} set</value></data>
-  <data name="CopyCount" xml:space="preserve"><value>{0} copies</value></data>
-  <data name="CopyCountOne" xml:space="preserve"><value>{0} copy</value></data>
   <data name="MissingValueCount" xml:space="preserve"><value>{0} missing values</value></data>
   <data name="MissingValueCountOne" xml:space="preserve"><value>{0} missing value</value></data>
   <data name="SomeValues" xml:space="preserve"><value>{0} values</value></data>
@@ -1434,7 +1420,6 @@
   <data name="ShareSheetTitle" xml:space="preserve"><value>Share</value></data>
   <data name="LinkCreated" xml:space="preserve"><value>Link created</value></data>
   <data name="SendTheTwoSeparately" xml:space="preserve"><value>Send the two separately</value></data>
-  <data name="ConnectSheetSub" xml:space="preserve"><value>keypaste adds itself to an AI tool's settings, so the tool asks keypaste for what it needs.</value></data>
   <data name="RemovalRemovedLabel" xml:space="preserve"><value>Removed</value></data>
   <data name="RemovalStaysLabel" xml:space="preserve"><value>Stays</value></data>
   <data name="Accessibility" xml:space="preserve"><value>Accessibility</value></data>
@@ -1519,7 +1504,6 @@
   <data name="BrowsersOnThisComputer" xml:space="preserve"><value>Browsers on this computer</value></data>
   <data name="YourVaultsStayOnThisComputer" xml:space="preserve"><value>Your vaults stay on this computer.</value></data>
   <data name="AnEncryptedCopy" xml:space="preserve"><value>An encrypted copy</value></data>
-  <data name="LearnMoreAboutBackups" xml:space="preserve"><value>Learn more about backups</value></data>
   <data name="In" xml:space="preserve"><value>In</value></data>
   <data name="TypeInValue" xml:space="preserve"><value>{0} in</value></data>
   <data name="AlwaysAllow" xml:space="preserve"><value>Always allow</value></data>

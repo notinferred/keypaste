@@ -13,7 +13,6 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
-using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -121,25 +120,6 @@ public sealed class PopoverTests
         shell.Settle();
         Assert.False(tip.IsOpen);
         Assert.True(link.IsKeyboardFocusWithin);
-    });
-
-    [Fact]
-    public Task A_backups_tip_uses_the_same_surface_and_still_closes_on_Escape() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-backups-popover-");
-        var settings = shell.Show<SettingsViewModel>(DestinationKind.Settings);
-        settings.Section = SettingsSectionChoice.ThisVault;
-        shell.Settle();
-        var button = shell.Named<Button>("LearnMoreBackups");
-        var tip = Assert.IsType<Popover>(button.Flyout);
-        tip.ShowAt(button);
-        shell.Settle();
-        var presenter = Assert.IsType<FlyoutPresenter>(Menus.Presenter(tip));
-        AssertFlyout(presenter);
-        Assert.Contains(presenter.GetVisualDescendants().OfType<SelectableTextBlock>(), text => text.Name == "BackupsDetails" && text.IsEffectivelyVisible);
-        WindowInput.Escape(TopLevel.GetTopLevel(presenter)!);
-        shell.Settle();
-        Assert.False(tip.IsOpen);
     });
 
     [Fact]

@@ -3,6 +3,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
@@ -291,10 +292,24 @@ public sealed class AgentsFirstLevelTests
         internal Window Window { get; }
 
         /// <param name="width">The window's width; the default leaves every row room.</param>
-        internal static async Task<Agents> StartAsync(double width = 1280)
+        /// <param name="listsAgents">Whether an agent has rules and AI tools are found on the computer; otherwise the list starts empty.</param>
+        /// <param name="arrange">Writes into the vault before the app unlocks it, which then saves it.</param>
+        internal static async Task<Agents> StartAsync(double width = 1280, bool listsAgents = true, Action<Vault>? arrange = null)
         {
             var fixture = new TempVault();
-            fixture.Sees();
+
+            if (listsAgents)
+            {
+                fixture.Sees();
+            }
+
+            if (arrange is not null)
+            {
+                using var vault = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+                arrange(vault);
+                vault.Save();
+            }
+
             var clock = new ManualClock(AppClock.Start);
             var person = new Person();
 #pragma warning disable CA2000 // The authority owns and disposes its session; the screen and window are disposed with the fixture.
@@ -305,7 +320,13 @@ public sealed class AgentsFirstLevelTests
                 Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
             }
 
-            var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: true).Cursor(connected: false).GeminiUnreadable().VsCodeMoved();
+            var tools = new FakeTools(Path.Combine(fixture.Home, "computer"));
+
+            if (listsAgents)
+            {
+                tools.ClaudeCode(connected: true).Cursor(connected: false).GeminiUnreadable().VsCodeMoved();
+            }
+
             var model = new AgentActivityViewModel(authority, fixture.Home, clock, UiThread.Post, tools.Connector(), openActivity: () => { });
 #pragma warning restore CA2000
             var window = new Window { Width = width, Height = 900, Content = new AgentActivityView { DataContext = model } };

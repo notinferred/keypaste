@@ -132,6 +132,9 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         }
     }
 
+    /// <summary>The vault menu's rows, the vault shown checked.</summary>
+    internal IReadOnlyList<VaultMenuChoice> VaultMenu => VaultMenuChoice.For(VaultChoices, ShownVault, choice => ShownVault = choice);
+
     /// <summary>Shows another vault's agents and rules, set by the shell.</summary>
     internal Action<VaultChoice>? ShowVault { get; init; }
 
@@ -145,7 +148,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Agents › Every agent: the rules every agent follows until the person adds an exception on its page; null where nothing here answers agents.</summary>
     internal AgentRulesViewModel? EveryAgent { get; }
 
-    internal bool OffersEveryAgent => EveryAgent is not null;
+    /// <summary>Whether the list offers Every agent: once it lists an agent or a tool to follow its rules, which hold either way.</summary>
+    internal bool OffersEveryAgent => EveryAgent is not null && _rows.Count > 0;
 
     /// <summary>Whether the detail shows Every agent rather than the chosen agent.</summary>
     [ObservableProperty]
@@ -248,7 +252,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     internal bool HasSheet => Sheet is not null || Connection is not null;
 
-    /// <summary>Opens the Connect sheet: the setup prompt, the entry for a tool set up by hand, and the tools found.</summary>
+    /// <summary>Opens the Connect sheet: the tools found, and the entry for a tool set up by hand.</summary>
     [RelayCommand]
     internal void StartConnect() => OpenSheet(string.Empty);
 
@@ -265,39 +269,12 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void OpenSheet(string name)
     {
         CloseSheet();
-        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false, keepsSheet: true), _clipboard, _toast, name, OffersSetupPrompt);
+        Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], row => Open(row, removes: false, keepsSheet: true), _clipboard, _toast, name);
         Sheet.ChooseFirst();
     }
 
     /// <summary>Whether the sheet lists the tools found over the chosen one's part, rather than one tool's part alone.</summary>
     internal bool ListsFound => Sheet is not null;
-
-    /// <summary>Whether a terminal runs this app's keypaste, read when asked; set by the shell, and false while unset.</summary>
-    internal Func<bool>? TerminalRunsKeypaste { get; init; }
-
-    /// <summary>Whether the setup prompt is offered: only while a terminal runs keypaste, since the prompt has an agent run it.</summary>
-    internal bool OffersSetupPrompt => TerminalRunsKeypaste?.Invoke() ?? false;
-
-    /// <summary>Puts the setup prompt on the clipboard, for an AI tool to preview its own setup.</summary>
-    [RelayCommand(CanExecute = nameof(OffersSetupPrompt))]
-    private async Task CopySetupPromptAsync()
-    {
-        if (_clipboard is not null)
-        {
-            await _clipboard.CopyPlainAsync(ConnectSheetViewModel.SetupPrompt, Resources.Strings.SetupPromptCopied).ConfigureAwait(true);
-            _toast(Resources.Strings.SetupPromptCopied, ToastTone.Success);
-        }
-    }
-
-    /// <summary>Settings, where the <c>keypaste</c> command is linked onto the PATH, set by the shell.</summary>
-    internal Action? OpenSettingsScreen { get; init; }
-
-    [RelayCommand]
-    private void ShowSettings()
-    {
-        CloseSheet();
-        OpenSettingsScreen?.Invoke();
-    }
 
     /// <summary>The AI tools found and the agents of this vault; a row stays where it was first listed while the screen is open.</summary>
     internal IReadOnlyList<AgentRow> Rows => _rows;
@@ -365,7 +342,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string CanSee { get; private set; } = Resources.Strings.UnknownWhileAgentsCantReachTheVault;
 
-    /// <summary>One true sentence about what agents can do with this vault.</summary>
+    /// <summary>Why agents can't reach this vault, or empty while they can.</summary>
     [ObservableProperty]
     internal partial string Status { get; private set; } = string.Empty;
 
@@ -406,23 +383,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Reads the authority and the log again.</summary>
     internal void Refresh() => Read(force: true);
 
-    /// <summary>The status as the screen says it, with nothing allowed without asking.</summary>
-    internal static string Describe(AuthorityStatus status) => Describe(status, []);
-
-    /// <summary>The status as the screen says it.</summary>
+    /// <summary>Why agents can't reach the vault, or empty while this app answers them.</summary>
     /// <param name="status">Who answers agents.</param>
-    /// <param name="allowed">Each kind of value this computer's rules release to every agent without asking.</param>
-    internal static string Describe(AuthorityStatus status, IReadOnlyList<string> allowed) => status switch
+    internal static string Describe(AuthorityStatus status) => status switch
     {
-        AuthorityStatus.Serving serving =>
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"This app (process {serving.Owner.ProcessId}, unlock {serving.Session}) answers agents for this vault while it is unlocked. ")
-            + "AI tools connected to this vault reach it here and can list the item names they are allowed to see. "
-            + "Each credential request is asked about in a prompt window, and nothing is released unless you allow it, "
-            + (allowed.Count == 0
-                ? "or Settings allows that kind of value for every agent."
-                : $"except what Settings allows for every agent: {string.Join(", ", allowed)}."),
+        AuthorityStatus.Serving => string.Empty,
         AuthorityStatus.NotServing notServing => $"Agents cannot reach this vault: {notServing.Reason.TrimEnd('.')}. Lock and unlock the vault to try again.",
         AuthorityStatus.HeldBy held => held.Sentence,
         _ => "Agents cannot reach this vault right now. Lock and unlock the vault to try again.",
@@ -431,17 +396,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <inheritdoc/>
     public string? UnsavedDraft => null;
 
-    /// <summary>Shows the named agent's detail, listing it first when no row shows it yet; <c>*</c> opens Every agent.</summary>
-    /// <param name="agent">The agent's name, or <c>*</c>.</param>
+    /// <summary>Shows the named agent's detail, listing it first when no row shows it yet.</summary>
+    /// <param name="agent">The agent's name.</param>
     internal void OpenSettings(string agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
-
-        if (string.Equals(agent, AgentNames.Any, StringComparison.Ordinal))
-        {
-            OpenEveryAgent();
-            return;
-        }
 
         if (!AgentNames.IsNamed(agent))
         {
@@ -506,12 +465,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         var rules = ReadClients(force);
         CanSee = rules is null || status is not AuthorityStatus.Serving ? Resources.Strings.UnknownWhileAgentsCantReachTheVault : Seen(rules);
 
-        // With agents.toml unreadable every agent request is refused, so nobody is answered without asking.
-        Status = Describe(
-            status,
-            status is AuthorityStatus.Serving && rules is not null
-                ? [.. RuledType.All.Where(type => rules.ForTarget(type).Rule == AccessRule.Allow).Select(type => type.Shown)]
-                : []);
+        Status = Describe(status);
         AuditRefusal = status is AuthorityStatus.Serving && _authority?.LastAuditFailure is { } failure
             ? _authority.LastAuditFailureIsWrite ? Unwritten(failure) : Unrecorded(failure)
             : string.Empty;
@@ -599,8 +553,16 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
         Place(listed);
         Section();
+
+        if (_rows.Count == 0)
+        {
+            ShowsEveryAgent = false;
+        }
+
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ShowsEmpty));
+        OnPropertyChanged(nameof(OffersEveryAgent));
+        OpenEveryAgentCommand.NotifyCanExecuteChanged();
 
         foreach (var (key, row) in _byKey.Where(pair => !listed.Contains(pair.Value)).ToList())
         {
@@ -944,7 +906,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             clipboard: _clipboard,
             web: _web,
             accountVaults: LocalAccount.Vaults(_authority.Session.Home),
-            offersSetupPrompt: OffersSetupPrompt,
             current: row.Launch is { } launch ? McpVaultReach.Of(launch.Arguments, ChosenVault.Read(_authority.Session.Home)) : null,
             changesReach: changesReach,
             saved: Saved,

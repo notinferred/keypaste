@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// <remarks>
 /// <para>
 /// <b>Nothing is written before the person has seen what it changes.</b> The plan is composed in core
-/// (<see cref="McpClientSetup"/>) when the tool is opened, and its note and tooltip say which file or command it changes;
+/// (<see cref="McpClientSetup"/>) when the tool is opened, and the sheet shows the lines it adds and to which file, or the command it runs;
 /// Add it for me runs that same plan object, so the steps described and the steps run cannot differ. A tool with no command
 /// of its own has only keypaste's entry in its file changed, with the first original kept beside it. Inside an AppImage the
 /// link a tool starts is made or replaced first, as a step of the same plan.
@@ -42,7 +42,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     private readonly ClipboardCountdown? _clipboard;
     private readonly IWebLauncher? _web;
     private readonly CancellationTokenSource _closing = new();
-    private readonly bool _offersSetupPrompt;
     private readonly Action<string>? _saved;
     private readonly string? _narrower;
 
@@ -63,7 +62,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <param name="clipboard">Where Copy puts the tool's server entry, or null to offer no copy.</param>
     /// <param name="web">What opens the tool's install link, or null to offer no opening.</param>
     /// <param name="accountVaults">The vaults of the local account the tool may also be allowed, or null for the one in view alone.</param>
-    /// <param name="offersSetupPrompt">Whether a terminal runs keypaste, so the tool could follow its setup prompt.</param>
     /// <param name="current">What the tool's registration reaches now, which the choice starts from; null for a tool not connected.</param>
     /// <param name="changesReach">Whether it only changes which vaults a connected tool reaches, behind Save.</param>
     /// <param name="saved">Called with what Save did, once it has.</param>
@@ -77,7 +75,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         ClipboardCountdown? clipboard = null,
         IWebLauncher? web = null,
         IReadOnlyList<string>? accountVaults = null,
-        bool offersSetupPrompt = false,
         McpVaultReach? current = null,
         bool changesReach = false,
         Action<string>? saved = null,
@@ -92,7 +89,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         _ran = ran;
         _clipboard = clipboard;
         _web = web;
-        _offersSetupPrompt = offersSetupPrompt;
         _saved = saved;
         _narrower = removes ? null : narrower;
         Client = client;
@@ -112,7 +108,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         ConfirmCommand = new AsyncRelayCommand(ConfirmAsync, () => Pending is not null && !IsRunning);
         OpenInstallLinkCommand = new AsyncRelayCommand(OpenInstallLinkAsync, () => OffersInstallLink && _web is not null);
         CopyConfigCommand = new AsyncRelayCommand(CopyConfigAsync, () => _clipboard is not null);
-        CopySetupPromptCommand = new AsyncRelayCommand(CopySetupPromptAsync, () => OffersSetupPrompt && _clipboard is not null);
         ChooseReachCommand = new RelayCommand<ConnectVault?>(ChooseReach);
         ConnectAgainCommand = new AsyncRelayCommand(ConnectAgainAsync, () => HasFailure);
         _composes = true;
@@ -142,15 +137,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether Set it up by hand, holding the entry, is open; closed at first, since Add it for me leads.</summary>
     [ObservableProperty]
     internal partial bool SetsUpByHand { get; set; }
-
-    /// <summary>What Copy setup prompt puts on the clipboard: this tool previews its own setup, and the person runs it.</summary>
-    internal string SetupPrompt => UseText.SetupPromptFor(Client.Id);
-
-    /// <summary>Whether the setup prompt is shown: connecting, while a terminal runs keypaste.</summary>
-    internal bool OffersSetupPrompt => !Removes && !ChangesReach && _offersSetupPrompt;
-
-    /// <summary>Copies the setup prompt.</summary>
-    internal AsyncRelayCommand CopySetupPromptCommand { get; }
 
     /// <summary>
     /// The vaults Only these may allow: the one in view first, then the others the local account holds and any other the tool
@@ -206,8 +192,9 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     [ObservableProperty]
     internal partial string ConfigPlace { get; private set; } = string.Empty;
 
-    /// <summary>What the action changes, in one short line.</summary>
+    /// <summary>What Save or Disconnect changes, and that connecting or Save replaces a narrower reach; empty where the lines shown say it all.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsActionNote))]
     internal partial string ActionNote { get; private set; } = string.Empty;
 
     /// <summary>Exactly what the action runs or writes, as core composed it.</summary>
@@ -273,8 +260,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
     /// <summary>Whether the Reaches row shows: connecting, before it has run, so a choice that left no vault can be made again.</summary>
     internal bool ShowsReach => Connects && Registered is null;
 
-    /// <summary>Whether what the plan changes is said, under its lines or over Save, before the person runs it; Disconnect says it in its form.</summary>
-    internal bool ShowsActionNote => HasPlan && !Removes && (ChangesReach || IsReady);
+    /// <summary>Whether <see cref="ActionNote"/> shows, under the plan's lines or over Save, before the person runs it; Disconnect says it in its form.</summary>
+    internal bool ShowsActionNote => HasPlan && ActionNote.Length > 0 && !Removes && (ChangesReach || IsReady);
 
     /// <summary>Whether a failure says why, as a warning, rather than the line under a result.</summary>
     internal bool HasRunFailure => HasFailure && Registered is null;
@@ -641,14 +628,6 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
         }
     }
 
-    private async Task CopySetupPromptAsync()
-    {
-        if (_clipboard is not null && OffersSetupPrompt)
-        {
-            await _clipboard.CopyPlainAsync(SetupPrompt, Resources.Strings.SetupPromptCopied).ConfigureAwait(true);
-        }
-    }
-
     /// <summary>Lists through the bridge the tool would start, and says in one line whether the tool can reach keypaste.</summary>
     private async Task CheckAsync(McpServerRegistration registration)
     {
@@ -755,8 +734,8 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             AddedLines = edit.Entry is { } entry ? Added(edit.ServersKey, entry) : string.Empty;
             _copies = exists && edit.Backup is not null;
             ConfigPlace = Removes ? string.Empty : UseText.GoesIn(HomeFolder.Shorten(edit.Path, _connector.Machine.Home));
-            ActionNote = exists
-                ? $"{verb} edits {HomeFolder.Shorten(edit.Path, _connector.Machine.Home)} and keeps a backup."
+            ActionNote = Connects ? string.Empty
+                : exists ? $"{verb} edits {HomeFolder.Shorten(edit.Path, _connector.Machine.Home)} and keeps a backup."
                 : $"{verb} creates {HomeFolder.Shorten(edit.Path, _connector.Machine.Home)}.";
             notes.Insert(0, exists
                 ? $"Changes only keypaste's part of {edit.Path}, and keeps the first original as {edit.Backup ?? McpConfigFile.BackupPath(edit.Path)}."
@@ -769,13 +748,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             AddedLines = plan.Display;
             _copies = false;
             ConfigPlace = string.Empty;
-            ActionNote = $"{verb} runs {Client.DisplayName}'s own command.";
+            ActionNote = Connects ? string.Empty : $"{verb} runs {Client.DisplayName}'s own command.";
         }
 
         if (_narrower is { } narrower)
         {
             var replaced = Sentence(McpClientSetup.ExposureReplaced(narrower));
-            ActionNote = $"{ActionNote} {replaced}";
+            ActionNote = $"{ActionNote} {replaced}".TrimStart();
             notes.Add(replaced);
         }
 

@@ -106,7 +106,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>The filter Security offers with several vaults open: every vault, then each; none where one is open.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersVaultChoice), nameof(ShownVault))]
+    [NotifyPropertyChangedFor(nameof(OffersVaultChoice), nameof(ShownVault), nameof(VaultMenu))]
     internal partial IReadOnlyList<VaultChoice> VaultChoices { get; set; } = [];
 
     /// <summary>Whether Security starts with its vault filter.</summary>
@@ -128,6 +128,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             }
         }
     }
+
+    /// <summary>The vault menu's rows, the vault shown checked.</summary>
+    internal IReadOnlyList<VaultMenuChoice> VaultMenu => VaultMenuChoice.For(VaultChoices, ShownVault, choice => ShownVault = choice);
 
     /// <summary>Shows Security for another choice of the filter, set by the shell.</summary>
     internal Action<VaultChoice>? ShowVault { get; set; }
@@ -256,7 +259,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>The other vaults' checks drawn under this one while the filter shows every vault.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShownVault))]
+    [NotifyPropertyChangedFor(nameof(ShownVault), nameof(VaultMenu))]
     internal partial IReadOnlyList<RecommendationsViewModel> AlsoShown { get; set; } = [];
 
     /// <summary>The keys left in notes, one row for each item's: those needing review first, then those dismissed.</summary>

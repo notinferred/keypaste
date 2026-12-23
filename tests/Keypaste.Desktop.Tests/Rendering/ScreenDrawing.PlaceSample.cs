@@ -294,7 +294,7 @@ internal static partial class ScreenDrawing
         }
 
         var checking = sample.Table(Strings.InstallUpdatesAutomatically) != Strings.InstallUpdatesNeedsChecks;
-        var automatic = sample.Text.Contains(Strings.DisableAutomaticUpdates) || row?.Contains("Installs when you quit", StringComparison.Ordinal) == true;
+        var automatic = row?.Contains("Installs when you quit", StringComparison.Ordinal) == true;
         var now = new ManualClock(_sampleNow);
         var preferences = new DesktopPreferences(home);
         Assert.True(preferences.Update(preferences.Current with { CheckForUpdates = checking, InstallUpdatesAutomatically = automatic }));

@@ -196,7 +196,7 @@ public sealed class AgentActivityViewModelTests
     }
 
     [Fact]
-    public async Task With_no_tool_found_the_Connect_sheet_offers_the_prompt_and_an_entry_without_a_name()
+    public async Task With_no_tool_found_the_Connect_sheet_opens_on_an_entry_without_a_name()
     {
         await using var app = await App.StartAsync();
         var tools = app.Tools();
@@ -211,31 +211,8 @@ public sealed class AgentActivityViewModelTests
 
         Assert.True(model.HasSheet);
         Assert.Empty(model.Sheet!.Found);
+        Assert.True(model.Sheet.SetsUpByHand);
         Assert.Contains("\"args\": [\"mcp\"]", model.Sheet.Config, StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// The setup prompt has an agent run <c>keypaste setup</c>, which fails where a terminal finds no keypaste, so the sheet,
-    /// a tool's part and Copy setup prompt offer it only once keypaste is on PATH.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_setup_prompt_is_offered_only_while_a_terminal_runs_keypaste(bool onPath)
-    {
-        await using var app = await App.StartAsync();
-        using var model = app.Model(app.Tools().Cursor(connected: false).Connector(), terminalRunsKeypaste: () => onPath);
-        await model.Looking.WaitAsync(_connect, Token);
-
-        model.StartConnectCommand.Press();
-
-        Assert.Equal(onPath, model.OffersSetupPrompt);
-        Assert.Equal(onPath, model.Sheet!.OffersSetupPrompt);
-
-        model.Sheet.ConnectCommand.Press(Row(model, "cursor"));
-        await model.Opening.WaitAsync(_connect, Token);
-
-        Assert.Equal(onPath, model.Connection!.OffersSetupPrompt);
     }
 
     /// <summary>
@@ -271,21 +248,6 @@ public sealed class AgentActivityViewModelTests
         Assert.Same(other.Row, model.Selected);
         Assert.True(model.HasSheet);
         Assert.Empty(tools.Runner.Changes);
-    }
-
-    /// <summary>
-    /// A run outside a terminal is refused without <c>--yes</c>, which would connect every tool found unasked, so the prompt
-    /// has the agent preview its own tool alone with <c>--dry-run</c> and leaves connecting it to the person.
-    /// </summary>
-    [Fact]
-    public void The_setup_prompt_previews_one_tool_and_never_says_yes()
-    {
-        var prompt = ConnectSheetViewModel.SetupPrompt;
-
-        Assert.Contains("`keypaste setup --tool <id> --dry-run`", prompt, StringComparison.Ordinal);
-        Assert.Contains("`keypaste setup --help`", prompt, StringComparison.Ordinal);
-        Assert.DoesNotContain("`keypaste setup`", prompt, StringComparison.Ordinal);
-        Assert.DoesNotContain("--yes", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -568,8 +530,8 @@ public sealed class AgentActivityViewModelTests
             return new App(fixture, clock, person, authority, client, serving.Session);
         }
 
-        internal AgentActivityViewModel Model(ClientConnector? connector = null, Func<bool>? terminalRunsKeypaste = null) =>
-            new(Authority, Fixture.Home, Clock, connector: connector) { TerminalRunsKeypaste = terminalRunsKeypaste };
+        internal AgentActivityViewModel Model(ClientConnector? connector = null) =>
+            new(Authority, Fixture.Home, Clock, connector: connector);
 
         /// <summary>A computer of the test's own to look for AI tools on.</summary>
         internal FakeTools Tools() => new(Path.Combine(Fixture.Home, "computer"));

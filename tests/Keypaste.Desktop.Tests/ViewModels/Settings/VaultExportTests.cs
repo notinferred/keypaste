@@ -110,40 +110,6 @@ public sealed class VaultExportTests
         Assert.Contains("already exists", _said.Last, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void The_section_says_where_the_copies_are_and_counts_them_as_they_are_now()
-    {
-        using var fixture = new TempVault();
-        using var session = Unlocked(fixture);
-        using var model = Screen(session, fixture, new FakeVaultFilePicker());
-
-        Assert.Equal(VaultBackups.DirectoryFor(fixture.Path_), model.BackupsPath);
-        Assert.Equal("No copies yet", model.BackupsSummary);
-
-        session.Unlocked!.AddEntry(new VaultEntry { Title = "second", Password = "p" });
-        session.Unlocked.Save();
-
-        Assert.StartsWith("1 copy · latest ", model.BackupsSummary, StringComparison.Ordinal);
-        Assert.Contains("fifteen minutes", model.BackupsRule, StringComparison.Ordinal);
-        Assert.Contains("password it was made under", model.BackupsRule, StringComparison.Ordinal);
-        Assert.Contains("unlock screen", model.RestoreHint, StringComparison.Ordinal);
-        // Learn more's details hold all four: the count, the rule, how one is put back and the folder.
-        Assert.Equal(string.Join("\n", model.BackupsSummary, model.BackupsRule, model.RestoreHint, model.BackupsPath), model.BackupsTip);
-    }
-
-    [Fact]
-    public void After_the_lock_the_section_names_no_vault()
-    {
-        using var fixture = new TempVault();
-        using var session = Unlocked(fixture);
-        using var model = Screen(session, fixture, new FakeVaultFilePicker());
-
-        session.Lock(VaultLockReason.Manual);
-
-        Assert.Equal("none", model.BackupsPath);
-        Assert.Empty(model.BackupsSummary);
-    }
-
     private static AppVaultSession Unlocked(TempVault fixture, ManualClock? clock = null)
     {
         var session = new AppVaultSession(CheapKeyDerivation.Policy, clock ?? new ManualClock(AppClock.Start));

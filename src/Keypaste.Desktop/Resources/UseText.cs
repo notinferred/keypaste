@@ -172,9 +172,6 @@ internal static class UseText
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
 
-    /// <summary>The setup prompt for one AI tool, naming its id.</summary>
-    internal static string SetupPromptFor(string clientId) => string.Format(CultureInfo.CurrentCulture, Strings.SetupPromptForToolValue, clientId);
-
     internal static string FragileKeyFile(string name) => string.Format(CultureInfo.CurrentCulture, Strings.FragileKeyFileWarningValue, name);
 
     /// <summary>How a vault derives its key now and how Strengthen would, as Security's details line names them.</summary>
@@ -849,9 +846,6 @@ internal static class UseText
 
     /// <summary>Project stages a log line names: "1 set", "3 sets".</summary>
     internal static string Sets(int count) => Plural(count, Strings.SetCountOne, Strings.SetCount);
-
-    /// <summary>A vault's backups beside it: "1 copy", "4 copies".</summary>
-    internal static string Copies(int count) => Plural(count, Strings.CopyCountOne, Strings.CopyCount);
 
     /// <summary>A stage's variables another stage has: "1 missing value", "3 missing values".</summary>
     internal static string MissingValues(int count) => Plural(count, Strings.MissingValueCountOne, Strings.MissingValueCount);

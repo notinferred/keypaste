@@ -185,7 +185,6 @@ public sealed class ValuePromptTests
 
             Assert.True(window.FindControl<StackPanel>("TypedForLine")!.IsEffectivelyVisible);
             Assert.Contains(window.FindControl<StackPanel>("TypedForLine")!.Children.OfType<TextBlock>(), line => line.Text == "You typed this for claude-code on 6 Dec 2026.");
-            Assert.Equal(string.Empty, ((ApprovalViewModel)window.DataContext!).NoAlways);
             window.Close();
 
             var plain = new ApprovalWindow(new ApprovalViewModel(prompt with { TypedFor = null }));

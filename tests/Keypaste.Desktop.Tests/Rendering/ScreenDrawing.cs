@@ -152,7 +152,7 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// Settings › About's updates while a release downloads in the background, and once it is ready, with the notice at the
-    /// window's foot; then the notice after Disable automatic updates, a refused download, the first start on the new version,
+    /// window's foot; then the notice once automatic installs are turned off, a refused download, the first start on the new version,
     /// and Install updates automatically held off while Check for updates automatically is off; then each copy that can't
     /// update itself.
     /// </summary>
@@ -190,7 +190,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "04p-update-ready-strip");
         window.Height = 1900 * InterfaceZoom.Factor;
 
-        updates.DisableAutomaticUpdatesCommand.Execute(null);
+        settings.InstallUpdates = false;
         WindowInput.Drain();
         Save(window, output, "04l-settings-update-ready-install-off");
         window.Close();

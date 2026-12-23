@@ -81,7 +81,6 @@ public sealed class ApprovalPromptTests
                 "Reason",
                 "ReasonWasAltered",
                 "ReasonWasTruncated",
-                "SaysLastsChanged",
                 "Typed",
                 "TypedFor",
             ],
