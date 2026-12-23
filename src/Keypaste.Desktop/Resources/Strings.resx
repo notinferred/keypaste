@@ -1564,6 +1564,7 @@
   <data name="KeypasteKeptACopyOfTheFile" xml:space="preserve"><value>keypaste kept a copy of the file as it was, beside it.</value></data>
   <data name="Reaches" xml:space="preserve"><value>Reaches</value></data>
   <data name="Connecting" xml:space="preserve"><value>Connecting…</value></data>
+  <data name="Connect" xml:space="preserve"><value>Connect</value></data>
   <data name="ConnectAgain" xml:space="preserve"><value>Connect again</value></data>
   <data name="KeypasteFoundTheseOnThisMac" xml:space="preserve"><value>keypaste found these on this Mac.</value></data>
   <data name="KeypasteFoundTheseOnThisPc" xml:space="preserve"><value>keypaste found these on this PC.</value></data>

@@ -488,8 +488,9 @@
 
   <!-- Connect, as a sheet over the screen (216, A51): the tools found, over the part of each one ticked; or one tool's part alone. A tool's
        part shows the lines keypaste adds, Set it up by hand closed, over the vaults it will reach, then Cancel and Connect <tool>; once
-       connected, whether the tool reaches keypaste and Done. Several ticked are a row each over one Reaches, and connect together. -->
-  <ctl:WindowSheet Name="ConnectSheet" IsOpen="{Binding HasSheet}">
+       connected, whether the tool reaches keypaste and Done. Several ticked are a row each over one Reaches, and connect together. It opens
+       with none ticked and Connect off, the keyboard on the first tool to tick. -->
+  <ctl:WindowSheet Name="ConnectSheet" TakesKeyboard="True" IsOpen="{Binding HasSheet}">
     <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
       <Grid RowDefinitions="*,Auto,Auto">
@@ -682,23 +683,23 @@
         </Panel>
 
         <!-- The sheet's foot: Open in the tool at the left while it can add keypaste itself; Cancel and Connect while a plan waits,
-             Connect again after a failure, Done otherwise. -->
+             or waits for a tool to be ticked, Connect again after a failure, Done otherwise. -->
         <Grid Grid.Row="2" Classes="sheet-foot pinned" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding ShowsFoot}">
           <Button Name="OpenInstallLink" Content="{Binding Connection.OpenInstallLinkLabel, FallbackValue={x:Null}}" Command="{Binding Connection.OpenInstallLinkCommand, FallbackValue={x:Null}}"
                   IsVisible="{Binding Tools.OffersInstallLink, FallbackValue=False}" />
           <StackPanel Grid.Column="2">
             <Button Name="CancelConnect" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseSheetCommand}"
-                    IsVisible="{Binding Tools.IsReady, FallbackValue=False}" />
+                    IsVisible="{Binding ShowsConnect}" />
             <Button Name="CloseSheet" Classes.primary="{Binding Tools.DoneLeads, FallbackValue=False}" Content="{x:Static res:Strings.Done}" Command="{Binding CloseSheetCommand}"
                     IsVisible="{Binding ShowsDone}" />
             <Button Name="ConnectAgain" Classes="primary" Content="{x:Static res:Strings.ConnectAgain}" Command="{Binding Tools.ConnectAgainCommand, FallbackValue={x:Null}}"
                     IsVisible="{Binding Tools.HasFailure, FallbackValue=False}" />
             <Button Name="RunConnection" Classes="primary" Classes.busy="{Binding Tools.IsRunning, FallbackValue=False}"
-                    AutomationProperties.Name="{Binding Tools.ActionLabel, FallbackValue={x:Null}}"
-                    Command="{Binding Tools.ConfirmCommand, FallbackValue={x:Null}}" IsVisible="{Binding Tools.IsReady, FallbackValue=False}">
+                    AutomationProperties.Name="{Binding Tools.ActionLabel, FallbackValue={x:Static res:Strings.Connect}}"
+                    Command="{Binding Tools.ConfirmCommand, FallbackValue={x:Null}}" IsEnabled="{Binding !AwaitsTick}" IsVisible="{Binding ShowsConnect}">
               <StackPanel Classes="busy-line">
                 <ctl:Spinner IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
-                <TextBlock Text="{Binding Tools.ActionLabel, FallbackValue={x:Null}}" IsVisible="{Binding !Tools.IsRunning, FallbackValue=True}" />
+                <TextBlock Text="{Binding Tools.ActionLabel, FallbackValue={x:Static res:Strings.Connect}}" IsVisible="{Binding !Tools.IsRunning, FallbackValue=True}" />
                 <TextBlock Text="{x:Static res:Strings.Connecting}" IsVisible="{Binding Tools.IsRunning, FallbackValue=False}" />
               </StackPanel>
             </Button>

@@ -250,6 +250,7 @@ public static class Strings
     public static string ConfirmRemovingThePairingValue => Manager.GetString("ConfirmRemovingThePairingValue", CultureInfo.CurrentUICulture)!;
     public static string ConfirmStopTrustingValue => Manager.GetString("ConfirmStopTrustingValue", CultureInfo.CurrentUICulture)!;
     public static string ConfirmX => Manager.GetString("ConfirmX", CultureInfo.CurrentUICulture)!;
+    public static string Connect => Manager.GetString("Connect", CultureInfo.CurrentUICulture)!;
     public static string ConnectAgain => Manager.GetString("ConnectAgain", CultureInfo.CurrentUICulture)!;
     public static string ConnectAnAITool => Manager.GetString("ConnectAnAITool", CultureInfo.CurrentUICulture)!;
     public static string ConnectAnAIToolEllipsis => Manager.GetString("ConnectAnAIToolEllipsis", CultureInfo.CurrentUICulture)!;

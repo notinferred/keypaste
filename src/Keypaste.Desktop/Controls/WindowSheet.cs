@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Metadata;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -34,6 +35,8 @@ internal sealed class WindowSheet : Control
 
     private Control? _before;
 
+    private NavigationMethod _how;
+
     /// <summary>Whether the sheet shows over the window.</summary>
     internal bool IsOpen
     {
@@ -41,7 +44,7 @@ internal sealed class WindowSheet : Control
         set => SetValue(IsOpenProperty, value);
     }
 
-    /// <summary>Whether the keyboard moves to the sheet's first control as it opens, and back to where it was as it closes.</summary>
+    /// <summary>Whether the keyboard moves to the sheet's first control as it opens, and back to where it was as it closes, its focus drawn when it was drawn before.</summary>
     internal bool TakesKeyboard
     {
         get => GetValue(TakesKeyboardProperty);
@@ -90,6 +93,7 @@ internal sealed class WindowSheet : Control
         if (IsOpen)
         {
             _before = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() as Control;
+            _how = _before?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
         }
 
         Dispatcher.UIThread.Post(
@@ -97,11 +101,11 @@ internal sealed class WindowSheet : Control
             {
                 if (IsOpen && !scrim.IsKeyboardFocusWithin)
                 {
-                    scrim.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled)?.Focus();
+                    scrim.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled)?.Focus(_how);
                 }
                 else if (!IsOpen && _before is { IsEffectivelyVisible: true, IsFocused: false } before && TopLevel.GetTopLevel(before) is not null)
                 {
-                    before.Focus();
+                    before.Focus(_how);
                 }
             },
             DispatcherPriority.Loaded);

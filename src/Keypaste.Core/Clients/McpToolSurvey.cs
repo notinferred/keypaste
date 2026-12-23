@@ -1,5 +1,3 @@
-using Keypaste.Core.Processes;
-
 namespace Keypaste.Core.Clients;
 
 /// <summary>Whether an AI tool found on this computer has keypaste in its own configuration.</summary>
@@ -25,7 +23,7 @@ public sealed record McpToolPresence(McpToolState State, string? Reason);
 
 /// <summary>One AI tool of the catalogue found on this computer, and what its own configuration says.</summary>
 /// <param name="Tool">The catalogue's tool.</param>
-/// <param name="Detection">What <see cref="McpClientSetup.Detect"/> found.</param>
+/// <param name="Detection">What <see cref="McpClientSetup.Locate"/> found.</param>
 /// <param name="Reading">What <see cref="McpClientConfig.Read"/> found, or null for a tool with a problem.</param>
 public sealed record McpToolFinding(McpClient Tool, McpClientDetection Detection, McpEntryReading? Reading)
 {
@@ -39,59 +37,41 @@ public sealed record McpToolFinding(McpClient Tool, McpClientDetection Detection
     };
 }
 
-/// <summary>Looks for every AI tool the catalogue connects on a machine, as <c>keypaste setup</c> finds them, changing nothing.</summary>
+/// <summary>Looks for every AI tool the catalogue connects on a machine, starting none of them and changing nothing.</summary>
 /// <remarks>
-/// Each tool is looked for on its own thread, because finding one may start its <c>--version</c> for up to
-/// <see cref="McpClientSetup.ProbeTimeout"/>. Nothing is written or kept: a found tool's configuration is read
-/// read-only by <see cref="McpClientConfig.Read"/>, which keeps only whether keypaste is in it and what keypaste's entry
-/// starts.
+/// A tool is started only once the person picks it (THREATS T-40), so one whose command no longer starts is still found
+/// here. Nothing is written or kept: a found tool's configuration is read read-only by <see cref="McpClientConfig.Read"/>,
+/// which keeps only whether keypaste is in it and what keypaste's entry starts.
 /// </remarks>
 public static class McpToolSurvey
 {
-    /// <summary>Finds the tools of <paramref name="machine"/>'s platform that are installed, and reads whether each holds keypaste.</summary>
+    /// <summary>Finds the tools of <paramref name="machine"/>'s platform that look installed, and reads whether each holds keypaste.</summary>
     /// <param name="machine">Where to look.</param>
-    /// <param name="runner">Starts each tool's <c>--version</c>.</param>
-    /// <param name="cancellationToken">
-    /// Ends the wait at once. A <c>--version</c> already started still ends within its probe timeout, and no
-    /// configuration is read after the cancel.
-    /// </param>
-    /// <returns>One finding per installed tool, in catalogue order.</returns>
+    /// <param name="cancellationToken">Ends the wait at once; no further configuration is read after the cancel.</param>
+    /// <returns>One finding per tool found, in catalogue order.</returns>
     /// <exception cref="OperationCanceledException">The wait was cancelled.</exception>
-    public static async Task<IReadOnlyList<McpToolFinding>> LookAsync(McpClientMachine machine, IProcessRunner runner, CancellationToken cancellationToken)
+    public static Task<IReadOnlyList<McpToolFinding>> LookAsync(McpClientMachine machine, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(machine);
-        ArgumentNullException.ThrowIfNull(runner);
 
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var looks = McpClientCatalog.For(machine.Platform)
-            .Select(tool => Task.Factory.StartNew(
-                () => Look(tool, machine, runner, McpClientConfig.Read, cancellationToken),
-                CancellationToken.None,
-                TaskCreationOptions.LongRunning,
-                TaskScheduler.Default))
-            .ToArray();
-
-        var found = await Task.WhenAll(looks).WaitAsync(cancellationToken).ConfigureAwait(false);
-
-        return [.. found.OfType<McpToolFinding>()];
+        return Task.Run(() => Look(machine, McpClientConfig.Read, cancellationToken), cancellationToken).WaitAsync(cancellationToken);
     }
 
-    /// <summary>Looks for one tool, reading its configuration through <paramref name="read"/> only when it was found, has no problem and the survey was not cancelled.</summary>
-    internal static McpToolFinding? Look(
-        McpClient tool,
-        McpClientMachine machine,
-        IProcessRunner runner,
-        Func<McpClient, McpClientMachine, McpEntryReading> read,
-        CancellationToken cancellationToken)
+    /// <summary>Looks for each tool, reading its configuration through <paramref name="read"/> only when it was found, has no problem and the survey was not cancelled.</summary>
+    internal static IReadOnlyList<McpToolFinding> Look(McpClientMachine machine, Func<McpClient, McpClientMachine, McpEntryReading> read, CancellationToken cancellationToken)
     {
-        var detection = McpClientSetup.Detect(tool, machine, runner);
+        List<McpToolFinding> found = [];
 
-        if (!detection.Found || cancellationToken.IsCancellationRequested)
+        foreach (var tool in McpClientCatalog.For(machine.Platform))
         {
-            return null;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (McpClientSetup.Locate(tool, machine) is { Found: true } located)
+            {
+                found.Add(new McpToolFinding(tool, located, located.Problem is null ? read(tool, machine) : null));
+            }
         }
 
-        return new McpToolFinding(tool, detection, detection.Problem is null ? read(tool, machine) : null);
+        return found;
     }
 }

@@ -125,10 +125,7 @@ internal sealed class FakeTools
     {
         private readonly List<string> _calls = [];
 
-        /// <summary>Holds each <c>--version</c> until it is set, so a test sees a look still running.</summary>
-        internal ManualResetEventSlim? Hold { get; set; }
-
-        /// <summary>Holds every other command until it is set, so a test sees a plan still running.</summary>
+        /// <summary>Holds every command but <c>--version</c> until it is set, so a test sees a plan still running.</summary>
         internal ManualResetEventSlim? HoldChanges { get; set; }
 
         /// <summary>The start of each command its tool refuses, or none.</summary>
@@ -156,7 +153,10 @@ internal sealed class FakeTools
                 _calls.Add(command);
             }
 
-            (arguments is ["--version"] ? Hold : HoldChanges)?.Wait(timeout);
+            if (arguments is not ["--version"])
+            {
+                HoldChanges?.Wait(timeout);
+            }
 
             return Refuses is { } refused && command.StartsWith(refused, StringComparison.Ordinal)
                 ? new ProcessResult(ToolFound: true, ExitCode: 1, string.Empty, "its settings are locked")

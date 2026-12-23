@@ -1097,6 +1097,7 @@
   <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
   <x:Double x:Key="KpFoundRowHeight">40</x:Double>
   <Thickness x:Key="KpFoundRowMargin">10,0</Thickness>
+  <x:Double x:Key="KpFoundRowSpacing">10</x:Double>
   <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
   <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>

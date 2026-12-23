@@ -172,14 +172,14 @@ public sealed class AgentActivityViewModelTests
     {
         await using var app = await App.StartAsync();
         var tools = app.Tools().ClaudeCode(connected: true);
-        using var held = new ManualResetEventSlim();
-        tools.Runner.Hold = held;
+        List<Action> posted = [];
+        var post = posted.Add;
 
-        var closed = app.Model(tools.Connector());
+        var closed = app.Model(tools.Connector(), post);
         Assert.True(closed.IsLooking);
-        closed.Dispose();
         await closed.Looking.WaitAsync(_connect, Token);
-        held.Set();
+        closed.Dispose();
+        posted.ForEach(found => found());
 
         Assert.DoesNotContain(closed.Rows, row => row.Presence is not null);
 
@@ -191,9 +191,43 @@ public sealed class AgentActivityViewModelTests
         var claude = model.Rows.Single(row => row.Key == "claude-code");
         Assert.Equal(("Claude Code", "Connected", true), (claude.Title, claude.Status, claude.IsLive));
 
-        var probes = Probes(tools);
+        var looked = model.Looking;
         app.Clock.Advance(TimeSpan.FromSeconds(5));
-        Assert.Equal(probes, Probes(tools));
+        Assert.Same(looked, model.Looking);
+    }
+
+    /// <summary>
+    /// Another program starts only when the person picks it (THREATS T-40): opening Agents and the Connect sheet finds the tools and starts
+    /// none, ticking a tool starts that one alone, and looking again once it is connected starts no other.
+    /// </summary>
+    [Fact]
+    public async Task No_tool_is_started_until_the_person_ticks_it_and_then_only_that_one()
+    {
+        await using var app = await App.StartAsync();
+        var tools = app.Tools().ClaudeCode(connected: false).Cursor(connected: false);
+        tools.Plant("codex");
+        using var model = app.Model(tools.Connector());
+        await model.Looking.WaitAsync(_connect, Token);
+
+        Assert.Equal(["claude-code", "codex", "cursor"], model.Rows.Where(row => row.Presence is not null).Select(row => row.Key).Order());
+        Assert.Empty(tools.Runner.Calls);
+
+        model.StartConnectCommand.Press();
+        await model.Opening.WaitAsync(_connect, Token);
+
+        Assert.Empty(tools.Runner.Calls);
+        Assert.False(model.Sheet!.IsChosen);
+        Assert.Null(model.Tools);
+
+        model.Sheet.TickCommand.Press(model.Rows.Single(row => row.Key == "claude-code"));
+        await model.Opening.WaitAsync(_connect, Token);
+
+        Assert.Equal(["claude --version"], tools.Runner.Calls);
+
+        await model.Tools!.ConfirmCommand.PressAsync();
+        await model.Looking.WaitAsync(_connect, Token);
+
+        Assert.All(tools.Runner.Calls, call => Assert.StartsWith("claude ", call, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -217,11 +251,12 @@ public sealed class AgentActivityViewModelTests
     }
 
     /// <summary>
-    /// The Connect sheet ticks the first tool it can connect, selects its row and shows its plan under the list, writing nothing; ticking
-    /// another adds that one's plan, and taking the first tick away leaves the other's alone (216).
+    /// The Connect sheet opens with no tool ticked, Cancel and Connect at its foot and Connect off, or Done while Set it up by hand is open;
+    /// ticking a tool selects its row and shows its plan under the list, writing nothing; ticking another adds that one's plan, and taking
+    /// the first tick away leaves the other's alone (216).
     /// </summary>
     [Fact]
-    public async Task The_Connect_sheet_ticks_the_first_tool_and_shows_its_plan_writing_nothing()
+    public async Task The_Connect_sheet_opens_with_none_ticked_and_shows_each_ticked_tools_plan_writing_nothing()
     {
         await using var app = await App.StartAsync();
         var tools = app.Tools().Cursor(connected: false).ClaudeCode(connected: false);
@@ -231,8 +266,17 @@ public sealed class AgentActivityViewModelTests
         model.StartConnectCommand.Press();
         await model.Opening.WaitAsync(_connect, Token);
 
-        var first = model.Sheet!.Choices.First(choice => choice.CanChoose);
+        Assert.DoesNotContain(model.Sheet!.Choices, choice => choice.IsChosen);
+        Assert.Equal((true, true, false), (model.AwaitsTick, model.ShowsConnect, model.ShowsDone));
+        model.Sheet.SetsUpByHand = true;
+        Assert.Equal((false, false, true), (model.AwaitsTick, model.ShowsConnect, model.ShowsDone));
+        model.Sheet.SetsUpByHand = false;
+
+        var first = model.Sheet.Choices.First(choice => choice.CanChoose);
+        model.Sheet.TickCommand.Press(first.Row);
+        await model.Opening.WaitAsync(_connect, Token);
         Assert.True(first.IsChosen);
+        Assert.False(model.AwaitsTick);
         Assert.Single(model.Sheet.Choices, choice => choice.IsChosen);
         Assert.Equal(first.Row.Tool, model.Connection!.Client);
         Assert.Same(first.Row, model.Selected);
@@ -261,7 +305,7 @@ public sealed class AgentActivityViewModelTests
         Assert.False(model.Sheet.IsChosen);
         Assert.Null(model.Tools);
         Assert.True(model.HasSheet);
-        Assert.True(model.ShowsDone);
+        Assert.Equal((true, true, false), (model.AwaitsTick, model.ShowsConnect, model.ShowsDone));
         Assert.Empty(tools.Runner.Changes);
     }
 
@@ -289,7 +333,7 @@ public sealed class AgentActivityViewModelTests
         Assert.False(claude.ShowsByHand);
         Assert.Contains("--client-label", cursor.AddedLines, StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllTextAsync(file, Token));
-        var probes = Probes(tools);
+        var looked = model.Looking;
 
         await model.Tools!.ConfirmCommand.PressAsync();
         await model.Looking.WaitAsync(_connect, Token);
@@ -302,7 +346,7 @@ public sealed class AgentActivityViewModelTests
         Assert.Contains("\"cursor\"", await File.ReadAllTextAsync(file, Token), StringComparison.Ordinal);
         Assert.Equal(original, await File.ReadAllTextAsync(McpConfigFile.BackupPath(file), Token));
         Assert.Equal((string.Empty, Resources.Strings.KeypasteKeptACopyOfTheFile), (claude.KeptCopy, cursor.KeptCopy));
-        Assert.True(Probes(tools) > probes, "the tools were not looked for again after the plans ran");
+        Assert.NotSame(looked, model.Looking);
         Assert.True(model.ShowsDone);
     }
 
@@ -396,6 +440,7 @@ public sealed class AgentActivityViewModelTests
         using var model = app.Model(tools.Connector());
         await model.Looking.WaitAsync(_connect, Token);
         model.StartConnectCommand.Press();
+        model.Sheet!.TickCommand.Press(Row(model, "claude-code"));
         await model.Opening.WaitAsync(_connect, Token);
         var first = model.Connection!.Client;
         await model.Tools!.ConfirmCommand.PressAsync();
@@ -488,6 +533,7 @@ public sealed class AgentActivityViewModelTests
         var claude = Row(model, "claude-code");
         var cursor = Row(model, "cursor");
         var gemini = Row(model, "gemini-cli");
+        var looked = model.Looking;
 
         model.ConnectCommand.Press(cursor);
         await model.Opening.WaitAsync(_connect, Token);
@@ -515,7 +561,7 @@ public sealed class AgentActivityViewModelTests
         Assert.StartsWith("Connected Gemini CLI", model.Connection.Message, StringComparison.Ordinal);
         Assert.True(model.ConnectCommand.CanExecute(cursor));
         Assert.True(model.CloseSheetCommand.CanExecute(null));
-        Assert.True(Probes(tools) > 3, "the tools were not looked for again after the plan ran");
+        Assert.NotSame(looked, model.Looking);
 
         model.CloseSheetCommand.Press();
 
@@ -568,8 +614,6 @@ public sealed class AgentActivityViewModelTests
     }
 
     private static AgentRow Row(AgentActivityViewModel model, string key) => model.Rows.Single(row => row.Key == key);
-
-    private static int Probes(FakeTools tools) => tools.Runner.Calls.Count(call => call.EndsWith(" --version", StringComparison.Ordinal));
 
     private static string Everything(AgentActivityViewModel model) =>
         string.Join(
@@ -637,7 +681,6 @@ public sealed class AgentActivityViewModelTests
         var model = app.Model(tools.Connector());
         await model.Looking.WaitAsync(_connect, Token);
         model.StartConnectCommand.Press();
-        await model.Opening.WaitAsync(_connect, Token);
 
         foreach (var choice in model.Sheet!.Choices.Where(choice => choice.CanChoose && !choice.IsChosen && (keys.Length == 0 || keys.Contains(choice.Row.Key))).ToList())
         {
@@ -708,8 +751,8 @@ public sealed class AgentActivityViewModelTests
             return new App(fixture, clock, person, authority, client, serving.Session);
         }
 
-        internal AgentActivityViewModel Model(ClientConnector? connector = null) =>
-            new(Authority, Fixture.Home, Clock, connector: connector);
+        internal AgentActivityViewModel Model(ClientConnector? connector = null, Action<Action>? post = null) =>
+            new(Authority, Fixture.Home, Clock, post, connector);
 
         /// <summary>A computer of the test's own to look for AI tools on.</summary>
         internal FakeTools Tools() => new(Path.Combine(Fixture.Home, "computer"));

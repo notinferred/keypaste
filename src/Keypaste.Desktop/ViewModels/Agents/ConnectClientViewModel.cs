@@ -505,7 +505,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (!detection.Found)
         {
-            Message = NotInstalled(client);
+            Message = NotFound(client, detection);
             return;
         }
 
@@ -560,7 +560,7 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
 
         if (!detection.Found)
         {
-            Message = NotInstalled(client);
+            Message = NotFound(client, detection);
             return;
         }
 
@@ -756,9 +756,13 @@ internal sealed partial class ConnectClientViewModel : ObservableObject, IDispos
             ? "all your vaults"
             : string.Join(", ", registration.VaultPaths.Select(System.IO.Path.GetFileNameWithoutExtension));
 
-    private static string NotInstalled(McpClient client) => client.Executable is { } command
-        ? $"{client.DisplayName} is not installed here: `{command}` could not be started. Install it, then connect it."
-        : $"{client.DisplayName} is not installed here.";
+    /// <summary>Why the tool picked can't be used: its command is there but doesn't start, which Agents finds without starting it, or it is gone.</summary>
+    private static string NotFound(McpClient client, McpClientDetection detection) => client.Executable switch
+    {
+        { } command when detection.Program is not null => $"keypaste found {client.DisplayName}, but its {command} command doesn't start. Reinstall {client.DisplayName}, then try again.",
+        { } command => $"{client.DisplayName} is not installed here: its {command} command was not found. Install it, then try again.",
+        _ => $"{client.DisplayName} is not installed here.",
+    };
 
     private static string NotConnected(McpClient client) => $"{client.DisplayName} is not connected; there is nothing to remove.";
 

@@ -13,7 +13,6 @@ using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
-using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
@@ -261,16 +260,15 @@ public sealed class SayWhatIsHappeningTests
         }
 
         var tools = new FakeTools(Path.Combine(fixture.Home, "computer")).ClaudeCode(connected: false);
-        using var looking = new ManualResetEventSlim();
-        tools.Runner.Hold = looking;
-        using var model = new AgentActivityViewModel(authority, fixture.Home, _clock, UiThread.Post, tools.Connector());
+        List<Action> found = [];
+        using var model = new AgentActivityViewModel(authority, fixture.Home, _clock, found.Add, tools.Connector());
         var window = new Window { Content = new AgentActivityView { DataContext = model } };
         window.Show();
         WindowInput.Drain();
 
         AssertWaiting(window, "Looking for AI tools on this computer…");
-        looking.Set();
         await model.Looking;
+        found.ForEach(each => each());
         WindowInput.Drain();
 
         var row = model.Rows.Single(row => row.Label == "claude-code");
