@@ -605,8 +605,12 @@
   <!-- A request card's window: the card's 380 and its 24 px shadow band each side. -->
   <x:Double x:Key="KpCardWindowWidth">428</x:Double>
   <Thickness x:Key="KpCardShadowRoom">24</Thickness>
-  <!-- Between a card's edge and the screen's. -->
-  <x:Double x:Key="KpCardScreenGap">8</x:Double>
+  <!-- Under a menu bar or a top bar no window starts above it, so the band over the card is only the gap between the two. -->
+  <Thickness x:Key="KpCardShadowRoomAtTop">24,8,24,24</Thickness>
+  <!-- Between a card's edge and the bar and side it opens at (114, 502, 504): macOS and Linux at the top right, Windows at the bottom right. -->
+  <Thickness x:Key="KpCardGapMac">0,8,14,0</Thickness>
+  <Thickness x:Key="KpCardGapWindows">0,0,12,12</Thickness>
+  <Thickness x:Key="KpCardGapLinux">0,8,8,0</Thickness>
   <!-- The unlock card: its requests 10 under its 20 px head row, where 114 sets them 18 under a 13.5 px line; its ways in 8 apart. -->
   <Thickness x:Key="KpUnlockAsksMargin">0,10,0,0</Thickness>
   <x:Double x:Key="KpUnlockLiveSpacing">8</x:Double>

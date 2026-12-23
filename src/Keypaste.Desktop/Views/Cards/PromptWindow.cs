@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -48,6 +49,7 @@ internal abstract class PromptWindow : Window
         OpensOn = ScreenItOpensOn;
         StartMove = BeginMoveDrag;
         Classes.Add(Class);
+        Classes.Set("at-top", !CardPlacement.AtBottom);
 
         // A security prompt keeps its layout under every culture, as ReadingDirection also holds for its text; its copy stays in English.
         FlowDirection = FlowDirection.LeftToRight;
@@ -196,6 +198,9 @@ internal abstract class PromptWindow : Window
 
     /// <summary>Hands the press that starts a move to the platform's window manager.</summary>
     internal Action<PointerPressedEventArgs> StartMove { get; set; }
+
+    /// <summary>The shadow band around the card as it is drawn, at the card's scale; none where the card fills the window.</summary>
+    internal Thickness ShadowBand => (Content as PromptFrame)?.Band ?? default;
 
     /// <summary>Called once its XAML has loaded. The window's width there is the design's, shadow band included; from here the card holds it and the window follows the card's scale.</summary>
     protected void FrameCard()
