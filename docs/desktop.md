@@ -212,7 +212,7 @@ The share button beside an item's star, or Share… in its menu, makes a link th
 
 ### Terms of use
 
-keypaste's online services, keypaste accounts, share links on keypaste.com and crash reports, have terms of use. keypaste asks for them the first time you use one: sending a sign-in link, making a share link on keypaste.com, or turning Send crash reports on. Read the terms opens them in full; Agree accepts them and goes on, and Cancel sends nothing. One agreement covers every service until the terms' date changes, and the app and the CLI keep it in `app.toml`, so agreeing in one is agreeing in the other. A share to your own service with `--endpoint`, and opening a link someone sent you, ask nothing.
+keypaste's online services, keypaste accounts, share links on keypaste.com and crash reports, have terms of use. keypaste asks for them the first time you use one: sending a sign-in link, making a share link on keypaste.com, or turning Send crash reports on. Read the terms opens them in full, with the date they last changed and a link to them on keypaste.com; Agree accepts them and goes on, and Cancel sends nothing. One agreement covers every service until the terms' date changes, and the app and the CLI keep it in `app.toml`, so agreeing in one is agreeing in the other. A share to your own service with `--endpoint`, and opening a link someone sent you, ask nothing.
 
 ### Copy and select values
 

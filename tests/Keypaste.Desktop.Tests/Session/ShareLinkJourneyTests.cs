@@ -143,6 +143,44 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
+    /// <summary>
+    /// 201: the sheet offers the whole item or one field, chosen from its menu, under one line on who can open it. Choosing a field
+    /// chooses One field, and the link then carries that field and nothing else of the item.
+    /// </summary>
+    [Fact]
+    public Task Share_offers_the_whole_item_or_one_field_and_a_field_s_link_carries_only_it() => HeadlessSession.On(async () =>
+    {
+        _session.Unlocked!.AddEntry(new VaultEntry { Title = "two fields", Username = "maya", Password = "the-one-not-shared" });
+        _session.Unlocked.Save();
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Entries);
+        WindowInput.Drain();
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "two fields");
+        WindowInput.Drain();
+        Press(window, Visible<Button>(window, "ShareItem"));
+        await Until(() => Shows(window, "CreateLink"));
+
+        var words = Visible<Keypaste.Desktop.Controls.SheetBox>(window, "ShareDialog").GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
+        Assert.Contains("Anyone with the link and the passphrase can open it.", words);
+        var whole = Visible<RadioButton>(window, "ShareWholeItem");
+        var one = Visible<RadioButton>(window, "ShareOneField");
+        Assert.Equal(new[] { true, false }, new[] { whole.IsChecked == true, one.IsChecked == true });
+
+        var field = Visible<ComboBox>(window, "ShareField");
+        field.SelectedItem = field.Items.OfType<ShareFieldChoice>().Single(choice => choice.Name == "username");
+        WindowInput.Drain();
+        Assert.Equal(new[] { false, true }, new[] { whole.IsChecked == true, one.IsChecked == true });
+
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, shell.Share!.MadePassphrase.Compose(), out var payload, out var _));
+        Assert.Equal("username", Assert.Single(payload.Fields).Name);
+        window.Close();
+    });
+
     /// <summary>After Create the link stays in the sheet as a value to copy, with its terms and no countdown, until Done.</summary>
     [Fact]
     public Task After_Create_the_sheet_shows_the_link_with_Copy_and_Done() => HeadlessSession.On(async () =>

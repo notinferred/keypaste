@@ -680,6 +680,7 @@ public static class Strings
     public static string Kind => Manager.GetString("Kind", CultureInfo.CurrentUICulture)!;
     public static string KindIs => Manager.GetString("KindIs", CultureInfo.CurrentUICulture)!;
     public static string LastAskedValue => Manager.GetString("LastAskedValue", CultureInfo.CurrentUICulture)!;
+    public static string LastUpdatedValue => Manager.GetString("LastUpdatedValue", CultureInfo.CurrentUICulture)!;
     public static string LastUsed => Manager.GetString("LastUsed", CultureInfo.CurrentUICulture)!;
     public static string LearnMore => Manager.GetString("LearnMore", CultureInfo.CurrentUICulture)!;
     public static string LeaveOut => Manager.GetString("LeaveOut", CultureInfo.CurrentUICulture)!;
@@ -893,6 +894,7 @@ public static class Strings
     public static string OpenItem => Manager.GetString("OpenItem", CultureInfo.CurrentUICulture)!;
     public static string OpenKeePassFileLabel => Manager.GetString("OpenKeePassFileLabel", CultureInfo.CurrentUICulture)!;
     public static string OpenKeypasteCom => Manager.GetString("OpenKeypasteCom", CultureInfo.CurrentUICulture)!;
+    public static string OpenOnKeypasteCom => Manager.GetString("OpenOnKeypasteCom", CultureInfo.CurrentUICulture)!;
     public static string OpenRecent => Manager.GetString("OpenRecent", CultureInfo.CurrentUICulture)!;
     public static string OpenShareLink => Manager.GetString("OpenShareLink", CultureInfo.CurrentUICulture)!;
     public static string OpenSpoken => Manager.GetString("OpenSpoken", CultureInfo.CurrentUICulture)!;

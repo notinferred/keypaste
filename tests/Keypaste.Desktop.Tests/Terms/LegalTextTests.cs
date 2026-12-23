@@ -44,7 +44,7 @@ public sealed class LegalTextTests
             .Select(line => line.StartsWith("## ", StringComparison.Ordinal) ? line[3..] : line.StartsWith("- ", StringComparison.Ordinal) ? "• " + line[2..] : line)
             .ToList();
 
-        Assert.Equal(file, [LegalText.Terms.Title, LegalText.Terms.Status, .. LegalText.Terms.Blocks.Select(block => block.Text)]);
+        Assert.Equal(file, [LegalText.Terms.Title, TermsOfUse.Carried.Status, .. LegalText.Terms.Blocks.Select(block => block.Text)]);
         Assert.DoesNotContain(LegalText.Terms.Blocks, block => block.Text.StartsWith("- ", StringComparison.Ordinal));
         Assert.Contains(LegalText.Terms.Blocks, block => block.Text.StartsWith("• ", StringComparison.Ordinal));
     }

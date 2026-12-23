@@ -144,12 +144,33 @@ public sealed class SheetWindowTests
         WindowInput.Drain();
         string[] expected = window switch
         {
-            LegalTextWindow => ["Terms of use", "Close"],
+            LegalTextWindow => ["Terms of use", "Open on keypaste.com", "Close"],
             TermsAgreementWindow => ["Read the terms", "Source code", "Cancel", "Agree"],
             _ => throw new InvalidOperationException(window.Title),
         };
         Assert.Equal("order: " + string.Join(" → ", expected.Select(name => $"\"{name}\"")), Assert.Single(StateChecks.Walk(window)));
     }, new ScreenArea(new PixelRect(0, 0, 1280, 800), 1)));
+
+    /// <summary>141: the terms say when they were last updated, a line that stays as they scroll, and open where they are published, leaving the sheet up.</summary>
+    [Fact]
+    public Task The_terms_say_when_they_were_updated_and_open_on_keypaste_com() => HeadlessSession.On(() =>
+    {
+        var window = new LegalTextWindow { DataContext = LegalText.Terms };
+        List<Uri> opened = [];
+        window.OpenAddress = opened.Add;
+        window.Show();
+        WindowInput.Drain();
+
+        var words = "Last updated " + TermsOfUse.Carried.Updated.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture);
+        var updated = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == words);
+        Assert.False(window.FindControl<ScrollViewer>("LegalText")!.IsVisualAncestorOf(updated));
+
+        WindowInput.Tap(window, window.FindControl<Button>("OpenOnline")!);
+
+        Assert.Equal([new Uri("https://keypaste.com/terms")], opened);
+        Assert.True(window.IsVisible);
+        window.Close();
+    });
 
     [Fact]
     public Task The_reader_refits_when_zoom_or_the_working_area_changes() => HeadlessSession.On(() =>

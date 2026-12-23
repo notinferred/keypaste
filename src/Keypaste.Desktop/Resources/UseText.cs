@@ -9,6 +9,9 @@ namespace Keypaste.Desktop.Resources;
 /// <summary>How the Items rows and the detail pane word when something was last used.</summary>
 internal static class UseText
 {
+    /// <summary>When a legal text last changed: <c>Last updated 12 Dec 2026</c>.</summary>
+    internal static string LastUpdated(DateOnly day) => string.Format(CultureInfo.CurrentCulture, Strings.LastUpdatedValue, day.ToString("d MMM yyyy", CultureInfo.CurrentCulture));
+
     /// <summary>"in use", "4m ago", "3h ago", "2d ago" or "never".</summary>
     /// <param name="use">The entry's use.</param>
     /// <param name="now">The time to measure from.</param>

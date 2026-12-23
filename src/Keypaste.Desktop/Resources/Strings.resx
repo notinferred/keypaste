@@ -1565,6 +1565,8 @@
   <data name="Build" xml:space="preserve"><value>Build</value></data>
   <data name="Legal" xml:space="preserve"><value>Legal</value></data>
   <data name="PrivacyNotice" xml:space="preserve"><value>Privacy notice</value></data>
+  <data name="LastUpdatedValue" xml:space="preserve"><value>Last updated {0}</value></data>
+  <data name="OpenOnKeypasteCom" xml:space="preserve"><value>Open on keypaste.com</value></data>
   <data name="Licences" xml:space="preserve"><value>Licences</value></data>
   <data name="LicenceNoWarranty" xml:space="preserve"><value>You may copy, change and share it under that licence, which follows whole. It comes with no warranty, to the extent the law permits.</value></data>
   <data name="ShowInFinder" xml:space="preserve"><value>Show in Finder</value></data>
