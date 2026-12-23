@@ -70,8 +70,8 @@ internal sealed class ShellGrants
         }
     }
 
-    /// <summary>Forgets every shell's grant to load one stage or any of a project's, as renaming or removing the stage and deleting the project do, so a shell asks again.</summary>
-    /// <param name="gone">The stage, by its old name, or the project.</param>
+    /// <summary>Forgets every shell's grant to load one stage or any of a project's, as renaming or removing the stage and renaming or deleting the project do, so a shell asks again.</summary>
+    /// <param name="gone">The stage or the project, by its old name.</param>
     /// <returns>How many grants ended.</returns>
     internal int End(ShellGrantScope gone)
     {
