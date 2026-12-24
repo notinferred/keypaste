@@ -265,6 +265,23 @@
                   </StackPanel>
                 </ctl:Card>
               </StackPanel>
+
+              <StackPanel Classes="section">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.Internet}" />
+                <ctl:BoxedTable>
+                  <ctl:GroupedRows>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.OfflineMode}">
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="OfflineMode"
+                                      AutomationProperties.Name="{x:Static res:Strings.OfflineMode}"
+                                      AutomationProperties.HelpText="{Binding OfflineModeNote}"
+                                      IsChecked="{Binding OfflineMode}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                  </ctl:GroupedRows>
+                </ctl:BoxedTable>
+                <TextBlock Name="OfflineModeNote" Classes="table-note" TextWrapping="Wrap" Text="{Binding OfflineModeNote}" />
+              </StackPanel>
             </StackPanel>
 
             <StackPanel Classes="sections" IsVisible="{Binding ShowsThisVault}">

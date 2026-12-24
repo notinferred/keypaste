@@ -596,6 +596,8 @@ jobs:
       contents: read
     env:
       KEYPASTE_SIGNS: 'false'
+      # The installer can open the app, whose crash reports are on by default.
+      KEYPASTE_CRASH_URL: none
     steps: &package-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -810,6 +812,9 @@ jobs:
       contents: read
       id-token: write
       attestations: write
+    env:
+      # The installer can open the app, whose crash reports are on by default.
+      KEYPASTE_CRASH_URL: none
     steps: *package-steps
 
   # This run's Linux package installed on a fresh runner, then the install exercise and the desktop acts through

@@ -31,7 +31,8 @@ internal static class UpdateCommand
     {
         var route = context.InstallRoute();
         var ask = context.AskLatestRelease ?? LatestRelease.AskAsync;
-        var latest = ask(context.RunningVersion, CancellationToken.None).GetAwaiter().GetResult();
+        var offline = OnlineTerms.Offline(context);
+        var latest = offline is null ? ask(context.RunningVersion, context.Internet, CancellationToken.None).GetAwaiter().GetResult() : null;
 
         // A version keypaste can't read is compared with nothing, so it is never called up to date.
         var installed = SemanticVersion.TryParse(context.RunningVersion, out var running) ? running.ToString() : null;
@@ -58,6 +59,12 @@ internal static class UpdateCommand
             StatusCommand.Row(writer, style, "latest", [[latest?.Version.ToString() ?? "unknown"]]);
             StatusCommand.Row(writer, style, "installed", [[Installed(route.By)]]);
             writer.WriteLine($"{style.Paint(writer, Tone.Accent, style.Glyph(writer, Mark.Prompt))} {NextStep(route, current)}");
+        }
+
+        if (offline is not null)
+        {
+            context.Refuse($"keypaste update: {offline}");
+            return OnlineTerms.ExitOf(offline);
         }
 
         if (latest is null)

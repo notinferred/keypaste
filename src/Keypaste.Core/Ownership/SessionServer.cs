@@ -63,6 +63,9 @@ public sealed record SessionServerOptions
     /// <summary>How many days the person keeps the agent log for, as <c>app.toml</c> says, read each time the owner compacts it.</summary>
     public Func<int> KeepLogDays { get; init; } = () => AuditRetention.DefaultDays;
 
+    /// <summary>Whether Offline mode is on, read at each check of a pairing, since an extension told to look for an update asks its browser's store.</summary>
+    public Func<bool> IsOffline { get; init; } = () => false;
+
     /// <summary>What <c>keypaste lock</c> runs, or null to refuse it.</summary>
     public Action? LockNow { get; init; }
 
@@ -197,7 +200,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
-                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate, options.PairingNotKept)
+                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate, options.PairingNotKept) { IsOffline = options.IsOffline }
                 : null;
 
             var authority = new SessionAuthority(

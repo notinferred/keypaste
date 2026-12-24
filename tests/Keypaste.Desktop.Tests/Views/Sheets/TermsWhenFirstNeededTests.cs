@@ -26,8 +26,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Views.Sheets;
 
 /// <summary>
-/// The terms of use are asked the first time something needs keypaste's online services: signing in, making a share link on
-/// keypaste.com or turning crash reports on. Nothing asks at launch, Cancel sends nothing, and one agreement, kept in
+/// The terms of use are asked the first time something needs keypaste's online services: signing in or making a share link
+/// on keypaste.com. Nothing asks at launch, Cancel sends nothing, and one agreement, kept in
 /// <c>app.toml</c> where the CLI keeps it too, stands for every service until the terms' date changes.
 /// </summary>
 [Trait("Level", "UI")]
@@ -36,8 +36,6 @@ public sealed class TermsWhenFirstNeededTests
     private const string _signInAgreement = "Agreeing accepts the terms for keypaste's online services and sends your sign-in link.";
 
     private const string _shareAgreement = "Agreeing accepts the terms for keypaste's online services and makes the share link.";
-
-    private const string _switchAgreement = "Agreeing accepts the terms for keypaste's online services and turns crash reports on.";
 
     private static readonly EntryName _example = new(string.Empty, "example");
 
@@ -175,9 +173,6 @@ public sealed class TermsWhenFirstNeededTests
 
         Assert.IsType<UnlockView>(lifetime.MainWindow!.FindControl<ContentControl>("Root")!.Content);
         Assert.DoesNotContain(lifetime.Windows, window => window is TermsAgreementWindow);
-        Assert.False(crashes.IsOn);
-        Assert.False(crashes.Crash(new InvalidOperationException("SENTINEL-BACKGROUND")));
-        Assert.False(Directory.Exists(crashes.Folder));
         Assert.Equal(written, File.ReadAllText(Toml(fixture.Home)));
     });
 
@@ -258,7 +253,7 @@ public sealed class TermsWhenFirstNeededTests
         Assert.Empty(online.Asked);
         Assert.True(online.Shared);
 
-        online.Preferences.Update(online.Preferences.Current with { LockOnSleep = false });
+        online.Preferences.Update(settings => settings with { LockOnSleep = false });
         Assert.Equal(TermsOfUse.Carried.Version, online.AgreedOnDisk);
     });
 
@@ -326,75 +321,24 @@ public sealed class TermsWhenFirstNeededTests
     });
 
     [Fact]
-    public Task Diagnostics_switch_under_terms_not_agreed_to_asks_in_a_window_that_stays_off_on_Escape_and_starts_on_Agree() => HeadlessSession.On(() =>
-    {
-        using var fixture = new TempVault();
-        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
-        File.WriteAllText(Toml(fixture.Home), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\nterms = \"2020-01-01\"\n");
-        var preferences = new DesktopPreferences(fixture.Home);
-        using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
-        var settings = new DiagnosticsViewModel(session, fixture.Home, crashes);
-        var window = new MainWindow { Width = WindowChrome.DefaultWidth, Height = WindowChrome.DefaultHeight };
-        var root = window.FindControl<ContentControl>("Root")!;
-        root.Content = new DiagnosticsView { DataContext = settings };
-        window.Show();
-        RenderedShell.Drain();
-        var toggle = Named<ToggleSwitch>(window, "SendCrashReports");
-
-        toggle.IsChecked = true;
-        RenderedShell.Drain();
-
-        var asking = Assert.IsType<TermsAgreementWindow>(Assert.Single(window.OwnedWindows));
-        Assert.Contains(_switchAgreement, Texts(asking));
-        Assert.True(Named<Button>(asking, "Deny").IsFocused);
-
-        asking.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        RenderedShell.Drain();
-        Assert.Empty(window.OwnedWindows);
-        Assert.False(crashes.IsOn);
-
-        toggle.IsChecked = true;
-        RenderedShell.Drain();
-        Assert.IsType<TermsAgreementWindow>(Assert.Single(window.OwnedWindows)).KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-        RenderedShell.Drain();
-        Assert.Empty(window.OwnedWindows);
-        Assert.False(crashes.IsOn);
-        Assert.False(toggle.IsChecked);
-
-        toggle.IsChecked = true;
-        RenderedShell.Drain();
-        var agreeing = Assert.IsType<TermsAgreementWindow>(Assert.Single(window.OwnedWindows));
-        WindowInput.Tap(agreeing, Named<Button>(agreeing, "Agree"));
-        RenderedShell.Drain();
-
-        Assert.True(crashes.IsOn);
-        Assert.True(toggle.IsChecked);
-        window.Close();
-    });
-
-    [Fact]
-    public Task A_lock_while_the_switch_asks_closes_the_question() => HeadlessSession.On(() =>
+    public Task Diagnostics_switch_asks_for_no_terms_and_starts_reports_at_once() => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         File.WriteAllText(Toml(fixture.Home), "[[settings]]\nstay_in_tray = 1\nsend_crash_reports = 0\n");
-        var preferences = new DesktopPreferences(fixture.Home);
-        using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
-        var settings = new DiagnosticsViewModel(session, fixture.Home, crashes);
+        using var crashes = new CrashReporting(fixture.Home, new DesktopPreferences(fixture.Home), endpoint: null);
         var window = new MainWindow { Width = WindowChrome.DefaultWidth, Height = WindowChrome.DefaultHeight };
-        var root = window.FindControl<ContentControl>("Root")!;
-        root.Content = new DiagnosticsView { DataContext = settings };
+        window.FindControl<ContentControl>("Root")!.Content = new DiagnosticsView { DataContext = new DiagnosticsViewModel(session, fixture.Home, crashes) };
         window.Show();
         RenderedShell.Drain();
-        settings.SendCrashReports = true;
-        RenderedShell.Drain();
-        Assert.Single(window.OwnedWindows);
+        Assert.False(crashes.IsOn);
 
-        root.Content = null;
+        Named<ToggleSwitch>(window, "SendCrashReports").IsChecked = true;
         RenderedShell.Drain();
 
         Assert.Empty(window.OwnedWindows);
-        Assert.False(crashes.IsOn);
+        Assert.True(crashes.IsOn);
+        Assert.Null(AppSettings.Load(Toml(fixture.Home)).TermsAgreed);
         window.Close();
     });
 
@@ -460,42 +404,6 @@ public sealed class TermsWhenFirstNeededTests
         window.Close();
     });
 
-    // A kept answer stands; a yes under older terms sends nothing until the new ones are agreed to, and nothing asks at a start.
-    [Theory]
-    [InlineData(1, true, true)]
-    [InlineData(0, true, false)]
-    [InlineData(1, false, false)]
-    [InlineData(0, false, false)]
-    public void A_kept_answer_stands_and_a_yes_under_older_terms_waits_for_the_new_ones(int chose, bool sameTerms, bool sends)
-    {
-        using var fixture = new TempVault();
-        var terms = sameTerms ? TermsOfUse.Carried.Version : "2020-01-01";
-        var written = $"[[settings]]\nsend_crash_reports = {chose}\nterms = \"{terms}\"\n";
-        File.WriteAllText(Toml(fixture.Home), written);
-
-        using var crashes = new CrashReporting(fixture.Home, new DesktopPreferences(fixture.Home), endpoint: null);
-        crashes.Start();
-
-        Assert.Equal(sends, crashes.IsOn);
-        Assert.Equal(written, File.ReadAllText(Toml(fixture.Home)));
-    }
-
-    [Fact]
-    public void Agree_under_new_terms_keeps_sending_under_them_at_the_next_start()
-    {
-        using var fixture = new TempVault();
-        File.WriteAllText(Toml(fixture.Home), "[[settings]]\nsend_crash_reports = 1\nterms = \"2020-01-01\"\n");
-
-        using (var crashes = new CrashReporting(fixture.Home, new DesktopPreferences(fixture.Home), endpoint: null))
-        {
-            crashes.Agree(send: true);
-            Assert.True(crashes.IsOn);
-        }
-
-        using var next = new CrashReporting(fixture.Home, new DesktopPreferences(fixture.Home), endpoint: null);
-        Assert.True(next.IsOn);
-    }
-
     [Fact]
     public void Diagnostics_shows_its_plain_switch_whatever_the_file_says_and_turning_it_off_stops_reports()
     {
@@ -504,7 +412,7 @@ public sealed class TermsWhenFirstNeededTests
         var preferences = new DesktopPreferences(fixture.Home);
         using var crashes = new CrashReporting(fixture.Home, preferences, endpoint: null);
         var settings = new DiagnosticsViewModel(session, fixture.Home, crashes);
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
 
         Assert.True(settings.HasCrashReports);
         Assert.True(settings.SendCrashReports);

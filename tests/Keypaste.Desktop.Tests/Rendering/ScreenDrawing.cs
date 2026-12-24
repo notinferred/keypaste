@@ -172,7 +172,7 @@ internal static partial class ScreenDrawing
         using var updater = new RenderedUpdater();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: demo.Home);
         var preferences = new DesktopPreferences(demo.Home);
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
         using var updates = new AppUpdates(updater, preferences, new ManualClock(AppClock.Start), action => action());
         using var settings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = updates };
 
@@ -197,7 +197,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "04l-settings-update-ready-install-off");
         window.Close();
 
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
         using var refusing = new RenderedUpdater { Refusal = Core.Updates.UpdateRefusal.SignatureInvalid };
         using var refused = new AppUpdates(refusing, preferences, new ManualClock(AppClock.Start), action => action()) { Web = new DrawnWebLauncher() };
         using var refusedSettings = new SettingsViewModel(session, demo.Home, preferences, new FakeVaultFilePicker()) { Updates = refused };
@@ -2252,13 +2252,10 @@ internal static partial class ScreenDrawing
         Save(terms, output, "00e-terms-window");
         terms.Close();
 
-        foreach (var (name, agreement) in new[] { ("00h-settings-terms-asked", Resources.Strings.AgreeingTurnsCrashReportsOn), ("00i-sign-in-terms-asked", Resources.Strings.AgreeingSendsYourSignInLink) })
-        {
-            var asked = new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(Core.Terms.TermsOfUse.Carried, agreement, () => { }) };
-            asked.Show();
-            Save(asked, output, name);
-            asked.Close();
-        }
+        var asked = new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(Core.Terms.TermsOfUse.Carried, Resources.Strings.AgreeingSendsYourSignInLink, () => { }) };
+        asked.Show();
+        Save(asked, output, "00i-sign-in-terms-asked");
+        asked.Close();
     }
 
     /// <summary>claude-code, as the prompts' frames name it.</summary>
@@ -2832,7 +2829,7 @@ internal static partial class ScreenDrawing
         // Diagnostics' crash reports switch beside a waiting report, and its Delete asking first.
         var preferences = new DesktopPreferences(empty.Path);
         using var crashes = new CrashReporting(empty.Path, preferences, endpoint: null);
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         crashes.Crash(new InvalidOperationException("demo"));
         var settingsWindow = new MainWindow { Width = _width, Height = _height };
         var diagnostics = new DiagnosticsViewModel(session, empty.Path, crashes);

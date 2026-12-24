@@ -14,8 +14,8 @@
 #
 # The acts, in order, and the acts each needs:
 #   first-run      KeePassXC's database offered by the vault screen with no terms asked, chosen
-#                  and unlocked, no agreement or crash-report answer in app.toml, and Diagnostics saying crash
-#                  reports are off
+#                  and unlocked, no agreement or crash-report answer in app.toml, and Diagnostics saying no
+#                  crash reports wait
 #   field          a key kept as a custom field from the item's pane                                  first-run
 #   notes-flag     a KEY=value line in notes flagged in Security's recommendations and moved to a field first-run
 #   project-run    the item tagged into a project in the app, its folder sealed and allowed with      field
@@ -143,7 +143,7 @@ evidence_first_run() {
   if [ -z "$chosen" ]; then contradict 'the app unlocked and chose no vault for agents and the CLI in app.toml'
   elif [ "$(path_key "$chosen" "$platform")" != "$(path_key "$vault" "$platform")" ]; then
     contradict "the app chose $chosen, not KeePassXC's $vault"
-  # Crash reports stay off until the person turns them on and agrees, so a first run answers nothing for them.
+  # Only the person's own switch writes an answer about crash reports, so a first run leaves none.
   elif [ -n "$crash" ]; then contradict "with nothing asked, app.toml says send_crash_reports = $crash"
   # The terms are asked at an online service's first use, and opening a vault uses none.
   elif [ -n "$terms" ]; then contradict "with no online service used, app.toml records the terms of use of $terms as agreed"
@@ -1127,8 +1127,8 @@ act_first_run() {
   attempt settings go RailSettings || return 1
   attempt about go SectionAbout || return 1
   attempt diagnostics drive invoke id:OpenDiagnostics || return 1
-  # Nothing turned crash reports on, so Diagnostics keeps none.
-  attempt crash-reports-none says id:CrashReportsSummary 'Send crash reports is off, so none are kept.' || return 1
+  # Crash reports are on by default, and nothing has crashed.
+  attempt crash-reports-none says id:CrashReportsSummary 'No crash reports are waiting to be sent.' || return 1
 }
 
 act_field() {

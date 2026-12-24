@@ -254,6 +254,9 @@ public sealed class ShareOpener(ShareClient client, AccountStore? accounts = nul
             return opened switch
             {
                 ShareFailure.Gone => new ShareOpened(ShareOpenEnd.Gone, null, null, ShareClient.GoneMessage),
+                ShareFailure.Offline => new ShareOpened(
+                    ShareOpenEnd.Failed, null, null, "Offline mode was turned on while the link was opening, so one of its views may have been used")
+                { Spent = ShareViewSpent.Maybe },
                 ShareFailure.Network or ShareFailure.Protocol => new ShareOpened(
                     ShareOpenEnd.Failed, null, null, at.Describe(opened) + " while the link was opening, so one of its views may have been used")
                 { Spent = ShareViewSpent.Maybe },

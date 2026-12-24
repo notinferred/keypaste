@@ -1186,7 +1186,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
-            DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },
+            DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast, ShowAgain = ShowSettingsAgain },
             DestinationKind.Recommendations => SecurityInView,
             DestinationKind.Suggestions => Suggestions,
             _ => null,
@@ -1246,6 +1246,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var vault = SettingsVault();
 
+        Preferences.ReadAgain();
         var section = _openingSettingsSection ?? SettingsSectionChoice.General;
         _openingSettingsSection = null;
 
@@ -1267,6 +1268,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
             Updates = Updates,
+            ShowAgain = ShowSettingsAgain,
             VaultChoices = VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _settingsVault = chosen, () =>
             {
@@ -1277,6 +1279,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             }),
         };
     }
+
+    /// <summary>Shows Settings or Diagnostics anew once the control that wrote is done, so every control shows the setting in force.</summary>
+    private void ShowSettingsAgain() => UiThread.Post(() =>
+    {
+        if (Content is SettingsViewModel or DiagnosticsViewModel)
+        {
+            _openingSettingsSection = (Content as SettingsViewModel)?.Section;
+
+            // The view is made anew too: a control that kept a refused value isn't told of a setting that never changed.
+            (Content as IDisposable)?.Dispose();
+            Content = null;
+            Show(_current);
+        }
+    });
 
     /// <summary>Opens one of Settings' sections, on Settings itself or on the screen of its own that shows it.</summary>
     internal void OpenSettings(PlaceSection section) => OpenSection(section);
@@ -1586,7 +1602,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     private readonly CrashReporting? _crashes;
-    private HttpMessageHandler? _ownShareTransport;
+    private HttpMessageHandler? _serviceTransport;
     private AppVaultSession? _shareVault;
 
     private SharingViewModel Sharing(AppVaultSession vault, EntryName? what = null, Action? cancel = null)
@@ -1627,11 +1643,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>A transport to keypaste's services, for the caller to dispose.</summary>
+    /// <param name="internet">The app's way to the internet.</param>
+    /// <param name="given">A transport to send over in place of the internet, which stays its owner's; none outside a test.</param>
 #pragma warning disable RS0030 // The one transport the shell's service clients share.
-    internal static HttpMessageHandler NewServiceTransport() => ShareClient.CreateTransport();
+    internal static HttpMessageHandler NewServiceTransport(InternetAccess internet, HttpMessageHandler? given = null) =>
+        given is null ? ShareClient.CreateTransport(internet) : internet.Over(given);
 #pragma warning restore RS0030
 
-    private HttpMessageHandler ServiceTransport => ShareTransport ?? (_ownShareTransport ??= NewServiceTransport());
+    private HttpMessageHandler ServiceTransport => _serviceTransport ??= NewServiceTransport(Preferences.Internet, ShareTransport);
 
     /// <summary>Generate password…, as the generator's popover under the title bar's New, over whatever screen is showing.</summary>
     [ObservableProperty]
@@ -2833,7 +2852,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Content = null;
         CloseFormsOffScreen();
 #pragma warning disable RS0030 // The share service's client's transport.
-        _ownShareTransport?.Dispose();
+        _serviceTransport?.Dispose();
 #pragma warning restore RS0030
 
         // A clipboard secret came from the open vault, so the lock clears it, unless the person has

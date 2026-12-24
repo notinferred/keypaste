@@ -33,7 +33,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private readonly ClipboardCountdown _clipboard;
     private readonly ShareService _service;
     private readonly Action<string> _showToast;
-    private readonly bool _misconfigured;
+    private readonly bool _cannotShare;
     private readonly TermsGate? _terms;
     private Dictionary<string, EntryName> _entries = new(StringComparer.Ordinal);
     private EntryName? _item;
@@ -68,7 +68,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _clipboard = clipboard;
         _service = service;
         _showToast = showToast ?? (_ => { });
-        _misconfigured = unavailable is not null;
+        unavailable ??= session.Internet.IsOffline ? Sentence(InternetAccess.OfflineMessage) : null;
+        _cannotShare = unavailable is not null;
         Passphrase = new SecretField(clipboard);
         Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
         MadePassphrase = new SecretField(clipboard);
@@ -100,7 +101,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         if (account is not null)
         {
-            SignIn = new AccountSignInViewModel(account, session.Clock, terms);
+            SignIn = new AccountSignInViewModel(account, session.Clock, terms, unavailable: _cannotShare);
             _terms = terms;
             SignIn.SignedIn += (_, _) => NeedsAccount = false;
             SignIn.PropertyChanged += (_, e) =>
@@ -379,8 +380,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     internal bool IsUnavailable => Unavailable is not null;
 
-    /// <summary>Whether trying again could change the answer: the server's could, a bad endpoint's cannot.</summary>
-    internal bool CanRetry => Unavailable is not null && !_misconfigured;
+    /// <summary>Whether trying again could change the answer: the server's could, a bad endpoint's or Offline mode's cannot.</summary>
+    internal bool CanRetry => Unavailable is not null && !_cannotShare;
 
     /// <summary>Uploads the share and copies its link.</summary>
     internal AsyncRelayCommand CreateCommand { get; }
@@ -553,6 +554,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     private async Task LoadAsync(bool online)
     {
+        if (online && _session.Internet.IsOffline)
+        {
+            CheckedText = Sentence(InternetAccess.OfflineMessage);
+            online = false;
+        }
+
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)

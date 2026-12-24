@@ -1,4 +1,5 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Settings;
 
 namespace Keypaste.Desktop.Preferences;
@@ -10,13 +11,12 @@ namespace Keypaste.Desktop.Preferences;
 /// <para>
 /// <b>Read once, at composition, and shared from there.</b> The Settings screen and the session
 /// hold the same object, so the idle timeout shown is the one in force
-/// rather than a second read that happens to agree with the first. Only the chosen vault, and what
-/// this version does not read, are read again when saving; any other edit made by hand while the
-/// app is running takes effect at the next launch.
+/// rather than a second read that happens to agree with the first. A save writes the change alone into the
+/// file as it reads then, so an edit made by hand while the app is running stays, and takes effect at the next launch.
 /// </para>
 /// <para>
 /// <b>Loading never writes.</b> <see cref="AppSettings.Load"/> answers a file it cannot parse with
-/// <see cref="AppSettings.Default"/> and leaves the bytes exactly as they are; saving the
+/// the defaults, sending nothing, and leaves the bytes exactly as they are; saving the
 /// defaults back would destroy a hand edit at the moment its author was most likely to be part-way
 /// through making it.
 /// </para>
@@ -30,11 +30,25 @@ internal sealed class DesktopPreferences
     internal DesktopPreferences(string? home)
     {
         _path = KeypasteHome.SettingsPath(home);
-        Current = AppSettings.Load(_path);
+        IsUnread = !AppSettings.TryLoad(_path, out var onDisk);
+        Current = onDisk;
+        Internet = new InternetAccess(() => Current.OfflineMode);
     }
+
+    /// <summary>What a change that was refused says: the file is there and can't be read, so nothing was changed.</summary>
+    internal const string NotRead = "keypaste can't read app.toml, its settings file, so nothing was changed. Correct or delete the file, then try again.";
+
+    /// <summary>What a change that holds for this run alone says.</summary>
+    internal const string NotKept = "That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.";
+
+    /// <summary>Whether the file is there and has not been read, so the app runs on the defaults and sends nothing.</summary>
+    internal bool IsUnread { get; private set; }
 
     /// <summary>What the app is running as.</summary>
     internal AppSettings Current { get; private set; }
+
+    /// <summary>The app's one way to the internet, which Offline mode closes; everything the app sends goes over a transport from here.</summary>
+    internal InternetAccess Internet { get; }
 
     /// <summary>The idle timeout in the shape the session takes it.</summary>
     /// <remarks>
@@ -65,41 +79,55 @@ internal sealed class DesktopPreferences
     /// <summary>Whether Hide keypaste from screen capture is on; it acts only where <c>CaptureExclusion</c> is offered.</summary>
     internal bool HidesFromCapture => Current.HideFromCapture;
 
-    /// <summary>Raised after <see cref="Update"/>, so what a setting drives follows it at once.</summary>
+    /// <summary>Raised after <see cref="Update"/> and <see cref="ReadAgain"/>, so what a setting drives follows it at once.</summary>
     internal event EventHandler? Changed;
 
-    /// <summary>Takes a change and writes it.</summary>
-    /// <param name="settings">The new preferences.</param>
-    /// <returns><see langword="false"/> when the file could not be written.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+    /// <summary>Takes a change the person made and writes it.</summary>
+    /// <param name="change">The change alone, applied to this copy and to the file's.</param>
+    /// <returns>Why it was not saved, or null once it is.</returns>
     /// <remarks>
-    /// The in-memory copy moves whether or not the write landed: a preference that cannot reach the
-    /// disk still holds for this run, and the caller says so rather than pretending it did not
-    /// happen. The chosen vault and the local account's vaults are kept as the file has them, because the first unlock,
-    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout, the generator options, the kinds New item made last, whether Terminal's offer was answered, the suggestions hidden and the updater's own records as this copy has them, since a
-    /// screen may hold a copy older than it. The agreement to the terms of use is kept as the file has it too, since the CLI
-    /// records it behind this copy. A file that does not read whole is replaced.
+    /// The file is read again and gets the change alone, so nothing this copy only assumed becomes a choice. While it can't be read, nothing
+    /// changes here either, and the answer is <see cref="NotRead"/>; a file that reads but can't be written leaves the change for this
+    /// run. The chosen vault, the local account's vaults and the agreement to the terms of use are taken from the file, since an unlock,
+    /// <c>keypaste use</c> and the CLI write them behind this copy.
     /// </remarks>
-    internal bool Update(AppSettings settings)
+    internal string? Update(Func<AppSettings, AppSettings> change)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(change);
 
-        var read = AppSettings.TryLoad(_path, out var onDisk);
-
-        Current = settings with
+        if (!AppSettings.TryLoad(_path, out var onDisk))
         {
-            Vault = read ? onDisk.Vault : Current.Vault,
-            AccountVaults = read ? onDisk.AccountVaults : Current.AccountVaults,
-            TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
-            Window = Current.Window,
-            Generator = Current.Generator,
-            HiddenSuggestions = Current.HiddenSuggestions,
-            UpdateFound = Current.UpdateFound,
-            UpdateInstalled = Current.UpdateInstalled,
-        };
-        var saved = AppSettings.Save(_path, Current);
+            return NotRead;
+        }
+
+        onDisk = onDisk with { TermsAgreed = onDisk.TermsAgreed ?? Current.TermsAgreed };
+        Current = change(IsUnread ? onDisk : Current) with { Vault = onDisk.Vault, AccountVaults = onDisk.AccountVaults, TermsAgreed = onDisk.TermsAgreed };
+        IsUnread = false;
+
+        var saved = AppSettings.Save(_path, change(onDisk));
+        Told();
+        return saved ? null : NotKept;
+    }
+
+    /// <summary>Reads a file that couldn't be read at the start again, so one that reads now is in force.</summary>
+    internal void ReadAgain()
+    {
+        if (IsUnread && AppSettings.TryLoad(_path, out var onDisk))
+        {
+            Current = onDisk;
+            IsUnread = false;
+            Told();
+        }
+    }
+
+    private void Told()
+    {
+        if (Current.OfflineMode)
+        {
+            Internet.EndRequests();
+        }
+
         Changed?.Invoke(this, EventArgs.Empty);
-        return saved;
     }
 
     /// <summary>Writes the generator options once at close, leaving other preferences and hand edits alone.</summary>

@@ -486,6 +486,9 @@ public sealed class SessionBrowsers : IBrowserRequests
         pairings.Serve(this, lifetime.Ended);
     }
 
+    /// <inheritdoc cref="SessionServerOptions.IsOffline"/>
+    internal Func<bool> IsOffline { get; init; } = () => false;
+
     /// <summary>The most logins one list names.</summary>
     public const int MaximumNames = 50;
 
@@ -753,7 +756,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         return ValueTask.FromResult(new BrowserReply(BrowserOutcome.Done, string.Empty)
         {
             Pairing = request.Pairing,
-            CheckForUpdate = ExtensionVersions.TryParse(request.ExtensionVersion, out _) && ExtensionVersions.IsBehind(request.ExtensionVersion!),
+            CheckForUpdate = !IsOffline() && ExtensionVersions.TryParse(request.ExtensionVersion, out _) && ExtensionVersions.IsBehind(request.ExtensionVersion!),
         });
     }
 

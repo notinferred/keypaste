@@ -11,7 +11,7 @@ namespace Keypaste.Processes.Tests;
 
 /// <summary>
 /// Local use sends nothing unasked (THREATS T-9, docs/network.md): with Check for updates automatically and Send crash reports
-/// off and no keypaste account, the app, the CLI and the bridge on a vault file make no request until the person asks for one.
+/// off, no keypaste account and no item with a website, the app, the CLI and the bridge on a vault file make no request until the person asks for one.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,7 +21,7 @@ namespace Keypaste.Processes.Tests;
 /// one that bypasses the proxy is seen there.
 /// </para>
 /// <para>
-/// The app runs with Core's own updater, which a source build otherwise lacks, and with a crash report waiting for the listener
+/// The app runs with Core's own updater and the icon library, which it otherwise lacks outside the shipped program, and with a crash report waiting for the listener
 /// as its crash endpoint, so both switches have something real to stop. Neither watch may pass by seeing nothing: the app's
 /// record must hold its probe's lookup, the app's Check now, pressed last, must reach the listener and the record, and
 /// <see cref="The_watch_sees_a_request_the_CLI_makes"/> has the built <c>keypaste</c> ask for a share link the same way.
@@ -62,7 +62,7 @@ public sealed class LocalUseTests
         environment["KEYPASTE_DRIVER_NETWORK_LOG"] = log;
         environment["KEYPASTE_DRIVER_NETWORK_PROBE"] = _probe;
         environment["KEYPASTE_CRASH_URL"] = trap.Address;
-        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--updates");
+        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--online");
         app.WaitForOutput("^running as process");
         app.WaitForOutput("^screen unlock");
         app.Send("online");
@@ -97,6 +97,46 @@ public sealed class LocalUseTests
 
         app.Send("lock");
         app.WaitForOutput("^screen unlock", 2);
+        app.CloseInput();
+        app.WaitForOutput("^shut down with exit code 0");
+    }
+
+    /// <summary>Offline mode alone, every other setting at its default, holds what would go by itself and what is asked for.</summary>
+    [Fact]
+    public void In_offline_mode_the_app_and_the_CLI_send_nothing_even_when_asked()
+    {
+        using var trap = new Trap();
+        using var workspace = new Workspace();
+        foreach (var (name, value) in trap.Proxies)
+        {
+            workspace.Also[name] = value;
+        }
+
+        File.WriteAllText(Path.Combine(workspace.Home, "app.toml"), "[[internet]]\noffline_mode = 1\n");
+        workspace.AddLogin(_entry, _secret, "sam", "https://github.com/login");
+
+        var log = Path.Combine(workspace.Home, "network.log");
+        var environment = workspace.Environment;
+        environment["KEYPASTE_DRIVER_PASSWORD"] = Workspace.Master;
+        environment["KEYPASTE_DRIVER_NETWORK_LOG"] = log;
+        environment["KEYPASTE_DRIVER_NETWORK_PROBE"] = _probe;
+        environment["KEYPASTE_CRASH_URL"] = trap.Address;
+        using var app = RunningProcess.Start(Built.AppDriver, environment, "launch", "--online");
+        app.WaitForOutput("^running as process");
+        app.WaitForOutput("^screen unlock");
+        app.Send("online");
+        Assert.Equal("online crash-sender=stopped update-schedule=off updater=yes", app.WaitForOutput("^online "));
+
+        app.Send($"unlock {workspace.Vault}");
+        app.WaitForOutput("^screen shell");
+        app.Send("check now");
+        app.WaitForOutput("^checked");
+        Keypaste(workspace, [8], "update");
+        Keypaste(workspace, [8], "share", "open", "https://share.keypaste.com/#AAAAAAAAAAAAAAAAAAAAAA.AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA", "--reveal", "--yes");
+
+        Assert.Empty(trap.Settled());
+        Assert.Equal(["watching", $"resolve {_probe}", "probed"], File.ReadAllLines(log));
+
         app.CloseInput();
         app.WaitForOutput("^shut down with exit code 0");
     }

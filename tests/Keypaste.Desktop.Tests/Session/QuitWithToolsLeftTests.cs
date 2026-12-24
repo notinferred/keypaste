@@ -189,7 +189,7 @@ public sealed class QuitWithToolsLeftTests
             Tools.Runner.DoesNotStart = "claude";
             Removal = new RecordedRemoval { Fails = fails ? new System.ComponentModel.Win32Exception(2) : null };
             var preferences = ClosingTheMainWindowTests.Tray(_vault, staysInTray);
-            preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+            preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
             preferences.KeepUpdateRecords(new Core.Settings.FoundRelease("1.0.1", Clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(Lifetime);
@@ -199,7 +199,7 @@ public sealed class QuitWithToolsLeftTests
                 Preferences = preferences,
                 QuickUnlockKeys = () => null,
                 Clock = Clock,
-                UpdaterFor = _ => Updater,
+                UpdaterFor = (_, _) => Updater,
                 RemovalFor = () => new ComputerRemoval(Tools.Machine, Tools.Runner) { Login = new RecordingLoginItem() },
                 AppRemovalFor = _ => Removal.App(),
                 AskedByPerson = _ => quitByPerson,

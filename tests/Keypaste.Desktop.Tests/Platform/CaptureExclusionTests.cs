@@ -107,7 +107,7 @@ public sealed class CaptureExclusionTests
     {
         using var home = new TempHome();
         var preferences = new DesktopPreferences(home.Path);
-        Assert.True(preferences.Update(preferences.Current with { HideFromCapture = true }));
+        Assert.Null(preferences.Update(settings => settings with { HideFromCapture = true }));
         var warning = new CaptureWarning();
         using var exclusion = new CaptureExclusion(preferences, CaptureExclusion.OnWindows, warning.Report);
         var window = new Window();
@@ -143,7 +143,7 @@ public sealed class CaptureExclusionTests
         card.Show();
         try
         {
-            Assert.True(preferences.Update(preferences.Current with { HideFromCapture = true }));
+            Assert.Null(preferences.Update(settings => settings with { HideFromCapture = true }));
             Assert.Equal(Strings.CaptureHideFailed, warning.Notice);
             accept = true;
             window.Hide();
@@ -154,7 +154,7 @@ public sealed class CaptureExclusionTests
             Assert.Null(warning.Error);
 
             accept = false;
-            Assert.True(preferences.Update(preferences.Current with { HideFromCapture = false }));
+            Assert.Null(preferences.Update(settings => settings with { HideFromCapture = false }));
             Assert.Equal(Strings.CaptureShowFailed, warning.Error);
             Assert.Equal(warning.Error, warning.Notice);
             accept = true;
@@ -191,7 +191,7 @@ public sealed class CaptureExclusionTests
         using var home = new TempHome();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home.Path);
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(preferences.Current with { HideFromCapture = hidden });
+        preferences.Update(settings => settings with { HideFromCapture = hidden });
         var given = new Dictionary<TopLevel, bool>();
         using var screen = new SettingsViewModel(session, home.Path, preferences) { OffersHideFromCapture = true };
         using var exclusion = new CaptureExclusion(preferences, (window, leftOut) =>

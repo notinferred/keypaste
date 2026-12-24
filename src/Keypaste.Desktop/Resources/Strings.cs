@@ -93,7 +93,6 @@ public static class Strings
     public static string Agree => Manager.GetString("Agree", CultureInfo.CurrentUICulture)!;
     public static string AgreeingMakesTheShareLink => Manager.GetString("AgreeingMakesTheShareLink", CultureInfo.CurrentUICulture)!;
     public static string AgreeingSendsYourSignInLink => Manager.GetString("AgreeingSendsYourSignInLink", CultureInfo.CurrentUICulture)!;
-    public static string AgreeingTurnsCrashReportsOn => Manager.GetString("AgreeingTurnsCrashReportsOn", CultureInfo.CurrentUICulture)!;
     public static string AllAccounts => Manager.GetString("AllAccounts", CultureInfo.CurrentUICulture)!;
     public static string AllEvents => Manager.GetString("AllEvents", CultureInfo.CurrentUICulture)!;
     public static string AllItems => Manager.GetString("AllItems", CultureInfo.CurrentUICulture)!;
@@ -616,6 +615,7 @@ public static class Strings
     public static string InstallUpdatesAutomatically => Manager.GetString("InstallUpdatesAutomatically", CultureInfo.CurrentUICulture)!;
     public static string InstallUpdatesHelp => Manager.GetString("InstallUpdatesHelp", CultureInfo.CurrentUICulture)!;
     public static string InstallUpdatesNeedsChecks => Manager.GetString("InstallUpdatesNeedsChecks", CultureInfo.CurrentUICulture)!;
+    public static string Internet => Manager.GetString("Internet", CultureInfo.CurrentUICulture)!;
     public static string IntoValueUntilAdded => Manager.GetString("IntoValueUntilAdded", CultureInfo.CurrentUICulture)!;
     public static string IntoValueUntilReplaced => Manager.GetString("IntoValueUntilReplaced", CultureInfo.CurrentUICulture)!;
     public static string Issuer => Manager.GetString("Issuer", CultureInfo.CurrentUICulture)!;
@@ -914,11 +914,15 @@ public static class Strings
     public static string NothingAskedYet => Manager.GetString("NothingAskedYet", CultureInfo.CurrentUICulture)!;
     public static string NothingHasAskedKeypasteForAValueYet => Manager.GetString("NothingHasAskedKeypasteForAValueYet", CultureInfo.CurrentUICulture)!;
     public static string NothingInThisLogMatchesThisFilter => Manager.GetString("NothingInThisLogMatchesThisFilter", CultureInfo.CurrentUICulture)!;
+    public static string NothingIsSentOverTheInternet => Manager.GetString("NothingIsSentOverTheInternet", CultureInfo.CurrentUICulture)!;
     public static string NothingSetInValueYet => Manager.GetString("NothingSetInValueYet", CultureInfo.CurrentUICulture)!;
     public static string NowReachesThisVault => Manager.GetString("NowReachesThisVault", CultureInfo.CurrentUICulture)!;
     public static string NowReachesThisVaultOne => Manager.GetString("NowReachesThisVaultOne", CultureInfo.CurrentUICulture)!;
     public static string Off => Manager.GetString("Off", CultureInfo.CurrentUICulture)!;
     public static string Offered => Manager.GetString("Offered", CultureInfo.CurrentUICulture)!;
+    public static string OfflineMode => Manager.GetString("OfflineMode", CultureInfo.CurrentUICulture)!;
+    public static string OfflineSinceSettingsCantBeRead => Manager.GetString("OfflineSinceSettingsCantBeRead", CultureInfo.CurrentUICulture)!;
+    public static string OfflineSoSignInStaysOnServer => Manager.GetString("OfflineSoSignInStaysOnServer", CultureInfo.CurrentUICulture)!;
     public static string OldExtension => Manager.GetString("OldExtension", CultureInfo.CurrentUICulture)!;
     public static string OlderCopyIsInHistory => Manager.GetString("OlderCopyIsInHistory", CultureInfo.CurrentUICulture)!;
     public static string On => Manager.GetString("On", CultureInfo.CurrentUICulture)!;

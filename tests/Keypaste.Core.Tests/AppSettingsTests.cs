@@ -293,6 +293,47 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal((send, "2026-10-28"), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
     }
 
+    /// <summary>A later version may write more than on and off here: it never makes this one send, and saving another setting leaves it as it was.</summary>
+    [Theory]
+    [InlineData("internet", "offline_mode", "2")]
+    [InlineData("internet", "offline_mode", "\"until 2027-01-01\"")]
+    [InlineData("internet", "offline_mode", "[\"updates\", \"icons\"]")]
+    [InlineData("settings", "send_crash_reports", "2")]
+    [InlineData("settings", "send_crash_reports", "\"ask\"")]
+    public void A_later_versions_answer_about_sending_reads_as_no_and_is_written_back_unchanged(string section, string key, string value)
+    {
+        File.WriteAllText(SettingsFile, $"[[{section}]]\n{key} = {value}\n");
+        var read = AppSettings.Load(SettingsFile);
+        Assert.Equal(section == "internet", read.OfflineMode);
+        Assert.Equal(section == "internet" ? null : false, read.SendCrashReports);
+
+        Assert.True(AppSettings.Save(SettingsFile, read with { IdleTimeoutSeconds = 900 }));
+        Assert.Contains($"\n{key} = {value}\n", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.Equal(read with { IdleTimeoutSeconds = 900 }, AppSettings.Load(SettingsFile));
+
+        // The person's own choice here replaces it.
+        Assert.True(AppSettings.Save(SettingsFile, section == "internet" ? read with { OfflineMode = false } : read with { SendCrashReports = true }));
+        Assert.Contains($"\n{key} = {(section == "internet" ? 0 : 1)}", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Offline_mode_round_trips_in_a_section_of_its_own_absent_until_turned_on_and_keeps_what_a_later_version_wrote_there()
+    {
+        AppSettings.Save(SettingsFile, AppSettings.Default);
+        Assert.DoesNotContain("internet", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+        Assert.False(AppSettings.Load(SettingsFile).OfflineMode);
+
+        File.WriteAllText(SettingsFile, "[[internet]]\noffline_mode = 0\nlater_key = 7\n");
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { OfflineMode = true }));
+
+        Assert.True(AppSettings.Load(SettingsFile).OfflineMode);
+        Assert.Contains("\nlater_key = 7", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { OfflineMode = false }));
+        Assert.False(AppSettings.Load(SettingsFile).OfflineMode);
+        Assert.Single(File.ReadAllLines(SettingsFile), line => line == "[[internet]]");
+    }
+
     [Fact]
     public void A_terms_linked_section_an_earlier_build_wrote_is_kept_as_any_unread_section_is()
     {
@@ -319,22 +360,48 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     /// <summary>
-    /// Only 1 sends crash reports: any other number is a no, and a value that is not a number is no answer. The earlier key's 1
+    /// Only 1 is a yes to crash reports: any other value is a no. The earlier key's 1
     /// came with agreeing to the terms, so it is no answer, while its other numbers stay a no.
     /// </summary>
     [Theory]
     [InlineData("send_crash_reports = 1", true)]
     [InlineData("send_crash_reports = 0", false)]
     [InlineData("send_crash_reports = 2", false)]
-    [InlineData("send_crash_reports = \"1\"", null)]
+    [InlineData("send_crash_reports = \"no\"", false)]
     [InlineData("crash_reports = 1", null)]
     [InlineData("crash_reports = 0", false)]
+    [InlineData("crash_reports = \"off\"", false)]
+    [InlineData("crash_reports = [\"off\"]", false)]
     [InlineData("crash_reports = 1\nsend_crash_reports = 1", true)]
-    public void Only_a_one_sends_crash_reports(string line, bool? send)
+    public void Only_a_one_is_a_yes_to_crash_reports(string line, bool? send)
     {
         File.WriteAllText(SettingsFile, $"[[settings]]\n{line}\n");
 
         Assert.Equal(send, AppSettings.Load(SettingsFile).SendCrashReports);
+    }
+
+    /// <summary>A value nobody can read as a yes sends nothing.</summary>
+    [Theory]
+    [InlineData("1", true)]
+    [InlineData("0", false)]
+    [InlineData("2", false)]
+    [InlineData("\"off\"", false)]
+    public void Only_a_one_checks_for_updates_automatically(string value, bool checks)
+    {
+        File.WriteAllText(SettingsFile, $"[[updates]]\ncheck_automatically = {value}\n");
+
+        Assert.Equal(checks, AppSettings.Load(SettingsFile).CheckForUpdates);
+    }
+
+    [Fact]
+    public void A_file_that_cannot_be_read_is_never_replaced()
+    {
+        const string Broken = "[[internet]]\noffline_mode = 1\n[[settings]]\nvault = ";
+        File.WriteAllText(SettingsFile, Broken);
+
+        Assert.False(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { IdleTimeoutSeconds = 900 }));
+
+        Assert.Equal(Broken, File.ReadAllText(SettingsFile));
     }
 
     [Fact]
@@ -577,12 +644,12 @@ public sealed class AppSettingsTests : IDisposable
     /// survive being read.
     /// </summary>
     [Fact]
-    public void A_malformed_file_reads_as_the_defaults_and_is_left_alone()
+    public void A_malformed_file_reads_as_the_defaults_with_nothing_sent_and_is_left_alone()
     {
         const string Broken = "[[settings]]\nthis is not a pair at all\n";
         File.WriteAllText(SettingsFile, Broken);
 
-        Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
+        Assert.Equal(AppSettings.Default with { OfflineMode = true, SendCrashReports = false }, AppSettings.Load(SettingsFile));
         Assert.Equal(Broken, File.ReadAllText(SettingsFile));
     }
 
@@ -596,9 +663,9 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.False(AppSettings.TryLoad(SettingsFile, out var settings, out var problem));
         Assert.StartsWith("line 3: ", problem, StringComparison.Ordinal);
-        Assert.Equal(AppSettings.Default, settings);
+        Assert.Equal(AppSettings.Unread, settings);
 
-        AppSettings.Save(SettingsFile, AppSettings.Default with { IdleTimeoutSeconds = 900 });
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n");
 
         Assert.True(AppSettings.TryLoad(SettingsFile, out var read, out var none));
         Assert.Empty(none);
@@ -625,7 +692,7 @@ public sealed class AppSettingsTests : IDisposable
             SettingsFile,
             "[[settings]]\nidle_timeout_seconds = 900\nstay_in_tray = true\n");
 
-        Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
+        Assert.Equal(AppSettings.Unread, AppSettings.Load(SettingsFile));
     }
 
     /// <summary>
@@ -637,7 +704,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         File.WriteAllText(SettingsFile, "idle_timeout_seconds = 900\n");
 
-        Assert.Equal(AppSettings.Default, AppSettings.Load(SettingsFile));
+        Assert.Equal(AppSettings.Unread, AppSettings.Load(SettingsFile));
     }
 
     [Fact]

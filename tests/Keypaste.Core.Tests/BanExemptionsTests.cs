@@ -31,6 +31,7 @@ public sealed class BanExemptionsTests
         ["src/Keypaste.Core/InvariantUpper.cs"] = 1,
         ["src/Keypaste.Core/Online/AccountClient.cs"] = 1,
         ["src/Keypaste.Core/Online/AccountSignIn.cs"] = 1,
+        ["src/Keypaste.Core/Online/InternetAccess.cs"] = 1,
         ["src/Keypaste.Core/Online/ShareClient.cs"] = 1,
         ["src/Keypaste.Core/Online/ShareOpening.cs"] = 1,
         ["src/Keypaste.Core/Online/ShareService.cs"] = 1,

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
@@ -163,6 +164,11 @@ public sealed partial class BrowserPairingTests
         var tooOld = Assert.Single(browserFill.Rows);
         await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token);
         var behind = Assert.Single(browserFill.Rows);
+
+        // Offline mode keeps keypaste from asking the extension to reach its browser's store.
+        Assert.True((await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token))?.CheckForUpdate);
+        await File.WriteAllTextAsync(KeypasteHome.SettingsPath(app.Home), "[[internet]]\noffline_mode = 1\n", Token);
+        Assert.False((await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token))?.CheckForUpdate);
         browserFill.UpdateCommand.Press(behind);
         await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = expected }, Token);
         var current = Assert.Single(browserFill.Rows);

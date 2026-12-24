@@ -35,7 +35,7 @@ public sealed class SheetWindowTests
     [Fact]
     public Task A_long_text_scrolls_without_shrinking_the_title_or_actions_at_double_zoom() => HeadlessSession.On(() =>
     {
-        var asking = new TermsAgreementViewModel(TermsOfUse.Carried, string.Join(' ', Enumerable.Repeat(Resources.Strings.AgreeingTurnsCrashReportsOn, 40)), () => { });
+        var asking = new TermsAgreementViewModel(TermsOfUse.Carried, string.Join(' ', Enumerable.Repeat(Resources.Strings.AgreeingSendsYourSignInLink, 40)), () => { });
         InterfaceZoom.Set(200);
         var window = new TermsAgreementWindow { DataContext = asking, OpensOn = () => new ScreenArea(new PixelRect(0, 0, 860, 480), 1) };
         window.Show();
@@ -259,7 +259,7 @@ public sealed class SheetWindowTests
     private static IEnumerable<SheetWindow> Windows()
     {
         yield return new LegalTextWindow { DataContext = LegalText.Terms };
-        yield return new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingTurnsCrashReportsOn, () => { }) };
+        yield return new TermsAgreementWindow { DataContext = new TermsAgreementViewModel(TermsOfUse.Carried, Resources.Strings.AgreeingSendsYourSignInLink, () => { }) };
     }
 
     private static Rect InWindow(Visual control, Window window) =>

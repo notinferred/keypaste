@@ -2,11 +2,9 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Home;
-using Keypaste.Core.Terms;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
-using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
@@ -68,10 +66,7 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
     /// <summary>Whether the app composed crash reports, so their group is shown.</summary>
     internal bool HasCrashReports => _crashes is not null;
 
-    /// <summary>Asks for the terms when the switch is turned on under terms not agreed to; the view sets it.</summary>
-    internal Action<TermsAgreementViewModel>? AskTerms { get; set; }
-
-    /// <summary>Whether crash reports are sent; turning it off deletes the reports waiting, and turning it on under terms not agreed to asks first.</summary>
+    /// <summary>Whether crash reports are sent; turning it off deletes the reports waiting.</summary>
     internal bool SendCrashReports
     {
         get => _crashes?.IsOn == true;
@@ -82,20 +77,19 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
                 return;
             }
 
-            if (value && !crashes.HasAgreed)
+            var why = crashes.SetSending(value);
+            OnPropertyChanged();
+            ReadReports();
+            if (why is not null)
             {
-                AskTerms?.Invoke(new TermsAgreementViewModel(TermsOfUse.Carried, Strings.AgreeingTurnsCrashReportsOn, () => TookAgreement(crashes)));
-                return;
-            }
-
-            var saved = crashes.SetSending(value);
-            CrashSwitchMoved();
-            if (!saved)
-            {
-                Toast?.Invoke("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", ToastTone.Warning);
+                Toast?.Invoke(why, ToastTone.Warning);
+                ShowAgain?.Invoke();
             }
         }
     }
+
+    /// <summary>Shows Diagnostics anew after a change wasn't kept, since the switch shows what was pressed; set by the shell.</summary>
+    internal Action? ShowAgain { get; init; }
 
     /// <summary>Where a setting that could not be kept is said: the window's floating notice.</summary>
     internal Action<string, ToastTone>? Toast { get; init; }
@@ -120,22 +114,6 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
         { Endpoint: null } => " This copy of keypaste was not built as one of its packages, so it sends none of them.",
         _ => string.Empty,
     };
-
-    private void TookAgreement(CrashReporting crashes)
-    {
-        var saved = crashes.Agree(send: true);
-        CrashSwitchMoved();
-        if (!saved)
-        {
-            Toast?.Invoke("Crash reports are on until you quit, because keypaste could not keep this in its settings file, app.toml.", ToastTone.Warning);
-        }
-    }
-
-    private void CrashSwitchMoved()
-    {
-        OnPropertyChanged(nameof(SendCrashReports));
-        ReadReports();
-    }
 
     private async Task CopyAsync()
     {

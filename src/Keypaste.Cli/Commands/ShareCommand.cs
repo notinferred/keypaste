@@ -73,12 +73,7 @@ internal static class ShareCommand
     /// <summary>Runs a subcommand over the context's transport, or a new one of its own.</summary>
     private static int Sending(ParseResult line, CliContext context, Func<ParseResult, CliContext, HttpMessageHandler, int> body)
     {
-        if (context.ShareTransport is { } given)
-        {
-            return body(line, context, given);
-        }
-
-        using var handler = ShareClient.CreateTransport();
+        using var handler = context.NewServiceTransport();
         return body(line, context, handler);
     }
 
@@ -150,6 +145,11 @@ internal static class ShareCommand
         if (!ShareEndpoint.TryResolve(line.GetValue(_endpoint), context.Environment.Get(ShareEndpoint.EnvironmentVariable), out var endpoint, out var endpointError))
         {
             return Refuse(context, endpointError, ExitCode.UsageError);
+        }
+
+        if (OnlineTerms.Offline(context) is { } offline)
+        {
+            return Refuse(context, offline, OnlineTerms.ExitOf(offline));
         }
 
         // Asked before the password, so a person who is not signed in is not made to unlock the vault for nothing.
@@ -329,10 +329,17 @@ internal static class ShareCommand
         }
 
         var service = Service(context, handler, ShareEndpoint.Default);
+        var online = !line.GetValue(_offline);
+
+        if (online && OnlineTerms.Offline(context) is { } offline)
+        {
+            context.Stderr.WriteLine($"  {offline}, so this is what this computer knows");
+            online = false;
+        }
 
         return VaultSession.Open(path, line, context, vault =>
         {
-            var rows = service.ListAsync(vault, online: !line.GetValue(_offline), CancellationToken.None).GetAwaiter().GetResult();
+            var rows = service.ListAsync(vault, online, CancellationToken.None).GetAwaiter().GetResult();
 
             if (line.GetValue(CliOptions.Json))
             {

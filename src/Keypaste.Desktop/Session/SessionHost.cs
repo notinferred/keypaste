@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -642,7 +643,8 @@ internal sealed class SessionHost : IDisposable
     };
 
 #pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share and share revoke, as the shell does for its share sheet.
-    private static readonly Lazy<HttpMessageHandler> _shareTransport = new(ShareClient.CreateTransport);
+    // One for each way to the internet, which is the app's one and lasts as long.
+    private static readonly ConditionalWeakTable<InternetAccess, HttpMessageHandler> _shareTransports = [];
 
     /// <summary>
     /// The share service a terminal's share and share revoke go through, saving through the save it is given: links are made on the
@@ -651,7 +653,7 @@ internal sealed class SessionHost : IDisposable
     private static Func<Func<Action, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
         ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _)
             ? save => new ShareService(
-                new ShareClient(_shareTransport.Value, endpoint),
+                new ShareClient(_shareTransports.GetValue(session.Internet, ShareClient.CreateTransport), endpoint),
                 session.Clock,
                 KeypasteHome.Resolve(session.Home),
                 AuditActor.Terminal,
@@ -822,6 +824,7 @@ internal sealed class SessionHost : IDisposable
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),
+                    IsOffline = () => Core.Online.InternetAccess.ForHome(session.Home).IsOffline,
                     LockNow = requestLock,
                     Clock = session.Clock,
 

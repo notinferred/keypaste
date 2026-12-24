@@ -76,6 +76,9 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <summary>What removes the app and keypaste's folder once the app has quit; null where keypaste can't, so the person does it and the folder stays.</summary>
     internal AppRemoval? App { get; init; }
 
+    /// <summary>Whether this computer is signed in and Offline mode keeps keypaste from ending that on the server, which the list then says.</summary>
+    internal Func<bool> SignInStaysOnServer { get; init; } = () => false;
+
     /// <summary>Ends this computer's sign-in and quits, with <see cref="App"/> waiting to remove the app where it can, or calls the action it is given when the person stays.</summary>
     internal Action<Action> QuitThenRemove { get; init; } = _ => { };
 
@@ -194,7 +197,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         Rows = [.. Going(plan), .. StillConnected(plan.ToolsLeft), .. Folder(contents, choices: App is not null && contents.StaysBecause is null)];
         List<RemovalLine> leftAlone = [.. plan.LeftAlone.Select(note => new RemovalLine(UseText.Leaves(note.Name, Sentence(note.Reason))))];
         List<RemovalLine> unread = [.. NotRead(plan), .. MayHold(plan.ToolsLeft)];
-        Lines = [.. Warnings(plan), .. App is null ? [] : FolderStays(contents), .. Originals(plan.Originals), .. leftAlone, .. unread];
+        Lines = [.. Warnings(plan), .. SignInStaysOnServer() ? [new RemovalLine(Strings.OfflineSoSignInStaysOnServer)] : Array.Empty<RemovalLine>(), .. App is null ? [] : FolderStays(contents), .. Originals(plan.Originals), .. leftAlone, .. unread];
 
         if (plan.IsEmpty && App is null)
         {

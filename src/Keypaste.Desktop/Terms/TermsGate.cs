@@ -42,7 +42,8 @@ internal sealed class TermsGate
     /// <returns>Whether they are agreed to, before or now; false when nobody can be asked.</returns>
     internal async Task<bool> AgreedFirstAsync(string agreement)
     {
-        if (HasAgreed)
+        // In Offline mode nothing is sent, so what asked goes on to say so rather than asking for terms first.
+        if (HasAgreed || _preferences.Internet.IsOffline)
         {
             return true;
         }

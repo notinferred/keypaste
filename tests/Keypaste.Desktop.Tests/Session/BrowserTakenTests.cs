@@ -2,7 +2,6 @@ using System.Reflection;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
 using Keypaste.Desktop.Preferences;
@@ -77,7 +76,7 @@ public sealed class BrowserTakenTests : IDisposable
     private App App(TempHome home, AppClaim claim, ISystemNotifications notifications, bool setsUp)
     {
         var preferences = new DesktopPreferences(home.Path);
-        preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
+        preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
 
         return new App
         {

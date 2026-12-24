@@ -6,11 +6,13 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
 using Keypaste.Core.Import;
 using Keypaste.Core.Install;
 using Keypaste.Core.Launch;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Online;
 using Keypaste.Core.Processes;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Updates;
@@ -112,9 +114,12 @@ internal sealed class CliContext
     /// <summary>The readers <c>import</c> asks about a file that is not a KeePass database.</summary>
     internal IReadOnlyList<IExportReader> ExportReaders { get; init; } = ExportImport.Readers;
 
-    /// <summary>What carries <c>share</c>'s requests; null for a transport of its own each run.</summary>
-#pragma warning disable RS0030 // share's transport, which tests replace.
+    /// <summary>What carries <c>share</c>'s and <c>account</c>'s requests in place of the internet; null outside a test.</summary>
+#pragma warning disable RS0030 // The transport to keypaste's services, whose far end tests replace.
     internal HttpMessageHandler? ShareTransport { get; init; }
+
+    /// <summary>A transport to keypaste's services, for the caller to dispose.</summary>
+    internal HttpMessageHandler NewServiceTransport() => ShareTransport is { } given ? Internet.Over(given) : ShareClient.CreateTransport(Internet);
 #pragma warning restore RS0030
 
     /// <summary>How this copy was installed, which <c>update</c> names; a test gives its own.</summary>
@@ -126,8 +131,11 @@ internal sealed class CliContext
     /// <summary>The running version <c>update</c> reports and compares; a test gives one it cannot read.</summary>
     internal string RunningVersion { get; init; } = CoreInfo.Version;
 
+    /// <summary>The command's way to the internet, which Offline mode in this home's settings closes.</summary>
+    internal InternetAccess Internet => InternetAccess.ForHome(Environment.Get(KeypasteHome.EnvironmentVariable));
+
     /// <summary>What <c>update</c> asks for the latest release; null for dl.keypaste.com's feed.</summary>
-    internal Func<string, CancellationToken, Task<UpdateFeed?>>? AskLatestRelease { get; init; }
+    internal Func<string, InternetAccess, CancellationToken, Task<UpdateFeed?>>? AskLatestRelease { get; init; }
 
     /// <summary>Runs the action on Ctrl+C in place of ending the process, until the returned registration is disposed; tests press it themselves.</summary>
     internal Func<Action, IDisposable> OnInterrupt { get; init; } = TrapInterrupt;

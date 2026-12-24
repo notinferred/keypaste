@@ -4,6 +4,7 @@ using Keypaste.Core;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Settings;
@@ -129,10 +130,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         _clock = clock;
         _idleTimeout = Clamp(idleTimeout ?? DefaultIdleTimeout);
         _home = home ?? KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+        Internet = InternetAccess.ForHome(_home);
         HardwareKeys = hardwareKeys;
         QuickUnlock = quickUnlock is null ? null : new QuickUnlockCopies(quickUnlock);
         Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock);
     }
+
+    /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>
+    internal InternetAccess Internet { get; init; }
 
     /// <summary>What vaults are created with and called weak against.</summary>
     internal KeyDerivationPolicy KeyDerivation { get; }

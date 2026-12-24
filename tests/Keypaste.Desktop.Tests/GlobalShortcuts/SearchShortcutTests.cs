@@ -52,14 +52,14 @@ public sealed class SearchShortcutTests
         var searched = 0;
         using var shortcut = new SearchShortcut(system, preferences, () => searched++, mac: true);
 
-        preferences.Update(preferences.Current with { SearchShortcut = GlobalChord.OffText });
+        preferences.Update(settings => settings with { SearchShortcut = GlobalChord.OffText });
 
         Assert.Equal(SearchShortcutState.Off, shortcut.State);
         Assert.Null(system.Registered);
         system.Press();
         Assert.Equal(0, searched);
 
-        preferences.Update(preferences.Current with { SearchShortcut = "ctrl+alt+cmd+k" });
+        preferences.Update(settings => settings with { SearchShortcut = "ctrl+alt+cmd+k" });
 
         Assert.Equal(SearchShortcutState.Registered, shortcut.State);
         Assert.Equal(new GlobalChord(ChordModifiers.Control | ChordModifiers.Alt | ChordModifiers.Command, ChordKey.K), system.Registered);
@@ -79,7 +79,7 @@ public sealed class SearchShortcutTests
         Assert.Equal(SearchShortcutState.Taken, shortcut.State);
         Assert.Null(system.Registered);
 
-        preferences.Update(preferences.Current with { SearchShortcut = "ctrl+shift+space" });
+        preferences.Update(settings => settings with { SearchShortcut = "ctrl+shift+space" });
 
         Assert.Equal(SearchShortcutState.Registered, shortcut.State);
         Assert.Equal(new GlobalChord(ChordModifiers.Control | ChordModifiers.Shift, ChordKey.Space), system.Registered);
