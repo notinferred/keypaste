@@ -96,7 +96,10 @@
                         Sections="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).Recommendations.Sections, FallbackValue={x:Static securityvm:SecuritySectionChoice.All}}"
                         Section="{x:Static securityvm:SecuritySectionChoice.SharedLinks}"
                         Screen="Sharing"
-                        Subheading="{x:Static res:Strings.LinksMadeFromThisVaultOnKeypasteCom}">
+                        Subheading="{Binding Subheading}">
+        <shell:PlaceFrame.HeaderActions>
+          <security:CheckLinksButton />
+        </shell:PlaceFrame.HeaderActions>
         <shell:PlaceFrame.Page>
           <security:SharingView />
         </shell:PlaceFrame.Page>
@@ -113,6 +116,7 @@
                         Sections="{Binding Sections}"
                         Section="{Binding ChosenSection, Mode=TwoWay}"
                         WarnTile="True"
+                        HeadingIsMachineName="{Binding Chosen.IsMachineName, FallbackValue=False}"
                         Screen="Recommendations"
                         Subheading="{Binding Chosen.PageSub, FallbackValue={x:Static res:Strings.CheckedOnThisComputerNothingChangesUntilYouChoose}}"
                         PageScrolls="False">

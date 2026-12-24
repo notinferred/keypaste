@@ -11,6 +11,8 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Security;
@@ -83,6 +85,29 @@ public sealed class LogViewTests
         {
             window.Close();
         }
+    });
+
+    /// <summary>What Check history found, its sentence where it has one, and its links stand on one line where they fit, and none is cut where they don't.</summary>
+    [Theory]
+    [InlineData(760, true)]
+    [InlineData(300, false)]
+    public Task What_a_check_found_and_its_links_share_a_line_where_they_fit(double width, bool oneLine) => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Append("env/dev/STRIPE_KEY");
+        using var clipboard = new ClipboardCountdown(new Tests.Clipboard.FakeClipboard(), new ManualClock(AppClock.Start));
+        var model = new LogViewModel(home.Home, clipboard: clipboard);
+        var window = new Window { Width = width, Height = 800, Content = new LogView { DataContext = model } };
+        window.Show();
+        model.VerifyCommand.Press();
+        WindowInput.Drain();
+        var line = window.GetVisualDescendants().OfType<WrapPanel>().Single(panel => panel.Name == "VerdictLine");
+        var parts = line.Children.Where(part => part.IsVisible).Select(part => (part.Name, Bounds: part.Bounds)).ToList();
+
+        Assert.Equal(["VerdictHeadline", "CopyHash", "LearnMore"], parts.Select(part => part.Name));
+        Assert.Equal(oneLine, parts.Select(part => part.Bounds.Center.Y).Max() - parts.Select(part => part.Bounds.Center.Y).Min() < 4);
+        Assert.All(parts, part => Assert.InRange(part.Bounds.Right, 1, line.Bounds.Width + 0.5));
+        window.Close();
     });
 
     [Fact]
@@ -238,10 +263,12 @@ public sealed class LogViewTests
         var events = Filter("LogEvents");
         foreach (var button in new[] { who, item, events })
         {
-            Assert.Contains("quiet", button.Classes);
+            Assert.DoesNotContain("quiet", button.Classes);
             Assert.Equal(12.5, button.GetVisualDescendants().OfType<TextBlock>().Single().FontSize);
             Assert.Equal(12, button.Padding.Left);
             Assert.Equal(12, button.GetVisualDescendants().OfType<KpIcon>().Single().Size);
+            var words = button.GetVisualDescendants().OfType<TextBlock>().Single();
+            Assert.True(button.GetVisualDescendants().OfType<KpIcon>().Single().TranslatePoint(default, button)!.Value.X > words.TranslatePoint(new Point(words.Bounds.Width, 0), button)!.Value.X, "the arrow is not beside the words");
             Assert.Equal(button.GetVisualDescendants().OfType<TextBlock>().Single().Text, AutomationProperties.GetName(button));
         }
 

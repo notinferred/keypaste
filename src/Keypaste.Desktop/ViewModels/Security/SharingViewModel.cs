@@ -138,12 +138,28 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     internal IReadOnlyList<SharePassphraseChoice> PassphraseChoices => SharePassphraseChoice.All;
 #pragma warning restore CA1822
 
-    /// <summary>The links made from this vault, soonest to expire first.</summary>
+    /// <summary>The links made from this vault, the newest first.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(HasRows))]
     internal partial IReadOnlyList<SharingRow> Rows { get; private set; } = [];
 
     internal bool HasRows => Rows.Count > 0;
+
+    /// <summary>The line under the page's title: how many links there are and, where one server holds them all, on which.</summary>
+    [ObservableProperty]
+    internal partial string Subheading { get; private set; } = Strings.LinksMadeFromThisVaultOnKeypasteCom;
+
+    private static string Counted(IReadOnlyList<string> sites, int links) => sites switch
+    {
+        [] => Strings.LinksMadeFromThisVaultOnKeypasteCom,
+        [var one] => $"{UseText.Links(links)} on {one}",
+        _ => UseText.Links(links),
+    };
+
+    /// <summary>The site a link is on as a person knows it: keypaste.com for every address of keypaste's own, another server's host.</summary>
+    private static string Site(string endpoint) =>
+        !Uri.TryCreate(endpoint, UriKind.Absolute, out var at) ? endpoint
+            : at.Host.EndsWith(".keypaste.com", StringComparison.OrdinalIgnoreCase) ? "keypaste.com" : at.Host;
 
     /// <summary>Whether the vault remembers no link.</summary>
     internal bool IsEmpty => Rows.Count == 0 && !IsLoading;
@@ -691,72 +707,92 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         var wanted = Selected?.Id;
         var listed = await _service.ListAsync(vault, online, CancellationToken.None).ConfigureAwait(true);
         List<SharingRow> rows = [];
-        foreach (var share in listed)
+        foreach (var share in listed.OrderByDescending(share => share.Info.Created))
         {
             var row = Row(share, online, tells);
             if (online && share.Status != "expired" && await _service.ReceiptAsync(vault, share.Info, CancellationToken.None).ConfigureAwait(true) is { } opens)
             {
-                var receipt = string.Join("\n", UseText.ShareReceipt(opens));
-                row = row with { Receipt = receipt == row.Status ? string.Empty : receipt };
+                // An open link nobody opened says so in its views.
+                row = row with { Receipt = row.Opens && opens.Count == 0 ? string.Empty : string.Join("\n", UseText.ShareReceipt(opens)) };
             }
 
             rows.Add(row);
         }
 
         Rows = rows;
+        Subheading = Counted([.. listed.Select(share => Site(share.Info.Endpoint)).Distinct(StringComparer.Ordinal)], rows.Count);
         IsLoading = false;
         Selected = wanted is null ? null : Rows.FirstOrDefault(row => row.Id == wanted);
 
         if (online)
         {
-            CheckedText = $"Status checked {PersonTime.Moment(_session.Clock.GetLocalNow())}";
+            CheckedText = $"Checked {PersonTime.Clock(_session.Clock.GetLocalNow())}";
         }
     }
 
-    private static SharingRow Row((ShareInfo Info, string Status, int? ViewsLeft) listed, bool online, SameNameTells tells)
+    private SharingRow Row((ShareInfo Info, string Status, int? ViewsLeft) listed, bool online, SameNameTells tells)
     {
         var (info, status, left) = listed;
+        var expires = UseText.ShareExpiresIn(info.Expires - _session.Clock.GetUtcNow()).TrimEnd('.');
 
-        // The server answers the same for a link opened to its last view and one revoked elsewhere.
-        var (text, tone, opens) = (status, left) switch
+        // The server answers the same for a link opened to its last view and one revoked elsewhere, and before it is asked only the
+        // link's own limits are known, so nothing then reads as its state.
+        var (state, when, opens) = (status, left) switch
         {
-            ("gone", _) => ("Opened or revoked", ShareStatusTone.Muted, false),
-            ("expired", _) => ("Expired", ShareStatusTone.Muted, false),
-            (_, { } views) when views >= info.Views => ("Not opened yet", ShareStatusTone.Ok, true),
-            (_, { } views) => ($"{UseText.Count(info.Views - views)} of {UseText.Views(info.Views)} used", ShareStatusTone.Info, true),
-            _ => (online ? "Status unknown" : string.Empty, ShareStatusTone.Muted, true),
+            ("gone", _) => ("Opened or revoked", string.Empty, false),
+            ("expired", _) => ("Expired", $"Expired {Day(info.Expires)}", false),
+            (_, { } views) => ($"Active · {UseText.Count(info.Views - views)} of {UseText.Count(info.Views)} views", expires, true),
+            _ => (online ? "Status unknown" : $"{UseText.Views(info.Views)} allowed", expires, true),
         };
 
-        return new SharingRow(info.Id, Named(info, tells), Detail(info), text, tone, opens);
+        var item = Named(info, tells);
+        var field = FieldCarried(info);
+
+        return new SharingRow(info.Id, item, field ?? item, Detail(info, item, field), state, when, opens);
     }
 
-    /// <summary>Who a link went to and its limits, in words.</summary>
-    private static string Detail(ShareInfo info)
+    /// <summary>The day a link ended, with the year when it isn't this one.</summary>
+    private string Day(DateTimeOffset at)
+    {
+        var local = at.ToLocalTime();
+        return local.Year == _session.Clock.GetLocalNow().Year ? PersonTime.DayMonth(local.DateTime) : PersonTime.DayMonthYear(local);
+    }
+
+    /// <summary>What part of the item a link carries, who it was made for, and that it has no passphrase where it has none.</summary>
+    private static string Detail(ShareInfo info, string item, string? field)
     {
         List<string> parts =
         [
-            info.Recipient is { } to ? $"For {EntryNameSanitizer.SanitizeProse(to).Text}" : "Anyone with the link",
-            UseText.Views(info.Views),
-            InWords(info.Expires - info.Created),
+            info.Field == ShareContents.WholeWord ? Strings.WholeItem
+                : field is not null ? $"Field of {item}"
+                : EntryNameSanitizer.Sanitize(info.Field).Text,
         ];
 
-        if (info.Passphrase)
+        if (info.Recipient is { } to)
         {
-            parts.Add("needs a passphrase");
+            parts.Add($"For {EntryNameSanitizer.SanitizeProse(to).Text}");
+        }
+
+        if (!info.Passphrase)
+        {
+            parts.Add("No passphrase");
         }
 
         return string.Join(" · ", parts);
     }
 
-    /// <summary>A link's lifetime as a person says it: 1 hour, 24 hours, 7 days.</summary>
-    private static string InWords(TimeSpan ttl)
-    {
-        var minutes = (long)Math.Round(ttl.TotalMinutes);
-
-        return minutes > 1440 && minutes % 1440 == 0 ? UseText.Days(minutes / 1440)
-            : minutes > 0 && minutes % 60 == 0 ? UseText.Hours(minutes / 60)
-            : UseText.Minutes(minutes);
-    }
+    /// <summary>The one field a link carries, as the item shows its name, or null for the whole item or several fields.</summary>
+    private static string? FieldCarried(ShareInfo info) =>
+        ShareContents.Recorded(info.Field) is { Fields: [var one] }
+            ? one switch
+            {
+                "username" => Strings.Username,
+                "password" => Strings.Password,
+                "url" => Strings.URL,
+                "notes" => Strings.Notes,
+                _ => EntryNameSanitizer.Sanitize(one).Text,
+            }
+            : null;
 
     /// <summary>What was shared: its path, and which item it is where another has that path, read from the UUID the link recorded.</summary>
     private static string Named(ShareInfo info, SameNameTells tells)

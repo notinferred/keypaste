@@ -369,10 +369,11 @@ public sealed class SharingViewModelTests : IDisposable
         var row = Assert.Single(screen.Rows);
         Assert.Equal(id, row.Id);
         Assert.Equal("env/acme-api/STRIPE_KEY", row.What);
-        Assert.Equal("Anyone with the link · 3 views · 24 hours", row.Detail);
-        Assert.Equal("Not opened yet", row.Status);
-        Assert.Equal(ShareStatusTone.Ok, row.StatusTone);
-        Assert.StartsWith("Status checked ", screen.CheckedText, StringComparison.Ordinal);
+        Assert.Equal("env/acme-api/STRIPE_KEY", row.Title);
+        Assert.Equal("Whole item", row.Detail);
+        Assert.Equal("Active · 0 of 3 views", row.State);
+        Assert.Equal("Expires in 24 hours", row.When);
+        Assert.StartsWith("Checked ", screen.CheckedText, StringComparison.Ordinal);
         Assert.Equal("Revoke…", row.RevokeLabel);
         Assert.DoesNotContain(key, row.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_toasts, toast => toast.Contains(key, StringComparison.Ordinal));
@@ -672,8 +673,8 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Opened or revoked", row.Status);
-        Assert.Equal(ShareStatusTone.Muted, row.StatusTone);
+        Assert.Equal("Opened or revoked", row.State);
+        Assert.Empty(row.When);
         Assert.Equal("Remove", row.RevokeLabel);
     }
 
@@ -690,8 +691,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("1 of 3 views used", row.Status);
-        Assert.Equal(ShareStatusTone.Info, row.StatusTone);
+        Assert.Equal("Active · 1 of 3 views", row.State);
         Assert.Equal("Revoke…", row.RevokeLabel);
     }
 
@@ -711,9 +711,9 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("2 of 3 views used", row.Status);
+        Assert.Equal("Active · 2 of 3 views", row.State);
         Assert.Equal(
-            $"Opened by bob@example.com · {Globalization.PersonTime.MonthDay(first.ToLocalTime())}\nOpened (not signed in) · {Globalization.PersonTime.MonthDay(second.ToLocalTime())}",
+            $"Opened by bob@example.com · {Globalization.PersonTime.DayMonth(first.ToLocalTime().DateTime)}\nOpened (not signed in) · {Globalization.PersonTime.DayMonth(second.ToLocalTime().DateTime)}",
             row.Receipt);
     }
 
@@ -727,7 +727,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Not opened yet", row.Status);
+        Assert.Equal("Active · 0 of 1 views", row.State);
         Assert.Empty(row.Receipt);
     }
 
@@ -742,7 +742,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Opened or revoked", row.Status);
+        Assert.Equal("Opened or revoked", row.State);
         Assert.Equal("Not opened yet", row.Receipt);
     }
 
@@ -757,7 +757,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Not opened yet", row.Status);
+        Assert.Equal("Active · 0 of 1 views", row.State);
         Assert.Empty(row.Receipt);
     }
 
@@ -775,7 +775,10 @@ public sealed class SharingViewModelTests : IDisposable
         await Until(() => screen.Rows.Count == 1);
 
         Assert.Equal(asked, _server.Requests.Count);
-        Assert.Empty(screen.Rows[0].Status);
+
+        // Only the link's own limits are known, so nothing reads as its state.
+        Assert.Equal("1 view allowed", screen.Rows[0].State);
+        Assert.StartsWith("Expires in ", screen.Rows[0].When, StringComparison.Ordinal);
         Assert.Equal("Not checked yet", screen.CheckedText);
     }
 
@@ -849,6 +852,40 @@ public sealed class SharingViewModelTests : IDisposable
         await Until(() => screen.Rows.Count == 1);
 
         Assert.Equal("services/Mail", screen.Rows[0].What);
+    }
+
+    /// <summary>
+    /// A row names what its link carries, who it was for, and that it opens without a passphrase only where it does; an ended one says
+    /// when it ended, with the newest link first.
+    /// </summary>
+    [Fact]
+    public async Task ARow_SaysWhatItCarries_AndNamesOnlyAMissingPassphrase()
+    {
+        var now = _clock.GetUtcNow();
+        var store = new ShareStore(_session.Unlocked!);
+
+        // keypaste's own links have had two addresses, which a person knows as one site.
+        void Keep(string id, string field, int age, int days, bool passphrase, string? recipient = null) =>
+            store.Add(new ShareInfo(id, "services/Mail", field, recipient, now.AddDays(-age), now.AddDays(days - age), 1, passphrase, age == 40 ? "https://keypaste.com" : "https://api.keypaste.com"), "t" + id);
+
+        Keep("Qm9vYmFyQm9vYmFyQm9vYQ", "item", 40, 7, passphrase: true);
+        Keep("Qm9vYmFyQm9vYmFyQm9vYg", "API_KEY", 2, 7, passphrase: false);
+        Keep("Qm9vYmFyQm9vYmFyQm9vYw", "username, notes", 1, 7, passphrase: true, recipient: "sam@example.com");
+        Keep("Qm9vYmFyQm9vYmFyQm9vZA", "field item", 3, 7, passphrase: true);
+        _session.Unlocked!.Save();
+
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 4);
+
+        Assert.Equal(["services/Mail", "API_KEY", "item", "services/Mail"], screen.Rows.Select(row => row.Title));
+        Assert.Equal(
+            ["username, notes · For sam@example.com", "Field of services/Mail · No passphrase", "Field of services/Mail", "Whole item"],
+            screen.Rows.Select(row => row.Detail));
+        Assert.Equal("Expires in 6 days", screen.Rows[0].When);
+        Assert.Equal("Expired", screen.Rows[3].State);
+        Assert.StartsWith("Expired ", screen.Rows[3].When, StringComparison.Ordinal);
+        Assert.Equal("Revoke the link to API_KEY of services/Mail? It stops working for good.", screen.Rows[1].ConfirmText);
+        Assert.Equal("4 links on keypaste.com", screen.Subheading);
     }
 
     private static Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? expected = null) =>

@@ -1067,6 +1067,8 @@
   <x:Double x:Key="KpLogStatusGap">8</x:Double>
   <Thickness x:Key="KpLogStatusMargin">0,0,0,18</Thickness>
   <Thickness x:Key="KpLogVerdictMargin">0,0,0,14</Thickness>
+  <x:Double x:Key="KpLogVerdictLinkGap">12</x:Double>
+  <x:Double x:Key="KpLogVerdictLineGap">4</x:Double>
   <x:Double x:Key="KpLogFiltersGap">6</x:Double>
   <Thickness x:Key="KpLogFiltersMargin">0,0,0,10</Thickness>
   <x:Double x:Key="KpLogFilterWordsWidth">220</x:Double>
@@ -1153,7 +1155,8 @@
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->
-  <x:Double x:Key="KpFindingPageGap">30</x:Double>
+  <x:Double x:Key="KpFindingPageGap">22</x:Double>
+  <x:Double x:Key="KpFindingLoginGap">18</x:Double>
   <x:Double x:Key="KpFixStepsGap">10</x:Double>
   <x:Double x:Key="KpFixStepGap">12</x:Double>
   <x:Double x:Key="KpStepNumberSize">20</x:Double>

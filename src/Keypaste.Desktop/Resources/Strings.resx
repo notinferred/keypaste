@@ -317,7 +317,9 @@
   <data name="CopyLink" xml:space="preserve"><value>Copy link</value></data>
   <data name="CopyPassphrase" xml:space="preserve"><value>Copy passphrase</value></data>
   <data name="ThePassphraseCouldNotBeCopied" xml:space="preserve"><value>The passphrase could not be copied. Select it and copy it, or press Copy again.</value></data>
-  <data name="LinksCantBeShownAgain" xml:space="preserve"><value>A link can&apos;t be shown again: it holds its key, which keypaste doesn&apos;t keep. Revoke it and share again to send a new one.</value></data>
+  <data name="LinkCount" xml:space="preserve"><value>{0} links</value></data>
+  <data name="LinkCountOne" xml:space="preserve"><value>{0} link</value></data>
+  <data name="LinksHeading" xml:space="preserve"><value>Links</value></data>
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
   <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
   <data name="ShowAll" xml:space="preserve"><value>Show all</value></data>
