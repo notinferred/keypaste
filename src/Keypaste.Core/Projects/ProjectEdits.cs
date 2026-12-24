@@ -228,20 +228,17 @@ public sealed class ProjectRename
         // An empty project that has the name already is deleted by this, so nothing said of it passes to this one.
         ProjectRecords.Retire(vault, Renamed);
 
+        // The record before the tags: a tag still spelling the old name goes on meaning this project, where a new one would name no project yet.
+        vault.SettleMemberships();
+        ProjectRecords.Rename(vault, Project, Renamed);
+
         foreach (var tagged in Retagged)
         {
             var entry = MovesGroup && home.Contains(tagged)
                 ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title) { Uuid = tagged.Entry.Uuid }
                 : tagged.Entry;
-            vault.RemoveTags(entry, tagged.Tags);
-
-            foreach (var tag in tagged.Tags.Select(tag => Retag(tag, Renamed)).Distinct(StringComparer.Ordinal))
-            {
-                vault.AddTag(entry, tag);
-            }
+            vault.RenameTags(entry, [.. tagged.Tags.Select(tag => (tag, Retag(tag, Renamed)))]);
         }
-
-        ProjectRecords.Rename(vault, Project, Renamed);
 
         problem = string.Empty;
         return true;
@@ -356,13 +353,14 @@ public sealed class StageRename
             return false;
         }
 
+        // The record before the tags, as a project's rename does.
+        vault.SettleMemberships();
+        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
+
         foreach (var tagged in Retagged)
         {
-            vault.RemoveTags(tagged.Entry, tagged.Tags);
-            vault.AddTag(tagged.Entry, tag);
+            vault.RenameTags(tagged.Entry, [.. tagged.Tags.Select(old => (old, tag))]);
         }
-
-        ProjectRecords.RenameStage(vault, Project, Stage, Renamed);
 
         problem = string.Empty;
         return true;

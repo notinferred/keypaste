@@ -59,11 +59,13 @@ public sealed class ProjectRecordTests : IDisposable
     [Fact]
     public void No_record_is_made_at_unlock_and_an_unlock_saves_nothing()
     {
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
+            database.RootGroup.GetEntries(true).First(entry => entry.HasTag("env:acme-api")).AddTag("env:tagged-elsewhere"));
         var before = File.ReadAllBytes(VaultPath);
 
         using (var vault = Open())
         {
-            Assert.Empty(ProjectRecords.Read(vault));
+            Assert.DoesNotContain(ProjectRecords.Read(vault), record => record.Name == "tagged-elsewhere");
             Assert.Equal(SavedRead.Current, vault.ReadSaved(out _));
         }
 
@@ -102,7 +104,7 @@ public sealed class ProjectRecordTests : IDisposable
         using var vault = Open();
 
         Assert.Equal(new ProjectRecordUpdate(null, false), ProjectRecords.Ensure(vault, "nothing-here"));
-        Assert.Empty(ProjectRecords.Read(vault));
+        Assert.DoesNotContain(ProjectRecords.Read(vault), record => record.Name == "nothing-here");
     }
 
     [Fact]
@@ -185,7 +187,9 @@ public sealed class ProjectRecordTests : IDisposable
         using var reopened = Open();
         var records = ProjectRecords.Read(reopened);
         Assert.Equal(2, records.Count);
-        Assert.All(records, record => Assert.Empty(record.Stages));
+
+        // Stages nobody can read come back from the record's earlier versions and the items' links.
+        Assert.Equal(["dev", "staging"], records.SelectMany(record => record.Stages).Select(stage => stage.Name).Distinct().Order(StringComparer.Ordinal));
         Assert.All(records, record => Assert.Empty(record.Removed));
         Assert.All(records, record => Assert.Empty(record.Formerly));
         Assert.Equal([0, 2], records.Select(record => record.Variables.Count).Order());
@@ -287,11 +291,13 @@ public sealed class ProjectRecordTests : IDisposable
     }
 
     [Fact]
-    public void A_record_deleted_in_another_app_is_not_listed_in_trash()
+    public void A_record_deleted_in_another_app_is_not_listed_in_trash_and_comes_back_under_its_id()
     {
+        string id;
+
         using (var vault = Open())
         {
-            ProjectRecords.Ensure(vault, "acme-api");
+            id = ProjectRecords.Ensure(vault, "acme-api").Record!.Id;
             vault.Save();
         }
 
@@ -310,12 +316,12 @@ public sealed class ProjectRecordTests : IDisposable
         });
 
         using var reopened = Open();
-        Assert.Empty(ProjectRecords.Read(reopened));
+        Assert.Equal(id, Assert.Single(ProjectRecords.Read(reopened)).Id);
         Assert.Equal([ProjectVariables.Home("acme-api", "staging").Title], reopened.ReadRecycled().Select(recycled => recycled.Title));
     }
 
     [Fact]
-    public void Each_record_is_marked_as_keypastes_hidden_from_browser_fill_and_left_out_of_password_reports()
+    public void Each_record_is_marked_as_keypastes_hidden_from_browser_fill_with_nothing_for_password_reports()
     {
         using (var vault = Open())
         {
@@ -325,18 +331,24 @@ public sealed class ProjectRecordTests : IDisposable
 
         string? notes = null;
         string? hidden = null;
-        bool checkedQuality = true;
+        string? password = null;
+        bool checkedQuality = false;
         ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
         {
             var record = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.Exists("keypaste.project"));
             notes = record.Strings.ReadSafe(KeePassLib.PwDefs.NotesField);
             hidden = record.CustomData.Get("BrowserHideEntry");
             checkedQuality = record.QualityCheck;
+            password = record.Strings.ReadSafe(KeePassLib.PwDefs.PasswordField);
         });
 
         Assert.Contains("keypaste reads and writes it", notes, StringComparison.Ordinal);
         Assert.Equal("true", hidden);
-        Assert.False(checkedQuality);
+
+        // It has no password for a report to read, and the mark would need KDBX 4.1.
+        Assert.Equal(string.Empty, password);
+        Assert.True(checkedQuality);
+        Assert.Equal(0, File.ReadAllBytes(VaultPath)[8]);
     }
 
     /// <summary>Taking an item out of its project renames nothing, so it is no finding; its variables' IDs are refused for that reason and answer again once it is back.</summary>

@@ -280,6 +280,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs; what it held then is still what it had when it was opened.</summary>
+    private void ConvertUnsaved()
+    {
+        lock (_state)
+        {
+            _interop.ConvertShapes();
+            _base = _interop.TakeBase(_baseKey) with { OfAnotherCopy = true };
+        }
+    }
+
     /// <summary>The copy of the file the last save kept before replacing it, or null when it kept none.</summary>
     internal VaultBackup? LastKept
     {
@@ -601,7 +611,10 @@ public sealed class Vault : IDisposable
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
                 var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
 
-                if (report is { TookFromOpenCopy: true } || converted)
+                // Then what the merged records and links leave to be joined or asked, before a save writes over the signs of it.
+                var settled = outcome == VaultMergeOutcome.Merged && file._interop.SettleProjects();
+
+                if (report is { TookFromOpenCopy: true } || converted || settled)
                 {
                     file._pending = true;
                     file._changes++;
@@ -652,6 +665,7 @@ public sealed class Vault : IDisposable
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
             using var copyOpen = Merging(copy);
+            copy.ConvertUnsaved();
             using var file = Reread(Path, key, _claim, copyOf: this);
             using var fileOpen = Merging(file);
 
@@ -3123,6 +3137,43 @@ public sealed class Vault : IDisposable
     /// <returns>Whether anything changed.</returns>
     internal bool WriteProjectRecord(Guid? entry, string title, IReadOnlyDictionary<string, string> fields) =>
         Change(() => _interop.WriteProjectRecord(entry, title, fields), changed => changed ? VaultEdit.Of() : null);
+
+    /// <summary>What each item is to each project, as this vault holds it now, saved or not (<see cref="Projects.ProjectMemberships.Read"/>).</summary>
+    internal Projects.ProjectMemberships ReadMemberships()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var items = _interop.ReadIdentifiedItems();
+            return new Projects.ProjectMemberships(Projects.ProjectRecords.Parse(_interop.ReadProjectRecords()), () => items);
+        }
+    }
+
+    /// <summary>
+    /// Records the person's word that an item belongs where its tags say: every project and stage they name is linked, and links the tags
+    /// no longer bear out go. Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="name">The item.</param>
+    /// <param name="projectId">Any ID of the project meant, where two share the name a tag spells; without it such a tag stays a question.</param>
+    /// <returns><see langword="true"/> if anything changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
+    public bool ConfirmMemberships(EntryName name, string? projectId = null)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return Change(() => _interop.ConfirmMemberships(name, projectId) > 0, confirmed => confirmed ? VaultEdit.Of(name) : null);
+    }
+
+    /// <summary>Links the tagged items of projects just given their ID, and writes down every membership left unclear. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether anything changed.</returns>
+    internal bool SettleMemberships(IReadOnlySet<string>? founding = null) =>
+        Change(() => _interop.SettleMemberships(founding), changed => changed ? VaultEdit.Of() : null);
+
+    /// <summary>Replaces an item's tags as a project or stage is renamed, its links following them. Call <see cref="Save"/> to persist it.</summary>
+    /// <returns>Whether the item carried any of the tags.</returns>
+    internal bool RenameTags(EntryName name, IReadOnlyList<(string From, string To)> renames) =>
+        Change(() => _interop.RenameTags(name, renames) > 0, renamed => renamed ? VaultEdit.Of(name) : null);
 
     /// <summary>The seal key a project record holds, or null (<see cref="Projects.ProjectSealKey"/>).</summary>
     internal (string KeyId, byte[] Key)? ReadProjectSealKey(Guid entry)

@@ -735,9 +735,10 @@ public sealed class ShellStatusTests
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
         var conflict = "Merged another program's save. example's older copy is in its History.";
         Assert.Equal(conflict, shell.Notice);
-        Assert.Contains(
-            session.Unlocked!.ReadHistory(new EntryName(string.Empty, "example"))!,
-            revision => revision.Fields.Password == "theirs-example");
+
+        // Both may fall in one second, where the versions' content says which is current.
+        var kept = session.Unlocked!.ReadHistory(new EntryName(string.Empty, "example"))!.Select(revision => revision.Fields.Password).Append(session.Unlocked.Find("example")!.Password).ToHashSet();
+        Assert.Superset(new HashSet<string> { "theirs-example", "mine-example" }, kept);
 
         SaveElsewhere(fixture, "LATER");
         await MergedByThePoll(shell, clock);

@@ -404,8 +404,8 @@ public static class VaultBackups
             using var vault = Vault.OpenReadOnly(listed.Path, password, keyfilePath, hardwareKey);
             Projects.ProjectUpkeep.Attach(vault);
             saveCount = vault.SaveCount;
-            entries = vault.ReadEntries(includeReserved: true).Count;
-            groups = vault.ReadGroupPaths(includeReserved: true).Count;
+            entries = vault.ReadEntries().Count;
+            groups = vault.ReadGroupPaths().Count;
             projects = ProjectCatalog.Read(vault).Projects.Count;
         }
         catch (VaultException ex) when (ex is not UnreadableKeyfileException and not HardwareKeys.HardwareKeyException)
@@ -958,10 +958,10 @@ public sealed class VaultBackupSummary
     /// <summary>The backup that was opened.</summary>
     public VaultBackup Backup { get; }
 
-    /// <summary>How many entries it holds.</summary>
+    /// <summary>How many items it holds, without keypaste's own records.</summary>
     public int Entries { get; }
 
-    /// <summary>How many groups it holds.</summary>
+    /// <summary>How many groups it holds, without keypaste's own.</summary>
     public int Groups { get; }
 
     /// <summary>How many projects its entries' tags make (<see cref="ProjectCatalog"/>).</summary>

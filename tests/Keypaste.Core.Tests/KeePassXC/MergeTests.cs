@@ -74,7 +74,7 @@ public sealed class MergeTests
         file.AssertKdbx4();
     }
 
-    // Which version is newer is read from the stamp KeePassXC wrote, since not every KeePassXC moves it on a CLI edit; a tie keeps the open copy's.
+    // Which version is newer is read from the stamp KeePassXC wrote, since not every KeePassXC moves it on a CLI edit; in a tie the versions' content decides.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -93,9 +93,11 @@ public sealed class MergeTests
             EditPassword(file, "work/stripe", "kpxc-value");
         }
 
-        var appIsNewer = Stamp(file, "stripe") <= WholeSecond(open.ReadTimes(_stripe)!.Modified.UtcDateTime);
+        var later = WholeSecond(open.ReadTimes(_stripe)!.Modified.UtcDateTime).CompareTo(Stamp(file, "stripe"));
 
         var merged = Merge(open);
+
+        var appIsNewer = later == 0 ? merged.Report!.Conflicts.Single(conflict => conflict.Item == _stripe).OpenCopyCurrent : later > 0;
 
         Assert.Contains(merged.Report!.Conflicts, conflict => conflict.Item == _stripe && conflict.OpenCopyCurrent == appIsNewer);
         AssertReads(file, "work/stripe", "Password", appIsNewer ? "app-value" : "kpxc-value");
@@ -137,7 +139,7 @@ public sealed class MergeTests
             KeePassXcCli.Run("rm", file.Path_, $"Recycle Bin/{title}");
         }
 
-        // KeePassXC recycles first, so the app's edit after it is stamped no earlier, and a tie keeps the open copy's.
+        // KeePassXC recycles first, so the app's edit after it is stamped no earlier, and in a tie an edit wins over a stamp alone.
         KeePassXcCli.Run("rm", file.Path_, "work/recycled");
         Update(open, new EntryName("work", "recycled"), "recycled-by-app");
 

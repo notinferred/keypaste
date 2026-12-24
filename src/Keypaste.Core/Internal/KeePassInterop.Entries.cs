@@ -87,6 +87,7 @@ internal sealed partial class KeePassInterop
             AddTagTo(pwEntry, tag);
         }
 
+        FollowTags(pwEntry, new Projects.IdentifiedItem(pwEntry.Uuid.ToHexString(), [], null));
         (destination ?? EnsureGroup(entry.GroupPath)).AddEntry(pwEntry, true);
     }
 

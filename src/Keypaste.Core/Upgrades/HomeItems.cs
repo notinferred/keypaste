@@ -8,6 +8,7 @@ namespace Keypaste.Core.Upgrades;
 internal static class HomeItems
 {
     private const string _title = ".env";
+    private const string _retired = " (before 1.1.0)";
 
     /// <summary>Whether a title is one those releases gave a home item.</summary>
     /// <param name="title">The item's title.</param>
@@ -16,13 +17,7 @@ internal static class HomeItems
     {
         ArgumentNullException.ThrowIfNull(title);
 
-        var bare = title;
-
-        if (title is [.., ')'] && title.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0
-            && title.AsSpan(open + 2, title.Length - open - 3) is { Length: > 0 } number && !number.ContainsAnyExceptInRange('0', '9'))
-        {
-            bare = title[..open];
-        }
+        var bare = Unnumbered(title);
 
         // A stage's name holds no space, so a title such as .env.prod (before 1.1.0) is no home item's.
         return string.Equals(bare, _title, StringComparison.Ordinal)
@@ -32,10 +27,26 @@ internal static class HomeItems
     /// <summary>The title a home item keeps in place, out of its stages, when the vault's Trash is off: no home item's title.</summary>
     /// <param name="title">Its title now.</param>
     /// <returns>Such as <c>.env (before 1.1.0)</c>.</returns>
-    internal static string Retired(string title) => $"{title} (before 1.1.0)";
+    internal static string Retired(string title) => title + _retired;
+
+    /// <summary>Whether a title is one <see cref="Retired"/> gave, with or without the <c> (n)</c> of a second one.</summary>
+    /// <param name="title">The item's title.</param>
+    /// <returns>True for a home item kept in place once emptied.</returns>
+    internal static bool IsRetiredTitle(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+
+        return Unnumbered(title) is var bare && bare.EndsWith(_retired, StringComparison.Ordinal) && IsHomeTitle(bare[..^_retired.Length]);
+    }
 
     /// <summary>Whether a field of a home item was one of its project's variables: any name a shell can export, as those releases read it.</summary>
     /// <param name="name">The field's name.</param>
     /// <returns>True for a variable.</returns>
     internal static bool IsVariable(string name) => EnvConvention.IsAnyVariableName(name);
+
+    private static string Unnumbered(string title) =>
+        title is [.., ')'] && title.LastIndexOf(" (", StringComparison.Ordinal) is var open and > 0
+        && title.AsSpan(open + 2, title.Length - open - 3) is { Length: > 0 } number && !number.ContainsAnyExceptInRange('0', '9')
+            ? title[..open]
+            : title;
 }

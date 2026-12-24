@@ -95,6 +95,46 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Assert.Empty(copies.Found);
     }
 
+    /// <summary>Moved on both computers, the later move wins, and of two in one second the same one, whichever copy merges into which.</summary>
+    [Theory]
+    [InlineData(1, 2, "there")]
+    [InlineData(2, 1, "here")]
+    [InlineData(1, 1, null)]
+    public void An_item_moved_on_both_copies_is_where_the_later_move_put_it(int here, int there, string? expected)
+    {
+        Moved(VaultPath, "here", here);
+        Moved(CopyPath, "there", there);
+        var (other, otherCopy) = (Path.Combine(_directory, "other.kdbx"), Path.Combine(_directory, "other (conflicted copy).kdbx"));
+        File.Copy(CopyPath, other);
+        File.Copy(VaultPath, otherCopy);
+
+        var places = new[] { Merged(VaultPath, CopyPath), Merged(other, otherCopy) };
+
+        Assert.Equal(places[0], places[1]);
+        Assert.Equal(expected ?? places[0], places[0]);
+
+        static void Moved(string path, string group, int hour) => ForeignEdit.InFile(path, _password, database =>
+        {
+            var item = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField) == "stripe");
+            var to = new KeePassLib.PwGroup(true, true, group, KeePassLib.PwIcon.Folder);
+            database.RootGroup.AddGroup(to, true);
+            item.ParentGroup.Entries.Remove(item);
+            to.AddEntry(item, true);
+            item.LocationChanged = new DateTime(2030, 1, 1, hour, 0, 0, DateTimeKind.Utc);
+        });
+
+        static string Merged(string path, string copy)
+        {
+            using (var open = ClaimedVault.Open(path, _password))
+            {
+                Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(copy, save: true).Outcome);
+            }
+
+            using var merged = ClaimedVault.Open(path, _password);
+            return Assert.Single(merged.ReadEntries(), entry => entry.Title == "stripe").GroupPath;
+        }
+    }
+
     [Fact]
     public void Reviewing_says_what_would_come_in_and_writes_nothing()
     {

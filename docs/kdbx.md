@@ -12,7 +12,7 @@ keypaste reads and writes the KDBX 4 format through KeePassLib and writes no for
 
 ## File version
 
-keypaste writes KDBX 4.0, or KDBX 4.1 when the file holds something only 4.1 can: an entry whose password-quality check is off (`QualityCheck`, [below](#browser-and-report-flags)), an entry or group in the Recycle Bin that remembers where it came from (`PreviousParentGroup`), tags on a group, a custom icon with a name or a modification time, or a modification time on the database's own custom data. KeePassLib picks the lowest version that holds everything in the file, so a vault with none of these stays 4.0. keypaste's own records turn the password-quality check off ([below](#keypastes-own-records)), so a vault that holds any is 4.1. A file older than KDBX 4 is saved as KDBX 4.
+keypaste writes KDBX 4.0, or KDBX 4.1 when the file holds something only 4.1 can: an entry whose password-quality check is off (`QualityCheck`, [below](#browser-and-report-flags)), an entry or group in the Recycle Bin that remembers where it came from (`PreviousParentGroup`), tags on a group, a custom icon with a name or a modification time, or a modification time on the database's own custom data. KeePassLib picks the lowest version that holds everything in the file, so a vault with none of these stays 4.0. keypaste's own records other than a project's turn the password-quality check off ([below](#keypastes-own-records)), so a vault that holds one is 4.1. Projects, stages and the links to them need nothing of 4.1. The upgrade that splits a `.env` entry puts it in the Recycle Bin, where it remembers its group, so a vault that had one is 4.1. A file older than KDBX 4 is saved as KDBX 4.
 
 KDBX 4.1 is described in [KeePass's KDBX 4.1 notes](https://keepass.info/help/kb/kdbx_4.1.html). KeePassXC implements it from 2.7.0 ([its changelog](https://github.com/keepassxreboot/keepassxc/blob/develop/CHANGELOG.md), "Implement KDBX 4.1 [#7114]", released 2022-03-21), and its reader maps `QualityCheck` to excluding an entry from its reports ([`KdbxXmlReader.cpp`](https://github.com/keepassxreboot/keepassxc/blob/2.7.0/src/format/KdbxXmlReader.cpp)), so law 14 holds for 4.1 files. An app that reads only 4.0 may refuse a 4.1 file or drop its 4.1 elements when it saves.
 
@@ -127,7 +127,7 @@ A website read from any of these lists the item on that site's pages, under the 
 
 | Name | Where | Written | Read |
 |---|---|---|---|
-| `QualityCheck` (KDBX 4.1 element) | Entry | `False` on keypaste's own records, and on an item the person leaves out of Security's checks | An entry with `False` is left out of Security's password checks |
+| `QualityCheck` (KDBX 4.1 element) | Entry | `False` on keypaste's own records other than a project's, and on an item the person leaves out of Security's checks | An entry with `False` is left out of Security's password checks |
 | `KnownBad` (custom data) | Entry | No; removed when the person puts the item back in Security's checks | `true` leaves the entry out of Security's password checks, as KeePassXC 2.6 wrote it |
 | `BrowserHideEntry` (custom data) | Entry, or a group for everything in it | `true` on keypaste's own records and their groups, and on an item the person hides from browser fill | An entry is never offered for browser fill when its own value is `true`, or when the nearest group above it that sets one says `true`; an entry's own `true` holds even when a group says `false` |
 | `BrowserOnlyHttpAuth` (custom data) | Entry, or a group | No | `true` keeps the entry from keypaste's browser fill, which does not fill HTTP authentication |
@@ -147,6 +147,8 @@ An item counts as used only when its UsageCount is above zero and its LastAccess
 A value released to an agent, filled in a browser or printed by the `keypaste` command counts nothing here; the audit log records agents' and browsers' requests.
 
 When two copies of a vault merge, the later LastAccessTime wins and UsageCount takes the larger of the two. Neither makes an entry count as changed.
+
+When both copies changed an entry, or moved it, the later change wins. Two in one second are settled by what the versions hold, not by which copy merges into which, so every copy ends with the same one; the other version stays in the entry's history. Two versions that differ only in their dates are no conflict.
 
 LastAccessTime and UsageCount live inside the encrypted file, readable by whoever can open the vault, like everything else in it.
 
@@ -169,9 +171,39 @@ A project is the set of variables one codebase needs. keypaste keeps it in ordin
 - An entry is in a project's stage when it carries the tag `env:<project>:<stage>`; `env:<project>` alone is the stage `dev`.
 - The project's variables are the entry's custom fields with environment-style names, such as `DATABASE_URL`, and a lower-case field, such as `api_url`, on the entry titled with its name.
 - A folder's `.env.keypaste` names its project by the ID its record gives it, `[<project> id=<project ID>]`, and is sealed with the project's seal key ([below](#project-records); [kp:// references](references.md#envkeypaste)). It never holds a value. A reference elsewhere names a value as `kp://<project>/<stage>/<KEY>`, or `kp://<project>/<KEY>` for whichever stage the run chooses, with `?id=` and the variable's ID from its project's record when keypaste wrote it.
-- keypaste creates each new variable as its own entry in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled with the variable's name and tagged into its stage. keypaste 1.0.2 and earlier kept a stage's variables on one entry titled `.env` for `dev` and `.env.<stage>` for another stage; the upgrade moves each to its own entry, leaving on it only a variable whose value holds a placeholder and the variables it names. Which entries are in a project is always their tags' answer, never their group's.
+- keypaste creates each new variable as its own entry in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled with the variable's name and tagged into its stage. keypaste 1.0.2 and earlier kept a stage's variables on one entry titled `.env` for `dev` and `.env.<stage>` for another stage; the upgrade moves each to its own entry ([below](#entries-split-from-env)), leaving on it only a variable whose value holds a placeholder and the variables it names. Which entries are in a project is always their tags' answer, never their group's.
 
 A variable's name is a capitalised environment-style name on any tagged entry, or any name a shell can export on the entry titled with it; the project's own entries are those in `env/<project>`, a group named `<project>` inside a top-level group named `env`, matched group by group, so a top-level group whose own name is `env/<project>` is a person's own group. The full rules (tag syntax, variable names, placeholders, protected stages such as `prod`) are published as the [Agent Credential Access Format v1.2](https://keypaste.com/acaf/v1.2/), which calls a stage an environment, so any app can read or write a project without keypaste. KeePass apps and CXF have no convention for projects, stages or variables; this one is offered to them.
+
+### Entries split from .env
+
+Copies of a vault are upgraded one by one, on different computers, and merged later. The entry the upgrade makes for a variable therefore follows from the `.env` entry alone, so every copy makes the same one. These rules are fixed for format version 1: a copy that followed others would make a second entry for each variable.
+
+**UUID.** An [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-5) version 5 UUID, its 16 bytes in the RFC's order:
+
+```
+namespace = 2c09bfda-3c83-5bbc-8714-2e01f00ddb6c
+            (the version 5 UUID of https://keypaste.com/kdbx/split-variable/1 in the RFC's URL namespace)
+name      = <the .env entry's UUID, 32 lower-case hex digits> "/" <the variable's name>, in UTF-8
+UUID      = version 5 UUID of name in namespace
+```
+
+For `API_KEY` on the entry `00112233445566778899aabbccddeeff` it is `56c71ed1-e6ab-512d-9f06-49fa7c909b5b`. A `.env` entry keeps its UUID when it is renamed or moved. Each stage has its own `.env` entry and names are compared exactly, so no two variables or stages share one.
+
+**Date.** The entry's modification time is when its value was set: the date of the earliest version in the unbroken run of the `.env` entry's versions, back from the current one, that hold that value. Versions count in the order of their dates, those of one second as the history lists them, and the current one last, since a merge can list one history in two orders. A value whose version is dated no later than one before it, as a clock that was behind writes, is dated one second after the latest of those. The variable's earlier values become the new entry's history, dated the same way. A history another program trimmed can hold no earlier version, and the date is then the earliest one left. The entry's creation time is the `.env` entry's, and so is the time it was last moved, so a person's move of it on another copy, such as to the Trash, is the later one. For an entry made from a `.env` entry in the Trash that time is its creation time.
+
+**One entry for each UUID.** Before making an entry, keypaste looks for its UUID in the whole vault, the Trash and the records of deleted objects included:
+
+| The entry is | A value set later than the entry's own | Any other value |
+|---|---|---|
+| In the vault, under any title and in any group | Replaces it; the old one goes to the entry's history | Goes to the entry's history |
+| In the Trash | Replaces it there; the entry stays in the Trash | Changes nothing |
+| Deleted for good | Makes the entry again, if set later than the deletion | Changes nothing |
+| Not there, but the stage has another entry in `env/<project>` for the variable | Joins that entry by the first row | Joins that entry by the first row |
+
+Two values set in the same second leave the entry's own in use.
+
+**A `.env` entry already split.** An older keypaste's edit can arrive in the Trash, since a merge takes its content from one copy and its place from the other. keypaste reads a `.env` entry there again, by the table above, when an entry split from it is in the vault or was deleted from it, and gives a variable it holds for the first time an entry. It does the same with one kept in place with the Trash off, titled `.env (before 1.1.0)`. A `.env` entry put in the Trash before it was ever split is left alone.
 
 ### Project records
 
@@ -185,18 +217,21 @@ A project's tags say which items are in it; its record says which is which acros
 | `keypaste.variables` | Each variable's ID, the UUID of the item holding it and the field it is, as JSON: `[{"id":"r7bw2kna","item":"<32 hex digits>","field":"DATABASE_URL"}]`. |
 | `keypaste.removed` | The IDs of variables removed from the project, as JSON: `["h8cn3wdu"]`, so a reference carrying one is refused rather than resolved by its name. |
 | `keypaste.formerly` | The project's earlier names, as JSON: `["acme"]`, so a reference spelling one still follows its IDs after a rename. |
-| `keypaste.picks` | The person's picks where two items in a stage hold one variable with different values, as JSON: `[{"stage":"<stage ID>","variable":"<variable ID>"}]`, the variable ID naming the item and field that answer for that stage. Written only once there is a pick. |
+| `keypaste.picks` | The person's picks where two items in a stage hold one variable with different values, as JSON: `[{"stage":"<stage ID>","variable":"<variable ID>","at":"2026-12-24T20:00:00Z"}]`, the variable ID naming the item and field that answer for that stage, and `at` when it was picked. One without `at` is older than any with it. Written only once there is a pick. |
+| `keypaste.same` | Other IDs of the same project or of one of its stages, as JSON: `[{"id":"<other ID>","is":"<ID>"}]`. References and agents' rules follow them. |
+| `keypaste.earlier` | IDs the project or a stage no longer goes by, in the same form, with an empty `is` for a project or stage that was deleted. References and refusals follow them, and nothing an agent was allowed does. |
 | `keypaste.seal-key-id` | The ID of the project's seal key, which a sealed `.env.keypaste` names in its seal line. |
 | `keypaste.seal-key` | The seal key: 32 random bytes as base64, in a **protected** field, so KeePassXC hides it and keeps it protected in memory. |
 
-An ID is 8 characters from lowercase letters and digits without `l`, `o`, `0` and `1`, drawn from the system's random generator and unique within the vault; keypaste reads any 6 to 16 lowercase letters and digits as one, so a later release may write longer IDs. A record keeps any other field it holds.
+An ID is 8 characters from lowercase letters and digits without `l`, `o`, `0` and `1`, drawn from the system's random generator and unique within the vault, except those the upgrade to format 1 [calculates](#calculated-ids); keypaste reads any 6 to 16 lowercase letters and digits as one, so a later release may write longer IDs. A record keeps any other field it holds. In a merge by keypaste, a `keypaste.` field it doesn't know, as a later version may write, keeps the change only one copy made to it; where both did, the newer copy's is in use and the other in the record's history.
 
 - **The seal key.** keypaste makes it the first time it seals one of the project's folder files: Export .env.keypaste or Move into keypaste in the app, Seal again when a run asks, `keypaste project use` or `keypaste project export`. It is the primary record's, so only the primary's key verifies a file; a file another copy sealed with its own record's key asks to be sealed again. Rotate seal key, in the project's Details, writes a new key and ID; the old key stays in the record's history, which only whoever can open the vault reads, and every file sealed under it asks to be sealed again, except the folders this computer allowed whose files still hold the copy it last verified, which it seals again itself. keypaste never puts the key in the database's custom data, which other apps keep in the clear in memory and which KeePassXC's merge replaces whole ([THREATS](../THREATS.md) T-75).
 
-- **When a record is made.** The first time something writes one of the project's references: Copy reference or Export .env.keypaste in the app, or `keypaste project export`. Each gives every stage and variable of the project that has none an ID and saves. Nothing is written at unlock, so opening a vault never adds a save.
+- **When a record is made.** The first time keypaste tags an item into the project, or writes one of its references: Copy reference or Export .env.keypaste in the app, or `keypaste project export`. A reference gives every stage and variable of the project that has none an ID and saves; a vault whose file can't be written gives none, and the reference is copied without `?id=`. Nothing is written at unlock, so opening a vault never adds a save.
 - **Renames in keypaste.** Renaming a project, a stage or a variable's field keeps every ID and rewrites the record's name for it, keeping a project's old name in `keypaste.formerly`; removing a field moves its variable's ID to `keypaste.removed`.
 - **Renames elsewhere.** When the vault opens, a variable whose field is gone from its item is matched to the item's one new variable field, when it is the only one gone from that item and keypaste's field layout (`keypaste.fields`) did not already list the new field: a field renamed in another app keeps its item's UUID, and the layout keeps naming the old field. A project no item is tagged into any longer takes the name of the one project all its variables' items are now tagged into, when that project has no record of its own. The match is made in memory and saved with the next save. A field deleted and another added on the same item in another app reads the same way as a rename, so the new field takes the old one's ID. Anything less clear is left as it is and listed for the person: on the project in the app, by `keypaste project show`, and by `keypaste run` when a reference reaches it. A deleted item or project is not listed, since nothing was renamed.
-- **Two copies.** Each copy that makes a project's record makes its own entry, under a random UUID, so a merge keeps both and keypaste deletes neither. Every record of one name is one project: the oldest, by creation time and then entry UUID, is its primary, and the others' project and variable IDs resolve too; a rename elsewhere relinks the variable in each. A record both copies changed merges as any entry does: the newer copy wins and the older stays in its history, from which keypaste takes back, when the vault opens, each variable whose ID no record holds any longer and whose item, still in the project, still has its field.
+- **Two copies.** Each copy that makes a project's record makes its own entry, under a random UUID, so a merge keeps both and keypaste deletes neither. Records that share an ID, by `keypaste.project` or `keypaste.same`, are one project, under the name of the copy that renamed it, or of the record changed last where both did. Two made apart under one name share none: the person's commands and references treat them as one, the oldest record, by creation time and then entry UUID, first, while an agent's rule keeps to the project it was made for. A record both copies changed merges as any entry does: the newer copy wins and the older stays in its history, from which keypaste takes back, after a merge and when the vault opens, each stage, each other or earlier ID, the later of two picks, a rename the newer copy missed, and each variable whose ID no record holds any longer and whose item, still in the project, still has its field. An ID marked deleted stays deleted.
+- **A lost record.** When no record holds the project or stage an item's link names, keypaste makes it again when the vault opens, under the same ID and the name most of its items' tags spell, while an item is still a member of it. Once none is, a project tagged under that name in keypaste is a new one with the lost ID in `keypaste.earlier`.
 - **Deleted elsewhere.** A record another app moved to the recycle bin is not listed in keypaste's Trash: it is keypaste's bookkeeping, not an item.
 
 Why an entry and not the database's custom data: KeePassXC 2.7's merge keeps one side's database custom data whole, dropping the other side's projects, while it keeps both sides' entries.
@@ -217,7 +252,7 @@ keypaste keeps its own records in a group `.keypaste` directly under the root gr
 | `.keypaste/agents` | Read by no current release; records earlier versions wrote are kept, and marked as below |
 | `.keypaste/browsers` | Read by no current release; pairings earlier versions kept here are removed at the computer's next pairing change, since pairings now live on each computer |
 
-These are ordinary groups and entries, so other KeePass apps show them and keep them through their own saves; hiding them would need a feature KDBX does not have. Every save marks each record keypaste wrote, and its group, as keypaste's: a note saying what it is and not to edit it, where its notes are empty (a token's and a share's notes hold their data, so their group's note says what they are), `BrowserHideEntry` so no browser offers it, and `QualityCheck` off so no app reports its value as a weak password. The marks change no modification time and add no history version, so merging two copies settles a record by the changes made to it. An entry another app put in these groups is left unmarked.
+These are ordinary groups and entries, so other KeePass apps show them and keep them through their own saves; hiding them would need a feature KDBX does not have. Every save marks each record keypaste wrote, and its group, as keypaste's: a note saying what it is and not to edit it, where its notes are empty (a token's and a share's notes hold their data, so their group's note says what they are), `BrowserHideEntry` so no browser offers it, and, on all but a project's record, `QualityCheck` off so no app reports its value as a weak password. A project's record has no password for a report to read, and the mark would make every vault with a project KDBX 4.1. The marks change no modification time and add no history version, so merging two copies settles a record by the changes made to it. An entry another app put in these groups is left unmarked.
 
 keypaste never lists a record as an item, names one to an agent or releases one as a secret. It hides a top-level group named `.keypaste` in any case, with everything in it, so such a group can never be a way to plant items; it reads, writes and marks records only in the groups named exactly as above, matched group by group, so a person's own `.KeyPaste` group is never treated as records, and a group whose own name is `.keypaste/tokens` is not one of them.
 
@@ -229,6 +264,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 |---|---|---|
 | `keypaste.kind` | Entry | The item's kind ([above](#kind)). |
 | `keypaste.fields` | Entry | Each custom field's type and order ([above](#field-names)). |
+| `keypaste.identity` | Entry | Which projects and stages the item is in, by ID, beside its tags ([below](#links-to-projects)). |
 | `keypaste.generator-settings` | Entry | The generator settings last used for this item, as JSON. |
 | `keypaste.generated-for`, `keypaste.generated-field` | Entry in `.keypaste/generated` | The UUID of the item and the field a generated password was made for. |
 | `keypaste.generated-for-browser` | Entry in `.keypaste/generated` | The browser pairing a generated password was made for. |
@@ -243,6 +279,29 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
 | `keypaste.format` | Root group | The vault's format version, the shape of keypaste's own data it holds: `1` since 1.1.0, none before. A keypaste that finds a higher one refuses the vault; one that finds a lower one or none upgrades the vault first (`Core/Upgrades/`). Kept on the root group for the same reason. |
 | `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |
+
+### Calculated IDs
+
+The upgrade to format 1 gives each project and stage an ID that every copy of the vault works out alike, so copies upgraded apart agree. It is the first 40 bits of a SHA-256 hash, 5 bits to a character, most significant first, in the alphabet `abcdefghijkmnpqrstuvwxyz23456789`. The hashed text is UTF-8, its lines separated by one line feed and none at the end:
+
+- A project: `keypaste id 1`, the root group's UUID, the UUID of the oldest item tagged into the project, then the project's name. UUIDs are 32 lowercase hex digits. The oldest item is the one created first, then the lowest UUID, the Trash included, as the vault was before the upgrade moved anything.
+- A stage: `keypaste id 1`, the project's calculated ID, then the stage's name.
+
+For the root `00112233445566778899aabbccddeeff`, the item `ffeeddccbbaa99887766554433221100` and the name `shop` the project is `cf7ymxzr`, and its stage `prod` is `3i568xvd`. An ID a record already gave stays, with the calculated one in `keypaste.same`. What a copy that missed an earlier rename would calculate goes in `keypaste.earlier`. A project with no item outside the Trash is marked deleted there, and its items' links are `left`.
+
+### Links to projects
+
+An item's tags say which stages the person's commands find it in. `keypaste.identity` says which project and stage each tag meant, by ID, so agents' access doesn't move when a tag or a name does:
+
+```json
+{"item":"<the item's UUID, 32 hex digits>","n":3,"in":[{"project":"k3x9p2qa","stage":"m4tq8vze","tag":"env:shop:prod","state":"member"}]}
+```
+
+- `item` is the item the links were written for, so a copy another app makes is told from the original.
+- `n` goes up with every link change made or confirmed in keypaste. Such a change is an edit of the item: it has a new modification time and keeps a history version. A history version holding a higher `n` than the item shows that an older version was put back.
+- `state` is `member`; `left`, where only refusals still reach the item; or `ask`, where agents ask until the person confirms. A state keypaste doesn't know reads as `ask`.
+
+An item is a member of a stage while the tag and the link agree, the project isn't deleted, and nothing above says otherwise. Where they disagree, agents ask, and a refusal holds for the old place and the new one. A new tag with no link joins a project that has a member outside the Trash, unless the item keeps a history version and no `keypaste.kind` or `keypaste.fields`, which shows that another app wiped its hidden data, or an earlier version was in another project. In a merge, links follow the copy whose tags won; the other copy's further links become `left`, and a link the copies state differently becomes `ask`. Two history versions with one `n` and different links came from two copies another app merged, so the links the item lacks count as `left`. A version put back by an app that keeps no hidden data in history, as KeePassXC 2.7 doesn't, leaves only the tags of the version it replaced to say where the item was: those places count as `left` too. An app that shows or edits project tags can leave this key as it finds it.
 
 `keypaste.smart-groups` holds `{"version":1,"groups":[...]}`. Each group has an `id`, a `name`, a `changed` time when keypaste kept one, and `conditions`, every one of which an item meets, each a `rule` and a `value`:
 
