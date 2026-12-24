@@ -8,7 +8,7 @@ namespace Keypaste.Desktop.Controls;
 
 /// <summary>
 /// The menu a view's button opens, a <see cref="MenuFlyout"/> as every menu is: it hides a shown value as it opens, and a form a choice opens takes the
-/// keyboard once it closes. It keeps against its button as the window zooms.
+/// keyboard once it closes. It starts on the choice in effect, where it marks one, and keeps against its button as the window zooms.
 /// </summary>
 internal sealed class ButtonMenu : MenuFlyout
 {
@@ -28,6 +28,19 @@ internal sealed class ButtonMenu : MenuFlyout
 
     /// <summary>How far under its button the menu opens.</summary>
     internal double Gap { get; set; }
+
+    protected override bool ShowAtCore(Control placementTarget, bool showAtPointer = false)
+    {
+        var shown = base.ShowAtCore(placementTarget, showAtPointer);
+
+        // The base starts every menu on its first row, which would be lit beside the choice in effect.
+        if (shown && Popup.Child is MenuFlyoutPresenter presenter)
+        {
+            presenter.GetRealizedContainers().OfType<MenuItem>().FirstOrDefault(row => row.IsChecked)?.Focus();
+        }
+
+        return shown;
+    }
 
     protected override void OnOpening(CancelEventArgs args)
     {

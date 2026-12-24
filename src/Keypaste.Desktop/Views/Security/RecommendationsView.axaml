@@ -103,7 +103,7 @@
 
           <DataTemplate DataType="securityvm:RecommendationRow">
             <ctl:BoxedTable>
-              <ctl:FieldRow Classes="boxed wide" AutomationProperties.Name="{Binding Description}">
+              <ctl:FieldRow Classes="boxed wide tall" AutomationProperties.Name="{Binding Description}">
                 <StackPanel Classes="finding-stack">
                   <Grid Classes="opens-item finding-row tight" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
                     <ToggleButton Classes="disclosure" IsVisible="{Binding HasSeveralKeys}" IsChecked="{Binding IsExpanded}" VerticalAlignment="Center"
@@ -164,7 +164,7 @@
           </DataTemplate>
           <DataTemplate DataType="securityvm:LostTagRow">
             <ctl:BoxedTable>
-              <ctl:FieldRow Classes="boxed wide">
+              <ctl:FieldRow Classes="boxed wide tall">
                 <StackPanel Classes="finding-stack">
                   <Grid Classes="opens-item finding-row" ColumnDefinitions="*,Auto" Background="Transparent"
                         AutomationProperties.Name="{Binding Description}">
@@ -210,7 +210,7 @@
           </DataTemplate>
           <DataTemplate DataType="securityvm:ReminderRow">
             <ctl:BoxedTable>
-              <ctl:FieldRow Classes="boxed wide">
+              <ctl:FieldRow Classes="boxed wide tall">
                 <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
                       AutomationProperties.Name="{Binding Description}">
                   <ctl:IconTile Classes="finding" Icon="{Binding Icon}" />
@@ -240,7 +240,7 @@
             <StackPanel Classes="section">
             <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.GuessedTypesAgentsGetWithoutAskingHelp}" />
             <ctl:BoxedTable>
-              <ctl:FieldRow Classes="boxed wide">
+              <ctl:FieldRow Classes="boxed wide tall">
                 <Grid Classes="opens-item finding-row" ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent"
                       AutomationProperties.Name="{Binding Description}">
                   <ctl:IconTile Classes="finding" Icon="{Binding Icon}" />
@@ -264,7 +264,7 @@
           </DataTemplate>
           <DataTemplate DataType="securityvm:ConflictedCopyRow">
             <ctl:BoxedTable>
-              <ctl:FieldRow Classes="boxed wide">
+              <ctl:FieldRow Classes="boxed wide tall">
                 <StackPanel Classes="finding-stack">
                   <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{Binding Name}" />
                   <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce}" />
@@ -312,7 +312,7 @@
             <Panel DataContext="{Binding Owner}" x:DataType="securityvm:RecommendationsViewModel">
               <Panel Name="FragileKeyFileCard" IsVisible="{Binding $parent[ContentControl].((securityvm:VaultFinding)DataContext).IsKeyFile}">
                 <ctl:BoxedTable>
-                  <ctl:FieldRow Classes="boxed wide">
+                  <ctl:FieldRow Classes="boxed wide tall">
                     <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
                       <TextBlock ctl:MachineRuns.InText="True" Classes="size-13" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource KpText2}" Text="{Binding FragileKeyFileWarning}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -328,7 +328,7 @@
               </Panel>
               <Panel Name="KeyDerivationCard" IsVisible="{Binding !$parent[ContentControl].((securityvm:VaultFinding)DataContext).IsKeyFile}">
                 <ctl:BoxedTable>
-                  <ctl:FieldRow Classes="boxed wide">
+                  <ctl:FieldRow Classes="boxed wide tall">
                     <Grid Classes="finding-row" ColumnDefinitions="*,Auto">
                       <StackPanel Classes="finding-stack">
                         <TextBlock Classes="size-13" TextWrapping="Wrap" Foreground="{DynamicResource KpText2}" Text="{x:Static res:Strings.ThisVaultProtectsItsPasswordWithOlderSettings}" />

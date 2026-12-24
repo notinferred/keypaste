@@ -309,6 +309,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **The notice of a copy no longer covers a sheet's buttons:** At a large text size, where a sheet reaches the window's foot, a notice such as "Share link copied" stands below the title bar until the sheet closes.
 - **Plain words when a save fails:** The app and the terminal say why in a few words, such as `Couldn't save: the disk is full.`, where they showed a folder's path and the system's own sentence.
 - **Opening keypaste from a website's password box, on a Mac:** With the cursor in a password box in your browser, opening keypaste from the menu bar, with the search shortcut or by starting it again left its window behind the browser, and a master password typed next went into the web page. keypaste now comes in front.
 - **Open at login on a Mac:** keypaste showed its window at each login. It now starts in the menu bar with no window, as on Windows and Linux.
@@ -323,6 +324,12 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **One selected row in Agents:** With Every agent open, the agent opened before stayed highlighted too. Only the open page is.
 - **Menus' corners:** A menu's shadow was cut at its edges, which left dark squares under its round corners. The whole shadow shows, a menu stands against its button or at the pointer at every zoom, also where it turns for want of room, and a click on its shadow closes it. A hidden value's Cut, Copy, Paste and Select all menu looks like every other.
 - **Sheets over the whole window:** The sheets for signing in, a crash report and deleting from Trash dimmed only the pane beside the sidebar. They cover the whole window. The first two now take the keyboard as they open, so Escape closes them at once, and Tab stays inside every sheet.
+- **Search's places:** The title bar's search left an empty gap before its placeholder while a folder was open, and the headings in its dropdown stood far to the right of their rows. Both start where they should everywhere.
+- **Security's cards:** A finding of several lines, such as a key left in notes, touched the edges of its card. It has room above and below again.
+- **Menus of choices:** A menu that marks the choice in effect, such as the vault menu, opened with its first row lit too. It starts on the choice.
+- **A right click on a scroll bar:** It opened a menu of scroll commands that wasn't keypaste's. It opens nothing.
+- **The menu button at large text sizes, on Windows and Linux:** The title bar's menu button stays beside the window controls at every text size. On Windows at 200% in a narrow window, it sat over the end of the search box.
+- **A scroll bar with nothing below:** An item's pane could scroll by a few pixels though all of it was in view. It scrolls only when there is more.
 - **A password shared by thousands of items:** Unlocking and Security slowed down with the square of the items sharing one password. A vault where 3,000 items share one now unlocks as quickly as one where every password differs.
 - **A folder that holds Trash:** When another KeePass app keeps the vault's Trash inside a folder, deleting that folder is refused with "This folder holds the vault's Trash, so it can't be deleted." It said before that keypaste keeps the name for itself.
 - **`keypaste lock` when it can't reach the app:** On Windows it said there was nothing to lock and exited 0, though the vault could be open; on macOS and Linux it crashed, or said the same of an app that had the vault open and wasn't listening where the command looked. It now says it can't reach the app, that the vault may still be open and to lock it in the app, and exits 2.

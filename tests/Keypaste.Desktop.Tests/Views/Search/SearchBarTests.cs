@@ -440,6 +440,13 @@ public sealed class SearchBarTests
         Assert.Equal([false, false, false, true], rows.Take(4).Select(row => row.StartsGroup));
         Assert.All(rows.Skip(4), row => Assert.Equal(SuggestionKind.Item, row.Kind));
         var dropdown = shell.Named<Popup>("DropdownPopup").Child!;
+
+        // A heading stands over its rows' icons, however wide the dropdown is.
+        double Left(Visual part) => part.TranslatePoint(default, dropdown)!.Value.X;
+        var icon = dropdown.GetVisualDescendants().OfType<Button>().First(row => row.Classes.Contains("search-row") && row.IsEffectivelyVisible).GetVisualDescendants().OfType<KpIcon>().First();
+        Assert.All(
+            dropdown.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("menu-heading") && text.IsEffectivelyVisible),
+            heading => Assert.InRange(Left(heading), Left(icon) - 6, Left(icon) + 6));
         var labels = dropdown.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("section-heading") && text.IsEffectivelyVisible).ToList();
         Assert.Equal(rows.Where(row => row.IsHeading).Select(row => row.Text), labels.Select(text => text.Text));
         Assert.All(labels, label =>
@@ -606,6 +613,25 @@ public sealed class SearchBarTests
         // A scope no longer offered is refused rather than chosen.
         bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
         Assert.Equal(SearchScope.ThisVault, bar.Scope);
+    });
+
+    /// <summary>At rest a folder's search reads from where every place's does; the scope takes its room only once the search is in use.</summary>
+    [Fact]
+    public Task The_placeholder_starts_in_one_place_whether_or_not_there_is_a_scope_to_choose() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-placeholder-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        double Start() => Part<TextBlock>(shell, "PART_Watermark").TranslatePoint(default, shell.Window)!.Value.X;
+        var everywhere = Start();
+
+        shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+        RenderedShell.Drain();
+        Assert.Equal(everywhere, Start());
+
+        TabInto(shell);
+        var pill = shell.Named<Button>("Scope");
+        Assert.True(pill.IsEffectivelyVisible);
+        Assert.True(Start() > pill.TranslatePoint(new Point(pill.Bounds.Width, 0), shell.Window)!.Value.X, "the placeholder runs under the scope");
     });
 
     [Fact]

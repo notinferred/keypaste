@@ -258,6 +258,7 @@ internal sealed partial class MainWindow : Window
     private void ApplyZoom()
     {
         ExtendClientAreaTitleBarHeightHint = WindowChrome.TitleBarHeight * InterfaceZoom.Factor;
+        this.FindControl<Button>("MenuButton")!.Margin = WindowChrome.MenuButtonMargin(InterfaceZoom.Factor);
         CentreMacButtons();
         var minimum = HoldMinimum();
 

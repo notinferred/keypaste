@@ -180,6 +180,9 @@
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
       <Setter Property="ctl:ListRow.IsHeading" Value="{ReflectionBinding IsHeading}" />
       <Setter Property="ctl:ListRow.HasDivider" Value="{ReflectionBinding StartsGroup}" />
+      <Style Selector="^:nth-child(1):not(.heading)">
+        <Setter Property="Margin" Value="{StaticResource KpPlaceRowFirstMargin}" />
+      </Style>
     </ControlTheme>
 
     <!-- Items' headings fold with the keyboard, so they keep focus and give the whole row to the button. -->
@@ -307,9 +310,13 @@
       </Style>
     </ControlTheme>
 
+    <!-- Fluent gives a scroll bar a menu of its own, Scroll Here to Page Down, in Avalonia's words. -->
     <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
       <Style Selector="^">
         <Setter Property="AllowAutoHide" Value="{DynamicResource KpScrollBarsAutoHide}" />
+      </Style>
+      <Style Selector="^:vertical, ^:horizontal">
+        <Setter Property="ContextFlyout" Value="{x:Null}" />
       </Style>
     </ControlTheme>
   </Styles.Resources>

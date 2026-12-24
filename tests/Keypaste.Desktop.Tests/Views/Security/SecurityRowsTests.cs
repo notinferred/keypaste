@@ -134,6 +134,31 @@ public sealed class SecurityRowsTests
         Assert.Equal(1, generate.Opacity);
     });
 
+    /// <summary>A finding of two lines keeps 10 between them and its card's edges, while a login's one line keeps the usual row's height.</summary>
+    [Fact]
+    public Task A_finding_of_several_lines_keeps_clear_of_its_cards_edges() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-security-lines-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "Mail", Username = "maya", Password = "hunter2" });
+            vault.AddEntry(new VaultEntry { Title = "Handbook", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^", Notes = "LINEAR_API_KEY=lin_api_sample0123456789" });
+        });
+        await ShowSecurity(shell);
+        var list = shell.Named<ListBox>("PlaceSections");
+        list.SelectedItem = list.Items.OfType<PlaceSection>().Single(section => section.Title.Contains("LINEAR_API_KEY", StringComparison.Ordinal));
+        shell.Frame();
+
+        var row = shell.Named<ContentControl>("FindingPage").GetVisualDescendants().OfType<FieldRow>().Single(part => part.IsEffectivelyVisible);
+        var lines = row.GetVisualDescendants().OfType<StackPanel>().First(part => part.Classes.Contains("finding-lines"));
+        var top = lines.TranslatePoint(default, row)!.Value.Y;
+        Assert.True(lines.Bounds.Height > 28, "the finding has one line");
+        Assert.InRange(top, 10, 12);
+        Assert.InRange(row.Bounds.Height - top - lines.Bounds.Height, 10, 12);
+
+        Open(shell, "Mail");
+        Assert.Equal(38, LoginOf(shell, "Mail").FindAncestorOfType<FieldRow>()!.Bounds.Height, 1);
+    });
+
     [Fact]
     public Task Pressing_a_findings_login_opens_its_item_in_Items() => HeadlessSession.On(async () =>
     {

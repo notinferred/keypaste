@@ -62,7 +62,6 @@
               Classes="icon ghost sm"
               IsVisible="False"
               VerticalAlignment="Center"
-              Margin="{x:Static shell:WindowChrome.MenuButtonMargin}"
               ToolTip.Tip="{x:Static res:Strings.ShowTheMenu}"
               AutomationProperties.Name="{x:Static res:Strings.Menu}"
               WindowDecorationProperties.ElementRole="User">

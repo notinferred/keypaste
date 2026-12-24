@@ -360,6 +360,7 @@
     </Style>
     <Style Selector="^:site:not(.row-kind)">
       <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+      <Setter Property="Size" Value="{DynamicResource KpTileSiteIconSize}" />
     </Style>
     <Style Selector="^.start">
       <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />
@@ -776,6 +777,10 @@
     <!-- A filter in effect keeps its accent. -->
     <Style Selector="^ /template/ ContentPresenter#PART_InnerRightContent > Button.on > ctl|KpIcon">
       <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+    </Style>
+    <!-- At rest the placeholder starts right after the icon; the start's part takes its room only in use. -->
+    <Style Selector="^:not(:active) /template/ ContentPresenter#PART_InnerLeftContent">
+      <Setter Property="MaxWidth" Value="0" />
     </Style>
     <Style Selector="^:not(:clearable) /template/ Button#PART_Clear">
       <Setter Property="IsVisible" Value="False" />

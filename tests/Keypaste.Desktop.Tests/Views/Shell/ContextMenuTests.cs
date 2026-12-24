@@ -245,6 +245,39 @@ public sealed class ContextMenuTests
     });
 
     // A tag has no menu of its own: a right-click on one opens the item's, which leaves out Add tag as ⋯ does: the item's tags are changed in Edit.
+    /// <summary>A scroll bar has no menu, neither one of its own nor that of the row or pane it lies in.</summary>
+    [Fact]
+    public Task A_right_click_on_a_scroll_bar_opens_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-scroll-", vault =>
+        {
+            for (var index = 0; index < 60; index++)
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = $"Folder {index}", Title = $"service {index}", Password = "sample", Notes = string.Join('\n', Enumerable.Repeat("a line", 80)) });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows[0];
+        shell.Settle();
+
+        var bars = shell.Window.GetVisualDescendants().OfType<ScrollBar>().Where(bar => bar.IsEffectivelyVisible && bar.Bounds.Height > 40 && Hit(bar) is { } part && bar.IsVisualAncestorOf(part)).ToList();
+        Assert.True(bars.Count >= 2, $"{bars.Count} scroll bars to press");
+        Visual? Hit(ScrollBar bar) => shell.Window.InputHitTest(Centre(shell.Window, bar)) as Visual;
+
+        foreach (var bar in bars)
+        {
+            var at = Centre(shell.Window, bar);
+            shell.Window.MouseDown(at, MouseButton.Right);
+            shell.Window.MouseUp(at, MouseButton.Right);
+            RenderedShell.Drain();
+            var opened = shell.Window.GetVisualDescendants().OfType<MenuFlyoutPresenter>().FirstOrDefault();
+            Assert.True(opened is null, $"a right click on the scroll bar of {bar.TemplatedParent} in {bar.DataContext} opened {string.Join(", ", opened?.Items.OfType<MenuItem>().Select(item => item.Header) ?? [])}");
+            Assert.DoesNotContain(bar.GetSelfAndVisualAncestors().OfType<Control>(), part => part.ContextFlyout is { IsOpen: true } || FlyoutBase.GetAttachedFlyout(part) is { IsOpen: true });
+        }
+
+        Assert.Equal(entries.Rows[0], entries.Selected);
+    });
+
     [Fact]
     public Task A_tags_right_click_opens_the_items_menu() => HeadlessSession.On(() =>
     {
