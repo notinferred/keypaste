@@ -274,6 +274,21 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Equal(current == "mine", Assert.Single(report.Conflicts).OpenCopyCurrent);
     }
 
+    /// <summary>An app that only stamps an item, as KeePassXC does on recycling it, changed nothing, so an edit of that second is current.</summary>
+    [Fact]
+    public void AnEntryTheFileOnlyStampedInTheSecondOfAnEdit_KeepsTheEditCurrent()
+    {
+        Seed("stripe");
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Update(open, "stripe", "mine");
+        var second = _now;
+        InFile(FilePath, database => Entry(database, "stripe").LastModificationTime = second);
+
+        Merge(open);
+
+        Read(FilePath, database => Assert.Equal("mine", Password(Entry(database, "stripe"))));
+    }
+
     /// <summary>A sync service putting back a copy from before this copy's save loses neither the change nor the item that save wrote.</summary>
     [Fact]
     public void AFileFromAnOlderFork_KeepsAChangeThisCopySaved()
