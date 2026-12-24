@@ -99,6 +99,22 @@ public sealed class ComingForwardTests
         Assert.Equal(1, running.Came);
     });
 
+    /// <summary>The Dock's Quit is the person's; a logout or a restart may find nobody there, so its question only opens the window.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public Task A_quit_the_system_passes_on_brings_its_question_forward_only_when_a_person_asked(bool person, int came) => With(async (running, vault) =>
+    {
+        var items = await NewLoginAsync(running, vault);
+        items.NewItem!.Username = "typed";
+        running.App.Main!.Hide();
+        running.QuitByPerson = person;
+
+        Assert.False(running.Lifetime.TryShutdown());
+        Assert.True(running.App.Main.IsVisible);
+        Assert.Equal(came, running.Came);
+    });
+
     /// <summary>The unlocked vault's New login puts the window up without the keyboard, the one request that shows the window itself.</summary>
     [Fact]
     public Task A_browsers_New_login_on_an_open_vault_never_does() => With(async (running, vault) =>
@@ -209,6 +225,7 @@ public sealed class ComingForwardTests
             QuickUnlockKeys = () => null,
             Pickers = _ => new FakeVaultFilePicker(),
             DockIcon = running.Dock.Add,
+            AskedByPerson = _ => running.QuitByPerson,
             FollowStart = tell => running.Started = tell,
             OpenAgain = refused =>
             {
@@ -228,6 +245,8 @@ public sealed class ComingForwardTests
         internal App App { get; set; } = null!;
 
         internal int Came { get; set; }
+
+        internal bool QuitByPerson { get; set; }
 
         internal List<bool> Dock { get; } = [];
 

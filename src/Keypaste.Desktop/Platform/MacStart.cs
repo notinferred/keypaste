@@ -5,7 +5,7 @@ namespace Keypaste.Desktop.Platform;
 /// <summary>What started the app, as far as the system says.</summary>
 internal enum StartedBy
 {
-    /// <summary>The system said nothing, as for a program run without its app bundle.</summary>
+    /// <summary>The system gave no event to read, so nothing says who started it.</summary>
     Unknown,
 
     /// <summary>A person's or a script's open.</summary>
