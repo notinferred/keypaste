@@ -87,6 +87,7 @@ internal sealed partial class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
+        _ = new TitleBarZoom(this);
         ApplyZoom();
         InterfaceZoom.Changed += ApplyZoom;
         Closed += (_, _) =>

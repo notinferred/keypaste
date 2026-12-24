@@ -314,7 +314,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **A card after Touch ID or Windows Hello:** A request's card that appeared as the system's unlock sheet closed could lose the focus to keypaste's own window; it takes it back, still disarmed.
 - **A request keypaste could not answer:** When keypaste could not write its reply to an agent or `keypaste run` waiting for a locked vault, as when it gave up first, the request's row stayed on the unlock screen until it expired. It now leaves at once without bringing keypaste forward, and the audit log records it as cancelled.
 - **Cards at 200% zoom:** A card's scale now settles once its layout is final, so a card with a list keeps its answers in view.
-
+- **Double-clicking the title bar twice:** A second double-click on the title bar, with the pointer left where it was, puts the window back to its size on a Mac and Windows. The first had moved the search under the pointer, so the second opened the search and left the window large.
 
 ## 1.0.2
 
