@@ -75,7 +75,7 @@ public sealed class SettingsViewModelTests
         model.ClearCopied = model.ClearCopiedChoices.Single(choice => choice.Seconds == 30);
         model.HideRevealed = model.HideRevealedChoices.Single(choice => choice.Seconds == 15);
 
-        Assert.Equal(TimeSpan.FromSeconds(30), preferences.ClearsCopiedAfter);
+        Assert.Equal(TimeSpan.FromSeconds(30), preferences.ClearsCopiedAfter());
         Assert.Equal(TimeSpan.FromSeconds(15), preferences.HidesRevealedAfter);
         var saved = AppSettings.Load(KeypasteHome.SettingsPath(fixture.Home));
         Assert.Equal((30, 15), (saved.ClearCopiedSeconds, saved.HideRevealedSeconds));

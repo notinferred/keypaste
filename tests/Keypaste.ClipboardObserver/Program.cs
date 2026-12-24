@@ -1,18 +1,16 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Keypaste.Core;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -263,11 +261,7 @@ internal static class Program
                 return "unreadable";
             }
 
-            var hash = await new AvaloniaClipboard(_window).TryReadHashAsync().ConfigureAwait(true);
-
-            return hash is null ? "absent"
-                : hash.AsSpan().SequenceEqual(SHA256.HashData(Encoding.UTF8.GetBytes(_marker))) ? "present"
-                : "absent";
+            return await _window.Clipboard!.TryGetTextAsync().ConfigureAwait(true) == _marker ? "present" : "absent";
         }
 
         private void Quit(string why)

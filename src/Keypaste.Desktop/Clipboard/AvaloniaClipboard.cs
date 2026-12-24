@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -33,16 +33,30 @@ namespace Keypaste.Desktop.Clipboard;
 /// <para>
 /// <b>This file is the only place a clipboard string enters this process.</b>
 /// Avalonia's clipboard has <c>TryGetTextAsync</c>, which is exactly the member
-/// <c>Keypaste.Cli.Clipboard.IClipboard</c> refused to declare. Two callers need it and
-/// neither hands it on: <see cref="TryReadHashAsync"/>, where the auto-clear equality guard has no
-/// ownership API to use instead, hashes it at once; and <see cref="TryPasteIntoAsync"/>, where the
-/// characters go straight into the caller's buffer through <see cref="SecretInput.Accept"/>. Both
-/// drop the reference in the method that made it. The app's <c>BannedSymbols.txt</c> refuses
-/// <c>TryGetTextAsync</c> anywhere else.
+/// <c>Keypaste.Cli.Clipboard.IClipboard</c> refused to declare. Only a paste needs it, and it hands
+/// nothing on: the characters go straight into the caller's buffer through
+/// <see cref="SecretInput.Accept"/>, and the reference is dropped in the method that made it. The
+/// app's <c>BannedSymbols.txt</c> refuses <c>TryGetTextAsync</c> anywhere else.
 /// </para>
 /// </remarks>
-internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
+internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<IClipboardHold?>>? hold = null) : IAppClipboard
 {
+    // Avalonia answers with the newest transfer even when its write failed and the system still holds an earlier copy.
+    private static readonly ConditionalWeakTable<IAsyncDataTransfer, object> _neverLanded = [];
+
+    private static readonly ConditionalWeakTable<IClipboard, SemaphoreSlim> _turns = [];
+
+    // Weak, since Avalonia holds the transfer for as long as its copy is there, and this must not hold the secret longer.
+    private readonly WeakReference<IAsyncDataTransfer?> _landed = new(null);
+
+    /// <param name="topLevel">The window whose clipboard this is, asked for at each use, since a closed window has none.</param>
+    internal AvaloniaClipboard(TopLevel topLevel)
+        : this(() => topLevel.Clipboard, topLevel.TryGetPlatformHandle()?.HandleDescriptor == "HWND"
+            ? () => WindowsClipboardHold.TryAsync(topLevel.TryGetPlatformHandle()?.Handle ?? 0)
+            : null)
+    {
+    }
+
     /// <summary>The formats that ask clipboard monitors and managers to skip a secret, each with what it holds.</summary>
     /// <remarks>
     /// <para>
@@ -71,18 +85,8 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
     ];
 
     /// <inheritdoc/>
-    public async Task<bool> TrySetSecretAsync(string secret)
+    public Task<bool> TrySetSecretAsync(string secret)
     {
-        if (topLevel.Clipboard is not { } clipboard)
-        {
-            return false;
-        }
-
-        // Disposed as soon as the platform has taken the data: holding it for the countdown would
-        // keep the secret in an item for the whole window, which is what ClipboardCountdown refuses
-        // to do. A platform needing delayed rendering would paste empty — the copy-and-paste check
-        // on desktop-checklist.md's manual checklist, because CI has no clipboard.
-        using var transfer = new DataTransfer();
         var item = DataTransferItem.CreateText(secret);
 
         foreach (var (name, content) in SecretMarkers)
@@ -90,54 +94,82 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
             item.Set(DataFormat.CreateBytesPlatformFormat(name), content);
         }
 
+        return TrySetAsync(item);
+    }
+
+    /// <inheritdoc/>
+    public Task<bool> TrySetPlainAsync(string text) => TrySetAsync(DataTransferItem.CreateText(text));
+
+    private Task<bool> TrySetAsync(DataTransferItem item) =>
+        system() is { } clipboard ? InTurnAsync(clipboard, () => SetAsync(clipboard, item)) : Task.FromResult(false);
+
+    private async Task<bool> SetAsync(IClipboard clipboard, DataTransferItem item)
+    {
+        using var transfer = new DataTransfer();
         transfer.Add(item);
 
         try
         {
             await clipboard.SetDataAsync(transfer).ConfigureAwait(true);
+            _landed.SetTarget(transfer);
             return true;
         }
-        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        catch (Exception e) when (IsUnreachable(e))
         {
+            _neverLanded.Add(transfer, string.Empty);
             return false;
         }
     }
 
-    /// <inheritdoc/>
-    public async Task<bool> TrySetPlainAsync(string text)
+    /// <summary>Waits for the write, question or clear under way on Windows, of any window's.</summary>
+    /// <remarks>
+    /// Avalonia tries a write for about a second while another program holds the clipboard, and already names that copy the newest. A question
+    /// meanwhile would take the secret still there for somebody else's, and a clear would make Avalonia forget the copy that then lands. macOS
+    /// refuses no write, and X11 has taken the copy before its write ends, which can wait on a clipboard manager that never answers.
+    /// </remarks>
+    private async Task<T> InTurnAsync<T>(IClipboard clipboard, Func<Task<T>> use)
     {
-        if (topLevel.Clipboard is not { } clipboard)
+        if (hold is null)
         {
-            return false;
+            return await use().ConfigureAwait(true);
         }
+
+        var turn = _turns.GetValue(clipboard, _ => new SemaphoreSlim(1));
+        await turn.WaitAsync().ConfigureAwait(true);
 
         try
         {
-            await clipboard.SetTextAsync(text).ConfigureAwait(true);
-            return true;
+            return await use().ConfigureAwait(true);
         }
-        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        finally
         {
-            return false;
+            turn.Release();
         }
     }
 
     /// <inheritdoc/>
-    public async Task<byte[]?> TryReadHashAsync()
-    {
-        if (topLevel.Clipboard is not { } clipboard)
-        {
-            return null;
-        }
+    /// <remarks>
+    /// Avalonia gives back the transfer it was handed only while the system says that copy is the current one: macOS by the
+    /// pasteboard's change count, Windows by <c>OleIsCurrentClipboard</c>, X11 by which window owns the selection. Windows'
+    /// clipboard sequence number would not do, since it also moves when somebody first pastes the copy.
+    /// </remarks>
+    public Task<bool?> IsStillOursAsync() =>
+        system() is { } clipboard ? InTurnAsync(clipboard, () => AskAsync(clipboard)) : Task.FromResult<bool?>(null);
 
+    private async Task<bool?> AskAsync(IClipboard clipboard)
+    {
         try
         {
-#pragma warning disable RS0030 // Read only to hash it at once.
-            var text = await clipboard.TryGetTextAsync().ConfigureAwait(true);
-#pragma warning restore RS0030
-            return text is null ? null : SHA256.HashData(Encoding.UTF8.GetBytes(text));
+            var current = await clipboard.TryGetInProcessDataAsync().ConfigureAwait(true);
+
+            if (current is null)
+            {
+                return false;
+            }
+
+            return _neverLanded.TryGetValue(current, out _) ? null : _landed.TryGetTarget(out var landed) && ReferenceEquals(current, landed);
         }
-        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        catch (Exception e) when (IsUnreachable(e))
         {
             return null;
         }
@@ -151,7 +183,7 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
     /// </remarks>
     public async Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination)
     {
-        if (topLevel.Clipboard is not { } clipboard)
+        if (system() is not { } clipboard)
         {
             return PasteOutcome.Unavailable;
         }
@@ -163,7 +195,7 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
 #pragma warning restore RS0030
             return text is null ? PasteOutcome.Empty : SecretInput.Accept(text, destination);
         }
-        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        catch (Exception e) when (IsUnreachable(e))
         {
             return PasteOutcome.Unavailable;
         }
@@ -172,7 +204,7 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
     /// <inheritdoc/>
     public async Task<PasteOutcome> TryPasteLinesIntoAsync(SecretBuffer destination)
     {
-        if (topLevel.Clipboard is not { } clipboard)
+        if (system() is not { } clipboard)
         {
             return PasteOutcome.Unavailable;
         }
@@ -184,28 +216,54 @@ internal sealed class AvaloniaClipboard(TopLevel topLevel) : IAppClipboard
 #pragma warning restore RS0030
             return text is null ? PasteOutcome.Empty : SecretInput.AcceptLines(text, destination);
         }
-        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        catch (Exception e) when (IsUnreachable(e))
         {
             return PasteOutcome.Unavailable;
         }
     }
 
     /// <inheritdoc/>
-    public async Task<bool> TryClearAsync()
-    {
-        if (topLevel.Clipboard is not { } clipboard)
-        {
-            return false;
-        }
+    /// <remarks>
+    /// Avalonia's own clear forgets whose copy is there even when Windows refuses it, and so could not be tried again. On Windows this holds
+    /// the clipboard instead, and nothing can be copied between the question and the clear. macOS and X11 have no hold and refuse no clear.
+    /// </remarks>
+    public Task<bool> TryClearAsync() =>
+        system() is { } clipboard ? InTurnAsync(clipboard, () => ClearAsync(clipboard)) : Task.FromResult(false);
 
+    private async Task<bool> ClearAsync(IClipboard clipboard)
+    {
         try
         {
-            await clipboard.ClearAsync().ConfigureAwait(true);
+            if (hold is null)
+            {
+                await clipboard.ClearAsync().ConfigureAwait(true);
+                return true;
+            }
+
+            using var held = await hold().ConfigureAwait(true);
+
+            if (held is null)
+            {
+                return false;
+            }
+
+            if (await AskAsync(clipboard).ConfigureAwait(true) is not false)
+            {
+                held.Empty();
+
+                // Asked once more, Avalonia lets go of the secret it kept for this copy.
+                await AskAsync(clipboard).ConfigureAwait(true);
+            }
+
             return true;
         }
-        catch (Exception e) when (e is PlatformNotSupportedException or InvalidOperationException or TimeoutException)
+        catch (Exception e) when (IsUnreachable(e))
         {
             return false;
         }
     }
+
+    // Windows answers a clipboard another program holds open with a COMException.
+    private static bool IsUnreachable(Exception e) =>
+        e is PlatformNotSupportedException or InvalidOperationException or TimeoutException or ExternalException;
 }

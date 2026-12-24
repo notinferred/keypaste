@@ -1,6 +1,4 @@
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -12,9 +10,9 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Items;
 using Keypaste.Desktop.ViewModels.Items;
@@ -91,12 +89,12 @@ public sealed class ItemPaneJourneyTests
             Assert.Equal(["https://github.com/login"], launcher.Opened.Select(uri => uri.AbsoluteUri));
             WindowInput.Hover(main, Named<CopyableValue>(main, "CopyUrl"));
             Press(main, Named<CopyableValue>(main, "CopyUrl").CopyButton!);
-            var copied = SHA256.HashData(Encoding.UTF8.GetBytes("https://github.com/login"));
+            var copied = ClipboardContents.Hash("https://github.com/login");
             await Eventually.HoldsAsync(
                 async () =>
                 {
                     WindowInput.Drain();
-                    return (await new AvaloniaClipboard(main).TryReadHashAsync())?.SequenceEqual(copied) == true;
+                    return (await ClipboardContents.HashAsync(main))?.SequenceEqual(copied) == true;
                 },
                 _wait,
                 "Copy never put the web address on the clipboard");

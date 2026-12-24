@@ -109,6 +109,8 @@ internal sealed partial class App : Application, IDisposable
     private bool _quitByPerson;
     private bool _quitAfterRemoval;
 
+    private readonly List<ClipboardCountdown> _copies = [];
+    private bool _clearingCopies;
     private bool _lockedAll;
     private bool _crashed;
     private Core.Settings.WindowLayout? _untouchedLayout;
@@ -119,6 +121,7 @@ internal sealed partial class App : Application, IDisposable
         AvaloniaXamlLoader.Load(this);
         _ = FontWeights.Pin(this, FontManager.Current);
         LightDismiss.Install();
+        TextCopies.Install();
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
         {
@@ -1391,6 +1394,13 @@ internal sealed partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(e);
 
+        // The quit already under way ends the app once the clipboard is given back, which takes seconds at most.
+        if (_clearingCopies)
+        {
+            e.Cancel = true;
+            return;
+        }
+
         // The Dock's Quit finishes an uninstall that waits for it, as Quit does; a logout or a shutdown never does.
         if (!_quitting && !_shuttingDown && RemovalInView is { FinishesAtQuit: true } && AskedByPerson(e))
         {
@@ -1416,7 +1426,7 @@ internal sealed partial class App : Application, IDisposable
             _updates?.InstallAtQuit(Environment.ProcessId);
         }
 
-        if (_shuttingDown || _shell is null)
+        if (_shuttingDown || (_shell is null && !_copies.Exists(copy => copy.IsUnfinished)))
         {
             Dispose();
 
@@ -1426,17 +1436,20 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _shuttingDown = true;
+        _clearingCopies = true;
         e.Cancel = true;
-
-        var shell = _shell;
 
         _ = Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            await shell.CloseClipboardAsync().ConfigureAwait(true);
+            await GiveBackClipboardAsync().ConfigureAwait(true);
+            _clearingCopies = false;
             await QuitAsync().ConfigureAwait(true);
             _desktop?.Shutdown();
         });
     }
+
+    // A shell that locked may still be trying to clear what it copied.
+    private Task GiveBackClipboardAsync() => Task.WhenAll(_copies.Select(copy => copy.CloseAsync()));
 
     /// <summary>
     /// Hides the window, so nothing reaches the screens it disposes, drops what <see cref="Dispose"/> drops, then waits
@@ -1561,7 +1574,6 @@ internal sealed partial class App : Application, IDisposable
         StopAnswering();
 
         var session = _session;
-        var shell = _shell;
         var desktop = _desktop ?? ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
 
         Dispatcher.UIThread.Post(async () =>
@@ -1573,11 +1585,7 @@ internal sealed partial class App : Application, IDisposable
                     await session.LockAsync(VaultLockReason.Shutdown).ConfigureAwait(true);
                 }
 
-                if (shell is not null)
-                {
-                    await shell.CloseClipboardAsync().ConfigureAwait(true);
-                }
-
+                await GiveBackClipboardAsync().ConfigureAwait(true);
                 await QuitAsync().ConfigureAwait(true);
             }
             finally
@@ -1646,6 +1654,7 @@ internal sealed partial class App : Application, IDisposable
         var removal = HandOverRemoval();
         _shell?.Dispose();
         _shell = null;
+        _copies.RemoveAll(copy => !copy.IsUnfinished);
 
         var next = _openNext;
         _openNext = null;
@@ -1859,6 +1868,8 @@ internal sealed partial class App : Application, IDisposable
             Vaults = _vaults,
         };
         _shell.TakeRemoval(removal);
+        _copies.RemoveAll(copy => !copy.IsUnfinished);
+        _copies.Add(_shell.Clipboard);
 
         _window.FindControl<ContentControl>("Root")!.Content =
             new ShellView { DataContext = _shell, Commands = _commands };

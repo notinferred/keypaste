@@ -378,7 +378,7 @@ internal static class AppLaunch
 
         public Task<bool> TrySetPlainAsync(string text) => inner.TrySetPlainAsync(text);
 
-        public Task<byte[]?> TryReadHashAsync() => inner.TryReadHashAsync();
+        public Task<bool?> IsStillOursAsync() => inner.IsStillOursAsync();
 
         public Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination) => inner.TryPasteIntoAsync(destination);
 

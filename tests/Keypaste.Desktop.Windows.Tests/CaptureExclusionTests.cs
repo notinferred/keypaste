@@ -53,32 +53,15 @@ public sealed class CaptureExclusionTests
     {
         Assert.SkipUnless(CaptureExclusion.IsOffered, "Display affinity 0x11 requires Windows 10 version 2004 or later.");
 
-        // Avalonia's Windows platform starts on an STA thread, once per process.
-        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var ui = new Thread(() =>
+        await AppUiThread.RunAsync(() =>
         {
-            try
-            {
-                CheckAppWindows();
-                finished.SetResult();
-            }
-            catch (Exception failure)
-            {
-                finished.SetException(failure);
-            }
-        })
-        {
-            IsBackground = true,
-        };
-        ui.SetApartmentState(ApartmentState.STA);
-        ui.Start();
-        await finished.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            CheckAppWindows();
+            return Task.CompletedTask;
+        });
     }
 
     private static void CheckAppWindows()
     {
-        Keypaste.Desktop.Program.BuildAvaloniaApp().SetupWithoutStarting();
-        using var app = Assert.IsType<App>(Application.Current);
         var home = Directory.CreateTempSubdirectory();
         try
         {

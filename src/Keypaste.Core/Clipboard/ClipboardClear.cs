@@ -1,15 +1,14 @@
 namespace Keypaste.Core.Clipboard;
 
 /// <summary>
-/// When a clipboard keypaste wrote to should be cleared, and the only copy of that rule.
+/// When a clipboard keypaste wrote to and read back should be cleared, and the only copy of that rule.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The rule is one line of logic and it is the wrong line to re-derive. Two front ends now put
-/// secrets on a clipboard and take them back: <c>keypaste get</c>, which blocks a terminal for the
-/// window, and the desktop app, which counts down in a corner of a window. They wait differently on
-/// purpose. What they must not do differently is decide, so the deciding lives here and the waiting
-/// lives in each of them.
+/// The rule is one line of logic and it is the wrong line to re-derive. It is for a front end that
+/// can only read a clipboard back, as <c>keypaste get</c> does through the platform's tools. The
+/// desktop app has a window, so it asks the system whether its copy is still the current one and
+/// reads nothing; both clear when they can't tell.
 /// </para>
 /// <para>
 /// <b>There is no clipboard here.</b> This namespace holds a decision, not a transport: the CLI

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -77,10 +75,10 @@ public sealed class SecretCopyParityTests
         var clipboard = new AvaloniaClipboard(window);
 
         Assert.True(await clipboard.TrySetSecretAsync(_current));
-        Assert.Equal(Hash(_current), await clipboard.TryReadHashAsync());
+        Assert.Equal(ClipboardContents.Hash(_current), await ClipboardContents.HashAsync(window));
 
         Assert.True(await clipboard.TryClearAsync());
-        Assert.NotEqual(Hash(_current), await clipboard.TryReadHashAsync());
+        Assert.NotEqual(ClipboardContents.Hash(_current), await ClipboardContents.HashAsync(window));
 
         window.Close();
     });
@@ -93,14 +91,14 @@ public sealed class SecretCopyParityTests
             using var screen = new ShellScreen();
             var value = await screen.Copy(surface);
 
-            Assert.Equal(Hash(value), await screen.Clipboard.TryReadHashAsync());
+            Assert.Equal(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
             Assert.True(screen.Shell.Clipboard.IsCounting);
 
             screen.Clock.Advance(ClipboardClear.DefaultWindow);
             await screen.Settle();
 
             Assert.False(screen.Shell.Clipboard.IsCounting);
-            Assert.NotEqual(Hash(value), await screen.Clipboard.TryReadHashAsync());
+            Assert.NotEqual(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
         });
 
     [Theory]
@@ -109,13 +107,13 @@ public sealed class SecretCopyParityTests
     {
         using var screen = new ShellScreen();
         var value = await screen.Copy(surface);
-        Assert.Equal(Hash(value), await screen.Clipboard.TryReadHashAsync());
+        Assert.Equal(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
 
         screen.Press(screen.Window.GetVisualDescendants().OfType<Button>()
             .Single(button => Equals(button.Content, "Clear now")));
         await screen.Settle();
 
-        Assert.NotEqual(Hash(value), await screen.Clipboard.TryReadHashAsync());
+        Assert.NotEqual(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
     });
 
     [Theory]
@@ -124,14 +122,14 @@ public sealed class SecretCopyParityTests
     {
         using var screen = new ShellScreen();
         var value = await screen.Copy(surface);
-        Assert.Equal(Hash(value), await screen.Clipboard.TryReadHashAsync());
+        Assert.Equal(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
 
         screen.Session.Lock(VaultLockReason.Manual);
         screen.Window.Content = null;
         screen.Shell.Dispose();
         await screen.Settle();
 
-        Assert.NotEqual(Hash(value), await screen.Clipboard.TryReadHashAsync());
+        Assert.NotEqual(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
     });
 
     /// <summary>
@@ -146,7 +144,7 @@ public sealed class SecretCopyParityTests
             using var screen = new ShellScreen();
             var value = await screen.CopyFilled(surface);
 
-            Assert.Equal(Hash(value), await screen.Clipboard.TryReadHashAsync());
+            Assert.Equal(ClipboardContents.Hash(value), await ClipboardContents.HashAsync(screen.Window));
             Assert.True(screen.Shell.Clipboard.IsCounting);
         });
 
@@ -161,7 +159,7 @@ public sealed class SecretCopyParityTests
             var subject = await screen.CopyRefused(surface);
 
             Assert.False(screen.Shell.Clipboard.IsCounting);
-            Assert.Equal(Hash(_before), await screen.Clipboard.TryReadHashAsync());
+            Assert.Equal(ClipboardContents.Hash(_before), await ClipboardContents.HashAsync(screen.Window));
             Assert.Equal($"{subject} {reason}, so it was not copied. Edit the item so keypaste can fill it in.", screen.Error);
         });
 
@@ -210,14 +208,13 @@ public sealed class SecretCopyParityTests
         await screen.Settle();
 
         Assert.False(screen.Shell.Clipboard.IsCounting);
-        var held = await screen.Clipboard.TryReadHashAsync();
-        Assert.NotEqual(Hash(_superseded), held);
-        Assert.NotEqual(Hash(_current), held);
+        var held = await ClipboardContents.HashAsync(screen.Window);
+        Assert.NotEqual(ClipboardContents.Hash(_superseded), held);
+        Assert.NotEqual(ClipboardContents.Hash(_current), held);
         Assert.Contains("changed since its history was read", entries.Error ?? string.Empty, StringComparison.Ordinal);
         Assert.NotSame(stale, entries.Detail.History.Rows[0]);
     });
 
-    private static byte[] Hash(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
 
     /// <summary>
     /// A rendered shell over a vault with an entry that has a history and a project, an item and a
