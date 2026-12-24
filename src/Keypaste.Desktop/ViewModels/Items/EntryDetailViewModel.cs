@@ -47,8 +47,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 {
     private SecretField? _generatedInto;
 
-    // Whether the new password holds the value the popover made for it, so Save remembers the settings it was made by.
-    private bool _passwordFromPopover;
+    // The settings the popover last made the new password by, which Save remembers on the item whatever another field was given since.
+    private SecretRecipe? _passwordRecipe;
 
     // Whether a Use in this edit moved the generator's settings on from those the item remembers.
     private bool _usedInEdit;
@@ -966,10 +966,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         CloseGenerator();
 
-        // A generated value still in this edit keeps its own settings until replaced.
-        var saved = field.IsGenerated ? null : _usedInEdit ? Generator.Recipe : ReadGeneratorSettings();
+        // The item's settings are its password's, which starts from them whatever another field was given in this edit.
+        // Another field's generated value keeps its own settings until replaced.
+        var forPassword = ReferenceEquals(field, NewPassword);
+        var remembered = ReadGeneratorSettings();
+        var saved = forPassword ? _passwordRecipe ?? remembered
+            : field.IsGenerated ? null
+            : _usedInEdit ? Generator.Recipe
+            : remembered;
         GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
-            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database);
+            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database, replaced: forPassword ? remembered : null);
     }
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.
@@ -991,7 +997,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         field.TakeFrom(value);
         _generatedInto = field;
         _usedInEdit = true;
-        _passwordFromPopover |= ReferenceEquals(field, NewPassword);
+
+        if (ReferenceEquals(field, NewPassword))
+        {
+            _passwordRecipe = Generator.Recipe;
+        }
+
         Report(null);
     }
 
@@ -1044,6 +1055,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         if (Generator.Recipe is { } recipe)
         {
             field.Generate(recipe);
+
+            if (_passwordRecipe is not null && ReferenceEquals(field, NewPassword))
+            {
+                _passwordRecipe = recipe;
+            }
 
             if (wasWithdrawn)
             {
@@ -2588,7 +2604,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         IsEditing = false;
         Loosening = null;
         _usedInEdit = false;
-        _passwordFromPopover = false;
+        _passwordRecipe = null;
         TitlePaste.Forget();
         UsernamePaste.Forget();
         UrlPaste.Forget();
@@ -2663,12 +2679,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         // Bind approval to the row and the exact change shown, even if the edit changes while the question is open.
-        var looser = AllEditedFields.Where(row => !row.IsNew && row.IsNamed && !row.LooseningConfirmed && Loosens(row.OpenedType, row.Type))
-            .Select(row => (Row: row, Name: row.Name.Trim(), row.Type)).ToList();
+        var looser = AllEditedFields.Where(row => !row.IsNew && row.TypeChanged && !row.LooseningConfirmed)
+            .Select(row => (Row: row, Name: row.Name.Trim(), From: HeldTypeOf(row.OpenedName!) is { } held ? FieldTypes.Stricter(row.OpenedType, held) : row.OpenedType, row.Type))
+            .Where(change => Loosens(change.From, change.Type)).ToList();
 
         if (looser.Count > 0)
         {
-            AskLoosening([.. looser.Select(change => (change.Name, change.Row.OpenedType, change.Type))], () =>
+            AskLoosening([.. looser.Select(change => (change.Name, change.From, change.Type))], () =>
             {
                 if (_disposed || !SaveCommand.CanExecute(null) || looser.Any(change => !AllEditedFields.Contains(change.Row)))
                 {
@@ -2696,7 +2713,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         var others = OtherUserChanges();
         // Only a password the popover made, and nobody typed over, says which settings the item last used.
-        var usedRecipe = _passwordFromPopover && NewPassword.IsGenerated ? Generator.Recipe : null;
+        var usedRecipe = NewPassword.IsGenerated ? _passwordRecipe : null;
         var name = Name;
         var path = _entryPath;
         var groupPath = GroupPath;

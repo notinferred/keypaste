@@ -17,6 +17,10 @@ internal sealed class SelectableReveal : RevealedValue
     internal static readonly StyledProperty<IBrush?> CaretBrushProperty =
         AvaloniaProperty.Register<SelectableReveal, IBrush?>(nameof(CaretBrush));
 
+    /// <summary>What a shown passphrase has between its words, so its lines end there and no word is cut, or null for a value that fills its lines.</summary>
+    internal static readonly StyledProperty<char?> BreaksAfterProperty =
+        AvaloniaProperty.Register<SelectableReveal, char?>(nameof(BreaksAfter));
+
     private int _anchor;
     private int _caret;
 
@@ -25,7 +29,11 @@ internal sealed class SelectableReveal : RevealedValue
     private double? _column;
     private IPointer? _drag;
 
-    static SelectableReveal() => AffectsRender<SelectableReveal>(SelectionBrushProperty, CaretBrushProperty);
+    static SelectableReveal()
+    {
+        AffectsRender<SelectableReveal>(SelectionBrushProperty, CaretBrushProperty, BreaksAfterProperty);
+        AffectsMeasure<SelectableReveal>(BreaksAfterProperty);
+    }
 
     internal IBrush? SelectionBrush
     {
@@ -37,6 +45,12 @@ internal sealed class SelectableReveal : RevealedValue
     {
         get => GetValue(CaretBrushProperty);
         set => SetValue(CaretBrushProperty, value);
+    }
+
+    internal char? BreaksAfter
+    {
+        get => GetValue(BreaksAfterProperty);
+        set => SetValue(BreaksAfterProperty, value);
     }
 
     internal int SelectionStart => Math.Min(_anchor, _caret);
@@ -262,7 +276,7 @@ internal sealed class SelectableReveal : RevealedValue
 
     // The value is drawn, measured and pointed at through this one layout: its coloured runs can wrap where one colour would not.
     private TextLayout Lines(double width) =>
-        LinesStyle.Layout(Rendered, Math.Max(1, width), 0);
+        (LinesStyle with { BreaksAfter = BreaksAfter }).Layout(Rendered, Math.Max(1, width), 0);
 
     // A keyboard stop needs a name. A control peer has no text, value or selection provider.
     protected override AutomationPeer OnCreateAutomationPeer() => new ControlAutomationPeer(this);

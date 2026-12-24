@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
@@ -218,6 +219,93 @@ public sealed class GeneratorSelectionTests
         }
     });
 
+    /// <summary>A line that ends inside a word makes the word hard to read back, so a passphrase's lines end after what stands between its words.</summary>
+    [Theory]
+    [InlineData(100, ".")]
+    [InlineData(100, "_")]
+    [InlineData(200, ",")]
+    public Task A_passphrases_lines_end_between_its_words_and_it_is_still_one_value(int zoom, string separator) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        try
+        {
+            using var shell = new RenderedShell("keypaste-generator-words-");
+            shell.Window.MinWidth = 720;
+            shell.Window.Width = 720;
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            var generator = shell.Shell.GeneratorPopover!.Generator;
+            generator.Length = GeneratorViewModel.MaximumLength;
+            generator.Symbols = false;
+            shell.Settle();
+            var preview = shell.Named<SelectableReveal>("GeneratedValue");
+            Assert.True(preview.Focus(NavigationMethod.Tab));
+            Assert.Null(preview.BreaksAfter);
+            var full = Lines(shell, preview)[0].Length;
+
+            generator.WordCount = 12;
+            generator.AddNumber = true;
+            generator.Separator = separator;
+            generator.UseWords = true;
+            shell.Settle();
+            var value = preview.Rendered;
+            var lines = Lines(shell, preview);
+            Assert.Equal(value, string.Concat(lines));
+            Assert.True(lines.Count > 1);
+            AssertFilledWithWholeWords(lines, separator, full);
+
+            // The one digit keeps its colour, and it is selected where it is drawn.
+            var digit = value.AsSpan().IndexOfAnyInRange('0', '9');
+            Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
+
+            for (var at = 0; at < digit; at++)
+            {
+                Press(shell, PhysicalKey.ArrowRight, RawInputModifiers.None);
+            }
+
+            Press(shell, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+            Assert.Equal((digit, 1), (preview.SelectionStart, preview.SelectionLength));
+            var drawn = Painted(shell, preview, RevealedValue.DigitBrushProperty);
+            var highlight = Painted(shell, preview, SelectableReveal.SelectionBrushProperty);
+            Assert.True(highlight.Contains(drawn), $"The digit is drawn at {drawn} and the highlight at {highlight}.");
+            Painted(shell, preview, RevealedValue.SymbolBrushProperty);
+
+            Press(shell, PhysicalKey.A, RawInputModifiers.Control);
+            Assert.Equal(value.Length, preview.SelectionLength);
+            Press(shell, PhysicalKey.C, RawInputModifiers.Control);
+            Assert.True(shell.Clipboard.Content == value);
+        }
+        finally
+        {
+            InterfaceZoom.ActualSize();
+        }
+    });
+
+    /// <summary>A separator left to start the next line would read as part of the word after it, so a word stays on a line only where its separator fits too.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_word_stays_on_a_line_only_with_the_separator_after_it(bool fits) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-fit-");
+        shell.Window.MinWidth = 720;
+        shell.Window.Width = 720;
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Shell.GeneratorPopover!.Generator.Length = GeneratorViewModel.MaximumLength;
+        shell.Settle();
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
+        Assert.True(preview.Focus(NavigationMethod.Tab));
+        var full = Lines(shell, preview)[0].Length;
+
+        var first = new string('a', full - "word.".Length - 1) + ".";
+        preview.BreaksAfter = '.';
+        preview.Source = new FixedValue(first + (fits ? "word.last" : "words.last"));
+        preview.BeginReveal();
+        shell.Settle();
+        var lines = Lines(shell, preview);
+        Assert.Equal(fits ? [first + "word.", "last"] : [first, "words.last"], lines);
+        AssertFilledWithWholeWords(lines, ".", full);
+    });
+
     [Theory]
     [InlineData(FlowDirection.LeftToRight)]
     [InlineData(FlowDirection.RightToLeft)]
@@ -300,7 +388,7 @@ public sealed class GeneratorSelectionTests
 
         shell.Settle();
         var preview = shell.Named<SelectableReveal>("GeneratedValue");
-        Assert.Same(shell.Named<Button>("RegenerateGenerated"), shell.Window.FocusManager!.GetFocusedElement());
+        Assert.Same(shell.Named<Button>("UseGenerated"), shell.Window.FocusManager!.GetFocusedElement());
         // An enabled Edit menu command takes its shortcut before the focused control sees it on macOS.
         Assert.False(select.Command!.CanExecute(null));
         Assert.False(copy.Command.CanExecute(null));
@@ -333,7 +421,7 @@ public sealed class GeneratorSelectionTests
     });
 
     [Fact]
-    public Task Use_takes_the_whole_password_while_a_range_is_selected() => HeadlessSession.On(() =>
+    public Task Apply_takes_the_whole_password_while_a_range_is_selected() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-use-range-");
         var detail = shell.OpenPane();
@@ -382,7 +470,7 @@ public sealed class GeneratorSelectionTests
         Assert.True(shell.Clipboard.Content == preview.Rendered);
 
         Press(shell, PhysicalKey.A, RawInputModifiers.Control);
-        panel.Generator.MinimumDigits = panel.Generator.Length;
+        panel.Generator.Uppercase = panel.Generator.Lowercase = panel.Generator.Digits = panel.Generator.Symbols = false;
         shell.Settle();
         Assert.NotNull(panel.Generator.Error);
         Assert.False(panel.Value.HasValue);
@@ -392,7 +480,7 @@ public sealed class GeneratorSelectionTests
         Assert.False(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
         Press(shell, PhysicalKey.C, RawInputModifiers.Control);
         Assert.Equal(1, shell.Clipboard.SetCount);
-        panel.Generator.MinimumDigits = 0;
+        panel.Generator.Uppercase = panel.Generator.Lowercase = panel.Generator.Digits = panel.Generator.Symbols = true;
         shell.Settle();
         Assert.True(preview.IsRevealed);
         Assert.True(preview.Focus(NavigationMethod.Tab));
@@ -449,9 +537,9 @@ public sealed class GeneratorSelectionTests
     {
         using var shell = new RenderedShell("keypaste-generator-setting-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
-        shell.Shell.GeneratorPopover!.Generator.IsAdvancedOpen = true;
+        shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
         shell.Settle();
-        var box = shell.Named<TextBox>("SymbolSetBox");
+        var box = shell.Named<NumericUpDown>("LengthNumber").GetVisualDescendants().OfType<TextBox>().Single();
         Assert.True(box.Focus(NavigationMethod.Tab));
         Press(shell, PhysicalKey.A, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         Assert.True(box.IsFocused);
@@ -527,6 +615,35 @@ public sealed class GeneratorSelectionTests
         Press(shell, PhysicalKey.C, modifiers == RawInputModifiers.None ? RawInputModifiers.Control : modifiers);
         Assert.True(shell.Clipboard.Content == preview.Rendered);
     });
+
+    private static void AssertFilledWithWholeWords(List<string> lines, string separator, int full)
+    {
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            Assert.EndsWith(separator, lines[i], StringComparison.Ordinal);
+            var ends = lines[i + 1].IndexOf(separator, StringComparison.Ordinal);
+            var next = ends < 0 ? lines[i + 1].Length : ends + separator.Length;
+            Assert.True(lines[i].Length + next > full, $"Line {i} had room for the next word.");
+        }
+    }
+
+    // Each line as the keyboard selects it, from its start to its end.
+    private static List<string> Lines(RenderedShell shell, SelectableReveal preview)
+    {
+        List<string> found = [];
+        Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
+
+        do
+        {
+            Press(shell, PhysicalKey.Home, RawInputModifiers.None);
+            Press(shell, PhysicalKey.End, RawInputModifiers.Shift);
+            found.Add(preview.Rendered.Substring(preview.SelectionStart, preview.SelectionLength));
+            Press(shell, PhysicalKey.ArrowDown, RawInputModifiers.None);
+        }
+        while (found.Sum(line => line.Length) < preview.Rendered.Length && found.Count < preview.Rendered.Length);
+
+        return found;
+    }
 
     /// <summary>Where <paramref name="brush"/> paints in the window: the pixels that change once it paints nothing.</summary>
     private static Rect Painted(RenderedShell shell, SelectableReveal preview, StyledProperty<IBrush?> brush)

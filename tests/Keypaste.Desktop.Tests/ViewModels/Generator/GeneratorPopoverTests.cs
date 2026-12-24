@@ -15,6 +15,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Generator;
 using Xunit;
@@ -364,7 +365,7 @@ public sealed class GeneratorPopoverTests : IDisposable
             var choices = popover.Generator;
             choices.Length = 44;
             choices.Uppercase = false;
-            choices.MinimumDigits = 2;
+            choices.AvoidsLookalikes = true;
             choices.UseWords = true;
             choices.WordCount = 9;
             choices.Capitalize = true;
@@ -392,7 +393,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         restored.UseWords = false;
         Assert.Equal(44, restored.Length);
         Assert.False(restored.Uppercase);
-        Assert.Equal(2, restored.MinimumDigits);
+        Assert.True(restored.AvoidsLookalikes);
         Assert.Null(restored.Error);
         var file = File.ReadAllText(Keypaste.Core.Home.KeypasteHome.SettingsPath(vault.Home));
         Assert.DoesNotContain(preview, file, StringComparison.Ordinal);
@@ -407,9 +408,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         shell.Shell.OpenGeneratorCommand.Execute(null);
         var first = shell.Shell.GeneratorPopover!;
         first.Generator.Length = 44;
-        first.Generator.SymbolSet = "~!~#@!";
-        first.Generator.LeaveOut = "zZ1!ü zZ";
-        first.Generator.MinimumDigits = 2;
+        first.Generator.AvoidsLookalikes = true;
         first.Generator.UseWords = true;
         first.Generator.Separator = "\\";
         first.Generator.WordCount = 9;
@@ -422,8 +421,9 @@ public sealed class GeneratorPopoverTests : IDisposable
         var settings = Keypaste.Core.Settings.AppSettings.Load(file);
         var options = Assert.IsType<Keypaste.Core.Settings.GeneratorOptions>(settings.Generator);
         Assert.Equal(600, settings.IdleTimeoutSeconds);
-        Assert.Equal("!#@~", options.Password.SymbolSet);
-        Assert.Equal("!1Zz", options.Password.Excluded);
+        Assert.Null(options.Password.SymbolSet);
+        Assert.Equal(PasswordGenerator.Lookalikes.Order(), options.Password.Excluded!.Order());
+        Assert.Equal((0, 0), (options.Password.MinimumDigits, options.Password.MinimumSymbols));
         Assert.Equal('\\', options.Passphrase.Separator);
         Assert.True(options.UseWords);
 
@@ -435,6 +435,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.False(safe.Generator.Symbols);
         Assert.False(safe.Generator.UseWords);
         Assert.All(safe.Reveal()!, c => Assert.True(char.IsAsciiLetterOrDigit(c)));
+        Assert.Equal((".", false), (safe.Generator.Separator, safe.Generator.HasOtherSeparator));
         safe.CancelCommand.Execute(null);
         Assert.False(database.Password.HasValue);
         Assert.Equal(options, shell.Shell.Preferences.Current.Generator);
@@ -502,7 +503,76 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.False(popover.Generator.Symbols);
         Assert.All(popover.Reveal()!, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
         popover.CancelCommand.Execute(null);
-        Assert.Equal("@", shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
+        Assert.Equal(PasswordRecipe.Default.Alphabet, shell.Shell.Preferences.Current.Generator!.Password.Alphabet);
+    });
+
+    /// <summary>The command line saves a site's rules on an item. No choice here says them, and the app's next password still fits them and leaves them saved.</summary>
+    [Fact]
+    public Task An_items_saved_rules_stay_in_force_and_stay_saved() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-rules-");
+        var name = new EntryName(string.Empty, "github");
+        var rules = PasswordRecipe.Default with { Length = 24, SymbolSet = "-_", Excluded = "xyz", MinimumDigits = 3, MinimumSymbols = 2, MaximumRepeating = 2 };
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, SecretRecipe.For(rules)));
+        var detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        shell.Settle();
+        var popover = detail.NewPasswordGenerator!;
+        popover.Generator.Length = 30;
+
+        for (var i = 0; i < 20; i++)
+        {
+            popover.RegenerateCommand.Execute(null);
+            var value = popover.Reveal()!;
+            Assert.Equal(30, value.Length);
+            Assert.All(value, character => Assert.True(char.IsAsciiLetterOrDigit(character) || character is '-' or '_'));
+            Assert.DoesNotContain(value, character => character is 'x' or 'y' or 'z');
+            Assert.True(value.Count(char.IsAsciiDigit) >= 3 && value.Count(character => character is '-' or '_') >= 2);
+        }
+
+        popover.UseCommand.Execute(null);
+        shell.Settle();
+        detail.SaveCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(SecretRecipe.For(rules with { Length = 30 }), shell.Session.Unlocked!.ReadGeneratorSettings(name));
+
+        // They are the item's own, so nothing else on this device takes them.
+        Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
+        Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.Excluded);
+        Assert.Equal(30, shell.Shell.Preferences.Current.Generator!.Password.Length);
+    });
+
+    /// <summary>A project's variables share one form, and the rules one item saved are no other item's.</summary>
+    [Fact]
+    public Task An_items_saved_rules_never_reach_the_next_variables_item() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-next-", vault => new EnvStore(vault).Set("billing", EnvProfileNames.Default, "MAIL_KEY", "mail-value"));
+        var project = shell.OpenProject();
+        var ruled = project.Variables.Single(row => row.Key == "STRIPE_KEY");
+        var plain = project.Variables.Single(row => row.Key == "MAIL_KEY");
+        Assert.NotEqual(ruled.Source.HeldBy, plain.Source.HeldBy);
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_", MinimumDigits = 3 });
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(ruled.Source.HeldBy, rules));
+
+        Assert.Equal(rules, Replace(ruled));
+        Assert.Null(shell.Shell.Preferences.Current.Generator);
+        Assert.Equal(SecretRecipe.For(PasswordRecipe.Default), Replace(project.Variables.Single(row => row.Key == "MAIL_KEY")));
+
+        // Applies the generator's first value to a variable, opens it again on that value and saves; what the item then remembers.
+        SecretRecipe? Replace(EnvVariableRow row)
+        {
+            project.BeginReplace(row);
+            project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+            var made = project.ReplacementGenerator!.Generator.Recipe;
+            project.ReplacementGenerator.UseCommand.Press();
+            project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+            Assert.Equal(made, project.ReplacementGenerator!.Generator.Recipe);
+            project.ReplacementGenerator.CancelCommand.Execute(null);
+            project.ConfirmReplaceCommand.Press();
+            shell.Settle();
+            Assert.False(project.IsReplacing);
+            return shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.HeldBy);
+        }
     });
 
     [Fact]
@@ -588,7 +658,6 @@ public sealed class GeneratorPopoverTests : IDisposable
         shell.Shell.OpenGeneratorCommand.Execute(null);
         var standalone = shell.Shell.GeneratorPopover!;
         standalone.Generator.Length = 43;
-        standalone.Generator.SymbolSet = "@";
         standalone.CancelCommand.Execute(null);
         shell.Settle();
         Assert.Equal(43, shell.Shell.Preferences.Current.Generator!.Password.Length);
@@ -617,7 +686,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         current.GeneratePasswordCommand.Execute(null);
         var remembered = current.NewPasswordGenerator!;
         Assert.Equal(37, remembered.Generator.Length);
-        remembered.Generator.IsAdvancedOpen = true;
+        remembered.OpenMoreCommand.Execute(null);
         remembered.RegenerateCommand.Execute(null);
         remembered.CancelCommand.Execute(null);
         Assert.Equal(28, shell.Shell.Preferences.Current.Generator!.Password.Length);
@@ -789,6 +858,88 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(popover.IsWeak);
         Assert.Contains(nameof(GeneratorPopoverViewModel.Strength), raised);
         Assert.Contains(nameof(GeneratorPopoverViewModel.StrengthShare), raised);
+    }
+
+    /// <summary>
+    /// KeePass's estimator reads a passphrase as random letters, so it rates six words from the list at about twice what their draw carries.
+    /// </summary>
+    [Fact]
+    public void A_passphrase_is_rated_no_higher_than_its_draw()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        popover.Generator.UseWords = true;
+
+        Assert.True(PasswordStrength.EstimateBits(popover.Reveal()) > 100);
+        Assert.Equal((uint)popover.Generator.Recipe!.Value.Bits, popover.StrengthBits);
+        Assert.InRange(popover.StrengthBits!.Value, 77u, 78u);
+        Assert.True(popover.IsGood);
+        Assert.Equal("Password quality: Good", popover.Quality);
+    }
+
+    /// <summary>A value keeps the rating of its own draw, whatever another field's generator was set to since.</summary>
+    [Fact]
+    public void A_passphrase_carries_its_rating_into_the_field_it_fills()
+    {
+        using var clipboard = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var made = new SecretField(clipboard);
+        using var field = new SecretField(clipboard);
+        made.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+
+        field.TakeFrom(made);
+        Assert.InRange(field.EstimateBits()!.Value, 77u, 78u);
+
+        field.Generate(SecretRecipe.For(PasswordRecipe.Default));
+        Assert.True(field.EstimateBits() > 100);
+
+        // Past 256 characters KeePass's estimator doesn't run, and the draw still says what it carries.
+        var longest = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = PasswordGenerator.MaximumWords });
+        do
+        {
+            field.Generate(longest);
+        }
+        while (field.Length <= 256);
+
+        Assert.Equal((uint)longest.Bits, field.EstimateBits());
+    }
+
+    [Fact]
+    public void The_popover_opens_without_its_settings_and_opens_them_step_by_step()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        var ready = popover.Reveal();
+
+        Assert.Equal((false, false, false), (popover.IsSettingsOpen, popover.IsMoreOpen, popover.OffersMore));
+        Assert.Equal("Change length or characters", popover.SettingsLabel);
+
+        popover.OpenSettingsCommand.Execute(null);
+        Assert.Equal((true, false, true), (popover.IsSettingsOpen, popover.IsMoreOpen, popover.OffersMore));
+
+        popover.OpenMoreCommand.Execute(null);
+        Assert.Equal((true, true, false), (popover.IsSettingsOpen, popover.IsMoreOpen, popover.OffersMore));
+
+        // Opening settings changes none, so the value on screen stays.
+        Assert.Equal(ready, popover.Reveal());
+        Assert.False(popover.OffersHistory);
+    }
+
+    [Fact]
+    public void A_passphrase_opens_all_its_settings_at_once()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        popover.Generator.UseWords = true;
+
+        Assert.Equal("Change words or separator", popover.SettingsLabel);
+        popover.OpenSettingsCommand.Execute(null);
+        Assert.True(popover.IsMoreOpen);
     }
 
     /// <summary>
@@ -1028,6 +1179,163 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(field.HasValue);
         Assert.True(closed);
     }
+
+    /// <summary>The rules an item saved are its password's, so a passphrase given to another of its fields in the same edit leaves them.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_fields_passphrase_leaves_the_passwords_saved_rules(bool passwordFirst)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { Length = 24, SymbolSet = "-_", MinimumDigits = 3 });
+        Assert.True(context.Vault.RememberGeneratorSettings(_checking, rules));
+        var detail = context.Open(_checking);
+        detail.EditCommand.Press();
+
+        if (passwordFirst)
+        {
+            ApplyPassword();
+            ApplyPassphrase();
+            // Opened again, the password's generator still holds the settings that made it.
+            detail.OpenGeneratorCommand.Execute(null);
+            Assert.Equal(rules, detail.NewPasswordGenerator!.Generator.Recipe);
+            detail.CloseGeneratorCommand.Execute(null);
+        }
+        else
+        {
+            ApplyPassphrase();
+            ApplyPassword();
+        }
+
+        detail.SaveCommand.Press();
+
+        Assert.False(detail.IsEditing);
+        Assert.Equal(rules, context.Vault.ReadGeneratorSettings(_checking));
+        Assert.Contains(PasswordGenerator.DefaultSeparator, context.Vault.ReadField(_checking, "PIN")!);
+
+        void ApplyPassword()
+        {
+            detail.OpenGeneratorCommand.Execute(null);
+            Assert.Equal(rules, detail.NewPasswordGenerator!.Generator.Recipe);
+            detail.NewPasswordGenerator.UseCommand.Press();
+        }
+
+        void ApplyPassphrase()
+        {
+            detail.OpenFieldGeneratorCommand.Execute(Edited(detail, "PIN").Value);
+            detail.GeneratorPopover!.Generator.UseWords = true;
+            detail.GeneratorPopover.UseCommand.Press();
+        }
+    }
+
+    /// <summary>A passphrase tried on the password hides the item's rules, and going back to Password brings them back whatever was done in between.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Going_back_from_a_passphrase_keeps_the_saved_rules_after_another_field_was_given_a_value(bool fieldTakesWords, bool cancels)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { Length = 24, SymbolSet = "-_", MinimumDigits = 3 });
+        Assert.True(context.Vault.RememberGeneratorSettings(_checking, rules));
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.NewPasswordGenerator!.Generator.UseWords = true;
+        detail.NewPasswordGenerator.UseCommand.Press();
+        detail.OpenFieldGeneratorCommand.Execute(Edited(detail, "PIN").Value);
+        detail.GeneratorPopover!.Generator.UseWords = fieldTakesWords;
+        detail.GeneratorPopover.UseCommand.Press();
+
+        if (cancels)
+        {
+            detail.CancelCommand.Execute(null);
+            detail.EditCommand.Press();
+        }
+
+        detail.OpenGeneratorCommand.Execute(null);
+        Assert.Equal(!cancels, detail.NewPasswordGenerator!.RulesNote is not null);
+        detail.NewPasswordGenerator.Generator.UseWords = false;
+        Assert.Equal(rules, detail.NewPasswordGenerator.Generator.Recipe);
+        detail.NewPasswordGenerator.UseCommand.Press();
+        detail.SaveCommand.Press();
+
+        Assert.False(detail.IsEditing);
+        Assert.Equal(rules, context.Vault.ReadGeneratorSettings(_checking));
+    }
+
+    /// <summary>A passphrase applied to the password replaces the item's rules, so the popover says it first, and only where it is so.</summary>
+    [Fact]
+    public Task The_popover_says_when_a_passphrase_replaces_the_items_saved_rules() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-replaces-");
+        var name = new EntryName(string.Empty, "github");
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_" });
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, rules));
+        var detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.GeneratorPopover!.OpenMoreCommand.Execute(null);
+        shell.Settle();
+        var note = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "GeneratorRulesNote");
+        var live = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live"));
+        Assert.False(note.IsEffectivelyVisible);
+
+        shell.Tap(shell.Named<RadioButton>("PassphraseKind"));
+        shell.Settle();
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal("This replaces the password rules saved on this item.", note.Text);
+        Assert.Equal(note.Text, live.Text);
+
+        shell.Tap(shell.Named<RadioButton>("PasswordKind"));
+        shell.Settle();
+        Assert.False(note.IsEffectivelyVisible);
+
+        // Another field's passphrase leaves the rules.
+        detail.OpenFieldGeneratorCommand.Execute(Edited(detail, "API_TOKEN").Value);
+        detail.GeneratorPopover!.Generator.UseWords = true;
+        shell.Settle();
+        Assert.False(note.IsEffectivelyVisible);
+        detail.GeneratorPopover.UseCommand.Press();
+
+        // Opened again on the applied passphrase, it still replaces what is saved.
+        detail.OpenGeneratorCommand.Execute(null);
+        detail.GeneratorPopover!.Generator.UseWords = true;
+        detail.GeneratorPopover.UseCommand.Press();
+        Assert.Equal(rules, shell.Session.Unlocked!.ReadGeneratorSettings(name));
+        detail.OpenGeneratorCommand.Execute(null);
+        Assert.NotNull(detail.GeneratorPopover!.RulesNote);
+        detail.CloseGeneratorCommand.Execute(null);
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.Equal(SecretRecipeKind.Words, shell.Session.Unlocked!.ReadGeneratorSettings(name)!.Value.Kind);
+
+        // Remembered choices are no rules, so nothing is said of them.
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, SecretRecipe.For(PasswordRecipe.Default with { Length = 32 })));
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.GeneratorPopover!.Generator.UseWords = true;
+        Assert.Null(detail.GeneratorPopover.RulesNote);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_variables_passphrase_says_it_replaces_its_items_rules_only_where_there_are_some(bool ruled) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-replaces-variable-");
+        var project = shell.OpenProject();
+        var row = project.Variables[0];
+        Assert.True(!ruled || shell.Session.Unlocked!.RememberGeneratorSettings(row.Source.HeldBy, SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_" })));
+        project.BeginReplace(row);
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        Assert.Null(project.ReplacementGenerator!.RulesNote);
+        project.ReplacementGenerator.Generator.UseWords = true;
+        Assert.Equal(ruled, project.ReplacementGenerator.RulesNote is not null);
+
+        project.ReplacementGenerator.UseCommand.Press();
+        project.ConfirmReplaceCommand.Press();
+        shell.Settle();
+        Assert.Equal(SecretRecipeKind.Words, shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.HeldBy)!.Value.Kind);
+    });
 
     [Fact]
     public void Save_remembers_no_settings_when_the_popovers_password_was_typed_over_or_the_value_was_a_custom_field()

@@ -668,7 +668,7 @@
   <Thickness x:Key="KpSheetFootMargin">0,4,0,0</Thickness>
   <Thickness x:Key="KpSheetPinnedFootMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetFooterGap">8</x:Double>
-  <x:Double x:Key="KpGeneratorWidth">520</x:Double>
+  <x:Double x:Key="KpGeneratorWidth">340</x:Double>
   <!-- The type menu groups the choices in two columns, with a legend below the special types. -->
   <x:Double x:Key="KpTypeMenuWidth">440</x:Double>
   <x:Double x:Key="KpTypeMenuColumnSpacing">8</x:Double>
@@ -712,10 +712,15 @@
   <x:Double x:Key="KpGeneratorPopoverGap">6</x:Double>
   <x:Double x:Key="KpGeneratorPopoverEdge">8</x:Double>
   <x:Double x:Key="KpGeneratorPopoverTop">56</x:Double>
-  <Thickness x:Key="KpGeneratorValuePadding">4,2,4,12</Thickness>
+  <Thickness x:Key="KpGeneratorValuePadding">12,8,6,8</Thickness>
+  <Thickness x:Key="KpGeneratorOpenMargin">4,8,0,0</Thickness>
+  <Thickness x:Key="KpGeneratorStrengthMargin">4,10,4,0</Thickness>
+  <x:Double x:Key="KpGeneratorStrengthSpacing">4</x:Double>
+  <x:Double x:Key="KpGeneratorCheckHeight">30</x:Double>
   <x:Double x:Key="KpGeneratorValueFontSize">15</x:Double>
   <!-- Three lines of 15 px JetBrains Mono (1.32 em) keep a slider still as the value grows. -->
   <x:Double x:Key="KpGeneratorValueHeight">59.4</x:Double>
+  <Thickness x:Key="KpGeneratorValueBarRoom">0,0,10,0</Thickness>
   <x:Double x:Key="KpGeneratorValueSpacing">2</x:Double>
   <x:Double x:Key="KpGeneratorValueButtonSize">24</x:Double>
   <x:Double x:Key="KpGeneratorValueIconSize">15</x:Double>
@@ -727,11 +732,8 @@
   <x:Double x:Key="KpGeneratorChipHeight">24</x:Double>
   <Thickness x:Key="KpGeneratorChipPadding">9,0</Thickness>
   <x:Double x:Key="KpGeneratorChipSpacing">4</x:Double>
-  <x:Double x:Key="KpGeneratorNumberWidth">22</x:Double>
   <x:Double x:Key="KpGeneratorInputHeight">26</x:Double>
   <x:Double x:Key="KpGeneratorInputNumberWidth">34</x:Double>
-  <x:Double x:Key="KpGeneratorDisclosureHeight">30</x:Double>
-  <x:Double x:Key="KpGeneratorDisclosureIconSize">12</x:Double>
   <Thickness x:Key="KpGeneratorErrorPadding">4,4,4,0</Thickness>
   <x:Double x:Key="KpGeneratorFootSpacing">6</x:Double>
   <Thickness x:Key="KpGeneratorFootMargin">0,10,0,4</Thickness>
@@ -781,8 +783,6 @@
   <x:Double x:Key="KpFoundFileRowHeight">48</x:Double>
   <x:Double x:Key="KpFoundFileFirstRowHeight">47</x:Double>
   <Thickness x:Key="KpEyeOutset">4,0,-5,0</Thickness>
-  <!-- A full-window field's eye: 4 after the value, its target ending at the field's edge, its icon at the target's end. -->
-  <Thickness x:Key="KpEyeGap">4,0,0,0</Thickness>
   <x:Double x:Key="KpEyeTarget">24</x:Double>
   <!-- Puts an eye at the top of a value's lines level with the first, whose room is 2 taller. -->
   <TranslateTransform x:Key="KpEyeToFirstLine" Y="1" />

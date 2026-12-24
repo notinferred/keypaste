@@ -174,7 +174,7 @@ internal sealed record DrawnTool(string Name, string? Sub, bool Chosen, bool Off
 
 /// <summary>An activity log row: when, who and whether an agent, what happened with its result after a " · ", and whether it was edited outside keypaste.</summary>
 internal sealed record DrawnLogRow(string When, string Who, bool Agent, string What, bool Edited = false);
-/// <summary>The generator: the choices drawn on and off by their words, each setting's row as its label and value, Advanced open, and its error line.</summary>
+/// <summary>The generator: the choices drawn on and off by their words, each setting's row as its label and value, More open, and its error line.</summary>
 internal sealed record DrawnGenerator(IReadOnlyList<string>? On, IReadOnlyList<string>? Off, IReadOnlyList<IReadOnlyList<string>>? Rows, bool Advanced, string? Error);
 
 /// <summary>A value the generator history keeps: the item it was made for, when it was kept as the sheet says it, and whether the pointer is on its row.</summary>

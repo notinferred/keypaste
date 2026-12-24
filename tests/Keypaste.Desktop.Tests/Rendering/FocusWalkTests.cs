@@ -136,33 +136,6 @@ public sealed class FocusWalkTests
         Assert.True(drawn);
     });
 
-    [Fact]
-    public Task An_unavailable_new_value_keeps_the_keyboard_in_the_generator() => HeadlessSession.On(() =>
-    {
-        var inputs = new StateChecks.Inputs(StateChecks.Committed());
-        var sample = Assert.Single(inputs.Named("A16-generator-passphrase-advanced--too-strict"));
-        var checkedPopover = false;
-        var missing = ScreenDrawing.DrawSamples([sample], ScreenDrawing.NoExport, 1280, 1, (window, _) =>
-        {
-            var body = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "GeneratorBody" && panel.IsEffectivelyVisible);
-            var regenerate = body.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RegenerateGenerated");
-            Assert.False(regenerate.IsEffectivelyEnabled);
-            var preview = body.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.Name == "GeneratedValue");
-            Assert.False(preview.IsRevealed);
-            Assert.Empty(preview.Rendered);
-            var selected = body.GetVisualDescendants().OfType<RadioButton>().Single(button => button.IsChecked == true && button.Classes.Contains("generator-chip"));
-            var focused = Assert.IsAssignableFrom<Control>(window.FocusManager!.GetFocusedElement());
-            Assert.True(focused == selected, $"New value is disabled. Expected {selected.Name}, found {focused.Name}.");
-            var report = StateChecks.Walk(window);
-            Assert.DoesNotContain(report, line => line.EndsWith("draws no focus", StringComparison.Ordinal));
-            Assert.True(body.IsKeyboardFocusWithin);
-            Assert.True(selected.IsChecked);
-            checkedPopover = true;
-        });
-        Assert.Empty(missing);
-        Assert.True(checkedPopover);
-    });
-
     private static void CheckLine(Window window, Border surface, string editorName, bool removeLine)
     {
         if (removeLine)

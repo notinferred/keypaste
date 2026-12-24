@@ -52,9 +52,9 @@ public sealed class FieldTypesTests
             FieldTypes.All.Where(descriptor => descriptor.IsFingerprinted).Select(descriptor => descriptor.Type));
     }
 
-    /// <summary>Protection in the file hides a field whatever its type, the item's own notes included. A custom Note is the one exception, since keypaste protects each it writes.</summary>
+    /// <summary>Protection in the file hides a field whatever its type but a note, an item's own or a custom one, which only the person hides.</summary>
     [Fact]
-    public void A_protected_field_starts_hidden_and_shows_no_value_unless_it_is_a_custom_note()
+    public void A_protected_field_starts_hidden_and_shows_no_value_unless_it_is_a_note()
     {
         foreach (var type in Enum.GetValues<FieldType>())
         {
@@ -63,8 +63,12 @@ public sealed class FieldTypesTests
             Assert.Equal(type == FieldType.Note, FieldTypes.ShowsValue(field, ItemKind.None));
         }
 
-        AssertHidden(new EntryField("Notes", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note });
+        Assert.False(FieldTypes.StartsHidden(new EntryField("Notes", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note }, ItemKind.None));
         AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false));
+        AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        AssertHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        AssertHidden(new EntryField("Address", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        Assert.True(FieldTypes.ShowsValue(new EntryField("Address", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.None));
 
         Assert.False(FieldTypes.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
     }

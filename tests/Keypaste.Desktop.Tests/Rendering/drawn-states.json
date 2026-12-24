@@ -6510,7 +6510,7 @@
     "generator": {
      "on": [
       "Passphrase",
-      "Capitalise"
+      "First Capital"
      ],
      "off": [
       "Password",
@@ -6522,10 +6522,11 @@
        "6"
       ],
       [
-       "Separator",
+       "Between",
        "."
       ]
-     ]
+     ],
+     "advanced": true
     }
    }
   },
@@ -6693,7 +6694,8 @@
       "A–Z",
       "a–z",
       "0–9",
-      "!@#"
+      "!@#",
+      "Avoid look-alikes, such as 0 and O"
      ],
      "off": [
       "Passphrase"
@@ -6702,213 +6704,9 @@
       [
        "Length",
        "20"
-      ],
-      [
-       "Symbols",
-       "!#%()*+,-./:;=?@[]^_{}~"
-      ],
-      [
-       "Leave out",
-       "0O1lI"
-      ],
-      [
-       "At least",
-       "2 0"
       ]
      ],
      "advanced": true
-    }
-   }
-  },
-  {
-   "id": "A16-generator-passphrase-advanced--too-strict",
-   "file": "app-additions-2026-12-17/screens/A16-generator-passphrase-advanced.html",
-   "sample": {
-    "vault": "Personal",
-    "sidebar": [
-     {
-      "place": "All items",
-      "count": "341",
-      "selected": true
-     },
-     {
-      "place": "Favorites"
-     },
-     {
-      "place": "keypaste-services",
-      "section": "Projects",
-      "count": "3",
-      "agent": true
-     },
-     {
-      "place": "CV",
-      "section": "Folders",
-      "count": "9"
-     },
-     {
-      "place": "Host",
-      "section": "Folders",
-      "count": "8"
-     },
-     {
-      "place": "imports",
-      "section": "Folders",
-      "count": "7"
-     },
-     {
-      "place": "KeePassXC-Browser",
-      "section": "Folders"
-     },
-     {
-      "place": "Trash",
-      "section": "Folders"
-     },
-     {
-      "place": "Security",
-      "count": "3"
-     },
-     {
-      "place": "Agents",
-      "section": "Folders",
-      "count": "3",
-      "agent": true
-     },
-     {
-      "place": "Settings",
-      "section": "Folders"
-     }
-    ],
-    "list": {
-     "title": "All items",
-     "count": "341",
-     "sort": "Recent",
-     "kinds": "All kinds",
-     "rows": [
-      {
-       "name": "northwind.dev",
-       "icon": "globe",
-       "selected": true
-      },
-      {
-       "name": ".env.newsletter",
-       "icon": "braces",
-       "agent": true
-      },
-      {
-       "name": "Postgres - Default",
-       "icon": "database"
-      },
-      {
-       "name": "release-checklist",
-       "icon": "file-text"
-      },
-      {
-       "name": "GitHub recovery codes",
-       "icon": "password"
-      },
-      {
-       "name": ".env.release",
-       "icon": "braces",
-       "agent": true
-      },
-      {
-       "name": "Home router",
-       "icon": "globe"
-      },
-      {
-       "name": ".env",
-       "icon": "braces"
-      },
-      {
-       "name": "dashboard.contoso.com",
-       "icon": "globe"
-      },
-      {
-       "name": "Apple Developer",
-       "icon": "file-text"
-      },
-      {
-       "name": "Developer ID Application",
-       "icon": "password"
-      },
-      {
-       "name": "fabrikam.com",
-       "icon": "globe"
-      },
-      {
-       "name": "keypaste",
-       "icon": "file-text"
-      },
-      {
-       "name": "Host",
-       "icon": "globe"
-      },
-      {
-       "name": "imports.csv",
-       "icon": "file-text"
-      }
-     ]
-    },
-    "item": {
-     "title": "northwind.dev",
-     "sub": "Personal › CV",
-     "icon": "globe",
-     "actions": []
-    },
-    "fields": [
-     {
-      "name": "Username",
-      "value": "sam@northwind.dev",
-      "plain": true
-     },
-     {
-      "name": "Password",
-      "value": "••••••••••••",
-      "editing": true
-     },
-     {
-      "name": "Website",
-      "value": "https://northwind.dev",
-      "plain": true
-     }
-    ],
-    "tables": [
-     "Location | Personal › CV",
-     "Created | 4 Sep 2026",
-     "Changed | 2 weeks ago, by you"
-    ],
-    "strip": "Claude Code has access until lock",
-    "generator": {
-     "on": [
-      "Password",
-      "A–Z",
-      "a–z",
-      "0–9",
-      "!@#"
-     ],
-     "off": [
-      "Passphrase"
-     ],
-     "rows": [
-      [
-       "Length",
-       "8"
-      ],
-      [
-       "Symbols",
-       "!#%()*+,-./:;=?@[]^_{}~"
-      ],
-      [
-       "Leave out",
-       "0O1lI"
-      ],
-      [
-       "At least",
-       "5 5"
-      ]
-     ],
-     "advanced": true,
-     "error": "The minimums need 12 characters."
     }
    }
   },

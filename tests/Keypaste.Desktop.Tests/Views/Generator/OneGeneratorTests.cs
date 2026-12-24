@@ -1,7 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
@@ -23,7 +26,7 @@ namespace Keypaste.Desktop.Tests.Views.Generator;
 public sealed class OneGeneratorTests
 {
     [Fact]
-    public Task A_projects_replace_form_takes_the_generators_value_only_on_Use() => HeadlessSession.On(() =>
+    public Task A_projects_replace_form_takes_the_generators_value_only_on_Apply() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-one-generator-");
         var project = shell.OpenProject();
@@ -48,7 +51,7 @@ public sealed class OneGeneratorTests
     });
 
     [Fact]
-    public Task New_item_edit_and_a_field_form_open_the_same_popover_and_change_their_field_only_on_Use() => HeadlessSession.On(() =>
+    public Task New_item_edit_and_a_field_form_open_the_same_popover_and_change_their_field_only_on_Apply() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-one-generator-sheet-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
@@ -87,10 +90,12 @@ public sealed class OneGeneratorTests
         Assert.Equal(RenderedShell.Current, items.Detail.NewPassword.Compose());
         Assert.Equal("ReplacementPasswordGenerate", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
 
-        // Return uses the value from a setting's box, and the form around it does not save.
+        // Return applies the value from a setting's box, and the form around it does not save.
         shell.Tap(shell.Named<Button>("ReplacementPasswordGenerate"));
         RenderedShell.Drain();
         var chosen = items.Detail.GeneratorPopover!.Reveal();
+        items.Detail.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+        RenderedShell.Drain();
         shell.Named<Slider>("LengthSlider").Focus();
         shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         RenderedShell.Drain();
@@ -100,7 +105,7 @@ public sealed class OneGeneratorTests
         items.Detail.NewPassword.Clear();
         RenderedShell.Drain();
 
-        // A choice the generator refuses leaves Use off.
+        // A choice the generator refuses leaves Apply off.
         shell.Tap(shell.Named<Button>("ReplacementPasswordGenerate"));
         var panel = items.Detail.GeneratorPopover!;
         panel.Generator.Uppercase = false;
@@ -122,24 +127,54 @@ public sealed class OneGeneratorTests
         Assert.Contains("primary", shell.Named<Button>("CopyGenerated").Classes);
     });
 
+    [Theory]
+    [InlineData("300", 256)]
+    [InlineData("5", 8)]
+    [InlineData("50", 50)]
+    public Task Return_applies_the_length_the_box_was_typed_to_held_to_its_range(string typed, int length) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-typed-");
+        var detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+        RenderedShell.Drain();
+        var box = shell.Named<NumericUpDown>("LengthNumber").GetVisualDescendants().OfType<TextBox>().Single();
+        Assert.True(box.Focus(NavigationMethod.Tab));
+        box.SelectAll();
+
+        foreach (var digit in typed)
+        {
+            shell.Window.KeyTextInput(digit.ToString());
+            RenderedShell.Drain();
+        }
+
+        WindowInput.Enter(shell.Window);
+        RenderedShell.Drain();
+        Assert.Null(detail.GeneratorPopover);
+        Assert.Equal(length, detail.NewPassword.Length);
+    });
+
     [Fact]
-    public Task A_typed_setting_and_a_minimum_use_the_field_line_at_the_compact_height() => HeadlessSession.On(() =>
+    public Task A_typed_length_uses_the_field_line_and_passes_the_sliders_end() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-inputs-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
-        shell.Shell.GeneratorPopover!.Generator.IsAdvancedOpen = true;
+        shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
         RenderedShell.Drain();
 
-        var minimum = shell.Named<NumericUpDown>("MinimumDigitsNumber");
-        var symbols = shell.Named<TextBox>("SymbolSetBox");
-        Assert.Equal(26, minimum.Bounds.Height);
-        Assert.Equal(26, symbols.Bounds.Height);
-        var digits = minimum.GetVisualDescendants().OfType<TextBox>().Single();
-        var line = digits.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
-        Assert.True(digits.Focus(NavigationMethod.Tab));
+        var number = shell.Named<NumericUpDown>("LengthNumber");
+        Assert.Equal(26, number.Bounds.Height);
+        var typed = number.GetVisualDescendants().OfType<TextBox>().Single();
+        var line = typed.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_BorderElement");
+        Assert.True(typed.Focus(NavigationMethod.Tab));
         RenderedShell.Drain();
         Assert.Equal(Application.Current!.FindResource(line.ActualThemeVariant, "KpEditLine"), line.BoxShadow);
-        Assert.True(symbols.Focus(NavigationMethod.Tab));
+
+        number.Value = 100;
+        RenderedShell.Drain();
+        Assert.Equal(100, shell.Shell.GeneratorPopover!.Generator.Length);
+        Assert.Equal(64, shell.Named<Slider>("LengthSlider").Value);
+        Assert.True(shell.Named<Slider>("LengthSlider").Focus(NavigationMethod.Tab));
         RenderedShell.Drain();
         Assert.Equal(Application.Current!.FindResource(line.ActualThemeVariant, "KpLineUnder"), line.BoxShadow);
     });
@@ -153,6 +188,7 @@ public sealed class OneGeneratorTests
         using var shell = new RenderedShell("keypaste-one-generator-digits-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
         RenderedShell.Drain();
+        shell.Shell.GeneratorPopover!.OpenMoreCommand.Execute(null);
         var generator = shell.Shell.GeneratorPopover!.Generator;
         generator.Length = GeneratorViewModel.MaximumLength;
         RenderedShell.Drain();
@@ -168,7 +204,7 @@ public sealed class OneGeneratorTests
     [InlineData(1280, 800, 100, FlowDirection.LeftToRight)]
     [InlineData(860, 720, 200, FlowDirection.LeftToRight)]
     [InlineData(720, 620, 200, FlowDirection.RightToLeft)]
-    public Task A_wider_generator_keeps_long_values_and_the_last_control_in_reach(int width, int height, int zoom, FlowDirection direction) => HeadlessSession.On(() =>
+    public Task The_generator_keeps_long_values_and_the_last_control_in_reach(int width, int height, int zoom, FlowDirection direction) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(zoom);
         try
@@ -183,7 +219,7 @@ public sealed class OneGeneratorTests
             shell.Shell.OpenGeneratorCommand.Execute(null);
             var generator = shell.Shell.GeneratorPopover!.Generator;
             generator.Length = GeneratorViewModel.MaximumLength;
-            generator.IsAdvancedOpen = true;
+            shell.Shell.GeneratorPopover!.OpenMoreCommand.Execute(null);
             shell.Settle();
 
             var layer = shell.Named<Canvas>("PopoverLayer");
@@ -192,7 +228,7 @@ public sealed class OneGeneratorTests
             var box = shell.Named<ScrollViewer>("GeneratedValueBox");
             var available = new Rect(shell.Window.ClientSize).TransformToAABB(shell.Window.TransformToVisual(layer)!.Value);
             Assert.Equal(width * 100d / zoom, available.Width, 1.0);
-            Assert.Equal(Math.Min(520, available.Width - 16), card.Bounds.Width, 1.0);
+            Assert.Equal(Math.Min(340, available.Width - 16), card.Bounds.Width, 1.0);
             Assert.InRange(card.Bounds.Left, available.Left + 7, available.Right - card.Bounds.Width - 7);
             Assert.InRange(card.Bounds.Top, available.Top + 7, available.Bottom - card.Bounds.Height - 7);
             Assert.Equal(15, preview.RenderedFontSize);
@@ -201,7 +237,7 @@ public sealed class OneGeneratorTests
             AssertScrollable();
 
             var settings = shell.Named<ScrollViewer>("GeneratorScroll");
-            var last = shell.Named<NumericUpDown>("MinimumSymbolsNumber").GetVisualDescendants().OfType<TextBox>().Single();
+            var last = shell.Named<CheckBox>("AvoidLookalikes");
             Assert.True(last.Focus(NavigationMethod.Tab));
             shell.Settle();
             var origin = last.TranslatePoint(default, settings)!.Value;
@@ -239,7 +275,7 @@ public sealed class OneGeneratorTests
 
     /// <remarks>
     /// The value keeps one box however long it is, so dragging Length or Words never moves the slider under the pointer, and the
-    /// card keeps its size: both modes show three lines and a longer value scrolls inside the box.
+    /// card keeps its size: with its settings open both modes show three lines, and a longer value scrolls inside the box.
     /// </remarks>
     [Fact]
     public Task The_sliders_stay_put_however_long_the_value_grows() => HeadlessSession.On(() =>
@@ -249,6 +285,7 @@ public sealed class OneGeneratorTests
         RenderedShell.Drain();
         var generator = shell.Shell.GeneratorPopover!.Generator;
 
+        shell.Shell.GeneratorPopover!.OpenMoreCommand.Execute(null);
         var shortest = Placed(shell, generator, () => generator.Length = 8, "LengthSlider");
         var longest = Placed(shell, generator, () => generator.Length = 128, "LengthSlider");
         Assert.Equal(shortest, longest);
@@ -257,6 +294,62 @@ public sealed class OneGeneratorTests
         var fewest = Placed(shell, generator, () => generator.WordCount = GeneratorViewModel.MinimumWords, "WordsSlider");
         var most = Placed(shell, generator, () => generator.WordCount = GeneratorViewModel.MaximumWords, "WordsSlider");
         Assert.Equal(fewest, most);
+    });
+
+    /// <summary>The value's scroll bar is the app's own, hidden or kept as the system says, and its room is always kept, so no line moves when it appears.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_values_scroll_bar_is_the_apps_and_never_moves_its_lines(bool barsHide) => HeadlessSession.On(() =>
+    {
+        var app = (App)Application.Current!;
+        app.ScrollBarsAutoHide = barsHide;
+        try
+        {
+            using var shell = new RenderedShell("keypaste-one-generator-bar-");
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+            shell.Settle();
+            var box = shell.Named<ScrollViewer>("GeneratedValueBox");
+            var value = shell.Named<RevealedValue>("GeneratedValue");
+            var bar = box.GetVisualDescendants().OfType<ScrollBar>().Single(bar => bar.Orientation == Orientation.Vertical);
+            Assert.False(bar.IsVisible);
+            var room = value.Bounds.Width;
+
+            shell.Shell.GeneratorPopover!.Generator.Length = GeneratorViewModel.MaximumLength;
+            shell.Settle();
+            Assert.True(bar.IsVisible);
+            Assert.Equal(barsHide, bar.AllowAutoHide);
+            Assert.Equal(!barsHide, bar.IsExpanded);
+            Assert.Equal(room, value.Bounds.Width);
+
+            var slider = shell.Named<Slider>("LengthSlider").TranslatePoint(default, shell.Window)!.Value;
+            shell.Hover(bar);
+            shell.Settle();
+            Assert.Equal(room, value.Bounds.Width);
+            Assert.Equal(slider, shell.Named<Slider>("LengthSlider").TranslatePoint(default, shell.Window)!.Value);
+            Assert.True(value.TranslatePoint(new Point(room, 0), box)!.Value.X <= bar.TranslatePoint(default, box)!.Value.X, "the bar covers the value");
+        }
+        finally
+        {
+            app.ScrollBarsAutoHide = true;
+        }
+    });
+
+    [Fact]
+    public Task The_links_start_where_the_settings_do() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-one-generator-links-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Settle();
+        var first = Left(shell.Named<Button>("OpenGeneratorSettings"));
+        var history = Left(shell.Named<Button>("OpenHistoryFromGenerator"));
+        shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+        shell.Settle();
+        var length = Left(shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Text == Resources.Strings.Length));
+        Assert.Equal((length, length, length), (first, history, Left(shell.Named<Button>("OpenMoreSettings"))));
+
+        double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
     });
 
     // The slider's top and the card's height once the value is set and drawn, with the value shown in the clear.
@@ -276,18 +369,18 @@ public sealed class OneGeneratorTests
     private static void AssertWhole(RenderedShell shell, string number)
     {
         shell.Frame();
-        var text = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(control => control.IsEffectivelyVisible && control.Name == number);
+        var text = shell.Window.GetVisualDescendants().OfType<TextPresenter>().Single(control => control.IsEffectivelyVisible && control.FindAncestorOfType<NumericUpDown>()?.Name == number);
         Assert.True(text.TextLayout.Width <= text.Bounds.Width + 0.5, $"{number} draws {text.TextLayout.Width:F1} of text in {text.Bounds.Width:F1}");
     }
 
-    // One popover, 520 wide when there is room, its right edge with the control that opened it, under or over it and never on it.
+    // One popover, 340 wide when there is room, its right edge with the control that opened it, under or over it and never on it.
     private static void AssertOnePopoverAt(RenderedShell shell, string anchor)
     {
         RenderedShell.Drain();
         var popover = Assert.Single(shell.Window.GetVisualDescendants().OfType<GeneratorPopover>());
         Assert.True(popover.IsEffectivelyVisible);
         var card = shell.Named<SheetBox>("GeneratorCard");
-        Assert.Equal(520, card.Bounds.Width);
+        Assert.Equal(340, card.Bounds.Width);
 
         var opener = shell.Named<Button>(anchor);
         var at = new Rect(opener.TranslatePoint(default, shell.Window)!.Value, opener.Bounds.Size);

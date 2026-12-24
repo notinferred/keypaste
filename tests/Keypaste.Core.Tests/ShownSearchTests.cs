@@ -117,6 +117,62 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Single(reopened.SearchShown(line));
     }
 
+    /// <summary>Several lines another program put in a field with no type kept, or in a Text field, are only guessed to be a Note: hidden and never found until the person picks Note.</summary>
+    [Theory]
+    [InlineData("Recovery notes", "SENTINEL-lines\n8431-2207")]
+    [InlineData("Config", "SENTINEL-lines\npassword=hunter2")]
+    [InlineData("Backup", "SENTINEL-lines\nghp_16C7e42F292c6912E7710c838347")]
+    [InlineData("Region", "SENTINEL-lines\nsecond line")]
+    public void Lines_another_program_put_in_a_field_are_hidden_and_never_found_until_the_person_picks_Note(string name, string value)
+    {
+        using (var vault = Seeded())
+        {
+        }
+
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry => entry.Strings.Set(name, new ProtectedString(false, value)));
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Upgrades.VaultUpgrade.Run(reopened);
+        var guessed = reopened.Fields(_router)!.Single(field => field.Name == name);
+        Assert.Equal((FieldType.Note, true, false), (guessed.Type!.Value, guessed.IsTypeGuessed, guessed.IsMarkedHidden));
+        Assert.True(FieldTypes.StartsHidden(guessed, ItemKind.Login));
+        AssertNeverFound(reopened, "SENTINEL-lines");
+
+        Assert.Equal(ItemEditOutcome.Edited, reopened.EditItem(_router, new ItemEdit { Fields = [new FieldEdit(name, name, Type: FieldType.Note)] }).Outcome);
+
+        Assert.False(FieldTypes.StartsHidden(reopened.Fields(_router)!.Single(field => field.Name == name), ItemKind.Login));
+        Assert.Single(reopened.SearchShown("SENTINEL-lines"));
+    }
+
+    /// <summary>A guessed Note whose name holds no secret is shown and found, unless the file protects it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Lines_in_a_field_known_to_hold_no_secret_are_shown_and_found_unless_the_file_protects_them(bool isProtected)
+    {
+        using (var vault = Seeded())
+        {
+        }
+
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry => entry.Strings.Set("Address", new ProtectedString(isProtected, "SENTINEL-lines\nsecond line")));
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Upgrades.VaultUpgrade.Run(reopened);
+        var guessed = reopened.Fields(_router)!.Single(field => field.Name == "Address");
+        Assert.True(guessed.IsTypeGuessed);
+        Assert.Equal(isProtected, FieldTypes.StartsHidden(guessed, ItemKind.Login));
+
+        if (isProtected)
+        {
+            AssertNeverFound(reopened, "SENTINEL-lines");
+        }
+        else
+        {
+            Assert.Equal(FieldType.Note, guessed.Type);
+            Assert.Single(reopened.SearchShown("SENTINEL-lines"));
+        }
+    }
+
     private static void AssertNeverFound(Vault vault, string line)
     {
         foreach (var query in new[] { line, line[..^1], "router " + line })
@@ -126,9 +182,9 @@ public sealed class ShownSearchTests : IDisposable
         }
     }
 
-    /// <summary>The item's own notes the file protects, a protected field with no type kept, and one whose type this version doesn't know.</summary>
+    /// <summary>A protected field with no type kept and one whose type this version doesn't know are never found; the item's own notes are, though the file protects them.</summary>
     [Fact]
-    public void Protected_notes_and_a_protected_field_not_known_to_be_a_note_are_never_found()
+    public void A_protected_field_not_known_to_be_a_note_is_never_found_and_protected_notes_are()
     {
         using (var vault = Seeded())
         {
@@ -150,7 +206,9 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Single(reopened.SearchShown("Kept"));
         Assert.Contains(PwDefs.NotesField, ProtectedIn(reopened).Keys);
 
-        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-notes", "SENTINEL-elsewhere" })
+        Assert.Single(reopened.SearchShown("SENTINEL-notes"));
+
+        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-elsewhere" })
         {
             AssertNeverFound(reopened, hidden);
         }

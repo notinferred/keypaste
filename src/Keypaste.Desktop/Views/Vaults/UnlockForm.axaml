@@ -6,7 +6,8 @@
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:vault="using:Keypaste.Desktop.Views.Vaults"
              x:Class="Keypaste.Desktop.Views.Vaults.UnlockForm"
-             x:DataType="vm:UnlockViewModel">
+             x:DataType="vm:UnlockViewModel"
+             ClipToBounds="False">
 
 
   <!-- The one unlock form, for the lock screen and a vault locked in the shell alike, in the full-window column: open, create or restore
