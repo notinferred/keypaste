@@ -5,6 +5,8 @@ using Keypaste.Core;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Shell;
@@ -86,6 +88,108 @@ public sealed class VariableSourceTests
             var more = value.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "VariableMore");
             return [.. new[] { value.RevealToggle, value.CopyButton, more }.Select(button => new Rect(button.TranslatePoint(default, shell.Window)!.Value, button.Bounds.Size))];
         }
+    });
+
+    /// <summary>A shown value is drawn whole where the row has room, in place of its source, and moves nothing: where things stand would tell its length.</summary>
+    [Fact]
+    public Task A_shown_value_takes_the_line_from_its_source_and_moves_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-variable-shown-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.SetFields(_resend, [new FieldWrite("RESEND_API_KEY", new string('x', 30))]));
+        });
+        shell.OpenProject();
+        shell.Window.Width = 1400;
+        shell.Settle();
+        var line = shell.Window.GetVisualDescendants().OfType<SourcedValue>().Single(found => found is { IsEffectivelyVisible: true, DataContext: EnvVariableRow { Key: "RESEND_API_KEY" } });
+        var source = line.GetVisualDescendants().OfType<VariableSource>().Single();
+        var value = line.GetVisualDescendants().OfType<RevealedValue>().Single();
+        var (masked, beside) = (value.Bounds, source.Bounds);
+        Assert.Equal(1, source.Opacity);
+
+        value.BeginReveal();
+        shell.Frame();
+        Assert.False(value.IsCut, "the value was cut with room to spare");
+        Assert.Equal((masked, beside, 0d), (value.Bounds, source.Bounds, source.Opacity));
+
+        value.EndReveal();
+        shell.Frame();
+        Assert.Equal((masked, beside, 1d), (value.Bounds, source.Bounds, source.Opacity));
+    });
+
+    /// <summary>However a shown value hides, its source is back beside it at once, on the page left as well as on the one opened again.</summary>
+    [Theory]
+    [InlineData("hide")]
+    [InlineData("time")]
+    [InlineData("another place")]
+    [InlineData("the row leaves")]
+    [InlineData("lock")]
+    public Task The_source_is_back_as_soon_as_the_value_hides(string way) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-variable-back-", Seed);
+        shell.Window.SetValue(CopyableValue.ClockProperty, shell.Clock);
+        shell.OpenProject();
+        shell.Settle();
+        var line = Line();
+        var cell = line.FindAncestorOfType<CopyableValue>()!;
+        var value = line.GetVisualDescendants().OfType<RevealedValue>().Single();
+        var source = line.GetVisualDescendants().OfType<VariableSource>().Single();
+        cell.RevealToggle.Toggle();
+        shell.Frame();
+        Assert.Equal((true, 0d, false), (value.IsRevealed, source.Opacity, source.IsHitTestVisible));
+
+        switch (way)
+        {
+            case "hide":
+                cell.RevealToggle.Toggle();
+                break;
+            case "time":
+                shell.Clock.Advance(Mask.HideRevealedAfter);
+                RenderedShell.Drain();
+                break;
+            case "another place":
+                shell.Show<EntriesViewModel>(DestinationKind.Entries);
+                break;
+            case "the row leaves":
+                cell.Content = null;
+                break;
+            default:
+                shell.PressLock();
+                Assert.True(shell.IsLocked);
+                break;
+        }
+
+        Assert.Equal((false, 1d, true), (value.IsRevealed, source.Opacity, source.IsHitTestVisible));
+
+        if (way == "another place")
+        {
+            shell.OpenProject();
+            shell.Settle();
+            Assert.Equal(1, Line().GetVisualDescendants().OfType<VariableSource>().Single().Opacity);
+        }
+
+        SourcedValue Line() => shell.Window.GetVisualDescendants().OfType<SourcedValue>().Single(found => found is { IsEffectivelyVisible: true, DataContext: EnvVariableRow { Key: "RESEND_API_KEY" } });
+    });
+
+    /// <summary>Items that hold a variable with different values give it no one value to show, so the row has no Reveal and its warning always stands.</summary>
+    [Fact]
+    public Task A_row_whose_items_disagree_cant_be_revealed_and_keeps_its_warning() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-variable-clash-", Seed);
+        shell.OpenProject().SelectedProfile = "prod";
+        shell.Settle();
+        var line = shell.Window.GetVisualDescendants().OfType<SourcedValue>().Single(found => found is { IsEffectivelyVisible: true, DataContext: EnvKeyRow { Key: "RESEND_API_KEY" } });
+        var row = line.FindAncestorOfType<FieldRow>()!;
+        shell.Hover(row);
+        shell.Frame();
+
+        Assert.DoesNotContain(row.GetVisualDescendants().OfType<RevealButton>(), button => button.IsEffectivelyVisible);
+        var value = line.GetVisualDescendants().OfType<RevealedValue>().Single();
+        value.BeginReveal();
+        shell.Frame();
+        Assert.False(value.IsRevealed);
+        Assert.Equal(1, line.GetVisualDescendants().OfType<VariableSource>().Single().Opacity);
     });
 
     [Fact]

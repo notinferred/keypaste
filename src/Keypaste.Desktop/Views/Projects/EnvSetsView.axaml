@@ -512,7 +512,7 @@
                                               <ctl:CopyableValue.More>
                                                 <projects:VariableMenu DataContext="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext)}" x:DataType="vm:EnvKeyRow" IsVisible="{Binding HasMenu, FallbackValue=False}" />
                                               </ctl:CopyableValue.More>
-                                              <WrapPanel Classes="sourced">
+                                              <ctl:SourcedValue>
                                                 <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
                                                 <ctl:RevealedValue Source="{Binding}"
                                                                    MaskedLength="{x:Static pres:Mask.StoredDots}"
@@ -520,7 +520,7 @@
                                                                    VerticalAlignment="Center"
                                                                    RevealBackground="{DynamicResource KpSel}" />
                                                 <projects:VariableSource DataContext="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext)}" x:DataType="vm:EnvKeyRow" IsVisible="{Binding HasSource, FallbackValue=False}" />
-                                              </WrapPanel>
+                                              </ctl:SourcedValue>
                                             </ctl:CopyableValue>
                                             <!-- Edited in place, as an item's field is: a masked input on its line, empty until typed, then Generate, Cancel and Save. -->
                                             <StackPanel Classes="edit-in-row" IsVisible="{Binding IsEditing}" ctl:ShowInView.OnShow="True"
@@ -581,10 +581,10 @@
                                       <ctl:FieldCell.Actions>
                                         <projects:VariableMenu IsVisible="{Binding HasMenu}" />
                                       </ctl:FieldCell.Actions>
-                                      <WrapPanel Classes="sourced">
+                                      <ctl:SourcedValue>
                                         <ctl:RevealedValue MaskedLength="{x:Static pres:Mask.StoredDots}" VerticalAlignment="Center" />
                                         <projects:VariableSource IsVisible="{Binding HasSource}" />
-                                      </WrapPanel>
+                                      </ctl:SourcedValue>
                                     </ctl:FieldCell>
                                     <!-- Not set in this stage: a click sets it, and where another stage holds it the row says which. -->
                                     <Button Classes="ghost not-set" Command="{Binding Selected.Act}" IsVisible="{Binding IsMissingHere}"
