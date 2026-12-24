@@ -245,6 +245,37 @@ public sealed class ContextMenuTests
     });
 
     // A tag has no menu of its own: a right-click on one opens the item's, which leaves out Add tag as ⋯ does: the item's tags are changed in Edit.
+    /// <summary>A scroll bar has no menu, neither one of its own nor that of the row or pane it lies in.</summary>
+    [Fact]
+    public Task A_right_click_on_a_scroll_bar_opens_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-context-scroll-", vault =>
+        {
+            for (var index = 0; index < 60; index++)
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = $"Folder {index}", Title = $"service {index}", Password = "sample", Notes = string.Join('\n', Enumerable.Repeat("a line", 80)) });
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows[0];
+        shell.Settle();
+
+        var bars = shell.Window.GetVisualDescendants().OfType<ScrollBar>().Where(bar => bar.IsEffectivelyVisible && bar.IsHitTestVisible && bar.Bounds.Height > 40 && bar.Orientation == Avalonia.Layout.Orientation.Vertical).ToList();
+        Assert.True(bars.Count >= 2, $"{bars.Count} scroll bars to press");
+
+        foreach (var bar in bars)
+        {
+            var at = Centre(shell.Window, bar);
+            shell.Window.MouseDown(at, MouseButton.Right);
+            shell.Window.MouseUp(at, MouseButton.Right);
+            RenderedShell.Drain();
+            Assert.DoesNotContain(shell.Window.GetVisualDescendants(), part => part is MenuFlyoutPresenter or ContextMenu);
+            Assert.DoesNotContain(bar.GetSelfAndVisualAncestors().OfType<Control>(), part => part.ContextFlyout is { IsOpen: true } || FlyoutBase.GetAttachedFlyout(part) is { IsOpen: true });
+        }
+
+        Assert.Equal(entries.Rows[0], entries.Selected);
+    });
+
     [Fact]
     public Task A_tags_right_click_opens_the_items_menu() => HeadlessSession.On(() =>
     {

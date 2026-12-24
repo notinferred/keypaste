@@ -424,11 +424,11 @@ internal sealed partial class ShellView : UserControl
 
     /// <summary>
     /// A row's context menu, from a right-click, the menu key or Shift+F10, which Avalonia raises as one request,
-    /// and from a Control-click on macOS: the row's commands from the menus, at the pointer or at the row.
+    /// and from a Control-click on macOS: the row's commands from the menus, at the pointer or at the row. A scroll bar over a row or a pane has none.
     /// </summary>
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (Commands is not { } menus || e.Source is not Visual source
+        if (Commands is not { } menus || e.Source is not Visual source || source.FindAncestorOfType<ScrollBar>(includeSelf: true) is not null
             || source.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(control => menus.HasContextMenu(control.DataContext)) is not { } anchor)
         {
             return;
