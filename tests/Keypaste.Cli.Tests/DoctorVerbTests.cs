@@ -363,9 +363,10 @@ public sealed class DoctorVerbTests : IDisposable
         _harness.AssertExit(ExitCode.NeedsFixing, exit);
         var vault = Assert.Single(found, finding => finding.Area == "vault");
         Assert.StartsWith("no vault is chosen: app.toml could not be read (line 1: ", vault.Says, StringComparison.Ordinal);
-        Assert.Equal((settings, $"fix or delete {settings}, then run `keypaste use <path>`"), (vault.Where, vault.Fix));
+        Assert.Equal((settings, $"fix or delete {settings} (see app.toml below first), then run `keypaste use <path>`"), (vault.Where, vault.Fix));
         var app = Assert.Single(found, finding => finding.Subject == "app.toml");
         Assert.Equal(("settings", "fix", settings), (app.Area, app.Status, app.Where));
+        Assert.True(found.IndexOf(vault) < found.IndexOf(app), "The vault's line sends people to the app.toml line below it.");
     }
 
     [Fact]

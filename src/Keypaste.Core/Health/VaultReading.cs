@@ -71,7 +71,7 @@ public sealed record VaultReading(VaultState State, VaultSource Source, string? 
                 var unread = new HealthFinding(HealthArea.Vault, _subject, HealthStatus.Fix, $"no vault is chosen: app.toml could not be read ({problem})")
                 {
                     Where = settingsPath,
-                    Fix = $"fix or delete {settingsPath}, then run `keypaste use <path>`",
+                    Fix = $"fix or delete {settingsPath} (see app.toml below first), then run `keypaste use <path>`",
                 };
 
                 return Found(VaultState.AppTomlUnreadable, VaultSource.None, path: null, unread);
