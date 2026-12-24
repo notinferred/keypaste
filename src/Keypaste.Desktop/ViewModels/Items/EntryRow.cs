@@ -27,7 +27,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </para>
 /// <para>
 /// <b><see cref="Fields"/> and <see cref="Tags"/> are what came from a search, and neither is a
-/// value.</b> The matching happens in <see cref="Core.Vault.Search"/>: what comes back is a member of a
+/// value.</b> The matching happens in <see cref="Core.Vault.SearchShown"/>: what comes back is a member of a
 /// fixed enum and the entry's own tags the query was in, which are labels rather than values.
 /// </para>
 /// </remarks>
@@ -160,7 +160,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && SearchScore == other.SearchScore
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal)
         && Marks.Count == other.Marks.Count
-        && Marks.Zip(other.Marks).All(pair => pair.First.Field == pair.Second.Field && pair.First.Tag == pair.Second.Tag && pair.First.Spans.SequenceEqual(pair.Second.Spans));
+        && Marks.Zip(other.Marks).All(pair => pair.First.Field == pair.Second.Field && pair.First.Tag == pair.Second.Tag && pair.First.Label == pair.Second.Label && pair.First.Spans.SequenceEqual(pair.Second.Spans));
 
     /// <inheritdoc/>
     public override int GetHashCode() => HashCode.Combine(Title, GroupPath, Fields);
@@ -306,9 +306,12 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         return title.IndexOfAny(['.', '-', '_', '/']) >= 0;
     }
 
-    internal string SecondLine => Why.Length > 0 ? Why
+    internal string SecondLine => Why.Length > 0 ? UsernameBeforeWhy + Why
         : FolderReason.Length > 0 ? Telling + UseText.DetailSeparator + FolderReason
         : Telling;
+
+    /// <summary>The username, before why a search found the item, when some of its words are in the username and the rest inside the item.</summary>
+    private string UsernameBeforeWhy => (Fields & MatchedFields.Username) != 0 && DisplayUsername.Length > 0 ? DisplayUsername + UseText.DetailSeparator : string.Empty;
 
     private string Telling =>
         SharedNameTell is { Length: > 0 } tell ? tell
@@ -378,32 +381,21 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>Where the search found its words in the username the row draws; none where scrubbing changed what it draws.</summary>
     internal IReadOnlyList<TextSpan> UsernameMarks => string.Equals(DisplayUsername, Username, StringComparison.Ordinal) ? SpansIn(MatchedFields.Username) : [];
 
-    /// <summary>Where the search found its words in the second line: its username, the tags its reason names, or the folder it was found by.</summary>
+    /// <summary>Where the search found its words in the second line: its username, the tags, fields and attachments its reason names, or the folder it was found by.</summary>
     internal IReadOnlyList<TextSpan> SecondLineMarks =>
-        Why.Length > 0 && string.Equals(SecondLine, Why, StringComparison.Ordinal) ? TagMarksIn(Why)
+        Why.Length > 0 ? [.. UsernameBeforeWhy.Length > 0 ? UsernameMarks : [], .. WhyFound.Marks.Select(span => span with { Start = span.Start + UsernameBeforeWhy.Length })]
         : FolderReason.Length > 0 ? [.. FolderReasonMarks.Select(span => span with { Start = span.Start + SecondLine.Length - FolderReason.Length })]
         : string.Equals(SecondLine, DisplayUsername, StringComparison.Ordinal) ? UsernameMarks
         : [];
 
-    /// <summary>Where the search found its words in the tags a line names, each tag found where the line first spells it.</summary>
-    /// <param name="line">A line naming the matched tags, scrubbed as names are.</param>
-    /// <returns>The marks, moved to where each tag lies in the line.</returns>
-    internal IReadOnlyList<TextSpan> TagMarksIn(string line)
-    {
-        List<TextSpan> spans = [];
+    /// <summary>The tags a search found the item by, such as "tag work", each marked where its words lie.</summary>
+    /// <param name="tags">The tags to name, as the vault holds them.</param>
+    internal FoundReason TagsFound(IEnumerable<string> tags) =>
+        FoundReason.Naming(UseText.MatchedTags, [.. tags.Select(tag => Drawn(tag, Marks.FirstOrDefault(mark => string.Equals(mark.Tag, tag, StringComparison.Ordinal))))]);
 
-        foreach (var mark in Marks.Where(mark => mark.Field == MatchedFields.Tag && mark.Tag is not null))
-        {
-            var at = line.IndexOf(mark.Tag!, StringComparison.Ordinal);
-
-            if (at >= 0 && string.Equals(EntryNameSanitizer.Sanitize(mark.Tag!).Text, mark.Tag, StringComparison.Ordinal))
-            {
-                spans.AddRange(mark.Spans.Select(span => span with { Start = span.Start + at }));
-            }
-        }
-
-        return [.. spans.OrderBy(span => span.Start)];
-    }
+    /// <summary>A label scrubbed as a name is, with its marks unless scrubbing changed it.</summary>
+    private static (string Name, IReadOnlyList<TextSpan> Spans) Drawn(string label, MatchMarks? found) =>
+        EntryNameSanitizer.Sanitize(label).Text is var name && string.Equals(name, label, StringComparison.Ordinal) ? (name, found?.Spans ?? []) : (name, []);
 
     private IReadOnlyList<TextSpan> SpansIn(MatchedFields field) => Marks.FirstOrDefault(mark => mark.Field == field)?.Spans ?? [];
 
@@ -422,31 +414,54 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The kind column: login, note and so on.</summary>
     internal string KindLabel => IsVariable ? Resources.Strings.Variable : EntryKinds.Label(Kind);
 
-    /// <summary>What a match the row does not draw was found in, the website or tags by name; empty when the title or the username shows it.</summary>
-    /// <remarks>A tag is a label, scrubbed as a name is.</remarks>
-    internal string Why
+    /// <summary>Whether a word of the search was found only inside the item, in a field, an attachment's name or the notes.</summary>
+    internal bool IsFoundInside => (Fields & (MatchedFields.FieldName | MatchedFields.FieldValue | MatchedFields.Notes | MatchedFields.Attachment)) != 0;
+
+    /// <summary>
+    /// What inside the item a search found, such as "field Region", "Region", "attachment lease.pdf" or "Notes"; never what the field or the notes
+    /// say, and nothing for a project variable's own field, whose name the row already draws as its title.
+    /// </summary>
+    internal FoundReason FoundInside
+    {
+        get
+        {
+            if (!IsFoundInside)
+            {
+                return FoundReason.None;
+            }
+
+            List<(string Name, IReadOnlyList<TextSpan> Spans)> Named(MatchedFields what) =>
+                [.. Marks.Where(mark => mark.Field == what && !string.Equals(mark.Label, Variable, StringComparison.Ordinal)).Select(mark => Drawn(mark.Label!, mark))];
+
+            var fields = Named(MatchedFields.FieldName);
+
+            return FoundReason.Joined(
+            [
+                FoundReason.Naming(UseText.MatchedFields, fields),
+                .. Named(MatchedFields.FieldValue).Select(found => found.Name).Except(fields.Select(found => found.Name), StringComparer.Ordinal).Select(name => new FoundReason(name, [])),
+                FoundReason.Naming(UseText.MatchedAttachments, Named(MatchedFields.Attachment)),
+                Fields.HasFlag(MatchedFields.Notes) ? new FoundReason(Resources.Strings.Notes, []) : FoundReason.None,
+            ]);
+        }
+    }
+
+    /// <summary>What a match the row does not draw was found in, the website, tags by name or what is inside the item; empty when the title or the username shows it all.</summary>
+    /// <remarks>A tag, a field's name and an attachment's name are labels, scrubbed as a name is.</remarks>
+    internal string Why => WhyFound.Text;
+
+    private FoundReason WhyFound
     {
         get
         {
             if (Fields.HasFlag(MatchedFields.Title) || Fields.HasFlag(MatchedFields.Username))
             {
-                return string.Empty;
-            }
-
-            List<string> reasons = [];
-
-            if (Fields.HasFlag(MatchedFields.Url))
-            {
-                reasons.Add(Resources.Strings.URL);
+                return FoundInside;
             }
 
             // The line under a variable's name already says its projects' tags.
-            if (Fields.HasFlag(MatchedFields.Tag) && Tags.Where(tag => !IsVariable || ProjectTag.Read(tag).Kind != ProjectTagKind.Member).ToList() is { Count: > 0 } tags)
-            {
-                reasons.Add(UseText.MatchedTags(tags.Select(tag => EntryNameSanitizer.Sanitize(tag).Text)));
-            }
+            var tags = Fields.HasFlag(MatchedFields.Tag) ? Tags.Where(tag => !IsVariable || ProjectTag.Read(tag).Kind != ProjectTagKind.Member) : [];
 
-            return string.Join(", ", reasons);
+            return FoundReason.Joined([Fields.HasFlag(MatchedFields.Url) ? new FoundReason(Resources.Strings.URL, []) : FoundReason.None, TagsFound(tags), FoundInside]);
         }
     }
 }

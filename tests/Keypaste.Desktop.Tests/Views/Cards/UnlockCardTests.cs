@@ -59,7 +59,7 @@ public sealed class UnlockCardTests
             Assert.False(card.FindControl<Button>("CardUnlock")!.IsEffectivelyVisible);
         }
 
-        Assert.Null(card.FocusManager!.GetFocusedElement());
+        Assert.Same(card, card.FocusManager!.GetFocusedElement());
         Assert.Equal(prompt, label.Text);
         Assert.Equal(11.5, label.FontSize);
         Assert.Equal(16, label.LineHeight);
@@ -73,7 +73,7 @@ public sealed class UnlockCardTests
         card.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         card.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         WindowInput.Drain();
-        Assert.Null(card.FocusManager!.GetFocusedElement());
+        Assert.Same(card, card.FocusManager!.GetFocusedElement());
         WindowInput.Type(card, "pending");
         Assert.Equal(0, password.MaskedLength);
         clock.Advance(UnlockCardWindow.ArmingDelay);
@@ -440,22 +440,63 @@ public sealed class UnlockCardTests
         Assert.False(form.CardAwaitsClick);
     });
 
-    /// <summary>Windows names keypaste as the app in use by the time a click has given the card the keyboard, so the app it leaves is read just before.</summary>
+    /// <summary>Windows names keypaste as the app in use by the time a click has given the card the keyboard, so each app is noted as the person goes to it.</summary>
     [Fact]
     public Task A_card_clicked_from_another_app_gives_the_keyboard_back_there()
     {
         var keyboard = new FakeWindowKeyboard { App = 7, Gives = false };
         return WithCard((card, _, _) =>
         {
-            WindowInput.Deactivate(card);
-            keyboard.App = 9;
-            keyboard.BeforeClick!();
+            // Told late, with the card already in front.
             keyboard.App = 0;
+            keyboard.CameInFront!(9);
             keyboard.Gives = true;
             card.Activate();
             WindowInput.Drain();
             card.Close();
             Assert.Equal(9, keyboard.GivenTo);
+        }, keyboard);
+    }
+
+    /// <summary>Windows can fire a timer a few milliseconds early, which once left the line without its click for as long as the card was up.</summary>
+    [Fact]
+    public Task A_first_second_that_ends_a_moment_early_still_says_to_click() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
+        using var form = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var keyboard = new FakeWindowKeyboard { App = 7, Gives = false };
+        var card = new UnlockCardWindow(form, new EarlyTimers(clock)) { Keyboard = keyboard };
+        card.ShowOver();
+        WindowInput.Drain();
+        clock.Advance(UnlockCardWindow.ArmingDelay - EarlyTimers.By);
+        WindowInput.Drain();
+        Assert.Equal(Strings.ClickHereThenTypeTheVaultPassword, Prompt(card).Text);
+
+        keyboard.Gives = true;
+        WindowInput.Press(card, Prompt(card));
+        WindowInput.Drain();
+        AssertReady(card);
+        card.Close();
+    });
+
+    /// <summary>A screen reader is told to click first, and once the card has the keyboard nothing left in the window still asks for it.</summary>
+    [Fact]
+    public Task A_screen_reader_is_told_to_click_until_the_click()
+    {
+        var keyboard = new FakeWindowKeyboard { App = 7, Gives = false };
+        return WithCard((card, _, clock) =>
+        {
+            clock.Advance(UnlockCardWindow.ArmingDelay);
+            WindowInput.Drain();
+            var live = card.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live"));
+            Assert.Equal(Strings.ClickHereThenTypeTheVaultPassword, live.Text);
+            keyboard.Gives = true;
+            WindowInput.Press(card, Prompt(card));
+            WindowInput.Drain();
+            Assert.Equal(string.Empty, live.Text);
         }, keyboard);
     }
 
@@ -590,6 +631,21 @@ public sealed class UnlockCardTests
         test(card, form, clock);
         card.Close();
     });
+
+    /// <summary>A clock whose timers fire a few milliseconds before their time, as Windows' can.</summary>
+    private sealed class EarlyTimers(ManualClock clock) : TimeProvider
+    {
+        internal static readonly TimeSpan By = TimeSpan.FromMilliseconds(5);
+
+        public override long TimestampFrequency => clock.TimestampFrequency;
+
+        public override DateTimeOffset GetUtcNow() => clock.GetUtcNow();
+
+        public override long GetTimestamp() => clock.GetTimestamp();
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            clock.CreateTimer(callback, state, dueTime > By ? dueTime - By : dueTime, period);
+    }
 
     private static void AssertPasswordNames(MaskedInput password, TextBlock label)
     {

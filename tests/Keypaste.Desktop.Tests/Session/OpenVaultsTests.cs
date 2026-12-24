@@ -10,6 +10,7 @@ using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -378,7 +379,7 @@ public sealed class OpenVaultsTests : IDisposable
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
         Assert.Equal("test", shell.VaultHeading.Title);
-        Assert.Equal(["All items", "Favorites"], shell.SidebarRows.Take(2).Select(row => row.ToString()!.Split(',')[0]));
+        Assert.Equal(["All items", "Trash"], shell.SidebarRows.Take(2).Select(row => row.ToString()!.Split(',')[0]));
         Assert.All(shell.SidebarRows.OfType<PlaceRow>().Where(row => !row.IsTop), row => Assert.Equal("test", row.Vault!.Title));
         Assert.Equal([("test", true), ("acme", false)], shell.VaultMenuRows.Select(row => (row.Title, row.IsInView)));
 
@@ -523,7 +524,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(acme.IsLocked);
         Assert.Equal(1, _vaults.Listed.Count(vault => _vaults.PathOf(vault.Session) == AcmePath));
 
-        shell.ShowAsked(BrowserShow.Unlock, "acme", NewLoginPage.None, awaitsClick: false);
+        Assert.NotNull(shell.ShowLocked(acme.Vault.Session));
 
         Assert.Equal("acme", Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock.Heading);
         Assert.Equal("acme", shell.VaultHeading.Title);
@@ -549,7 +550,7 @@ public sealed class OpenVaultsTests : IDisposable
         var handedBack = 0;
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults, HandBack = () => handedBack++ };
 
-        shell.ShowAsked(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login?return_to=%2Fsettings"), awaitsClick: false);
+        shell.StartLogin("acme", NewLoginPage.Of("https://www.github.com/login?return_to=%2Fsettings"), awaitsClick: false);
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         var form = Assert.IsType<NewItemViewModel>(items.NewItem);
@@ -565,7 +566,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Null(items.NewItem);
         Assert.Equal(1, handedBack);
 
-        shell.ShowAsked(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login"), awaitsClick: false);
+        shell.StartLogin("acme", NewLoginPage.Of("https://www.github.com/login"), awaitsClick: false);
         items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.ConfirmAddCommand.Press();
         Assert.Null(items.NewItem);
@@ -618,6 +619,7 @@ public sealed class OpenVaultsTests : IDisposable
         }
 
         UnlockBoth();
+        Assert.True(_acme.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), tagged => tagged).Outcome == WriteOutcome.Saved);
         var third = _vaults.Add();
         Unlock(third.Session, workPath);
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
@@ -629,6 +631,8 @@ public sealed class OpenVaultsTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.True(shell.AddsToOneOfSeveralVaults);
+        Assert.Equal(shell.Place(Enum.Parse<ItemPlace>(place)), shell.SelectedSidebarRow);
+        Assert.Equal(Enum.Parse<ItemPlace>(place), Assert.IsType<EntriesViewModel>(shell.Content).Place);
         var heading = shell.NewItemHeading;
         shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
@@ -637,6 +641,56 @@ public sealed class OpenVaultsTests : IDisposable
 
         var holder = Assert.Single(shell.Account.Vaults, vault => vault.Session.Unlocked?.Find(new EntryName(string.Empty, "added")) is not null);
         Assert.Equal($"New in {holder.Title}", heading);
+    }
+
+    /// <summary>On Settings with the vault in view locked, New's item, Folder… and Project… go to the unlocked vault its menu names.</summary>
+    [Theory]
+    [InlineData("Login")]
+    [InlineData("Folder…")]
+    [InlineData("Project…")]
+    public void While_the_vault_in_view_is_locked_New_makes_everything_in_the_vault_its_menu_names(string row)
+    {
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, "acme", ItemPlace.All);
+        _vaults.LockAlone(_acme);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        Assert.Equal("New in test", shell.NewItemHeading);
+
+        switch (row)
+        {
+            case "Login":
+                shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
+                Assert.NotNull(Assert.IsType<EntriesViewModel>(shell.Content).NewItem);
+                Assert.Equal("test", shell.VaultHeading.Title);
+                break;
+            case "Folder…":
+                shell.NewFolderCommand.Execute(null);
+                Assert.Equal("New folder in test", shell.FolderPrompt!.Heading);
+                break;
+            default:
+                shell.NewProjectCommand.Press();
+                Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Content).IsAdding);
+                Assert.Equal("test", shell.VaultHeading.Title);
+                break;
+        }
+    }
+
+    /// <summary>Favorites shows by the vault in view, whichever other open vault has a starred item.</summary>
+    [Fact]
+    public void Favorites_shows_only_while_the_vault_in_view_has_a_starred_item()
+    {
+        UnlockBoth();
+        Assert.True(_acme.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), tagged => tagged).Outcome == WriteOutcome.Saved);
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        Assert.DoesNotContain(shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.Favorites });
+
+        ShowIn(shell, "acme", ItemPlace.Favorites);
+        Assert.Equal(["example"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.Title));
+
+        ShowIn(shell, "test", ItemPlace.All);
+        Assert.DoesNotContain(shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.Favorites });
     }
 
     /// <summary>An edit of one vault counts its places again, and a vault locked or unlocked since its count is counted with it.</summary>

@@ -6,7 +6,11 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// <remarks>Its words were sanitized as an item's title is when the request was held (THREATS.md T-1); a row asks nothing.</remarks>
 internal sealed partial class WaitingRow : ObservableObject
 {
+    // How each act a bridge or the browser's relay asks for starts; whatever else an agent asks for is a thing, such as a value.
+    private static readonly string[] _acts = ["change ", "run ", "save ", "unlock "];
+
     private readonly DateTimeOffset _expires;
+    private readonly bool _forAThing;
 
     internal WaitingRow(UnlockWait request)
     {
@@ -18,6 +22,7 @@ internal sealed partial class WaitingRow : ObservableObject
         Vault = request.Vault;
         IsAgent = request.Kind == UnlockWaitKind.Agent;
         IsBrowser = request.Kind == UnlockWaitKind.Browser;
+        _forAThing = IsAgent && !_acts.Any(act => Asked.StartsWith(act, StringComparison.Ordinal));
         _expires = request.Expires;
     }
 
@@ -57,13 +62,13 @@ internal sealed partial class WaitingRow : ObservableObject
     internal string Spoken => $"{Requester}: {Asked}, {TimeLeft} left";
 
     /// <summary>
-    /// The words between who waits and what it asked on the unlock screen: an agent wants a value by its name, a browser or a terminal
-    /// wants to do what it asked, which starts with its verb.
+    /// The words between who waits and what it asked on the unlock screen: an agent wants a thing, such as a value, or like a browser or a
+    /// terminal wants to do what it asked, which starts with its verb.
     /// </summary>
-    internal string Wants => IsAgent ? Resources.Strings.AsksFor : Resources.Strings.AsksTo;
+    internal string Wants => _forAThing ? Resources.Strings.AsksFor : Resources.Strings.AsksTo;
 
     /// <summary>The request in one sentence, as the unlock card says it: "Chrome asked to fill a login on northwind.dev."</summary>
-    internal string CardSentence => Resources.UseText.Asked(IsAgent, Requester, Asked);
+    internal string CardSentence => Resources.UseText.Asked(_forAThing, Requester, Asked);
 
     /// <summary>The time left in seconds, as <c>42 s</c>; a request waits less than a minute.</summary>
     [ObservableProperty]

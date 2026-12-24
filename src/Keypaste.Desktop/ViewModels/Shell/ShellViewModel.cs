@@ -806,7 +806,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(BackTitle));
             OnPropertyChanged(nameof(SelectedFootPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
-            OnPropertyChanged(nameof(NewStartsProject));
             BackCommand.NotifyCanExecuteChanged();
 
             if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
@@ -817,6 +816,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (destination.Kind != DestinationKind.EnvSets)
             {
                 _openProject = null;
+            }
+
+            if (destination.Kind != DestinationKind.Entries)
+            {
+                ForgetEmptyFavorites();
             }
 
             Show(destination);
@@ -1448,6 +1452,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Shows a vault whose unlock, started from its form here, ended after this shell was replaced; none leaves it unshown.</summary>
     internal Action<AppVaultSession>? OpenedAfterClosing { get; init; }
 
+    /// <summary>Told once a locked vault opened from its form here or the unlock card, so New login waiting for it goes on; none does nothing.</summary>
+    internal Action<AppVaultSession>? OpenedHere { get; init; }
+
     /// <summary>Lists the requests waiting for a locked vault on its form in the list's room, and keeps its field asleep as the unlock screen's; null lists none.</summary>
     internal Action<UnlockViewModel>? FollowLockedForm { get; init; }
 
@@ -1767,9 +1774,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         share?.Dispose();
     }
 
-    /// <summary>New environment, from the File menu and, on Environments, New's face and ⌘N: Environments, with its create form open.</summary>
+    /// <summary>New project…, from the File menu, New's menu and Projects' +: Projects, in the vault New's menu names, with its create form open.</summary>
     [RelayCommand]
-    private void NewProject() => StartProject(_itemsVault);
+    private void NewProject() => StartProject(VaultForItems);
 
     private void StartProject(VaultSection vault) => Leave(() =>
     {

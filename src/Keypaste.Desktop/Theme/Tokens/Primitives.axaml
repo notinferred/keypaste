@@ -42,7 +42,10 @@
   <Color x:Key="KpPaper95">#F2F2F0</Color>
 
   <Color x:Key="KpBlue35">#28518C</Color>
+  <Color x:Key="KpBlue44">#245CBB</Color>
   <Color x:Key="KpBlue45">#3467B3</Color>
+  <Color x:Key="KpBlue47">#2763CB</Color>
+  <Color x:Key="KpBlue51">#2A6AD8</Color>
   <Color x:Key="KpBlue55">#3D7AD9</Color>
   <Color x:Key="KpBlue56">#3F7DD9</Color>
   <Color x:Key="KpBlue60">#4488F0</Color>

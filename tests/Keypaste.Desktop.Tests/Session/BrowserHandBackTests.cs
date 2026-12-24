@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
@@ -29,9 +30,11 @@ public sealed class BrowserHandBackTests
             var vault = ClosingTheMainWindowTests.Vault(fixture);
             var hidden = 0;
 
+            Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
+            using var held = claim;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
+            using var app = new App { Claim = claim, KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
@@ -67,9 +70,11 @@ public sealed class BrowserHandBackTests
             var vault = ClosingTheMainWindowTests.Vault(fixture);
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
 
+            Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
+            using var held = claim;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => keys };
+            using var app = new App { Claim = claim, KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => keys };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
@@ -100,9 +105,11 @@ public sealed class BrowserHandBackTests
             }
 
             var hidden = 0;
+            Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
+            using var held = claim;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
+            using var app = new App { Claim = claim, KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
             app.Launch(lifetime);
             var main = lifetime.MainWindow!;
             main.Show();

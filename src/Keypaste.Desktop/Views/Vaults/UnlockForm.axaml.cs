@@ -40,6 +40,16 @@ internal sealed partial class UnlockForm : UserControl
         // Posted rather than set inline: a list bound to the selection gives its row focus after Loaded runs, which took the first keystrokes.
         Loaded += (_, _) => FocusForm();
 
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property == KeyboardHold.IsElsewhereProperty && change.NewValue is false && Model is { WindowAwaitsClick: true } form)
+            {
+                form.WindowAwaitsClick = false;
+                Announcer.ClearReport(this.FindControl<Control>("PasswordLabel")!);
+                FocusForm();
+            }
+        };
+
         DataContextChanged += (_, _) =>
         {
             if (_watched is not null)

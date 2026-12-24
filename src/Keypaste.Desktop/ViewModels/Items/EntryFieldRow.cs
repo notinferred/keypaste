@@ -54,7 +54,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         IsTypeGuessed = field.IsTypeGuessed;
         var shownAs = field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
-        ShowsInClear = FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown && Type != FieldType.Checkbox;
+        ShowsInClear = FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown && Type != FieldType.Checkbox && !FieldTypes.StartsHidden(field, owner.Layout.Kind);
         Value = ShowsInClear || Type == FieldType.Checkbox ? owner.ReadField(field.Name) ?? string.Empty : null;
 
         switch (Type)
@@ -125,7 +125,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal override string DisplayValue => Value switch
     {
         null => string.Empty,
-        _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString("d MMM yyyy", CultureInfo.CurrentCulture),
+        _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString(FieldTypes.ShownDateFormat, CultureInfo.CurrentCulture),
         _ => DisplayTextSanitizer.Sanitize(Value, DisplayTextSanitizer.MaximumLength).Text,
     };
 

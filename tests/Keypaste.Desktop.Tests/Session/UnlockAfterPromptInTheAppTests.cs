@@ -62,11 +62,12 @@ public sealed class UnlockAfterPromptInTheAppTests
         var card = running.App.UnlockCard!;
         using var prompt = new HeldPrompt(running.Keys);
 
-        var unlocking = running.UnlockAsync(Assert.IsType<UnlockViewModel>(card.DataContext));
-        await Until(() => prompt.IsUp && running.Form.IsKeepingQuickUnlock);
+        var form = Assert.IsType<UnlockViewModel>(card.DataContext);
+        var unlocking = running.UnlockAsync(form);
+        await Until(() => prompt.IsUp && form.IsKeepingQuickUnlock);
 
         Assert.True(card.IsVisible, "the card left while Touch ID still asked");
-        Assert.Contains(running.Form.KeepingNote, Words(card));
+        Assert.Contains(form.KeepingNote, Words(card));
         Assert.Same(card, Assert.Single(running.Lifetime.Windows, window => window.IsVisible));
         Assert.Equal(UnlockWaitState.Waiting, running.App.WaitingList!.StateOf(token));
 

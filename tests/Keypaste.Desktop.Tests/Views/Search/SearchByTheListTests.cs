@@ -441,13 +441,13 @@ public sealed class SearchByTheListTests
     });
 
     [Fact]
-    public Task An_open_item_holds_no_accent_and_New_stays_quiet() => HeadlessSession.On(() =>
+    public Task An_open_item_holds_no_accent_and_New_stays_the_windows_main_button() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-search-amber-", SeedWithAPassword);
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var add = shell.Named<Button>("NewButton");
         shell.Frame();
-        Assert.DoesNotContain("primary", add.Classes);
+        Assert.Contains("primary", add.Classes);
         AccentElements.AssertOne(shell.Window, null, "Items at rest");
         var barAtRest = Bounds(shell, shell.Named<TextBox>("TitleSearch"));
 
@@ -464,6 +464,6 @@ public sealed class SearchByTheListTests
         // As Passwords draws an item, its actions are quiet: no filled button competes with the values.
         Assert.DoesNotContain(shell.Named<StackPanel>("ItemToolbar").GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && button.Classes.Contains("primary"));
         AccentElements.AssertOne(shell.Window, null, "an open item");
-        Assert.DoesNotContain("primary", add.Classes);
+        Assert.Contains("primary", add.Classes);
     });
 }

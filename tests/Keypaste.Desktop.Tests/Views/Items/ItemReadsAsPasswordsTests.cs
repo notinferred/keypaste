@@ -59,7 +59,7 @@ public sealed class ItemReadsAsPasswordsTests
         var toolbar = shell.Named<StackPanel>("ItemToolbar");
         Assert.Equal(["EditItem", "ShareItem", "FavoriteItem", "EntryMenu"], toolbar.Children.OfType<Button>().Where(button => button.IsVisible).Select(button => button.Name));
         Assert.All(toolbar.Children.OfType<Button>().Where(button => button.IsVisible && button.Name != "EditItem"), button => Assert.Contains("capsule", button.Classes));
-        Assert.DoesNotContain(Shown<Button>(shell), button => button.Classes.Contains("primary"));
+        Assert.DoesNotContain(Shown<Button>(shell), button => button.Classes.Contains("primary") && button.Name != "NewButton");
 
         var fields = shell.Named<Border>("ItemFields");
         var add = shell.Named<Button>("AddEditedField");

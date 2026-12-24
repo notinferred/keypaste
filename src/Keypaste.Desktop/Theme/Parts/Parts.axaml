@@ -432,7 +432,7 @@
 
   <!-- What a drag would land on (ctl:DropCue, A21): the target framed 6 inside by a 2 px accent ring on the selection's tint, the table radius, and a
        toast low in the frame, centred on it as the window's width allows (the cue sets where), with the drop's icon in the accent before what
-       dropping does. A list's row is framed in the row's own shape, as its selection fills it, under the toast. -->
+       dropping does. A list's row is framed in the row's own shape by one line, as the keyboard outlines it, under the toast. -->
   <ControlTheme x:Key="{x:Type ctl:DropCue}" TargetType="ctl:DropCue">
     <Setter Property="CaptionRoom" Value="{DynamicResource KpDropCaptionRoom}" />
     <Setter Property="CaptionLift" Value="{DynamicResource KpDropCaptionLift}" />
@@ -463,6 +463,7 @@
       <Setter Property="CaptionLift" Value="{DynamicResource KpDropRowCaptionLift}" />
     </Style>
     <Style Selector="^:row /template/ Border#DropFrame">
+      <Setter Property="BorderThickness" Value="{DynamicResource KpHairline}" />
       <Setter Property="Margin" Value="0" />
       <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
     </Style>
@@ -933,6 +934,7 @@
       <ControlTemplate>
         <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
         <Panel>
+        <Border Name="Fill" />
         <Border Name="ErrorFocus" IsHitTestVisible="False" />
         <Border Name="Rule" Height="{DynamicResource KpHairlineHeight}" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
         <Grid Name="Columns" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">

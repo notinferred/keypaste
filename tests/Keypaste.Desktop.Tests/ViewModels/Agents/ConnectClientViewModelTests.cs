@@ -575,9 +575,28 @@ public sealed class ConnectClientViewModelTests : IDisposable
 
         await model.PreviewAsync();
 
-        Assert.Equal("Codex is not installed here: `codex` could not be started. Install it, then connect it.", model.Message);
+        Assert.Equal("Codex is not installed here: its codex command was not found. Install it, then try again.", model.Message);
+        Assert.Empty(_runner.Calls);
         Assert.False(model.HasPlan);
         Assert.False(model.ConfirmCommand.CanExecute(null));
+    }
+
+    /// <summary>Agents finds a tool without starting it, so one whose command doesn't start is listed until it is picked, which says what is wrong with it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_tool_picked_whose_command_does_not_start_says_so_and_offers_nothing(bool removes)
+    {
+        Plant("codex");
+        using var model = Model("codex", removes);
+
+        await model.PreviewAsync();
+
+        Assert.Equal("keypaste found Codex, but its codex command doesn't start. Reinstall Codex, then try again.", model.Message);
+        Assert.Equal(["codex --version"], _runner.Calls);
+        Assert.False(model.HasPlan);
+        Assert.False(model.ConfirmCommand.CanExecute(null));
+        Assert.Equal(!removes, model.HasRunFailure);
     }
 
     [Fact]

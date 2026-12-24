@@ -92,15 +92,11 @@ internal sealed partial class App : Application, IDisposable
     private IActivatableLifetime? _activatable;
     private IDisposable? _reopen;
     private WaitingList? _waitingList;
-    private UnlockCardWindow? _unlockCard;
+    private RequestedUnlock? _requested;
     private ISystemNotifications? _notifications;
     private (string Path, string? Keyfile, int? HardwareKeySlot)? _openNext;
     private HandedLink? _heldLink;
     private int _unlockScreens;
-    private string? _unlockForBrowser;
-
-    // A new login a browser asked for in a locked vault, opened once that vault is.
-    private (string Path, string Vault, Core.Browser.NewLoginPage Page)? _newLoginOnceOpen;
 
     // The log a request that waited for a locked vault and was refused is recorded in.
     private Core.Audit.AuditLog? _waitingLog;
@@ -228,16 +224,23 @@ internal sealed partial class App : Application, IDisposable
         _authority = _vaults.InView.Authority;
 
         // While a vault is locked, the app that holds its home lists the requests waiting for its unlock.
-        _waitingList = Claim is null ? null : WaitingListFor(_vaults);
+        _requested = RequestedUnlockFor(_vaults);
+        _waitingList = Claim is null ? null : WaitingListFor(_vaults, _requested);
         _vaults.Locked += OnLocked;
 
-        _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
 
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
         _window = new MainWindow();
-        _ = new KeyboardHold(_window, () => WindowKeyboard, Clock);
+        var hold = new KeyboardHold(_window, () => WindowKeyboard, Clock);
+        hold.Changed += (_, _) =>
+        {
+            if (hold.IsHeld)
+            {
+                _requested?.WindowTaken();
+            }
+        };
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
 
@@ -370,7 +373,7 @@ internal sealed partial class App : Application, IDisposable
         // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
         if (forRequest)
         {
-            Dispatcher.UIThread.Post(() => BringForwardForWaiting(HandedPath));
+            Dispatcher.UIThread.Post(() => _requested?.Ask(HandedPath, forBrowser: false));
         }
 
         // A prompt window still open must not keep the vault served once the main window closes.
@@ -541,13 +544,17 @@ internal sealed partial class App : Application, IDisposable
 
     internal void OpenWindow()
     {
+        // The window comes forward for something else now, so an unlock the browser asked for earlier keeps it in front.
+        _requested?.KeepWindowInFront();
+        BringWindowForward();
+    }
+
+    private void BringWindowForward()
+    {
         if (_window is null || _desktop is null)
         {
             return;
         }
-
-        // The window comes forward for something else now, so an unlock the browser asked for earlier keeps it in front.
-        _unlockForBrowser = null;
 
         _desktop.MainWindow ??= _window;
         DockIcon?.Invoke(true);
@@ -600,7 +607,6 @@ internal sealed partial class App : Application, IDisposable
         {
             if (_unlock is { AsksQuickUnlockAtOnce: true } unlock)
             {
-                _unlockForBrowser = null;
                 _ = SearchAfterQuickUnlockAsync(unlock, handsBack: !fromKeypaste);
             }
         }
@@ -671,8 +677,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // Closing the window is the person's no to a browser's request it was asking to unlock for.
-        _waitingList?.RefuseBrowserUnlock();
+        _requested?.WindowClosed();
 
         var unlocked = _vaults?.Unlocked.Count > 0;
 
@@ -713,18 +718,6 @@ internal sealed partial class App : Application, IDisposable
         else if (_preferences?.StaysInTray == true)
         {
             _window.Hide();
-        }
-    }
-
-    /// <summary>Hands keypaste back to the browser once the first vault to open after the browser's Unlock… is the one it asked for.</summary>
-    private void HandBackAfterTheBrowsersUnlock(AppVaultSession? opened)
-    {
-        var asked = _unlockForBrowser;
-        _unlockForBrowser = null;
-
-        if (asked is not null && opened is not null && _vaults?.PathOf(opened) is { } path && Core.Settings.ChosenVault.Same(path, asked))
-        {
-            HandBackToBrowser();
         }
     }
 
@@ -1551,7 +1544,6 @@ internal sealed partial class App : Application, IDisposable
         var next = _openNext;
         _openNext = null;
 
-        CloseUnlockCard();
         _unlock?.Dispose();
 
         var screen = ++_unlockScreens;
@@ -1574,7 +1566,6 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _unlock.Woken += OnUnlockWoken;
-        _unlock.QuickUnlockCancelled += (_, _) => RefuseBrowsers();
         _waitingList?.Watch(_unlock);
 
         ShowUnlockScreen();
@@ -1651,22 +1642,48 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        CloseUnlockCard();
+        ShowOpened(_unlock);
+    }
 
-        if (_vaults is { } vaults)
+    /// <summary>Shows the vault <paramref name="form"/> opened with every other one locked.</summary>
+    private void ShowOpened(UnlockViewModel? form)
+    {
+        if (_vaults is not { } vaults)
         {
-            vaults.HoldAccount();
-            ShowShell(vaults.InView, _unlock?.Notice);
+            return;
+        }
 
-            if (_shell is not null)
-            {
-                _shell.UpgradeBackup = _unlock?.UpgradeBackup;
-            }
+        vaults.HoldAccount();
+        ShowShell(vaults.InView, form?.Notice);
 
-            if (_unlock?.ToolsToMove is { } move && _shell is { } shell)
+        if (_shell is { } shell)
+        {
+            shell.UpgradeBackup = form?.UpgradeBackup;
+
+            if (form?.ToolsToMove is { } move)
             {
                 _ = shell.MoveToolsAsync(move.From, move.To);
             }
+        }
+
+        _requested?.Opened(vaults.InView.Session);
+    }
+
+    /// <summary>A vault unlocked on the card shows as if unlocked in the window, which stays where it is.</summary>
+    private void ShowUnlockedOnCard(AppVaultSession session, UnlockViewModel form)
+    {
+        if (_shell is null && ReferenceEquals(session, _session))
+        {
+            // A lock can close the vault between its opening and this, so the unlock screen stays.
+            if (session.IsUnlocked)
+            {
+                _unlock?.ClearTyped();
+                ShowOpened(form);
+            }
+        }
+        else
+        {
+            ShowUnlocked(session);
         }
     }
 
@@ -1676,22 +1693,11 @@ internal sealed partial class App : Application, IDisposable
         if (_shell is { } shell)
         {
             shell.UnlockedElsewhere(session);
-            ContinueNewLogin(session);
         }
         else if (_vaults?.Unlocked.FirstOrDefault(vault => ReferenceEquals(vault.Session, session)) is { } open)
         {
             ShowShell(open, null);
-            ContinueNewLogin(session);
-        }
-    }
-
-    private void ContinueNewLogin(AppVaultSession opened)
-    {
-        if (_newLoginOnceOpen is { } login && _vaults?.PathOf(opened) is { } path && Core.Settings.ChosenVault.Same(path, login.Path))
-        {
-            _newLoginOnceOpen = null;
-            RaiseWindow();
-            _shell?.ShowAsked(BrowserShow.NewLogin, login.Vault, login.Page, awaitsClick: true);
+            _requested?.Opened(session);
         }
     }
 
@@ -1731,6 +1737,7 @@ internal sealed partial class App : Application, IDisposable
             BrowserHosts = BrowserHostsFor(),
             HandBack = HandBackToBrowser,
             OpenedAfterClosing = ShowUnlocked,
+            OpenedHere = session => _requested?.Opened(session),
             FollowLockedForm = _waitingList is { } waitingList ? waitingList.Follow : null,
             HandBackFromSearch = HandBackFromSearch,
             Tools = ClientConnector.ForThisProcess,
@@ -1755,143 +1762,46 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// What a page's list asked keypaste to show. A locked vault is unlocked on the card, as every request's is, unless keypaste's window is
-    /// the one in use. New login comes up in the window over the browser, which keeps the keyboard until the person clicks. A locked vault
-    /// unlocked in the window hands keypaste back to the browser once open.
+    /// What a page's list asked keypaste to show. A locked vault's unlock is a request like any other, held in the list until it ends, which
+    /// New login follows. New login comes up in the window over the browser, which keeps the keyboard until the person clicks.
     /// </summary>
     private void ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser)
     {
-        var inUse = IsWindowInUse;
+        var needed = what == BrowserShow.Open ? null : _vaults?.Named(vault) ?? (_shell is null ? _vaults?.InView : null);
 
-        if (!inUse && what != BrowserShow.Open && _vaults?.Named(vault) is { Session.IsUnlocked: false } needed && _vaults.PathOf(needed.Session) is { } neededPath)
+        if (needed is { Session.IsUnlocked: false } && (_vaults?.PathOf(needed.Session) ?? _unlock?.SelectedPath) is { } path)
         {
-            _newLoginOnceOpen = what == BrowserShow.NewLogin ? (neededPath, vault, page) : null;
-            _waitingList?.AddFromBrowser(browser, neededPath, what == BrowserShow.NewLogin ? "add a login" : $"unlock {vault}");
-            AskUnlockOnCard(neededPath);
-            return;
+            var login = what == BrowserShow.NewLogin;
+
+            if (_waitingList?.AddFromBrowser(browser, path, login ? "add a login" : $"unlock {vault}") is { } token)
+            {
+                _requested?.AskForBrowser(path, token, login ? () => ShowNewLogin(vault, page) : null);
+            }
         }
-
-        if (what == BrowserShow.NewLogin && !inUse)
+        else if (what == BrowserShow.NewLogin)
         {
-            RaiseWindow();
-            _shell?.ShowAsked(what, vault, page, awaitsClick: true);
-            return;
+            ShowNewLogin(vault, page);
         }
-
-        OpenWindow();
-
-        if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { Session.IsUnlocked: false } asked)
+        else
         {
-            _unlockForBrowser = _vaults.PathOf(asked.Session);
-        }
-
-        if (_shell is { } shell)
-        {
-            shell.ShowAsked(what, vault, page, awaitsClick: false);
-        }
-        else if (what == BrowserShow.Unlock && _vaults?.Named(vault) is { } named && _vaults.PathOf(named.Session) is { } path)
-        {
-            // Unlock… is the person's press in their paired browser.
-            _unlock?.TakeHanded(path);
-            AskQuickUnlockAtOnce();
+            OpenWindow();
         }
     }
 
-    /// <summary>
-    /// A paired browser's request to a locked keypaste, held until the unlock (THREATS.md T-69): the person's own click in their browser,
-    /// so the unlock card comes up as for any request, or the window takes it where it is the one in use, with Touch ID or Windows Hello asked
-    /// at once where they reopen the vault. The card gives the keyboard back to the browser as it closes; the window is handed back once the
-    /// vault opens, unless another request waits beside it. The master password is typed only here.
-    /// </summary>
-    private void AskUnlockForBrowser(string vault, Core.Browser.BrowserUnlockHeld held)
+    private void ShowNewLogin(string vault, Core.Browser.NewLoginPage page)
     {
-        if (!IsWindowInUse)
+        var inUse = IsWindowInUse;
+
+        if (!inUse)
         {
-            AskUnlockOnCard(vault);
-            return;
+            RaiseWindow();
         }
 
-        OpenWindow();
-
-        if (_unlock is { } unlock)
-        {
-            var besides = _waitingList?.WaitsBesidesTheUnlock(vault) == true;
-            _unlockForBrowser = besides ? null : vault;
-            unlock.TakeHanded(vault);
-            unlock.Wake();
-            AskQuickUnlockAtOnce();
-        }
+        _shell?.StartLogin(vault, page, awaitsClick: !inUse);
     }
 
     /// <summary>Whether keypaste's window is in front with the keyboard, so a request's unlock belongs there and not on a card over another app.</summary>
     private bool IsWindowInUse => _window is { } window && WindowKeyboard.Holds(window);
-
-    // The person's own click in their paired browser, so Touch ID or Windows Hello asks with no press of its own (THREATS.md T-69).
-    private void AskUnlockOnCard(string vault)
-    {
-        BringForwardForWaiting(vault);
-        _unlockCard?.AskSystemAtOnce();
-    }
-
-    /// <summary>
-    /// A request to a locked vault, or a start by a request that found keypaste closed: the unlock card
-    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard at once and keys after its second, so the master password goes
-    /// into keypaste and never into the window that asked; keypaste's window stays where it is, its unlock screen asleep until the person
-    /// presses Unlock (THREATS.md T-7). With every vault locked the card shows the unlock screen's own form; with another open, a form of
-    /// its own for the locked vault, which the shell follows once it opens. A window the person is in stays as it is.
-    /// </summary>
-    private void BringForwardForWaiting(string? vault)
-    {
-        if (_window is null || _desktop is null)
-        {
-            return;
-        }
-
-        if (IsWindowInUse)
-        {
-            return;
-        }
-
-        _desktop.MainWindow ??= _window;
-
-        if (_shell is null && _unlock is { } unlock)
-        {
-            if (vault is not null)
-            {
-                unlock.OfferWaiting(vault);
-            }
-
-            ShowUnlockCard(unlock, owned: false);
-            return;
-        }
-
-        if (vault is not null && LockedListed(vault) is { } locked)
-        {
-            // Its unlock already waits for Touch ID or Windows Hello, whose answer opens it for this request too; a second form would ask again.
-            if (locked.Session.CanLock)
-            {
-                return;
-            }
-
-            // A card already on this vault, or on one whose password is half typed, stays, and lists this request among its rows.
-            if (_unlockCard?.DataContext is UnlockViewModel { SelectedPath: { } shown } form && (Core.Settings.ChosenVault.Same(shown, vault) || form.MaskedLength > 0))
-            {
-                return;
-            }
-
-#pragma warning disable CA2000 // The card owns its form and disposes it as it closes.
-            ShowUnlockCard(CardFormFor(locked, vault), owned: true);
-#pragma warning restore CA2000
-            return;
-        }
-
-        if (vault is not null)
-        {
-            _waitingList?.SleepFormsFor(vault);
-        }
-
-        RaiseWindow();
-    }
 
     /// <summary>Puts the window over the app in use, which keeps the keyboard until the person clicks the window.</summary>
     private void RaiseWindow()
@@ -1920,101 +1830,82 @@ internal sealed partial class App : Application, IDisposable
         RaiseWithoutFocus?.Invoke(_window);
     }
 
-    /// <summary>The unlock card open for the unlock screen's vault, or null while none is.</summary>
-    internal UnlockCardWindow? UnlockCard => _unlockCard;
+    /// <summary>The unlock card, or null while none is up.</summary>
+    internal UnlockCardWindow? UnlockCard => _requested?.Card;
+
+    private RequestedUnlock RequestedUnlockFor(OpenVaults vaults) => new()
+    {
+        Waiting = () => _waitingList,
+        IsWindowInUse = () => IsWindowInUse,
+        IsAskedInWindow = vault => _shell is null || _shell.IsAsking(vault),
+        VaultOnScreen = () => _shell is null ? _unlock?.SelectedPath : null,
+        Locked = vault => _shell is null ? _session : LockedListed(vault)?.Session,
+        PathOf = vaults.PathOf,
+        NewForm = CardFormFor,
+        NewCard = form =>
+        {
+            var card = new UnlockCardWindow(form, Clock) { Keyboard = WindowKeyboard };
+            card.WatchCapture(_captureWarning);
+            _desktop?.MainWindow ??= _window;
+            return card;
+        },
+        ShowInWindow = ShowUnlockInWindow,
+        SleepInWindow = vault =>
+        {
+            if (_shell is null)
+            {
+                _unlock?.OfferWaiting(vault);
+                _unlock?.Sleep();
+            }
+
+            _waitingList?.SleepFormsFor(vault);
+        },
+        RaiseWindow = RaiseWindow,
+        HandBack = HandBackToBrowser,
+    };
+
+    /// <summary>The window's form for a locked vault, put on screen: the unlock screen's where every vault is locked, otherwise the one in the list's room.</summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="replaces">Whether it takes the place of a vault being created on the unlock screen, asking first where something is typed there.</param>
+    /// <returns>The form, or null while the person has something else under way there.</returns>
+    private UnlockViewModel? ShowUnlockInWindow(string vault, bool replaces)
+    {
+        if (_shell is { } shell)
+        {
+            return LockedListed(vault) is { } locked ? shell.ShowLocked(locked.Session) : null;
+        }
+
+        if (replaces)
+        {
+            _unlock?.TakeHanded(vault);
+        }
+        else
+        {
+            _unlock?.OfferWaiting(vault);
+        }
+
+        return _unlock is { SelectedPath: { } shown } form && Core.Settings.ChosenVault.Same(shown, vault) ? form : null;
+    }
 
     /// <summary>The listed vault at <paramref name="vault"/>, while it is locked and another vault is open.</summary>
     private OpenVault? LockedListed(string vault) =>
         _vaults?.Listed.FirstOrDefault(open => !open.Session.IsUnlocked && _vaults.PathOf(open.Session) is { } path && Core.Settings.ChosenVault.Same(path, vault));
 
-    /// <summary>The card's own form for a vault locked beside an open one, listing its waiting rows, which tells the shell once the vault opens.</summary>
-    private UnlockViewModel CardFormFor(OpenVault locked, string vault)
+    /// <summary>The card's own form for a locked vault, listing its waiting rows.</summary>
+    private UnlockViewModel CardFormFor(AppVaultSession session, string vault)
     {
-        var session = locked.Session;
-        var form = new UnlockViewModel(
+        UnlockViewModel? made = null;
+        var form = made = new UnlockViewModel(
             session,
             _vaults!.Home,
             Pickers(_window!),
-            () => Dispatcher.UIThread.Post(() =>
-            {
-                CloseUnlockCard();
-                ShowUnlocked(session);
-            }),
+            () => Dispatcher.UIThread.Post(() => ShowUnlockedOnCard(session, made!)),
             action => Dispatcher.UIThread.Post(action),
             paste: Clipboards(_window!).TryPasteIntoAsync,
             tools: ClientConnector.ForThisProcess);
         form.Offer(vault);
-        form.QuickUnlockCancelled += (_, _) => RefuseBrowsers();
         _waitingList?.Follow(form);
         return form;
-    }
-
-    /// <summary>
-    /// Puts the unlock card up on <paramref name="unlock"/>, its field awake there: the unlock screen's own form, or one the card owns and
-    /// disposes as it closes; a card already up on the same form keeps its place and its focus.
-    /// </summary>
-    private void ShowUnlockCard(UnlockViewModel unlock, bool owned)
-    {
-        if (_unlockCard is { } shown && ReferenceEquals(shown.DataContext, unlock))
-        {
-            return;
-        }
-
-        var replaced = _unlockCard;
-        unlock.Wake();
-        var card = new UnlockCardWindow(unlock, Clock) { Keyboard = WindowKeyboard };
-        card.WatchCapture(_captureWarning);
-        card.Closed += (_, _) =>
-        {
-            var opened = unlock.IsVaultUnlocked;
-
-            // However the card closes, a form it owns goes with it, and its password buffer with it.
-            if (owned)
-            {
-                unlock.Dispose();
-            }
-
-            if (!ReferenceEquals(_unlockCard, card))
-            {
-                return;
-            }
-
-            _unlockCard = null;
-
-            // Closing the card is the person's no to a browser's request, as closing the window is; an agent's still waits.
-            if (!opened)
-            {
-                _newLoginOnceOpen = null;
-                _waitingList?.RefuseBrowserUnlock();
-            }
-
-            // The window's own screen sleeps again once the card is gone, unless the person is in it.
-            if (!owned && !unlock.IsDisposed && _window is { IsActive: false })
-            {
-                unlock.Sleep();
-            }
-        };
-        _unlockCard = card;
-        card.ShowOver(replaced);
-        replaced?.Close();
-    }
-
-    // Cancelling Touch ID or Windows Hello is the person's no to a browser's request, so its card goes too unless another request waits on it.
-    private void RefuseBrowsers()
-    {
-        _waitingList?.RefuseBrowserUnlock();
-
-        if (_waitingList is { HasWaiting: false })
-        {
-            CloseUnlockCard();
-        }
-    }
-
-    private void CloseUnlockCard()
-    {
-        var card = _unlockCard;
-        _unlockCard = null;
-        card?.Close();
     }
 
     /// <summary>The person pressed Unlock on the asleep screen: keypaste comes in front, and Touch ID or Windows Hello asks at once where it reopens the vault.</summary>
@@ -2025,26 +1916,21 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        var forBrowser = _unlockForBrowser;
-        OpenWindow();
-        _unlockForBrowser = forBrowser;
+        BringWindowForward();
         AskQuickUnlockAtOnce();
     }
 
     /// <summary>
     /// The list a request to a locked vault waits in, recorded in this home's audit log when it is refused or expires, with a browser's
-    /// requests held in it too, and followed so a browser's request let go stops keypaste handing back to the browser, and another
-    /// request joining keeps keypaste in front.
+    /// requests held in it too.
     /// </summary>
-    private WaitingList WaitingListFor(OpenVaults vaults)
+    private WaitingList WaitingListFor(OpenVaults vaults, RequestedUnlock requested)
     {
         var auditPath = KeypasteHome.AuditPath(vaults.Home);
         var waiting = new WaitingToUnlock(
             Clock,
             () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, Clock, out var log, out _) ? log : null);
         var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, Clock, () => vaults.Unlocked.Count == 0);
-        unlocks.Ended += (_, _) => Dispatcher.UIThread.Post(() => _unlockForBrowser = null);
-
         var list = new WaitingList(
             vaults,
             waiting,
@@ -2052,22 +1938,17 @@ internal sealed partial class App : Application, IDisposable
             reason => Console.Error.WriteLine($"keypaste: a request to a locked vault cannot reach this app: {reason}"))
         {
             BrowserUnlocks = unlocks,
-            AskUnlock = AskUnlockForBrowser,
-            BringForward = BringForwardForWaiting,
-            IsShowing = () => _unlockCard is not null || IsWindowInUse,
+            AskUnlock = (vault, held) => requested.AskForBrowser(vault, held.Token),
+            BringForward = vault => requested.Ask(vault, forBrowser: false),
+            IsShowing = () => requested.Card is not null || IsWindowInUse,
         };
         list.FormWoken += (_, form) =>
         {
             OpenWindow();
             form.AskQuickUnlockAtOnce();
         };
-        list.Joined += (_, request) =>
-        {
-            if (_unlockForBrowser is { } forBrowser && Core.Settings.ChosenVault.Same(request.Vault, forBrowser))
-            {
-                _unlockForBrowser = null;
-            }
-        };
+        // Another request waiting for the vault keeps keypaste in front after a browser's unlock in the window.
+        list.Joined += (_, request) => requested.OtherJoined(request.Vault);
 
         return list;
     }
@@ -2116,7 +1997,7 @@ internal sealed partial class App : Application, IDisposable
         _shortcuts = null;
         _shell?.Dispose();
         _shell = null;
-        CloseUnlockCard();
+        _requested?.Close();
         _unlock?.Dispose();
         _unlock = null;
         if (PlatformSettings is { } platform)

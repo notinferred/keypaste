@@ -2,7 +2,6 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -89,9 +88,6 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether All items, one of its places, Projects or Trash is in view: what the sidebar's main list chooses.</summary>
     internal bool ShowsItemsPlace => Destinations.PlaceOf(_current).Kind == DestinationKind.Entries;
 
-    /// <summary>Whether New's face and ⌘N start a project rather than an item: on Projects, which lists projects.</summary>
-    internal bool NewStartsProject => _current.Kind == DestinationKind.EnvSets;
-
     /// <summary>The sidebar's 56 px icon rail stands in its place: in a window under the rail's width, or once the person hid the sidebar.</summary>
     internal bool ShowsRail => IsNarrow || SidebarHidden;
 
@@ -141,13 +137,32 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// The sidebar's places above its foot, for the vault in view: All items, Favorites, Shared with me once it holds an item, Projects and its projects,
-    /// Folders and its folders, then Trash.
+    /// The sidebar's places above its foot, for the vault in view: All items, Favorites once it holds a starred item, Shared with me once an item from
+    /// a share link is added, and Trash; then Projects and its projects, and Folders and its folders.
     /// </summary>
     /// <remarks>One list, so the arrow keys walk the sidebar as a person reads it.</remarks>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RailRows))]
     internal partial IReadOnlyList<object> SidebarRows { get; private set; } = [];
+
+    /// <summary>Raised before <see cref="SidebarRows"/> changes, which draws every row again and would leave the keyboard on nothing.</summary>
+    internal event Action? SidebarRedrawing;
+
+    partial void OnSidebarRowsChanging(IReadOnlyList<object> value) => SidebarRedrawing?.Invoke();
+
+    /// <summary>Whether two rows go to the same place, whatever each counts.</summary>
+    internal static bool IsSamePlace(object? row, object? other)
+    {
+        return Equals(Uncounted(row), Uncounted(other));
+
+        static object? Uncounted(object? row) => row switch
+        {
+            PlaceRow place => place with { Count = string.Empty },
+            ProjectRow project => project with { Count = 0 },
+            FolderRow folder => folder with { Items = 0 },
+            _ => row,
+        };
+    }
 
     /// <summary>The rows the rail draws: each place, and each group's label standing for the projects or folders under it.</summary>
     internal IReadOnlyList<object> RailRows => [.. SidebarRows.Where(row => row is PlaceRow or SectionRow)];
@@ -371,33 +386,22 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// What a page's list asked keypaste to show, the window already forward: a locked vault's unlock form, New login in
-    /// the site's vault started from the page, whose Save and Cancel put the browser back in front, or the window as it is.
+    /// New login in the site's vault, asked for in a page's list and started from the page, whose Save and Cancel put the browser back in
+    /// front, or that vault's unlock form where it locked meanwhile.
     /// </summary>
-    /// <param name="what">What the person pressed.</param>
     /// <param name="vaultName">The vault the list named, by its file's name, or empty for the vault in view.</param>
     /// <param name="page">What a new login starts with.</param>
     /// <param name="awaitsClick">Whether the window came up without the keyboard, so New login asks for a click.</param>
-    internal void ShowAsked(BrowserShow what, string vaultName, NewLoginPage page, bool awaitsClick)
+    internal void StartLogin(string vaultName, NewLoginPage page, bool awaitsClick)
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        if (_disposed || what == BrowserShow.Open)
+        if (_disposed)
         {
             return;
         }
 
         var named = vaultName.Length > 0 && Vaults?.Named(vaultName) is { } open ? SectionOf(open.Session) : null;
-
-        if (what == BrowserShow.Unlock)
-        {
-            if (named is { IsLocked: true })
-            {
-                Leave(() => ShowVault(named));
-            }
-
-            return;
-        }
 
         var vault = named ?? VaultForScreens;
 
@@ -420,6 +424,35 @@ internal sealed partial class ShellViewModel
                 entries.NewItem?.StartFrom(page, () => HandBack?.Invoke(), awaitsClick);
             }
         });
+    }
+
+    /// <summary>Whether the list's room shows the unlock form of the vault at <paramref name="path"/>.</summary>
+    internal bool IsAsking(string path) => Content is LockedVaultViewModel { Vault: var shown } && Core.Settings.ChosenVault.Same(shown.VaultPath, path);
+
+    /// <summary>Shows a locked vault's form for a request, keeping what is typed in one already up.</summary>
+    /// <param name="session">The locked vault's session.</param>
+    /// <returns>The form, or null while what the person was doing here asks first.</returns>
+    internal UnlockViewModel? ShowLocked(AppVaultSession session)
+    {
+        if (_disposed)
+        {
+            return null;
+        }
+
+        var vault = SectionOf(session);
+
+        // A form already up keeps what is typed in it.
+        if (Content is not LockedVaultViewModel shown || shown.Vault != vault)
+        {
+            Leave(() => ShowVault(vault));
+        }
+
+        if (Content is not LockedVaultViewModel locked || locked.Vault != vault)
+        {
+            return null;
+        }
+
+        return locked.Unlock;
     }
 
     /// <summary>A locked vault's form in the list's room: unlocking it, or creating the vault just added.</summary>
@@ -514,6 +547,8 @@ internal sealed partial class ShellViewModel
         {
             ShowVault(vault);
         }
+
+        OpenedHere?.Invoke(vault.Session);
     }
 
     /// <summary>The open vault of a section's session, or null where only the vault in view is open.</summary>
@@ -583,10 +618,16 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// The vault the items screen is on, which New adds to: the vault in view, or the first open one where a place listing every open vault
-    /// outlasts that vault's lock.
+    /// The vault New adds to, which its menu names: the vault in view, or the first open one while that is locked, as on a place listing every
+    /// open vault, which outlasts the lock, or on Settings.
     /// </summary>
-    private VaultSection VaultForItems => _allAccounts && _itemsVault.IsLocked && UnlockedSections is [var open, ..] ? open : _itemsVault;
+    private VaultSection VaultForItems => _itemsVault.IsLocked && UnlockedSections is [var open, ..] ? open : _itemsVault;
+
+    /// <summary>Raised when ⌘N asks for New's menu.</summary>
+    internal event EventHandler? NewMenuRequested;
+
+    /// <summary>File › New item… and ⌘N: opens New's menu, where the person chooses what to make.</summary>
+    internal void OpenNewMenu() => NewMenuRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>One of New's templates: its form, saving in the vault its menu names.</summary>
     [RelayCommand]
@@ -598,12 +639,14 @@ internal sealed partial class ShellViewModel
     /// <summary>Whether New adds to one of several unlocked vaults, so its menu names the one.</summary>
     internal bool AddsToOneOfSeveralVaults => UnlockedSections.Count > 1;
 
-    /// <summary>The kind New's face and ⌘N make: the place's in view, else a login.</summary>
-    internal TemplateChoice KindHere => TemplateChoice.Of((EntriesInView is { } entries ? ItemPlaces.TemplateOf(entries.KindOrPlace) : null) ?? ItemTemplate.Login);
-
     private EntriesViewModel? OnItemsPlace()
     {
-        if (_current.Kind != DestinationKind.Entries)
+        // A locked vault's items are its unlock form, so the item goes to the vault New's menu names.
+        if (_itemsVault.IsLocked && !_allAccounts)
+        {
+            ShowPlace(VaultForItems, ItemPlace.All);
+        }
+        else if (_current.Kind != DestinationKind.Entries)
         {
             Current = Destinations.Of(DestinationKind.Entries);
         }
@@ -733,8 +776,12 @@ internal sealed partial class ShellViewModel
         var vault = _itemsVault;
         List<object> rows = [new PlaceRow(vault, ItemPlace.All, vault.IsLocked ? string.Empty : Shown(vault.CountOf(ItemPlace.All)))];
 
-        // Favorites and Shared with me list every open vault's, as the search's All vaults does.
-        rows.Add(new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(open => open.CountOf(ItemPlace.Favorites)))));
+        // Favorites and Shared with me list every open vault's, as the search's All vaults does. Favorites waits until the vault in view has a
+        // starred item, or while it is the place in view, so a star taken off there by mistake can be put back.
+        if (HasFavorites || _place == ItemPlace.Favorites)
+        {
+            rows.Add(new PlaceRow(null, ItemPlace.Favorites, Shown(Account.Vaults.Sum(open => open.CountOf(ItemPlace.Favorites)))));
+        }
 
         // Shared with me waits until an item from a share link is added, or while it is the place in view.
         var shared = Account.Vaults.Sum(open => open.CountOf(ItemPlace.Shared));
@@ -748,6 +795,7 @@ internal sealed partial class ShellViewModel
             return rows;
         }
 
+        rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         rows.Add(new SectionRow(ItemPlace.Environments));
         rows.AddRange(_projects);
 
@@ -763,8 +811,20 @@ internal sealed partial class ShellViewModel
             rows.AddRange(vault.Folders.Select(folder => new FolderRow(vault, folder.GroupPath, folder.Name, folder.Count)));
         }
 
-        rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         return rows;
+    }
+
+    private bool HasFavorites => _itemsVault.CountOf(ItemPlace.Favorites) > 0;
+
+    /// <summary>Leaving Favorites once the vault in view has none: its row goes, and coming back to the items lists them all.</summary>
+    private void ForgetEmptyFavorites()
+    {
+        if (_place == ItemPlace.Favorites && !HasFavorites)
+        {
+            _place = ItemPlace.All;
+            _allAccounts = false;
+            RebuildSidebar();
+        }
     }
 
     private static string Shown(int count) => UseText.Count(count, hideZero: true);
@@ -888,7 +948,8 @@ internal sealed partial class ShellViewModel
         var contentLocked = _contentVaults.Any(session => !session.IsUnlocked);
         RememberDroppedEdit(replacing: contentLocked);
 
-        if (_itemsVault.IsLocked)
+        // A place listing every open vault outlasts the lock of the one in view.
+        if (_itemsVault.IsLocked && !_allAccounts)
         {
             _place = ItemPlace.All;
             _folder = null;

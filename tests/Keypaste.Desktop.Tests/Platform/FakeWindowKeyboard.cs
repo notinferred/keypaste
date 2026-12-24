@@ -16,12 +16,12 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
 
     public bool KeysProveIt { get; set; }
 
-    /// <summary>What the card asked to be told of a click about to give it the keyboard.</summary>
-    internal Action? BeforeClick { get; private set; }
+    /// <summary>What the card asked to be told as the person goes to another app.</summary>
+    internal Action<nint>? CameInFront { get; private set; }
 
-    public void Show(Window card, Action beforeClickTakesIt)
+    public void Show(Window card, Action<nint> cameInFront)
     {
-        BeforeClick = beforeClickTakesIt;
+        CameInFront = cameInFront;
         card.Show();
         Take(card);
     }

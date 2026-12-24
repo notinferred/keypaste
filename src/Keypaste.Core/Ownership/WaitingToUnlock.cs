@@ -95,8 +95,8 @@ public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 /// busy refuses.
 /// </para>
 /// <para>
-/// An unlock ends the requests waiting for that vault, and a browser's whichever vault opens, since its relay attaches to the vault
-/// that does; each then reads <see cref="UnlockWaitState.Unlocked"/> for <see cref="UnlockedHeld"/>, long enough for a requester that
+/// An unlock ends the requests waiting for that vault, and one a browser's relay holds whichever vault opens, since the relay attaches to
+/// the vault that does; each then reads <see cref="UnlockWaitState.Unlocked"/> for <see cref="UnlockedHeld"/>, long enough for a requester that
 /// asks every quarter second, and goes on under the rules of an unlocked vault.
 /// </para>
 /// </remarks>
@@ -267,14 +267,14 @@ public sealed class WaitingToUnlock
         }
     }
 
-    /// <summary>A vault was unlocked: the requests waiting for it, and a browser's for any vault, go on under its rules.</summary>
+    /// <summary>A vault was unlocked: the requests waiting for it, and one a browser's relay holds for any vault, go on under its rules.</summary>
     /// <param name="vault">The vault's path.</param>
     public void Unlocked(string vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
 
         ExpireDue();
-        End(request => request.Kind == UnlockWaitKind.Browser || PathIdentity.SameFile(request.Vault, vault), UnlockWaitEnd.Unlocked);
+        End(request => request.ForBrowser is not null || PathIdentity.SameFile(request.Vault, vault), UnlockWaitEnd.Unlocked);
     }
 
     /// <summary>The person refused the request a token names: it is recorded and let go at once.</summary>
@@ -500,7 +500,7 @@ public sealed class WaitingToUnlock
 
             var line = request.ForBrowser is { } browser
                 ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
-                : RequestRecords.Waited(request.Kind == UnlockWaitKind.Terminal, request.Requester, request.Asked, request.VaultKey, method, why);
+                : RequestRecords.Waited(request.Kind switch { UnlockWaitKind.Terminal => AuditActor.Terminal, UnlockWaitKind.Browser => AuditActor.Browser, _ => AuditActor.Agent }, request.Requester, request.Asked, request.VaultKey, method, why);
 
             return log.TryAppend(line, out _);
         }

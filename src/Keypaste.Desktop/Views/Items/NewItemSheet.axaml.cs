@@ -25,6 +25,7 @@ internal sealed partial class NewItemSheet : UserControl
             else if (change.Property == KeyboardHold.IsElsewhereProperty && change.NewValue is false && DataContext is EntriesViewModel { NewItem: { } form })
             {
                 form.AwaitsClick = false;
+                Announcer.ClearReport(this.FindControl<Control>("NewItemClickFirst")!);
             }
         };
 

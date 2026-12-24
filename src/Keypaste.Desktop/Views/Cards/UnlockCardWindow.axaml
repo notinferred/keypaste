@@ -28,6 +28,7 @@
        The password goes into keypaste only (THREATS.md T-7). -->
   <Border Name="Card" Classes="claim">
     <Panel>
+    <TextBlock Classes="live" />
     <StackPanel Classes="claim-body">
       <Grid Classes="claim-head-row">
         <DockPanel>

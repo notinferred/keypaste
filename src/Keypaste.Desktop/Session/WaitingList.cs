@@ -89,20 +89,29 @@ internal sealed class WaitingList : IDisposable
     /// <returns>Its state.</returns>
     internal UnlockWaitState? StateOf(string token) => _waiting.StateOf(token);
 
-    /// <summary>Whether any request waits.</summary>
-    internal bool HasWaiting => _waiting.Waiting.Count > 0;
+    /// <summary>Whether a browser's request, which the person's own click made, waits for <paramref name="vault"/>.</summary>
+    /// <param name="vault">The vault's path.</param>
+    internal bool WakesTheUnlock(string vault) => _waiting.Waiting.Any(request => request.WakesTheUnlock && ChosenVault.Same(request.Vault, vault));
+
+    /// <summary>The oldest request waiting for a vault <paramref name="which"/> takes, or null.</summary>
+    /// <param name="which">Whether a request for the vault at this path can be asked now.</param>
+    internal UnlockWait? Next(Func<string, bool> which) => _waiting.Waiting.FirstOrDefault(request => which(request.Vault));
 
     /// <summary>Lists what the person pressed in their paired browser that needs <paramref name="vault"/> open, so its unlock names the browser.</summary>
     /// <param name="browser">The browser.</param>
     /// <param name="vault">The locked vault's path.</param>
     /// <param name="asked">What it asked, starting with its verb.</param>
-    internal void AddFromBrowser(string browser, string vault, string asked)
+    /// <returns>The request's token, or null where it isn't held, as for a while after the person refused one.</returns>
+    internal string? AddFromBrowser(string browser, string vault, string asked)
     {
-        if (_waiting.TryAdd(UnlockWaitKind.Browser, browser, VaultIdentity.Of(Home, vault), asked, out _) is not null)
+        if (BrowserUnlocks?.TryAsk(browser, VaultIdentity.Of(Home, vault), asked) is not { } token)
         {
-            _cameForward = _clock.GetUtcNow();
-            ShowRows();
+            return null;
         }
+
+        _cameForward = _clock.GetUtcNow();
+        ShowRows();
+        return token;
     }
 
     /// <summary>Refuses a browser's requests to a locked keypaste the person was asked to unlock for, as their no.</summary>

@@ -6,15 +6,20 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Recent;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
@@ -39,6 +44,15 @@ public sealed class BrowserUnlockCardTests
         Behind,
         Hidden,
         NotStarted,
+    }
+
+    /// <summary>What a vault needs that the card, which asks for a password alone, can't take.</summary>
+    public enum Needs
+    {
+        Nothing,
+        YubiKey,
+        LostKeyFile,
+        NeverOpenedHere,
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -96,30 +110,327 @@ public sealed class BrowserUnlockCardTests
         var token = await running.AskAsync();
         running.App.UnlockCard!.Close();
         await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Gone);
-        Assert.False(running.App.WaitingList!.HasWaiting);
+        Assert.False(running.HasWaiting);
     });
 
-    /// <summary>The request was the person's own click in their paired browser, so nothing more is pressed; their no to the system is a no to it.</summary>
+    /// <summary>
+    /// The request was the person's own click in their paired browser, so nothing more is pressed. "Use Password…" in the system's prompt arrives
+    /// as its Cancel, so either leaves the card up with the keyboard and its box ready, and closing the card is the no.
+    /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public Task Touch_ID_asks_at_once_on_the_card_and_its_cancel_refuses_the_request(bool allowed) => With(MainWindow.Hidden, async running =>
+    public Task Touch_ID_asks_at_once_on_the_card_and_its_cancel_leaves_the_box_ready(bool allowed) => With(MainWindow.Hidden, async running =>
     {
-        await Running.UnlockAsync(running.Form);
-        await Until(() => running.Root is ShellView);
-        await running.App.Vaults!.LockAllAsync(VaultLockReason.Manual);
-        await Until(() => running.Root is UnlockView);
+        await running.LockAfterUnlockAsync();
         using var prompt = new HeldPrompt(running.Keys);
 
         var token = await running.AskAsync();
         await Until(() => prompt.IsUp);
-        Assert.NotNull(running.App.UnlockCard);
+        var card = running.App.UnlockCard!;
+        running.Clock.Advance(TimeSpan.FromSeconds(5));
+        WindowInput.Drain();
         prompt.Answer(allowed ? KeyOutcome.Released : KeyOutcome.Cancelled);
 
-        await Until(() => running.App.WaitingList!.StateOf(token) == (allowed ? UnlockWaitState.Unlocked : UnlockWaitState.Gone));
+        if (!allowed)
+        {
+            await Until(() => card.IsArmed);
+            Assert.Equal(UnlockWaitState.Waiting, running.App.WaitingList!.StateOf(token));
+            Assert.Equal(0, running.Keyboard.GivenTo);
+            WindowInput.Type(card, TempVault.Password);
+            Assert.Equal(TempVault.Password.Length, FormOf(card).MaskedLength);
+            WindowInput.Enter(card);
+        }
+
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Unlocked);
         await Until(() => running.App.UnlockCard is null);
-        Assert.Equal(allowed, running.App.Vaults.InView.Session.IsUnlocked);
+        Assert.True(running.App.Vaults!.InView.Session.IsUnlocked);
     }, quickUnlock: true);
+
+    [Fact]
+    public Task Cancelling_Touch_ID_in_the_window_leaves_the_request_waiting_too() => With(MainWindow.InUse, async running =>
+    {
+        await running.LockAfterUnlockAsync();
+        using var prompt = new HeldPrompt(running.Keys);
+        var token = await running.AskAsync();
+        await Until(() => prompt.IsUp);
+        prompt.Answer(KeyOutcome.Cancelled);
+        await Until(() => !running.Form.Busy);
+        WindowInput.Drain();
+        Assert.Equal(UnlockWaitState.Waiting, running.App.WaitingList!.StateOf(token));
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Unlocked);
+    }, quickUnlock: true);
+
+    /// <summary>The last open vault locking changes the window's screen, not the card someone is typing on.</summary>
+    [Fact]
+    public Task A_lock_elsewhere_leaves_the_card_and_what_is_typed_on_it() => With(MainWindow.Behind, async running =>
+    {
+        var acme = await running.AddLockedAsync();
+        running.Show(BrowserShow.NewLogin, "acme");
+        var card = await running.ArmedCardAsync();
+        WindowInput.Type(card, TempVault.Password[..3]);
+
+        await running.App.Vaults!.LockAloneAsync(running.App.Vaults.InView, VaultLockReason.Manual);
+        await Until(() => running.Root is UnlockView);
+        WindowInput.Drain();
+
+        Assert.Same(card, running.App.UnlockCard);
+        Assert.True(card.IsVisible);
+        Assert.Equal(3, FormOf(card).MaskedLength);
+        Assert.Equal(0, running.Keyboard.GivenTo);
+        WindowInput.Type(card, TempVault.Password[3..]);
+        WindowInput.Enter(card);
+        await Until(() => running.Root is ShellView && running.Shell.Content is EntriesViewModel { NewItem: not null });
+        Assert.True(acme.Session.IsUnlocked);
+        Assert.Null(running.App.UnlockCard);
+    });
+
+    /// <summary>
+    /// Every window of keypaste's shares one focus, which takes the keys of each, so a box the window behind focuses gets none of the card's: in
+    /// the card's first second, while it is typed on, or as it takes the last of them. It has the focus once the card is gone.
+    /// </summary>
+    [Fact]
+    public Task A_box_focused_behind_the_card_takes_none_of_its_keys() => With(MainWindow.Behind, async running =>
+    {
+        await running.AskAsync();
+        var card = running.App.UnlockCard!;
+        var behind = running.Main.GetVisualDescendants().OfType<MaskedInput>().First(box => box.Name == "Password");
+
+        void TypeWithFocusBehind(string text)
+        {
+            behind.Focus();
+            WindowInput.Type(card, text);
+            Assert.Equal(0, running.Form.MaskedLength);
+        }
+
+        TypeWithFocusBehind("early");
+        Assert.Equal(0, FormOf(card).MaskedLength);
+        await running.ArmedCardAsync();
+        TypeWithFocusBehind("abc");
+        Assert.Equal(3, FormOf(card).MaskedLength);
+        card.Finish();
+        TypeWithFocusBehind("rest");
+        Assert.True(card.IsVisible);
+
+        running.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Until(() => !card.IsVisible);
+        running.Main.Activate();
+        WindowInput.Type(running.Main, "z");
+        Assert.Equal(1, running.Form.MaskedLength);
+    });
+
+    /// <summary>A wrong password leaves the card's box with the keyboard for the next try, with its second's guard and Escape as before, though the window behind shows the same vault.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_wrong_password_keeps_the_keyboard_on_the_card_with_the_window_behind(bool closes) => With(MainWindow.Behind, async running =>
+    {
+        var token = await running.AskAsync();
+        var card = await running.ArmedCardAsync();
+        WindowInput.Type(card, "wrong");
+        WindowInput.Enter(card);
+        await Until(() => FormOf(card) is { Busy: false, IsPasswordRefused: true });
+        WindowInput.Drain();
+
+        var box = card.FindControl<MaskedInput>("Password")!;
+        Assert.True(box.IsKeyboardFocusWithin);
+        Assert.True(card.IsArmed);
+        WindowInput.Type(card, TempVault.Password);
+        Assert.Equal((TempVault.Password.Length, 0), (FormOf(card).MaskedLength, running.Form.MaskedLength));
+
+        if (closes)
+        {
+            WindowInput.Escape(card);
+            await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Gone);
+            Assert.Null(running.App.UnlockCard);
+            return;
+        }
+
+        WindowInput.Enter(card);
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Unlocked);
+    });
+
+    /// <summary>A request names a vault by its own path, also where it was opened through a linked folder, and it is the same remembered vault.</summary>
+    [Fact]
+    public Task A_vault_opened_through_a_linked_folder_is_the_one_remembered() => HeadlessSession.On(() =>
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows needs a privilege to make a link");
+        using var fixture = new TempVault();
+        var link = Path.Combine(fixture.Home, "linked");
+        Directory.CreateSymbolicLink(link, Path.GetDirectoryName(fixture.Path_)!);
+        var opened = Path.Combine(link, Path.GetFileName(fixture.Path_));
+        RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), RecentVaults.Remember([], opened, AppClock.Start, Path.Combine(fixture.Home, "gone.key")));
+
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(), home: fixture.Home);
+        using var form = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        Assert.True(form.Offer(fixture.Path_));
+        Assert.True(form.IsRemembered);
+        Assert.False(form.OpensOnCard);
+    });
+
+    /// <summary>The vault opening another way ends the card, which keeps the keyboard until the typing stops, so no end of a password reaches the page.</summary>
+    [Fact]
+    public Task A_card_ended_while_someone_types_keeps_the_rest_from_the_browser() => With(MainWindow.Behind, async running =>
+    {
+        var acme = await running.AddLockedAsync();
+        running.Show(BrowserShow.Unlock, "acme");
+        var card = await running.ArmedCardAsync();
+        WindowInput.Type(card, "abc");
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, acme.Session.TryUnlock(running.PathOf("acme"), master.Value));
+        }
+
+        await Until(() => card.IsEnding);
+        Assert.Equal(0, FormOf(card).MaskedLength);
+        running.Clock.Advance(TimeSpan.FromSeconds(0.6));
+        WindowInput.Type(card, "d");
+        running.Clock.Advance(TimeSpan.FromSeconds(0.6));
+        WindowInput.Drain();
+        Assert.True(card.IsVisible, "the card gave the keyboard back within a second of a key");
+        Assert.Equal((0, (nint)0), (FormOf(card).MaskedLength, running.Keyboard.GivenTo));
+
+        running.Clock.Advance(TimeSpan.FromSeconds(0.4));
+        await Until(() => !card.IsVisible);
+        Assert.Equal(_browser, running.Keyboard.GivenTo);
+        Assert.Null(running.App.UnlockCard);
+    });
+
+    [Fact]
+    public Task New_login_with_every_vault_locked_goes_on_after_the_unlock() => With(MainWindow.Hidden, async running =>
+    {
+        running.Show(BrowserShow.NewLogin, "test");
+        Assert.Contains("Chrome asked to add a login.", Words(running.App.UnlockCard!));
+        await Running.UnlockAsync(FormOf(running.App.UnlockCard!));
+        await Until(() => running.Root is ShellView && running.Shell.Content is EntriesViewModel { NewItem: not null });
+        Assert.Equal(1, running.Raised);
+        Assert.Null(running.App.UnlockCard);
+    });
+
+    [Fact]
+    public Task New_login_asked_while_another_vaults_card_is_half_typed_gets_the_next_card() => With(MainWindow.Behind, async running =>
+    {
+        await running.AddLockedAsync();
+        running.Add("beta", Needs.Nothing);
+        running.Show(BrowserShow.Unlock, "beta");
+        var beta = await running.ArmedCardAsync();
+        WindowInput.Type(beta, TempVault.Password[..3]);
+        running.Show(BrowserShow.NewLogin, "acme");
+        Assert.Same(beta, running.App.UnlockCard);
+
+        WindowInput.Type(beta, TempVault.Password[3..]);
+        WindowInput.Enter(beta);
+        await Until(() => running.App.UnlockCard is { } next && next != beta);
+        Assert.Equal(["Chrome asked to add a login."], Words(running.App.UnlockCard!).Where(words => words.StartsWith("Chrome", StringComparison.Ordinal)));
+        await Running.UnlockAsync(FormOf(running.App.UnlockCard!));
+        await Until(() => running.Shell.Content is EntriesViewModel { NewItem: not null });
+        Assert.False(running.HasWaiting);
+    });
+
+    [Fact]
+    public Task New_login_refused_on_the_card_never_opens_later() => With(MainWindow.Hidden, async running =>
+    {
+        running.Show(BrowserShow.NewLogin, "test");
+        running.App.UnlockCard!.Close();
+        WindowInput.Drain();
+        Assert.False(running.HasWaiting);
+
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.Root is ShellView);
+        WindowInput.Drain();
+        Assert.Null((running.Shell.Content as EntriesViewModel)?.NewItem);
+        Assert.Equal(0, running.Raised);
+    });
+
+    /// <summary>A no holds the page's next ask back, Touch ID with it, as it holds back the browser's own requests.</summary>
+    [Theory]
+    [InlineData(BrowserShow.Unlock)]
+    [InlineData(BrowserShow.NewLogin)]
+    public Task A_refused_ask_in_the_pages_list_holds_the_next_one_back(BrowserShow what) => With(MainWindow.Hidden, async running =>
+    {
+        await running.LockAfterUnlockAsync();
+        running.Keys.Response = KeyOutcome.Cancelled;
+        var before = running.Keys.Asked;
+        running.Show(what, "test");
+        await Until(() => running.Keys.Asked == before + 1 && running.App.UnlockCard?.DataContext is UnlockViewModel { Busy: false });
+        running.App.UnlockCard!.Close();
+        WindowInput.Drain();
+
+        running.Show(what, "test");
+        Assert.Null(running.App.UnlockCard);
+        Assert.Equal(before + 1, running.Keys.Asked);
+
+        running.Clock.Advance(BrowserUnlocks.FirstHoldBack);
+        running.Show(what, "test");
+        Assert.NotNull(running.App.UnlockCard);
+        await Until(() => running.Keys.Asked == before + 2);
+    }, quickUnlock: true);
+
+    [Fact]
+    public Task The_window_taking_over_closes_the_card_and_refuses_nothing() => With(MainWindow.Behind, async running =>
+    {
+        var token = await running.AskAsync();
+        var card = await running.ArmedCardAsync();
+        WindowInput.Type(card, "abc");
+        running.Main.Activate();
+        await Until(() => running.App.UnlockCard is null);
+
+        // A window drawn without a screen isn't told the other one took the keyboard.
+        WindowInput.Deactivate(card);
+        await Until(() => !card.IsVisible);
+        Assert.Equal(UnlockWaitState.Waiting, running.App.WaitingList!.StateOf(token));
+        Assert.False(running.Form.IsAsleep);
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Unlocked);
+        await Until(() => running.Hidden == 1);
+    });
+
+    /// <summary>The window beside it shows another vault, so there is nothing there to take the unlock over.</summary>
+    [Fact]
+    public Task The_window_showing_another_vault_leaves_the_card() => With(MainWindow.Behind, async running =>
+    {
+        await running.AddLockedAsync();
+        running.Show(BrowserShow.Unlock, "acme");
+        var card = running.App.UnlockCard!;
+        running.Main.Activate();
+        WindowInput.Drain();
+        Assert.Same(card, running.App.UnlockCard);
+        Assert.True(running.HasWaiting);
+        card.Close();
+    });
+
+    [Fact]
+    public Task What_was_typed_goes_with_the_request_that_expired() => With(MainWindow.Hidden, async running =>
+    {
+        await running.AskAsync();
+        var card = await running.ArmedCardAsync();
+        WindowInput.Type(card, "abc");
+        running.Clock.Advance(WaitingToUnlock.Expiry);
+        await Until(() => card.IsExpired);
+        Assert.Equal(0, FormOf(card).MaskedLength);
+
+        running.Clock.Advance(BrowserUnlocks.FirstHoldBack);
+        await running.AskAsync(pair: false);
+        await Until(() => !card.IsExpired);
+        Assert.Same(card, running.App.UnlockCard);
+        Assert.False(card.IsArmed, "the next request found the card armed for the last one");
+        running.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Until(() => card.IsArmed);
+        WindowInput.Type(card, "x");
+        Assert.Equal(1, FormOf(card).MaskedLength);
+    });
+
+    [Fact]
+    public Task The_same_ask_pressed_again_is_one_request_and_one_sentence() => With(MainWindow.Hidden, running =>
+    {
+        running.Show(BrowserShow.Unlock, "test");
+        running.Show(BrowserShow.Unlock, "test");
+        Assert.Single(Words(running.App.UnlockCard!), "Chrome asked to unlock test.");
+        Assert.Single(FormOf(running.App.UnlockCard!).Waiting);
+        return Task.CompletedTask;
+    });
 
     /// <summary>Unlock… in the page's list names no request, so the card says which browser asked and for what, and goes with the unlock.</summary>
     [Theory]
@@ -145,7 +456,7 @@ public sealed class BrowserUnlockCardTests
         await Until(() => running.App.UnlockCard is null);
         Assert.True(acme.Session.IsUnlocked);
         Assert.False(running.Main.IsActive);
-        Assert.False(running.App.WaitingList!.HasWaiting);
+        Assert.False(running.HasWaiting);
     });
 
     /// <summary>New login over the browser says to click first, in the kind's own line, until the window has had the keyboard once.</summary>
@@ -175,6 +486,7 @@ public sealed class BrowserUnlockCardTests
         WindowInput.Release(running.Main, line);
         DrawnFrame.AssertDrawn(running.Main);
         Assert.False(line.IsVisible);
+        Assert.Empty(Said(running.Main));
         Assert.Equal(top, rows.Bounds);
         WindowInput.Type(running.Main, "typed");
         Assert.Equal("typed", Assert.IsType<EntriesViewModel>(running.Shell.Content).NewItem!.Title);
@@ -199,12 +511,174 @@ public sealed class BrowserUnlockCardTests
         Assert.Equal(1, running.Raised);
     });
 
+    /// <summary>
+    /// A vault the card can't open is unlocked in the window, which comes over the browser without the keyboard, asks for a click first, lists
+    /// the request, and is handed back once the vault opens.
+    /// </summary>
+    [Theory]
+    [InlineData(MainWindow.Behind, Needs.YubiKey)]
+    [InlineData(MainWindow.Hidden, Needs.YubiKey)]
+    [InlineData(MainWindow.NotStarted, Needs.YubiKey)]
+    [InlineData(MainWindow.Behind, Needs.LostKeyFile)]
+    [InlineData(MainWindow.Hidden, Needs.LostKeyFile)]
+    [InlineData(MainWindow.Hidden, Needs.NeverOpenedHere)]
+    public Task A_vault_the_card_cannot_open_is_unlocked_in_the_window(MainWindow window, Needs needs) => With(window, async running =>
+    {
+        var token = await running.AskAsync();
+        Assert.Null(running.App.UnlockCard);
+        // Once as the request started keypaste, and again as it arrives.
+        Assert.Equal(window == MainWindow.NotStarted ? 2 : 1, running.Raised);
+        Assert.True(running.Main.IsVisible);
+        Assert.False(running.Main.IsActive, "the window took the keyboard from the browser");
+        Assert.Equal("fill github.com", Assert.Single(running.Form.Waiting).Asked);
+        AssertAwaitsClick(running.Main);
+
+        // A press on the words themselves, as they ask, leaves the box taking what is typed.
+        var line = PasswordLine(running.Main);
+        WindowInput.Press(running.Main, line);
+        running.Main.Activate();
+        WindowInput.Release(running.Main, line);
+        DrawnFrame.AssertDrawn(running.Main);
+        Assert.Equal(Strings.MasterPassword, line.Text);
+        Assert.Empty(Said(running.Main));
+        running.Form.ClearHardwareKeyCommand.Execute(null);
+        running.Form.ClearKeyfileCommand.Execute(null);
+        WindowInput.Drain();
+        WindowInput.Type(running.Main, TempVault.Password);
+        Assert.Equal(TempVault.Password.Length, running.Form.MaskedLength);
+        WindowInput.Enter(running.Main);
+        await Until(() => running.Root is ShellView);
+
+        Assert.Equal(UnlockWaitState.Unlocked, running.App.WaitingList!.StateOf(token));
+        await Until(() => running.Hidden == 1);
+    }, needs: needs);
+
+    [Fact]
+    public Task Closing_the_window_refuses_the_request_it_came_for() => With(MainWindow.Hidden, async running =>
+    {
+        var token = await running.AskAsync();
+        running.Main.Close();
+        await Until(() => running.App.WaitingList!.StateOf(token) == UnlockWaitState.Gone);
+        Assert.False(running.Main.IsVisible);
+    }, needs: Needs.YubiKey);
+
+    /// <summary>An agent's request needs the same unlock, so it comes where that can be done too, and keypaste stays for what it asks next.</summary>
+    [Fact]
+    public Task An_agents_request_for_such_a_vault_comes_in_the_window_too() => With(MainWindow.Hidden, async running =>
+    {
+        var name = LockedAppEndpoint.NameFor(VaultIdentity.Of(running.App.Vaults!.Home, running.Vault));
+        string? token = null;
+        await Eventually.HoldsAsync(
+            async () =>
+            {
+                WindowInput.Drain();
+                (token, _) = await LockedAppEndpoint.WaitAsync(name, UnlockWaitKind.Agent, TempVault.Agent, "a value", Token);
+                return token is not null;
+            },
+            TimeSpan.FromSeconds(10),
+            "the locked app never answered the agent");
+        await Until(() => running.Raised == 1);
+        Assert.Null(running.App.UnlockCard);
+        AssertAwaitsClick(running.Main);
+    }, needs: Needs.YubiKey);
+
+    /// <summary>With a vault open, what the locked one named needs decides, whatever another locked one needs.</summary>
+    [Fact]
+    public Task The_vault_asked_for_decides_between_the_card_and_the_window() => With(MainWindow.Behind, async running =>
+    {
+        var acme = await running.AddLockedAsync(Needs.YubiKey);
+        running.Add("beta", Needs.Nothing);
+
+        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.Unlock, "beta", NewLoginPage.None, "Chrome"));
+        WindowInput.Drain();
+        Assert.Contains("Chrome asked to unlock beta.", Words(running.App.UnlockCard!));
+        Assert.Equal(0, running.Raised);
+        running.App.UnlockCard!.Close();
+        running.Clock.Advance(BrowserUnlocks.FirstHoldBack);
+
+        Assert.True(running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome"));
+        WindowInput.Drain();
+        Assert.Null(running.App.UnlockCard);
+        Assert.Equal(1, running.Raised);
+        Assert.False(running.Main.IsActive);
+        AssertAwaitsClick(running.Main);
+        var form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
+        Assert.Equal("unlock acme", Assert.Single(form.Waiting).Asked);
+
+        running.Main.Activate();
+        form.ClearHardwareKeyCommand.Execute(null);
+        await Running.UnlockAsync(form);
+        await Until(() => running.Hidden == 1);
+        Assert.True(acme.Session.IsUnlocked);
+    });
+
+    [Fact]
+    public Task New_login_in_such_a_vault_goes_on_once_the_window_opens_it() => With(MainWindow.Behind, async running =>
+    {
+        await running.AddLockedAsync(Needs.YubiKey);
+        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        WindowInput.Drain();
+        Assert.Null(running.App.UnlockCard);
+        AssertAwaitsClick(running.Main);
+
+        running.Main.Activate();
+        var form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
+        form.ClearHardwareKeyCommand.Execute(null);
+        await Running.UnlockAsync(form);
+        await Until(() => running.Shell.Content is EntriesViewModel { NewItem: not null });
+        var login = Assert.IsType<EntriesViewModel>(running.Shell.Content).NewItem!;
+        Assert.Equal("https://github.com", login.Url);
+        Assert.False(login.AwaitsClick, "the person is in the window already");
+        Assert.Equal(0, running.Hidden);
+    });
+
+    /// <summary>A request left to expire ends what it asked for: an unlock made later, for something else, neither starts a login nor leaves the window.</summary>
+    [Theory]
+    [InlineData(BrowserShow.NewLogin)]
+    [InlineData(BrowserShow.Unlock)]
+    public Task An_expired_request_does_nothing_at_a_later_unlock(BrowserShow what) => With(MainWindow.Behind, async running =>
+    {
+        await running.AddLockedAsync(Needs.YubiKey);
+        Assert.True(running.App.Vaults!.Pairings.Show(what, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        WindowInput.Drain();
+        running.Clock.Advance(WaitingToUnlock.Expiry);
+        await Until(() => !running.HasWaiting);
+        WindowInput.Drain();
+
+        running.Main.Activate();
+        var form = Assert.IsType<LockedVaultViewModel>(running.Shell.Content).Unlock;
+        form.ClearHardwareKeyCommand.Execute(null);
+        await Running.UnlockAsync(form);
+        await Until(() => running.Shell.Content is EntriesViewModel);
+        WindowInput.Drain();
+        Assert.Null(Assert.IsType<EntriesViewModel>(running.Shell.Content).NewItem);
+        Assert.Equal(0, running.Hidden);
+    });
+
+    private static TextBlock PasswordLine(Window main) =>
+        main.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PasswordLabel" && text.IsEffectivelyVisible);
+
+    /// <summary>The window says to click first, and its box has neither the focused edge nor the caret of one that takes keys.</summary>
+    private static void AssertAwaitsClick(Window main)
+    {
+        DrawnFrame.AssertDrawn(main);
+        Assert.Equal(Strings.ClickHereThenTypeTheVaultPassword, PasswordLine(main).Text);
+        var box = main.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == "Password" && input.IsEffectivelyVisible);
+        Assert.True(KeyboardHold.GetIsElsewhere(box));
+        Assert.Contains("awaits-keyboard", box.Classes);
+    }
+
+    /// <summary>What the window last told a screen reader, which can still read it there.</summary>
+    private static string Said(Window main) => main.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live")).Text ?? string.Empty;
+
+    private static UnlockViewModel FormOf(Window card) => Assert.IsType<UnlockViewModel>(card.DataContext);
+
     private static List<string> Words(Window card) =>
         [.. card.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Inlines is { Count: > 0 } runs ? runs.Text! : text.Text ?? string.Empty)];
 
     private static Task Until(Func<bool> condition) => ClosingTheMainWindowTests.Until(condition);
 
-    private static Task With(MainWindow window, Func<Running, Task> test, bool quickUnlock = false) => HeadlessSession.On(async () =>
+    private static Task With(MainWindow window, Func<Running, Task> test, bool quickUnlock = false, Needs needs = Needs.Nothing) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
@@ -212,6 +686,7 @@ public sealed class BrowserUnlockCardTests
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
         var running = new Running(fixture);
+        running.Remember(fixture.Path_, needs);
         using var app = new App
         {
             KeyDerivation = CheapKeyDerivation.Policy,
@@ -223,6 +698,7 @@ public sealed class BrowserUnlockCardTests
             RaiseWithoutFocus = _ => running.Raised++,
             WindowKeyboard = running.Keyboard,
             Clock = running.Clock,
+            HardwareKeys = () => new SoftwareYubiKey(SoftwareYubiKey.KeePassXcTestSecret),
             HandedPath = window == MainWindow.NotStarted ? fixture.Path_ : null,
         };
         running.App = app;
@@ -262,7 +738,13 @@ public sealed class BrowserUnlockCardTests
 
         internal int Raised { get; set; }
 
+        private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
         internal string Vault => fixture.Path_;
+
+        internal bool HasWaiting => App.WaitingList!.Next(_ => true) is not null;
+
+        internal string PathOf(string name) => Path.Combine(fixture.Home, $"{name}.kdbx");
 
         internal Window Main => App.Main!;
 
@@ -273,13 +755,15 @@ public sealed class BrowserUnlockCardTests
         internal Keypaste.Desktop.ViewModels.Shell.ShellViewModel Shell => Assert.IsType<Keypaste.Desktop.ViewModels.Shell.ShellViewModel>(Assert.IsType<ShellView>(Root).DataContext);
 
         /// <summary>Asks as the browser's relay does, under a pairing this home lists, and returns the token it is held under.</summary>
-        internal async Task<string> AskAsync()
+        /// <param name="pair">Whether to pair the browser first, as it is once.</param>
+        internal async Task<string> AskAsync(bool pair = true)
         {
             var home = App.Vaults!.Home;
-            var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+            var key = _key;
 
-            using (var vault = ClaimedVault.Create(Path.Combine(fixture.Home, "pairs.kdbx"), TempVault.Password))
+            if (pair)
             {
+                using var vault = ClaimedVault.Create(Path.Combine(fixture.Home, "pairs.kdbx"), TempVault.Password);
                 vault.Save();
                 var pairings = App.Vaults.Pairings.File;
                 Assert.True(pairings.TryAdd([new PairingVault(vault, edit => { edit(vault); vault.Save(); return AgentSave.Saved; })], "laptop", BrowserIdentity.ChromeWebStore, key, Clock.GetUtcNow(), out var problem), problem);
@@ -302,14 +786,57 @@ public sealed class BrowserUnlockCardTests
             return reply.Token;
         }
 
-        /// <summary>Opens the vault in the window and lists a second one beside it, locked.</summary>
-        internal async Task<OpenVault> AddLockedAsync()
+        /// <summary>What a press in the page's list asks for.</summary>
+        internal void Show(BrowserShow what, string vault)
         {
-            var path = Path.Combine(fixture.Home, "acme.kdbx");
-            File.Copy(fixture.Path_, path);
+            Assert.True(App.Vaults!.Pairings.Show(what, vault, NewLoginPage.Of("https://github.com/login"), "Chrome"));
+            WindowInput.Drain();
+        }
+
+        internal async Task<UnlockCardWindow> ArmedCardAsync()
+        {
+            var card = App.UnlockCard!;
+            Clock.Advance(TimeSpan.FromSeconds(1));
+            await Until(() => card.IsArmed);
+            return card;
+        }
+
+        /// <summary>Locks every vault with Touch ID able to open the one in the window.</summary>
+        internal async Task LockAfterUnlockAsync()
+        {
             await UnlockAsync(Form);
             await Until(() => Root is ShellView);
+            await App.Vaults!.LockAllAsync(VaultLockReason.Manual);
+            await Until(() => Root is UnlockView);
+        }
+
+        /// <summary>Opens the vault in the window and lists a second one beside it, locked.</summary>
+        internal async Task<OpenVault> AddLockedAsync(Needs needs = Needs.Nothing)
+        {
+            await UnlockAsync(Form);
+            await Until(() => Root is ShellView);
+            return Add("acme", needs);
+        }
+
+        internal OpenVault Add(string name, Needs needs)
+        {
+            var path = PathOf(name);
+            File.Copy(fixture.Path_, path);
+            Remember(path, needs);
             return App.Vaults!.Add(path);
+        }
+
+        /// <summary>What an earlier unlock here left remembered of the vault, for one that needs what the card can't take.</summary>
+        internal void Remember(string vault, Needs needs)
+        {
+            if (needs == Needs.NeverOpenedHere)
+            {
+                return;
+            }
+
+            var recent = KeypasteHome.RecentPath(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable)));
+            var keyfile = needs == Needs.LostKeyFile ? Path.Combine(fixture.Home, "gone.key") : null;
+            Assert.True(RecentVaults.Save(recent, RecentVaults.Remember(RecentVaults.Load(recent), vault, AppClock.Start, keyfile, needs == Needs.YubiKey ? 2 : null)));
         }
 
         internal static async Task UnlockAsync(UnlockViewModel form)

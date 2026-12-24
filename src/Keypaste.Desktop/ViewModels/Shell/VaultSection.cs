@@ -124,9 +124,10 @@ internal sealed class VaultSection
             Projects = projects;
             // As people read folders, as Finder and Explorer list them: case ignored and numbers in order, each folder before those in it.
             Folders = [.. VaultFolders.Read(vault).Order(Comparer<VaultFolder>.Create((left, right) => ComparePaths(left.GroupPath, right.GroupPath)))];
-            var items = Core.SmartGroups.ItemsOf(vault);
+            var groups = vault.ReadSmartGroups();
+            var items = Core.SmartGroups.ItemsOf(vault, groups.Any(Core.SmartGroups.Searches));
             var now = Session.Clock.GetLocalNow();
-            SmartGroups = [.. vault.ReadSmartGroups().Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
+            SmartGroups = [.. groups.Select(group => (group, items.Count(item => Core.SmartGroups.Matches(group, item, now, Session.Clock.LocalTimeZone))))];
             _counted = new WeakReference<Vault>(vault);
         }
         catch (ObjectDisposedException)

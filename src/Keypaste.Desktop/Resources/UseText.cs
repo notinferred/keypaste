@@ -142,8 +142,8 @@ internal static class UseText
     /// <summary>A waiting request as the unlock card's row says it to a screen reader: who asked and what for.</summary>
     internal static string Waits(string wording, string who, string what) => string.Format(CultureInfo.CurrentCulture, wording, who, what);
 
-    /// <summary>A request waiting to unlock in one sentence: an agent asked for the value it named, a browser or a terminal asked to do what it said.</summary>
-    internal static string Asked(bool forAValue, string who, string what) => string.Format(CultureInfo.CurrentCulture, forAValue ? Strings.AskedForValue : Strings.AskedToValue, who, what);
+    /// <summary>A request waiting to unlock in one sentence: who asked for a thing, such as a value, or to do what it said.</summary>
+    internal static string Asked(bool forAThing, string who, string what) => string.Format(CultureInfo.CurrentCulture, forAThing ? Strings.AskedForValue : Strings.AskedToValue, who, what);
 
     /// <summary>Seconds left, as <c>42 s</c>.</summary>
     internal static string SecondsShort(int seconds) => string.Format(CultureInfo.CurrentCulture, Strings.SecondsShortValue, seconds);
@@ -1076,6 +1076,14 @@ internal static class UseText
         var listed = tags.ToList();
         return string.Format(CultureInfo.CurrentCulture, listed.Count == 1 ? Strings.MatchedTagValue : Strings.MatchedTagsValue, string.Join(", ", listed));
     }
+
+    /// <summary>The fields whose names a search found an item by, such as "field Region" or "fields Region, Account".</summary>
+    internal static string MatchedFields(IReadOnlyList<string> names) =>
+        string.Format(CultureInfo.CurrentCulture, names.Count == 1 ? Strings.MatchedFieldValue : Strings.MatchedFieldsValue, string.Join(", ", names));
+
+    /// <summary>The attachments whose names a search found an item by, such as "attachment lease.pdf".</summary>
+    internal static string MatchedAttachments(IReadOnlyList<string> names) =>
+        string.Format(CultureInfo.CurrentCulture, names.Count == 1 ? Strings.MatchedAttachmentValue : Strings.MatchedAttachmentsValue, string.Join(", ", names));
 
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);

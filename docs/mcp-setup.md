@@ -61,7 +61,7 @@ Each line that needs you ends with the command or step that fixes it.
 
 ## From the desktop app
 
-In Agents, + (Connect an AI tool…) lists the tools found on this computer. Connect… beside one shows what it changes and, with more than one vault, asks which it can reach: All vaults, including vaults you add later, or Only these. Add it for me writes it. A connected tool has Repair… and Disconnect….
+In Agents, + (Connect an AI tool…) lists the tools found on this computer, starting none until you pick it. Connect… beside one shows what it changes and, with more than one vault, asks which it can reach: All vaults, including vaults you add later, or Only these. Connect writes it. A connected tool has Repair… and Disconnect….
 
 ## To disconnect
 

@@ -81,7 +81,7 @@
       </Button>
 
       <StackPanel IsVisible="{Binding !IsAsleep}">
-        <TextBlock Name="PasswordLabel" Classes="fw-label lead label" Text="{x:Static res:Strings.MasterPassword}" />
+        <TextBlock Name="PasswordLabel" Classes="fw-label lead label" ctl:Announcer.Says="{Binding WindowClickSpoken}" Text="{Binding PasswordLabel}" />
         <ctl:MaskedInput Name="Password"
                          Sink="{Binding MasterInput}"
                          Classes="field awaits-keyboard"
