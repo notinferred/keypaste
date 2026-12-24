@@ -248,9 +248,9 @@ public sealed class ProjectMemberships
             return ItemIdentity.Same(item.Identity, settled) ? null : settled;
         }
 
-        if (item.Identity is not null)
+        if (item.Identity is { } held)
         {
-            return null;
+            return item.Displaced is { Count: > 0 } displaced ? held with { Links = [.. held.Links, .. displaced] } : null;
         }
 
         foreach (var named in item.Named)

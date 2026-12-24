@@ -240,7 +240,29 @@ internal sealed record IdentifiedItem(string Uuid, IReadOnlyList<string> Tags, I
     internal bool IsUnclear =>
         Lost.Any() || (Identity is { } held && !string.Equals(held.Item, Uuid, StringComparison.OrdinalIgnoreCase)) || EarlierNumber > (Identity?.Number ?? -1);
 
-    /// <summary>Every link that still says something of the item: its own, and while they are unclear those of the latest earlier versions.</summary>
+    /// <summary>Every link that still says something of the item: its own, what a merge by another app displaced, and while they are unclear those of the latest earlier versions.</summary>
     internal IEnumerable<ItemLink> EveryLink =>
-        (Identity?.Links ?? []).Concat(IsUnclear ? EarlierIdentities.Where(earlier => earlier.Number == EarlierNumber).SelectMany(earlier => earlier.Links) : []).Distinct();
+        (Identity?.Links ?? []).Concat(Displaced).Concat(IsUnclear ? EarlierIdentities.Where(earlier => earlier.Number == EarlierNumber).SelectMany(earlier => earlier.Links) : []).Distinct();
+
+    /// <summary>
+    /// The links, as left, that a copy of the vault made and another app's merge put behind the other copy's. One copy never gives two
+    /// different sets of links one number, so two versions that do came from two copies, and every link since then counts.
+    /// </summary>
+    internal IReadOnlyList<ItemLink> Displaced
+    {
+        get
+        {
+            if (EarlierIdentities.Count == 0 || Identity is not { } held)
+            {
+                return [];
+            }
+
+            var forked = EarlierIdentities.Append(held).GroupBy(version => version.Number)
+                .Where(same => same.Select(version => string.Join(' ', version.Links.Select(link => $"{link.Project}/{link.Stage}/{link.Tag}").Order(StringComparer.Ordinal))).Distinct(StringComparer.Ordinal).Skip(1).Any())
+                .Select(same => (long?)same.Key).Min();
+            return forked is not { } since
+                ? []
+                : [.. EarlierIdentities.Where(earlier => earlier.Number >= since).SelectMany(earlier => earlier.Links).Where(link => !held.Links.Any(link.IsAt)).Select(link => link with { State = LinkState.Left }).Distinct()];
+        }
+    }
 }

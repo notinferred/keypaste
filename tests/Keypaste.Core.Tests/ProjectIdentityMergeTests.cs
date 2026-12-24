@@ -290,6 +290,54 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         Assert.Equal(StageMembership.Member, memberships.Of(Uuid(merged, "beta"), Shop));
     }
 
+    [Fact]
+    public void A_save_that_fails_halfway_through_a_rename_leaves_the_file_as_it_was_and_the_open_vault_whole()
+    {
+        var before = File.ReadAllBytes(Mine);
+
+        using (var vault = Open(Mine))
+        {
+            Rename(vault, "shop", "store");
+            vault.WhileWriting = _ => throw new IOException("No space left on device", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
+            Assert.ThrowsAny<Exception>(vault.Save);
+            Assert.Equal(before, File.ReadAllBytes(Mine));
+
+            var held = ProjectMemberships.Read(vault);
+            Assert.Equal([Shop], held.IdsOf("store"));
+            Assert.Equal(StageMembership.Member, held.Of(Uuid(vault, "database"), Shop));
+
+            vault.WhileWriting = null;
+            vault.Save();
+        }
+
+        using var reopened = Open(Mine);
+        Assert.Equal([Shop], ProjectMemberships.Read(reopened).IdsOf("store"));
+        Assert.Equal(StageMembership.Member, ProjectMemberships.Read(reopened).Of(Uuid(reopened, "database"), Shop));
+    }
+
+    [Fact]
+    public void A_project_whose_record_was_renamed_and_its_items_not_yet_keeps_its_members()
+    {
+        using var vault = Open(Mine);
+        ProjectRecords.Rename(vault, "shop", "store");
+
+        Assert.Equal(StageMembership.Member, ProjectMemberships.Read(vault).Of(Uuid(vault, "database"), Shop));
+        Assert.Equal(StageMembership.Member, ProjectMemberships.Read(vault).Of(Uuid(vault, "mail"), Shop));
+    }
+
+    [Fact]
+    public void A_read_only_vault_gives_a_new_variable_no_id_and_writes_nothing()
+    {
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, Mine);
+        using var vault = Open(Mine);
+        var before = File.ReadAllBytes(Mine);
+
+        Assert.False(ProjectRecords.Ensure(vault, "shop").Changed);
+        Assert.Empty(ProjectRecords.Find(vault, "shop")!.Variables);
+        Assert.Equal(StageMembership.Member, ProjectMemberships.Read(vault).Of(Uuid(vault, "database"), Shop));
+        Assert.Equal(before, File.ReadAllBytes(Mine));
+    }
+
     private void InBothOrders(Action<Vault> check)
     {
         var second = Copied(Theirs);
