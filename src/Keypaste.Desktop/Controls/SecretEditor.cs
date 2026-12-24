@@ -1258,8 +1258,8 @@ internal sealed class SecretEditor : Control
         }
     }
 
-    // A note's digits and symbols read as its words do; any other secret's stand out, as where it is only read.
-    private LineStyle LinesStyle => new(FontFamily, FontSize, LineStep, Foreground, AcceptsReturn ? null : DigitBrush, AcceptsReturn ? null : SymbolBrush);
+    // A note reads as words do; any other secret's digits and symbols stand out and its lines fill the row, as where it is only read.
+    private LineStyle LinesStyle => new(FontFamily, FontSize, LineStep, Foreground, AcceptsReturn ? null : DigitBrush, AcceptsReturn ? null : SymbolBrush, Fills: !AcceptsReturn);
 
     private double LineStep => double.IsNaN(LineHeight) ? Layout("•").Height : LineHeight;
 

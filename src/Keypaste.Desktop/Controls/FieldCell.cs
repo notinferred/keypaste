@@ -20,6 +20,9 @@ namespace Keypaste.Desktop.Controls;
 /// The slot reserves room for the icons or hover buttons whether or not the pointer is over the row, so the
 /// icons never lie over the value. They are faint at rest and full while the row is pointed at or holds the keyboard.
 /// </para>
+/// <para>
+/// A value read in lines (<see cref="FoldedLines"/>) runs to the row's end under the slot, and only its first line stops before it.
+/// </para>
 /// </remarks>
 internal class FieldCell : ContentControl
 {
@@ -37,6 +40,14 @@ internal class FieldCell : ContentControl
         get => GetValue(KeyHintsProperty);
         set => SetValue(KeyHintsProperty, value);
     }
+
+    /// <summary>The room at the end of a value's first line that its row's buttons take, or 0; the value under it reads it as it wraps.</summary>
+    internal static readonly AttachedProperty<double> BesideFirstLineProperty =
+        AvaloniaProperty.RegisterAttached<FieldCell, Control, double>("BesideFirstLine", inherits: true);
+
+    internal static double GetBesideFirstLine(Control control) => control.GetValue(BesideFirstLineProperty);
+
+    private bool HoldsLines => Content is FoldedLines;
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
@@ -64,6 +75,7 @@ internal class FieldCell : ContentControl
             }
         }
 
+        KeepRoomBesideTheFirstLine(availableSize);
         var desired = base.MeasureOverride(availableSize);
 
         // Read once measured, since the text is not in the tree before its first measure.
@@ -72,15 +84,45 @@ internal class FieldCell : ContentControl
         return desired;
     }
 
+    private void KeepRoomBesideTheFirstLine(Size availableSize)
+    {
+        if (_slot is not { } slot || _cell?.GetVisualParent() is not Grid grid)
+        {
+            return;
+        }
+
+        var lines = HoldsLines && slot.IsVisible && Actions is not null;
+
+        // Shortcut hints widen the buttons, so a value that reaches them would wrap again whenever the keyboard came to its row.
+        slot.KeyHints = KeyHints && !(lines && ShownSecret is { PassesItsRoom: true });
+        slot.Measure(availableSize);
+        var clear = grid.ColumnSpacing + _cell.Padding.Left;
+        var room = lines ? slot.DesiredSize.Width + clear : 0;
+
+        // Copied, wider than Copy, stands a moment in what is clear before the buttons rather than wrap the value again.
+        if (!SaysCopied || room < GetBesideFirstLine(this) || room >= GetBesideFirstLine(this) + clear)
+        {
+            SetValue(BesideFirstLineProperty, room);
+        }
+    }
+
+    /// <summary>Whether a button's word stands in for another for a moment, once its value was copied.</summary>
+    protected virtual bool SaysCopied => false;
+
+    private RevealedValue? ShownSecret => (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault(part => part.IsVisible);
+
     protected override Size ArrangeOverride(Size finalSize)
     {
         if (_slot is { Faint: false, IsVisible: true } slot && _cell is { } cell && cell.GetVisualParent() is Grid grid && Actions is not null)
         {
             // A secret takes fixed room, even in the clear, so the actions never publish its length.
-            var secret = (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault(part => part.IsVisible);
-            var value = secret?.RoomForASecret(KeyHints) ?? _plainWidth;
-            var inset = cell.Padding.Left + cell.Padding.Right + cell.BorderThickness.Left + cell.BorderThickness.Right;
-            slot.Fit(finalSize.Width - value - _besideWidth - inset - grid.ColumnSpacing, slot.DesiredSize.Width);
+            var value = ShownSecret?.RoomForASecret(slot.KeyHints) ?? _plainWidth;
+            var inset = (2 * cell.Padding.Left) + cell.BorderThickness.Left + cell.BorderThickness.Right;
+
+            if (slot.Fit(finalSize.Width - value - _besideWidth - inset - grid.ColumnSpacing, slot.DesiredSize.Width) && HoldsLines)
+            {
+                InvalidateMeasure();
+            }
         }
 
         return base.ArrangeOverride(finalSize);
@@ -113,6 +155,12 @@ internal class FieldCell : ContentControl
         if (change.Property == ContentProperty || change.Property == ActionsProperty)
         {
             RemeasureWords();
+            PseudoClasses.Set(":lines", HoldsLines);
+            InvalidateMeasure();
+        }
+        else if (change.Property == KeyHintsProperty)
+        {
+            InvalidateMeasure();
         }
         else if (change.Property == HasErrorProperty)
         {
