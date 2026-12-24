@@ -433,6 +433,31 @@ public sealed class ProjectIdentityMergeTests : IDisposable
     }
 
     [Fact]
+    public void A_project_made_again_after_its_record_was_lost_has_the_lost_ones_refusals_and_none_of_its_yeses()
+    {
+        ForeignEdit.InFile(Mine, _password, database =>
+        {
+            foreach (var record in database.RootGroup.GetEntries(true).Where(entry => entry.ParentGroup.Name == "projects").ToList())
+            {
+                record.ParentGroup.Entries.Remove(record);
+            }
+
+            foreach (var entry in database.RootGroup.GetEntries(true).Where(entry => entry.HasTag("env:shop:prod")))
+            {
+                entry.CustomData.Set("keypaste.identity", entry.CustomData.Get("keypaste.identity").Replace("\"member\"", "\"left\"", StringComparison.Ordinal));
+            }
+        });
+        Edit(Mine, vault => Add(vault, "fresh", "env:shop:prod"));
+
+        using var reopened = Open(Mine);
+        var memberships = ProjectMemberships.Read(reopened);
+        var made = Assert.Single(memberships.IdsOf("shop"));
+        Assert.NotEqual(Shop, made);
+        Assert.Equal(StageMembership.Member, memberships.Of(Uuid(reopened, "fresh"), made));
+        Assert.Equal(StageMembership.Asks, memberships.Of(Uuid(reopened, "fresh"), Shop));
+    }
+
+    [Fact]
     public void Refusals_of_every_project_of_a_name_reach_an_item_put_back_from_before_its_tag()
     {
         Edit(Mine, vault => Add(vault, "my-login", "env:new"));

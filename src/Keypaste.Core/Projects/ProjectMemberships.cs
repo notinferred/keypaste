@@ -56,6 +56,9 @@ public sealed class ProjectMemberships
     /// <summary>The projects, by ID and by name.</summary>
     internal ProjectPlaces Places => _places;
 
+    /// <summary>What each item holds that says where it is, the Trash's among them.</summary>
+    internal IReadOnlyCollection<IdentifiedItem> Items => _items.Value.Values;
+
     /// <summary>Reads the vault as it is now, saved or not.</summary>
     /// <param name="vault">The open vault.</param>
     /// <returns>Every item's memberships.</returns>

@@ -350,6 +350,8 @@ public static class ProjectRecords
             ],
         };
 
+        updated = FollowingLost(updated, record.Stages.Count, new ProjectPlaces(records), () => vault.ReadMemberships().Items);
+
         if (current is not null && updated.Stages.Count == current.Stages.Count && updated.Variables.Count == current.Variables.Count)
         {
             return new ProjectRecordUpdate(current, false);
@@ -371,10 +373,11 @@ public static class ProjectRecords
     /// </summary>
     /// <param name="stored">The records as the vault holds them.</param>
     /// <param name="named">The projects and stages.</param>
+    /// <param name="items">Reads the vault's items, when a stage is new.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
     /// <returns>The ID of each project that had none.</returns>
     internal static IReadOnlySet<string> GivePlaces(
-        IReadOnlyList<StoredProjectRecord> stored, IReadOnlyList<ProjectMembership> named, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+        IReadOnlyList<StoredProjectRecord> stored, IReadOnlyList<ProjectMembership> named, Func<IReadOnlyCollection<IdentifiedItem>> items, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
     {
         HashSet<string> founded = new(StringComparer.Ordinal);
 
@@ -406,7 +409,7 @@ public static class ProjectRecords
 
             if (stages.Count > 0)
             {
-                var updated = record with { Stages = [.. record.Stages, .. stages] };
+                var updated = FollowingLost(record with { Stages = [.. record.Stages, .. stages] }, record.Stages.Count, places, items);
                 write(updated.Entry, updated.Name, Encode(updated));
             }
 
@@ -848,6 +851,43 @@ public static class ProjectRecords
         // A name another record of the project had before is an earlier one, unless each had the other's.
         static bool Replaced(ProjectRecord held, ProjectRecord other) =>
             other.Formerly.Contains(held.Name, StringComparer.Ordinal) && !held.Formerly.Contains(other.Name, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// A record given new stages, with the IDs of a project or stage of the same name that only links hold, its record lost, as earlier ones:
+    /// refusals made for it reach the one that takes its place, and a yes doesn't.
+    /// </summary>
+    /// <param name="record">The record, its new stages last.</param>
+    /// <param name="held">How many of its stages it had before.</param>
+    /// <param name="places">The projects before it was given them.</param>
+    /// <param name="items">Reads the vault's items, when a stage is new.</param>
+    private static ProjectRecord FollowingLost(ProjectRecord record, int held, ProjectPlaces places, Func<IReadOnlyCollection<IdentifiedItem>> items)
+    {
+        if (record.Stages.Count == held)
+        {
+            return record;
+        }
+
+        var given = record.Stages.Skip(held).ToDictionary(stage => stage.Name, stage => stage.Id, StringComparer.Ordinal);
+        List<ProjectAlias> lost = [];
+
+        foreach (var link in items().SelectMany(item => item.EarlierIdentities.Append(item.Identity).OfType<ItemIdentity>()).SelectMany(identity => identity.Links)
+            .Where(link => link.Named?.Project == record.Name))
+        {
+            var isOwn = string.Equals(places.KeyOf(link.Project), places.KeyOf(record.Id), StringComparison.Ordinal);
+
+            if (!isOwn && !places.Knows(link.Project))
+            {
+                lost.Add(new ProjectAlias(link.Project, record.Id));
+            }
+
+            if ((isOwn || !places.Knows(link.Project)) && link.Stage.Length > 0 && !places.Knows(link.Stage) && given.TryGetValue(link.Named!.Environment, out var stage))
+            {
+                lost.Add(new ProjectAlias(link.Stage, stage));
+            }
+        }
+
+        return record with { Earlier = [.. record.Earlier.Concat(lost.Where(alias => alias.Id != alias.Is)).Distinct()] };
     }
 
     /// <summary>

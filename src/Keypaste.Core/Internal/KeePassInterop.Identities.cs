@@ -220,7 +220,7 @@ internal sealed partial class KeePassInterop
     /// <summary>Gives each named project and stage without an ID one, a project's tagged items becoming its first members.</summary>
     private IReadOnlySet<string> GivePlaces(IReadOnlyList<ProjectMembership> named)
     {
-        var founded = ProjectRecords.GivePlaces(ReadProjectRecords(), named, WriteProjectRecord);
+        var founded = ProjectRecords.GivePlaces(ReadProjectRecords(), named, ReadIdentifiedItems, WriteProjectRecord);
 
         if (founded.Count > 0)
         {
