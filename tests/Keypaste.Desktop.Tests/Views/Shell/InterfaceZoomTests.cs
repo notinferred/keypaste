@@ -319,7 +319,7 @@ public sealed class InterfaceZoomTests
     [Theory]
     [InlineData(100)]
     [InlineData(200)]
-    public Task A_masked_value_stays_clear_of_the_note_that_wraps_under_it_at_the_narrowest_window(int percent) => HeadlessSession.On(() =>
+    public Task A_masked_value_stays_clear_of_its_source_which_goes_under_it_at_the_narrowest_window(int percent) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(percent);
         using var shell = new RenderedShell("keypaste-zoom-note-", vault =>
@@ -335,8 +335,10 @@ public sealed class InterfaceZoomTests
         shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
         shell.Frame();
 
-        var notes = shell.Window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Text?.StartsWith("From ", StringComparison.Ordinal) == true).ToList();
-        Assert.True(Assert.Single(notes).TextLayout.TextLines.Count > 1, "the note does not wrap");
+        var line = shell.Window.GetVisualDescendants().OfType<SourcedValue>().Single(each => each is { IsEffectivelyVisible: true, DataContext: not null }
+            && each.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text?.StartsWith("Billing's payment", StringComparison.Ordinal) == true));
+        var (value, source) = (line.Children[0].Bounds, line.Children[1].Bounds);
+        Assert.True(source.Top >= value.Bottom, $"the source at {source} stands beside the value at {value}");
         Assert.DoesNotContain(ReachableControls.Problems(shell.Window), problem => problem.Contains("overprints", StringComparison.Ordinal));
     });
 
