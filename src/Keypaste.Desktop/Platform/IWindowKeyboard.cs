@@ -11,6 +11,14 @@ internal interface IWindowKeyboard
     /// <summary>Whether a key that reaches a window shows it has the keyboard, even one never told it is active, as some window managers leave it.</summary>
     bool KeysProveIt { get; }
 
+    /// <summary>Makes a card this can give the keyboard to, for a system where that is settled as the card is made.</summary>
+    T Create<T>(Func<T> create)
+        where T : Window
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        return create();
+    }
+
     /// <summary>Shows <paramref name="card"/> over the app in use, with the keyboard where the system lets it have it.</summary>
     /// <param name="card">The card, not yet shown.</param>
     /// <param name="cameInFront">Called on the UI thread with each app the person goes to while the card is up, as <see cref="InUse"/> names it, where the system says so.</param>

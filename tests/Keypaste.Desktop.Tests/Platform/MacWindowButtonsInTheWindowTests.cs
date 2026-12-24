@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -13,12 +12,15 @@ public sealed class MacWindowButtonsInTheWindowTests
     private static readonly string[] _steps =
         ["made", "resized", "text at 200%", "text at 200%, resized", "text back at 100%", "right to left", "right to left, resized"];
 
-    [Fact]
-    public async Task The_buttons_stay_centred_at_the_side_the_window_reads_from()
+    /// <param name="asPackaged">Whether the program names the macOS SDK the packaged app names, which macOS draws and spaces its buttons by.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_buttons_stay_centred_at_the_side_the_window_reads_from(bool asPackaged)
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "The window buttons are macOS's.");
 
-        var readings = await ReadAsync();
+        var readings = await ReadAsync(asPackaged);
         var (room, inset) = (0.0, 0.0);
         await HeadlessSession.On(() =>
         {
@@ -38,38 +40,19 @@ public sealed class MacWindowButtonsInTheWindowTests
         });
     }
 
-    private static async Task<List<UnshownMacWindow.Reading>> ReadAsync()
+    private static async Task<List<UnshownMacWindow.Reading>> ReadAsync(bool asPackaged)
     {
-        var host = Environment.ProcessPath!;
-        var start = new ProcessStartInfo(host) { RedirectStandardOutput = true, RedirectStandardError = true };
-
-        if (Path.GetFileNameWithoutExtension(host) == "dotnet")
-        {
-            start.ArgumentList.Add(typeof(UnshownMacWindow).Assembly.Location);
-        }
-
-        start.Environment[UnshownMacWindow.Variable] = "1";
-
-        using var process = Process.Start(start)!;
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(60));
+        var host = asPackaged ? await UnshownMacWindow.StampAsync() : Environment.ProcessPath!;
 
         try
         {
-            var said = process.StandardOutput.ReadToEndAsync(limit.Token);
-            var errors = process.StandardError.ReadToEndAsync(limit.Token);
-            await process.WaitForExitAsync(limit.Token);
-
-            Assert.True(process.ExitCode == 0, await errors);
-            return [.. (await said).Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Where(line => line.StartsWith('{'))
-                .Select(line => JsonSerializer.Deserialize<UnshownMacWindow.Reading>(line)!)];
+            return [.. (await UnshownMacWindow.AskAsync("1", host)).Select(line => JsonSerializer.Deserialize<UnshownMacWindow.Reading>(line)!)];
         }
         finally
         {
-            if (!process.HasExited)
+            if (asPackaged)
             {
-                process.Kill();
+                File.Delete(host);
             }
         }
     }
