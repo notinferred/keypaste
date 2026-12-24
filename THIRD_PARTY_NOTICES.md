@@ -80,7 +80,7 @@ The Regular, Medium and SemiBold faces of [release 2.000](https://github.com/Laf
 
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono). Licensed under the SIL Open Font License, Version 1.1; the full text is in `src/Keypaste.Desktop/Assets/Fonts/OFL-JetBrainsMono.txt`.
 
-The Regular, Medium and SemiBold faces of [release 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304), the TrueType files in its `fonts/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws what a machine reads in them. The fonts remain under the OFL.
+The Regular, Medium and SemiBold faces of JetBrains Mono NL, the version without joined signs, from [release 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304), the TrueType files in its `fonts/ttf/`, are embedded unmodified in the desktop app's `Assets/Fonts/`, with the licence beside them, and the app draws what a machine reads in them. The fonts remain under the OFL.
 
 ## Instrument Sans
 

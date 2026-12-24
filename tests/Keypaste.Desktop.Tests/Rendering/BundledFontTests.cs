@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Media;
 using Xunit;
 
@@ -46,7 +47,7 @@ public sealed class BundledFontTests
 
     [Theory]
     [InlineData("KpSans", "Gantari", new[] { 400, 500, 600 })]
-    [InlineData("KpMono", "JetBrains Mono", new[] { 400, 500, 600 })]
+    [InlineData("KpMono", "JetBrains Mono NL", new[] { 400, 500, 600 })]
     public Task Each_design_weight_draws_from_its_own_file(string face, string family, int[] weights) => HeadlessSession.On(() =>
     {
         var fonts = (FontFamily)Application.Current!.FindResource(face)!;
@@ -75,6 +76,72 @@ public sealed class BundledFontTests
         Assert.Equal(Width("iiii", new Typeface(Mono)), Width("WWWW", new Typeface(Mono)), 1);
         Assert.True(Width("iiii", new Typeface(Sans)) < Width("WWWW", new Typeface(Sans)) / 2);
     });
+
+    /// <summary>A password or a command read off the screen shows the characters it holds, so none is joined with its neighbour into another sign.</summary>
+    [Theory]
+    [InlineData("!=")]
+    [InlineData("->")]
+    [InlineData("//")]
+    [InlineData("===")]
+    [InlineData("www")]
+    [InlineData("<!--")]
+    [InlineData("0x")]
+    public Task Machine_readable_text_draws_each_character_as_it_draws_alone(string text) => HeadlessSession.On(() =>
+    {
+        foreach (var weight in new[] { FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold })
+        {
+            var face = new Typeface(Mono, FontStyle.Normal, weight);
+            var together = Drawn(context => context.DrawText(Layout(text, face), default));
+            var apart = Drawn(context =>
+            {
+                for (var at = 0; at < text.Length; at++)
+                {
+                    context.DrawText(Layout(text[at].ToString(), face), new Point(at * _advance, 0));
+                }
+            });
+
+            Assert.Contains(together, value => value is > 0 and < byte.MaxValue);
+            Assert.True(together.SequenceEqual(apart), $"{text} at {weight} is drawn joined");
+        }
+
+        static FormattedText Layout(string text, Typeface face) =>
+            new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, face, _wholePixelSize, Brushes.White);
+    });
+
+    // The mono face is 0.6 em wide, so at this size each character starts on a whole pixel.
+    private const double _wholePixelSize = 20;
+    private const double _advance = 12;
+
+    private static byte[] Drawn(Action<DrawingContext> draw)
+    {
+        var window = new Window { Width = 80, Height = 40, Background = Brushes.Black, Content = new Drawing(draw) };
+        window.Show();
+
+        try
+        {
+            using var frame = window.CaptureRenderedFrame()!;
+            return FramePixels.Read(frame, pixels =>
+            {
+                var all = new byte[frame.PixelSize.Height * frame.PixelSize.Width * 4];
+
+                for (var y = 0; y < frame.PixelSize.Height; y++)
+                {
+                    pixels.CopyRow(y, all, y * frame.PixelSize.Width * 4);
+                }
+
+                return all;
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private sealed class Drawing(Action<DrawingContext> draw) : Control
+    {
+        public override void Render(DrawingContext context) => draw(context);
+    }
 
     [Fact]
     public Task Text_in_a_window_is_the_interface_face_unless_it_says_otherwise() => HeadlessSession.On(() =>

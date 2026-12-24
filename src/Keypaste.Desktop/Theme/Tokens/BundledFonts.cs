@@ -11,8 +11,8 @@ public static class BundledFonts
     /// <summary>The bundled Gantari, as <c>KpSans</c> in Theme/Tokens/Tokens.axaml names it.</summary>
     public const string Sans = "avares://keypaste-app/Assets/Fonts#Gantari";
 
-    /// <summary>The bundled JetBrains Mono, as <c>KpMono</c> names it, which also draws the key symbols, arrows and marks Gantari lacks.</summary>
-    public const string Mono = "avares://keypaste-app/Assets/Fonts#JetBrains Mono";
+    /// <summary>The bundled JetBrains Mono, without its joined signs, as <c>KpMono</c> names it, which also draws the key symbols, arrows and marks Gantari lacks.</summary>
+    public const string Mono = "avares://keypaste-app/Assets/Fonts#JetBrains Mono NL";
 
     /// <summary>Sets the bundled Gantari as the default family, the bundled JetBrains Mono as the first fallback for a character it lacks, and on macOS draws text unhinted.</summary>
     /// <remarks>

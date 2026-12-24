@@ -106,7 +106,7 @@ public sealed class SurfaceTests
         Show(new Border { FlowDirection = FlowDirection.RightToLeft, Child = tag }, () =>
         {
             Assert.Equal(FlowDirection.LeftToRight, tag.FlowDirection);
-            Assert.Equal("JetBrains Mono", tag.FontFamily.Name);
+            Assert.Equal("JetBrains Mono NL", tag.FontFamily.Name);
             Assert.Equal(new CornerRadius(5), tag.CornerRadius);
             Assert.Equal(new Thickness(7, 0), tag.Padding);
             Assert.Equal(20, tag.Bounds.Height);
