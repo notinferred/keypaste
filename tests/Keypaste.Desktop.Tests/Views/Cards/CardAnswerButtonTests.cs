@@ -42,7 +42,7 @@ public sealed class CardAnswerButtonTests
                 Assert.Equal(words, peer.GetName());
                 Assert.Equal(name, peer.GetAutomationId());
                 Assert.Equal(primary ? FontWeight.Medium : FontWeight.Normal, Face(button).FontWeight);
-                AssertHover(card, button, primary ? "KpAccent" : "KpFillControl", primary ? "AccentButtonBackgroundPointerOver" : "ButtonBackgroundPointerOver", ink);
+                AssertHover(card, button, primary ? "AccentButtonBackground" : "KpFillControl", primary ? "AccentButtonBackgroundPointerOver" : "ButtonBackgroundPointerOver", ink);
                 AssertNothingFocused(card, "hover took focus");
                 Assert.False(IsAnswered(card));
 
