@@ -28,6 +28,8 @@ const cases = {
   'dotnet run, project with PublishAot': e => go('dotnet', ['run', '--project', 'aot', '--no-build'], e),
   'dotnet run single.cs': e => go('dotnet', ['run', at('single.cs')], e),
 };
+const touch = () => fs.appendFileSync(at('console', 'Program.cs'), '\n');
+if (process.argv[2] !== 'project') {
 console.log('\n== reach and precedence');
 for (const [n, f] of Object.entries(cases)) for (const [m, e] of [['no hook', {}], ['hook always sets', on('set')], ['hook sets if missing', on('if-missing')]]) console.log(`${n} | ${m} | ${says(f(e))}`);
 console.log('\n== dotnet watch');
@@ -45,7 +47,6 @@ for (const [k, a] of Object.entries(kinds)) {
 if (win) { must(['build', 'net48', '-v', 'q']); console.log(`.NET Framework 4.8 | hook: ${says(go(at('net48', 'bin', 'Debug', 'net48', 'net48.exe'), [], on('set')))}`); }
 console.log('\n== where else it runs');
 const tool = at('tools'); must(['tool', 'install', 'dotnetsay', '--tool-path', tool]);
-const touch = () => fs.appendFileSync(at('console', 'Program.cs'), '\n');
 for (const [n, c, a, before] of [['dotnet --version', 'dotnet', ['--version']], ['dotnet build', 'dotnet', ['build', 'console', '-v', 'q'], touch], ['dotnet run', 'dotnet', ['run', '--project', 'console'], touch], ['dotnet test', 'dotnet', ['test', 'cs-tests', '--no-build']], ['installed tool', path.join(tool, 'dotnetsay' + x), []]]) {
   go('dotnet', ['build-server', 'shutdown']); before?.();
   const log = at('log'); fs.rmSync(log, { recursive: true, force: true }); fs.mkdirSync(log);
@@ -66,3 +67,11 @@ for (const [m, e] of [['missing', { DOTNET_STARTUP_HOOKS: at('nowhere', 'hook.dl
   const r = go(c, a, e); console.log(`${m} | ${n} | exit ${r.code} | ${r.out.trim().replace(/\s+/g, ' ').slice(0, 330)}`);
 }
 go('dotnet', ['build-server', 'shutdown']);
+}
+console.log('\n== hook named in the project\'s own .csproj.user file, no variable set');
+const user = f => `<Project><ItemGroup Condition="'$(Configuration)' == 'Debug'"><RuntimeHostConfigurationOption Include="STARTUP_HOOKS" Value="${f}" /></ItemGroup></Project>`;
+for (const p of ['console', 'web', 'cs-tests']) { fs.writeFileSync(at(p, p + '.csproj.user'), user(dll)); must(['build', p, '-v', 'q']); }
+for (const n of ['dotnet run, console', 'built executable', 'dotnet test', 'ASP.NET by dotnet run (launchSettings + appsettings)', 'ASP.NET executable (appsettings only)']) console.log(`${n} | ${says(cases[n]({ EE_HOOK_MODE: 'set' }))}`);
+{ const log = at('log'); touch(); fs.rmSync(log, { recursive: true, force: true }); fs.mkdirSync(log); const r = go('dotnet', ['run', '--project', 'console'], { EE_HOOK_LOG: log }); console.log(`dotnet run with a build | ${says(r)} | hook ran in ${fs.readdirSync(log).length} process`); }
+{ const o = at('pub', 'user'); go('dotnet', ['publish', 'console', '-c', 'Release', '-o', o, '-v', 'q']); console.log(`published in Release | names the hook: ${fs.readFileSync(path.join(o, 'console.runtimeconfig.json'), 'utf8').includes('STARTUP_HOOKS')} | ${says(go(path.join(o, 'console' + x), []))}`); }
+{ const r = go(bin('console') + x, [], { EE_HOOK_MODE: 'throw' }); console.log(`throws | exit ${r.code} | ${r.out.trim().replace(/\s+/g, ' ').slice(0, 160)}`); }

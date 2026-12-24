@@ -46,7 +46,17 @@ async function all() {
     await debug('node-js-trace');
     return;
   }
-  if (phase === 'hook') {
+  if (phase === 'start') {
+    await debug('node'); await debug('node', { label: 'node noDebug', noDebug: true }); await debug('node-terminal');
+    await task('task-shell'); await task('task-process');
+    await limit(vscode.extensions.getExtension('ms-python.python')?.activate(), 30000); await sleep(3000);
+    await debug('py', { ms: 30000 }); await debug('py', { label: 'py noDebug', noDebug: true });
+    await command('py play button (Run Python File)', 'py-play-button', 'python.execInTerminal', [vscode.Uri.joinPath(folder.uri, 'py', 'app.py')]);
+    await limit(vscode.commands.executeCommand('testing.refreshTests'), 15000); await sleep(4000);
+    for (const [f, n] of [['py/test_sample.py', 'pytest'], ['vt/sample.test.js', 'vitest']]) { await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, f)); await sleep(1500); for (const k of ['run', 'debug']) await command(k + ' test ' + n, n, 'testing.' + k + 'CurrentFile', [], { ms: 25000 }); }
+    return;
+  }
+  if (phase.startsWith('hook')) {
     await limit(vscode.extensions.getExtension('ms-dotnettools.csharp')?.activate(), 90000);
     for (const n of ['cs', 'cs-settings', 'cs-terminal']) await debug(n, { ms: 45000 });
     const e = await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'cs-tests', 'Tests.cs')); e.selection = new vscode.Selection(10, 8, 10, 8); await sleep(20000);

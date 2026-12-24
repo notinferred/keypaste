@@ -68,7 +68,19 @@ for (const which of process.argv.slice(2)) {
   if (['with', 'isolate', 'devkit'].includes(which)) install(at('addon.vsix'));
   if (which === 'devkit') install('ms-dotnettools.csdevkit');
   if (which === 'hook') { sh(`dotnet build lib -o "${at('hook')}" -v q`, path.join(here, 'hook')); Object.assign(process.env, { DOTNET_STARTUP_HOOKS: at('hook', 'hook.dll'), EE_HOOK_MODE: 'set' }); }
+  if (which === 'hook-project') { sh(`dotnet build lib -o "${at('hook')}" -v q`, path.join(here, 'hook')); process.env.EE_HOOK_MODE = 'set'; for (const p of ['cs-plain', 'cs-settings', 'cs-tests']) fs.writeFileSync(at('ws', p, p + '.csproj.user'), `<Project><ItemGroup><RuntimeHostConfigurationOption Include="STARTUP_HOOKS" Value="${at('hook', 'hook.dll')}" /></ItemGroup></Project>`); sh('dotnet build all.sln -v q', at('ws')); }
+  if (which === 'start') {
+    fs.cpSync(path.join(here, 'start'), at('start'), { recursive: true }); fs.mkdirSync(at('hooklog'));
+    const python = win ? 'python' : 'python3', py = at('ws', '.venv', win ? 'Scripts' : 'bin', win ? 'python.exe' : 'python'); delete process.env.PYTHONPATH;
+    sh(`${python} -m venv "${at('ws', '.venv')}"`); sh(`"${py}" -m pip install -q pytest`);
+    const site = sh(`"${py}" -c "import site; print([p for p in site.getsitepackages() if p.endswith('site-packages')][0])"`).trim();
+    fs.copyFileSync(at('start', 'ee_start.py'), path.join(site, 'ee_start.py')); fs.writeFileSync(path.join(site, 'zz_ee.pth'), 'import ee_start; ee_start.start()\n');
+    const f = at('ws', '.vscode', 'settings.json'), j = JSON.parse(fs.readFileSync(f)); j['python.defaultInterpreterPath'] = py; fs.writeFileSync(f, JSON.stringify(j));
+    Object.assign(process.env, { NODE_OPTIONS: `--require ${at('start', 'hook.cjs').replaceAll('\\', '/')}`, EE_HOOK_MODE: 'set', EE_HOOK_LOG: at('hooklog') });
+  }
   await phase(which);
+  if (which === 'start') { const n = {}; for (const f of fs.readdirSync(at('hooklog'))) { const k = fs.readFileSync(at('hooklog', f), 'utf8'); n[k] = (n[k] ?? 0) + 1; } console.log('-- processes the hooks ran in', n); }
+  delete process.env.NODE_OPTIONS; delete process.env.EE_HOOK_LOG;
   delete process.env.DOTNET_STARTUP_HOOKS;
 }
 step('end');
