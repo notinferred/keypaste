@@ -39,9 +39,6 @@ internal static class UseText
     internal static string LockingIn(int seconds) =>
         seconds == 1 ? Strings.LockingInOneSecond : string.Format(CultureInfo.CurrentCulture, Strings.LockingInSeconds, seconds);
 
-    /// <summary>Why the generator makes no password: "The minimums need 12 characters."</summary>
-    internal static string MinimumsNeed(int length) => Plural(length, Strings.MinimumsNeedCharactersOne, Strings.MinimumsNeedCharacters);
-
     /// <summary>What Clear history asks: "Delete all 4? Backups keep them until they roll over."</summary>
     internal static string DeleteAllGenerated(int count) => Plural(count, Strings.DeleteAllGeneratedQuestionOne, Strings.DeleteAllGeneratedQuestion);
 
@@ -197,8 +194,16 @@ internal static class UseText
     /// <summary>An open icon's name: Open and the field's label.</summary>
     internal static string Open(string label) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, label);
 
+    /// <summary>Why a length is too short for the rules an item keeps, worded as Core's reasons are.</summary>
+    internal static string SavedRulesNeedLength(int needed) => string.Format(CultureInfo.CurrentCulture, Strings.SavedRulesNeedLength, needed);
+
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
+
+    internal static string PasswordQuality(string strength) => string.Format(CultureInfo.CurrentCulture, Strings.PasswordQuality, strength);
+
+    /// <summary>The strength meter's bits beside it.</summary>
+    internal static string Bits(uint bits) => Plural(bits, Strings.BitsCountOne, Strings.BitsCount);
 
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
@@ -528,6 +533,9 @@ internal static class UseText
 
     /// <summary>"4 Dec 2026, by you": when the person did something in this app.</summary>
     internal static string ByYou(string when) => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, when);
+
+    /// <summary>A reason Core words for a line of its own, as the sentence a screen says.</summary>
+    internal static string AsSentence(string reason) => Capitalized(reason) + ".";
 
     private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 

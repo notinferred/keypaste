@@ -1852,7 +1852,7 @@ internal static partial class ScreenDrawing
         entries.UndoCommand.Press();
         WindowInput.Drain();
 
-        // Generate on the saved password opens Edit with the popover at its Generate: a password, a passphrase, Advanced open and settings nothing meets.
+        // Generate on the saved password opens Edit with the popover at its Generate: a ready password, its settings, a passphrase and More.
         entries.Detail.GeneratePasswordCommand.Press();
         entries.Detail.CloseGeneratorCommand.Press();
         WindowInput.Drain();
@@ -1861,21 +1861,15 @@ internal static partial class ScreenDrawing
         LetThePopoverSettle();
         Save(window, output, "20b-secrets-edit-generated");
         var popover = entries.Detail.GeneratorPopover!;
+        popover.OpenSettingsCommand.Press();
+        Save(window, output, "20g-generator-settings");
+        popover.OpenMoreCommand.Press();
         popover.Generator.UseWords = true;
         popover.Generator.Capitalize = true;
         Save(window, output, "20e-generator-passphrase");
         popover.Generator.UseWords = false;
-        popover.Generator.IsAdvancedOpen = true;
-        popover.Generator.LeaveOut = "0O1lI";
-        popover.Generator.MinimumDigits = 2;
-        Save(window, output, "20f-generator-advanced");
-        popover.Generator.Length = 8;
-        popover.Generator.MinimumDigits = 5;
-        popover.Generator.MinimumSymbols = 5;
-        Save(window, output, "20g-generator-too-strict");
-        popover.Generator.MinimumDigits = 2;
-        popover.Generator.MinimumSymbols = 0;
-        popover.Generator.Length = 20;
+        popover.Generator.AvoidsLookalikes = true;
+        Save(window, output, "20f-generator-more");
         popover.UseCommand.Press();
         LetThePopoverSettle();
         entries.Detail.SaveCommand.Press();

@@ -1704,7 +1704,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         // The vault in view keeps what the popover makes, as it is the one the person is working in.
         var vault = ShownSession;
-        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, value => GeneratorHistoryViewModel.KeepAsync(vault, value, null), CloseGenerator, Preferences);
+        GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, value => GeneratorHistoryViewModel.KeepAsync(vault, value, null), CloseGenerator, Preferences, OpenGeneratorHistory);
     }
 
     /// <summary>Generate ▾ › History…: the vault's generator history, as a dialog over whatever screen is showing.</summary>

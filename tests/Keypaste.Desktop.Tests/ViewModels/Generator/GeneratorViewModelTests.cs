@@ -38,65 +38,61 @@ public sealed class GeneratorViewModelTests
         Assert.True(generator.Lowercase);
         Assert.True(generator.Digits);
         Assert.True(generator.Symbols);
-        Assert.Equal(PasswordGenerator.Symbols, generator.SymbolSet);
-        Assert.Empty(generator.LeaveOut);
-        Assert.Equal(0, generator.MinimumDigits);
-        Assert.Equal(0, generator.MinimumSymbols);
-        Assert.False(generator.IsAdvancedOpen);
+        Assert.False(generator.AvoidsLookalikes);
         Assert.Equal(SecretRecipe.Default, generator.Recipe);
     }
 
     [Fact]
     public void The_character_options_make_the_recipe_the_core_generates()
     {
-        var generator = new GeneratorViewModel { Length = 32, Symbols = false, LeaveOut = PasswordGenerator.Lookalikes };
+        var generator = new GeneratorViewModel { Length = 32, Symbols = false, AvoidsLookalikes = true };
 
         Assert.Equal("32-character password", generator.Recipe?.Describe("password"));
         Assert.Equal(PasswordAlphabet.Uppercase | PasswordAlphabet.Lowercase | PasswordAlphabet.Digits, generator.Recipe!.Value.Characters.Alphabet);
-        Assert.Equal(PasswordGenerator.Lookalikes, generator.Recipe!.Value.Characters.Excluded);
+        Assert.True(generator.Recipe!.Value.Characters.ExcludeLookalikes);
         Assert.Null(generator.Error);
     }
 
+    /// <summary>The device's file names the look-alikes among the characters left out, where an item's settings use the switch.</summary>
     [Fact]
-    public void Advanced_makes_the_symbols_the_characters_left_out_and_the_minimums_of_the_recipe()
-    {
-        var generator = new GeneratorViewModel { SymbolSet = "!-_", LeaveOut = "0O", MinimumDigits = 2, MinimumSymbols = 3 };
-        var recipe = generator.Recipe!.Value.Characters;
-
-        Assert.Equal("!-_", recipe.SymbolSet);
-        Assert.Equal("0O", recipe.Excluded);
-        Assert.Equal(2, recipe.MinimumDigits);
-        Assert.Equal(3, recipe.MinimumSymbols);
-        Assert.True(generator.IsAdvancedOpen);
-
-        generator.IsAdvancedOpen = false;
-
-        Assert.True(generator.IsAdvancedOpen);
-    }
-
-    [Fact]
-    public void Advanced_stays_folded_until_opened_and_folds_again_once_nothing_in_it_is_set()
+    public void Look_alikes_are_known_whether_a_recipe_switches_them_off_or_names_them()
     {
         var generator = new GeneratorViewModel();
 
-        Assert.False(generator.IsAdvancedOpen);
+        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { ExcludeLookalikes = true }));
+        Assert.True(generator.AvoidsLookalikes);
 
-        generator.IsAdvancedOpen = true;
-        Assert.True(generator.IsAdvancedOpen);
+        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Excluded = PasswordGenerator.Lookalikes }));
+        Assert.True(generator.AvoidsLookalikes);
 
-        generator.IsAdvancedOpen = false;
-        Assert.False(generator.IsAdvancedOpen);
+        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Excluded = "0" }));
+        Assert.False(generator.AvoidsLookalikes);
     }
 
-    [Fact]
-    public void Minimums_the_core_cannot_meet_offer_no_recipe_and_say_the_length_they_need()
+    [Theory]
+    [InlineData(".", "point")]
+    [InlineData("_", "line")]
+    [InlineData(",", "comma")]
+    [InlineData("\\", "other")]
+    public void One_separator_is_chosen_and_a_remembered_other_one_is_kept(string separator, string chosen)
     {
-        var generator = new GeneratorViewModel { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 };
-        Assert.False((PasswordRecipe.Default with { Length = 8, MinimumDigits = 5, MinimumSymbols = 5 }).TryValidate(out _));
+        var generator = new GeneratorViewModel { UseWords = true, Separator = separator };
 
-        // A–Z and a–z once each, five digits and five symbols: twelve, as A16's too-strict state says it.
-        Assert.Null(generator.Recipe);
-        Assert.Equal("The minimums need 12 characters.", generator.Error);
+        Assert.Equal(
+            [chosen == "point", chosen == "line", chosen == "comma", chosen == "other"],
+            [generator.PointBetween, generator.LineBetween, generator.CommaBetween, generator.OtherBetween]);
+        Assert.Equal(separator[0], generator.Recipe!.Value.Words.Separator);
+
+        // A choice turned off changes nothing; the one turned on says what goes between.
+        generator.PointBetween = false;
+        Assert.Equal(separator, generator.Separator);
+        generator.LineBetween = true;
+        Assert.Equal("_", generator.Separator);
+
+        // The remembered one stays offered, so choosing another can be taken back.
+        Assert.Equal(chosen == "other", generator.HasOtherSeparator);
+        generator.OtherBetween = true;
+        Assert.Equal(chosen == "other" ? separator : "_", generator.Separator);
     }
 
     [Fact]
@@ -128,16 +124,45 @@ public sealed class GeneratorViewModelTests
 
         Assert.False(generator.Uppercase);
         Assert.True(generator.Lowercase);
-        Assert.Equal("#$", generator.SymbolSet);
-        Assert.Equal("lI1O0", generator.LeaveOut);
-        Assert.True(generator.IsAdvancedOpen);
+        Assert.True(generator.AvoidsLookalikes);
         Assert.Equal(24, generator.Recipe!.Value.Characters.Length);
-        Assert.Equal(2, generator.Recipe!.Value.Characters.MinimumDigits);
+        // No choice says a symbol set, other characters left out or a minimum, and they come back all the same.
+        Assert.Equal(characters, generator.Recipe);
+        Assert.Equal(SecretRecipe.For(PasswordRecipe.Default with { Length = 24, Alphabet = characters.Characters.Alphabet, ExcludeLookalikes = true }), generator.Choices);
 
         var words = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = 8, Separator = '_', Capitalize = true, AddNumber = true });
         generator.TakeRecipe(words);
 
         Assert.Equal(words, generator.Recipe);
+    }
+
+    /// <summary>No control shows a saved rule, so a refusal that comes from one says so and what to change.</summary>
+    [Fact]
+    public void A_refusal_from_a_saved_rule_names_the_rules_and_the_way_past_them()
+    {
+        var generator = new GeneratorViewModel();
+        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Length = 24, Alphabet = PasswordAlphabet.Default & ~PasswordAlphabet.Digits, SymbolSet = "!#$%&*+-=?@^_", MinimumSymbols = 7, Excluded = "0123456789" }));
+        Assert.Null(generator.Error);
+
+        generator.Length = 8;
+        Assert.Equal("The rules saved on this item need at least 9 characters.", generator.Error);
+
+        generator.Length = 24;
+        generator.Digits = true;
+        Assert.Equal("The rules saved on this item can't be met with these settings; change the length or the kinds of character.", generator.Error);
+
+        generator.Digits = false;
+        Assert.Null(generator.Error);
+
+        // Turned off and on again, a kind keeps its rules, and what is saved in between still names the symbols.
+        generator.Symbols = false;
+        Assert.Equal("!#$%&*+-=?@^_", generator.Recipe!.Value.Characters.SymbolSet);
+        generator.Symbols = true;
+        Assert.Equal(7, generator.Recipe!.Value.Characters.MinimumSymbols);
+
+        // The person's own settings keep their own reason.
+        generator.Uppercase = generator.Lowercase = generator.Symbols = false;
+        Assert.Equal("A generated password needs at least one kind of character.", generator.Error);
     }
 
     [Theory]
@@ -160,7 +185,7 @@ public sealed class GeneratorViewModelTests
         new PasswordRecipe { Length = generator.Length, Alphabet = PasswordAlphabet.None }.TryValidate(out var reason);
 
         Assert.Null(generator.Recipe);
-        Assert.Equal(reason, generator.Error);
+        Assert.Equal(char.ToUpperInvariant(reason[0]) + reason[1..] + ".", generator.Error);
     }
 
     [Theory]
@@ -173,7 +198,7 @@ public sealed class GeneratorViewModelTests
         (PasswordRecipe.Default with { Length = length }).TryValidate(out var reason);
 
         Assert.Null(generator.Recipe);
-        Assert.Equal(reason, generator.Error);
+        Assert.Equal(char.ToUpperInvariant(reason[0]) + reason[1..] + ".", generator.Error);
     }
 
     [Fact]
@@ -189,10 +214,7 @@ public sealed class GeneratorViewModelTests
             () => generator.Uppercase = false,
             () => generator.Lowercase = false,
             () => generator.Digits = false,
-            () => generator.LeaveOut = PasswordGenerator.Lookalikes,
-            () => generator.MinimumDigits = 1,
-            () => generator.MinimumSymbols = 1,
-            () => generator.SymbolSet = "!",
+            () => generator.AvoidsLookalikes = true,
             () => generator.Symbols = false,
         })
         {
@@ -265,7 +287,18 @@ public sealed class GeneratorViewModelTests
 
         raised.Clear();
         generator.Separator = "ab";
-        Assert.Equal([nameof(GeneratorViewModel.Separator), nameof(GeneratorViewModel.Error)], raised);
+        Assert.Equal(
+            [
+                nameof(GeneratorViewModel.Separator),
+                nameof(GeneratorViewModel.OtherSeparator),
+                nameof(GeneratorViewModel.HasOtherSeparator),
+                nameof(GeneratorViewModel.PointBetween),
+                nameof(GeneratorViewModel.LineBetween),
+                nameof(GeneratorViewModel.CommaBetween),
+                nameof(GeneratorViewModel.OtherBetween),
+                nameof(GeneratorViewModel.Error),
+            ],
+            raised);
     }
 
     [Fact]

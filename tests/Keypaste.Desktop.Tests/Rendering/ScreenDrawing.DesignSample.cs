@@ -996,7 +996,7 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// What the sample shows of the generator: the popover open at the field being edited, or on its own with none, set to the choices,
-    /// rows and Advanced it draws; or the generator history's sheet, asking before it clears where the sample says so.
+    /// rows and More it draws; or the generator history's sheet, asking before it clears where the sample says so.
     /// </summary>
     private static void ShowGenerator(ShellViewModel shell, EntriesViewModel entries, DrawnSample sample)
     {
@@ -1011,7 +1011,8 @@ internal static partial class ScreenDrawing
                 shell.OpenGeneratorCommand.Press();
             }
 
-            var generator = (shell.GeneratorPopover ?? entries.Detail!.GeneratorPopover)!.Generator;
+            var popover = (shell.GeneratorPopover ?? entries.Detail!.GeneratorPopover)!;
+            var generator = popover.Generator;
 
             foreach (var (words, on) in (drawn.On ?? []).Select(words => (words, true)).Concat((drawn.Off ?? []).Select(words => (words, false))))
             {
@@ -1023,7 +1024,14 @@ internal static partial class ScreenDrawing
                 Set(generator, row[0], row[1]);
             }
 
-            generator.IsAdvancedOpen = drawn.Advanced;
+            if (drawn.Advanced)
+            {
+                popover.OpenMoreCommand.Press();
+            }
+            else if (drawn.Rows is { Count: > 0 })
+            {
+                popover.OpenSettingsCommand.Press();
+            }
         }
 
         if (sample.Sheet?.Title == Keypaste.Desktop.Resources.Strings.GeneratorHistory)
@@ -1145,8 +1153,9 @@ internal static partial class ScreenDrawing
             [Keypaste.Desktop.Resources.Strings.LowercaseRange] = chosen => generator.Lowercase = chosen,
             [Keypaste.Desktop.Resources.Strings.DigitsRange] = chosen => generator.Digits = chosen,
             [Keypaste.Desktop.Resources.Strings.SymbolsRange] = chosen => generator.Symbols = chosen,
-            [Keypaste.Desktop.Resources.Strings.Capitalise] = chosen => generator.Capitalize = chosen,
+            [Keypaste.Desktop.Resources.Strings.FirstCapital] = chosen => generator.Capitalize = chosen,
             [Keypaste.Desktop.Resources.Strings.AddANumber] = chosen => generator.AddNumber = chosen,
+            [Keypaste.Desktop.Resources.Strings.AvoidLookalikes] = chosen => generator.AvoidsLookalikes = chosen,
         };
 
         if (!choices.TryGetValue(words, out var choose))
@@ -1157,7 +1166,7 @@ internal static partial class ScreenDrawing
         choose(on);
     }
 
-    // A setting's row by the app's own label for it: a slider's number, a typed setting, or At least's two numbers.
+    // A setting's row by the app's own label for it: a slider's number, or what goes between the words.
     private static void Set(GeneratorViewModel generator, string label, string value)
     {
         int Number(string text) => int.Parse(text, CultureInfo.InvariantCulture);
@@ -1170,22 +1179,9 @@ internal static partial class ScreenDrawing
         {
             generator.WordCount = Number(value);
         }
-        else if (label == Keypaste.Desktop.Resources.Strings.Separator)
+        else if (label == Keypaste.Desktop.Resources.Strings.Between)
         {
             generator.Separator = value;
-        }
-        else if (label == Keypaste.Desktop.Resources.Strings.Symbols)
-        {
-            generator.SymbolSet = value;
-        }
-        else if (label == Keypaste.Desktop.Resources.Strings.LeaveOut)
-        {
-            generator.LeaveOut = value;
-        }
-        else if (label == Keypaste.Desktop.Resources.Strings.AtLeast && value.Split(' ') is [var digits, var symbols])
-        {
-            generator.MinimumDigits = Number(digits);
-            generator.MinimumSymbols = Number(symbols);
         }
         else
         {

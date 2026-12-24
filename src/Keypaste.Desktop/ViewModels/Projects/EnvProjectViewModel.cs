@@ -415,15 +415,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         CloseGenerator();
-        SecretRecipe? saved = null;
-        if (ReferenceEquals(field, ReplacementValue) && !field.IsGenerated && Replacing is { } row)
+        SecretRecipe? remembered = null;
+        if (ReferenceEquals(field, ReplacementValue) && Replacing is { } row)
         {
             using var read = _session.Read();
-            saved = read.Vault?.ReadGeneratorSettings(row.Source.HeldBy);
+            remembered = read.Vault?.ReadGeneratorSettings(row.Source.HeldBy);
         }
 
         GeneratorPopover = new GeneratorPopoverViewModel(Clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
-            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved);
+            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, field.IsGenerated ? null : remembered, replaced: remembered);
     }
 
     // A replaced variable's value is kept on the item that holds it, under the variable's field; a new variable has no item yet.

@@ -308,7 +308,6 @@
   <data name="NextCodeInValue" xml:space="preserve"><value>Next code in {0}</value></data>
   <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
   <data name="SendCrashReports" xml:space="preserve"><value>Send crash reports</value></data>
-  <data name="Separator" xml:space="preserve"><value>Separator</value></data>
   <data name="ServedFromAnEarlierApprovalUnderAXde6ddd" xml:space="preserve"><value>Served from an earlier approval, under a reason you never saw.</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
@@ -1096,35 +1095,26 @@
   <data name="AboutBitsOnThisValue" xml:space="preserve"><value>About {0} bits on this value</value></data>
   <data name="AboutBitsOnThisValueOne" xml:space="preserve"><value>About {0} bit on this value</value></data>
   <data name="Use" xml:space="preserve"><value>Use</value></data>
-  <data name="Advanced" xml:space="preserve"><value>Advanced</value></data>
   <data name="UppercaseLetters" xml:space="preserve"><value>Upper case</value></data>
   <data name="LowercaseLetters" xml:space="preserve"><value>Lower case</value></data>
   <data name="UppercaseRange" xml:space="preserve"><value>A–Z</value></data>
   <data name="LowercaseRange" xml:space="preserve"><value>a–z</value></data>
   <data name="DigitsRange" xml:space="preserve"><value>0–9</value></data>
   <data name="SymbolsRange" xml:space="preserve"><value>!@#</value></data>
-  <data name="MinimumsNeedCharacters" xml:space="preserve"><value>The minimums need {0} characters.</value></data>
-  <data name="MinimumsNeedCharactersOne" xml:space="preserve"><value>The minimums need {0} character.</value></data>
   <data name="GeneratedPasswordsYouUsedOrCopied" xml:space="preserve"><value>Generated passwords you used or copied.</value></data>
   <data name="DeleteAllGeneratedQuestion" xml:space="preserve"><value>Delete all {0}? Backups keep them until they roll over.</value></data>
   <data name="DeleteAllGeneratedQuestionOne" xml:space="preserve"><value>Delete it? Backups keep it until they roll over.</value></data>
-  <data name="SymbolSet" xml:space="preserve"><value>Symbol set</value></data>
-  <data name="LeaveOut" xml:space="preserve"><value>Leave out</value></data>
-  <data name="AtLeast" xml:space="preserve"><value>At least</value></data>
-  <data name="MinimumDigits" xml:space="preserve"><value>Fewest digits</value></data>
-  <data name="MinimumSymbols" xml:space="preserve"><value>Fewest symbols</value></data>
-  <data name="DigitsLower" xml:space="preserve"><value>digits</value></data>
-  <data name="SymbolsLower" xml:space="preserve"><value>symbols</value></data>
-  <data name="Capitalise" xml:space="preserve"><value>Capitalise</value></data>
   <data name="AddANumber" xml:space="preserve"><value>Add a number</value></data>
   <data name="CopyTheGeneratedValue" xml:space="preserve"><value>Copy the generated value</value></data>
   <data name="GeneratedPasswords" xml:space="preserve"><value>Generated passwords</value></data>
   <data name="GeneratorHistory" xml:space="preserve"><value>Generator history</value></data>
   <data name="GeneratorHistoryEmpty" xml:space="preserve"><value>Nothing generated yet.</value></data>
   <data name="ClearHistory" xml:space="preserve"><value>Clear history</value></data>
+  <data name="SavedRulesNeedLength" xml:space="preserve"><value>the rules saved on this item need at least {0} characters</value></data>
+  <data name="SavedRulesNotMet" xml:space="preserve"><value>the rules saved on this item can't be met with these settings; change the length or the kinds of character</value></data>
+  <data name="ReplacesSavedRules" xml:space="preserve"><value>This replaces the password rules saved on this item.</value></data>
   <data name="GeneratedValueName" xml:space="preserve"><value>Generated password</value></data>
   <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
-  <data name="Options" xml:space="preserve"><value>Options</value></data>
   <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
   <data name="GeneratedValueNotKept" xml:space="preserve"><value>keypaste couldn't keep this value in the generator history, so it wasn't copied or used. Try again.</value></data>
   <data name="RemoveFromRecentSearches" xml:space="preserve"><value>Remove from recent searches</value></data>
@@ -1736,4 +1726,18 @@
   <data name="RenameToName" xml:space="preserve"><value>Rename to {0}</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
   <data name="StagesMenu" xml:space="preserve"><value>Stages menu</value></data>
+  <data name="Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="ChangeLengthOrCharacters" xml:space="preserve"><value>Change length or characters</value></data>
+  <data name="ChangeWordsOrSeparator" xml:space="preserve"><value>Change words or separator</value></data>
+  <data name="More" xml:space="preserve"><value>More</value></data>
+  <data name="AvoidLookalikes" xml:space="preserve"><value>Avoid look-alikes, such as 0 and O</value></data>
+  <data name="Between" xml:space="preserve"><value>Between</value></data>
+  <data name="FirstCapital" xml:space="preserve"><value>First Capital</value></data>
+  <data name="BitsCount" xml:space="preserve"><value>{0} bits</value></data>
+  <data name="BitsCountOne" xml:space="preserve"><value>{0} bit</value></data>
+  <data name="PasswordQuality" xml:space="preserve"><value>Password quality: {0}</value></data>
+  <data name="PointBetweenWords" xml:space="preserve"><value>A full stop between the words</value></data>
+  <data name="LineBetweenWords" xml:space="preserve"><value>An underscore between the words</value></data>
+  <data name="CommaBetweenWords" xml:space="preserve"><value>A comma between the words</value></data>
+  <data name="OtherBetweenWords" xml:space="preserve"><value>The saved separator between the words</value></data>
 </root>

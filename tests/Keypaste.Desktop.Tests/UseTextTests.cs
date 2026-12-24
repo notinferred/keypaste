@@ -32,6 +32,7 @@ public sealed class UseTextTests
         ["Count.count"] = "the number alone, which the sentence round it puts in its form",
         ["Plural.count"] = "the helper itself, whose forms its callers give; each sentence built on it is walked as its own method",
         ["NotKeypastesCounted.count"] = "said only past the few files a line names, so never of one",
+        ["SavedRulesNeedLength.needed"] = "said only of a password too short for its rules, whose length is at least 8, so never of one",
         ["SaveCounts.added"] = "a button's count after its verb: Add 1",
         ["SaveCounts.replaced"] = "a button's count after its verb: Replace 1",
         ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",

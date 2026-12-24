@@ -134,10 +134,15 @@ internal sealed class RowKeys : AvaloniaObject
             ShowKeys(row, true);
         }
 
-        // A key held since a menu, a question or another row chose something is not a press on this one.
-        foreach (var held in (TopLevel.GetTopLevel(row) as Window)?.GetValue(_heldProperty)?.ToArray() ?? [])
+        WaitForHeld(row);
+    }
+
+    /// <summary>Keeps a key that is still down from what was just given the keyboard: held since a menu, a button or another row chose something, it is not a press on this one.</summary>
+    internal static void WaitForHeld(Control focused)
+    {
+        foreach (var held in (TopLevel.GetTopLevel(focused) as Window)?.GetValue(_heldProperty)?.ToArray() ?? [])
         {
-            WaitForRelease(row, held);
+            WaitForRelease(focused, held);
         }
     }
 
