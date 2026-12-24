@@ -86,11 +86,17 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
                     "ActionInvoked",
                     static (Message message, object? _) =>
                     {
+                        // A reader that throws closes the connection. No notice has the number 0.
+                        if (message.SignatureAsString != "us")
+                        {
+                            return 0u;
+                        }
+
                         var reader = message.GetBodyReader();
                         return reader.ReadUInt32();
                     },
-                    OnActionInvoked,
-                    ObserverFlags.None,
+                    signal => OnActionInvoked(made, signal),
+                    ObserverFlags.EmitOnConnectionClosed | ObserverFlags.EmitOnConnectionFailed,
                     false,
                     null).ConfigureAwait(false);
             }
@@ -109,12 +115,15 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
         }
     }
 
-    private void OnActionInvoked(Notification<uint> signal)
+    private void OnActionInvoked(DBusConnection from, Notification<uint> signal)
     {
         if (!signal.HasValue)
         {
-            // A dropped bus takes its signals with it; the next post connects again.
-            _connection = null;
+            // A dropped bus takes its notices and signals with it; the next post connects again.
+            if (Interlocked.CompareExchange(ref _connection, null, from) == from)
+            {
+                _live.Clear();
+            }
         }
         else if (_live.TryGetValue(signal.Value, out var pressed))
         {

@@ -7,6 +7,7 @@ namespace Keypaste.Desktop.Tests.Session;
 internal sealed class PrivateBus : IDisposable
 {
     private readonly Process _daemon;
+    private bool _stopped;
 
     private PrivateBus(Process daemon, string address)
     {
@@ -16,12 +17,13 @@ internal sealed class PrivateBus : IDisposable
 
     internal string Address { get; }
 
-    internal static PrivateBus Start()
+    /// <param name="at">The socket to listen on, for a bus that comes back where it was, or null for one of its own.</param>
+    internal static PrivateBus Start(string? at = null)
     {
         var program = new[] { "/usr/bin/dbus-daemon", "/bin/dbus-daemon" }.FirstOrDefault(File.Exists);
         Assert.SkipWhen(program is null, "No dbus-daemon to start a private bus with.");
 
-        var start = new ProcessStartInfo(program!, "--session --nofork --print-address")
+        var start = new ProcessStartInfo(program!, "--session --nofork --print-address" + (at is null ? string.Empty : $" --address=unix:path={at}"))
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -34,6 +36,12 @@ internal sealed class PrivateBus : IDisposable
 
     public void Dispose()
     {
+        if (_stopped)
+        {
+            return;
+        }
+
+        _stopped = true;
         _daemon.Kill();
         _daemon.WaitForExit();
         _daemon.Dispose();

@@ -7,7 +7,8 @@ namespace Keypaste.Desktop.Platform;
 /// <remarks>
 /// The login manager is systemd's or elogind's <c>org.freedesktop.login1</c>; without one Linux says nothing about sleep. It passes a screen
 /// lock on only when the desktop reports one to it, and says nothing about whether this desktop does, so <see cref="TellsScreenLock"/> can be
-/// true where no lock is ever heard. Cinnamon, MATE and Xfce say so on the session bus themselves.
+/// true where no lock is ever heard. Cinnamon, MATE and Xfce say so on the session bus themselves. A bus that drops, or a login manager that
+/// restarts, is listened to again; nothing is heard in between, and both properties say so.
 /// </remarks>
 internal sealed class LinuxSystemAway : ISystemAway
 {
@@ -29,28 +30,27 @@ internal sealed class LinuxSystemAway : ISystemAway
         ("org.xfce.ScreenSaver", "/org/xfce/ScreenSaver"),
     ];
 
-    private readonly string? _systemBus;
-    private readonly string? _sessionBus;
+    private readonly BusLine _systemBus;
+    private readonly BusLine _sessionBus;
     private readonly Action<Action> _post;
-    private readonly Lock _gate = new();
-    private DBusConnection? _onSystem;
-    private DBusConnection? _onSession;
     private readonly SleepHold _hold = new();
-    private bool _disposed;
+    private volatile bool _loginTellsSleep = true;
+    private volatile bool _loginTellsLock = true;
+    private volatile bool _lockerTellsLock;
 
     /// <param name="systemBus">The system bus's address, or null for none.</param>
     /// <param name="sessionBus">The session bus's address, or null for none.</param>
     /// <param name="post">The hop to the UI thread; the running app's unless a test gives another.</param>
     internal LinuxSystemAway(string? systemBus, string? sessionBus, Action<Action>? post = null)
     {
-        _systemBus = systemBus;
-        _sessionBus = sessionBus;
+        _systemBus = new BusLine(systemBus, HearLoginAsync, OnLoginSilent);
+        _sessionBus = new BusLine(sessionBus, HearLockersAsync, () => _lockerTellsLock = false);
         _post = post ?? UiThread.Post;
     }
 
-    public bool TellsSleep { get; private set; } = true;
+    public bool TellsSleep => _loginTellsSleep;
 
-    public bool TellsScreenLock { get; private set; } = true;
+    public bool TellsScreenLock => _loginTellsLock || _lockerTellsLock;
 
     /// <summary>Completes once both buses have answered or failed to.</summary>
     internal Task Listening { get; private set; } = Task.CompletedTask;
@@ -63,67 +63,45 @@ internal sealed class LinuxSystemAway : ISystemAway
 
     public void Dispose()
     {
-        lock (_gate)
-        {
-            _disposed = true;
-            _hold.Dispose();
-            _onSystem?.Dispose();
-            _onSession?.Dispose();
-        }
+        _hold.Dispose();
+        _systemBus.Dispose();
+        _sessionBus.Dispose();
     }
 
+    // The session bus first, so a screen lock only it tells of isn't denied while it is still being asked.
     private async Task ListenAsync()
     {
-        var sleep = false;
-        var screen = false;
-
-        if (await ConnectAsync(_systemBus, connection => _onSystem = connection).ConfigureAwait(false) is { } system)
-        {
-            sleep = await AnswersAsync(() => HearSleepAsync(system)).ConfigureAwait(false);
-            screen = await AnswersAsync(() => HearSessionAsync(system)).ConfigureAwait(false);
-        }
-
-        if (await ConnectAsync(_sessionBus, connection => _onSession = connection).ConfigureAwait(false) is { } session)
-        {
-            foreach (var (service, path) in _lockers)
-            {
-                screen |= await AnswersAsync(() => HearLockerAsync(session, service, path)).ConfigureAwait(false);
-            }
-        }
-
-        TellsSleep = sleep;
-        TellsScreenLock = screen;
+        await _sessionBus.StartAsync().ConfigureAwait(false);
+        await _systemBus.StartAsync().ConfigureAwait(false);
     }
 
-    private async Task<DBusConnection?> ConnectAsync(string? address, Action<DBusConnection> keep)
+    private async Task<bool> HearLoginAsync(DBusConnection connection)
     {
-        if (string.IsNullOrEmpty(address))
+        _loginTellsSleep = await AnswersAsync(() => HearSleepAsync(connection)).ConfigureAwait(false);
+        _loginTellsLock = await AnswersAsync(() => HearSessionAsync(connection)).ConfigureAwait(false);
+        return _loginTellsSleep || _loginTellsLock;
+    }
+
+    private async Task<bool> HearLockersAsync(DBusConnection connection)
+    {
+        var tells = false;
+
+        foreach (var (service, path) in _lockers)
         {
-            return null;
+            tells |= await AnswersAsync(() => HearLockerAsync(connection, service, path)).ConfigureAwait(false);
         }
 
-        try
-        {
-            var connection = new DBusConnection(address);
+        // Kept with none there too, since a locker can start after keypaste.
+        _lockerTellsLock = tells;
+        return true;
+    }
 
-            lock (_gate)
-            {
-                if (_disposed)
-                {
-                    connection.Dispose();
-                    return null;
-                }
-
-                keep(connection);
-            }
-
-            await connection.ConnectAsync().ConfigureAwait(false);
-            return connection;
-        }
-        catch (Exception ex) when (Unanswered(ex))
-        {
-            return null;
-        }
+    // With no sleep to hear of, a hold would only make the computer wait for nothing.
+    private void OnLoginSilent()
+    {
+        _loginTellsSleep = false;
+        _loginTellsLock = false;
+        _ = _hold.LetGoAfterAsync(null, TimeSpan.Zero);
     }
 
     private static async Task<bool> AnswersAsync(Func<Task<bool>> listen)
@@ -132,27 +110,26 @@ internal sealed class LinuxSystemAway : ISystemAway
         {
             return await listen().ConfigureAwait(false);
         }
-        catch (Exception ex) when (Unanswered(ex))
+        catch (Exception ex) when (BusLine.Unanswered(ex))
         {
             return false;
         }
     }
 
-    private static bool Unanswered(Exception ex) =>
-        ex is DBusExceptionBase or ObjectDisposedException or IOException or InvalidOperationException or ArgumentException;
-
     private async Task<bool> HearSleepAsync(DBusConnection connection)
     {
         await connection.WatchSignalAsync(
-            _login, _loginPath, _manager, "PrepareForSleep", ReadBool, OnPrepareForSleep, ObserverFlags.None, false, null).ConfigureAwait(false);
+            _login, _loginPath, _manager, "PrepareForSleep", ReadBool, signal => OnPrepareForSleep(connection, signal), ObserverFlags.EmitOnOwnerChanged, false, null).ConfigureAwait(false);
         await HoldSleepAsync(connection).ConfigureAwait(false);
         return true;
     }
 
-    private void OnPrepareForSleep(Notification<bool> signal)
+    private void OnPrepareForSleep(DBusConnection connection, Notification<bool> signal)
     {
         if (!signal.HasValue)
         {
+            // A login manager that restarts forgets the hold it gave, so the bus is let go of and listened to anew.
+            _ = Task.Run(connection.Dispose);
             return;
         }
 
@@ -160,7 +137,7 @@ internal sealed class LinuxSystemAway : ISystemAway
         {
             _post(() => _ = _hold.LetGoAfterAsync(Sleeping, _holdsSleepFor));
         }
-        else if (_onSystem is { } connection)
+        else
         {
             _ = AnswersAsync(async () =>
             {
@@ -196,7 +173,7 @@ internal sealed class LinuxSystemAway : ISystemAway
     {
         var path = await SessionPathAsync(connection).ConfigureAwait(false);
 
-        await connection.WatchSignalAsync(_login, path, _session, "Lock", signal => OnScreenLock(signal.Exception is null), ObserverFlags.None, false, null).ConfigureAwait(false);
+        await connection.WatchSignalAsync(_login, path, _session, "Lock", signal => OnScreenLock(!signal.IsCompletion), ObserverFlags.None, false, null).ConfigureAwait(false);
         await connection.WatchSignalAsync(_login, path, _properties, "PropertiesChanged", ReadLockedHint, OnLocked, ObserverFlags.None, false, null).ConfigureAwait(false);
         return true;
     }
@@ -242,17 +219,29 @@ internal sealed class LinuxSystemAway : ISystemAway
         }
     }
 
+    // A reader that throws ends its watch, so each looks first whether the signal carries what it reads.
     private static bool ReadBool(Message message, object? state)
     {
+        if (message.SignatureAsString != "b")
+        {
+            return false;
+        }
+
         var reader = message.GetBodyReader();
         return reader.ReadBool();
     }
 
     private static bool ReadLockedHint(Message message, object? state)
     {
+        if (message.SignatureAsString != "sa{sv}as")
+        {
+            return false;
+        }
+
         var reader = message.GetBodyReader();
         return reader.ReadString() == _session
             && reader.ReadDictionaryOfStringToVariantValue().TryGetValue(_lockedHint, out var hint)
+            && hint.Type == VariantValueType.Bool
             && hint.GetBool();
     }
 }

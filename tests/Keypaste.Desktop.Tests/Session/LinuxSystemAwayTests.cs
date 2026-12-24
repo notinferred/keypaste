@@ -91,6 +91,126 @@ public sealed class LinuxSystemAwayTests
         Assert.Equal((false, false), (away.TellsSleep, away.TellsScreenLock));
     }
 
+    /// <summary>A signal that carries something else costs nothing but itself: the sleep right after it is still heard.</summary>
+    [Theory]
+    [InlineData("unreadable sleep")]
+    [InlineData("unreadable lock")]
+    [InlineData("unreadable hint")]
+    public async Task A_signal_nobody_can_read_leaves_the_next_one_heard(string way)
+    {
+        using var bus = PrivateBus.Start();
+        using var login = await FakeLogin.StartAsync(bus.Address);
+        var slept = 0;
+        using var away = new LinuxSystemAway(bus.Address, bus.Address, act => act());
+        var locked = 0;
+        away.ScreenLocked += () => Interlocked.Increment(ref locked);
+        away.Sleeping += () =>
+        {
+            Interlocked.Increment(ref slept);
+            return Task.CompletedTask;
+        };
+        away.Start();
+        await away.Listening.WaitAsync(_wait, Token);
+
+        login.Say(way);
+        login.PrepareForSleep(true);
+
+        await Eventually.HoldsAsync(() => Volatile.Read(ref slept) == 1, _wait, "nothing was heard after it");
+        Assert.Equal(0, locked);
+    }
+
+    /// <summary>The library closes a connection whose handler throws, which must not leave the app deaf: the bus is listened to again.</summary>
+    [Fact]
+    public async Task A_handler_that_throws_leaves_later_signals_heard()
+    {
+        using var bus = PrivateBus.Start();
+        using var login = await FakeLogin.StartAsync(bus.Address);
+        var slept = 0;
+        using var away = new LinuxSystemAway(bus.Address, null, act => act());
+        away.ScreenLocked += () => throw new InvalidOperationException("a lock that fails");
+        away.Sleeping += () =>
+        {
+            Interlocked.Increment(ref slept);
+            return Task.CompletedTask;
+        };
+        away.Start();
+        await away.Listening.WaitAsync(_wait, Token);
+
+        login.Say("lock");
+        await Eventually.HoldsAsync(
+            () =>
+            {
+                login.PrepareForSleep(true);
+                return Volatile.Read(ref slept) > 0;
+            },
+            _wait,
+            "nothing was heard after it");
+    }
+
+    /// <summary>A bus that drops, or a login manager or locker that starts again, is heard as before once it is back, and until then the app says it hears nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_went_away_is_heard_again_once_it_is_back(bool wholeBus)
+    {
+        var socket = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"kp-bus-{Guid.NewGuid():N}");
+        var bus = PrivateBus.Start(socket);
+        var login = await FakeLogin.StartAsync(bus.Address);
+
+        try
+        {
+            var locks = 0;
+            var sleeps = 0;
+            using var away = new LinuxSystemAway($"unix:path={socket}", $"unix:path={socket}", act => act());
+            away.ScreenLocked += () => Interlocked.Increment(ref locks);
+            away.Sleeping += () =>
+            {
+                Interlocked.Increment(ref sleeps);
+                return Task.CompletedTask;
+            };
+            away.Start();
+            await away.Listening.WaitAsync(_wait, Token);
+            Assert.Equal((true, true), (away.TellsSleep, away.TellsScreenLock));
+
+            login.Dispose();
+            if (wholeBus)
+            {
+                bus.Dispose();
+            }
+
+            await Eventually.HoldsAsync(() => !away.TellsSleep, _wait, "a login manager that went away still counted as heard");
+
+            if (wholeBus)
+            {
+                Assert.False(away.TellsScreenLock);
+                bus = PrivateBus.Start(socket);
+            }
+
+            login = await FakeLogin.StartAsync(bus.Address);
+            await Eventually.HoldsAsync(() => away.TellsSleep && away.TellsScreenLock && login.Holds == 1, _wait, "the login manager was not listened to again");
+
+            login.Say("lock");
+            await Eventually.HoldsAsync(() => Volatile.Read(ref locks) == 1, _wait, "a screen lock was not heard again");
+            await Eventually.HoldsAsync(
+                () =>
+                {
+                    // The session bus is listened to again on its own time, so the locker says it until it is heard.
+                    login.Say("cinnamon");
+                    return Volatile.Read(ref locks) > 1;
+                },
+                _wait,
+                "the desktop's locker was not heard again");
+            login.PrepareForSleep(true);
+            await Eventually.HoldsAsync(() => Volatile.Read(ref sleeps) == 1, _wait, "a sleep was not heard again");
+        }
+        finally
+        {
+            login.Dispose();
+            bus.Dispose();
+            File.Delete(socket);
+        }
+    }
+
     /// <summary>What the login manager does on the system bus: gives a hold on sleep, names the session, and says what happens.</summary>
     private sealed class FakeLogin : IDisposable, IPathMethodHandler
     {
@@ -137,6 +257,12 @@ public sealed class LinuxSystemAwayTests
                 case "lock":
                     Signal(_sessionPath, "org.freedesktop.login1.Session", "Lock", null, (ref MessageWriter _) => { });
                     break;
+                case "unreadable sleep":
+                    Signal(Path, "org.freedesktop.login1.Manager", "PrepareForSleep", null, (ref MessageWriter _) => { });
+                    break;
+                case "unreadable lock":
+                    Signal("/org/cinnamon/ScreenSaver", "org.cinnamon.ScreenSaver", "ActiveChanged", null, (ref MessageWriter _) => { });
+                    break;
                 case "cinnamon":
                     Signal("/org/cinnamon/ScreenSaver", "org.cinnamon.ScreenSaver", "ActiveChanged", "b", (ref MessageWriter writer) => writer.WriteBool(true));
                     break;
@@ -144,7 +270,7 @@ public sealed class LinuxSystemAwayTests
                     Signal(_sessionPath, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as", (ref MessageWriter writer) =>
                     {
                         writer.WriteString("org.freedesktop.login1.Session");
-                        writer.WriteDictionary(new Dictionary<string, VariantValue> { [way == "other hint" ? "IdleHint" : "LockedHint"] = VariantValue.Bool(way != "hint off") });
+                        writer.WriteDictionary(new Dictionary<string, VariantValue> { [way == "other hint" ? "IdleHint" : "LockedHint"] = way == "unreadable hint" ? VariantValue.String("yes") : VariantValue.Bool(way != "hint off") });
                         writer.WriteArray(Array.Empty<string>());
                     });
                     break;
