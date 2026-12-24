@@ -447,9 +447,9 @@ public sealed class UnlockCardTests
         var keyboard = new FakeWindowKeyboard { App = 7, Gives = false };
         return WithCard((card, _, _) =>
         {
-            keyboard.App = 9;
-            keyboard.InUseChanged!();
+            // Told late, with the card already in front.
             keyboard.App = 0;
+            keyboard.CameInFront!(9);
             keyboard.Gives = true;
             card.Activate();
             WindowInput.Drain();

@@ -41,7 +41,7 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
     public bool KeysProveIt => false;
 
     // A click on the panel leaves the app in use as it is, so it can still be read then.
-    public void Show(Window card, Action inUseChanged)
+    public void Show(Window card, Action<nint> cameInFront)
     {
         ArgumentNullException.ThrowIfNull(card);
 

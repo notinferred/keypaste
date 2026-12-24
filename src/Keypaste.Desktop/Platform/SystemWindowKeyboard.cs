@@ -18,15 +18,18 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
     // Windows can hand over a key it queued before another window came in front, but says at once which one that is; a Linux desktop may never say.
     public bool KeysProveIt => OperatingSystem.IsLinux();
 
-    public void Show(Window card, Action inUseChanged)
+    public void Show(Window card, Action<nint> cameInFront)
     {
         ArgumentNullException.ThrowIfNull(card);
-        ArgumentNullException.ThrowIfNull(inUseChanged);
+        ArgumentNullException.ThrowIfNull(cameInFront);
+
+        card.Show();
 
         if (OperatingSystem.IsWindows())
         {
             // A click tells a card Windows refused the keyboard nothing beforehand, since it counts as active already, so each app is noted as it comes in front.
-            ForegroundChanged changed = (_, _, _, _, _, _, _) => inUseChanged();
+            // By the window Windows names, since a stall can hold this up until the card itself is in front.
+            ForegroundChanged changed = (_, _, window, _, _, _, _) => cameInFront(window);
             var hook = SetWinEventHook(_foregroundChanged, _foregroundChanged, 0, changed, 0, 0, _notKeypastes);
             card.Closed += (_, _) =>
             {
@@ -35,7 +38,6 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
             };
         }
 
-        card.Show();
         Take(card);
     }
 

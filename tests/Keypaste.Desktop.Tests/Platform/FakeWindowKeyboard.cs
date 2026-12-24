@@ -17,11 +17,11 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
     public bool KeysProveIt { get; set; }
 
     /// <summary>What the card asked to be told as the person goes to another app.</summary>
-    internal Action? InUseChanged { get; private set; }
+    internal Action<nint>? CameInFront { get; private set; }
 
-    public void Show(Window card, Action inUseChanged)
+    public void Show(Window card, Action<nint> cameInFront)
     {
-        InUseChanged = inUseChanged;
+        CameInFront = cameInFront;
         card.Show();
         Take(card);
     }

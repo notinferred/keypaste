@@ -65,7 +65,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         };
         Resized += (_, _) => Place();
         // Read again, as a Mac can still name the app left before while the card loses the keyboard.
-        Activated += (_, _) => NoteInUse();
+        Activated += (_, _) => NoteInUse(Keyboard.InUse());
         Deactivated += (_, _) =>
         {
             Disarm();
@@ -146,9 +146,9 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     }
 
     // The app a press on the card, or the system, takes the keyboard from; keypaste's own or none tells nothing.
-    private void NoteInUse()
+    private void NoteInUse(nint inUse)
     {
-        if (!_asksSystem && Keyboard.InUse() is var inUse and not 0)
+        if (!_asksSystem && inUse != 0)
         {
             _earlier = inUse;
         }
