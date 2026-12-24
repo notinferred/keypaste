@@ -123,6 +123,13 @@ public sealed class PasteIntoFieldTests
     {
         using var form = new AddedField(edit, "Host");
         WindowInput.Type(form.Shell.Window, "  ");
+
+        if (edit)
+        {
+            form.Items.Detail!.AddNoteCommand.Press();
+            form.Shell.Settle();
+        }
+
         Control notes = edit ? form.Shell.Named<SecretEditor>("DraftNotes") : form.Shell.Named<TextBox>("NewItemNotes");
         WindowInput.Reveal(form.Shell.Window, notes);
         WindowInput.Click(form.Shell.Window, notes);
