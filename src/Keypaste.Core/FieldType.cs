@@ -439,10 +439,10 @@ public static class FieldTypes
         }
     }
 
-    /// <summary>Whether a field of this type takes a value of several lines: one whose value starts hidden, such as a Secret, a Private key or a Note.</summary>
+    /// <summary>Whether a field of this type takes a value of several lines: a Note, and one whose value starts hidden, such as a Secret or a Private key.</summary>
     /// <param name="type">The type.</param>
     /// <returns>Whether it does; any other type keeps one line.</returns>
-    public static bool TakesLines(FieldType type) => Of(type).StartsHidden;
+    public static bool TakesLines(FieldType type) => type == FieldType.Note || Of(type).StartsHidden;
 
     /// <summary>The type a value is guessed: <paramref name="type"/>, or a Note for a value of several lines that a type shown on one line would cut.</summary>
     /// <param name="type">The type guessed from the field's name and value.</param>

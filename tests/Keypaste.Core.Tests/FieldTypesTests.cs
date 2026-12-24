@@ -199,4 +199,11 @@ public sealed class FieldTypesTests
     [InlineData(FieldType.Passkey, "a\nb", FieldType.Passkey)]
     public void A_value_of_several_lines_is_guessed_a_type_that_keeps_them(FieldType guessed, string value, FieldType given) =>
         Assert.Equal(given, FieldTypes.KeepingLines(guessed, value));
+
+    /// <summary>What a type takes doesn't follow from how it shows: a Note is readable and takes several lines.</summary>
+    [Fact]
+    public void Only_a_note_and_the_types_that_start_hidden_take_several_lines() =>
+        Assert.Equal(
+            [FieldType.Certificate, FieldType.Note, FieldType.PrivateKey, FieldType.Secret],
+            FieldTypes.All.Select(descriptor => descriptor.Type).Where(FieldTypes.TakesLines).OrderBy(type => type.ToString(), StringComparer.Ordinal));
 }
