@@ -36,9 +36,9 @@ internal static partial class ShortcutText
         string? Named(ChordModifiers modifier, string mark, string? name) => !chord.Modifiers.HasFlag(modifier) ? null : mac ? mark : name;
     }
 
-    /// <summary>A menu row's keys: on a Mac its marks run together, as in ⌘⌫, and elsewhere Avalonia's names for them, joined with a space; a + that is itself the key stays.</summary>
+    /// <summary>A menu row's keys: on a Mac its marks run together, as in ⌘⌫, and Return is ↩; elsewhere it is Avalonia's names for them, joined with a space; a + that is itself the key stays.</summary>
     public static string Menu(KeyGesture? keys) =>
-        keys is null ? string.Empty : DrawnSystem.IsMac ? Marks(keys) : NameJoin().Replace(keys.ToString("p", null), " ");
+        keys is null ? string.Empty : keys is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } ? ReturnKey : DrawnSystem.IsMac ? Marks(keys) : NameJoin().Replace(keys.ToString("p", null), " ");
 
     private static string Marks(KeyGesture keys)
     {

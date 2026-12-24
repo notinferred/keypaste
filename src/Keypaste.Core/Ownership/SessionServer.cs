@@ -45,7 +45,7 @@ public sealed record SessionServerOptions
     /// <summary>The folders this computer allowed to use the vault's projects, or null to refuse every folder's file.</summary>
     public Projects.FolderAllowances? Folders { get; init; }
 
-    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, or null.</summary>
+    /// <summary>Saves an edit to the vault under this owner's claim, as a seal key the person's Seal makes needs, taking back what it does not save as <see cref="WriteEdit"/> does, or null.</summary>
     public Func<Func<Vault, bool>, Agents.AgentSave>? SaveVault { get; init; }
 
     /// <summary>The other vaults this process holds unlocked, read now, where a folder's project ID may be found instead; null for none.</summary>
@@ -71,7 +71,8 @@ public sealed record SessionServerOptions
 
     /// <summary>
     /// Runs a terminal's edit, or a browser's pairing the person confirmed, on the vault of the lifetime it was asked under and
-    /// saves it under the owner's claim, or null to refuse every edit and pairing.
+    /// saves it under the owner's claim, or null to refuse every edit and pairing. Whatever it does not save, it takes back out of
+    /// the open vault before another write can start, so nothing a later save writes was refused or failed.
     /// </summary>
     public Func<SessionLifetime, Func<Vault, bool>, AgentSave>? WriteEdit { get; init; }
 

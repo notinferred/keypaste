@@ -806,7 +806,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(BackTitle));
             OnPropertyChanged(nameof(SelectedFootPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
-            OnPropertyChanged(nameof(NewStartsProject));
             BackCommand.NotifyCanExecuteChanged();
 
             if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
@@ -817,6 +816,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (destination.Kind != DestinationKind.EnvSets)
             {
                 _openProject = null;
+            }
+
+            if (destination.Kind != DestinationKind.Entries)
+            {
+                ForgetEmptyFavorites();
             }
 
             Show(destination);
@@ -845,6 +849,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         DiscardPrompt = $"Discard {draft}?";
     }
 
+    /// <summary>Closes the question without discarding, which answers its asker once that the person stayed, whoever or whatever closed it.</summary>
     [RelayCommand]
     private void KeepDraft()
     {
@@ -901,10 +906,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private (string VaultKey, ToastAction Open)? _droppedNotice;
 
-    internal void RememberDroppedEdit(bool replacing)
+    internal void RememberDroppedEdit()
     {
-        var edit = replacing ? EntriesInView?.Detail?.EditIfClosed : EditDroppedByLock;
-        if (edit is { } dropped)
+        DropFormsLockedOut();
+
+        if (EditDroppedByLock is { } dropped)
         {
             DroppedEdits[dropped.VaultKey] = dropped;
         }
@@ -935,9 +941,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>An edit whose source vault just locked.</summary>
-    internal DroppedEdit? EditDroppedByLock => (Content as EntriesViewModel)?.Detail?.EditDroppedByLock;
-
     /// <summary>
     /// After the unlock, the notice over the content that an item's changes were dropped by the lock, with Open item; it names the item, never a
     /// value, and moves nothing in the layout.
@@ -945,6 +948,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal void SayEditDropped(DroppedEdit dropped)
     {
         ArgumentNullException.ThrowIfNull(dropped);
+
+        if (dropped.Item is null)
+        {
+            ShowToast(Resources.Strings.NewItemNotSavedAtLock, ToastTone.Information);
+            return;
+        }
 
         if (UnlockedSections.FirstOrDefault(section => section.Session.Identity?.Key == dropped.VaultKey) is not { } source
             || dropped.FindIn(source.Session) is null)
@@ -1094,6 +1103,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Builds the current destination's content.</summary>
     private void Show(Destination destination)
     {
+        // A lock can replace the screen while the question about what was typed on it is still open.
+        KeepDraft();
+
         if (Content is EnvSetsViewModel previousProjects)
         {
             previousProjects.PropertyChanged -= OnProjectsChanged;
@@ -1360,13 +1372,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private EntriesViewModel Entries()
     {
-        var unlocked = UnlockedSections;
         var home = VaultForItems;
         var spans = _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults);
-        IReadOnlyList<AppVaultSession> others = spans ? [.. unlocked.Where(vault => vault != home).Select(vault => vault.Session)] : [];
+        IReadOnlyList<AppVaultSession> others = spans ? OthersUnlocked(home) : [];
         var inView = ReferenceEquals(home.Session, _session);
         _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1378,6 +1389,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return entries;
     }
+
+    private IReadOnlyList<AppVaultSession> OthersUnlocked(VaultSection home) => [.. UnlockedSections.Where(vault => vault != home).Select(vault => vault.Session)];
 
     /// <summary>Shows Agents with one agent's settings open on its row.</summary>
     /// <param name="agent">The agent's name.</param>
@@ -1575,6 +1588,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         || EntriesInView?.Detail?.GeneratorPopover is not null
         || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
 
+    /// <summary>Whether a dialog, a sheet or a form covers the window, which nothing may move the focus or the page out from under.</summary>
+    internal bool IsCovered =>
+        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
+
     [RelayCommand]
     private void OpenGenerator()
     {
@@ -1767,9 +1784,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         share?.Dispose();
     }
 
-    /// <summary>New environment, from the File menu and, on Environments, New's face and ⌘N: Environments, with its create form open.</summary>
+    /// <summary>New project…, from the File menu, New's menu and Projects' +: Projects, in the vault New's menu names, with its create form open.</summary>
     [RelayCommand]
-    private void NewProject() => StartProject(_itemsVault);
+    private void NewProject() => StartProject(VaultForItems);
 
     private void StartProject(VaultSection vault) => Leave(() =>
     {
@@ -1981,6 +1998,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         ReadAuthority();
         AccessStrip.Refresh();
         CountWhenAVaultChanged();
+        DropFormsLockedOut();
+        ShowFormNotSaved();
 
         // A refused save may finish even after its vault reopens.
         if (DroppedEdits.Count > 0)
@@ -2717,7 +2736,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _scans.Clear();
-        CloseDiscardPrompt();
+        KeepDraft();
         CloseShare();
         CloseReceived();
         CloseGenerator();
@@ -2744,6 +2763,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Projects = [];
         (Content as IDisposable)?.Dispose();
         Content = null;
+        CloseFormsOffScreen();
 #pragma warning disable RS0030 // The share service's client's transport.
         _ownShareTransport?.Dispose();
 #pragma warning restore RS0030

@@ -52,11 +52,7 @@ internal sealed partial class ShellViewModel
 
     /// <summary>New folder… asks for a name and creates a folder directly in the vault.</summary>
     [RelayCommand]
-    internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForScreens, thenMoves: false);
-
-    /// <summary>New's Folder…: a folder in the vault in view.</summary>
-    [RelayCommand]
-    private void NewFolderInView() => NewFolder(null);
+    internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForItems, thenMoves: false);
 
     /// <summary>Move to folder's New folder…: makes a folder in the chosen items' vault and moves them into it.</summary>
     private void NewFolderForChosen() => AskFolderName(VaultOfChosen, thenMoves: true);
@@ -146,7 +142,7 @@ internal sealed partial class ShellViewModel
         var sight = prompt.Ask == FolderAsk.Rename ? RenameSightNote(prompt.Vault, prompt.GroupPath, name) : null;
         var path = string.Empty;
         DeletedGroup? deleted = null;
-        var write = await session.WriteOrTakeBackAsync(
+        var write = await session.WriteAsync(
             vault => prompt.Ask switch
             {
                 FolderAsk.New => vault.CreateGroup(string.Empty, name, out path),
@@ -257,7 +253,7 @@ internal sealed partial class ShellViewModel
 
     private async Task UndoFoldersAsync(AppVaultSession session, Func<Vault, bool> reverse)
     {
-        var write = await session.WriteOrTakeBackAsync(reverse, reversed => reversed).ConfigureAwait(true);
+        var write = await session.WriteAsync(reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {

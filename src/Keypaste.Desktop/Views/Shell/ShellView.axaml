@@ -148,7 +148,7 @@
 
             <!-- New and Lock: the first column on Windows and Linux, the last on macOS (WindowChrome.ActionsAtStart). -->
             <StackPanel Grid.Column="0" Name="TitleActions" Classes="title-actions" IsVisible="{Binding ShowsVaultActions}">
-              <Button Name="NewButton" Classes="ghost" WindowDecorationProperties.ElementRole="User"
+              <Button Name="NewButton" Classes="primary" WindowDecorationProperties.ElementRole="User"
                       ToolTip.Tip="{Binding NewItemHeading}" AutomationProperties.Name="{x:Static res:Strings.NewLabel}">
                 <StackPanel Classes="icon-words">
                   <ctl:KpIcon Icon="plus" />
@@ -255,6 +255,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            <Separator DockPanel.Dock="Bottom" />
 
             <ListBox Name="Nav"
                      KeyboardNavigation.TabIndex="2"
@@ -328,6 +329,7 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            <Separator DockPanel.Dock="Bottom" />
             <ListBox Name="RailNav"
                      KeyboardNavigation.TabIndex="1"
                      AutomationProperties.Name="{x:Static res:Strings.Places}"

@@ -1218,7 +1218,7 @@ public static partial class ApproverProtocol
     /// <summary>Whether an edit fits the one frame a request may take, so the CLI can refuse a larger one before sending.</summary>
     /// <param name="request">The edit.</param>
     /// <returns><see langword="true"/> when its frame is at most <see cref="MessageFramer.MaximumPayloadBytes"/>.</returns>
-    public static bool Fits(EditRequest request) => Encode(request).Length <= MessageFramer.MaximumPayloadBytes;
+    public static bool Fits(EditRequest request) => Measured(Encode(request)) <= MessageFramer.MaximumPayloadBytes;
 
     /// <summary>Encodes what became of a terminal's edit.</summary>
     /// <param name="reply">The answer.</param>

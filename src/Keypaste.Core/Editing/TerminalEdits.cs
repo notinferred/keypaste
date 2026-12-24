@@ -378,6 +378,17 @@ public static partial class TerminalEdits
             };
         }
 
+        foreach (var field in set.Fields)
+        {
+            var held = current.FirstOrDefault(held => string.Equals(held.Name, field.Name, StringComparison.Ordinal));
+
+            if (field.Value is { } value && (held is null ? field.Type : held.Type) is { } type && CutsLines(type, value))
+            {
+                var instead = held is null ? "--type note or --type secret keeps them" : "change its type in the app first";
+                return Refused(EditRefusalKind.Invalid, $"'{Shown(field.Name)}' is typed {FieldTypes.Word(type)}, which keeps one line, and this value has several; {instead}; nothing was written");
+            }
+        }
+
         var added = set.Fields.Where(field => !current.Any(held => held.Name == field.Name)).ToList();
         var names = Joined(set.Fields.Select(field => Shown(field.Name)).ToList());
         List<string> changes =
@@ -494,6 +505,11 @@ public static partial class TerminalEdits
             };
         }
 
+        if ((written.Type ?? written.HeldType) is { } keeps && CutsLines(keeps, value))
+        {
+            return Refused(EditRefusalKind.Invalid, $"{Name(set.Key)} is typed {FieldTypes.Word(keeps)}, which keeps one line, and this value has several; --type note or --type secret keeps them; nothing was written");
+        }
+
         var on = EntryName.Shown(written.Entry);
         var described = set.Value.Describe("value");
         List<string> changes =
@@ -516,6 +532,9 @@ public static partial class TerminalEdits
 
         return Ready(new EditPreview(EditAction.EnvSet, on, changes) { Entry = written.Entry, Plan = plan });
     }
+
+    /// <summary>Whether a type shown on one line is given a value of several, which the app's own fields don't take either.</summary>
+    private static bool CutsLines(FieldType type, string value) => !FieldTypes.TakesLines(type) && SecretInput.HasLines(value);
 
     /// <summary>
     /// Why a variable's value that mixes text with another item's field is refused, or null: it would be refused wherever it leaves,

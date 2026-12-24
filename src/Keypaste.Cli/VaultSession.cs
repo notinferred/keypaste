@@ -27,6 +27,9 @@ internal static class VaultSession
         "keypaste: a vault that also needs a YubiKey opens only in the desktop app; the CLI cannot ask a hardware key. "
         + "While the app has the vault open, `keypaste run` and edits such as `keypaste set` reach it there.";
 
+    /// <summary>What a verb that sets a master password says when standard input held more.</summary>
+    internal const string OneLineMasterPassword = "A master password is one line, given twice.";
+
     /// <summary>Opens the vault at <paramref name="path"/> to read, and runs <paramref name="body"/>, which cannot save it.</summary>
     /// <param name="path">The vault, already resolved by <see cref="VaultLocator.TryResolve"/>.</param>
     /// <param name="line">
@@ -578,12 +581,22 @@ internal static class VaultSession
     /// a fact about the prompt rather than about the vault.
     /// </para>
     /// </remarks>
-    internal static NewMasterPassword? ReadNewMasterPassword(CliContext context)
+    /// <param name="context">Where it is read from and prompts go.</param>
+    /// <param name="verb">The verb, as a person types it after <c>keypaste</c>.</param>
+    /// <param name="exit">The exit code when none was read.</param>
+    internal static NewMasterPassword? ReadNewMasterPassword(CliContext context, string verb, out int exit)
     {
-        var first = context.Prompt.ReadSecret("New master password: ");
+        exit = ExitCode.UsageError;
+
+        if (!WholeInput.TryRead(context, verb, "New master password: ", OneLineMasterPassword, out var first))
+        {
+            return null;
+        }
+
         if (first is null)
         {
             context.Stderr.WriteLine("keypaste: no master password given");
+            exit = ExitCode.AuthFailed;
             return null;
         }
 
@@ -601,9 +614,13 @@ internal static class VaultSession
 
         // A confirmation that never arrived is one that does not match, which is the conclusion
         // VaultCreation draws from an empty buffer.
-        var second = context.Prompt.ReadSecret("Confirm master password: ") ?? new SecretBuffer();
+        if (!WholeInput.TryRead(context, verb, "Confirm master password: ", OneLineMasterPassword, out var second))
+        {
+            first.Dispose();
+            return null;
+        }
 
-        return new NewMasterPassword(first, second);
+        return new NewMasterPassword(first, second ?? new SecretBuffer());
 #pragma warning restore CA2000
     }
 }

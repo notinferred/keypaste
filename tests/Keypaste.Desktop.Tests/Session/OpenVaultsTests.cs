@@ -10,6 +10,7 @@ using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -378,7 +379,7 @@ public sealed class OpenVaultsTests : IDisposable
         UnlockBoth();
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
         Assert.Equal("test", shell.VaultHeading.Title);
-        Assert.Equal(["All items", "Favorites"], shell.SidebarRows.Take(2).Select(row => row.ToString()!.Split(',')[0]));
+        Assert.Equal(["All items", "Trash"], shell.SidebarRows.Take(2).Select(row => row.ToString()!.Split(',')[0]));
         Assert.All(shell.SidebarRows.OfType<PlaceRow>().Where(row => !row.IsTop), row => Assert.Equal("test", row.Vault!.Title));
         Assert.Equal([("test", true), ("acme", false)], shell.VaultMenuRows.Select(row => (row.Title, row.IsInView)));
 
@@ -618,6 +619,7 @@ public sealed class OpenVaultsTests : IDisposable
         }
 
         UnlockBoth();
+        Assert.True(_acme.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), tagged => tagged).Outcome == WriteOutcome.Saved);
         var third = _vaults.Add();
         Unlock(third.Session, workPath);
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
@@ -629,6 +631,8 @@ public sealed class OpenVaultsTests : IDisposable
         _clock.Advance(TimeSpan.FromSeconds(1));
 
         Assert.True(shell.AddsToOneOfSeveralVaults);
+        Assert.Equal(shell.Place(Enum.Parse<ItemPlace>(place)), shell.SelectedSidebarRow);
+        Assert.Equal(Enum.Parse<ItemPlace>(place), Assert.IsType<EntriesViewModel>(shell.Content).Place);
         var heading = shell.NewItemHeading;
         shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
@@ -637,6 +641,233 @@ public sealed class OpenVaultsTests : IDisposable
 
         var holder = Assert.Single(shell.Account.Vaults, vault => vault.Session.Unlocked?.Find(new EntryName(string.Empty, "added")) is not null);
         Assert.Equal($"New in {holder.Title}", heading);
+    }
+
+    /// <summary>
+    /// Favorites lists every open vault, so another vault's lock takes its items out and leaves the New item form as it is typed;
+    /// that vault's items come back with its unlock, and the form saves in its own vault.
+    /// </summary>
+    [Theory]
+    [InlineData("test", true)]
+    [InlineData("test", false)]
+    [InlineData("acme", true)]
+    public void Another_vaults_lock_keeps_the_New_item_form_open_on_Favorites(string inView, bool typed)
+    {
+        UnlockBoth();
+        var (own, other) = inView == "test" ? (_personal, _acme) : (_acme, _personal);
+        Assert.Equal(WriteOutcome.Saved, _acme.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), added => added).Outcome);
+        Assert.Equal(WriteOutcome.Saved, _personal.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), added => added).Outcome);
+        using var shell = new ShellViewModel(own.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, inView, ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        var form = items.NewItem!;
+        Assert.Equal(2, items.Rows.Count);
+
+        if (typed)
+        {
+            form.Title = "added";
+        }
+
+        _vaults.LockAlone(other);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        if (!typed)
+        {
+            // An empty form has nothing to lose, so the place is read again as it always was.
+            Assert.Single(Assert.IsType<EntriesViewModel>(shell.Content).Rows);
+            return;
+        }
+
+        Assert.Same(items, shell.Content);
+        Assert.Same(form, items.NewItem);
+        Assert.Equal("added", form.Title);
+        Assert.Same(own.Session, Assert.Single(items.Rows).Vault);
+        Assert.Equal([own.Session], items.Vaults);
+        Assert.Null(shell.DiscardPrompt);
+        Assert.Empty(shell.Toasts.Shown);
+
+        Unlock(other.Session, ReferenceEquals(other, _acme) ? AcmePath : _fixture.Path_);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Same(form, items.NewItem);
+        Assert.Equal(2, items.Rows.Count);
+
+        items.ConfirmAddCommand.Press();
+        Assert.False(items.IsAdding);
+        Assert.NotNull(own.Session.Unlocked!.Find(new EntryName(string.Empty, "added")));
+        Assert.Null(other.Session.Unlocked!.Find(new EntryName(string.Empty, "added")));
+    }
+
+    /// <summary>
+    /// An item in Edit with something changed stays, as typed, while a vault other than its own locks, the list's own vault included: only the list
+    /// beside it is read again. With nothing changed there is nothing to keep.
+    /// </summary>
+    [Theory]
+    [InlineData("acme", "acme", true)]
+    [InlineData("test", "acme", true)]
+    [InlineData("acme", "acme", false)]
+    public void Another_vaults_lock_keeps_an_Edit_open_on_Favorites(string listOf, string edited, bool typed)
+    {
+        using var shell = FavoritesOf(listOf);
+        var (own, other) = edited == "acme" ? (_acme, _personal) : (_personal, _acme);
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        var pane = EditIn(items, own.Session);
+
+        if (typed)
+        {
+            pane.DraftUsername = "typed-user";
+            pane.NewPassword.Clear();
+            pane.NewPassword.Type('p');
+        }
+
+        _vaults.LockAlone(other);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        var after = Assert.IsType<EntriesViewModel>(shell.Content);
+        Assert.Same(own.Session, Assert.Single(after.Rows).Vault);
+        Assert.Equal([own.Session], after.Vaults);
+
+        if (!typed)
+        {
+            Assert.NotSame(pane, after.Detail);
+            return;
+        }
+
+        Assert.Same(pane, after.Detail);
+        Assert.True(pane.IsEditing);
+        Assert.Equal(("typed-user", 1), (pane.DraftUsername, pane.NewPassword.Length));
+        Assert.NotNull(after.Selected);
+        Assert.Null(shell.DiscardPrompt);
+        Assert.Empty(shell.Toasts.Shown);
+
+        Unlock(other.Session, ReferenceEquals(other, _acme) ? AcmePath : _fixture.Path_);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Same(pane, after.Detail);
+        Assert.Equal(2, after.Rows.Count);
+
+        pane.SaveCommand.Press();
+        Assert.False(pane.IsEditing);
+        Assert.Null(after.Error);
+        using var saved = ClaimedVault.Open(AcmePath, TempVault.Password);
+        var item = saved.Find(_example)!;
+        Assert.Equal(("typed-user", "p"), (item.Username, item.Password));
+        Assert.NotEqual("typed-user", other.Session.Unlocked!.Find(_example)!.Username);
+    }
+
+    /// <summary>
+    /// The edited item changed or went in the vault while the list beside it is read again: the edit stays, its Save writes only what was typed
+    /// over the item as it is now, the value it replaces kept in the history, and the Save of an item that went says so and keeps what was typed.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_Edit_kept_through_another_vaults_lock_overwrites_nothing_unsaid(bool gone)
+    {
+        using var shell = FavoritesOf("acme");
+        var items = Assert.IsType<EntriesViewModel>(shell.Content);
+        var pane = EditIn(items, _acme.Session);
+        pane.DraftUsername = "typed-user";
+        Assert.Equal(WriteOutcome.Saved, _acme.Session.Write(
+            vault => gone ? vault.RemoveEntry(_example) == DeletionOutcome.Recycled : vault.EditItem(_example, new ItemEdit { Username = "their-user", Url = "https://their.example", RemovedTags = [Favorites.Tag] }).Outcome == ItemEditOutcome.Edited,
+            changed => changed).Outcome);
+
+        _vaults.LockAlone(_personal);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Same(items, shell.Content);
+        Assert.Same(pane, items.Detail);
+        Assert.Equal((true, "typed-user"), (pane.IsEditing, pane.DraftUsername));
+
+        pane.SaveCommand.Press();
+
+        if (gone)
+        {
+            Assert.Contains("no longer in this vault", items.Error, StringComparison.Ordinal);
+            Assert.Equal((true, "typed-user"), (pane.IsEditing, pane.DraftUsername));
+            Assert.Null(_acme.Session.Unlocked!.Find(_example));
+            return;
+        }
+
+        Assert.False(pane.IsEditing);
+        using var saved = ClaimedVault.Open(AcmePath, TempVault.Password);
+        var item = saved.Find(_example)!;
+        Assert.Equal(("typed-user", "https://their.example"), (item.Username, item.Url));
+        Assert.Contains(saved.ReadHistory(_example)!, revision => revision.Fields.Username == "their-user");
+    }
+
+    private static readonly EntryName _example = new(string.Empty, "example");
+
+    // Favorites holding each vault's one item, listed from the named vault, in a window built on acme.
+    private ShellViewModel FavoritesOf(string vault)
+    {
+        UnlockBoth();
+        Assert.Equal(WriteOutcome.Saved, _acme.Session.Write(open => open.AddTag(_example, Favorites.Tag), added => added).Outcome);
+        Assert.Equal(WriteOutcome.Saved, _personal.Session.Write(open => open.AddTag(_example, Favorites.Tag), added => added).Outcome);
+        var shell = new ShellViewModel(_acme.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, vault, ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        Assert.Equal(2, Assert.IsType<EntriesViewModel>(shell.Content).Rows.Count);
+        return shell;
+    }
+
+    private static EntryDetailViewModel EditIn(EntriesViewModel items, AppVaultSession vault)
+    {
+        items.Selected = items.Rows.Single(row => ReferenceEquals(row.Vault, vault));
+        var pane = items.Detail!;
+        pane.EditCommand.Press();
+        Assert.True(pane.IsEditing);
+        return pane;
+    }
+
+    /// <summary>On Settings with the vault in view locked, New's item, Folder… and Project… go to the unlocked vault its menu names.</summary>
+    [Theory]
+    [InlineData("Login")]
+    [InlineData("Folder…")]
+    [InlineData("Project…")]
+    public void While_the_vault_in_view_is_locked_New_makes_everything_in_the_vault_its_menu_names(string row)
+    {
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, "acme", ItemPlace.All);
+        _vaults.LockAlone(_acme);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        Assert.Equal("New in test", shell.NewItemHeading);
+
+        switch (row)
+        {
+            case "Login":
+                shell.NewItemOfKindCommand.Press(ItemTemplate.Login);
+                Assert.NotNull(Assert.IsType<EntriesViewModel>(shell.Content).NewItem);
+                Assert.Equal("test", shell.VaultHeading.Title);
+                break;
+            case "Folder…":
+                shell.NewFolderCommand.Execute(null);
+                Assert.Equal("New folder in test", shell.FolderPrompt!.Heading);
+                break;
+            default:
+                shell.NewProjectCommand.Press();
+                Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Content).IsAdding);
+                Assert.Equal("test", shell.VaultHeading.Title);
+                break;
+        }
+    }
+
+    /// <summary>Favorites shows by the vault in view, whichever other open vault has a starred item.</summary>
+    [Fact]
+    public void Favorites_shows_only_while_the_vault_in_view_has_a_starred_item()
+    {
+        UnlockBoth();
+        Assert.True(_acme.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Favorites.Tag), tagged => tagged).Outcome == WriteOutcome.Saved);
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        Assert.DoesNotContain(shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.Favorites });
+
+        ShowIn(shell, "acme", ItemPlace.Favorites);
+        Assert.Equal(["example"], Assert.IsType<EntriesViewModel>(shell.Content).Rows.Select(row => row.Title));
+
+        ShowIn(shell, "test", ItemPlace.All);
+        Assert.DoesNotContain(shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.Favorites });
     }
 
     /// <summary>An edit of one vault counts its places again, and a vault locked or unlocked since its count is counted with it.</summary>

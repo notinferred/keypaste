@@ -50,6 +50,47 @@ public sealed class ItemMoreMenuTests
         Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
     });
 
+    /// <summary>A click on an item closes the New item form over it and chooses it, so a Command- or Ctrl-click then adds a second one to it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_click_that_closes_New_item_and_a_command_click_choose_both_items(bool typed) => HeadlessSession.On(() =>
+    {
+        using var shell = Three();
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.BeginAddCommand.Press();
+
+        if (typed)
+        {
+            entries.NewItem!.Title = "typed";
+        }
+
+        shell.Settle();
+
+        WindowInput.Tap(shell.Window, RowOf(shell, "first"));
+
+        if (typed)
+        {
+            Assert.True(entries.IsAdding);
+            shell.Shell.ConfirmDiscardCommand.Execute(null);
+            shell.Settle();
+        }
+
+        Assert.False(entries.IsAdding);
+        Assert.Equal(["first"], entries.Chosen.Select(row => row.Title));
+
+        // The key a list adds a row with is the platform's, Command or Ctrl, and the drawn window's own here.
+        var adds = (RawInputModifiers)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+        var second = RowOf(shell, "second");
+        var at = second.TranslatePoint(new Point(second.Bounds.Width / 2, second.Bounds.Height / 2), shell.Window)!.Value;
+        shell.Window.MouseDown(at, MouseButton.Left, adds);
+        shell.Window.MouseUp(at, MouseButton.Left, adds);
+        RenderedShell.Drain();
+
+        Assert.Equal(["first", "second"], entries.Chosen.Select(row => row.Title).Order(StringComparer.Ordinal));
+        Assert.All([RowOf(shell, "first"), RowOf(shell, "second")], row => Assert.Contains(":selected", row.Classes));
+    });
+
     /// <summary>With several rows highlighted, Move to Trash and Duplicate have no action for them all, so their keys do nothing rather than act on one.</summary>
     [Fact]
     public Task The_keys_do_nothing_while_several_items_are_highlighted() => HeadlessSession.On(() =>

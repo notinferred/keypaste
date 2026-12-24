@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Keypaste.Core;
 
@@ -38,6 +39,11 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
 {
     /// <summary>How often a read that can be withdrawn looks for a key, and so how soon it notices a withdrawal.</summary>
     internal static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>How long no key may come before a paste counts as over, since a slow connection hands one on in parts.</summary>
+    private static readonly TimeSpan _pasteGap = TimeSpan.FromMilliseconds(300);
+
+    private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private readonly TextWriter _prompts;
     private readonly Func<ConsoleKeyInfo> _readKey;
@@ -91,12 +97,49 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     {
         if (!IsInteractive)
         {
-            return ReadRedirectedSecret();
+            return ReadRedirectedSecret(Encoding.UTF8);
         }
 
+        return ReadTypedSecret(prompt, cancellationToken, out _);
+    }
+
+    /// <inheritdoc/>
+    public SecretBuffer? ReadNewSecret(string prompt, out SecretProblem problem)
+    {
+        problem = SecretProblem.None;
+
+        if (!IsInteractive)
+        {
+            try
+            {
+                return ReadRedirectedSecret(_strictUtf8, dropsMark: true);
+            }
+            catch (DecoderFallbackException)
+            {
+                problem = SecretProblem.NotUtf8;
+                return null;
+            }
+        }
+
+        var typed = ReadTypedSecret(prompt, CancellationToken.None, out var ended);
+
+        if (typed is not null && DiscardsWaitingKeys(ended))
+        {
+            typed.Dispose();
+            problem = SecretProblem.SeveralLines;
+            return null;
+        }
+
+        return typed;
+    }
+
+    /// <summary>Reads keys until Return, or null when cancelled.</summary>
+    private SecretBuffer? ReadTypedSecret(string prompt, CancellationToken cancellationToken, out char ended)
+    {
         _prompts.Write(prompt);
         _prompts.Flush();
 
+        ended = '\0';
         var buffer = new SecretBuffer();
         try
         {
@@ -111,6 +154,7 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
                     case '\r':
                     case '\n':
                         _prompts.WriteLine();
+                        ended = key.KeyChar;
                         return buffer;
 
                     // '\b' is what Windows sends; U+007F is what most Unix terminals send.
@@ -152,6 +196,9 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     }
 
     /// <inheritdoc/>
+    public bool HoldsMore() => !IsInteractive && _redirectedInput.ReadByte() >= 0;
+
+    /// <inheritdoc/>
     public string? ReadLine(string prompt)
     {
         if (IsInteractive)
@@ -162,6 +209,46 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
         }
 
         return ReadRedirectedLine();
+    }
+
+    /// <summary>Discards every key already waiting after Return until they stop coming.</summary>
+    /// <param name="ended">The key that ended the line.</param>
+    /// <returns>Whether there were any; the line feed of a pasted <c>CRLF</c> belongs to the Return before it.</returns>
+    private bool DiscardsWaitingKeys(char ended)
+    {
+        if (!KeyComesWithin(_pasteGap))
+        {
+            return false;
+        }
+
+        if (_readKey().KeyChar == '\n' && ended == '\r' && !KeyComesWithin(_pasteGap))
+        {
+            return false;
+        }
+
+        while (KeyComesWithin(_pasteGap))
+        {
+            _readKey();
+        }
+
+        return true;
+    }
+
+    private bool KeyComesWithin(TimeSpan wait)
+    {
+        var since = Stopwatch.GetTimestamp();
+
+        while (!_keyAvailable())
+        {
+            if (Stopwatch.GetElapsedTime(since) >= wait)
+            {
+                return false;
+            }
+
+            Thread.Sleep(5);
+        }
+
+        return true;
     }
 
     /// <summary>The next key, waited for only while <paramref name="cancellationToken"/> allows.</summary>
@@ -179,7 +266,7 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
 
     private string? ReadRedirectedLine()
     {
-        using var line = ReadRedirectedSecret();
+        using var line = ReadRedirectedSecret(Encoding.UTF8);
         return line is null ? null : new string(line.Value);
     }
 
@@ -192,9 +279,11 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     /// <c>keypaste run</c> is the child process. One decoder reads every byte, so a multi-byte character split across the
     /// loop still arrives intact.
     /// </remarks>
-    private SecretBuffer? ReadRedirectedSecret()
+    /// <param name="encoding">UTF-8, replacing what isn't, as a vault's password always was read, or throwing for it.</param>
+    /// <param name="dropsMark">Whether a byte order mark at the start is left out.</param>
+    private SecretBuffer? ReadRedirectedSecret(Encoding encoding, bool dropsMark = false)
     {
-        var decoder = Encoding.UTF8.GetDecoder();
+        var decoder = encoding.GetDecoder();
         Span<byte> read = stackalloc byte[1];
         Span<char> decoded = stackalloc char[4];
         var line = new SecretBuffer();
@@ -208,7 +297,19 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
             {
                 anything = true;
                 read[0] = (byte)next;
-                line.Append(decoded[..decoder.GetChars(read, decoded, flush: false)]);
+                var length = decoder.GetChars(read, decoded, flush: false);
+
+                if (dropsMark && length > 0)
+                {
+                    dropsMark = false;
+
+                    if (decoded[0] == '\uFEFF')
+                    {
+                        continue;
+                    }
+                }
+
+                line.Append(decoded[..length]);
             }
 
             line.Append(decoded[..decoder.GetChars([], decoded, flush: true)]);

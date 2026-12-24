@@ -39,9 +39,6 @@ internal sealed record FieldTypeChoice(FieldType Type)
     internal static bool Masks(FieldType type) =>
         type is not (FieldType.Note or FieldType.Reference) && FieldTypes.Of(type) is { StartsHidden: true } or { Group: FieldMenuGroup.Special };
 
-    /// <summary>The type a value is kept as: <paramref name="type"/>, or a Note for a value of several lines that a one-line box would cut.</summary>
-    internal static FieldType KeepingLines(FieldType type, string value) => Masks(type) || !SecretField.HasLines(value) ? type : FieldType.Note;
-
     /// <summary>
     /// The type guessed for a field a person is adding, from its name and the value it holds. A guess never brings a masked value out: while one is
     /// filled, a guess whose input shows it leaves the type as it is, and only a type the person chooses shows it. Nor does one swap the input under a

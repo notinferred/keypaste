@@ -24,6 +24,9 @@ internal sealed record OwnerRoute(string Verb, Func<CliContext, TerminalEdit?> R
     /// </summary>
     internal Commands.FolderProject? Folder { get; init; }
 
+    /// <summary>What to do instead when standard input held more lines than the value the verb reads from it, as a sentence; null when it reads none.</summary>
+    internal string? ForMoreInput { get; init; }
+
     /// <summary>What the verb says, given who holds the vault, when the holder ends the connection instead of answering; null for <see cref="OwnerEdit.ClosedUnanswered"/>.</summary>
     internal Func<string, string>? Closed { get; init; }
 }
@@ -55,8 +58,8 @@ internal static class OwnerEdit
     /// <summary>How long reaching the holder may take before the verb says it did not answer.</summary>
     private static readonly TimeSpan _attachBound = TimeSpan.FromSeconds(10);
 
-    /// <summary>How long piped stdin may stay open and silent before it counts as holding nothing more.</summary>
-    private static readonly TimeSpan _moreInputWait = TimeSpan.FromSeconds(2);
+    /// <summary>What a verb sent to the app says of input it does not read.</summary>
+    private const string _noMasterPassword = "Leave out the master password, which isn't needed while the vault is open in the app.";
 
     /// <summary>Sends the edit to <paramref name="holder"/> and waits for the person's answer.</summary>
     /// <param name="vaultPath">The vault.</param>
@@ -154,9 +157,10 @@ internal static class OwnerEdit
             return ExitCode.UsageError;
         }
 
-        if (await CarriesMoreInputAsync(context))
+        // A script written for a vault opened here pipes the master password first, which is then never sent.
+        if (await WholeInput.RefusesMoreAsync(context, verb, "nothing was sent", route.ForMoreInput is { } instead ? $"{instead} {_noMasterPassword}" : _noMasterPassword))
         {
-            return MoreInput(context, verb);
+            return ExitCode.UsageError;
         }
 
         var request = new EditRequest(edit) { Vault = vaultPath, Session = session };
@@ -329,41 +333,5 @@ internal static class OwnerEdit
         using var bound = new CancellationTokenSource(_attachBound);
         var reply = await client.ShareReceivedAsync(new ShareReceivedRequest(link) { Vault = request.Vault, Session = request.Session }, bound.Token);
         return reply is { Taken: true };
-    }
-
-    private static int MoreInput(CliContext context, string verb)
-    {
-        context.Refuse(
-            $"keypaste {verb}: stdin held more lines than this command reads, such as a master password first; nothing was sent. Pipe only the value.");
-        return ExitCode.UsageError;
-    }
-
-    /// <summary>
-    /// Whether piped stdin holds a line beyond the values the verb read: a script written for a verb that
-    /// opened the vault itself pipes the master password first, which is then never sent.
-    /// </summary>
-    /// <remarks>A pipe left open and silent counts as holding nothing more once a short wait passes, as it would have held no master password.</remarks>
-    private static async Task<bool> CarriesMoreInputAsync(CliContext context)
-    {
-        if (context.Prompt.IsInteractive)
-        {
-            return false;
-        }
-
-        var reading = Task.Run(() =>
-        {
-            using var more = context.Prompt.ReadSecret(string.Empty);
-            return more is not null;
-        });
-
-        try
-        {
-            return await reading.WaitAsync(_moreInputWait);
-        }
-        // Only the wait's own timeout means no more input; a TimeoutException the read threw is the read's failure.
-        catch (TimeoutException timeout) when (!ReferenceEquals(timeout, reading.Exception?.InnerException))
-        {
-            return false;
-        }
     }
 }

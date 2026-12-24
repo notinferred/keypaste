@@ -16,6 +16,9 @@ internal sealed record SectionRow(ItemPlace Place)
     /// <summary>Whether a + beside it starts a new project: Projects' does.</summary>
     internal bool OffersNew => Place == ItemPlace.Environments;
 
+    /// <summary>Whether a line sets it apart from the rows above it: Projects from the vault's own places.</summary>
+    internal bool HasDivider => Place == ItemPlace.Environments;
+
     internal string AutomationId => Place == ItemPlace.Environments ? "PlaceEnvironments" : "Folders";
 
     public override string ToString() => Title;

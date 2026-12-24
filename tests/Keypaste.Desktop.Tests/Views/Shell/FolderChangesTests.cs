@@ -284,6 +284,7 @@ public sealed class FolderChangesTests
         var frame = cue.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "DropFrame");
         Assert.Equal(On(row), On(frame));
         Assert.Equal(row.CornerRadius, frame.CornerRadius);
+        Assert.Equal(new Thickness(1), frame.BorderThickness);
         var caption = cue.GetVisualDescendants().OfType<ToastBox>().Single();
         Assert.Equal(On(row).Top - 6, On(caption).Bottom);
 
@@ -295,6 +296,7 @@ public sealed class FolderChangesTests
         Assert.Equal(area.Deflate(6), On(frame));
         Assert.Equal(area.Bottom - 22, On(caption).Bottom);
         Assert.NotEqual(row.CornerRadius, frame.CornerRadius);
+        Assert.Equal(new Thickness(2), frame.BorderThickness);
     });
 
     /// <summary>A press on another row than the open item, dragged: what moves is the row dragged, which is the one then open.</summary>

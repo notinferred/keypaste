@@ -677,13 +677,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
         }
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply);
     }
 
     private T Reopened<T>(Func<Vault, T> read)

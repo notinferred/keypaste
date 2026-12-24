@@ -43,7 +43,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// or removed through core's own TOTP write, its setup entered into a <see cref="SecretField"/> as a password is.
 /// </para>
 /// </remarks>
-internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IDisposable, ICountsCopies
+internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSource, IItemForm, ICountsCopies
 {
     private SecretField? _generatedInto;
 
@@ -60,8 +60,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     private readonly string? _vaultKey;
     private readonly SessionLifetime? _unlock;
     private UsernameSuggestions _usernames = new(null);
-    private readonly ClipboardCountdown _clipboard;
-    private readonly Action<EntryName> _restored;
+    private ClipboardCountdown _clipboard;
+    private Action<EntryName> _restored;
     private readonly IWebLauncher? _web;
     private readonly Action<Action> _post;
     private readonly IVaultFilePicker? _picker;
@@ -177,9 +177,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewTotp = new SecretField(clipboard);
         NewTotp.PropertyChanged += (_, _) => SetupChanged();
         _restored = restored;
-        History = new EntryHistoryViewModel(session, clipboard, this, Restored);
+        History = new EntryHistoryViewModel(session, this, Restored);
 
-        Attachments = new EntryAttachmentsViewModel(session, Name, picker, report, (said, saved) => Tell?.Invoke(said, saved), History.Refresh);
+        Attachments = new EntryAttachmentsViewModel(session, Name, picker, message => Report(message), (said, saved) => Tell?.Invoke(said, saved), History.Refresh);
         _picker = picker;
         ReadGeneratedPasswords();
 
@@ -361,7 +361,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>A quick toggle of the item's marks: shown at once while its save runs, and put back as it was if the save fails, with its error.</summary>
     /// <remarks>
-    /// After a failed save the marks are read again from the open vault, which may hold the change unwritten, rather than put back as they
+    /// After a failed save the marks are read again from the open vault, which another change may have reached meanwhile, rather than put back as they
     /// were; and both choices are raised whatever the marks are, since a choice in place that set its own value hears no change when the
     /// marks end where they started.
     /// </remarks>
@@ -1070,7 +1070,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal event Action<string>? FieldRebuilt;
 
     /// <summary>How leaving a form holding what was typed is asked about, or null to leave without asking.</summary>
-    internal Action<string, Action, Action?>? AskDiscard { get; init; }
+    internal Action<string, Action, Action?>? AskDiscard { get; set; }
 
     /// <summary>Called last when a form here closes, which may replace this pane.</summary>
     internal Action? FormClosed { get; set; }
@@ -1277,7 +1277,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool IsVariable => Variable is not null;
 
     /// <summary>Opens one of the item's stages in Projects; the shell's.</summary>
-    internal Action<ProjectMembership>? OpenStage { get; init; }
+    internal Action<ProjectMembership>? OpenStage { get; set; }
 
     /// <summary>Whether the item is a project's variables, whose pane holds its variables and Details alone, as the main window draws it.</summary>
     internal bool IsProjectItem => Kind == EntryKind.Project;
@@ -1327,7 +1327,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial bool HoldsDotEnv { get; private set; }
 
     /// <summary>What Import as variables does with this item: previews its <c>.env</c> text in a project's stage; null offers nothing.</summary>
-    internal Action<EntryName>? ImportAsVariables { get; init; }
+    internal Action<EntryName>? ImportAsVariables { get; set; }
 
     /// <summary>Import as variables, from the item's menu.</summary>
     [RelayCommand(CanExecute = nameof(CanImportVariables))]
@@ -1379,10 +1379,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal AsyncRelayCommand CopyReferenceCommand { get; }
 
     /// <summary>Where a failure goes. Owned by the entries screen, which draws the banner.</summary>
-    internal Action<string?> Report { get; }
+    internal Action<string?> Report { get; private set; }
 
     /// <summary>Where what happened goes that the person should know, such as where a saved copy is: the window's floating notice.</summary>
-    internal Action<string, bool>? Tell { get; init; }
+    internal Action<string, bool>? Tell { get; set; }
 
     /// <summary>The entry's title, which Edit changes.</summary>
     internal string Title => _title;
@@ -1721,6 +1721,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     public void Dispose()
     {
         _disposed = true;
+        _saveEnded = null;
         _editSecrets?.Dispose();
         FollowSecurity(null);
         CloseGenerator();
@@ -2115,6 +2116,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand))]
     internal partial bool IsSaving { get; private set; }
+
+    /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>
+    internal event Action? Redrawing;
+
+    partial void OnIsSavingChanging(bool value) => Redrawing?.Invoke();
+
+    partial void OnFieldsChanging(IReadOnlyList<EntryFieldRow> value) => Redrawing?.Invoke();
 
     /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question: the project variable it is, the <c>kp://</c> references that name it and the item's fields whose <c>{S:…}</c> names it.</summary>
     private List<string> Breaks(Vault vault, string field, string newName)
@@ -2511,7 +2519,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     /// <summary>Takes a notice back once it no longer holds, unless another has replaced it.</summary>
-    internal Action<string>? Withdraw { get; init; }
+    internal Action<string>? Withdraw { get; set; }
 
     // What Save last refused the draft for, until that is put right.
     private string? _refusedDraft;
@@ -2694,6 +2702,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
                 _ => $"'{path}' is no longer in this vault. Choose another item.",
             }
             : write.Problem("make your change again");
+
+        _saveEnded?.Invoke(problem is null);
 
         // Said even when the pane closed meanwhile, since the edit was not saved; only the pane's refresh is skipped.
         if (problem is not null)

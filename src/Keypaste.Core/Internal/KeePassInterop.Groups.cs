@@ -322,6 +322,14 @@ internal sealed partial class KeePassInterop
         group.DefaultAutoTypeSequence = sequence;
     }
 
+    /// <summary>Sets a group's notes, for building what KeePass and KeePassXC write; a test seam.</summary>
+    internal void SetGroupNotesUnchecked(string groupPath, string notes)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        EnsureGroup(groupPath).Notes = notes;
+    }
+
     /// <summary>
     /// Adds a group without applying any of the rules, for building the shapes KeePassXC can make
     /// and keypaste refuses to.

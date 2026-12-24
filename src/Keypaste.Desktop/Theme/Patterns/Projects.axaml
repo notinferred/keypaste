@@ -58,6 +58,10 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
 
+  <!-- A variable's row fills and is outlined past the page's edges, as an item's field is. -->
+  <Style Selector="StackPanel.item-column > ContentControl">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector="StackPanel.project-page">
     <Setter Property="Spacing" Value="{StaticResource KpItemColumnSpacing}" />
   </Style>
@@ -117,9 +121,6 @@
     <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
   </Style>
 
-  <Style Selector="ctl|FieldRow.variable-row">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
   <!-- A row with nothing under its name keeps no room for it, so every row is an item's 38. -->
   <Style Selector="ctl|FieldRow.variable-row:not(.has-notes) /template/ ContentPresenter#Detail">
     <Setter Property="IsVisible" Value="False" />

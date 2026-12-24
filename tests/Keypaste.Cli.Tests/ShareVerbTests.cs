@@ -460,6 +460,7 @@ public sealed class ShareVerbTests : IDisposable
         Assert.Contains("run `keypaste account login`", _cli.Err, StringComparison.Ordinal);
 
         Clear();
+        _cli.Prompt.Forget();
         _cli.AssertExit(ExitCode.Success, Account("login", "new@acme.dev"));
         var link = CreatePrinted();
         Assert.True(ShareLink.TryParse(link, out var id, out _));

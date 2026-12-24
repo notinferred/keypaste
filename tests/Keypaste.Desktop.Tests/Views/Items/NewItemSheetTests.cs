@@ -40,6 +40,45 @@ public sealed class NewItemSheetTests
         Assert.True(shell.Named<Button>("CancelNewItem").IsEffectivelyVisible);
     });
 
+    /// <summary>What one form was typed is gone with it: Undo in the next one brings back nothing, whichever field it was typed in.</summary>
+    [Theory]
+    [InlineData("NewItemTitle")]
+    [InlineData("NewEntryUsername")]
+    [InlineData("NewEntryUrl")]
+    [InlineData("NewItemNotes")]
+    public Task Undo_in_a_new_form_brings_back_nothing_of_the_one_before(string field) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-item-undo-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Press();
+        RenderedShell.Drain();
+        var box = Box();
+        box.Focus();
+        WindowInput.Type(shell.Window, "typed-before");
+        Assert.Equal("typed-before", box.Text);
+        items.CancelAddCommand.Press();
+        RenderedShell.Drain();
+
+        items.BeginAddCommand.Press();
+        RenderedShell.Drain();
+        box = Box();
+        box.Focus();
+        Assert.Equal(string.Empty, box.Text ?? string.Empty);
+        box.Undo();
+        box.Undo();
+        Assert.Equal(string.Empty, box.Text ?? string.Empty);
+        WindowInput.Type(shell.Window, "x");
+        box.Undo();
+        Assert.Equal(string.Empty, box.Text ?? string.Empty);
+
+        TextBox Box()
+        {
+            var named = shell.Named<Control>(field);
+            WindowInput.Reveal(shell.Window, named);
+            return named as TextBox ?? named.GetVisualDescendants().OfType<TextBox>().First();
+        }
+    });
+
     /// <summary>
     /// New item reads as an item's pane does (final 1105, A18): a header with the kind's 36 tile, then the empty title on its edit line with Name in
     /// grey, Cancel and Save at the header's right; then rows, each input borderless in the value's cell with its placeholder, Generate a quiet
@@ -222,8 +261,8 @@ public sealed class NewItemSheetTests
                 var (menu, _) = shell.OpenMenu("NewButton");
                 Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(item => Equals(item.CommandParameter, ItemTemplate.Card)));
             }, ItemTemplate.Card),
-            (newItem.Run, ItemTemplate.Login),
-            (() => shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run(), ItemTemplate.Login),
+            (() => TakeLogin(newItem.Run), ItemTemplate.Login),
+            (() => TakeLogin(shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run), ItemTemplate.Login),
             (byKind[^1].Run, TemplateChoice.All[^1].Template),
         ];
 
@@ -241,6 +280,15 @@ public sealed class NewItemSheetTests
             items.CancelAddCommand.Execute(null);
             RenderedShell.Drain();
             Assert.False(sheet.IsEffectivelyVisible);
+        }
+
+        // New item… opens New's menu, where Login is the row chosen.
+        void TakeLogin(Action openMenu)
+        {
+            openMenu();
+            RenderedShell.Drain();
+            var menu = (MenuFlyout)shell.Named<Button>("NewButton").Flyout!;
+            Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(row => row.IsSelected));
         }
     });
 

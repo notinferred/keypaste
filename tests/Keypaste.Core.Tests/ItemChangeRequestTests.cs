@@ -494,18 +494,7 @@ public sealed class ItemChangeRequestTests : IDisposable
 
         _beforeApply?.Invoke();
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        if (_saveFails)
-        {
-            return new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply, _saveFails ? new AgentSave(AgentSaveOutcome.Failed, "the disk is full") : null);
     }
 
     /// <summary>Closes the vault, gives an item the agent marks named as keypaste 1.0.0 and later releases write them, and unlocks it again.</summary>
