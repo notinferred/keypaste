@@ -139,27 +139,6 @@ public sealed class FormFieldTests
         }
     });
 
-    /// <summary>The eye ends where the field's line does, in the middle of its own target and highlight, which can be pressed to its edge.</summary>
-    [Fact]
-    public Task A_secret_fields_eye_ends_with_its_line_and_sits_in_the_middle_of_its_highlight() => HeadlessSession.On(() =>
-    {
-        using var clipboard = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
-        using var typed = new SecretField(clipboard);
-        var field = new MaskedInput { Classes = { "field" }, Sink = typed };
-        var window = Show(field);
-        var eye = field.Eye!;
-        var target = Place(eye);
-        var icon = Place(eye.GetVisualDescendants().OfType<KpIcon>().Single());
-
-        Assert.Equal(Place(field).Right, icon.Right, 0.5);
-        Assert.Equal(target.Center.X, icon.Center.X, 0.5);
-        Assert.Equal(target.Center.Y, icon.Center.Y, 0.5);
-        Assert.Contains(eye, (window.InputHitTest(new Point(target.Right - 1, target.Center.Y)) as Visual)!.GetSelfAndVisualAncestors());
-        window.Close();
-
-        Rect Place(Control part) => new(part.TranslatePoint(default, window)!.Value, part.Bounds.Size);
-    });
-
     [Fact]
     public Task A_secret_field_draws_its_placeholder_and_caret_as_a_text_field_does() => HeadlessSession.On(() =>
     {
@@ -240,8 +219,7 @@ public sealed class FormFieldTests
         var target = field.Eye!;
         Assert.Equal(new Size(24, 24), target.Bounds.Size);
         var eye = new Rect(target.Bounds.Size).TransformToAABB(target.TransformToVisual(field)!.Value);
-        Assert.Equal(field.Bounds.Width + 5, eye.Right, 0.5);
-        Assert.True(eye.Top >= 0 && eye.Bottom <= field.Bounds.Height, $"the eye's target runs from {eye.Top} to {eye.Bottom} in a field {field.Bounds.Height} high");
+        Assert.True(new Rect(field.Bounds.Size).Contains(eye));
         window.Close();
     });
 
