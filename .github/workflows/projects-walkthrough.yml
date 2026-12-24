@@ -1,0 +1,55 @@
+name: projects walkthrough
+on:
+  push:
+    branches: [probe/run-s-0024-projects]
+permissions:
+  contents: read
+concurrency:
+  group: projects-walkthrough
+  cancel-in-progress: true
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  MSBUILDDISABLENODEREUSE: '1'
+jobs:
+  walk:
+    name: ${{ matrix.version }} ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        version: ['1.0.2', today]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+          path: probe
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+          ref: ${{ matrix.version == 'today' && '87d0f3877ebdb23cfd4025ab2b84ee6eb231fa0c' || 'v1.0.2' }}
+          path: kp
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: kp/global.json
+      - id: tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools
+          key: walkthrough-3-${{ matrix.os }}-${{ matrix.version }}-87d0f3877ebdb23cfd4025ab2b84ee6eb231fa0c
+      - name: Build or download the tools
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: bash probe/walkthrough/tools.sh "${{ matrix.version }}"
+      - name: Walk through
+        run: |
+          python3 -m venv venv 2>/dev/null || python -m venv venv
+          if [ -d venv/Scripts ]; then PY=venv/Scripts/python; PTY=pywinpty==2.0.15; else PY=venv/bin/python; PTY=ptyprocess==0.7.0; fi
+          "$PY" -m pip install -q --disable-pip-version-check "$PTY" python-dotenv==1.1.1
+          "$PY" -u probe/walkthrough/walk.py "$PWD/tools" "$RUNNER_TEMP/code" "${{ matrix.version }}"
