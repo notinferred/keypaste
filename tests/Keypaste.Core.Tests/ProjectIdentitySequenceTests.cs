@@ -183,11 +183,13 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         var memberships = ProjectMemberships.Read(vault);
         var items = vault.ReadEntries().ToDictionary(entry => entry.Uuid!, entry => entry.Title, StringComparer.OrdinalIgnoreCase);
 
+        bool IsOne(string id, string other) => memberships.Places.KeyOf(id) == memberships.Places.KeyOf(other);
+
         foreach (var (item, title) in items)
         {
             foreach (var place in memberships.PlacesOf(item).Where(place => place is { Membership: StageMembership.Member, ProjectId: not null, StageId: not null }))
             {
-                Assert.True(_put.Values.Any(known => known.Contains((item, place.ProjectId!, place.StageId!))), Shown($"{title} joined {place.Project}/{place.Stage}, where nobody put it"));
+                Assert.True(_put.Values.Any(known => known.Any(put => put.Item == item && IsOne(put.Project, place.ProjectId!) && IsOne(put.Stage, place.StageId!))), Shown($"{title} joined {place.Project}/{place.Stage} ({place.ProjectId}/{place.StageId}), where nobody put it", vault, item));
             }
         }
 
@@ -198,8 +200,20 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         {
             // An ID no byte of the file holds any longer is known to nobody, and then no lasting yes is followed either.
             var isLost = !ids.Any(text => text.Contains(put.Stage, StringComparison.Ordinal));
-            Assert.True(isLost ? !memberships.Knows(put.Stage) : memberships.Of(put.Item, put.Project, put.Stage) != StageMembership.NotIn, Shown($"a refusal no longer reaches {items[put.Item]} in {put.Project}/{put.Stage}"));
+            Assert.True(isLost ? !memberships.Knows(put.Stage) : memberships.Of(put.Item, put.Project, put.Stage) != StageMembership.NotIn, Shown($"a refusal no longer reaches {items[put.Item]} in {put.Project}/{put.Stage}", vault, put.Item));
         }
+    }
+
+    /// <summary>The problem, what the file holds of the item and of the projects, and the last steps.</summary>
+    private string Shown(string problem, Vault vault, string item)
+    {
+        var held = ForeignEdit.Read(vault.Path, _password, database => database.RootGroup.GetEntries(true)
+            .Where(entry => entry.ParentGroup.Name == "projects" || string.Equals(entry.Uuid.ToHexString(), item, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(entry => entry.ParentGroup.Name == "projects"
+                ? [string.Join(' ', entry.Strings.Where(field => field.Key.StartsWith("keypaste.", StringComparison.Ordinal)).Select(field => $"{field.Key}={field.Value.ReadString()}"))]
+                : entry.History.Append(entry).Select(version => $"{string.Join(',', version.Tags)} {version.CustomData.Get("keypaste.identity")}"))
+            .ToList());
+        return Shown($"{problem}; the file holds {string.Join(" | ", held)}");
     }
 
     private void InKeypaste(string path, Action<Vault> work)
@@ -294,7 +308,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
 
     private void Step(string step) => _steps.Add(step);
 
-    private string Shown(string problem) => $"{problem} after: {string.Join("; ", _steps)}";
+    private string Shown(string problem) => $"{problem} after: {string.Join("; ", Enumerable.Reverse(_steps))}";
 
     private static string Name(string path) => Path.GetFileNameWithoutExtension(path);
 }
