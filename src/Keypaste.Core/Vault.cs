@@ -473,7 +473,6 @@ public sealed class Vault : IDisposable
     /// Opens what the file holds now with the factors this vault was opened with, and saves what opening it converted, as an unlock does,
     /// since a vault that differs from its file releases nothing.
     /// </summary>
-    /// <param name="cancellationToken">Cancelled when the vault locks, so a save still waiting for its turn writes nothing.</param>
     /// <returns>A new vault over <see cref="Path"/>. This one is left as it was, for the caller to dispose.</returns>
     /// <exception cref="InvalidMasterPasswordException">Those factors no longer open the file: another program changed them.</exception>
     /// <exception cref="HardwareKeyException">The hardware key did not answer.</exception>
@@ -485,7 +484,7 @@ public sealed class Vault : IDisposable
     /// between the two leaves the new vault changed on disk rather than stamped over what it missed. A conversion that could not be saved,
     /// as in a file nothing may write, or that is the first upgrade, which a person is asked about before it is written, stays unsaved in the copy.
     /// </remarks>
-    public Vault Reload(CancellationToken cancellationToken = default)
+    public Vault Reload()
     {
         KeePassInterop.KeyCopy key;
 
@@ -508,9 +507,9 @@ public sealed class Vault : IDisposable
 
             try
             {
-                reloaded.SaveUnlessCancelled(cancellationToken);
+                reloaded.Save();
             }
-            catch (Exception ex) when (ex is VaultException or OperationCanceledException)
+            catch (Exception ex) when (ex is VaultException or ObjectDisposedException)
             {
                 // The person still gets the file's contents; the copy says it is unsaved, and its next save writes the conversion.
             }
@@ -575,10 +574,9 @@ public sealed class Vault : IDisposable
     /// </summary>
     /// <param name="copyPath">The conflicted copy, opened with this unlock's key.</param>
     /// <param name="save">False only to say what merging would do.</param>
-    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
     /// <returns>What the merge took from the copy, or why there is no merge.</returns>
     /// <exception cref="ObjectDisposedException">This vault was closed, which closes the copies it was merging; the file is as it was.</exception>
-    public VaultMergeSave MergeConflictedCopy(string copyPath, bool save, CancellationToken cancellationToken = default)
+    public VaultMergeSave MergeConflictedCopy(string copyPath, bool save)
     {
         ArgumentNullException.ThrowIfNull(copyPath);
         KeePassInterop.KeyCopy key;
@@ -620,7 +618,7 @@ public sealed class Vault : IDisposable
 
             if (report!.TookFromOpenCopy)
             {
-                file.Commit(file.HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false, cancellationToken: cancellationToken);
+                file.Commit(file.HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false);
             }
 
             VaultBackups.Archive(Path, copyPath);
@@ -2531,14 +2529,12 @@ public sealed class Vault : IDisposable
     }
 
     /// <summary>Saves the uses <see cref="CountUse"/> counted, when they are all the save would change.</summary>
-    /// <param name="cancellationToken">Cancelled once the save must not begin writing; nothing is written then.</param>
     /// <returns>
     /// Whether it saved; false when no use is pending, a change no save wrote is, the file is gone from its path, or the save would
     /// convert an older format, leave out another program's data or change the key derivation, none of which a use is worth.
     /// </returns>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote the file, so saving would need a merge; nothing was written.</exception>
-    /// <exception cref="OperationCanceledException">Cancelled before the save began writing.</exception>
-    public bool SaveUses(CancellationToken cancellationToken = default)
+    public bool SaveUses()
     {
         lock (_state)
         {
@@ -2556,7 +2552,7 @@ public sealed class Vault : IDisposable
             return false;
         }
 
-        SaveUnlessCancelled(cancellationToken);
+        Save();
         return true;
     }
 
@@ -2565,9 +2561,8 @@ public sealed class Vault : IDisposable
     /// its own does; otherwise nothing is applied or saved.
     /// </summary>
     /// <param name="edit">The edit, such as a record of keypaste's own; it says whether it changed anything.</param>
-    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
     /// <returns>Whether it saved.</returns>
-    internal bool SaveOnly(Func<Vault, bool> edit, CancellationToken cancellationToken)
+    internal bool SaveOnly(Func<Vault, bool> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
 
@@ -2586,7 +2581,7 @@ public sealed class Vault : IDisposable
             }
         }
 
-        SaveUnlessCancelled(cancellationToken);
+        Save();
         return true;
     }
 
@@ -4600,19 +4595,6 @@ public sealed class Vault : IDisposable
         Commit(HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: !_backedUp);
     }
 
-    /// <summary>Writes the vault as <see cref="Save"/> does, unless <paramref name="cancellationToken"/> is
-    /// cancelled while the save waits behind another save in this process.</summary>
-    /// <param name="cancellationToken">Cancelled once the save must not begin writing, as when the unlock it was made under ends.</param>
-    /// <exception cref="OperationCanceledException">Cancelled before the save began writing; nothing was written.</exception>
-    /// <exception cref="VaultChangedOnDiskException">Something else wrote to <see cref="Path"/>.</exception>
-    public void SaveUnlessCancelled(CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ThrowIfRekeyed();
-
-        Commit(HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: !_backedUp, cancellationToken: cancellationToken);
-    }
-
     /// <summary>Changes the bytes a save produced, so a test can stand in for a writer that made a bad file.</summary>
     internal Func<byte[], byte[]>? AfterSerializing { set => _interop.AfterSerializing = value; }
 
@@ -5018,8 +5000,7 @@ public sealed class Vault : IDisposable
         bool backUp = false,
         bool applyFloor = true,
         KeePassInterop.KeyChange? keyChange = null,
-        Action? afterReplacing = null,
-        CancellationToken cancellationToken = default)
+        Action? afterReplacing = null)
     {
         ThrowUnlessHeld();
 
@@ -5073,8 +5054,7 @@ public sealed class Vault : IDisposable
                 backUp || mustKeepCopy ? path => keptBeforeSave = PreserveBefore(path, applyFloor && !mustKeepCopy, dropsForeignData || replacesOldFormat || upgradesFormat) : null,
                 keyChange,
                 () => _changes,
-                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes),
-                cancellationToken);
+                () => (written, changesWritten) = (_interop.TakeBase(_baseKey), _changes));
             _claim!.RememberSaveCount(_interop.SaveCount);
             afterReplacing?.Invoke();
 
@@ -5173,7 +5153,7 @@ public sealed class Vault : IDisposable
         return _lastKept;
     }
 
-    /// <summary>Whether <see cref="Dispose"/> has released the vault's key.</summary>
+    /// <summary>Whether <see cref="Dispose"/> has begun, after which nothing reads or saves the vault while its key is released.</summary>
     public bool IsClosed => Volatile.Read(ref _disposed);
 
     /// <summary>Releases the vault's key material and decrypted contents, and those of a copy still being merged or reloaded from it.</summary>
@@ -5186,6 +5166,9 @@ public sealed class Vault : IDisposable
                 return;
             }
 
+            // First, so a save the copies' closing ends knows why.
+            _disposed = true;
+
             foreach (var copy in _merging)
             {
                 copy.Dispose();
@@ -5195,7 +5178,6 @@ public sealed class Vault : IDisposable
 
             _interop.Dispose();
             CryptographicOperations.ZeroMemory(_baseKey);
-            _disposed = true;
         }
     }
 

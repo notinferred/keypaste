@@ -3,6 +3,7 @@ using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
+using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
@@ -17,9 +18,10 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// A lock closes the vault for everyone at once, and the change already being saved then still reaches the file: its save finishes on the
-/// copy nobody can reach any more, for at most ten seconds, and the key goes with it. A change still waiting for its turn is refused.
+/// copy nobody can reach any more, for at most ten seconds, and the key goes with it. One that waits for another save in this process to end is
+/// being saved too; a change of the same vault not yet begun is refused.
 /// </summary>
-/// <remarks>Alone, because the save gate is the whole process's and a lock refuses a save that finds another test's save holding it.</remarks>
+/// <remarks>Alone, because the save gate is the whole process's and some of these tests hold it.</remarks>
 [Collection(nameof(SaveGateHeld))]
 [Trait("Level", "Integration")]
 public sealed class LockDuringASaveTests
@@ -41,6 +43,9 @@ public sealed class LockDuringASaveTests
     [InlineData("import", nameof(VaultLockReason.Manual), "writing")]
     [InlineData("tag", nameof(VaultLockReason.Requested), "making")]
     [InlineData("tag", nameof(VaultLockReason.Requested), "writing")]
+    [InlineData("tag", nameof(VaultLockReason.Manual), "waiting")]
+    [InlineData("import", nameof(VaultLockReason.Manual), "waiting")]
+    [InlineData("tag", nameof(VaultLockReason.Shutdown), "waiting")]
     [InlineData("tag", nameof(VaultLockReason.Idle), "making")]
     [InlineData("tag", nameof(VaultLockReason.Closed), "making")]
     [InlineData("tag", nameof(VaultLockReason.Slept), "making")]
@@ -81,6 +86,8 @@ public sealed class LockDuringASaveTests
 
     /// <summary>A save that never ends keeps the key no longer than the limit, then writes nothing, however late it goes on.</summary>
     [Theory]
+    [InlineData("tag", "waiting")]
+    [InlineData("import", "waiting")]
     [InlineData("tag", "making")]
     [InlineData("tag", "writing")]
     [InlineData("import", "making")]
@@ -243,6 +250,8 @@ public sealed class LockDuringASaveTests
     [InlineData("agent", "writing")]
     [InlineData("terminal", "making")]
     [InlineData("terminal", "writing")]
+    [InlineData("agent", "waiting")]
+    [InlineData("terminal", "waiting")]
     public async Task A_change_asked_over_a_connection_is_saved_and_answered(string kind, string at)
     {
         await using var app = await Served.StartAsync();
@@ -275,6 +284,8 @@ public sealed class LockDuringASaveTests
     [InlineData("agent", "writing")]
     [InlineData("terminal", "making")]
     [InlineData("terminal", "writing")]
+    [InlineData("agent", "waiting")]
+    [InlineData("terminal", "waiting")]
     public async Task A_change_asked_over_a_connection_that_is_not_saved_in_time_is_refused_plainly(string kind, string at)
     {
         await using var app = await Served.StartAsync();
@@ -748,7 +759,7 @@ public sealed class LockDuringASaveTests
         return session.TryUnlock(fixture.Path_, master.Value);
     }
 
-    /// <summary>Holds a vault's next save once its bytes are made, before its turn to write, or while it writes them.</summary>
+    /// <summary>Holds a vault's next save once its bytes are made, while it waits for another save to end, or while it writes them.</summary>
     internal sealed class Held : IDisposable
     {
         private readonly ManualResetEventSlim _reached = new();
@@ -771,6 +782,10 @@ public sealed class LockDuringASaveTests
                     return bytes;
                 };
             }
+            else if (at == "waiting")
+            {
+                held.HoldTheGate();
+            }
             else
             {
                 vault.WhileWriting = _ =>
@@ -783,6 +798,31 @@ public sealed class LockDuringASaveTests
             }
 
             return held;
+        }
+
+        /// <summary>Takes the turn every save in the process waits for, until <see cref="Release"/>.</summary>
+        private void HoldTheGate()
+        {
+            using var taken = new ManualResetEventSlim();
+            var holding = new Thread(() => KeePassInterop.WhileNoSaveReplaces(() =>
+            {
+                SaveClock.WaitingForGate += OnWaiting;
+                taken.Set();
+                _release.Wait(_wait);
+                SaveClock.WaitingForGate -= OnWaiting;
+                return true;
+            }))
+            { IsBackground = true };
+            holding.Start();
+            Assert.True(taken.Wait(_wait, Token), "the gate was never free");
+        }
+
+        private void OnWaiting(long holder)
+        {
+            if (holder == KeePassInterop.HeldByAFileOperation)
+            {
+                _reached.Set();
+            }
         }
 
         internal void WaitUntilReached() => Assert.True(_reached.Wait(_wait, Token), "the save never started");

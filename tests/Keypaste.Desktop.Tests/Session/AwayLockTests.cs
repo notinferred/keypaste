@@ -88,11 +88,13 @@ public sealed class AwayLockTests
     });
 
     /// <summary>
-    /// One vault still saving locks at once like the others and holds up the computer no longer than the system's limit; that save, which
-    /// ends inside the lock's own wait, reaches the file.
+    /// One vault still saving, or waiting for another's save, locks at once like the others and holds up the computer no longer than the
+    /// system's limit; that save, which ends inside the lock's own wait, reaches the file.
     /// </summary>
-    [Fact]
-    public Task A_slow_save_holds_up_no_lock_and_reaches_the_file_after_its_vault_locks() => HeadlessSession.On(async () =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_slow_save_holds_up_no_lock_and_reaches_the_file_after_its_vault_locks(bool waits) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         using var running = await Running.UnlockedAsync(fixture);
@@ -102,13 +104,22 @@ public sealed class AwayLockTests
         await running.Shell.Clipboard.CopyAsync("SENTINEL-AWAY", "Password");
         using var writing = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        slow.Unlocked!.WhileWriting = _ =>
+        var writes = waits ? second.Session : slow;
+        writes.Unlocked!.WhileWriting = _ =>
         {
             writing.Set();
             release.Wait(TimeSpan.FromSeconds(20));
         };
-        var saving = slow.WriteAsync(vault => { vault.AddEntry(new VaultEntry { Title = "slow", Password = "x" }); return true; }, added => added);
-        await Eventually.HoldsAsync(() => writing.IsSet, TimeSpan.FromSeconds(10), "the save never started");
+
+        if (waits)
+        {
+            _ = writes.WriteAsync(vault => { vault.AddEntry(new VaultEntry { Title = "first", Password = "x" }); return true; }, added => added);
+            await Eventually.HoldsAsync(() => writing.IsSet, TimeSpan.FromSeconds(10), "the other vault's save never started");
+        }
+
+        var begun = false;
+        var saving = slow.WriteAsync(vault => { vault.AddEntry(new VaultEntry { Title = "slow", Password = "x" }); Volatile.Write(ref begun, true); return true; }, added => added);
+        await Eventually.HoldsAsync(() => writing.IsSet && Volatile.Read(ref begun), TimeSpan.FromSeconds(10), "the save never started");
         (bool Slow, bool Second, bool Third, string? Copied)? asleep = null;
 
         var sleeping = running.System.SleepAsync(() => asleep = (slow.IsUnlocked, second.Session.IsUnlocked, third.Session.IsUnlocked, running.Clipboard.Content));

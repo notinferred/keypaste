@@ -223,7 +223,7 @@ public sealed class LineEndTests : IDisposable
         }
 
         using var vault = Open();
-        var merge = vault.MergeConflictedCopy(copyPath, save: false, TestContext.Current.CancellationToken);
+        var merge = vault.MergeConflictedCopy(copyPath, save: false);
 
         Assert.Equal(VaultMergeSaveOutcome.Unchanged, merge.Outcome);
         Assert.Empty(merge.Report!.Conflicts);

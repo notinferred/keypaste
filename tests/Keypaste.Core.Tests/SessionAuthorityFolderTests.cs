@@ -618,7 +618,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         await using var beside = await AttachedAsync(owner);
         Assert.True((await beside.IsShellGrantAliveAsync(shell, Token))!.Held);
 
-        using var reloaded = _vault.Reload(Token);
+        using var reloaded = _vault.Reload();
         Volatile.Write(ref work, reloaded);
         _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
         var reply = await running.WaitAsync(_wait, Token);

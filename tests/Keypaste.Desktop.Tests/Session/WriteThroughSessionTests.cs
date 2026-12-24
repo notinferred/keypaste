@@ -13,8 +13,6 @@ namespace Keypaste.Desktop.Tests.Session;
 /// <summary>
 /// The desktop's one write path: an edit, its save, and each way that fails as an outcome a screen answers.
 /// </summary>
-/// <remarks>Alone, because the save gate is the whole process's and a lock refuses a save that finds another test's save holding it.</remarks>
-[Collection(nameof(SaveGateHeld))]
 [Trait("Level", "Integration")]
 public sealed class WriteThroughSessionTests
 {

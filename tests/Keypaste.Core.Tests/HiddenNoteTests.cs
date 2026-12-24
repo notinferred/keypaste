@@ -158,7 +158,7 @@ public sealed class HiddenNoteTests : IDisposable
         using (var vault = Open())
         {
             Assert.True(FieldTypes.StartsHidden(vault.NotesField(_item)!, ItemKind.Login));
-            Assert.False(vault.SaveUses(Token));
+            Assert.False(vault.SaveUses());
         }
 
         Assert.Equal(before, File.ReadAllBytes(VaultPath));
