@@ -1,6 +1,5 @@
 using System.Globalization;
 using KeePassLib;
-using KeePassLib.Security;
 using Keypaste.Core.Projects;
 using Xunit;
 
@@ -231,7 +230,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         }
     }
 
-    private void Elsewhere(string path, string title, Action<PwEntry> edit) =>
+    private static void Elsewhere(string path, string title, Action<PwEntry> edit) =>
         ForeignEdit.InFile(path, _password, database =>
         {
             if (database.RootGroup.GetEntries(true).FirstOrDefault(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == title) is { } entry)
