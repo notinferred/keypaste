@@ -548,6 +548,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
         Assert.Equal("npm run migrate", line.GetProperty("command").GetString());
         Assert.Equal(AuditRecord.HashOf([Program, "run", "migrate"]), line.GetProperty("command_sha256").GetString());
         Assert.Equal(["env/acme-api/variables"], line.GetProperty("entries").EnumerateArray().Select(entry => entry.GetString()));
+        Assert.Equal([_vault.EntryUuid(new EntryName("env/acme-api", "variables"))], line.GetProperty("items").EnumerateArray().Select(item => item.GetString()));
         Assert.Equal("session-one", line.GetProperty("session").GetString());
         Assert.DoesNotContain(_database, _log.Text(), StringComparison.Ordinal);
         Assert.Contains(_narration, said => said.StartsWith("released 1 variable(s) to billing-bot", StringComparison.Ordinal));
