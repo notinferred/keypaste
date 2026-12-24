@@ -316,6 +316,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Security's cards:** A finding of several lines, such as a key left in notes, touched the edges of its card. It has room above and below again.
 - **Menus of choices:** A menu that marks the choice in effect, such as the vault menu, opened with its first row lit too. It starts on the choice.
 - **A right click on a scroll bar:** It opened a menu of scroll commands that wasn't keypaste's. It opens nothing.
+- **The menu button at large text sizes, on Windows and Linux:** The title bar's menu button stays beside the window controls at every text size. On Windows at 200% in a narrow window, it sat over the end of the search box.
 - **A scroll bar with nothing below:** An item's pane could scroll by a few pixels though all of it was in view. It scrolls only when there is more.
 - **A password shared by thousands of items:** Unlocking and Security slowed down with the square of the items sharing one password. A vault where 3,000 items share one now unlocks as quickly as one where every password differs.
 - **A folder that holds Trash:** When another KeePass app keeps the vault's Trash inside a folder, deleting that folder is refused with "This folder holds the vault's Trash, so it can't be deleted." It said before that keypaste keeps the name for itself.

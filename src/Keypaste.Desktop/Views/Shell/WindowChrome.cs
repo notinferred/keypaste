@@ -85,8 +85,8 @@ internal static class WindowChrome
         _ => 0,
     };
 
-    /// <summary>Where the ≡ app menu's button sits: at the title bar's right, just before the window controls.</summary>
-    public static Thickness MenuButtonMargin => new(0, 0, CaptionButtonsWidth + Token.Of<double>("KpAppMenuGap"), 0);
+    /// <summary>Where the ≡ app menu's button sits: at the title bar's right, just before the window controls, which no zoom scales.</summary>
+    public static Thickness MenuButtonMargin(double zoom) => new(0, 0, (CaptionButtonsWidth / zoom) + Token.Of<double>("KpAppMenuGap"), 0);
 
     /// <summary>The ≡ app menu's button and the gap after it, on Windows and Linux.</summary>
     public static double MenuButtonWidth => Token.Of<double>("KpAppMenuRoom");
