@@ -160,6 +160,7 @@ public sealed class LaunchPassesTests
 
         Assert.Equal(["Command", "Directory", "OpensTerminal", "Pressed", "Preview", "Profile", "Project"], Members(typeof(LaunchClaim)));
         Assert.Equal(["Keys", "Profile", "Project", "RequiresLiveApproval", "Sources"], Members(typeof(EnvPreview)));
-        Assert.Equal(["Entry", "Field", "Key"], Members(typeof(EnvSource)));
+        Assert.Equal(["Entry", "Field", "HeldBy", "Key"], Members(typeof(EnvSource)));
+        Assert.Equal(["GroupPath", "Title", "Uuid"], Members(typeof(EntryName)));
     }
 }
