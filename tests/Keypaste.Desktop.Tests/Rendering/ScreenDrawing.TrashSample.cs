@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -147,10 +148,18 @@ internal static partial class ScreenDrawing
     private static void AskToDelete(MainWindow window, TrashViewModel trash, int chosen)
     {
         var list = window.GetVisualDescendants().OfType<ListBox>().Single(list => list.Name == "TrashRows");
+        // Where the window has room for the list alone, the first click opens its item over it, so the rows are chosen before it is narrowed.
+        var drawn = window.Width;
+        window.Width = Math.Max(drawn, _width * InterfaceZoom.Factor);
+        WindowInput.Drain();
         Click(trash.Rows[0], RawInputModifiers.None);
         Click(trash.Rows[chosen - 1], RawInputModifiers.Shift);
         Assert.Equal(chosen, trash.SelectedRows.Count);
-        WindowInput.Tap(window, window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PurgeSeveral"));
+        window.Width = drawn;
+        WindowInput.Drain();
+        var delete = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PurgeSeveral");
+        WindowInput.Reveal(window, delete);
+        WindowInput.Tap(window, delete);
         WindowInput.Drain();
 
         void Click(TrashRow row, RawInputModifiers modifiers)
