@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -38,39 +37,6 @@ public sealed class MacWindowButtonsInTheWindowTests
         });
     }
 
-    private static async Task<List<UnshownMacWindow.Reading>> ReadAsync()
-    {
-        var host = Environment.ProcessPath!;
-        var start = new ProcessStartInfo(host) { RedirectStandardOutput = true, RedirectStandardError = true };
-
-        if (Path.GetFileNameWithoutExtension(host) == "dotnet")
-        {
-            start.ArgumentList.Add(typeof(UnshownMacWindow).Assembly.Location);
-        }
-
-        start.Environment[UnshownMacWindow.Variable] = "1";
-
-        using var process = Process.Start(start)!;
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        limit.CancelAfter(TimeSpan.FromSeconds(60));
-
-        try
-        {
-            var said = process.StandardOutput.ReadToEndAsync(limit.Token);
-            var errors = process.StandardError.ReadToEndAsync(limit.Token);
-            await process.WaitForExitAsync(limit.Token);
-
-            Assert.True(process.ExitCode == 0, await errors);
-            return [.. (await said).Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Where(line => line.StartsWith('{'))
-                .Select(line => JsonSerializer.Deserialize<UnshownMacWindow.Reading>(line)!)];
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill();
-            }
-        }
-    }
+    private static async Task<List<UnshownMacWindow.Reading>> ReadAsync() =>
+        [.. (await UnshownMacWindow.AskAsync("1", Environment.ProcessPath!)).Select(line => JsonSerializer.Deserialize<UnshownMacWindow.Reading>(line)!)];
 }

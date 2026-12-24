@@ -574,16 +574,6 @@ public sealed class UnlockCardTests
         await test(card, form, keyboard, prompt);
     });
 
-    /// <summary>Avalonia's own library, loaded with no window: its panel can stand in for its window, which the card relies on to take the keyboard on a Mac.</summary>
-    [Fact]
-    public void Avalonias_panel_lays_out_as_its_window_does()
-    {
-        Assert.SkipUnless(OperatingSystem.IsMacOS(), "only a Mac has it");
-        System.Runtime.InteropServices.NativeLibrary.Load("libAvaloniaNative", typeof(Avalonia.AvaloniaNativePlatformExtensions).Assembly, null);
-
-        Assert.True(MacWindowKeyboard.LayOutAlike());
-    }
-
     /// <summary>
     /// The card's class on a Mac, on an instance no window server knows: still the panel that takes the keyboard, and Avalonia's window to
     /// Avalonia, which gives a screen reader nothing of a window that is not.
@@ -605,6 +595,27 @@ public sealed class UnlockCardTests
             bool Is(string kind) => (byte)Ask(instance, NamedSelector("isKindOfClass:"), NamedClass(kind)) != 0;
         }
     }
+
+    /// <summary>Cards come up under keypaste's menu bar icon, whose window is known even with a class AppKit puts on it to observe it.</summary>
+    [Fact]
+    public void The_menu_bar_icons_window_is_known_by_its_kind()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "only a Mac has it");
+        NativeLibrary.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
+        var observed = AllocateClass(NamedClass("NSStatusBarWindow"), "KeypasteTestsObservedStatusBarWindow", 0);
+        RegisterClass(observed);
+
+        Assert.True(MacStatusItem.IsStatusBar(NewInstance(NamedClass("NSStatusBarWindow"), 0)));
+        Assert.True(MacStatusItem.IsStatusBar(NewInstance(observed, 0)));
+        Assert.False(MacStatusItem.IsStatusBar(NewInstance(NamedClass("NSWindow"), 0)));
+        Assert.False(MacStatusItem.IsStatusBar(0));
+    }
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_allocateClassPair", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
+    private static extern nint AllocateClass(nint superclass, string name, nuint extraBytes);
+
+    [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_registerClassPair")]
+    private static extern void RegisterClass(nint type);
 
     [DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_getClass", CharSet = CharSet.Ansi, BestFitMapping = false, ThrowOnUnmappableChar = true)]
     private static extern nint NamedClass(string name);
