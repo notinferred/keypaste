@@ -186,14 +186,16 @@ internal static class RunCommand
             return FromSession(path, line.GetValue(CliOptions.Approver), set, command, launch, context);
         }
 
+        var answeredLocked = false;
+
         // A password piped in for a script is read here, never left on standard input for the child to read.
-        if (!here && context.Prompt.IsInteractive && FromHolder(path, set, command, context) is { } asked)
+        if (!here && context.Prompt.IsInteractive && FromHolder(path, set, command, context, out answeredLocked) is { } asked)
         {
             return asked;
         }
 
         // With the app open and the vault locked in it, the run waits on its unlock screen; the password is never asked here then (THREATS.md T-7).
-        if (!here && context.Prompt.IsInteractive && FromLockedApp(path, set, command, context) is { } waited)
+        if (!here && context.Prompt.IsInteractive && FromLockedApp(path, answeredLocked, set, command, context) is { } waited)
         {
             return waited;
         }
@@ -658,8 +660,9 @@ internal static class RunCommand
     /// The claim is read, never taken, so the holder is asked only where one named itself, and a run with no holder
     /// waits on no endpoint. A holder that answers and refuses ends the run with its reason, as with <c>--session</c>.
     /// </remarks>
-    private static int? FromHolder(string vaultPath, RunSet set, IReadOnlyList<string> command, CliContext context)
+    private static int? FromHolder(string vaultPath, RunSet set, IReadOnlyList<string> command, CliContext context, out bool answeredLocked)
     {
+        answeredLocked = false;
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
         // The name as well as the lock, since a container can hide the lock of an app this run can still ask.
@@ -685,7 +688,7 @@ internal static class RunCommand
             return null;
         }
 
-        var (attached, reply, refusal) = AskHolderAsync(pipe, vaultPath, request, context).GetAwaiter().GetResult();
+        (var attached, var reply, var refusal, answeredLocked) = AskHolderAsync(pipe, vaultPath, request, context).GetAwaiter().GetResult();
 
         if (!attached)
         {
@@ -701,9 +704,16 @@ internal static class RunCommand
     /// Waits, when the keypaste app has the vault open and locked, for the person to unlock it there, and then asks the app as
     /// <see cref="FromHolder"/> does; a vault left locked refuses the run, and nothing opens the vault or asks for its password here.
     /// </summary>
+    /// <remarks>An app that answered as locked, <paramref name="answeredLocked"/>, may listen for the wait only a moment later, so it is given one.</remarks>
     /// <returns>The exit code, or null when no app listens locked on the vault, or the app, once unlocked, cannot be asked for this set.</returns>
-    private static int? FromLockedApp(string vaultPath, RunSet set, IReadOnlyList<string> command, CliContext context)
+    private static int? FromLockedApp(string vaultPath, bool answeredLocked, RunSet set, IReadOnlyList<string> command, CliContext context)
     {
+        if (answeredLocked && !LockedVault.SettledAsync(vaultPath, context, CancellationToken.None).GetAwaiter().GetResult())
+        {
+            context.Refuse($"keypaste run: {NotStarted($"the keypaste app still has {OneLine(vaultPath)}; unlock it there and run this again, or use --no-session to type the password here")}");
+            return ExitCode.InternalError;
+        }
+
         var (held, refusal) = LockedVault.WaitAsync(
             vaultPath,
             "run " + string.Join(' ', command),
@@ -729,7 +739,7 @@ internal static class RunCommand
             return ExitCode.InternalError;
         }
 
-        return held == UnlockHoldOutcome.Unlocked ? FromHolder(vaultPath, set, command, context) : null;
+        return held == UnlockHoldOutcome.Unlocked ? FromHolder(vaultPath, set, command, context, out _) : null;
     }
 
     /// <summary>Why a run that could not reach the app was refused, and the way to type the password here instead, which only the person may choose while the app may have the vault.</summary>
@@ -937,9 +947,9 @@ internal static class RunCommand
     }
 
     /// <summary>Asks the process whose claim holds the vault, as <see cref="AskAsync"/> does, unless it does not hold it unlocked.</summary>
-    /// <returns>Whether the run ends with it, as it holds the vault unlocked or could not be reached, and if so its reply, or null with the reason ready to print.</returns>
+    /// <returns>Whether the run ends with it, as it holds the vault unlocked or could not be reached, and if so its reply, or null with the reason ready to print; otherwise whether the app answered as locked.</returns>
     /// <remarks>Nothing listening and a locked vault both mean nothing holds it unlocked, as <c>keypaste lock</c> reads them.</remarks>
-    private static async Task<(bool Attached, EnvReply? Reply, string Refusal)> AskHolderAsync(
+    private static async Task<(bool Attached, EnvReply? Reply, string Refusal, bool AnsweredLocked)> AskHolderAsync(
         string pipe,
         string vaultPath,
         EnvRequest request,
@@ -954,14 +964,14 @@ internal static class RunCommand
         {
             return attachment switch
             {
-                { Refusal: { } refusal } => (true, null, NotStarted(Shown(refusal))),
-                { OutOfReach: true } => (true, null, NotStarted(OutOfReach(vaultPath))),
-                _ => (false, null, string.Empty),
+                { Refusal: { } refusal } => (true, null, NotStarted(Shown(refusal)), false),
+                { OutOfReach: true } => (true, null, NotStarted(OutOfReach(vaultPath)), false),
+                _ => (false, null, string.Empty, attachment.Answered),
             };
         }
 
         var (reply, unanswered) = await ReleaseAsync(client, session, vaultPath, request, context, bound);
-        return (true, reply, unanswered);
+        return (true, reply, unanswered, false);
     }
 
     /// <summary>Sends the request to the attached owner and waits for the person's answer there.</summary>

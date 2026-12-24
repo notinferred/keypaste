@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -168,6 +169,22 @@ public sealed class RunSessionTests : IDisposable
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Equal(0, starter.Starts);
         Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_an_app_that_never_answers_the_run_never_says_no_app_has_the_vault(bool holds)
+    {
+        using var held = holds ? _harness.HoldAsTheApp() : null;
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath);
+        using var app = new NamedPipeServerStream(LockedAppEndpoint.NameFor(vault), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+        _harness.AssertExit(ExitCode.InternalError, Run("dev"));
+
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("no keypaste app", _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]

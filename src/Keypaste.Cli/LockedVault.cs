@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 
@@ -11,6 +12,9 @@ namespace Keypaste.Cli;
 /// <remarks>Nothing here opens the vault or reads a password: the password is typed only into keypaste's own window (THREATS.md T-7).</remarks>
 internal static class LockedVault
 {
+    // As long as the bridge tries again for an agent's request.
+    private static readonly TimeSpan _settleBound = TimeSpan.FromSeconds(2);
+
     /// <summary>Puts a row on the unlock screen of the app locked on <paramref name="vaultPath"/>, if one is, and returns at once.</summary>
     /// <param name="vaultPath">The vault.</param>
     /// <param name="asked">What the terminal asks, in a few plain words.</param>
@@ -30,6 +34,30 @@ internal static class LockedVault
     /// <param name="cancellationToken">Ends the attempt.</param>
     internal static ValueTask<bool> AppAnswersAsync(string vaultPath, CliContext context, CancellationToken cancellationToken) =>
         VaultConnection.LockedAppAnswersAsync(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), vaultPath, cancellationToken);
+
+    /// <summary>
+    /// Waits for an app that has just answered as locked, and may still be saving, to take requests to wait or to let the vault go.
+    /// </summary>
+    /// <param name="vaultPath">The vault.</param>
+    /// <param name="context">The terminal.</param>
+    /// <param name="cancellationToken">Ends the wait.</param>
+    /// <returns>False when it still has the vault and takes no requests once <see cref="_settleBound"/> has passed.</returns>
+    internal static async Task<bool> SettledAsync(string vaultPath, CliContext context, CancellationToken cancellationToken)
+    {
+        var asked = Stopwatch.GetTimestamp();
+
+        while (VaultClaim.AppMayHold(Home(context), vaultPath) && !await AppAnswersAsync(vaultPath, context, cancellationToken))
+        {
+            if (Stopwatch.GetElapsedTime(asked) >= _settleBound)
+            {
+                return false;
+            }
+
+            await Task.Delay(50, cancellationToken);
+        }
+
+        return true;
+    }
 
     /// <summary>Ends an unlock of <paramref name="vaultPath"/> under way in the app, for <c>keypaste lock</c>.</summary>
     /// <param name="vaultPath">The vault.</param>
@@ -94,6 +122,12 @@ internal static class LockedVault
                     },
                     context.Prompt.IsInteractive && context.ClosedApp(Home(context)) is { } closed ? new ClosedAppStart(closed, vaultPath) : null,
                     interrupted.Token);
+
+                // An app that takes the connection and never answers is there, so the command must not go on as with keypaste closed.
+                if (outcome == UnlockHoldOutcome.NoApp && await AppAnswersAsync(vaultPath, context, interrupted.Token))
+                {
+                    return (UnlockHoldOutcome.OutOfReach, string.Empty);
+                }
 
                 // Why nothing was started, as when keypaste was uninstalled; the command then goes on as with keypaste closed.
                 if (outcome == UnlockHoldOutcome.NoApp && refusal.Length > 0)
