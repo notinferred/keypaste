@@ -584,6 +584,17 @@ public sealed class SessionBrowsers : IBrowserRequests
     public string? DatabaseHash() =>
         _unlockedFor(_lifetime) is not null && _pairings.File.HomeId() is { } home ? HashOf(home) : null;
 
+    /// <inheritdoc/>
+    /// <remarks>An item's own vault is the one waited for, and a page's list waits only when no open vault can answer it.</remarks>
+    public Vault? Awaited(BrowserAct act, string uuid)
+    {
+        var open = Serving().Select(vault => vault._unlockedFor(vault._lifetime)).OfType<Vault>().ToList();
+
+        return uuid.Length > 0 ? open.Find(vault => vault.EntryNameOf(InvariantUpper.Of(uuid)) is not null)
+            : act == BrowserAct.List ? open.Find(vault => vault.AwaitsReload() == false)
+            : null;
+    }
+
     /// <summary>The database hash keypaste answers for a home of this identity.</summary>
     /// <param name="home">The home's identity, as the pairings file keeps it.</param>
     /// <returns>The hash in lowercase hex.</returns>
@@ -1299,7 +1310,9 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_lifetime.TryCommitAfter(waiting))
         {
-            return new BrowserCodeReply(BrowserOutcome.Locked, "the vault was locked before the code was filled");
+            return _lifetime.IsLive
+                ? RefuseCode(browser, pairing.Id, AuditMethod.VaultChanged, $"{_lifetime.WithdrawnBecause} before the code was filled", origin, item.Name)
+                : new BrowserCodeReply(BrowserOutcome.Locked, "the vault was locked before the code was filled");
         }
 
         var (method, reason) = Granted(fill, "filled the one-time code of the login the person picked in the page's list", fill.Continuing is null ? string.Empty : ", its one-time code");
@@ -1820,7 +1833,9 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_lifetime.TryCommitAfter(waiting))
         {
-            return Refuse(browser, pairing.Id, AuditMethod.VaultLocked, "the vault was locked before the login was filled", origin, BrowserOutcome.Locked, item.Name);
+            return _lifetime.IsLive
+                ? Refuse(browser, pairing.Id, AuditMethod.VaultChanged, $"{_lifetime.WithdrawnBecause} before the login was filled", origin, item: item.Name)
+                : Refuse(browser, pairing.Id, AuditMethod.VaultLocked, "the vault was locked before the login was filled", origin, BrowserOutcome.Locked, item.Name);
         }
 
         if (fill.Continuing is null)

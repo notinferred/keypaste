@@ -331,6 +331,28 @@ public sealed class LockedAppTests
         Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
     }
 
+    /// <summary>A vault another program saved is asked to wait for its reload only when no other vault answers, as a locked one is.</summary>
+    [Fact]
+    public async Task AListingAcrossVaults_WaitsForAVaultsReloadOnlyWhenNoneAnswers()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var client = await harness.StartAsync();
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.Names = new NamesReply(true, [new ListedEntry(new EntryName("env/dev", "STRIPE_KEY"), ["password"], [])], string.Empty, true);
+        acme.Names = new NamesReply(false, [], "the vault changed", true) { Refusal = AuditMethod.VaultChanged };
+        personal.StartApproving();
+        acme.StartApproving();
+
+        Assert.False((await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token)).IsError);
+        Assert.Equal([false], acme.ListingsReceived.Select(listing => listing.Waits));
+
+        personal.Names = acme.Names;
+        Assert.True((await client.CallToolAsync(ToolText.ListToolName, cancellationToken: Token).AsTask().WaitAsync(_wait, Token)).IsError);
+        Assert.Equal([false, false, true], acme.ListingsReceived.Select(listing => listing.Waits));
+        Assert.Equal([false, false, true], personal.ListingsReceived.Select(listing => listing.Waits));
+    }
+
     [Fact]
     public async Task ARequestThatWaits_GoesOnUnderTheUsualRules_OnceTheVaultIsUnlocked()
     {

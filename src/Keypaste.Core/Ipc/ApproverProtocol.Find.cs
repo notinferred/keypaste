@@ -69,12 +69,14 @@ public static partial class ApproverProtocol
             && TryQueryPart(root, "related_to", out var relatedTo)
             && TryQueryPart(root, "project", out var project)
             && TryOptionalKind(root, "item_kind", out var kind)
+            && TryWaits(root, out var waits)
                 ? new FindRequest(exposure, text, host, kind, relatedTo)
                 {
                     ClientLabel = Optional(root, "client_label"),
                     Vault = vault,
                     Session = session,
                     Project = project,
+                    Waits = waits,
                 }
                 : null;
 

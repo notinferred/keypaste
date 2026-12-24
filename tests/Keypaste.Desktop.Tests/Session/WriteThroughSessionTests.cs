@@ -237,6 +237,23 @@ public sealed class WriteThroughSessionTests
         Assert.Contains("MINE", onDisk);
     }
 
+    /// <summary>A field another program added gets its type saved with the reload, so nothing is left unsaved and no request is refused for it.</summary>
+    [Fact]
+    public void A_reload_saves_the_type_it_gives_a_field_another_program_added()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        Assert.Equal(WriteOutcome.Saved, session.Write(vault => Add(vault, "MINE"), added => added).Outcome);
+        ForeignEdit.InFile(fixture.Path_, TempVault.Password, database =>
+            database.RootGroup.GetEntries(true).First().Strings.Set("API key", new KeePassLib.Security.ProtectedString(true, "added elsewhere")));
+
+        Assert.Equal(ReloadOutcome.Reloaded, session.Reload().Outcome);
+
+        Assert.Equal(VaultSaveStatus.Saved, session.Unlocked!.SaveState().Status);
+        Assert.Empty(session.Unsaved);
+    }
+
     /// <summary>As the settings screen's export meets it: the edit itself finds the change, so nothing of it is in the vault.</summary>
     [Fact]
     public void A_change_on_disk_the_edit_finds_leaves_nothing_unwritten()

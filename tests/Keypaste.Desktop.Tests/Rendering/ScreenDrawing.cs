@@ -753,7 +753,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "61-title-file-unreadable");
 
         Words("changed on disk", StatusTone.Danger);
-        SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx. Agents are refused until you reload it.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), UseText.ChangedElsewhere("acme.kdbx"));
         Save(window, output, "61-title-changed-on-disk");
 
 
@@ -762,7 +762,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "61-title-changed-on-disk-720");
         window.Width = width;
 
-        SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx, and keypaste could not merge it: the file uses an older KeePass format, which keypaste does not merge; choose the newer format in KeePassXC's database settings. Agents are refused until you reload it.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), $"{UseText.ChangedElsewhere("acme.kdbx")} Reloading failed: another program has the file open.");
         Save(window, output, "61-reload-banner-merge-refused");
         SetDrawnState(shell, nameof(shell.VaultChanged), null);
 

@@ -306,9 +306,78 @@ public sealed class VaultUpgradeTests : IDisposable
         VaultUpgrade.Run(vault);
         UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
 
-        using var reloaded = vault.Reload();
+        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
 
+        Assert.Equal(VaultSaveStatus.Saved, reloaded.SaveState().Status);
         Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Note }, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region"));
+    }
+
+    /// <summary>A reload that finds the first upgrade, which an unlock asks about, writes nothing.</summary>
+    [Fact]
+    public void A_reload_never_writes_the_first_upgrade()
+    {
+        var earlier = File.ReadAllBytes(_path);
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+        File.WriteAllBytes(_path, earlier);
+
+        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+
+        Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
+        Assert.Equal(earlier, File.ReadAllBytes(_path));
+    }
+
+    /// <summary>
+    /// A merge with a file from before the upgrade put back saves the upgrade with what it takes from the open copy, whose person agreed to it;
+    /// one that takes nothing leaves the file as it is.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_merge_with_a_file_from_before_the_upgrade_saves_it_only_with_something_from_the_open_copy(bool takes)
+    {
+        var path = Path.Combine(_directory, "earlier.kdbx");
+        using (var made = ClaimedVault.Create(path, UpgradeFixture.Password))
+        {
+            made.AddEntry(new VaultEntry { Title = "site", Password = "x" });
+            made.Save();
+        }
+
+        ForeignEdit.InFile(path, UpgradeFixture.Password, database => database.RootGroup.CustomData.Remove(VaultFormat.Key));
+        var earlier = File.ReadAllBytes(path);
+        using var vault = ClaimedVault.Open(path, UpgradeFixture.Password);
+        Assert.True(VaultUpgrade.AsksFirst(vault));
+        VaultUpgrade.Run(vault);
+
+        if (takes)
+        {
+            vault.AddEntry(new VaultEntry { Title = "mine", Password = "y" });
+            vault.Save();
+        }
+
+        File.WriteAllBytes(path, earlier);
+
+        var merged = vault.MergeAnotherSave();
+        using var copy = merged.Copy!;
+
+        Assert.Equal(takes ? VaultMergeSaveOutcome.Saved : VaultMergeSaveOutcome.Updated, merged.Outcome);
+        Assert.Equal(takes ? VaultSaveStatus.Saved : VaultSaveStatus.Unsaved, copy.SaveState().Status);
+        Assert.Equal(!takes, earlier.AsSpan().SequenceEqual(File.ReadAllBytes(path)));
+    }
+
+    /// <summary>A reload whose conversion cannot be saved still gives what the file holds, and says it is unsaved.</summary>
+    [Fact]
+    public void A_reload_that_cannot_save_what_it_converted_gives_it_unsaved()
+    {
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+        vault.AddBeforeEachSave(_ => throw new VaultException("There is not enough space on the disk."));
+
+        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+
+        Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
+        Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
     }
 
     /// <summary>Importing a vault 1.0.2 wrote brings its items in as this keypaste keeps them; one a newer keypaste wrote is refused.</summary>

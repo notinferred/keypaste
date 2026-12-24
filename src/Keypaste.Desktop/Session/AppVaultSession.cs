@@ -2379,7 +2379,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             // Owned by the session once swapped in; Swap disposes it when it is not.
 #pragma warning disable CA2000
-            reloaded = vault.Reload();
+            reloaded = vault.Reload(lifetime?.Ended ?? CancellationToken.None);
 #pragma warning restore CA2000
         }
         catch (InvalidMasterPasswordException)
@@ -2401,9 +2401,24 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         lifetime?.Withdraw();
         Edited?.Invoke(this, VaultEdit.Everything);
 
-        return Swap(vault, reloaded, hardwareKey)
-            ? new ReloadResult(ReloadOutcome.Reloaded)
-            : new ReloadResult(ReloadOutcome.Locked);
+        // Read before the swap, after which a lock can close the copy.
+        var (leftBehind, unflushed) = (reloaded.TakeLeftBehind(), reloaded.TakeUnflushedSave());
+
+        if (!Swap(vault, reloaded, hardwareKey))
+        {
+            return new ReloadResult(ReloadOutcome.Locked);
+        }
+
+        lock (_gate)
+        {
+            if (ReferenceEquals(_vault, reloaded))
+            {
+                _leftBehind = leftBehind ?? _leftBehind;
+                _unflushed = unflushed;
+            }
+        }
+
+        return new ReloadResult(ReloadOutcome.Reloaded);
     }
 
     /// <summary>Merges another program's save with the open vault, as the folder watch's settle and the poll ask.</summary>

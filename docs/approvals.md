@@ -114,7 +114,7 @@ The app writes one line to `~/.keypaste/audit.jsonl` for every call it answers, 
 
 ## Limits
 
-- After another program saves the vault, the app refuses requests as `vault-changed` until it merges that save; a save it cannot merge keeps them refused until you reload or merge it in the app.
+- After another program saves the vault, requests wait until the app merges that save, or until you reload it when the app cannot merge it. Each is then decided afresh from the reloaded vault. They show no card while they wait and take no place in the line of cards: they wait where requests to a locked vault do, and the two kinds share the limit of three for each requester and twelve in all, past which one is refused as `busy`. One that has waited 45 seconds in all is refused as `vault-changed`, even when the file was saved again meanwhile. A request whose card you were already shown is refused instead, and so is a browser's fill or one-time code that a reload overtakes; pick the login again. The shell hook doesn't wait: it says once that it loaded nothing, and loads at the first prompt after the reload.
 - keypaste keeps no released value, but cannot erase what the client or a launched process kept, and locking the vault revokes nothing at the provider.
 
 [SECURITY](../SECURITY.md) and [THREATS](../THREATS.md) set out the guarantees.

@@ -260,23 +260,23 @@ public sealed class MergeTests
     }
 
     /// <summary>
-    /// G10: KeePassXC saves while the app serves an agent: the next request is refused as <c>vault-changed</c>, and once the app's
-    /// watch merges the save the one after is served from the merged copy, asked again, in the same session.
+    /// G10: KeePassXC saves while the app serves an agent: the next request waits, and once the app's watch merges the save it is
+    /// served from the merged copy, asked again, in the same session.
     /// </summary>
     [Fact]
-    public async Task KeePassXCs_save_while_the_app_serves_is_refused_then_served_merged_in_the_same_session()
+    public async Task KeePassXCs_save_while_the_app_serves_holds_the_next_request_then_serves_it_merged_in_the_same_session()
     {
         using var file = Seeded();
         await using var app = HeldByTheApp.Start(file);
         Assert.Equal("stripe-0", (await app.RequestAsync(_stripe))!.Value);
 
         EditPassword(file, "work/stripe", "kpxc-value");
-        var refused = await app.RequestAsync(_stripe);
+        var waiting = app.RequestAsync(_stripe);
+        await app.HoldsOneAsync();
+        Assert.False(waiting.IsCompleted);
         var merged = app.Merge();
-        var served = await app.RequestAsync(_stripe);
+        var served = await waiting;
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.VaultChanged), (refused!.Decision, refused.Method));
-        Assert.Null(refused.Value);
         Assert.Equal(VaultMergeSaveOutcome.Updated, merged.Outcome);
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (served!.Decision, served.Method));
         Assert.Equal("kpxc-value", served.Value);
@@ -419,6 +419,16 @@ public sealed class MergeTests
         {
             Assert.Equal(VaultSaveStatus.ChangedOnDisk, _open.SaveState().Status);
             return _owner.Authority.Merge(_open, Swap, "keypaste app");
+        }
+
+        /// <summary>Waits until a request waits in the line for a reload.</summary>
+        internal async Task HoldsOneAsync()
+        {
+            for (var left = _wait; _owner.Authority.Line.WaitingForReload.Count == 0; left -= TimeSpan.FromMilliseconds(5))
+            {
+                Assert.True(left > TimeSpan.Zero, "the request never waited for the reload");
+                await Task.Delay(5, Token);
+            }
         }
 
         internal async Task<CredentialReply?> RequestAsync(EntryName entry)

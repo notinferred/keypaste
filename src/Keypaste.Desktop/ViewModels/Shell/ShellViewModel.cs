@@ -2319,6 +2319,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
                 Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed, merge: true, MergeNotice.MachineNames(merged));
             }
+            else
+            {
+                SaySaveNotices(merged.LeftBehind, merged.Unflushed);
+            }
 
             Count();
 
@@ -2521,6 +2525,21 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Show(_current);
         ScanOf(session).Check();
         ReadVaultStatus();
+        SaySaveNotices(session.TakeLeftBehind(), session.TakeUnflushedSave());
+    }
+
+    /// <summary>Says, until dismissed, what a save could not carry over with where the copy holding it is, and that the system did not flush the save.</summary>
+    private void SaySaveNotices(VaultLeftBehind? leftBehind, bool unflushed)
+    {
+        if (leftBehind is not null)
+        {
+            Say(leftBehind.Text, stays: true);
+        }
+
+        if (unflushed)
+        {
+            Say(Vault.UnflushedText, stays: true);
+        }
     }
 
     private void OnSaved(object? sender, EventArgs e) => Post(() =>
@@ -2530,15 +2549,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             _updatedAt.Remove(session);
             ReadVaultStatus();
 
-            if (session.TakeLeftBehind() is { } leftBehind)
-            {
-                Say(leftBehind.Text, stays: true);
-            }
-
-            if (session.TakeUnflushedSave())
-            {
-                Say(Vault.UnflushedText, stays: true);
-            }
+            SaySaveNotices(session.TakeLeftBehind(), session.TakeUnflushedSave());
 
             if (session.IsUnlocked)
             {
