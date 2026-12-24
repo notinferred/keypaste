@@ -282,6 +282,82 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(2, log.Lines().Count);
     }
 
+    /// <summary>A bridge stops asking after two seconds, so while the log is busy the app keeps the line it owes and says the agent still waits.</summary>
+    [Fact]
+    public async Task An_agents_end_the_busy_log_refused_is_written_once_it_is_free_and_only_then_reads_as_gone()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+        var ended = 0;
+        waiting.Ended += (_, _) => Interlocked.Increment(ref ended);
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            waiting.Refuse(held.Token);
+
+            Assert.Empty(waiting.Waiting);
+            Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(held.Token));
+            Assert.True(waiting.StartCancellation(held.Token, _vault.Key));
+            Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
+            Assert.Equal(0, Volatile.Read(ref ended));
+            Assert.Empty(log.Lines());
+        }
+
+        await Eventually.HoldsAsync(() => Volatile.Read(ref ended) == 1, TimeSpan.FromSeconds(30), "the line was never written");
+        Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
+        Assert.True(waiting.AgentRecord(held.Token, _vault.Key));
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
+    }
+
+    /// <summary>A terminal or browser hears at once, since a browser's refusal starts its hold-back; its line follows, and its row counts until then.</summary>
+    [Fact]
+    public async Task A_terminals_end_the_busy_log_refused_is_told_at_once_and_written_once_it_is_free()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = Enumerable.Range(0, WaitingToUnlock.MostPerRequester)
+            .Select(_ => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out var _)!).ToList();
+        List<UnlockWaitEnded> ended = [];
+        waiting.Ended += (_, result) => ended.Add(result);
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            _clock.Advance(WaitingToUnlock.Expiry);
+
+            Assert.Equal(held, ended.Select(result => result.Request));
+            Assert.All(held, request => Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(request.Token)));
+            Assert.Null(waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _));
+        }
+
+        await Eventually.HoldsAsync(() => log.Lines().Count == held.Count, TimeSpan.FromSeconds(30), "a line was never written");
+        await Eventually.HoldsAsync(() => waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _vault, "run npm test", out _) is not null, TimeSpan.FromSeconds(30), "the rows still count");
+        Assert.All(log.Lines(), line => Assert.Equal("timed-out", line.GetProperty("method").GetString()));
+        Assert.Equal(held.Count, ended.Count);
+    }
+
+    /// <summary>A quit waits no longer for a busy log than before: the line goes back to the bridge, which is told the app wrote none.</summary>
+    [Fact]
+    public async Task Closing_while_the_log_is_busy_hands_the_line_back()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var held = waiting.TryAdd(UnlockWaitKind.Agent, "editor", _vault, "a value", out _)!;
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            waiting.Refuse(held.Token);
+            Assert.Null(waiting.AgentRecord(held.Token, _vault.Key));
+
+            waiting.Close();
+
+            await Eventually.HoldsAsync(() => waiting.AgentRecord(held.Token, _vault.Key) is false, TimeSpan.FromSeconds(30), "the line was not handed back");
+            Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(held.Token));
+        }
+
+        Assert.Empty(log.Lines());
+    }
+
     [Fact]
     public void Adding_and_ending_each_say_the_list_changed()
     {

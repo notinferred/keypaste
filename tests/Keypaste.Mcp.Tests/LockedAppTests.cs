@@ -1596,8 +1596,9 @@ public sealed class LockedAppTests
         Assert.Equal(failWrite ? new[] { "failed" } : [], bridge.Select(row => Text(row, "method")));
     }
 
+    /// <summary>The file stays busy until every write has failed and every bridge has stopped asking, so only the app is left to write the lines.</summary>
     [Fact]
-    public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_KeepConfirmedFailuresDistinct()
+    public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_AreEachRecordedOnceItIsFree()
     {
         await using var harness = WithNobodyHoldingTheVault();
         var channels = harness.Serve();
@@ -1629,7 +1630,7 @@ public sealed class LockedAppTests
                 await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 11 + i } });
             }
 
-            await Eventually.HoldsAsync(() => harness.CallsEnded == count, _wait, "cancelled calls did not finish");
+            await Eventually.HoldsAsync(() => harness.CallsEnded == count && Volatile.Read(ref failures) == count, _wait, "cancelled calls did not finish");
         }
 
         clock.Advance(WaitingToUnlock.Expiry);
@@ -1639,7 +1640,7 @@ public sealed class LockedAppTests
         var observed = string.Join(", ", appMethods.Concat(bridgeMethods));
         Assert.True(appMethods.Length + bridgeMethods.Length == count, $"Observed {failures} failed writes and records {observed}");
         Assert.All(appMethods, method => Assert.Equal("app/cancelled", method));
-        Assert.All(bridgeMethods, method => Assert.Equal("bridge/failed", method));
+        Assert.Empty(bridgeMethods);
         Assert.Empty(waiting.Waiting);
     }
 }
