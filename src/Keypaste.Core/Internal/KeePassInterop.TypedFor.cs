@@ -62,11 +62,38 @@ internal sealed partial class KeePassInterop
         }
 
         var key = TypedKey(field);
-        var salt = RandomNumberGenerator.GetBytes(_checkSaltBytes);
-        var check = Check(found.Entry, key, salt) ?? throw new VaultException($"'{name.Title}' holds no {field}.");
+        var check = NewCheck(found.Entry, key) ?? throw new VaultException($"'{name.Title}' holds no {field}.");
         var marks = ReadFieldMarks(found.Entry, dataKey);
-        marks[key] = (mark, $"{Convert.ToBase64String(salt)}.{check}");
+        marks[key] = (mark, check);
         found.Entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
+    }
+
+    /// <summary>Which of these fields, by their KeePass names, still hold the value their mark was made for.</summary>
+    private static List<string> HoldingMarks(PwEntry entry, IReadOnlyList<string> names, string dataKey) =>
+        [.. ReadFieldMarks(entry, dataKey).Where(held => names.Contains(held.Key, StringComparer.Ordinal) && Holds(entry, held.Key, held.Value.Check)).Select(held => held.Key)];
+
+    /// <summary>Binds these fields' marks to the values they hold now.</summary>
+    private static void RenewMarks(PwEntry entry, List<string> names, string dataKey)
+    {
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        var marks = ReadFieldMarks(entry, dataKey);
+
+        foreach (var name in names)
+        {
+            marks[name] = (marks[name].Mark, NewCheck(entry, name)!);
+        }
+
+        entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
+    }
+
+    private static string? NewCheck(PwEntry entry, string key)
+    {
+        var salt = RandomNumberGenerator.GetBytes(_checkSaltBytes);
+        return Check(entry, key, salt) is { } check ? $"{Convert.ToBase64String(salt)}.{check}" : null;
     }
 
     private TypedMark? MarkedFor(EntryName name, string field, string dataKey)
