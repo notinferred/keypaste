@@ -419,6 +419,62 @@ public static class SmartGroups
         return merged;
     }
 
+    /// <summary>
+    /// Merges a conflicted copy's smart groups with the vault's, which have no version both last shared to compare with. One only
+    /// the vault holds stays, since losing a rule costs more than deleting it again. One only the copy holds comes in, unless both share a
+    /// change later than it, which reads as the vault having deleted it. The later of two versions wins.
+    /// </summary>
+    /// <param name="mine">The copy's groups.</param>
+    /// <param name="theirs">The vault's groups.</param>
+    /// <param name="sharedUntil">When both sides last shared a change, to the second.</param>
+    /// <param name="now">The date given to a group that comes in without one, so that a later deletion of it can be told.</param>
+    /// <param name="replaced">Gains the name of each version that lost.</param>
+    /// <param name="outcomes">Gains each group only one side held.</param>
+    /// <returns>The merged groups: the vault's order, then what only the copy added.</returns>
+    internal static IReadOnlyList<SmartGroup> MergeForked(
+        IReadOnlyList<SmartGroup> mine,
+        IReadOnlyList<SmartGroup> theirs,
+        DateTimeOffset sharedUntil,
+        DateTimeOffset now,
+        List<string> replaced,
+        List<MergeSmartGroup> outcomes)
+    {
+        var mineById = mine.ToDictionary(group => group.Id, StringComparer.Ordinal);
+        var theirIds = theirs.Select(group => group.Id).ToHashSet(StringComparer.Ordinal);
+        List<SmartGroup> merged = [];
+
+        foreach (var their in theirs)
+        {
+            if (mineById.TryGetValue(their.Id, out var my))
+            {
+                merged.Add(my.Equals(their) ? their : Later(my, their, replaced));
+            }
+            else
+            {
+                merged.Add(their);
+                outcomes.Add(new MergeSmartGroup(their.Name, MergeSmartGroupOutcome.Kept));
+            }
+        }
+
+        foreach (var my in mine.Where(group => !theirIds.Contains(group.Id)))
+        {
+            if (Deleted(my))
+            {
+                outcomes.Add(new MergeSmartGroup(my.Name, MergeSmartGroupOutcome.LeftOut));
+            }
+            else
+            {
+                merged.Add(my with { Changed = my.Changed ?? now });
+                outcomes.Add(new MergeSmartGroup(my.Name, MergeSmartGroupOutcome.Added));
+            }
+        }
+
+        return merged;
+
+        // Whole seconds, as the vault's other times are kept, and an equal second proves nothing.
+        bool Deleted(SmartGroup group) => group.Changed is { } changed && changed.ToUnixTimeSeconds() < sharedUntil.ToUnixTimeSeconds();
+    }
+
     /// <summary>The later of two changed versions, the file's on a tie, naming the other as replaced.</summary>
     private static SmartGroup Later(SmartGroup mine, SmartGroup theirs, List<string> replaced)
     {

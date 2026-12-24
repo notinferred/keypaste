@@ -237,15 +237,15 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         List<string> names = [.. report.Taken.Take(20).Select(EntryName.Shown)];
         var more = report.Taken.Count > names.Count ? string.Create(CultureInfo.InvariantCulture, $", and {report.Taken.Count - names.Count} more") : string.Empty;
-        var deletions = MergeNotice.DeletionsOfConflictedCopy(report);
-        var taken = report.Taken.Count == 0
-            ? "This copy has nothing your vault doesn't. Merging only moves it in with the backups."
-            : string.Create(CultureInfo.InvariantCulture, $"{report.Taken.Count} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.");
-        row.Review = (report.Taken.Count, deletions) switch
+        var differences = MergeNotice.DifferencesOfConflictedCopy(report);
+        var taken = string.Create(CultureInfo.InvariantCulture, $"{report.Taken.Count} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.");
+        row.Review = (report.Taken.Count, differences) switch
         {
+            (0, "") when report.TookFromOpenCopy => "This copy has no items to bring in, only details such as an item's history or keypaste's own records, which merging takes.",
+            (0, "") => "This copy has no item, folder or saved search your vault doesn't. Merging only moves it in with the backups.",
+            (0, _) => differences,
             (_, "") => taken,
-            (0, _) => deletions,
-            _ => $"{taken} {deletions}",
+            _ => $"{taken} {differences}",
         };
     }
 
@@ -257,9 +257,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             row.Review = null;
             Message = $"Merged {row.Name} and moved it in with this vault's backups.";
 
-            if (merged.Report is { } report && MergeNotice.DeletionsOfConflictedCopy(report) is { Length: > 0 } deletions)
+            if (merged.Report is { } report && MergeNotice.DifferencesOfConflictedCopy(report) is { Length: > 0 } differences)
             {
-                Message = $"{Message} {deletions}";
+                Message = $"{Message} {differences}";
             }
 
             if (merged.LeftBehind is { } leftBehind)
