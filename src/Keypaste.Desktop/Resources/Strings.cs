@@ -207,6 +207,8 @@ public static class Strings
     public static string ChangeTheTypeBackToGiveLess => Manager.GetString("ChangeTheTypeBackToGiveLess", CultureInfo.CurrentUICulture)!;
     public static string ChangeTheYubiKey => Manager.GetString("ChangeTheYubiKey", CultureInfo.CurrentUICulture)!;
     public static string ChangeToValue => Manager.GetString("ChangeToValue", CultureInfo.CurrentUICulture)!;
+    public static string ChangeTypeEllipsis => Manager.GetString("ChangeTypeEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string ChangeTypeOfValue => Manager.GetString("ChangeTypeOfValue", CultureInfo.CurrentUICulture)!;
     public static string ChangeTypes => Manager.GetString("ChangeTypes", CultureInfo.CurrentUICulture)!;
     public static string ChangeValue => Manager.GetString("ChangeValue", CultureInfo.CurrentUICulture)!;
     public static string ChangeWhichItem => Manager.GetString("ChangeWhichItem", CultureInfo.CurrentUICulture)!;
@@ -1384,14 +1386,9 @@ public static class Strings
     public static string StartsHidden => Manager.GetString("StartsHidden", CultureInfo.CurrentUICulture)!;
     public static string StartsHiddenLabel => Manager.GetString("StartsHiddenLabel", CultureInfo.CurrentUICulture)!;
     public static string StartsHiddenOnceYouLeaveTheRow => Manager.GetString("StartsHiddenOnceYouLeaveTheRow", CultureInfo.CurrentUICulture)!;
+    public static string StartsHiddenOnceYouSave => Manager.GetString("StartsHiddenOnceYouSave", CultureInfo.CurrentUICulture)!;
     public static string StartsLockedWithNoWindow => Manager.GetString("StartsLockedWithNoWindow", CultureInfo.CurrentUICulture)!;
     public static string StatusThenReading => Manager.GetString("StatusThenReading", CultureInfo.CurrentUICulture)!;
-    public static string ChangeTypeEllipsis => Manager.GetString("ChangeTypeEllipsis", CultureInfo.CurrentUICulture)!;
-
-    public static string ChangeTypeOfValue => Manager.GetString("ChangeTypeOfValue", CultureInfo.CurrentUICulture)!;
-
-    public static string StartsHiddenOnceYouSave => Manager.GetString("StartsHiddenOnceYouSave", CultureInfo.CurrentUICulture)!;
-
     public static string StaysHiddenAfterYouSave => Manager.GetString("StaysHiddenAfterYouSave", CultureInfo.CurrentUICulture)!;
     public static string StaysUntilTheRestIsRemoved => Manager.GetString("StaysUntilTheRestIsRemoved", CultureInfo.CurrentUICulture)!;
     public static string StopAllowing => Manager.GetString("StopAllowing", CultureInfo.CurrentUICulture)!;

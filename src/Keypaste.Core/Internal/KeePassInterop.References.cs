@@ -63,11 +63,13 @@ internal sealed partial class KeePassInterop
             visited.Add(draft);
         }
 
+        List<ReferenceStep> steps = [];
+
         for (var depth = 0; depth < FieldReferences.MaximumDepth; depth++)
         {
             if (!FieldReferences.TryTarget(value, out var target))
             {
-                return FollowedReference.Refused(ReferenceProblem.NotFollowed, _referenceRefused);
+                return FollowedReference.Refused(ReferenceProblem.NotFollowed, _referenceRefused, steps);
             }
 
             (PwGroup Group, PwEntry Entry)? found;
@@ -86,7 +88,7 @@ internal sealed partial class KeePassInterop
 
                 if (named.Count > 1)
                 {
-                    return FollowedReference.Refused(ReferenceProblem.SeveralItems, "is a reference to a name more than one item has");
+                    return FollowedReference.Refused(ReferenceProblem.SeveralItems, "is a reference to a name more than one item has", steps);
                 }
 
                 found = named.Count == 1 ? named[0] : null;
@@ -94,17 +96,19 @@ internal sealed partial class KeePassInterop
 
             if (found is not { } source)
             {
-                return FollowedReference.Refused(ReferenceProblem.ItemGone, "is a reference to an item the vault no longer has", target);
+                return FollowedReference.Refused(ReferenceProblem.ItemGone, "is a reference to an item the vault no longer has", steps, target);
             }
 
             if (ValueOf(source.Entry, target.Field) is not { } held)
             {
-                return FollowedReference.Refused(ReferenceProblem.FieldGone, "is a reference to a field its item doesn't have", target, NameOf(source));
+                return FollowedReference.Refused(ReferenceProblem.FieldGone, "is a reference to a field its item doesn't have", steps, target, NameOf(source));
             }
+
+            steps.Add(new ReferenceStep(source.Entry.Uuid.ToHexString(), target.Field));
 
             if (!visited.Add(Visit(source.Entry, target.Field)))
             {
-                return FollowedReference.Refused(ReferenceProblem.Loop, "is a reference that leads back to itself");
+                return FollowedReference.Refused(ReferenceProblem.Loop, "is a reference that leads back to itself", steps);
             }
 
             if (!FieldReferences.IsReference(held))
@@ -123,13 +127,14 @@ internal sealed partial class KeePassInterop
                     target.Field,
                     held,
                     type,
-                    PlaceholderFieldsOf(source.Entry, groupPath, follow: false));
+                    PlaceholderFieldsOf(source.Entry, groupPath, follow: false),
+                    steps);
             }
 
             value = held;
         }
 
-        return FollowedReference.Refused(ReferenceProblem.TooLong, $"is a reference that passes through more than {FieldReferences.MaximumDepth} references");
+        return FollowedReference.Refused(ReferenceProblem.TooLong, $"is a reference that passes through more than {FieldReferences.MaximumDepth} references", steps);
     }
 
     private EntryName NameOf((PwGroup Group, PwEntry Entry) found)
