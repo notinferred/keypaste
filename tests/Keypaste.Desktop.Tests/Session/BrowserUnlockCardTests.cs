@@ -158,6 +158,10 @@ public sealed class BrowserUnlockCardTests
         using var held = LockDuringASaveTests.Held.At(first.Unlocked!, "writing");
         var saving = first.WriteAsync(vault => vault.AddTag(new EntryName(string.Empty, "example"), "first"), added => added);
         held.WaitUntilReached();
+        // Behind a change held as its bytes are made: the held file keeps every other from being written, and an import begun before the lock is saved.
+        using var alsoHeld = LockDuringASaveTests.Held.At(acme.Session.Unlocked!, "making");
+        var alsoSaving = acme.Session.WriteAsync(vault => vault.AddTag(new EntryName(string.Empty, "example"), "first"), added => added);
+        alsoHeld.WaitUntilReached();
         Import(first, "one.csv");
         Import(first, "two.csv");
         Import(acme.Session, "three.csv");
@@ -172,8 +176,9 @@ public sealed class BrowserUnlockCardTests
             TimeSpan.FromSeconds(10),
             "the lock screen waited for the save");
         held.Release();
+        alsoHeld.Release();
         await locking;
-        await saving;
+        await Task.WhenAll(saving, alsoSaving);
 
         await running.UnlockOnCardAsync();
         await SaysAsync("one.csv");
