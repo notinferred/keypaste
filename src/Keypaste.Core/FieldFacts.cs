@@ -138,19 +138,33 @@ public static class FieldFacts
     private static bool TryReadOpenSsh(string value, out PrivateKeyFacts? facts)
     {
         facts = null;
+
+        if (OpenSshPublicKey(value) is not { } publicKey)
+        {
+            return false;
+        }
+
+        var kind = Encoding.ASCII.GetString(new WireReader(publicKey, 0).String());
+        facts = new PrivateKeyFacts(KindOf(kind), "SHA256:" + Convert.ToBase64String(SHA256.HashData(publicKey)).TrimEnd('='));
+        return true;
+    }
+
+    /// <summary>The public half an OpenSSH private key holds in the clear, as SSH writes one, or null when the value is not such a key.</summary>
+    internal static byte[]? OpenSshPublicKey(string value)
+    {
         var begin = value.IndexOf(_openSshBegin, StringComparison.Ordinal);
         var end = value.IndexOf(_openSshEnd, StringComparison.Ordinal);
 
         if (begin < 0 || end < begin)
         {
-            return false;
+            return null;
         }
 
         var body = Convert.FromBase64String(string.Concat(value[(begin + _openSshBegin.Length)..end].Where(c => !char.IsWhiteSpace(c))));
 
         if (!body.AsSpan().StartsWith(_openSshMagic))
         {
-            return false;
+            return null;
         }
 
         var reader = new WireReader(body, _openSshMagic.Length);
@@ -158,15 +172,7 @@ public static class FieldFacts
         _ = reader.String(); // KDF
         _ = reader.String(); // KDF options
 
-        if (reader.UInt32() < 1)
-        {
-            return false;
-        }
-
-        var publicKey = reader.String().ToArray();
-        var kind = Encoding.ASCII.GetString(new WireReader(publicKey, 0).String());
-        facts = new PrivateKeyFacts(KindOf(kind), "SHA256:" + Convert.ToBase64String(SHA256.HashData(publicKey)).TrimEnd('='));
-        return true;
+        return reader.UInt32() < 1 ? null : reader.String().ToArray();
     }
 
     private static bool TryReadPkcs(string value, out PrivateKeyFacts? facts)

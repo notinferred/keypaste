@@ -137,6 +137,32 @@ public sealed class FieldMenuTests
             rows.Where(row => row.InputGesture is not null).Select(row => ((string)row.Header!, row.InputGesture!)));
     });
 
+    /// <summary>A private key's menu takes another key, by the keys it shows, and never offers a password in its place.</summary>
+    [Fact]
+    public Task A_private_keys_menu_pastes_and_imports_another_key() => HeadlessSession.On(() =>
+    {
+        using var made = System.Security.Cryptography.ECDsa.Create();
+        var key = made.ExportPkcs8PrivateKeyPem();
+        using var shell = new RenderedShell("keypaste-field-menu-key-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("Private key", "not a key yet", Type: FieldType.PrivateKey)]);
+        });
+        Open(shell);
+
+        var menu = RightClick(shell, Row(shell, "Private key"));
+        Assert.Equal(["Private key", "Edit", "Copy name", "-", "Paste a private key", "Import a file…", "Type and rules…", "Remove field"], Headers(menu));
+        Assert.Equal(new KeyGesture(Key.V, _shown), menu.Items.OfType<MenuItem>().Single(row => row.Header as string == "Paste a private key").InputGesture);
+        menu.Hide();
+
+        shell.Clipboard.Plant(key);
+        Row(shell, "Private key").Focus(NavigationMethod.Tab);
+        shell.Window.KeyPressQwerty(PhysicalKey.V, _shown == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.V, _shown == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Session.Unlocked!.ReadField(new EntryName(string.Empty, "box"), "Private key") == key + "\n"; }, TimeSpan.FromSeconds(10), "the key was not pasted");
+        AutomationSurface.AssertNothingExposes(shell.Window, key.Split('\n')[1]);
+    });
+
     /// <summary>Each system's own keys are shown: ⌘ on a Mac, Ctrl elsewhere.</summary>
     [Theory]
     [InlineData(true, KeyModifiers.Meta)]

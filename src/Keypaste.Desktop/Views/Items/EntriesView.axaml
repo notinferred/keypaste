@@ -639,6 +639,21 @@
                     <TextBlock Classes="gives-way" Text="{x:Static res:Strings.CopyPublicKey}" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
+                <!-- A certificate is renewed by its file, so its item's header takes the new one. -->
+                <Button x:Name="ReplaceCertificate" Classes="capsule" Command="{Binding ReplaceCertificateCommand}"
+                        AutomationProperties.Name="{x:Static res:Strings.ReplaceTheCertificate}">
+                  <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="OffersReplaceCertificate" />
+                        <Binding Path="IsViewing" />
+                        <Binding Path="!History.IsOpen" />
+                    </MultiBinding>
+                  </Button.IsVisible>
+                  <StackPanel Classes="mark-words">
+                    <ctl:KpIcon Classes="small" Icon="upload" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Static res:Strings.ReplaceX64ca19}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
                 <!-- The history in place of the fields (DESIGN 208): its one way back. -->
                 <Button x:Name="BackToFields" Classes="capsule" IsVisible="{Binding History.IsOpen}" Command="{Binding History.ToggleCommand}"
                         AutomationProperties.Name="{x:Static res:Strings.BackToFields}">
