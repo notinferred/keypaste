@@ -49,7 +49,7 @@ public sealed class ProjectMembershipTests : IDisposable
         Assert.Equal(StageMembership.NotIn, memberships.Of(_item, _shop, "aaaaaaaa"));
         Assert.Equal(StageMembership.NotIn, memberships.Of(_item, "aaaaaaaa"));
         Assert.Equal(StageMembership.NotIn, memberships.Of(Uuid(vault, "loose"), _shop));
-        Assert.Equal([new ItemPlace(_shop, _prod, "shop", "prod", StageMembership.Member)], memberships.PlacesOf(_item));
+        Assert.Equal([new ProjectItemPlace(_shop, _prod, "shop", "prod", StageMembership.Member)], memberships.PlacesOf(_item));
         Assert.True(memberships.Knows(_shop) && memberships.Knows(_prod));
         Assert.False(memberships.Knows("aaaaaaaa"));
     }

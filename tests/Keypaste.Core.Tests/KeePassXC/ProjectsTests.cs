@@ -33,15 +33,13 @@ public sealed class ProjectsTests
     }
 
     [Fact]
-    public void KeePassXC_reads_the_tags_keypaste_adds_and_removes_beside_a_projects_record_with_a_group_tag_kept()
+    public void KeePassXC_reads_the_tags_keypaste_adds_and_removes_with_the_files_version_and_group_tag_kept()
     {
         using var plain = Imported(TaggedSeed(groupTag: false));
         Assert.Equal(0, File.ReadAllBytes(plain.Path_)[8]);
         Tag(plain, vault => vault.AddTag(_stripe, "env:billing:prod"));
         Assert.Equal(["env:billing", "env:billing:prod", "finance"], Tags(plain, "services/Stripe"));
-
-        // The project's record, made with its first tag, needs KDBX 4.1.
-        Assert.Equal(1, File.ReadAllBytes(plain.Path_)[8]);
+        Assert.Equal(0, File.ReadAllBytes(plain.Path_)[8]);
         Tag(plain, vault => vault.RemoveTags(_stripe, ["env:billing"]));
         Assert.Equal(["env:billing:prod", "finance"], Tags(plain, "services/Stripe"));
 

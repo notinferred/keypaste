@@ -199,7 +199,9 @@ internal sealed partial class KeePassInterop
             CreationTime = home.CreationTime,
             ExpiryTime = home.CreationTime,
             LastAccessTime = since,
-            LocationChanged = since,
+
+            // Its place is the home item's, so a person's later move of it on another copy, such as to the Trash, wins there.
+            LocationChanged = IsInBin(home.ParentGroup) ? home.CreationTime : home.LocationChanged,
         };
         SetField(own, PwDefs.TitleField, FreeTitle(group, name));
         SetField(own, PwDefs.UserNameField, string.Empty);

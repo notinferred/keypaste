@@ -100,25 +100,17 @@ public sealed class VaultTagTests : IDisposable
     }
 
     [Fact]
-    public void An_entry_tag_leaves_the_file_KDBX_4_0_until_a_project_has_its_record_and_group_tags_are_never_read()
+    public void An_entry_tag_leaves_the_file_KDBX_4_0_and_group_tags_are_never_read()
     {
         var path = NewVaultPath();
 
         using (var vault = Seeded(path))
         {
-            vault.AddTag(_stripe, "finance");
-            vault.Save();
-        }
-
-        Assert.Equal(KdbxVersion(path), (4, 0));
-
-        using (var vault = ClaimedVault.Open(path, _master))
-        {
             vault.AddTag(_stripe, "env:billing:prod");
             vault.Save();
         }
 
-        Assert.Equal(KdbxVersion(path), (4, 1));
+        Assert.Equal(KdbxVersion(path), (4, 0));
 
         using var reopened = ClaimedVault.Open(path, _master);
         Assert.Empty(reopened.Tags(_database)!);

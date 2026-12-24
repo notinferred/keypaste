@@ -316,6 +316,74 @@ public sealed class VaultSplitTests : IDisposable
         Assert.Equal("FOO", Assert.Single(vault.ConvertToCurrentFormat().InTrash).Title);
     }
 
+    /// <summary>The upgrade of one copy makes the item again where the <c>.env</c> item was, which is no move, so the person's stays.</summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void A_split_item_put_in_the_trash_stays_there_when_the_other_copy_is_upgraded_apart(int upgraded)
+    {
+        Upgrade(A, 2);
+        Remove(A, 3, _foo, forGood: false);
+        Upgrade(B, upgraded);
+
+        InEitherOrder((path, _) =>
+        {
+            Assert.Equal(["BAR"], Live(path).Select(item => item.Field));
+            Assert.Equal("foo-1", InTrash(path, "FOO"));
+        });
+    }
+
+    [Fact]
+    public void Two_values_set_in_one_second_leave_the_same_one_in_use_whichever_copy_merges()
+    {
+        Upgrade(A, 2);
+        Upgrade(B, 2);
+        Set(A, 4, _foo, "foo-a");
+        Set(B, 4, _foo, "foo-b");
+        Set(A, 4, _bar, "bar-a");
+        Set(B, 4, _bar, "bar-b");
+        List<string> kept = [];
+
+        InEitherOrder((path, report) =>
+        {
+            Assert.Equal(2, report.Conflicts.Count);
+            Assert.Equal(["foo-a", "foo-b"], History(path, "FOO").Append(Current(path, "FOO").Value).Select(value => value.Split('@')[0]).Where(value => value != "foo-1").Distinct().Order(StringComparer.Ordinal));
+            kept.Add($"{Current(path, "FOO").Value} {Current(path, "BAR").Value}");
+        });
+
+        Assert.Equal(kept[0], kept[1]);
+    }
+
+    [Fact]
+    public void One_value_set_on_both_copies_on_different_days_is_no_conflict()
+    {
+        Upgrade(A, 2);
+        Upgrade(B, 2);
+        Set(A, 3, _foo, "foo-both");
+        Set(B, 4, _foo, "foo-both");
+
+        InEitherOrder((path, report) =>
+        {
+            Assert.Empty(report.Conflicts);
+            Assert.Equal(("foo-both", Day(4)), Current(path, "FOO"));
+        });
+    }
+
+    [Fact]
+    public void A_split_item_numbered_on_one_copy_for_another_item_of_its_name_there_is_no_conflict()
+    {
+        ForeignEdit.InFile(B, _password, database => AddHome(Home(database).ParentGroup, "FOO", "ops", ("NOTE", "mine")));
+        Upgrade(A, 2);
+        Upgrade(B, 3);
+        Assert.Equal("FOO (2)", Live(B).Single(item => item.Field == "FOO").Title);
+
+        InEitherOrder((path, report) =>
+        {
+            Assert.Empty(report.Conflicts);
+            Assert.Equal([("FOO", "mine"), ("FOO (2)", "foo-1")], Live(path).Where(item => item.Title.StartsWith("FOO", StringComparison.Ordinal)).Select(item => (item.Title, item.Value)).Order());
+        });
+    }
+
     [Theory]
     [InlineData(2, false)]
     [InlineData(3, false)]

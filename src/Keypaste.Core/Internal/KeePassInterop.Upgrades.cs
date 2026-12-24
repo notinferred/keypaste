@@ -25,7 +25,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Converts, in memory, every shape an earlier format or another program wrote into the current one and writes the current format
-    /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them.
+    /// version: retired type tokens and kind names, untyped fields, variables leaving home items with the records and references naming them, and an ID for each project, stage and tagged item.
     /// </summary>
     /// <returns>What changed.</returns>
     internal VaultShapeChanges ConvertShapes()
@@ -33,6 +33,7 @@ internal sealed partial class KeePassInterop
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var earlier = (FormatVersion ?? 0) < VaultFormat.Current;
+        var seeds = earlier ? ReadProjectIdSeeds() : null;
         var renamed = RenameRetiredTokens();
         var kinds = RenameFormerKinds();
         var typed = GuessUntypedFields();
@@ -40,6 +41,12 @@ internal sealed partial class KeePassInterop
         List<SplitVariable> followed = [.. split.Moved, .. split.Settled];
         Projects.ProjectRecords.FollowSplit(ReadProjectRecords(), followed, WriteProjectRecord);
         var references = FollowSplitReferences(followed);
+
+        if (seeds is not null)
+        {
+            GiveProjectIds(seeds);
+        }
+
         WriteFormatVersion();
 
         return new VaultShapeChanges(earlier, renamed, typed, split.Moved.Count, split.Retired, references) { KindsRenamed = kinds, Moved = split.Moved, InTrash = split.InTrash };

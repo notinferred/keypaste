@@ -26,7 +26,7 @@ public enum StageMembership
 /// <param name="Project">The project's name.</param>
 /// <param name="Stage">The stage's name.</param>
 /// <param name="Membership">What the item is to the stage.</param>
-public sealed record ItemPlace(string? ProjectId, string? StageId, string Project, string Stage, StageMembership Membership);
+public sealed record ProjectItemPlace(string? ProjectId, string? StageId, string Project, string Stage, StageMembership Membership);
 
 /// <summary>
 /// Which projects and stages each item is in, by their IDs, read once from a vault: the one answer agents' access is decided by.
@@ -154,7 +154,7 @@ public sealed class ProjectMemberships
     /// <summary>Every place an item's tags or links name, the old one and the new alike where they disagree.</summary>
     /// <param name="item">The item's UUID.</param>
     /// <returns>Each place once; none for an item of no project.</returns>
-    public IReadOnlyList<ItemPlace> PlacesOf(string item)
+    public IReadOnlyList<ProjectItemPlace> PlacesOf(string item)
     {
         ArgumentNullException.ThrowIfNull(item);
 
@@ -163,7 +163,7 @@ public sealed class ProjectMemberships
             return [];
         }
 
-        Dictionary<(string Project, string Stage), ItemPlace> found = [];
+        Dictionary<(string Project, string Stage), ProjectItemPlace> found = [];
 
         foreach (var link in held.EveryLink)
         {
@@ -175,7 +175,7 @@ public sealed class ProjectMemberships
             Add(
                 project,
                 stage?.Key ?? link.Stage,
-                new ItemPlace(
+                new ProjectItemPlace(
                     place?.Id ?? link.Project,
                     stage?.Id ?? (link.Stage.Length == 0 ? null : link.Stage),
                     place?.Names[0] ?? link.Named?.Project ?? string.Empty,
@@ -187,7 +187,7 @@ public sealed class ProjectMemberships
         {
             if (_places.LiveNamed(named.Project).Count == 0 && !held.EveryLink.Any(link => link.Named == named))
             {
-                Add(string.Empty, named.ToString(), new ItemPlace(null, null, named.Project, named.Environment, held.IsNew ? StageMembership.Member : StageMembership.Asks));
+                Add(string.Empty, named.ToString(), new ProjectItemPlace(null, null, named.Project, named.Environment, held.IsNew ? StageMembership.Member : StageMembership.Asks));
             }
 
             foreach (var project in _places.LiveMeant(named.Project).Where(project => project.IsNamed(named.Project) || !IsCertain(held, named)))
@@ -196,12 +196,12 @@ public sealed class ProjectMemberships
 
                 foreach (var stage in stages)
                 {
-                    Add(project.Key, stage.Key, new ItemPlace(project.Id, stage.Id, named.Project, named.Environment, Of(held, project.Key, stage.Key)));
+                    Add(project.Key, stage.Key, new ProjectItemPlace(project.Id, stage.Id, named.Project, named.Environment, Of(held, project.Key, stage.Key)));
                 }
 
                 if (stages.Count == 0)
                 {
-                    Add(project.Key, named.Environment, new ItemPlace(project.Id, null, named.Project, named.Environment, OfUnlinkedTag(held, named, project)));
+                    Add(project.Key, named.Environment, new ProjectItemPlace(project.Id, null, named.Project, named.Environment, OfUnlinkedTag(held, named, project)));
                 }
             }
         }
@@ -212,14 +212,14 @@ public sealed class ProjectMemberships
             {
                 foreach (var stage in project.LiveStages(lost.Environment))
                 {
-                    Add(project.Key, stage.Key, new ItemPlace(project.Id, stage.Id, lost.Project, lost.Environment, StageMembership.Left));
+                    Add(project.Key, stage.Key, new ProjectItemPlace(project.Id, stage.Id, lost.Project, lost.Environment, StageMembership.Left));
                 }
             }
         }
 
         return [.. found.Values];
 
-        void Add(string project, string stage, ItemPlace place) =>
+        void Add(string project, string stage, ProjectItemPlace place) =>
             found[(project, stage)] = found.TryGetValue((project, stage), out var held)
                 ? held with { Membership = Strictest(held.Membership, place.Membership) }
                 : place;

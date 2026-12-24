@@ -868,7 +868,7 @@ public static class ProjectRecords
             return record;
         }
 
-        var given = record.Stages.Skip(held).ToDictionary(stage => stage.Name, stage => stage.Id, StringComparer.Ordinal);
+        var given = record.Stages.Skip(held).DistinctBy(stage => stage.Name, StringComparer.Ordinal).ToDictionary(stage => stage.Name, stage => stage.Id, StringComparer.Ordinal);
         List<ProjectAlias> lost = [];
 
         foreach (var link in items().SelectMany(item => item.EarlierIdentities.Append(item.Identity).OfType<ItemIdentity>()).SelectMany(identity => identity.Links)

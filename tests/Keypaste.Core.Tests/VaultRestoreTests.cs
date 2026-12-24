@@ -83,10 +83,10 @@ public sealed class VaultRestoreTests : IDisposable
         // Newest first: the newest backup is the vault as the last edit found it, bin and all.
         var summary = VaultBackups.Inspect(path, VaultBackups.List(path)[0], _master);
 
-        // keypaste's own count too: the project's record, in two groups of its own.
-        Assert.Equal(3, summary.Entries);
+        // The project's record and keypaste's groups are no items of the person's.
+        Assert.Equal(2, summary.Entries);
         Assert.Equal(1, summary.EnvProjects);
-        Assert.Equal(5, summary.Groups);
+        Assert.Equal(3, summary.Groups);
         Assert.Equal(new FileInfo(path).Length, summary.Replaces?.Length);
     }
 

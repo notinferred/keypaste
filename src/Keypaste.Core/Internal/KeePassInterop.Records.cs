@@ -156,7 +156,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>
     /// Marks each record keypaste wrote in its own groups as keypaste's: a note saying what it is and not to edit it where its notes are
-    /// empty, <c>BrowserHideEntry</c> on it, on its group and on <see cref="ReservedGroups.Root"/>, and KDBX 4.1's <c>QualityCheck</c> off,
+    /// empty, <c>BrowserHideEntry</c> on it, on its group and on <see cref="ReservedGroups.Root"/>, and KDBX 4.1's <c>QualityCheck</c> off on all but a project's,
     /// so no KeePass app offers one to a browser or reports its value as a weak password.
     /// </summary>
     /// <remarks>
@@ -187,8 +187,13 @@ internal sealed partial class KeePassInterop
 
                 foreach (PwEntry entry in group.Entries.Where(isRecord))
                 {
-                    entry.QualityCheck = false;
                     entry.CustomData.Set(_browserHideEntry, "true");
+
+                    // A project's record has no password for a report to read, and this alone would make every vault with a project KDBX 4.1.
+                    if (groupPath != ReservedGroups.Projects)
+                    {
+                        entry.QualityCheck = false;
+                    }
 
                     if (entry.Strings.Get(PwDefs.NotesField) is null or { IsEmpty: true })
                     {

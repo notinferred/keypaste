@@ -115,7 +115,11 @@ internal sealed partial class KeePassInterop
         IReadOnlyDictionary<PwUuid, BaseGroup> Groups,
         IReadOnlyDictionary<PwUuid, BaseEntry> Entries,
         IReadOnlyDictionary<PwUuid, DateTime> Deletions,
-        string? SmartGroups);
+        string? SmartGroups)
+    {
+        /// <summary>Whether it is of a copy the file never descended from, such as a sync tool's conflicted one, so it can't say which copy moved an object.</summary>
+        internal bool OfAnotherCopy { get; init; }
+    }
 
     /// <summary>One object as the base keeps it.</summary>
     /// <param name="Parent">Its group's UUID, zero for the root group.</param>
@@ -148,6 +152,7 @@ internal sealed partial class KeePassInterop
         private readonly PwDatabase _result;
         private readonly MergeBase _base;
         private readonly ContentDigests _digests;
+        private readonly ContentDigests _ties;
         private readonly Dictionary<PwUuid, PwGroup> _myGroups;
         private readonly Dictionary<PwUuid, PwEntry> _myEntries;
         private readonly HashSet<PwUuid> _theirGroups;
@@ -183,6 +188,7 @@ internal sealed partial class KeePassInterop
             _result = file._database;
             _base = lineage;
             _digests = new ContentDigests(lineage.Key);
+            _ties = new ContentDigests([.. "keypaste tie 1"u8]);
             _myGroups = GroupsOf(_mine).ToDictionary(group => group.Uuid);
             _myEntries = _mine.RootGroup.GetEntries(true).ToDictionary(entry => entry.Uuid);
             _groups = GroupsOf(_result).ToDictionary(group => group.Uuid);
@@ -196,7 +202,11 @@ internal sealed partial class KeePassInterop
             _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
         }
 
-        public void Dispose() => _digests.Dispose();
+        public void Dispose()
+        {
+            _digests.Dispose();
+            _ties.Dispose();
+        }
 
         /// <summary>Builds the result and says what it did.</summary>
         internal VaultMergeReport Run()
@@ -311,7 +321,8 @@ internal sealed partial class KeePassInterop
 
             // KDBX keeps no group history, so the file cannot show it descends: time decides, and a changed version that loses is named.
             bool myChange = known is null || !Same(myDigest, known.Digest);
-            bool mineWins = Second(mine.LastModificationTime) > Second(theirs.LastModificationTime);
+            int later = Second(mine.LastModificationTime).CompareTo(Second(theirs.LastModificationTime));
+            bool mineWins = later > 0 || (later == 0 && (myChange || _base.OfAnotherCopy) && _ties.Of(mine).AsSpan().SequenceCompareTo(_ties.Of(theirs)) > 0);
             string lost = mineWins ? theirs.Name : mine.Name;
 
             if (mineWins)
@@ -325,12 +336,21 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        /// <summary>Whether the open copy's place wins: the copy that moved the object since the base, the later <c>LocationChanged</c> when both did, the file's on a tie.</summary>
-        private static bool MyPlaceWins(IStructureItem mine, IStructureItem theirs, BaseRecord? known)
+        /// <summary>
+        /// Whether the open copy's place wins: the only copy that moved the object since the base, else the later <c>LocationChanged</c>, and
+        /// in one second the group that sorts last, so every merge of two moves picks the same. A file whose move is older than the base's was
+        /// put there by another copy, so it is no move since.
+        /// </summary>
+        private bool MyPlaceWins(PwGroup? myParent, PwGroup? theirParent, IStructureItem mine, IStructureItem theirs, BaseRecord? held)
         {
+            BaseRecord? known = _base.OfAnotherCopy ? null : held;
             bool iMoved = known is null || Moved(mine, known);
             bool theyMoved = known is null || Moved(theirs, known);
-            return iMoved && (!theyMoved || Second(mine.LocationChanged) > Second(theirs.LocationChanged));
+            int later = Second(mine.LocationChanged).CompareTo(Second(theirs.LocationChanged));
+
+            return iMoved != theyMoved
+                ? iMoved || later > 0
+                : later > 0 || (later == 0 && myParent is not null && theirParent is not null && myParent.Uuid.CompareTo(theirParent.Uuid) > 0);
         }
 
         private static bool Moved(IStructureItem item, BaseRecord known) =>
@@ -340,7 +360,7 @@ internal sealed partial class KeePassInterop
         {
             _base.Groups.TryGetValue(theirs.Uuid, out BaseGroup? known);
 
-            if (!MyPlaceWins(mine, theirs, known))
+            if (!MyPlaceWins(mine.ParentGroup, theirs.ParentGroup, mine, theirs, known))
             {
                 return;
             }
@@ -365,7 +385,7 @@ internal sealed partial class KeePassInterop
 
         private void Place(PwEntry mine, PwEntry theirs, BaseRecord? known)
         {
-            if (!MyPlaceWins(mine, theirs, known))
+            if (!MyPlaceWins(mine.ParentGroup, theirs.ParentGroup, mine, theirs, known))
             {
                 return;
             }
@@ -465,7 +485,8 @@ internal sealed partial class KeePassInterop
                 && (HeldIn(history, known.Digest) || KeptByKeePassXc(theirs, known) || (Second(theirs.LastModificationTime) > Second(mine.LastModificationTime) && SameContent(mine, theirs)));
             bool byTime = !equal && !onlyMine && !onlyTheirs;
             bool tie = byTime && Second(mine.LastModificationTime) == Second(theirs.LastModificationTime);
-            bool mineCurrent = onlyMine || (byTime && Second(mine.LastModificationTime) >= Second(theirs.LastModificationTime));
+            bool sameItem = byTime && SameButForANumber(mine, theirs);
+            bool mineCurrent = onlyMine || (byTime && (tie ? WinsTie(mine, theirs, sameItem) : Second(mine.LastModificationTime) > Second(theirs.LastModificationTime)));
             PwEntry? displaced = onlyMine || byTime ? VersionOf(mineCurrent ? theirs : mine) : null;
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
@@ -509,7 +530,7 @@ internal sealed partial class KeePassInterop
 
             if (tie || combination is not null)
             {
-                // Two changes in one second: the open copy's is current, a second after every version and deletion it competes with.
+                // Two changes in one second: the one WinsTie picks is current, a second after every version and deletion it competes with.
                 theirs.LastModificationTime = After(history.Select(version => version.Entry.LastModificationTime)
                     .Append(mine.LastModificationTime)
                     .Concat(DeletionsOf(theirs.Uuid)));
@@ -555,7 +576,7 @@ internal sealed partial class KeePassInterop
             {
                 _combined.Add(theirs);
             }
-            else if (byTime && displacedHeld)
+            else if (byTime && displacedHeld && !sameItem)
             {
                 _conflicts.Add((theirs, mineCurrent));
             }
@@ -829,6 +850,35 @@ internal sealed partial class KeePassInterop
                 Unstamped(theirs),
                 PwCompareOptions.IgnoreParentGroup | PwCompareOptions.IgnoreTimes | PwCompareOptions.IgnoreHistory | PwCompareOptions.NullEmptyEquivStd,
                 MemProtCmpMode.Full);
+
+        /// <summary>
+        /// Whether two versions differ in nothing the person set: only in their dates, as when both copies got the same edit, or in the
+        /// <c> (2)</c> keypaste put after a variable's name because one copy held another item of that name.
+        /// </summary>
+        private static bool SameButForANumber(PwEntry mine, PwEntry theirs)
+        {
+            string title = mine.Strings.ReadSafe(PwDefs.TitleField);
+
+            if (EnvConvention.TitledVariable(title) is not { } variable
+                || !string.Equals(variable, EnvConvention.TitledVariable(theirs.Strings.ReadSafe(PwDefs.TitleField)), StringComparison.Ordinal))
+            {
+                return SameContent(mine, theirs);
+            }
+
+            PwEntry renamed = theirs.CloneDeep();
+            renamed.Strings.Set(PwDefs.TitleField, mine.Strings.GetSafe(PwDefs.TitleField));
+            return SameContent(mine, renamed);
+        }
+
+        /// <summary>
+        /// Which of two versions changed in one second is current: decided by their content alone, so every copy that merges them picks the
+        /// same one, and of one item under two titles the numbered one, whose plain title another item holds.
+        /// </summary>
+        private bool WinsTie(PwEntry mine, PwEntry theirs, bool sameItem)
+        {
+            int longer = sameItem ? mine.Strings.ReadSafe(PwDefs.TitleField).Length - theirs.Strings.ReadSafe(PwDefs.TitleField).Length : 0;
+            return longer != 0 ? longer > 0 : _ties.Of(mine).AsSpan().SequenceCompareTo(_ties.Of(theirs)) > 0;
+        }
 
         private bool KeptByKeePassXc(PwEntry theirs, BaseEntry known) =>
             theirs.History.Any(version => Same(HistoryCopyDigestOfVersion(version), known.HistoryCopyDigest));

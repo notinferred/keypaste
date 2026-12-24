@@ -280,6 +280,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Converts a copy nothing saves, as the vault it merges into was, so both hold the same items and IDs; what it held then is still what it had when it was opened.</summary>
+    private void ConvertUnsaved()
+    {
+        lock (_state)
+        {
+            _interop.ConvertShapes();
+            _base = _interop.TakeBase(_baseKey) with { OfAnotherCopy = true };
+        }
+    }
+
     /// <summary>The copy of the file the last save kept before replacing it, or null when it kept none.</summary>
     internal VaultBackup? LastKept
     {
@@ -655,6 +665,7 @@ public sealed class Vault : IDisposable
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
             using var copyOpen = Merging(copy);
+            copy.ConvertUnsaved();
             using var file = Reread(Path, key, _claim, copyOf: this);
             using var fileOpen = Merging(file);
 
