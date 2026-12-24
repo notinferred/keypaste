@@ -92,7 +92,7 @@ public sealed class ProjectVariablesTests : IDisposable
         // The project's name finds its variables too, and the row says it once.
         shell.SearchBar.Run("billing");
         var found = Items(shell).Rows.Single(row => row.Title == "DATABASE_URL");
-        Assert.Equal(("billing › dev", false), (found.BelowLine, found.ShowsDetailAtEnd));
+        Assert.Equal("billing › dev", found.BelowLine);
     }
 
     [Fact]
@@ -109,6 +109,20 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal("DATABASE_URL", Items(shell).Detail?.Title);
     }
 
+    /// <summary>A variable's line keeps its stages and adds what else a search found it by, marked at its place there.</summary>
+    [Fact]
+    public void A_variable_found_by_a_tag_of_its_own_says_so_after_its_stages()
+    {
+        Write(_personal, vault => vault.AddTag(vault.ReadEntries().Where(entry => entry.Title == "DATABASE_URL").Select(EntryName.Of).Single(), "legacy"));
+        using var shell = Shell();
+        shell.SearchBar.Run("legacy");
+
+        var found = Assert.Single(Items(shell).Rows);
+        Assert.Equal("billing › dev · tag legacy", found.BelowLine);
+        Assert.Equal(["legacy"], found.BelowLineMarks.Select(span => found.BelowLine.Substring(span.Start, span.Length)));
+        Assert.Equal("DATABASE_URL (billing › dev)", found.SentenceName);
+    }
+
     /// <summary>A variable's one field has its own name, which the row already draws as the title.</summary>
     [Fact]
     public void A_variable_found_by_its_value_says_its_name_once()
@@ -123,7 +137,7 @@ public sealed class ProjectVariablesTests : IDisposable
 
         shell.SearchBar.Run("north-7");
         var found = Assert.Single(Items(shell).Rows);
-        Assert.Equal(("HOST_NAME", "billing › dev", string.Empty, false), (found.DisplayTitle, found.BelowLine, found.Why, found.ShowsDetailAtEnd));
+        Assert.Equal(("HOST_NAME", "billing › dev", string.Empty), (found.DisplayTitle, found.BelowLine, found.Why));
         Assert.True(found.IsFoundInside);
         Assert.Equal(2, found.ToString().Split("HOST_NAME").Length);
     }

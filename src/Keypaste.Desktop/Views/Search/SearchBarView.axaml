@@ -32,7 +32,7 @@
             <ctl:KpIcon Icon="chevron-down" />
           </StackPanel>
           <Button.Flyout>
-            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding ScopeChoices}" ItemContainerTheme="{StaticResource ChoiceCommandItem}" />
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" Gap="{StaticResource KpSearchScopeMenuGap}" ItemsSource="{Binding ScopeChoices}" ItemContainerTheme="{StaticResource DetailedChoiceItem}" />
           </Button.Flyout>
         </Button>
       </ctl:SearchField.InnerLeftContent>
@@ -50,7 +50,7 @@
     <!-- The filter form, in the menu's place; a click outside it or Escape closes it. -->
     <Popup Name="FilterPopup"
            PlacementTarget="{Binding #Bar}"
-           Placement="BottomEdgeAlignedRight"
+           Placement="BottomEdgeAlignedLeft"
            IsOpen="{Binding IsFilterOpen, Mode=TwoWay}"
            IsLightDismissEnabled="True"
            OverlayInputPassThroughElement="{Binding #TitleSearch}"
@@ -136,7 +136,7 @@
 
     <Popup Name="DropdownPopup"
            PlacementTarget="{Binding #Bar}"
-           Placement="BottomEdgeAlignedRight"
+           Placement="BottomEdgeAlignedLeft"
            IsLightDismissEnabled="False"
            ShouldUseOverlayLayer="True"
            Focusable="False">

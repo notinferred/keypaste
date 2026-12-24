@@ -1431,11 +1431,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private EntriesViewModel Entries()
     {
         var home = VaultForItems;
-        var spans = _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults);
-        IReadOnlyList<AppVaultSession> others = spans ? OthersUnlocked(home) : [];
+        var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        _contentSpansVaults = _allAccounts;
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1447,6 +1445,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return entries;
     }
+
+    /// <summary>Whether Items' list holds every open vault: in a place that spans them, or while a search of All vaults shows.</summary>
+    private bool ListsEveryVault => _allAccounts || (SearchBar.IsSearching && SearchBar.Scope == SearchScope.AllVaults);
+
+    private IReadOnlyList<AppVaultSession> OthersListed(VaultSection home) => ListsEveryVault ? OthersUnlocked(home) : [];
 
     private IReadOnlyList<AppVaultSession> OthersUnlocked(VaultSection home) => [.. UnlockedSections.Where(vault => vault != home).Select(vault => vault.Session)];
 

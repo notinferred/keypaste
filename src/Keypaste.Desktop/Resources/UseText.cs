@@ -1014,6 +1014,9 @@ internal static class UseText
     /// <summary>"1 item", "341 items".</summary>
     internal static string Items(int count) => Plural(count, Strings.ItemCountOne, Strings.ItemCount);
 
+    /// <summary>"2 open", how many vaults a search of all vaults covers.</summary>
+    internal static string VaultsOpen(int count) => string.Format(CultureInfo.CurrentCulture, Strings.ValueOpen, count);
+
     /// <summary>"1 project", "3 projects".</summary>
     internal static string Projects(int count) => Plural(count, Strings.ProjectCountOne, Strings.ProjectCount);
 
@@ -1279,6 +1282,9 @@ internal static class UseText
         { Project: { } project } => string.Format(CultureInfo.CurrentCulture, Strings.StagesInProjectValue, where.Stages, EntryNameSanitizer.Sanitize(project).Text),
         _ => string.Format(CultureInfo.CurrentCulture, Strings.StagesInProjectsValue, where.Stages, where.Projects),
     };
+
+    /// <summary>"username hostmaster", the username a search found an item by.</summary>
+    internal static string MatchedUsername(string username) => string.Format(CultureInfo.CurrentCulture, Strings.MatchedUsernameValue, username);
 
     /// <summary>The tags a search found an item by, such as "tag work" or "tags work, aws".</summary>
     internal static string MatchedTags(IEnumerable<string> tags)

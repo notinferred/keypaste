@@ -97,7 +97,6 @@ public static class Strings
     public static string Agree => Manager.GetString("Agree", CultureInfo.CurrentUICulture)!;
     public static string AgreeingMakesTheShareLink => Manager.GetString("AgreeingMakesTheShareLink", CultureInfo.CurrentUICulture)!;
     public static string AgreeingSendsYourSignInLink => Manager.GetString("AgreeingSendsYourSignInLink", CultureInfo.CurrentUICulture)!;
-    public static string AllAccounts => Manager.GetString("AllAccounts", CultureInfo.CurrentUICulture)!;
     public static string AllEvents => Manager.GetString("AllEvents", CultureInfo.CurrentUICulture)!;
     public static string AllItems => Manager.GetString("AllItems", CultureInfo.CurrentUICulture)!;
     public static string AllKinds => Manager.GetString("AllKinds", CultureInfo.CurrentUICulture)!;
@@ -871,6 +870,7 @@ public static class Strings
     public static string MatchedFieldsValue => Manager.GetString("MatchedFieldsValue", CultureInfo.CurrentUICulture)!;
     public static string MatchedTagValue => Manager.GetString("MatchedTagValue", CultureInfo.CurrentUICulture)!;
     public static string MatchedTagsValue => Manager.GetString("MatchedTagsValue", CultureInfo.CurrentUICulture)!;
+    public static string MatchedUsernameValue => Manager.GetString("MatchedUsernameValue", CultureInfo.CurrentUICulture)!;
     public static string Maximize => Manager.GetString("Maximize", CultureInfo.CurrentUICulture)!;
     public static string MayRunCommands => Manager.GetString("MayRunCommands", CultureInfo.CurrentUICulture)!;
     public static string Menu => Manager.GetString("Menu", CultureInfo.CurrentUICulture)!;
@@ -1259,6 +1259,7 @@ public static class Strings
     public static string Saving => Manager.GetString("Saving", CultureInfo.CurrentUICulture)!;
     public static string Screen => Manager.GetString("Screen", CultureInfo.CurrentUICulture)!;
     public static string Search => Manager.GetString("Search", CultureInfo.CurrentUICulture)!;
+    public static string SearchAllVaults => Manager.GetString("SearchAllVaults", CultureInfo.CurrentUICulture)!;
     public static string SearchFinds => Manager.GetString("SearchFinds", CultureInfo.CurrentUICulture)!;
     public static string SearchForValue => Manager.GetString("SearchForValue", CultureInfo.CurrentUICulture)!;
     public static string SearchFromAnyApp => Manager.GetString("SearchFromAnyApp", CultureInfo.CurrentUICulture)!;
@@ -1651,6 +1652,7 @@ public static class Strings
     public static string ValueMinutes => Manager.GetString("ValueMinutes", CultureInfo.CurrentUICulture)!;
     public static string ValueMissingOne => Manager.GetString("ValueMissingOne", CultureInfo.CurrentUICulture)!;
     public static string ValueMovedToTrash => Manager.GetString("ValueMovedToTrash", CultureInfo.CurrentUICulture)!;
+    public static string ValueOpen => Manager.GetString("ValueOpen", CultureInfo.CurrentUICulture)!;
     public static string ValueOrValue => Manager.GetString("ValueOrValue", CultureInfo.CurrentUICulture)!;
     public static string ValueProtected => Manager.GetString("ValueProtected", CultureInfo.CurrentUICulture)!;
     public static string ValueResults => Manager.GetString("ValueResults", CultureInfo.CurrentUICulture)!;

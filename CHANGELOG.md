@@ -59,6 +59,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Clearer search.** A result says why it was found on a line under its name, such as “username hostmaster”, where a narrow list cut it short. The menu for where to search says how many items each choice holds, the filter's icon turns blue while a filter narrows the search, and a search that finds nothing offers Search all vaults while another vault is open. A search from Favorites or Shared with me says All vaults, which is what it covers, and keeps to one vault when you choose This vault. As a vault opens, locks or closes, an open search follows: a new vault's items join the results, and those of a vault that locked or closed leave the results and the suggestions at once.
 - **Changing how a vault opens:** The form in Settings opens under Unlock methods with one field over the other. Before it changes anything, it names everything older backups still open with and says to delete them if that may have leaked, and its button names the change. Cancel there gives the form back, ready to type in again.
 - **Reduce transparency takes the picture away:** On a Mac, Settings › General › Reduce transparency now also draws the window on a plain ground, without the picture behind it.
 - **Paired browsers in Settings:** Settings › Browser says how long ago each paired browser was last used, "used yesterday", with the moment in its tooltip, and lists only the browsers on this computer.

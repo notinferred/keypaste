@@ -10,7 +10,7 @@
       Panel.search-bar         the field's control: the search field (ctl:SearchField, Theme/Parts) at search-width, with the room its
                                focus ring takes round it
       Button.search-scope      the scope pill: 20 high on the control fill, its words and chevron in text2 at the small size
-      Border.search-menu       the menu box and the filter, hung 3 under the field by SearchBarView
+      Border.search-menu       the menu box and the filter, 362 wide, hung 3 under the field by SearchBarView
       Button.search-row        a menu row with optional matched text, a second line and a trailing place, count or action
       Grid.filter-row          a filter row: the label in a 110 column, 36 high, at the meta size in text2
       TextBox.field            an inline field in a filter or saved search row
@@ -24,6 +24,11 @@
   </Style>
   <Style Selector="Panel.search-bar > ctl|SearchField">
     <Setter Property="Margin" Value="{DynamicResource KpSearchRingRoom}" />
+  </Style>
+
+  <!-- The filter is in the accent while the search holds a term. -->
+  <Style Selector="Panel.search-bar Button.on > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
   </Style>
 
   <!-- The scope pill, at the field's start only where there is a choice: This folder, This vault or All vaults. -->
@@ -59,7 +64,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- The menu and the filter: the menu box; SearchBarView hangs it 3 under the field and 2 past each side. -->
+  <!-- The menu and the filter: the menu box; SearchBarView hangs it 3 under the field and 2 past its start. -->
   <Style Selector="Border.search-menu > ScrollViewer">
     <Setter Property="MaxHeight" Value="{DynamicResource KpSearchMenuMaxHeight}" />
   </Style>
@@ -73,6 +78,9 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
+  <Style Selector="Button.search-row.two > Grid > StackPanel > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
+  </Style>
   <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
@@ -81,6 +89,7 @@
   <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.second">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeSmall}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="Margin" Value="{DynamicResource KpMenuRowSecondMargin}" />
   </Style>

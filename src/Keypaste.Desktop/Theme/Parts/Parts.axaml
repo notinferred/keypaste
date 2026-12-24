@@ -776,10 +776,6 @@
       <Setter Property="Margin" Value="{DynamicResource KpSearchHintMargin}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
-    <!-- A filter in effect keeps its accent. -->
-    <Style Selector="^ /template/ ContentPresenter#PART_InnerRightContent > Button.on > ctl|KpIcon">
-      <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
-    </Style>
     <!-- At rest the placeholder starts right after the icon; the start's part takes its room only in use. -->
     <Style Selector="^:not(:active) /template/ ContentPresenter#PART_InnerLeftContent">
       <Setter Property="MaxWidth" Value="0" />
