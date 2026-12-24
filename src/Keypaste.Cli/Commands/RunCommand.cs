@@ -186,9 +186,9 @@ internal static class RunCommand
             return FromSession(path, line.GetValue(CliOptions.Approver), set, command, launch, context);
         }
 
-        // A password piped in for a script is read here, never left on standard input for the child to read.
         var answeredLocked = false;
 
+        // A password piped in for a script is read here, never left on standard input for the child to read.
         if (!here && context.Prompt.IsInteractive && FromHolder(path, set, command, context, out answeredLocked) is { } asked)
         {
             return asked;
