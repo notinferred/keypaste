@@ -163,6 +163,7 @@ public sealed class ExportImportViewModelTests : IDisposable
         import.ConfirmCommand.Press();
 
         Assert.Equal("Imported 2 items into imports", import.ImportedText);
+        Assert.Equal($"Delete {import.FileName} now. It holds your passwords unencrypted. Empty the trash too.", import.DeleteWarning);
         Assert.Contains(new ExportLossRow("Work/GitHub", "skipped: 'GitHub' is already an item there"), import.NotImported);
         Assert.Equal("vault-pw-github", _session.Unlocked!.Find(_held)!.Password);
         Assert.Null(_session.Unlocked!.Find(new EntryName("imports/Work", "GitHub (2)")));
@@ -255,7 +256,7 @@ public sealed class ExportImportViewModelTests : IDisposable
             WindowInput.Drain();
 
             Assert.Equal(
-                ["Delete bitwarden_export.json now.", "It holds your passwords unencrypted. Empty the trash too.", "Backups and snapshots may still hold a copy.", Path.GetFullPath(_path)],
+                ["Delete bitwarden_export.json now. It holds your passwords unencrypted. Empty the trash too.", "Backups and snapshots may still hold a copy.", Path.GetFullPath(_path)],
                 Warning());
             Assert.True(File.Exists(_path));
         }

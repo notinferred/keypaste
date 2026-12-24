@@ -28,7 +28,7 @@ internal sealed partial class ExportSheetViewModel : ObservableObject
         _close = close;
     }
 
-    /// <summary>"Export Personal vault".</summary>
+    /// <summary>"Export Personal".</summary>
     internal string Title { get; }
 
     /// <summary>How many items it holds.</summary>

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Import;
 using Keypaste.Desktop.Presentation;
@@ -230,6 +231,12 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ImportedText))]
     internal partial int Imported { get; private set; }
+
+    /// <summary>To delete the file now, the part of <see cref="DeleteWarning"/> that stands out.</summary>
+    internal string DeleteNow => string.Format(CultureInfo.CurrentCulture, Strings.ExportDeleteValueNow, FileName);
+
+    /// <summary>To delete the file, and why.</summary>
+    internal string DeleteWarning => $"{DeleteNow} {Strings.ExportHoldsYourPasswords}";
 
     internal string ImportedText => $"Imported {UseText.Items(Imported)} into {Folder}";
 

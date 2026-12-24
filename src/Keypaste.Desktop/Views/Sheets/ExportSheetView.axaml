@@ -14,13 +14,16 @@
 
       <!-- The one format, said rather than offered as a choice. -->
       <Border Name="ExportKeePass" Classes="sheets-format">
-        <StackPanel>
-          <Grid Classes="sheets-option" ColumnDefinitions="Auto,*">
-            <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
-            <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
-          </Grid>
-          <TextBlock Name="ExportOpensWith" Classes="sheets-line" Text="{Binding OpensWith}" TextWrapping="Wrap" />
-        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*">
+          <Ellipse Classes="sheets-chosen" />
+          <StackPanel Grid.Column="1">
+            <Grid Classes="sheets-option" ColumnDefinitions="Auto,*">
+              <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
+              <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
+            </Grid>
+            <TextBlock Name="ExportOpensWith" Classes="sheets-line" Text="{Binding OpensWith}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
       </Border>
 
       <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">

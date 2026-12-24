@@ -165,7 +165,10 @@ public sealed class ShareLinkJourneyTests : IDisposable
         var one = Visible<RadioButton>(window, "ShareOneField");
         Assert.Equal(new[] { true, false }, new[] { whole.IsChecked == true, one.IsChecked == true });
 
+        // The one field it would carry shows before it is chosen, and showing it chooses nothing.
         var field = Visible<ComboBox>(window, "ShareField");
+        Assert.Equal("password", Assert.IsType<ShareFieldChoice>(field.SelectedItem).Name);
+        Assert.True(shell.Share!.IsWholeItem);
         field.SelectedItem = field.Items.OfType<ShareFieldChoice>().Single(choice => choice.Name == "username");
         WindowInput.Drain();
         Assert.Equal(new[] { false, true }, new[] { whole.IsChecked == true, one.IsChecked == true });
@@ -533,7 +536,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
         Assert.True(Shows(window, "ReceivedFields"));
         Assert.Equal("Sam's bank", Visible<TextBlock>(window, "ReceivedTitle").Text);
-        Assert.Equal(Resources.Strings.ShareOpenedLastView, Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
+        Assert.Equal("Opened from a keypaste link. This was its last view.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
         Assert.Equal(1, Assert.Single(_server.Opened.Values));
 
         // The password is masked and copied by its copy icon, as an item's is.
@@ -595,7 +598,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
         Assert.Contains($"Authorization: Bearer {TestAccount.Token}", Assert.Single(OpensSent).Headers, StringComparison.Ordinal);
-        Assert.Equal("From alice@example.com", Visible<TextBlock>(window, "ReceivedSender").Text);
+        Assert.Equal("From alice@example.com. This was its last view.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
 
         Press(window, Visible<Button>(window, "AddReceivedToVault"));
         await Until(() => !shell.HasReceived);
@@ -658,7 +661,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
         await OpenReadyAsync(shell, window, Plant(_sam));
 
-        Assert.False(Shows(window, "ReceivedSender"));
+        Assert.Equal("Opened from a keypaste link. This was its last view.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
         Assert.Empty(shell.Received!.SenderText);
         Press(window, Visible<Button>(window, "AddReceivedToVault"));
         await Until(() => !shell.HasReceived);
@@ -703,7 +706,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
 
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
-        Assert.Equal("It opens 2 more times. Copy what you need or add it to a vault.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
+        Assert.Equal("Opened from a keypaste link. It opens 2 more times. Copy what you need or add it to a vault.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
         Assert.False(Shows(window, "ReceivedUsedUp"));
 
         Press(window, Visible<Button>(window, "CloseReceived"));
@@ -851,11 +854,11 @@ public sealed class ShareLinkJourneyTests : IDisposable
         window.Close();
     });
 
-    /// <summary>A received field reads as an item's does: its label, then its value at the row's end with nothing between, mirrored right to left; a protected one shows while the pointer rests on it.</summary>
+    /// <summary>A received field reads as an item's does: its label, its value, then a protected one's Reveal at the row's end, mirrored right to left; it shows once Reveal is pressed, never for the pointer resting on it.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task A_received_fields_label_comes_first_then_its_value_at_the_rows_end(bool rightToLeft) => HeadlessSession.On(async () =>
+    public Task A_received_fields_label_comes_first_then_its_value_then_its_Reveal(bool rightToLeft) => HeadlessSession.On(async () =>
     {
         using var mirrored = rightToLeft ? PseudoLocale.RightToLeft() : null;
         var (shell, window) = Open();
@@ -884,32 +887,30 @@ public sealed class ShareLinkJourneyTests : IDisposable
             // Reading order runs from the label: rightward, or leftward under right to left.
             double Ahead(Rect rect) => rightToLeft ? -rect.Right : rect.Left;
             double Behind(Rect rect) => rightToLeft ? -rect.Left : rect.Right;
-            var after = Behind(label);
+            Assert.True(Behind(label) <= Ahead(value) + 0.5, $"{row.Label}'s value at {value} starts before its label ends");
 
             foreach (var action in actions)
             {
-                Assert.True(after <= Ahead(action) + 0.5, $"{row.Label}'s Reveal at {action} starts before its label ends");
-                after = Behind(action);
+                Assert.True(Behind(value) <= Ahead(action) + 0.5, $"{row.Label}'s Reveal at {action} starts before its value ends");
+                Assert.Equal(rightToLeft ? columns.Left : columns.Right, rightToLeft ? action.Left : action.Right, 0.5);
             }
-
-            Assert.Empty(actions);
-            Assert.True(after <= Ahead(value) + 0.5, $"{row.Label}'s value at {value} starts before its label ends");
-            Assert.Equal(rightToLeft ? columns.Left : columns.Right, rightToLeft ? value.Left : value.Right, 0.5);
         }
 
-        Assert.Equal([false, true, true], rows.Select(row => row.GetVisualDescendants().OfType<CopyableValue>().Single().Masked));
+        RevealButton Reveal(FieldRow row) => row.GetVisualDescendants().OfType<RevealButton>().Single(button => button.Name == "RevealReceived");
+        Assert.Equal([false, true, true], rows.Select(row => Reveal(row).IsEffectivelyVisible));
+        Assert.Equal("Reveal Password", AutomationProperties.GetName(Reveal(rows[1])));
 
-        // A protected value shows by its eye, not by the pointer resting on it, and stays until Hide.
+        // A protected value shows by its Reveal, not by the pointer resting on it, and stays until Hide.
         var secret = rows[1].GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.IsEffectivelyVisible);
         var received = rows[1].GetVisualDescendants().OfType<CopyableValue>().Single();
         window.Activate();
         WindowInput.Hover(window, received);
         Assert.False(secret.IsRevealed, "the pointer resting on a protected row showed it");
-        WindowInput.Tap(window, received.RevealToggle!);
-        Assert.True(secret.IsRevealed, "the eye did not show the protected value");
+        WindowInput.Tap(window, Reveal(rows[1]));
+        Assert.True(secret.IsRevealed, "Reveal did not show the protected value");
         WindowInput.Leave(window);
-        Assert.True(secret.IsRevealed, "the pointer leaving hid what the eye showed");
-        WindowInput.Tap(window, received.RevealToggle!);
+        Assert.True(secret.IsRevealed, "the pointer leaving hid what Reveal showed");
+        WindowInput.Tap(window, Reveal(rows[1]));
         Assert.False(secret.IsRevealed);
         window.Close();
     });

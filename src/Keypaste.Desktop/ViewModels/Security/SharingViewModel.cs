@@ -198,6 +198,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     internal partial string? SelectedWhat { get; set; }
 
+    /// <summary>Whether that title is a machine's name, drawn in the monospace as its pane draws it.</summary>
+    internal bool TitleIsMachineName => EntryRow.IsMachineTitle(ItemTitle);
+
     /// <summary>The title of the item an item's Share… opened this for, as its pane draws it.</summary>
     internal string ItemTitle => _item is { } item ? EntryNameSanitizer.Sanitize(item.Title).Text : SelectedWhat ?? string.Empty;
 
@@ -254,7 +257,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         {
             if (value)
             {
-                Contents = (OneField ?? FieldChoices.FirstOrDefault(choice => choice.Name == "password") ?? (FieldChoices.Count > 0 ? FieldChoices[0] : null)) is { } one ? ShareContents.Of(one.Name) : Contents;
+                Contents = OneField is { } one ? ShareContents.Of(one.Name) : Contents;
             }
             else
             {
@@ -263,10 +266,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>The one field the link carries, or the one it would carry: the first checked while not the whole item, else the last chosen.</summary>
+    /// <summary>The one field the link carries, or the one it would carry: the first checked while not the whole item, else the last chosen, or the password, or the first.</summary>
     internal ShareFieldChoice? OneField
     {
-        get => IsWholeItem ? _oneField : FieldChoices.FirstOrDefault(choice => choice.IsChecked);
+        get => IsWholeItem
+            ? _oneField ?? FieldChoices.FirstOrDefault(choice => choice.Name == "password") ?? (FieldChoices.Count > 0 ? FieldChoices[0] : null)
+            : FieldChoices.FirstOrDefault(choice => choice.IsChecked);
         set
         {
             _oneField = value;
@@ -570,7 +575,11 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             {
                 NeedsAccount = true;
             }
-            else if (outcome.Failure is ShareFailure.Unavailable or ShareFailure.Network)
+            else if (outcome.Failure is ShareFailure.Unavailable)
+            {
+                Unavailable = Strings.SharingIsUnavailable;
+            }
+            else if (outcome.Failure is ShareFailure.Network)
             {
                 Unavailable = Sentence(outcome.Message);
             }

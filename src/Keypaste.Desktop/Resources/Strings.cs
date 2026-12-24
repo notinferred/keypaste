@@ -1055,6 +1055,7 @@ public static class Strings
     public static string OpenUrl => Manager.GetString("OpenUrl", CultureInfo.CurrentUICulture)!;
     public static string OpenValue => Manager.GetString("OpenValue", CultureInfo.CurrentUICulture)!;
     public static string OpenVault => Manager.GetString("OpenVault", CultureInfo.CurrentUICulture)!;
+    public static string OpenedFromAKeypasteLink => Manager.GetString("OpenedFromAKeypasteLink", CultureInfo.CurrentUICulture)!;
     public static string OpenedItOnAnotherComputer => Manager.GetString("OpenedItOnAnotherComputer", CultureInfo.CurrentUICulture)!;
     public static string OpeningTheLink => Manager.GetString("OpeningTheLink", CultureInfo.CurrentUICulture)!;
     public static string OpensWithValue => Manager.GetString("OpensWithValue", CultureInfo.CurrentUICulture)!;
@@ -1365,6 +1366,7 @@ public static class Strings
     public static string SharedNameNothingTells => Manager.GetString("SharedNameNothingTells", CultureInfo.CurrentUICulture)!;
     public static string SharedWithMe => Manager.GetString("SharedWithMe", CultureInfo.CurrentUICulture)!;
     public static string SharedWithYou => Manager.GetString("SharedWithYou", CultureInfo.CurrentUICulture)!;
+    public static string SharingIsUnavailable => Manager.GetString("SharingIsUnavailable", CultureInfo.CurrentUICulture)!;
     public static string ShellHook => Manager.GetString("ShellHook", CultureInfo.CurrentUICulture)!;
     public static string ShellHookNoteValue => Manager.GetString("ShellHookNoteValue", CultureInfo.CurrentUICulture)!;
     public static string ShowAll => Manager.GetString("ShowAll", CultureInfo.CurrentUICulture)!;
