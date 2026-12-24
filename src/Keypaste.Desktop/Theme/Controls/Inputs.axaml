@@ -518,11 +518,6 @@
   <Style Selector="ctl|MaskedInput.field.awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] /template/ ctl|SecretEditor#PART_Editor">
     <Setter Property="CaretBrush" Value="Transparent" />
   </Style>
-  <!-- The eye ends flush with the field while its full target stays inside. -->
-  <Style Selector="ctl|MaskedInput.field /template/ Button#PART_Eye">
-    <Setter Property="Margin" Value="{StaticResource KpEyeGap}" />
-    <Setter Property="HorizontalContentAlignment" Value="Right" />
-  </Style>
   <!-- Keep the resting appearance while the field waits for the vault or a hardware key. -->
   <Style Selector="ctl|MaskedInput.field.busy:disabled /template/ Border#Frame">
     <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
