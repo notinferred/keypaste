@@ -1713,7 +1713,7 @@ internal static partial class ScreenDrawing
         }
     }
 
-    // Details' Projects row, "keypaste-services › prod protected", comes from the item's stage tags, which its Tags row leaves out.
+    // Details' Projects row, "billing › prod protected", comes from the item's stage tags, which its Tags row leaves out.
     private static IEnumerable<string> ProjectTags(DrawnSample sample) =>
         sample.Table("Projects")?.Split(" › ", 2) is [var project, var stage] && ProjectTag.TryFor(project, stage.Split(' ')[0], out var tag, out _) ? [tag] : [];
 
