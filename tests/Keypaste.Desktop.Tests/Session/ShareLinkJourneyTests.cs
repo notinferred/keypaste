@@ -292,27 +292,30 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.True(share.MadePassphrase.IsZeroed && share.Passphrase.IsZeroed, "a passphrase outlived the lock");
     });
 
-    /// <summary>A press outside the sheet loses nothing chosen on its form, and neither does one on the made link's own ground.</summary>
+    /// <summary>A press outside the sheet loses neither what was chosen on its form nor a made link's passphrase nobody copied; its Close closes it.</summary>
     [Fact]
-    public Task A_press_outside_closes_the_sheet_only_once_the_link_is_made() => HeadlessSession.On(async () =>
+    public Task A_press_outside_leaves_the_sheet_and_Close_closes_it() => HeadlessSession.On(async () =>
     {
         var (shell, window) = Open();
         using var _ = shell;
         shell.OpenShare(_example);
         await Until(() => Shows(window, "CreateLink"));
-        shell.Share!.PassphraseChoice = SharePassphraseChoice.Generated;
+        var share = shell.Share!;
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+        WindowInput.Drain();
+        Assert.False(Shows(window, "CloseShare"));
 
         PressOutside(window);
-        Assert.True(shell.HasShare);
-        Assert.True(shell.Share.Passphrase.HasValue);
+        Assert.True(shell.HasShare && share.Passphrase.HasValue);
 
         Press(window, Visible<Button>(window, "CreateLink"));
         await Until(() => Shows(window, "SharedLink"));
-        WindowInput.Tap(window, Visible<TextBlock>(window, "SharedExpires"));
-        Assert.True(shell.HasShare);
-
         PressOutside(window);
+        Assert.True(shell.HasShare && share.MadePassphrase.HasValue);
+
+        Press(window, Visible<Button>(window, "CloseShare"));
         Assert.False(shell.HasShare);
+        Assert.True(share.MadePassphrase.IsZeroed, "the passphrase outlived the sheet");
         window.Close();
     });
 
@@ -371,9 +374,9 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
         Assert.True(ShareAddress.TryRead(_clipboard.Content!, out var address));
 
-        // 201 draws the made link with its copies and no Revoke; Security › Shared links revokes it (202).
+        // 201 shows the made link with Close, its copies and no Revoke; Security › Shared links revokes it (202).
         Assert.False(Shows(window, "RevokeSharedLink"));
-        PressOutside(window);
+        Press(window, Visible<Button>(window, "CloseShare"));
         Assert.False(shell.HasShare);
         Assert.True(_server.Shares.ContainsKey(address.Id));
 

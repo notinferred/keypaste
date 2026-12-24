@@ -574,7 +574,7 @@
     </StackPanel>
 
     <!-- Share…, from an item's ⋯ menu, modal over the whole window. -->
-    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasShare}" OutsideCommand="{Binding Share.CloseMadeCommand}">
+    <ctl:SheetBackdrop Classes="backdrop" IsVisible="{Binding HasShare}">
       <ctl:SheetBackdrop.View>
         <sheetsv:ShareDialogView DataContext="{Binding Share}" />
       </ctl:SheetBackdrop.View>

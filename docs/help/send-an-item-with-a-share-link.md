@@ -16,7 +16,7 @@ Send someone a login, key or note through a link that opens a set number of time
 5. Leave **Passphrase** at **None**, and anyone with the link can open it. To protect it if someone else gets the link, choose **Generate one**, or **Type your own…** and type at least 20 characters. Click the eye to see the passphrase.
 6. Click **Create and copy link**. keypaste copies the link and shows it.
 7. Paste the link into a message to them. If you chose a passphrase, click **Copy passphrase** and send it another way, such as a call: the link doesn't open without it.
-8. Press Escape, or click outside the sheet, to close it.
+8. Click **Close**.
 
 A link opens once and expires in 24 hours unless you choose otherwise. One-time codes and attachments aren't shared. The item is encrypted on your computer, and the key is in the link, so keypaste.com can't read it.
 

@@ -46,7 +46,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="showToast">Says what a share or revocation did.</param>
     /// <param name="unavailable">Why no link can be made from here at all, such as an endpoint that did not resolve, or null.</param>
     /// <param name="what">The entry an item's Share… opened this for, fixed for the dialog; null for Settings' list of links.</param>
-    /// <param name="cancel">What the dialog's Cancel does.</param>
+    /// <param name="cancel">What the dialog's Cancel and Close do.</param>
     /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
     /// <param name="terms">Asks for the terms of use before a link on keypaste.com is made or signed in for; null asks nothing.</param>
     internal SharingViewModel(
@@ -75,7 +75,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         MadePassphrase = new SecretField(clipboard);
         ShownPassphrase = new SecretFieldReveal(MadePassphrase);
         CancelCommand = new RelayCommand(() => cancel?.Invoke());
-        CloseMadeCommand = new RelayCommand(() => cancel?.Invoke(), () => IsMade);
         CopyLinkCommand = new AsyncRelayCommand(() => Link is { } link ? CopyLinkAsync(link) : Task.CompletedTask);
         CopyPassphraseCommand = new AsyncRelayCommand(() => MadePassphrase.HasValue ? CopyPassphraseAsync(MadePassphrase.Compose()) : Task.CompletedTask);
 
@@ -450,9 +449,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>Closes the Share… dialog: before Create it makes no link, and after it the link keeps working.</summary>
     internal RelayCommand CancelCommand { get; }
-
-    /// <summary>What a press outside the sheet does: closes it once the link is made, and nothing on the form, whose choices it would lose.</summary>
-    internal RelayCommand CloseMadeCommand { get; }
 
     /// <summary>Revokes the selected link and forgets it.</summary>
     internal AsyncRelayCommand RevokeCommand { get; }

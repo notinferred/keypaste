@@ -210,10 +210,14 @@
           </StackPanel>
         </Grid>
 
-        <!-- Once made (201): the copies, and Escape or a press outside to close; Security › Shared links revokes a link (202). -->
+        <!-- Once made (201): Close and the copies; Security › Shared links revokes a link (202). -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding IsMade}">
           <TextBlock Text="{x:Static res:Strings.SendTheTwoSeparately}" IsVisible="{Binding HasMadePassphrase}" />
           <StackPanel Grid.Column="1">
+            <Button x:Name="CloseShare"
+                    Classes="ghost"
+                    Content="{x:Static res:Strings.Close}"
+                    Command="{Binding CancelCommand}" />
             <Button x:Name="CopySharedPassphrase"
                     IsVisible="{Binding HasMadePassphrase}"
                     ToolTip.Tip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
