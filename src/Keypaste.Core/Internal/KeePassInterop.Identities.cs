@@ -19,6 +19,31 @@ internal sealed partial class KeePassInterop
     /// <summary>What says which projects each item outside keypaste's own groups is in, the recycle bin's among them.</summary>
     internal IReadOnlyList<IdentifiedItem> ReadIdentifiedItems() => [.. ItemEntries().Select(Identify)];
 
+    /// <summary>What the upgrade calculates the projects' IDs from, read before it makes or moves an item.</summary>
+    internal ProjectIdSeeds ReadProjectIdSeeds() => new(_database.RootGroup.Uuid.ToHexString(), ReadIdentifiedItems());
+
+    /// <summary>
+    /// Gives every project, stage and tagged item of an earlier format its ID (<see cref="ProjectIdUpgrade"/>), what another app renamed
+    /// matched back first, the links without a new time.
+    /// </summary>
+    /// <param name="seeds">What <see cref="ReadProjectIdSeeds"/> read before the upgrade changed an item.</param>
+    internal void GiveProjectIds(ProjectIdSeeds seeds)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        ProjectRecords.Repair(ReadProjectRecords(), () => ReadEnvEntries(), WriteProjectRecord);
+        var plan = ProjectIdUpgrade.Plan(ProjectRecords.Parse(ReadProjectRecords()), seeds, ReadIdentifiedItems());
+        ProjectRecords.Write(plan.Records, WriteProjectRecord);
+
+        foreach (var entry in ItemEntries())
+        {
+            if (plan.Links.TryGetValue(entry.Uuid.ToHexString(), out var links))
+            {
+                WriteIdentity(entry, links);
+            }
+        }
+    }
+
     /// <summary>
     /// Joins what a merge left of the project records, matches back what another app renamed, makes again a record or stage only the items'
     /// links still name, and then settles the links, in memory, once the vault is in the current format.

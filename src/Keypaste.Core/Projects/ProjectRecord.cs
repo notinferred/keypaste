@@ -303,11 +303,11 @@ public static class ProjectRecords
 
     /// <summary>
     /// Gives the project, each of its stages and each of its variables an ID where none of its records has one, making the record the
-    /// first time; IDs already given stay. The caller saves.
+    /// first time; IDs already given stay. The caller saves. A vault whose file can't be written gives none.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
-    /// <returns>The primary record and whether it changed; no record for a project no item is tagged into.</returns>
+    /// <returns>The primary record and whether it changed; no record for a project no item is tagged into, or one a read-only vault gives none.</returns>
     public static ProjectRecordUpdate Ensure(Vault vault, string project)
     {
         ArgumentNullException.ThrowIfNull(vault);
@@ -317,6 +317,13 @@ public static class ProjectRecords
         var records = Parse(snapshot.Records);
         var group = Group(records, project);
         var current = group.Count > 0 ? group[0] : null;
+
+        // An ID nobody can save would name nothing once the vault closes, so a reference made here goes without one.
+        if (vault.WriteBlock is not null)
+        {
+            return new ProjectRecordUpdate(current, false);
+        }
+
         var (stages, variables) = Members(snapshot.Entries, project);
 
         if (current is null && stages.Count == 0)
@@ -566,6 +573,17 @@ public static class ProjectRecords
         }
 
         return null;
+    }
+
+    /// <summary>Writes each record whole.</summary>
+    /// <param name="records">The records.</param>
+    /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
+    internal static void Write(IReadOnlyList<ProjectRecord> records, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+    {
+        foreach (var record in records)
+        {
+            write(record.Entry, record.Name, Encode(record));
+        }
     }
 
     /// <summary>Gives every record of <paramref name="project"/> its new name, keeping its IDs and the old name among its former ones.</summary>
@@ -1105,7 +1123,7 @@ public static class ProjectRecords
     ];
 
     internal static ProjectRecord? Find(IReadOnlyList<ProjectRecord> records, string project) =>
-        Group(records, project).FirstOrDefault();
+        Group(records, project) is [var primary, ..] ? primary : null;
 
     /// <summary>Every record of the projects a name means, the primary first; none for a deleted project.</summary>
     /// <remarks>Two projects made apart under one name answer as one here, where a person's commands and references go by the name; an agent's rules go by <see cref="ProjectMemberships"/>.</remarks>
@@ -1170,7 +1188,7 @@ public static class ProjectRecords
         record.Stages.Select(stage => stage.Id).Concat(record.Variables.Select(variable => variable.Id)).Prepend(record.Id);
 
     /// <summary>Every ID the records hold in any part, which a new one may not repeat.</summary>
-    private static HashSet<string> Taken(IReadOnlyList<ProjectRecord> records) =>
+    internal static HashSet<string> Taken(IReadOnlyList<ProjectRecord> records) =>
         [.. records.SelectMany(record => IdsOf(record).Concat(record.Removed).Concat(record.Same.Concat(record.Earlier).SelectMany(alias => new[] { alias.Id, alias.Is })))];
 
     private static ProjectRecord? Decode(StoredProjectRecord stored)
