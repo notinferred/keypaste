@@ -14,7 +14,7 @@ namespace Keypaste.Core;
 /// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields, a whole
 /// <c>{REF:}</c> or <c>kp://</c> reference, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a connection string with a password,
 /// a base32 setup key; then, for an unprotected field whose name holds no secret word, a web address that carries no credential, an email address, a
-/// date, a checkbox, several lines, or a <see cref="KnownPlainFields"/> name. A protected field is never guessed a type shown
+/// date, a checkbox, several lines, a <see cref="KnownPlainFields"/> name, or a <see cref="KnownPlainSettings"/> name with a value it takes. A protected field is never guessed a type shown
 /// in the clear. A guess is a starting point the person confirms.
 /// </remarks>
 public static partial class FieldTypeGuesser
@@ -50,7 +50,7 @@ public static partial class FieldTypeGuesser
             return isProtected && FieldTypes.Of(specific).Group == FieldMenuGroup.CanBeShown ? FieldType.Secret : specific;
         }
 
-        return isProtected ? FieldType.Secret : Plain(name, trimmed);
+        return isProtected ? FieldType.Secret : KnownPlainSettings.Fits(name, value) ? FieldType.Text : Plain(name, trimmed);
     }
 
     /// <summary>The type the name alone decides: the fields KeePassXC and KeePass 2 keep one-time codes and passkeys in.</summary>
