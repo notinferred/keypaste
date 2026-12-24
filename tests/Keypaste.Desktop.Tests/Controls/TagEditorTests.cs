@@ -25,7 +25,7 @@ public sealed class TagEditorTests
         using var file = new TempVault();
         using var screens = new UnlockedScreens(file.Path_, TempVault.Password, home: file.Home);
         var next = screens.Open(new EntryName(string.Empty, "example"));
-        next.EditCommand.Execute(null);
+        next.EditCommand.Execute(NewItemField.Tags);
         next.DraftTag = "env:billing:prod";
         next.AddTagCommand.Execute(null);
 
@@ -120,7 +120,7 @@ public sealed class TagEditorTests
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.Selected = items.Rows.Single(row => row.Title == "github");
         var item = items.Detail!;
-        item.EditCommand.Execute(null);
+        item.EditCommand.Execute(NewItemField.Tags);
         item.DraftTag = new string('a', 120);
         item.AddTagCommand.Execute(null);
         item.DraftTag = new string('b', 120);
@@ -160,7 +160,7 @@ public sealed class TagEditorTests
         Assert.True(shell.Session.Unlocked!.AddTag(items.Rows.First(row => row != github).Name, "travel"));
         items.Selected = github;
         var item = items.Detail!;
-        item.EditCommand.Execute(null);
+        item.EditCommand.Execute(NewItemField.Tags);
         shell.Settle();
         var input = shell.Named<AutoCompleteBox>("EditTag");
         Assert.True(Input(input).Focus(NavigationMethod.Tab));
@@ -190,7 +190,7 @@ public sealed class TagEditorTests
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         items.Selected = items.Rows.Single(row => row.Title == "github");
         var item = items.Detail!;
-        item.EditCommand.Execute(null);
+        item.EditCommand.Execute(NewItemField.Tags);
         shell.Settle();
         var input = shell.Named<AutoCompleteBox>("EditTag");
         var editor = input.FindAncestorOfType<TagEditor>()!;
@@ -341,7 +341,7 @@ public sealed class TagEditorTests
         WindowInput.Backspace(shell.Window, 1);
         item.CancelCommand.Execute(null);
         shell.Settle();
-        item.EditCommand.Execute(null);
+        item.EditCommand.Execute(NewItemField.Tags);
         shell.Settle();
         var kept = Tags(item);
         FocusBox(shell);
@@ -389,7 +389,7 @@ public sealed class TagEditorTests
         items.Selected = null;
         items.Selected = items.Rows.Single(row => row.Title == "github");
         var item = items.Detail!;
-        item.EditCommand.Execute(null);
+        item.EditCommand.Execute(NewItemField.Tags);
         foreach (var tag in tags)
         {
             item.DraftTag = tag;

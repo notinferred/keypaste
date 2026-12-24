@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
@@ -141,15 +142,23 @@ public sealed class EntriesViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Create_waits_for_a_title()
+    public async Task Save_without_a_title_saves_nothing_and_asks_for_one()
     {
         using var context = New();
 
         var form = NewItemForm.Open(context.Entries, "   ");
-        Assert.False(context.Entries.ConfirmAddCommand.CanExecute(null));
+        var items = context.Entries.TotalCount;
+        var refused = new List<NewItemPart>();
+        form.Refused += (part, _) => refused.Add(part);
+        await context.Entries.ConfirmAddCommand.ExecuteAsync(null);
 
-        form.Title = "github";
-        Assert.True(context.Entries.ConfirmAddCommand.CanExecute(null));
+        Assert.True(form.HasTitleProblem);
+        Assert.Equal([NewItemPart.Title], refused);
+        Assert.True(context.Entries.IsAdding);
+        Assert.Equal(items, context.Entries.TotalCount);
+
+        form.Title = "typed";
+        Assert.False(form.HasTitleProblem);
     }
 
     /// <summary>

@@ -204,7 +204,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(ConfirmPurgeCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelPurgeCommand), nameof(EmptyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(PurgePrompt), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(PurgePrompt), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(LeavesLookAlike), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingPurge { get; private set; }
 
     // The items a closed question listed are no one's to erase.
@@ -213,6 +213,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         if (!value)
         {
             _asked = [];
+            LeavesLookAlike = false;
         }
     }
 
@@ -228,7 +229,17 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     private void AskPurge()
     {
         _asked = HasSeveralSelected ? [.. Rows.Where(SelectedRows.Contains)] : _selected is { } row ? [row] : [];
+        LeavesLookAlike = StaysLookingLike([.. _asked.Select(asked => asked.Id)]);
         IsConfirmingPurge = _asked.Count > 0;
+    }
+
+    /// <summary>Whether the bin, read again since a terminal may have added to it, keeps an item that reads the same as one that goes.</summary>
+    private bool StaysLookingLike(HashSet<RecycledEntryId> going)
+    {
+        using var read = _session.Read();
+        var held = read.Vault is { } vault ? TrashRow.Of(vault.ReadRecycled(), _session.Clock.GetUtcNow()) : [];
+
+        return held.Any(stays => !going.Contains(stays.Id) && held.Any(goes => going.Contains(goes.Id) && goes.LooksLike(stays)));
     }
 
     /// <summary>Whether emptying the whole bin is waiting to be confirmed.</summary>
@@ -236,7 +247,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(EmptyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmEmptyCommand), nameof(CancelEmptyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(LeavesLookAlike), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingEmpty { get; private set; }
 
     /// <summary>What that confirmation asks, naming how many items go.</summary>
@@ -257,11 +268,14 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         ConfirmedRows.Count,
         EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(_session.VaultPath) ?? string.Empty).Text);
 
-    /// <summary>Up to three of the items that go, by name and age, as DESIGN's confirmation form lists them.</summary>
+    /// <summary>Up to three of the items that go, by name, what tells one from another of its name, and age, as DESIGN's confirmation form lists them.</summary>
     internal IReadOnlyList<TrashRow> ConfirmRows => [.. ConfirmedRows.Take(3)];
 
     /// <summary>"and 4 more" past the three items, or null.</summary>
     internal string? ConfirmMore => ConfirmedRows.Count > 3 ? $"and {UseText.Count(ConfirmedRows.Count - 3)} more" : null;
+
+    /// <summary>Whether an item that stays in Trash reads the same as one the question erases.</summary>
+    internal bool LeavesLookAlike { get; private set; }
 
     /// <summary>The action button, named for the action.</summary>
     internal string ConfirmAction => UseText.DeleteItemsForever(ConfirmedRows.Count);
@@ -329,12 +343,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         if (withoutFolder.Count > 0)
         {
-            said.Add(UseText.RestoredWithoutFolder([.. withoutFolder.Select(row => row.DisplayTitle)]));
+            said.Add(UseText.RestoredWithoutFolder([.. withoutFolder.Select(row => row.DisplayName)]));
         }
 
         Report(
             said.Count == 0 ? null : string.Join(' ', said),
-            left.Count == 0 ? null : $"Not restored: {string.Join(", ", left.Select(row => row.DisplayTitle))}. Restore each one alone to see why.");
+            left.Count == 0 ? null : $"Not restored: {string.Join(", ", left.Select(row => row.DisplayName))}. Restore each one alone to see why.");
         SelectedRows.Clear();
         Load();
     }
@@ -371,7 +385,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         var wanted = _selected?.Id;
 
-        Rows = [.. Arranged(vault.ReadRecycled().Select(recycled => new TrashRow(recycled, _session.Clock.GetUtcNow())))];
+        Rows = [.. Arranged(TrashRow.Of(vault.ReadRecycled(), _session.Clock.GetUtcNow()))];
 
         Selected = wanted is { } id ? Rows.FirstOrDefault(row => row.Id == id) : null;
 
@@ -437,37 +451,13 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var write = await _session.WriteAsync(
-            vault => vault.RestoreRecycled(row.Id),
-            outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot,
-            DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
+        var restored = await TrashRestore.RunAsync(_session, row).ConfigureAwait(true);
+        Report(restored.Said, restored.Problem);
 
-        if (write.Problem("restore this again") is { } problem)
+        if (restored.IsStale)
         {
-            Report(null, problem);
-            return;
+            Load();
         }
-
-        switch (write.Value)
-        {
-            case RestoreOutcome.Restored:
-                Report($"{row.DisplayTitle} is back in {row.Where}.", null);
-                break;
-
-            case RestoreOutcome.RestoredToRoot:
-                Report(UseText.RestoredWithoutFolder([row.DisplayTitle]), null);
-                break;
-
-            case RestoreOutcome.DestinationOccupied:
-                Report(null, $"Something else is called {row.DisplayTitle} in {row.Where} now, so this cannot go back under its own name. Rename or delete that one first.");
-                break;
-
-            default:
-                Report(null, $"{row.DisplayTitle} is not in the Trash any more. Check the list.");
-                break;
-        }
-
-        Load();
     }
 
     private async Task PurgeAsync()
@@ -491,13 +481,13 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             gone switch
             {
                 [] => null,
-                [var row] => $"{row.DisplayTitle} and its history are gone.",
+                [var row] => $"{row.DisplayName} and its history are gone.",
                 _ => UseText.ItemsGoneForever(gone.Count),
             },
             absent switch
             {
                 [] => null,
-                [var row] => $"{row.DisplayTitle} is not in the Trash any more. Check the list.",
+                [var row] => $"{row.DisplayName} is not in the Trash any more. Check the list.",
                 _ => $"{UseText.Items(absent.Count)} are not in the Trash any more. Check the list.",
             });
 

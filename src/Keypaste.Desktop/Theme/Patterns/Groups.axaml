@@ -166,7 +166,7 @@
   <Style Selector="ctl|SecretEditor">
     <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
   </Style>
-  <!-- A shown secret is in the monospace wherever it is, so 0 never reads as O nor I as l, while its dots keep their row's face. A note reads as words. -->
+  <!-- A shown secret is in the monospace wherever it is, so 0 never reads as O nor I as l, while its dots keep their item's face. A note reads as words. -->
   <Style Selector=":is(ctl|RevealedValue)">
     <Setter Property="ShownFontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeMono}" />
@@ -253,10 +253,16 @@
   <Style Selector="ctl|FieldRow.boxed.in-cell ctl|FoldedLines">
     <Setter Property="Margin" Value="{StaticResource KpNoteLinesMargin}" />
   </Style>
-  <Style Selector="ctl|FieldRow.boxed > ctl|RevealedValue">
+  <Style Selector="ctl|FieldRow.boxed > :is(ctl|RevealedValue)">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- A link stays in ink throughout, and is read rather than a stop of Tab's, as any value in a cell. -->
+  <Style Selector="ctl|SelectableReveal.in-ink">
+    <Setter Property="DigitBrush" Value="{x:Null}" />
+    <Setter Property="SymbolBrush" Value="{x:Null}" />
+    <Setter Property="IsTabStop" Value="False" />
   </Style>
   <!-- Around the value alone, so a button beside a value of one line keeps the row at its usual height. -->
   <Style Selector="ctl|FieldRow.boxed.tall /template/ ContentPresenter#PART_ContentPresenter">

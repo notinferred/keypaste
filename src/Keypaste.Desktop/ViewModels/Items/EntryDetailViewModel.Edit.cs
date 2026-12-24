@@ -94,8 +94,51 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool IsReadOnlyVault => ReadOnlyReason is not null;
 
-    /// <summary>Whether the tags row shows: while the item has tags or is in Edit; the item menu's Add tag opens Edit for the first.</summary>
-    internal bool ShowsTagsRow => HasRowTags || IsEditing;
+    /// <summary>Whether the tags row shows: while the item has tags, or once Add tag opened Edit for the first.</summary>
+    internal bool ShowsTagsRow => HasRowTags || (IsEditing && _asksTags);
+
+    // The empty rows an open edit shows because they were asked for.
+    private bool _asksTags;
+    private bool _asksNotes;
+
+    /// <summary>Add a note: in Edit the empty notes row at once, otherwise as a click on an empty value, which asks before Edit opens.</summary>
+    internal RelayCommand AddNoteCommand => _addNote ??= new RelayCommand(
+        () =>
+        {
+            if (IsEditing)
+            {
+                AskNotes();
+            }
+            else if (NotesField.RowCommand is { } ask && ask.CanExecute(null))
+            {
+                ask.Execute(null);
+            }
+        });
+
+    private RelayCommand? _addNote;
+
+    /// <summary>Raised when an edit already open shows a row it was asked for, which <see cref="EditStartsAt"/> names, so the view gives it the keyboard.</summary>
+    internal event Action? EditRowAsked;
+
+    private void AskNotes()
+    {
+        if (IsSaving)
+        {
+            return;
+        }
+
+        ShowAskedRow(NewItemField.Notes);
+        OnPropertyChanged(nameof(ShowsNotesRow));
+        OnPropertyChanged(nameof(ShowsAddNote));
+        EditRowAsked?.Invoke();
+    }
+
+    private void ShowAskedRow(NewItemField? row)
+    {
+        EditStartsAt = row;
+        _asksTags |= row == NewItemField.Tags;
+        _asksNotes |= row == NewItemField.Notes;
+    }
 
     private BuiltInField? _usernameField;
     private BuiltInField? _passwordField;
@@ -112,7 +155,7 @@ internal sealed partial class EntryDetailViewModel
     internal bool ShowsCodeRow => ShowsTotp || ShowsTotpProblem;
 
     /// <summary>A Note has a body even while empty. On other items, offer to add the first note alongside Add field.</summary>
-    internal bool ShowsNotesRow => Kind == EntryKind.Note || ShowsNotes || IsEditing;
+    internal bool ShowsNotesRow => Kind == EntryKind.Note || ShowsNotes || (IsEditing && _asksNotes);
 
     internal bool ShowsAddNote => !ShowsNotesRow && !IsReadOnlyVault;
 
@@ -310,7 +353,9 @@ internal sealed partial class EntryDetailViewModel
             return false;
         }
 
-        EditStartsAt = field;
+        _asksTags = false;
+        _asksNotes = false;
+        ShowAskedRow(field);
         BeginEdit();
 
         // Loaded even when empty, so Save knows from the editor alone whether it was changed.

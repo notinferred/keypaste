@@ -54,6 +54,10 @@
   <Style Selector="Border.boxed-row.flush">
     <Setter Property="Padding" Value="0" />
   </Style>
+  <!-- A row's name, then what tells it from another of its name (A11), under it where the row has no room. -->
+  <Style Selector="WrapPanel.name-tell">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpInlineGap}" />
+  </Style>
   <!-- DESIGN's field error: one line of danger text at label size under the row being edited. -->
   <Style Selector="TextBlock.field-problem">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />

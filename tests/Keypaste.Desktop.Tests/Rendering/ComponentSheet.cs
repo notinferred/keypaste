@@ -377,7 +377,7 @@ internal static class ComponentSheet
         {
             _screens = new UnlockedScreens(_file.Path_, TempVault.Password, home: _file.Home);
             var item = _screens.Open(new EntryName(string.Empty, "example"));
-            item.EditCommand.Execute(null);
+            item.EditCommand.Execute(Desktop.ViewModels.Items.NewItemField.Tags);
             item.DraftTag = "work";
             item.AddTagCommand.Execute(null);
 

@@ -541,13 +541,17 @@ internal sealed class AppCommands : IShellMenus
 
     private bool InField() => Focus() is TextBox or SecretEditor;
 
-    private bool CanSelectAll() => Focus() is TextBox { Text.Length: > 0 } or SecretEditor { Sink.Length: > 0 };
+    private bool CanSelectAll() => Focus() is TextBox { Text.Length: > 0 } or SecretEditor { Sink.Length: > 0 } || KeptValue() is not null;
 
     private void SelectAll()
     {
         if (Focus() is SecretEditor secret)
         {
             secret.SelectAll();
+        }
+        else if (KeptValue() is { } kept)
+        {
+            kept.SelectAll();
         }
         else
         {
@@ -708,6 +712,7 @@ internal sealed class AppCommands : IShellMenus
     // A protected editor handles the chord itself so a native menu cannot bypass its key-release guard.
     private bool CanCopy(bool text) =>
         SelectedText() is not null
+        || KeptValue() is not null
         || FocusedPlainValue() is { Text.Length: > 0 }
         || (TextToCopy() is { } field ? text && field.CanCopy : ChosenPassword()?.CanExecute(null) == true);
 
@@ -722,11 +727,18 @@ internal sealed class AppCommands : IShellMenus
     // A plain value holding the keyboard with nothing selected is what Copy copies, never the password beside it.
     private SelectableTextBlock? FocusedPlainValue() => Focus() is SelectableTextBlock value && string.IsNullOrEmpty(value.SelectedText) ? value : null;
 
+    // A made link holding the keyboard copies through the clipboard that clears itself, its selection or all of it.
+    private SelectableReveal? KeptValue() => Focus() is SelectableReveal { StaysShown: true, IsRevealed: true } kept ? kept : null;
+
     private void Copy()
     {
         if (SelectedText() is { } selected)
         {
             selected.Copy();
+        }
+        else if (KeptValue() is { } kept)
+        {
+            kept.Copy();
         }
         else if (FocusedPlainValue() is { } value)
         {

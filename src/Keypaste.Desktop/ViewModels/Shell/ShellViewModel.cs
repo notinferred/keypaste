@@ -1180,7 +1180,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
                     OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
-                    UndoneElsewhere = ShowChangeInView,
+                    ChangedElsewhere = ShowChangeInView,
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -2412,11 +2412,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     entries.ShowChangeFromElsewhere();
                     break;
 
-                case IHoldsDraft { UnsavedDraft: not null }:
+                case EnvSetsViewModel env:
+                    env.ShowChangeFromElsewhere();
                     break;
 
-                case EnvSetsViewModel env:
-                    env.Reload();
+                case IHoldsDraft { UnsavedDraft: not null }:
                     break;
 
                 default:
@@ -2623,6 +2623,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (!_disposed && sender is AppVaultSession session)
         {
+            // Whoever made the change, and whether or not the screen reads again: a form open on it holds that off.
+            if (Content is EnvSetsViewModel { OpenProject.ShowsAnItemThatNoLongerAnswers: true })
+            {
+                VaultMoved?.Invoke();
+            }
+
             _updatedAt.Remove(session);
             ReadVaultStatus();
 
@@ -2707,11 +2713,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 entries.ShowChangeFromElsewhere();
                 break;
 
-            case IHoldsDraft { UnsavedDraft: not null }:
-                break;
-
             case EnvSetsViewModel env:
-                env.Reload();
+                env.ShowChangeFromElsewhere();
                 break;
         }
     }

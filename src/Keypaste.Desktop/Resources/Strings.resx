@@ -313,14 +313,10 @@
   <data name="SettingsLabel" xml:space="preserve"><value>Settings…</value></data>
   <data name="Share" xml:space="preserve"><value>Share…</value></data>
   <data name="ShareLink" xml:space="preserve"><value>Share link</value></data>
-  <data name="OpensOnceExpiresInValue" xml:space="preserve"><value>Opens once. Expires in {0}.</value></data>
-  <data name="OpensValueTimesExpiresInValue" xml:space="preserve"><value>Opens {0} times. Expires in {1}.</value></data>
-  <data name="CopyItNowKeypasteDoesntKeepTheKey" xml:space="preserve"><value>Copy it now; keypaste doesn&apos;t keep the key, so it can&apos;t show this link again.</value></data>
   <data name="TheLinkCouldNotBeCopied" xml:space="preserve"><value>The link could not be copied. Select it and copy it, or press Copy again.</value></data>
   <data name="CopyLink" xml:space="preserve"><value>Copy link</value></data>
   <data name="CopyPassphrase" xml:space="preserve"><value>Copy passphrase</value></data>
   <data name="ThePassphraseCouldNotBeCopied" xml:space="preserve"><value>The passphrase could not be copied. Select it and copy it, or press Copy again.</value></data>
-  <data name="SendThePassphraseAnotherWayThanTheLink" xml:space="preserve"><value>Send it another way than the link, such as by phone or another app. keypaste doesn&apos;t keep it either.</value></data>
   <data name="LinksCantBeShownAgain" xml:space="preserve"><value>A link can&apos;t be shown again: it holds its key, which keypaste doesn&apos;t keep. Revoke it and share again to send a new one.</value></data>
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
   <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
@@ -958,6 +954,8 @@
   <data name="DeleteItemsForeverQuestion" xml:space="preserve"><value>Delete {0} items forever?</value></data>
   <data name="DeleteItemsForeverQuestionOne" xml:space="preserve"><value>Delete {0} item forever?</value></data>
   <data name="DeleteItemsForeverValue" xml:space="preserve"><value>Delete {0} items forever</value></data>
+  <data name="AnotherDeletedItemLooksTheSame" xml:space="preserve"><value>Another deleted item looks the same.</value></data>
+  <data name="ChangedAtValue" xml:space="preserve"><value>changed {0}</value></data>
   <data name="ItemsGoneForever" xml:space="preserve"><value>{0} items and their history are gone.</value></data>
   <data name="ItemsGoneForeverOne" xml:space="preserve"><value>{0} item and its history are gone.</value></data>
   <data name="ItemsSelected" xml:space="preserve"><value>{0} items selected</value></data>
@@ -1387,6 +1385,9 @@
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
+  <data name="ChangeTypeEllipsis" xml:space="preserve"><value>Change type…</value></data>
+  <data name="ChangeTypeOfValue" xml:space="preserve"><value>Change the type of {0}</value></data>
+  <data name="StartsHiddenOnceYouSave" xml:space="preserve"><value>Starts hidden once you save.</value></data>
   <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
   <data name="UsernameOrEmail" xml:space="preserve"><value>Username or email</value></data>
   <data name="TypeOrGenerateOne" xml:space="preserve"><value>Type, or generate one</value></data>
@@ -1621,6 +1622,17 @@
   <data name="GenerateANewOneHereAndSaveItToThatLoginRepeatForEach" xml:space="preserve"><value>Generate a new one here and save it to that login. Repeat for each.</value></data>
   <data name="GenerateANewOneHereAndSaveItToThatLogin" xml:space="preserve"><value>Generate a new one here and save it to that login.</value></data>
   <data name="ShareNeedsAnAccount" xml:space="preserve"><value>Share links need a free keypaste account.</value></data>
+  <data name="ShareOpensWithLink" xml:space="preserve"><value>Anyone with the link can open it.</value></data>
+  <data name="ShareMadeWithLink" xml:space="preserve"><value>Anyone with the link can open it. Copy it now, keypaste can&apos;t show it again.</value></data>
+  <data name="ShareMadeWithLinkAndPassphrase" xml:space="preserve"><value>Anyone with the link and the passphrase can open it. Copy both now, keypaste can&apos;t show them again.</value></data>
+  <data name="GenerateOne" xml:space="preserve"><value>Generate one</value></data>
+  <data name="GeneratedWord" xml:space="preserve"><value>Generated</value></data>
+  <data name="TypeYourOwnEllipsis" xml:space="preserve"><value>Type your own…</value></data>
+  <data name="YourOwn" xml:space="preserve"><value>Your own</value></data>
+  <data name="SharePassphraseAtLeastValue" xml:space="preserve"><value>Use at least {0} characters.</value></data>
+  <data name="SharePassphraseCharacters" xml:space="preserve"><value>Use only Latin letters, digits, spaces and punctuation, with no hidden characters.</value></data>
+  <data name="WhatIsShared" xml:space="preserve"><value>What is shared</value></data>
+  <data name="WhatWord" xml:space="preserve"><value>What</value></data>
   <data name="ShareOpensWithLinkAndPassphrase" xml:space="preserve"><value>Anyone with the link and the passphrase can open it.</value></data>
   <data name="ItemsCameIntoValue" xml:space="preserve"><value>Items came into {0}.</value></data>
   <data name="ExportDeleteValueNow" xml:space="preserve"><value>Delete {0} now.</value></data>
@@ -1712,6 +1724,27 @@
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
+  <data name="NoLongerGivesValue" xml:space="preserve"><value>{0} no longer gives {1} in this stage, so nothing was shown or copied. Check the list, then try again.</value></data>
+  <data name="NoLongerGivesValueWhileTyping" xml:space="preserve"><value>{0} no longer gives {1} in this stage, so nothing was shown or copied. Save or cancel what you're typing, then try again.</value></data>
+  <data name="ValueMissingOne" xml:space="preserve"><value>{0} value is missing.</value></data>
+  <data name="ValuesMissing" xml:space="preserve"><value>{0} values are missing.</value></data>
+  <data name="ValueUnusableOne" xml:space="preserve"><value>{0} value can't be used.</value></data>
+  <data name="ValuesUnusable" xml:space="preserve"><value>{0} values can't be used.</value></data>
+  <data name="KeypasteRunStopsBeforeItStarts" xml:space="preserve"><value>keypaste run stops before it starts.</value></data>
+  <data name="RunRefuses" xml:space="preserve"><value>{0}. keypaste run refuses it.</value></data>
+  <data name="ReasonThenReason" xml:space="preserve"><value>{0}. It {1}</value></data>
+  <data name="LinksFieldReadBy" xml:space="preserve"><value>Links {0} on {1}{2}.</value></data>
+  <data name="MissingWasDeleted" xml:space="preserve"><value>Missing: {0} was deleted</value></data>
+  <data name="MissingNotInThisVault" xml:space="preserve"><value>Missing: {0} isn't in this vault</value></data>
+  <data name="MissingItsItem" xml:space="preserve"><value>Missing: its item isn't in this vault</value></data>
+  <data name="MissingField" xml:space="preserve"><value>Missing: {0} has no {1}</value></data>
+  <data name="LinkNamesSeveral" xml:space="preserve"><value>Its link names more than one item</value></data>
+  <data name="LinkLoops" xml:space="preserve"><value>Its link leads back to itself</value></data>
+  <data name="LinkTooLong" xml:space="preserve"><value>Its link passes through more than {0} others</value></data>
+  <data name="LinkNotFollowed" xml:space="preserve"><value>keypaste doesn't follow this kind of link</value></data>
+  <data name="LinkValueToAField" xml:space="preserve"><value>Link {0} to a field</value></data>
+  <data name="FindAField" xml:space="preserve"><value>Find a field</value></data>
+  <data name="ChangedSinceSoNotLinked" xml:space="preserve"><value>{0} changed since, so it wasn't linked. Check the list, then try again.</value></data>
   <data name="TookOutValue" xml:space="preserve"><value>Took {0} out of {1}. The item and its fields stay.</value></data>
   <data name="TookOutOfProtectionValue" xml:space="preserve"><value>Took {0} out of {1}. Agents may no longer have to ask for it.</value></data>
   <data name="CouldNotUndoTagsValue" xml:space="preserve"><value>{0} changed since, so nothing was undone.</value></data>

@@ -3,10 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:security="using:Keypaste.Desktop.Views.Security"
              xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:agents="using:Keypaste.Desktop.Views.Agents"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              x:Class="Keypaste.Desktop.Views.Security.RecommendationsView"
              x:DataType="securityvm:RecommendationsViewModel">
 
+  <Panel>
   <!-- The finding open in Security's list (210): what it is about and what fixes it, each act on its own row; nothing names a value. -->
   <ScrollViewer>
     <StackPanel Classes="sections findings-page">
@@ -358,5 +360,13 @@
       </ContentControl>
     </StackPanel>
   </ScrollViewer>
+
+  <!-- A guessed type that gives agents more is confirmed in the rules' sheet, for the vault whose finding is open. -->
+  <ctl:WindowSheet Name="GuessedTypeLoosening" TakesKeyboard="True" IsOpen="{Binding Chosen.Owner.ShowsLoosening, FallbackValue=False}">
+    <ctl:SheetBox Classes="sheet">
+      <agents:LooseningFormView DataContext="{Binding Chosen.Owner.Loosening}" />
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+  </Panel>
 
 </UserControl>

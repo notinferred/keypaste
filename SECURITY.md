@@ -281,7 +281,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - `project export --reveal`, `--dotenv` before 1.0.1, writes plaintext, owner-only except on Windows, where the file inherits directory permissions (v0.3.0).
 - `get --attachment`, `attachment save` in 1.0.0, writes an attachment unencrypted to a file keypaste can't take back (1.0.0).
 - Deleting a file doesn't erase storage; rotate credentials that were committed or shared.
-- A share link opens for anyone holding it, and only a generated passphrase protects an intercepted link (1.0.0) [T-33].
+- A share link opens for anyone holding it unless it was made with a passphrase, and only a long one, such as a generated one, protects an intercepted link. The terminal makes one unless told not to; the app leaves it to you and starts without one (unreleased) [T-33].
 - A share link opens only in keypaste, which decrypts it on this computer; keypaste.com's page never shows a value, and a link from another host is fetched only once you agree to that host (1.0.0) [T-33].
 - A sign-in link confirms only a sign-in this computer asked for (1.0.0) [T-62].
 - A file you name with `run --env-file` chooses what a run injects, and so does a folder's file sealed by anyone who holds or held the vault, until Rotate seal key [T-31] [T-75].

@@ -27,12 +27,8 @@ internal sealed class SameNameTells
 
         foreach (var named in entries.GroupBy(alike).Where(named => named.Count() > 1))
         {
-            var usernames = CountsOf(named, item => item.Username);
-            var urls = CountsOf(named, item => item.Url);
-
-            foreach (var entry in named)
+            foreach (var (entry, tell) in named.Zip(SameNames.Tells([.. named.Select(item => (item.Username, item.Url))])))
             {
-                var tell = OnlyThisOne(usernames, entry.Username) ?? OnlyThisOne(urls, entry.Url) ?? string.Empty;
                 tells._tells[(entry.Uuid!, EntryName.Of(entry))] = DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text;
             }
         }
@@ -58,19 +54,4 @@ internal sealed class SameNameTells
 
     internal static string WithTell(string path, string? tell) =>
         string.IsNullOrEmpty(tell) ? path : $"{path} ({tell})";
-
-    private static Dictionary<string, int> CountsOf(IEnumerable<VaultEntry> named, Func<VaultEntry, string> value)
-    {
-        Dictionary<string, int> counts = new(StringComparer.Ordinal);
-
-        foreach (var held in named.Select(value))
-        {
-            counts[held] = counts.GetValueOrDefault(held) + 1;
-        }
-
-        return counts;
-    }
-
-    private static string? OnlyThisOne(Dictionary<string, int> counts, string value) =>
-        value.Length > 0 && counts[value] == 1 ? value : null;
 }

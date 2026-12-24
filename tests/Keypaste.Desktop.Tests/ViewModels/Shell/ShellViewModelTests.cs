@@ -713,7 +713,7 @@ public sealed class ShellViewModelTests : IDisposable
 
         Assert.True(shell.HasShare);
         Assert.True(share.IsMade);
-        share.DoneCommand.Execute(null);
+        share.CancelCommand.Execute(null);
         Assert.False(shell.HasShare);
 
         shell.Current = Destinations.Of(DestinationKind.Sharing);

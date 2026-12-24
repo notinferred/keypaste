@@ -110,7 +110,7 @@ A browser gets one login, only when you pick it in keypaste's own list, only on 
 
 ### Encrypted share links
 
-A link is encrypted on your computer, opens a set number of times, expires, and is sealed with a passphrase you send separately.
+A link is encrypted on your computer, opens a set number of times, expires, and can need a passphrase you send separately.
 
 **Limits →** Who sent and opened a link is keypaste.com's word, not signed: [T-33](../THREATS.md#t-33--whoever-holds-a-share-link-can-open-it), [T-62](../THREATS.md#t-62--a-share-token-is-a-bearer-for-making-links).
 

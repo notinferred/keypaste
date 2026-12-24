@@ -465,6 +465,7 @@
   <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
   <x:Double x:Key="KpItemToolbarSpacing">6</x:Double>
   <x:Double x:Key="KpItemSaveStateSpacing">8</x:Double>
+  <Thickness x:Key="KpItemSaveStateGap">0,0,10,0</Thickness>
   <Thickness x:Key="KpReadOnlyNoteMargin">36,0,36,10</Thickness>
   <x:Double x:Key="KpReadOnlyNoteSpacing">10</x:Double>
   <Thickness x:Key="KpItemColumnMargin">36,0,36,24</Thickness>
@@ -1090,6 +1091,8 @@
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
   <x:Double x:Key="KpValueSourceSpacing">12</x:Double>
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
+  <x:Double x:Key="KpBrokenValueSpacing">7</x:Double>
+  <x:Double x:Key="KpRefusedLineSpacing">4</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
   <Thickness x:Key="KpNameTitleMargin">0,8</Thickness>
   <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>
@@ -1146,6 +1149,7 @@
   <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
   <Thickness x:Key="KpHeadingDisclosureMargin">0,-6</Thickness>
+  <Thickness x:Key="KpHeadingDisclosureRingMargin">0,4</Thickness>
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->

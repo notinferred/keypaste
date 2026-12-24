@@ -103,6 +103,36 @@ public sealed class DropdownMenusTests
         window.Close();
     });
 
+    /// <summary>The wheel over a closed choice scrolls the page and leaves the choice, even while it has the keyboard; over its open list it changes nothing either.</summary>
+    [Fact]
+    public Task The_wheel_over_a_closed_choice_scrolls_the_page_and_keeps_it() => HeadlessSession.On(() =>
+    {
+        var choice = new ComboBox { Classes = { "quiet" }, ItemsSource = new[] { "Daily", "Weekly", "Monthly" }, SelectedIndex = 1, Margin = new Thickness(0, 100, 0, 1000) };
+        var page = new ScrollViewer { Content = new StackPanel { Children = { choice } } };
+        var window = new Window { Width = 400, Height = 300, Content = page };
+        window.Show();
+        WindowInput.Drain();
+        Assert.True(choice.Focus(NavigationMethod.Tab));
+
+        Wheel(-1);
+        Assert.Equal(1, choice.SelectedIndex);
+        Assert.True(page.Offset.Y > 0, "the page did not scroll");
+        Wheel(1);
+        Assert.Equal((1, 0d), (choice.SelectedIndex, page.Offset.Y));
+
+        choice.IsDropDownOpen = true;
+        WindowInput.Drain();
+        Wheel(-1);
+        Assert.Equal((1, 0d), (choice.SelectedIndex, page.Offset.Y));
+        window.Close();
+
+        void Wheel(int notch)
+        {
+            window.MouseWheel(choice.TranslatePoint(new Point(choice.Bounds.Width / 2, choice.Bounds.Height / 2), window)!.Value, new Vector(0, notch));
+            WindowInput.Drain();
+        }
+    });
+
     /// <summary>
     /// A page's quiet choices end in one column of chevrons (A30), however many pixels its words take, with the words 4 before the chevron, and a list
     /// ends where its choice does.

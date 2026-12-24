@@ -317,6 +317,8 @@ public sealed class SecretSelectionTests
         using var shell = new RenderedShell();
         shell.OpenEditor("ReplacementPassword");
         var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
+        detail.AddNoteCommand.Press();
+        shell.Settle();
         var editor = shell.Named<SecretEditor>("DraftNotes");
         detail.NewNotes.Replace("before\nafter");
         shell.Settle();
@@ -397,6 +399,15 @@ public sealed class SecretSelectionTests
         var detail = Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail!;
         var row = editor.FindAncestorOfType<FieldRow>()!;
         WindowInput.Reveal(shell.Window, row);
+        if (action == "EditedFieldType")
+        {
+            // A saved field shows its type chip once its menu asked for it.
+            Assert.IsType<EditedFieldRow>(editor.DataContext).ChangeTypeCommand.Press();
+            shell.Settle();
+            Assert.Single(row.GetVisualDescendants().OfType<Button>(), item => item.Name == action).Flyout!.Hide();
+            shell.Settle();
+        }
+
         var button = action is "SaveEdit" or "CancelEdit" ? shell.Named<Button>(action)
             : Assert.Single(row.GetVisualDescendants().OfType<Button>(), item => item.Name == action);
         Assert.True(button.Focus(NavigationMethod.Tab));

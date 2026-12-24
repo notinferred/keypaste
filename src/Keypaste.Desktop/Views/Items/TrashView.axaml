@@ -19,7 +19,7 @@
                     DetailLeast="{x:Static shell:WindowChrome.ItemPaneLeastBesideRail}"
                     ShowsDetail="{Binding HasSelection}">
 
-      <!-- A recycled row carries the name, origin and age only. -->
+      <!-- A recycled row carries the name, origin and age, and what tells it from another of its name. -->
       <Border x:Name="ListColumn" Classes="list-pane" ZIndex="1">
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" ZIndex="1" Classes="list-head">
@@ -54,11 +54,16 @@
                      SelectedItem="{Binding Selected}">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="itemsvm:TrashRow">
-                  <!-- One line: its kind's icon, the name, how long ago it went in the dim text at the end; where it came from on the tooltip. -->
-                  <Grid Classes="list-row" ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Summary}">
-                    <ctl:KpIcon Classes="row-kind" Icon="{Binding KindIcon}" />
-                    <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Age}" />
+                  <!-- Its kind's icon, the name, how long ago it went in the dim text at the end; under the name, what tells it from another
+                       of its name (A11); where it came from on the tooltip. -->
+                  <Grid Classes="item-row" Classes.two="{Binding Tell, Converter={x:Static ObjectConverters.IsNotNull}}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" ToolTip.Tip="{Binding Summary}">
+                    <Panel Grid.RowSpan="2">
+                      <ctl:KpIcon Classes="row-kind" Icon="{Binding KindIcon}" />
+                    </Panel>
+                    <TextBlock Grid.Column="1" Classes="row-title" Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Name="TrashTell" Grid.Row="1" Grid.Column="1" Classes="caption row-tell" TextWrapping="NoWrap" Text="{Binding Tell}" TextTrimming="CharacterEllipsis"
+                               IsVisible="{Binding Tell, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="{Binding Tell}" />
+                    <TextBlock Grid.Column="2" Grid.RowSpan="2" Classes="row-state" Text="{Binding Age}" />
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -134,6 +139,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:RecycledFieldRow">
                             <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLines}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                                          Classes.mono-dots="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.DotsInMonospace, FallbackValue=False}"
                                           Label="{Binding DisplayName}" ctl:RowKeys.Reads="True">
                               <Panel>
                                 <ctl:CopyableValue Words="True" IsVisible="{Binding IsPlain}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
@@ -189,7 +195,7 @@
   </DockPanel>
 
   <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the window: the action as its title,
-       one boxed statement, up to three items with their age, then Cancel, the default, and the action named for what it does. -->
+       one boxed statement, up to three items with what tells them apart and their age, then Cancel, the default, and the action named for what it does. -->
   <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}">
     <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}">
@@ -209,7 +215,10 @@
                   <Border Classes="boxed-row">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource KpIconNameGap}">
                       <ctl:KpIcon Classes="muted small" Icon="{Binding KindIcon}" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="1" Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <WrapPanel Grid.Column="1" Classes="name-tell" VerticalAlignment="Center">
+                        <TextBlock Classes.mono="{Binding IsMachineName}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="ConfirmTell" Classes="muted" TextWrapping="Wrap" Text="{Binding Tell}" IsVisible="{Binding Tell, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                      </WrapPanel>
                       <TextBlock Grid.Column="2" Classes="row-state" Text="{Binding Age}" />
                     </Grid>
                   </Border>
@@ -221,6 +230,7 @@
             </Border>
           </StackPanel>
         </ctl:BoxedTable>
+        <TextBlock Name="LookAlikeLeft" TextWrapping="Wrap" Text="{x:Static res:Strings.AnotherDeletedItemLooksTheSame}" IsVisible="{Binding LeavesLookAlike}" />
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />

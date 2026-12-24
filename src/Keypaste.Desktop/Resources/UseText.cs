@@ -345,11 +345,6 @@ internal static class UseText
     /// <summary>"It expires in 6 days.", rounded down so it never claims more time than is left, as the link's page says it.</summary>
     internal static string ShareExpiresIn(TimeSpan left) => string.Format(CultureInfo.CurrentCulture, Strings.ShareExpiresInValue, ShareTimeLeft(left));
 
-    /// <summary>A link's terms as the Share sheet says them once made: "Opens once. Expires in 24 hours."</summary>
-    internal static string ShareTerms(int views, TimeSpan lifetime) => views == 1
-        ? string.Format(CultureInfo.CurrentCulture, Strings.OpensOnceExpiresInValue, ShareTimeLeft(lifetime))
-        : string.Format(CultureInfo.CurrentCulture, Strings.OpensValueTimesExpiresInValue, views, ShareTimeLeft(lifetime));
-
     /// <summary>A link's time left in the largest whole unit that reads naturally: minutes under two hours, hours under two days, then days.</summary>
     internal static string ShareTimeLeft(TimeSpan left)
     {
@@ -537,7 +532,8 @@ internal static class UseText
     /// <summary>A reason Core words for a line of its own, as the sentence a screen says.</summary>
     internal static string AsSentence(string reason) => Capitalized(reason) + ".";
 
-    private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
+    /// <summary>Words that complete a sentence, standing as one of their own.</summary>
+    internal static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 
     /// <summary>How many whole days ago a time was: "today", "1 day ago" or "22 days ago".</summary>
     internal static string DaysAgo(DateTimeOffset at, DateTimeOffset now) => (int)(now - at).TotalDays switch
@@ -754,6 +750,11 @@ internal static class UseText
     /// <summary>A received share's Save, naming its vault: "Save to Personal".</summary>
     internal static string SaveTo(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SaveToValue, vault);
 
+    /// <summary>What a made link carries when it is the whole item: "Whole item · 6 fields".</summary>
+    internal static string SharedWhole(int count) => $"{Strings.WholeItem} · {FieldsCount(count)}";
+
+    internal static string SharePassphraseLength(int least) => string.Format(CultureInfo.CurrentCulture, Strings.SharePassphraseAtLeastValue, least);
+
     /// <summary>How many fields Share's Whole item carries: "6 fields".</summary>
     internal static string FieldsCount(int count) => Plural(count, Strings.ValueFieldsOne, Strings.ValueFields);
 
@@ -780,6 +781,79 @@ internal static class UseText
 
     /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
     internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
+
+    /// <summary>"Resend no longer gives RESEND_API_KEY in this stage, so nothing was shown or copied. Check the list, then try again."</summary>
+    /// <param name="item">The item's title.</param>
+    /// <param name="variable">The variable's name.</param>
+    /// <param name="typing">Whether something half typed keeps the list from being read again, so it can't be checked yet.</param>
+    internal static string NoLongerGives(string item, string variable, bool typing) => string.Format(CultureInfo.CurrentCulture, typing ? Strings.NoLongerGivesValueWhileTyping : Strings.NoLongerGivesValue, item, variable);
+
+    /// <summary>"API_KEY expired 2020-01-02 03:04:05Z (work/Stripe). keypaste run refuses it.", each further reason a sentence of its own.</summary>
+    /// <param name="problems">One variable's problems, whose reasons each complete a sentence that starts with its name and name the item.</param>
+    internal static string RunRefuses(IReadOnlyList<EnvProblem> problems) => string.Format(
+        CultureInfo.CurrentCulture,
+        Strings.RunRefuses,
+        problems.Skip(1).Aggregate($"{problems[0].Key} {problems[0].Reason}", (said, next) => string.Format(CultureInfo.CurrentCulture, Strings.ReasonThenReason, said, next.Reason)));
+
+    /// <summary>"1 value is missing.", "3 values can't be used."</summary>
+    internal static string ValuesRefused(int count, bool allMissing) => allMissing
+        ? Plural(count, Strings.ValueMissingOne, Strings.ValuesMissing)
+        : Plural(count, Strings.ValueUnusableOne, Strings.ValuesUnusable);
+
+    /// <summary>Why a variable's link gives no value: "Missing: Sentry › DSN was deleted" while Trash holds the item, otherwise what the link lacks.</summary>
+    internal static LinkReason LinkRefused(FollowedReference followed, string? deleted) => followed switch
+    {
+        { Problem: ReferenceProblem.ItemGone, Missing: { } missing } when deleted is not null => Around(Strings.MissingWasDeleted, LinkedField(deleted, missing.Field)),
+        { Problem: ReferenceProblem.ItemGone, Missing: { Name: { } name } missing } => Around(Strings.MissingNotInThisVault, LinkedField(name.Title, missing.Field)),
+        { Problem: ReferenceProblem.ItemGone } => Whole(Strings.MissingItsItem),
+        { Problem: ReferenceProblem.FieldGone, Missing: { } missing, Lacking: { } item } => Around(Strings.MissingField, EntryNameSanitizer.Sanitize(item.Title).Text, FieldLabel(missing.Field)),
+        { Problem: ReferenceProblem.SeveralItems } => Whole(Strings.LinkNamesSeveral),
+        { Problem: ReferenceProblem.Loop } => Whole(Strings.LinkLoops),
+        { Problem: ReferenceProblem.TooLong } => Whole(string.Format(CultureInfo.CurrentCulture, Strings.LinkTooLong, FieldReferences.MaximumDepth)),
+        _ => Whole(Strings.LinkNotFollowed),
+    };
+
+    private static LinkReason Whole(string sentence) => new(string.Empty, sentence, string.Empty);
+
+    // Every language's sentence holds the name as {0}, wherever that falls in it.
+    private static LinkReason Around(string sentence, string name, string field = "")
+    {
+        const string place = "{0}";
+        var at = sentence.IndexOf(place, StringComparison.Ordinal);
+
+        return new LinkReason(Filled(sentence[..at]), name, Filled(sentence[(at + place.Length)..]));
+
+        string Filled(string part) => string.Format(CultureInfo.CurrentCulture, part, string.Empty, field);
+    }
+
+    /// <summary>"Links API_KEY on services/Stripe, which billing/dev and billing/prod read.", over the fields a link may lead to.</summary>
+    /// <param name="variable">The variable's name.</param>
+    /// <param name="item">The item whose field is linked.</param>
+    /// <param name="stages">", which billing/dev and billing/prod read".</param>
+    internal static string LinksFieldReadBy(string variable, string item, string stages) => string.Format(CultureInfo.CurrentCulture, Strings.LinksFieldReadBy, variable, item, stages);
+
+    /// <summary>"Resend › Test key", the item and field a link leads to.</summary>
+    internal static string LinkedField(string title, string field) => $"{EntryNameSanitizer.Sanitize(title).Text} › {FieldLabel(field)}";
+
+    /// <summary>A field a reference names, as its item's row labels it.</summary>
+    private static string FieldLabel(string field) => field switch
+    {
+        "title" => Strings.Title,
+        "username" => Strings.Username,
+        "password" => Strings.Password,
+        "url" => Strings.URL,
+        "notes" => Strings.Notes,
+        _ => EntryNameSanitizer.Sanitize(field).Text,
+    };
+
+    /// <summary>"Link SENTRY_DSN to a field", what a screen reader calls a row's Link.</summary>
+    internal static string LinkVariable(string name) => string.Format(CultureInfo.CurrentCulture, Strings.LinkValueToAField, name);
+
+    /// <summary>"Restore Sentry".</summary>
+    internal static string RestoreNamed(string title) => string.Format(CultureInfo.CurrentCulture, Strings.RestoreValue, title);
+
+    /// <summary>Why a pick linked nothing: the variable's field no longer holds the link its row drew.</summary>
+    internal static string ChangedSinceSoNotLinked(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedSinceSoNotLinked, name);
 
     /// <summary>"Took Resend out of dev. The item and its fields stay."</summary>
     internal static string TookOut(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutValue, item, stage);
@@ -1088,6 +1162,9 @@ internal static class UseText
     /// <summary>What deleting from Trash erases, for one item or several, and the vault it leaves.</summary>
     internal static string ErasedForever(int count, string vault) =>
         string.Format(CultureInfo.CurrentCulture, Form(count, Strings.ErasedForeverOne, Strings.ErasedForever), vault);
+
+    /// <summary>When a deleted item last changed, where nothing else tells it from another.</summary>
+    internal static string ChangedAt(string moment) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedAtValue, moment);
 
     /// <summary>What Trash says once several items were deleted for good.</summary>
     internal static string ItemsGoneForever(int count) => Plural(count, Strings.ItemsGoneForeverOne, Strings.ItemsGoneForever);

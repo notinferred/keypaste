@@ -340,10 +340,11 @@ public sealed class TrashTests : IDisposable
             using var trash = new TrashViewModel(context.Session, context.Countdown);
             Assert.Equal(2, trash.Rows.Count);
 
-            trash.Selected = trash.Rows.Single(row => row.Where == "dev");
+            var chosen = trash.Rows.Single(row => row.Where == "dev");
+            trash.Selected = chosen;
             trash.RestoreCommand.Press();
 
-            Assert.Equal("variables is back in dev.", trash.Notice, StringComparer.Ordinal);
+            Assert.Equal($"variables ({chosen.When}) is back in dev.", trash.Notice, StringComparer.Ordinal);
             Assert.Equal("billing", Assert.Single(trash.Rows).Where, StringComparer.Ordinal);
         }
 

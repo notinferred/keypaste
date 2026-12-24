@@ -173,6 +173,12 @@ internal static partial class ScreenDrawing
             share.Views = int.Parse(views, CultureInfo.InvariantCulture);
         }
 
+        // The link's passphrase is drawn hidden, so any generated one draws the same.
+        if (sheet.Actions?.Contains(Strings.CopyPassphrase) == true)
+        {
+            share.PassphraseChoice = SharePassphraseChoice.Generated;
+        }
+
         if (sheet.Busy)
         {
             var creating = new TaskCompletionSource();

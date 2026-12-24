@@ -69,6 +69,10 @@ internal sealed partial class EnvSetsView : UserControl
         {
             Dispatcher.UIThread.Post(KeepFocusOnTheStage, DispatcherPriority.Background);
         }
+        else if (e.PropertyName == nameof(EnvProjectViewModel.MendedKey))
+        {
+            Dispatcher.UIThread.Post(FocusTheMendedRow, DispatcherPriority.Background);
+        }
     }
 
     /// <summary>Where the list goes and its stage's name opens a menu in its place, or the other way, the keyboard follows the stage.</summary>
@@ -90,13 +94,33 @@ internal sealed partial class EnvSetsView : UserControl
         stage?.Focus();
     }
 
+    // Linking, restoring or picking an item makes the row again, and with it the button that held the keyboard.
+    private void FocusTheMendedRow()
+    {
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true })
+        {
+            return;
+        }
+
+        this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => row.DataContext is EnvKeyRow key && key.Key == _project?.MendedKey)?
+            .GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true })?.Focus();
+    }
+
+    private void OnVariableRowPressed(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (e.Source is Button { Name: "LinkVariable" } link)
+        {
+            this.GetVisualDescendants().OfType<Popup>().First(popup => popup.Name == "LinkPicker").SetCurrentValue(Popup.PlacementTargetProperty, link);
+        }
+    }
+
     private Button? MoreButton => this.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "ProjectMore");
 
     // The search opens at the button pressed, else at the header's menu, which adds to the stage in view.
     private void OnAddItemPressed(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(popup => popup.Name == "AddItemPopover")?.SetCurrentValue(Popup.PlacementTargetProperty, sender as Control);
 
-    private void OnAddItemOpened(object? sender, EventArgs e)
+    private void OnSearchOpened(object? sender, EventArgs e)
     {
         if (sender is Popup { Child: { } drawn } popup)
         {

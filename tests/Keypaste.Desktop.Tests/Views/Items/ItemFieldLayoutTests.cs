@@ -204,9 +204,12 @@ public sealed class ItemFieldLayoutTests
         // A custom field's name is typed where its label reads and its value in the value's cell beside it.
         Assert.True(At(shell, In("EditedFieldName")).Right <= At(shell, In("EditedFieldValue")).Left, "the value is not after the field's name");
         Assert.True(TabsFrom(shell, In("EditedFieldName"), In("EditedFieldValue")), "Tab from the name does not reach the value");
-        // Its type chip follows the value inside the cell, then the menu in the slot.
-        After(In("EditedFieldValue"), In("EditedFieldType"));
-        Assert.True(At(shell, In("EditedFieldType")).Right <= At(shell, In("EditedFieldMenu")).Left, "the field's menu is not after its type chip");
+        // Its menu follows the value in the slot, then its type chip ends the row once it shows.
+        After(In("EditedFieldValue"), In("EditedFieldMenu"));
+        Assert.DoesNotContain(token.GetVisualDescendants().OfType<Button>(), button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
+        ((EditedFieldRow)token.DataContext!).ChangeTypeCommand.Press();
+        shell.Settle();
+        Assert.True(At(shell, In("EditedFieldMenu")).Right <= At(shell, In("EditedFieldType")).Left, "the type chip is not after the field's menu");
     });
 
     /// <summary>
@@ -226,7 +229,7 @@ public sealed class ItemFieldLayoutTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         shell.Settle();
         var item = entries.Detail!;
-        item.EditCommand.Press();
+        item.EditCommand.Press(NewItemField.Tags);
         foreach (var tag in new[] { "env:keypaste-services:prod", "work" })
         {
             item.DraftTag = tag;
