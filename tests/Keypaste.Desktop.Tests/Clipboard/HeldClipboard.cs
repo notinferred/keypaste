@@ -38,6 +38,9 @@ internal sealed class HeldClipboard : IAppClipboard
 
     internal bool SetFails { get; set; }
 
+    /// <summary>Another program holds the clipboard open, so a clear leaves it as it is.</summary>
+    internal bool ClearFails { get; set; }
+
     /// <summary>Forced failure of a paste's read.</summary>
     internal bool ReadFails { get; set; }
 
@@ -113,6 +116,11 @@ internal sealed class HeldClipboard : IAppClipboard
     public async Task<bool> TryClearAsync()
     {
         await Held(_writes, HoldWrites).ConfigureAwait(true);
+
+        if (ClearFails)
+        {
+            return false;
+        }
 
         Content = null;
         ContentWasSetAsASecret = false;

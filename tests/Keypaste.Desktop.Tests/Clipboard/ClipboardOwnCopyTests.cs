@@ -38,7 +38,7 @@ public sealed class ClipboardOwnCopyTests
     public Task Text_copied_since_is_kept(string end) => HeadlessSession.On(async () =>
     {
         using var copy = await Copied.StartAsync();
-        var list = Holding(DataTransferItem.CreateText("a shopping list"));
+        using var list = Holding(DataTransferItem.CreateText("a shopping list"));
         await copy.System.SetDataAsync(list);
 
         await copy.EndAsync(end);
@@ -108,39 +108,172 @@ public sealed class ClipboardOwnCopyTests
         Assert.Null(await copy.System.TryGetDataAsync());
     });
 
-    /// <summary>Windows refuses a write while another program holds the clipboard open, and keeps the copy before it.</summary>
+    /// <summary>
+    /// Windows refuses writes and clears while another program holds the clipboard open, and keeps the copy before them. Avalonia then names
+    /// the refused copy as the newest, and forgets every copy once a clear of its own is refused.
+    /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_copy_Windows_refuses_takes_back_the_secret_before_it(bool fromAnotherWindow)
+    [InlineData("the same window")]
+    [InlineData("another window")]
+    [InlineData("a text box")]
+    [InlineData("nothing")]
+    public Task A_secret_Windows_would_not_clear_is_cleared_once_it_can_be(string refused) => HeadlessSession.On(async () =>
     {
-        var system = DispatchProxy.Create<IClipboard, BusyClipboard>();
-        var busy = (BusyClipboard)(object)system;
-        using var countdown = new ClipboardCountdown(new AvaloniaClipboard(() => system), new ManualClock(AppClock.Start));
-        using var other = new ClipboardCountdown(new AvaloniaClipboard(() => system), new ManualClock(AppClock.Start));
+        var busy = new Busy();
+        using var countdown = busy.Countdown();
+        using var other = busy.Countdown();
         await countdown.CopyAsync(_secret, "Password");
-        Assert.NotNull(busy.Held);
+        busy.Clipboard.Refuses = true;
 
-        busy.Refuses = true;
-        await (fromAnotherWindow ? other : countdown).CopyAsync("SENTINEL-REFUSED-COPY-51c2aa", "STRIPE_KEY");
-        await countdown.CloseAsync();
+        switch (refused)
+        {
+            case "the same window":
+                await countdown.CopyAsync("SENTINEL-REFUSED-COPY-51c2aa", "STRIPE_KEY");
+                break;
+            case "another window":
+                await other.CopyAsync("SENTINEL-REFUSED-COPY-51c2aa", "STRIPE_KEY");
+                break;
+            case "a text box":
+                await TextCopies.CutAsync(Selected("a note"), busy.Adapter());
+                break;
+        }
 
-        Assert.Null(busy.Held);
+        await countdown.ClearNowAsync();
+        Assert.NotNull(busy.Clipboard.Held);
+
+        busy.Clipboard.Refuses = false;
+        busy.Clock.Advance(ClipboardCountdown.TriesAgainEvery);
+        await countdown.SettledAsync();
+        Assert.Null(busy.Clipboard.Held);
+    });
+
+    /// <summary>Windows takes a copy only once the other program lets go, and until then Avalonia already answers with it.</summary>
+    [Theory]
+    [InlineData("countdown")]
+    [InlineData("retry")]
+    [InlineData("quit")]
+    public async Task A_secret_is_still_cleared_when_its_time_ends_while_a_text_copy_waits(string end)
+    {
+        var busy = new Busy();
+        using var countdown = busy.Countdown();
+        await countdown.CopyAsync(_secret, "Password");
+        busy.Clipboard.Refuses = true;
+
+        if (end == "retry")
+        {
+            await countdown.ClearNowAsync();
+        }
+
+        busy.Clipboard.Waits = true;
+        var copying = busy.Adapter().TrySetPlainAsync("a note");
+        var ending = end == "quit" ? countdown.CloseAsync() : Task.CompletedTask;
+        busy.Clock.Advance(end == "quit" ? TimeSpan.Zero : ClipboardClear.DefaultWindow);
+        Assert.True(countdown.IsUnfinished);
+        Assert.NotNull(busy.Clipboard.Held);
+
+        busy.Clipboard.GiveUp();
+        Assert.False(await copying);
+        busy.Clipboard.Refuses = false;
+        await Eventually.HoldsAsync(
+            () =>
+            {
+                busy.Clock.Advance(TimeSpan.FromMilliseconds(500));
+                return !countdown.IsUnfinished;
+            },
+            TimeSpan.FromSeconds(10),
+            "the countdown never finished");
+        await ending;
+
+        Assert.Null(busy.Clipboard.Held);
+    }
+
+    [Fact]
+    public async Task A_text_copy_that_lands_after_waiting_is_kept()
+    {
+        var busy = new Busy();
+        using var countdown = busy.Countdown();
+        await countdown.CopyAsync(_secret, "Password");
+        busy.Clipboard.Waits = true;
+        var copying = busy.Adapter().TrySetPlainAsync("a note");
+        var clearing = countdown.ClearNowAsync();
+
+        busy.Clipboard.Land();
+        Assert.True(await copying);
+        await clearing;
+
+        Assert.NotNull(busy.Clipboard.Held);
+        Assert.False(countdown.IsUnfinished);
+    }
+
+    /// <summary>A lock can leave a countdown still trying while the next unlock's copies a secret of its own.</summary>
+    [Fact]
+    public async Task A_secret_that_waited_through_an_earlier_ones_clear_is_cleared_too()
+    {
+        var busy = new Busy();
+        using var earlier = busy.Countdown();
+        using var countdown = busy.Countdown();
+        await earlier.CopyAsync(_secret, "Password");
+        busy.Clipboard.Waits = true;
+        var copying = countdown.CopyAsync("SENTINEL-WAITED-COPY-90be13", "STRIPE_KEY");
+        var clearing = earlier.ClearNowAsync();
+
+        busy.Clipboard.Land();
+        await copying;
+        await clearing;
+        Assert.NotNull(busy.Clipboard.Held);
+
+        await countdown.ClearNowAsync();
+        Assert.Null(busy.Clipboard.Held);
+    }
+
+    [Fact]
+    public async Task Something_copied_while_Windows_would_not_clear_is_kept()
+    {
+        var busy = new Busy();
+        using var countdown = busy.Countdown();
+        await countdown.CopyAsync(_secret, "Password");
+        busy.Clipboard.Refuses = true;
+        await countdown.ClearNowAsync();
+
+        using var list = Holding(DataTransferItem.CreateText("a shopping list"));
+        busy.Clipboard.CopyElsewhere(list);
+        busy.Clipboard.Refuses = false;
+        busy.Clock.Advance(ClipboardCountdown.TriesAgainEvery);
+        await countdown.SettledAsync();
+
+        Assert.Same(list, busy.Clipboard.Held);
+    }
+
+    /// <summary>What another program copies between keypaste's question and its clear.</summary>
+    [Fact]
+    public async Task Something_copied_as_the_clipboard_is_opened_is_kept()
+    {
+        var busy = new Busy();
+        using var countdown = busy.Countdown();
+        await countdown.CopyAsync(_secret, "Password");
+        using var list = Holding(DataTransferItem.CreateText("a shopping list"));
+        busy.Opening = () => busy.Clipboard.CopyElsewhere(list);
+
+        await countdown.ClearNowAsync();
+
+        Assert.Same(list, busy.Clipboard.Held);
+        Assert.False(countdown.IsUnfinished);
     }
 
     [Fact]
     public async Task A_system_that_gives_no_answer_gets_the_clear()
     {
-        var system = DispatchProxy.Create<IClipboard, BusyClipboard>();
-        var busy = (BusyClipboard)(object)system;
-        using var countdown = new ClipboardCountdown(new AvaloniaClipboard(() => system), new ManualClock(AppClock.Start));
+        var busy = new Busy();
+        using var countdown = busy.Countdown();
         await countdown.CopyAsync(_secret, "Password");
 
-        busy.Mute = true;
+        busy.Clipboard.Mute = true;
         await countdown.CloseAsync();
 
-        Assert.Null(busy.Held);
+        Assert.Null(busy.Clipboard.Held);
     }
+
+    private static TextBox Selected(string text) => new() { Text = text, SelectionStart = 0, SelectionEnd = text.Length };
 
     private static DataTransfer Holding(DataTransferItem item)
     {
@@ -200,18 +333,73 @@ public sealed class ClipboardOwnCopyTests
         }
     }
 
-    /// <summary>Avalonia's clipboard over a system that can refuse a write: it names the newest transfer whether or not that one landed.</summary>
+    /// <summary>Windows' clipboard as Avalonia and <see cref="WindowsClipboardHold"/> meet it, which another program can hold open.</summary>
+    private sealed class Busy
+    {
+        private readonly IClipboard _system = DispatchProxy.Create<IClipboard, BusyClipboard>();
+
+        internal BusyClipboard Clipboard => (BusyClipboard)(object)_system;
+
+        internal ManualClock Clock { get; } = new(AppClock.Start);
+
+        internal Action? Opening { get; set; }
+
+        internal AvaloniaClipboard Adapter() => new(() => _system, () =>
+        {
+            Opening?.Invoke();
+            return Task.FromResult<IClipboardHold?>(Clipboard.Refuses ? null : new Hold(Clipboard));
+        });
+
+        internal ClipboardCountdown Countdown() => new(Adapter(), Clock);
+    }
+
+    private sealed class Hold(BusyClipboard clipboard) : IClipboardHold
+    {
+        public void Empty() => clipboard.CopyElsewhere(null);
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>Avalonia's clipboard over a system that can refuse a write or a clear, keeping of its own copies what Avalonia keeps.</summary>
     public class BusyClipboard : DispatchProxy
     {
         private const int _openElsewhere = unchecked((int)0x800401D0);
 
         private IAsyncDataTransfer? _newest;
+        private IAsyncDataTransfer? _waiting;
+        private TaskCompletionSource? _write;
+        private bool _ours;
 
         internal bool Refuses { get; set; }
+
+        /// <summary>Whether a write waits, as Avalonia's does for a second, until <see cref="Land"/> or <see cref="GiveUp"/>.</summary>
+        internal bool Waits { get; set; }
 
         internal bool Mute { get; set; }
 
         internal IAsyncDataTransfer? Held { get; private set; }
+
+        internal void CopyElsewhere(IAsyncDataTransfer? transfer)
+        {
+            Held = transfer;
+            _ours = false;
+        }
+
+        internal void Land()
+        {
+            Waits = false;
+            Held = _waiting;
+            _ours = true;
+            _write!.SetResult();
+        }
+
+        internal void GiveUp()
+        {
+            Waits = false;
+            _write!.SetException(Marshal.GetExceptionForHR(_openElsewhere)!);
+        }
 
         protected override object Invoke(MethodInfo? targetMethod, object?[]? args)
         {
@@ -219,19 +407,37 @@ public sealed class ClipboardOwnCopyTests
             {
                 case nameof(IClipboard.SetDataAsync):
                     _newest = (IAsyncDataTransfer?)args![0];
+                    if (Waits)
+                    {
+                        _waiting = _newest;
+                        _write = new TaskCompletionSource();
+                        return _write.Task;
+                    }
+
                     if (Refuses)
                     {
                         return Task.FromException(Marshal.GetExceptionForHR(_openElsewhere)!);
                     }
 
                     Held = _newest;
+                    _ours = true;
                     return Task.CompletedTask;
                 case nameof(IClipboard.TryGetInProcessDataAsync):
-                    return Mute
-                        ? Task.FromException<IAsyncDataTransfer?>(new TimeoutException())
-                        : Task.FromResult(Held is null ? null : _newest);
+                    if (Mute)
+                    {
+                        return Task.FromException<IAsyncDataTransfer?>(new TimeoutException());
+                    }
+
+                    _newest = _ours ? _newest : null;
+                    return Task.FromResult(_newest);
                 case nameof(IClipboard.ClearAsync):
-                    Held = _newest = null;
+                    _newest = null;
+                    if (Refuses)
+                    {
+                        return Task.FromException(new TimeoutException());
+                    }
+
+                    CopyElsewhere(null);
                     return Task.CompletedTask;
                 default:
                     throw new NotSupportedException(targetMethod?.Name);

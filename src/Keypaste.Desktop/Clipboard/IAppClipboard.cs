@@ -50,7 +50,7 @@ internal interface IAppClipboard
 
     /// <summary>Whether the clipboard still holds the copy this made last, asked of the system and never found out by reading.</summary>
     /// <returns>Whether it does, or null when the system can't say. Anything copied since is another copy, the same secret included.</returns>
-    /// <remarks>Reading would make macOS ask the person, who may be away, and would bring whatever they copied since into this process.</remarks>
+    /// <remarks>Reading can make macOS ask the person, who may be away, and would bring whatever they copied since into this process.</remarks>
     Task<bool?> IsStillOursAsync();
 
     /// <summary>Appends what the clipboard holds to a buffer, without handing it back.</summary>

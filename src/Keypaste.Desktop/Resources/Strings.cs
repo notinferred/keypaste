@@ -1362,6 +1362,7 @@ public static class Strings
     public static string TheApp => Manager.GetString("TheApp", CultureInfo.CurrentUICulture)!;
     public static string TheAppAndItsCommand => Manager.GetString("TheAppAndItsCommand", CultureInfo.CurrentUICulture)!;
     public static string TheCheckAsksTheYubiKeyTheUnlockX4a39c1 => Manager.GetString("TheCheckAsksTheYubiKeyTheUnlockX4a39c1", CultureInfo.CurrentUICulture)!;
+    public static string TheCopiedValueIsStillThere => Manager.GetString("TheCopiedValueIsStillThere", CultureInfo.CurrentUICulture)!;
     public static string TheFolderIsDeleted => Manager.GetString("TheFolderIsDeleted", CultureInfo.CurrentUICulture)!;
     public static string TheFolderIsDeletedValue => Manager.GetString("TheFolderIsDeletedValue", CultureInfo.CurrentUICulture)!;
     public static string TheKeypasteCommand => Manager.GetString("TheKeypasteCommand", CultureInfo.CurrentUICulture)!;

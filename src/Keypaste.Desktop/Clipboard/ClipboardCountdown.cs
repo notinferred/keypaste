@@ -22,6 +22,12 @@ namespace Keypaste.Desktop.Clipboard;
 /// secret behind is not.
 /// </para>
 /// <para>
+/// <b>A copy stays keypaste's until it is gone.</b> Another program can hold the Windows clipboard
+/// open and refuse a clear, so one that failed is tried again every <see cref="TriesAgainEvery"/>,
+/// after a lock too, and more often at a quit, which waits no longer than <see cref="QuitWaits"/>.
+/// Each try asks whose copy it is first.
+/// </para>
+/// <para>
 /// <b>This object holds no value, and no trace of one.</b> KeePassXC keeps the copied secret in a
 /// plain string for the whole timeout window to tell whether the clipboard changed; the system
 /// already knows.
@@ -29,7 +35,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// <para>
 /// <b>One operation at a time, and one point where ownership changes hands.</b> A lock, a quit or
 /// a second copy can arrive while a write is still inside the windowing system, so operations run
-/// through <see cref="Run"/> in order, <see cref="Take"/> ends the countdown synchronously, and a
+/// through <see cref="Run"/> in order, <see cref="EndCountdown"/> ends the countdown synchronously, and a
 /// continuation that finds its epoch superseded gives the clipboard back rather than installing a
 /// secret nothing is counting down.
 /// </para>
@@ -53,6 +59,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private bool _owns;
     private ITimer? _timer;
     private ITimer? _plainShown;
+    private ITimer? _tryingAgain;
     private DateTimeOffset _startedWall;
     private long _startedStamp;
     private TimeSpan _window = ClipboardClear.DefaultWindow;
@@ -88,6 +95,17 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     }
 
     internal bool IsCounting => _timer is not null;
+
+    /// <summary>How often a clear another program refused is tried again while the app runs.</summary>
+    internal static readonly TimeSpan TriesAgainEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>The longest a quit waits for the clipboard.</summary>
+    internal static readonly TimeSpan QuitWaits = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan _quitTriesEvery = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Whether a copy is still to be cleared, or may be once the work under way ends.</summary>
+    internal bool IsUnfinished => _owns || !_queue.IsCompleted;
 
     /// <summary>How long the toast names a copy that is not counted down, such as a username's.</summary>
     internal static readonly TimeSpan PlainShownFor = TimeSpan.FromSeconds(3);
@@ -206,34 +224,34 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// <remarks>Idempotent, and a no-op when nothing is owned.</remarks>
     internal Task ClearNowAsync()
     {
-        var owned = Take();
+        EndCountdown();
         RaiseEverything();
 
-        return Run(() => ReleaseAsync(owned));
+        return Run(ReleaseAsync);
     }
 
     /// <summary>
     /// Ends the countdown for good and waits for the clipboard to be given back.
     /// </summary>
-    /// <returns>A task that completes when nothing keypaste wrote is left on the clipboard.</returns>
+    /// <returns>A task that completes when nothing keypaste wrote is left on the clipboard, or after <see cref="QuitWaits"/>.</returns>
     /// <remarks>
     /// The orderly-quit path, and the one caller that can afford to wait: the process is about to
     /// exit, so a write the platform has not finished handing over has to be finished and taken
     /// back before it does. A lock calls <see cref="Dispose"/> instead, which starts the same work
     /// and does not block the unlock screen behind it.
     /// </remarks>
-    internal Task CloseAsync()
+    internal async Task CloseAsync()
     {
-        if (_disposed)
+        Dispose();
+
+        try
         {
-            return _queue;
+            await Run(ReleaseBeforeQuittingAsync).WaitAsync(QuitWaits, _clock).ConfigureAwait(true);
         }
-
-        _disposed = true;
-        var owned = Take();
-        RaiseEverything();
-
-        return Run(() => ReleaseAsync(owned));
+        catch (TimeoutException)
+        {
+            // Whoever holds the clipboard does not get to hold the quit.
+        }
     }
 
     /// <summary>Everything queued so far, for a test that has to wait for a drain.</summary>
@@ -281,10 +299,14 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
             return;
         }
 
+        _disposed = true;
+        EndCountdown();
+        RaiseEverything();
+
         // Dispose cannot await, and it must not: a lock that waited on the windowing system would
         // hold the unlock screen behind whichever process currently owns the clipboard. Ending the
-        // countdown is synchronous inside CloseAsync; only the giving back is queued.
-        _ = CloseAsync();
+        // countdown is synchronous; only the giving back is queued.
+        _ = Run(ReleaseAsync);
     }
 
     /// <summary>
@@ -305,7 +327,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Ends the current countdown and hands back what it owned, synchronously.
+    /// Ends the current countdown, synchronously. What it copied stays owned until it is released.
     /// </summary>
     /// <remarks>
     /// The epoch is what makes a late continuation harmless: it reads the value it was given at the
@@ -313,33 +335,75 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// place and only after that comparison, so "no timer is revived" is structural rather than a
     /// check somebody has to remember to repeat.
     /// </remarks>
-    private bool Take()
+    private void EndCountdown()
     {
         _epoch++;
         _timer?.Dispose();
         _timer = null;
         _plainShown?.Dispose();
         _plainShown = null;
-
-        var owned = _owns;
-        _owns = false;
-
-        return owned;
     }
 
     private bool Stale(long epoch) => _disposed || epoch != _epoch;
 
-    private async Task ReleaseAsync(bool owned)
+    private async Task ReleaseAsync()
     {
-        if (owned && await _clipboard.IsStillOursAsync().ConfigureAwait(true) is not false)
+        if (!_owns)
         {
-            await _clipboard.TryClearAsync().ConfigureAwait(true);
+            return;
+        }
+
+        if (await _clipboard.IsStillOursAsync().ConfigureAwait(true) is false
+            || await _clipboard.TryClearAsync().ConfigureAwait(true))
+        {
+            Disown();
+            return;
+        }
+
+        if (_tryingAgain is null)
+        {
+            _tryingAgain = _clock.CreateTimer(_ => _post(() => _ = Run(TryAgainAsync)), null, TriesAgainEvery, TriesAgainEvery);
+            Fail(StillThere);
+        }
+    }
+
+    // A try queued behind a newer copy finds the timer gone, and leaves that copy its time.
+    private Task TryAgainAsync() => _tryingAgain is null ? Task.CompletedTask : ReleaseAsync();
+
+    private async Task ReleaseBeforeQuittingAsync()
+    {
+        var began = _clock.GetTimestamp();
+        await ReleaseAsync().ConfigureAwait(true);
+
+        while (_owns && _clock.GetElapsedTime(began) < QuitWaits)
+        {
+            await Task.Delay(_quitTriesEvery, _clock).ConfigureAwait(true);
+            await ReleaseAsync().ConfigureAwait(true);
+        }
+    }
+
+    private void Disown()
+    {
+        _owns = false;
+
+        if (_tryingAgain is null)
+        {
+            return;
+        }
+
+        _tryingAgain.Dispose();
+        _tryingAgain = null;
+
+        if (_failure == StillThere)
+        {
+            _failure = null;
+            RaiseEverything();
         }
     }
 
     private async Task CopyCoreAsync(string secret, string label, long request, CopySource? source)
     {
-        var previous = Take();
+        EndCountdown();
         var epoch = _epoch;
 
         _failure = null;
@@ -349,25 +413,26 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         if (!await _clipboard.TrySetSecretAsync(secret).ConfigureAwait(true))
         {
             // The previous secret is still where it was, and nothing is counting it down any more.
-            await ReleaseAsync(previous).ConfigureAwait(true);
+            await ReleaseAsync().ConfigureAwait(true);
 
             if (!Stale(epoch))
             {
-                Fail("Could not reach the clipboard. Reveal the value and copy it yourself.");
+                Fail(_owns ? StillThere : "Could not reach the clipboard. Reveal the value and copy it yourself.");
             }
 
             return;
         }
 
         Landings++;
+        Disown();
+        _owns = true;
 
         if (Stale(epoch))
         {
-            await ReleaseAsync(owned: true).ConfigureAwait(true);
+            await ReleaseAsync().ConfigureAwait(true);
             return;
         }
 
-        _owns = true;
         _label = label;
         _window = _clearsAfter();
         _startedWall = _clock.GetUtcNow();
@@ -385,7 +450,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
     private async Task PlainCoreAsync(string text, string label, long request, CopySource? source)
     {
-        var previous = Take();
+        EndCountdown();
         var epoch = _epoch;
 
         _failure = null;
@@ -395,17 +460,18 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
         if (!await _clipboard.TrySetPlainAsync(text).ConfigureAwait(true))
         {
-            await ReleaseAsync(previous).ConfigureAwait(true);
+            await ReleaseAsync().ConfigureAwait(true);
 
             if (!Stale(epoch))
             {
-                Fail("Could not reach the clipboard.");
+                Fail(_owns ? StillThere : "Could not reach the clipboard.");
             }
 
             return;
         }
 
         Landings++;
+        Disown();
 
         if (!Stale(epoch))
         {
@@ -445,11 +511,12 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Fraction));
     }
 
+    private static string StillThere => Resources.Strings.TheCopiedValueIsStillThere;
+
     private void Fail(string message)
     {
         _failure = message;
         _dismissed = false;
-        _owns = false;
         RaiseEverything();
     }
 

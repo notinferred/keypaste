@@ -106,7 +106,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             clipboard ?? NoClipboard.Instance,
             _clock,
             post,
-            () => Preferences.ClearsCopiedAfter);
+            Preferences.ClearsCopiedAfter);
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
         Toasts = new ToastStack(_clock, Post);
@@ -282,9 +282,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     /// <summary>The auto-clearing clipboard, and the toast that counts it down.</summary>
     internal ClipboardCountdown Clipboard { get; }
-
-    /// <summary>Clears what keypaste left on the clipboard and stops counting, as the app quits.</summary>
-    internal Task CloseClipboardAsync() => Clipboard.CloseAsync();
 
     /// <summary>The value of <c>KEYPASTE_HOME</c>, or null.</summary>
     internal string? Home { get; }

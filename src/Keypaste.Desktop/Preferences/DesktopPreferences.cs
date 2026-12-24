@@ -71,7 +71,7 @@ internal sealed class DesktopPreferences
     internal bool LocksWithScreen => Current.LockWithScreen;
 
     /// <summary>How long a copied value stays on the clipboard; read at each copy, which keeps the time it started with.</summary>
-    internal TimeSpan ClearsCopiedAfter => TimeSpan.FromSeconds(Current.ClearCopiedSeconds);
+    internal TimeSpan ClearsCopiedAfter() => TimeSpan.FromSeconds(Current.ClearCopiedSeconds);
 
     /// <summary>How long a revealed value stays shown.</summary>
     internal TimeSpan HidesRevealedAfter => TimeSpan.FromSeconds(Current.HideRevealedSeconds);
