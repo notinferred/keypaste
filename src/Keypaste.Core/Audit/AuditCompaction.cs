@@ -321,6 +321,9 @@ public static class AuditCompaction
         /// <summary>How many requests the line records: a summary's folded lookups, a removal's count, none for a seal.</summary>
         internal int Requests { get; init; } = 1;
 
+        /// <summary>On a lookup's line, how many items it showed, or null when it doesn't say.</summary>
+        internal int? Shown { get; init; }
+
         /// <summary>On a removal line, its first removed day.</summary>
         internal DateOnly? RemovedFrom { get; init; }
     }
@@ -519,7 +522,7 @@ public static class AuditCompaction
             .GroupBy(line => (line.Tool, line.Decision))
             .OrderBy(kind => kind.Key.Tool, StringComparer.Ordinal)
             .ThenBy(kind => kind.Key.Decision)
-            .Select(kind => new AuditFoldCount(kind.Key.Tool, kind.Key.Decision, kind.Count()))
+            .Select(kind => new AuditFoldCount(kind.Key.Tool, kind.Key.Decision, kind.Count(), kind.Any(line => line.Shown is not null) ? (int)Math.Min(int.MaxValue, kind.Sum(line => (long)(line.Shown ?? 0))) : null))
             .ToList();
 
         var first = group[0];
@@ -589,6 +592,10 @@ public static class AuditCompaction
                     _ when string.Equals(Text(root, "method"), AuditCheckpoint.Method, StringComparison.Ordinal) => 0,
                     _ => 1,
                 },
+                Shown = root.TryGetProperty("shown", out var shown) && shown.ValueKind == JsonValueKind.Object
+                    && shown.TryGetProperty("count", out var items) && items.ValueKind == JsonValueKind.Number && items.TryGetInt32(out var showed) && showed is >= 0 and <= AuditLog.MaximumRecordBytes
+                        ? showed
+                        : null,
                 RemovedFrom = root.TryGetProperty("removed", out var removed) && removed.ValueKind == JsonValueKind.Object
                     && DateOnly.TryParseExact(Text(removed, "from"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
                         ? from

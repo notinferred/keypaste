@@ -172,6 +172,23 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(UnlockWaitState.Gone, waiting.StateOf(new string('0', 32)));
     }
 
+    /// <summary>A wait can end while another request is answered, or outside any, and its line still carries the ID of the one that began it.</summary>
+    [Fact]
+    public void The_line_of_a_wait_carries_the_request_that_began_it()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        AuditRequest.Begin();
+        var began = AuditRequest.Current;
+        Assert.NotNull(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "run npm test", out _));
+
+        AuditRequest.Begin();
+        Assert.NotEqual(began, AuditRequest.Current);
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Equal(began, Assert.Single(log.Lines()).GetProperty("request").GetString());
+    }
+
     [Fact]
     public void A_request_left_to_expire_is_recorded_before_it_reads_as_gone_even_with_nobody_asking_law_3()
     {

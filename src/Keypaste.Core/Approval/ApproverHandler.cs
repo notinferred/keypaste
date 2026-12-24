@@ -462,7 +462,7 @@ public sealed partial class ApproverHandler
 
         if (!forAgent && decided.Rule == AccessRule.Block && decided.Target.NamedOnly)
         {
-            return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named };
+            return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
         }
 
         if (forAgent)
@@ -476,7 +476,7 @@ public sealed partial class ApproverHandler
 
             if (decided.Rule == AccessRule.Block)
             {
-                return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named };
+                return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
             }
         }
 
@@ -627,7 +627,7 @@ public sealed partial class ApproverHandler
         {
             var blocked = Blocked(decided);
             _narrate?.Invoke($"refused {display}: {blocked}");
-            return Refused(AuditMethod.Blocked, blocked, display) with { Item = itemId, Typed = decided.Named };
+            return Refused(AuditMethod.Blocked, blocked, display) with { Item = itemId, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
         }
 
         // After a Block, whose refusal says nothing about whether the field is there.
@@ -650,7 +650,7 @@ public sealed partial class ApproverHandler
         if (_gate.IsInCooldown(cooldownKey))
         {
             _narrate?.Invoke($"refused {display}: {Explain(ApprovalAnswer.Cooldown)}");
-            return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display) with { Typed = decided.Named };
+            return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display) with { Item = itemId, Typed = decided.Named };
         }
 
         // A protected environment's value is asked about every time, as a run of its set is: no rule or always answer releases it.
@@ -662,7 +662,7 @@ public sealed partial class ApproverHandler
 
         if (decided.Rule == AccessRule.Allow && !everyTime)
         {
-            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), decided, cancellationToken);
+            return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDecider.Of(decided), decided, cancellationToken);
         }
 
         // After a Block, a protected item and every rule that allows: an answer that lasts until the vault locks only spares a question.
@@ -676,6 +676,7 @@ public sealed partial class ApproverHandler
                 cooldownKey,
                 $"released without asking: the person allows this item's {decided.Target.One} to this agent until the vault locks",
                 $"this item's {decided.Target.One} allowed until the vault locks",
+                AuditDecider.OfNamedRule($"this item's {decided.Target.One}, until the vault locks"),
                 decided,
                 cancellationToken,
                 AuditMethod.UntilLocked);
@@ -790,7 +791,7 @@ public sealed partial class ApproverHandler
         switch (offered.Count)
         {
             case 0 when seen.Count > 0:
-                return Refused(AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent");
+                return Refused(AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent") with { Decided = AuditDecider.Of(Decide(rules, agent, seen[0].Name, subject)) };
             case 0:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
             case 1:
@@ -841,6 +842,7 @@ public sealed partial class ApproverHandler
                 CooldownKey(always.Name, subject),
                 "released without asking: the person always picks this item for that name for this agent",
                 "this pick always allowed",
+                AuditDecider.OfNamedRule("this item for that name"),
                 pickedRule,
                 cancellationToken);
         }
@@ -861,6 +863,7 @@ public sealed partial class ApproverHandler
                 CooldownKey(chosen.Name, subject),
                 "released without asking: the person picks this item for that name for this agent until the vault locks",
                 "this pick allowed until the vault locks",
+                AuditDecider.OfNamedRule("this item for that name, until the vault locks"),
                 chosenRule,
                 cancellationToken,
                 AuditMethod.UntilLocked);
@@ -990,6 +993,7 @@ public sealed partial class ApproverHandler
         string cooldownKey,
         string why,
         string allowedBy,
+        AuditDecider by,
         DecidedRule decided,
         CancellationToken cancellationToken,
         AuditMethod method = AuditMethod.Allowed)
@@ -1020,6 +1024,7 @@ public sealed partial class ApproverHandler
             {
                 Decision = AuditDecision.Granted,
                 Method = method,
+                Decided = by,
                 Reason = why,
                 Entry = display,
                 Item = itemId,

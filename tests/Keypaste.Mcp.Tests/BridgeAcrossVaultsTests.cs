@@ -172,8 +172,12 @@ public sealed class BridgeAcrossVaultsTests
         Assert.False(result.IsError);
         Assert.Single(acme.Received);
         Assert.Empty(personal.Received);
-        Assert.Single(personal.ListingsReceived);
-        Assert.Single(acme.ListingsReceived);
+        Assert.True(Assert.Single(personal.ListingsReceived).Locates);
+        Assert.True(Assert.Single(acme.ListingsReceived).Locates);
+
+        await CallAsync(client, ToolText.ListToolName, []);
+        Assert.False(personal.ListingsReceived.Last().Locates);
+        Assert.False(acme.ListingsReceived.Last().Locates);
     }
 
     [Fact]

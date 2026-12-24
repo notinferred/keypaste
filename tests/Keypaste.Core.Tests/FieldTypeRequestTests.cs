@@ -657,6 +657,9 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         _rules.Rules = allowingEverything;
         var off = await RunAsync();
+        _rules.Rules = allowingEverything.WithRun(_agent, run: false);
+        await RunAsync();
+        Assert.Equal(["default", "rule"], _log.Lines().Select(line => line.GetProperty("decided").GetProperty("by").GetString()));
         _rules.Rules = allowingEverything.WithRun(_agent, run: true);
         var first = await RunAsync();
         var second = await RunAsync();

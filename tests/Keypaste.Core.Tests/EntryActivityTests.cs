@@ -61,6 +61,25 @@ public sealed class EntryActivityTests
         Assert.Equal(filled, both.Use(github));
     }
 
+    /// <summary>Even a lookup's line that names an item, by name and by UUID, is no use of it and no access to it.</summary>
+    [Theory]
+    [InlineData(AuditTools.List)]
+    [InlineData(AuditTools.Find)]
+    public void An_item_a_lookup_showed_is_not_used(string tool)
+    {
+        const string item = "00112233445566778899AABBCCDDEEFF";
+        var github = _github with { Uuid = item };
+        var shown = Line("personal/github", 5, tool: tool) with { Item = item, Items = [item], Shown = new AuditShown(1) { Items = [item] } };
+
+        var activity = Build([shown]);
+
+        Assert.Equal((null, null), (activity.Use(github).LastUsed, activity.Use(github, byItem: true).LastUsed));
+        Assert.Empty(activity.Access(github).Clients);
+        Assert.Empty(activity.Access(github, byItem: true).Clients);
+        Assert.False(activity.AgentsCanSee(github, []));
+        Assert.NotNull(Build([shown with { Tool = AuditTools.Credential }]).Use(github, byItem: true).LastUsed);
+    }
+
     /// <summary>A value an agent received moves both the item's last use and its Agents card, whichever came last.</summary>
     [Fact]
     public void An_agents_release_after_a_browser_fill_moves_both()

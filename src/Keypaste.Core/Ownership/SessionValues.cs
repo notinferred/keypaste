@@ -468,7 +468,7 @@ public sealed partial class SessionValues
                     }
                 }
 
-                made = made with { Reference = ReferenceOf(open, survey.Project, survey.Variable, where), Where = where };
+                made = made with { Reference = ReferenceOf(open, survey.Project, survey.Variable, where), Where = where, Item = open.EntryUuid(EntryName.Parse(where)) };
                 return true;
             },
             () => record(made, origin));
@@ -550,6 +550,7 @@ public sealed partial class SessionValues
                         open.MarkTypedFor(EntryName.Parse(survey.Item), survey.Variable, mark);
                     }
 
+                    made = made with { Item = open.EntryUuid(EntryName.Parse(survey.Item)) };
                     return true;
                 }
                 catch (VaultException failure)

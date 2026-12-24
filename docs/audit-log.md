@@ -2,7 +2,7 @@
 
 The app writes one JSON line to `~/.keypaste/audit.jsonl` for each request it answers. If an agent cancels while waiting for an unlock, look for `wait_for_unlock` with the method `cancelled`. The bridge writes a line for a call it refuses itself or one the app does not answer. If the app reports that it could not record a refused or cancelled wait, the bridge records the refusal with the method `failed`. If the app confirms it is writing but the bridge gets no result within two seconds, the request is refused. The write stays with the app, which keeps trying until the line is written. A line written late carries the time it was written, not the time the request ended, and several late lines may not be in the order their requests ended.
 
-A search or listing records one answer for each vault asked. When another vault answers, the notice on a locked vault's screen adds no second entry. If the agent withdraws the lookup before it finishes, the bridge returns a cancellation without names. An earlier release of names to the bridge still counts as a read. If a request leaves out the vault, the bridge may first read item names from open vaults to locate the item. Those reads have their own `list_entry_names` entries because the names crossed to the bridge.
+A search or listing records one answer for each vault asked. When another vault answers, the notice on a locked vault's screen adds no second entry. If the agent withdraws the lookup before it finishes, the bridge returns a cancellation without names. An earlier release of names to the bridge still counts as a read. If a request leaves out the vault, the bridge may first read item names from open vaults to locate the item. Those reads have their own `list_entry_names` entries because the names crossed to the bridge, and each lists the items under `located`, not `shown`, because the agent sees none of them.
 
 `KEYPASTE_HOME` moves the folder. A bridge's `--audit-log` moves only its own lines. In the app the log is Security › Activity log, one sentence a line, which lists your browser's requests as yours and its lookups under Your browser alone. See [how long lines stay](#how-long-lines-stay).
 
@@ -37,7 +37,7 @@ After a failed check, no save moves the vault's anchor until you say so. If you 
 
 ## How long lines stay
 
-Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. Settings › Locking and privacy › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
+Requests for values, runs, saves and changes, and your browser's fills, keep their own lines. An agent's lookups and your browser's are folded after 30 days into one `log_summary` line per agent or browser pairing per day. That line keeps totals only: how many lookups there were of each kind, how many were refused and how many items they showed, but not which items. Settings › Locking and privacy › Keep activity for sets how long anything is kept: 90 days, 1 year (default), 2 years or forever. While `app.toml` can't be read, nothing is removed.
 
 Uninstalling keypaste moves the whole log to the Trash unless you keep it ([Removing keypaste](desktop.md#removing-keypaste)). If you install keypaste again without it, keypaste says at the next unlock that records are missing, as after [archiving it](#archiving-it).
 
@@ -70,7 +70,13 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `client` | The name, version, label and transport of who acted. An agent chooses its own |
 | `caller` | On a line written while answering a connection to the app, the program on it as the system named it: its `pid`, executable `path`, code `signature` (`valid`, `invalid`, `adhoc`, `unsigned` or `unknown`; absent on Linux) and `signer`. Advice that refuses nothing, since a process running as you can pose as another ([T-10](../THREATS.md#t-10--the-approver-channel)) |
 | `tool`, `args` | The tool and the item, field and the agent's reason; a run's `command` and `command_sha256`. On an `access_change` line, `agent` is the agent whose rules changed, and `actor` and `client` are who changed them. A `pick_variable_item` line is your pick, in a run's prompt, `keypaste run`'s terminal or Projects, of the item that answers for a variable two items in a stage hold: the project and stage, the variable, and the item, never a value |
-| `vault`, `entries` | The vault that answered and the items used |
+| `vault`, `entries` | The vault that answered and the items a release or a run named, by name |
+| `request` | The ID every line about one request shares, such as the lines of one linked set |
+| `decided` | What settled the request, in `by`: `person` for your answer or pick, `rule` for a rule or an answer you gave earlier, `default` for keypaste's own default, or `exposure` for a listing or search, which shows what the bridge is set up to show. A rule adds its ID as `rule`, or its words as `name` while it has no ID. Absent when nothing settled it, such as a request that timed out |
+| `items` | On a run's line and a refused linked set's, the ID of each item `entries` names |
+| `shown` | On a listing or search that was answered, which items the app sent the bridge for the agent: `count`, and each item's ID in `items`, those found first and then those only linked to them. Never a name or a value, and being shown is not a use of an item. The bridge can leave some out of what the agent reads, so `shown` can overstate what the agent saw. It can't understate it, unless a bridge wrongly says a listing was only to find an item, and then `located` holds the same items. An item deleted for good leaves an ID that no longer matches anything |
+| `located` | In place of `shown`, the items sent to a bridge that said it only wanted to find which vault holds an item |
+| `same_as` | Inside `shown` or `located`, in place of `items`: the `request` of an earlier line of the same day that holds this same list, so a long listing repeated all day is written once |
 | `released_from` | On a granted run, the vault the set was released from when it is not `vault`: a folder's `.env.keypaste` finds its project's vault by ID among those unlocked in the app. `vault` stays the vault the request named, whose key signs the line. Activity and `keypaste log` show it |
 | `origin` | On a `request_value` line that saved or used a value, where it came from: `typed by the person`, or `another stage's value, chosen by the person`; on a `request_save` line with a value the agent supplied, `supplied by <agent>; a model has seen it`. Never the value |
 | `requester`, `requester_label` | On a `request_value` line, which kind of requester asked, `agent`, `run` or `hook`, and an agent's label when it has one. Let it ask again ends the denial of the requester these name, never of the name in `client` |
@@ -91,7 +97,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `until-locked` | Released without asking under an Always allow you gave in this unlock, which lasts until the vault locks |
 | `until-locked-ended` | That Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a rule for that agent changed, or you removed it |
 | `name-denied` | A request for a value refused without asking, because you denied that name for that requester earlier in this unlock; Activity shows it as Refused unasked |
-| `exposure` | A listing |
+| `exposure` | A listing or search, answered with what the bridge is set up to show |
 | `looked-up` | A terminal asked whether an item it named exists, on an `item_exists` line; any program running as you can ask, and the line's `caller` names the process that did. Nothing else was released and nobody was asked |
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |

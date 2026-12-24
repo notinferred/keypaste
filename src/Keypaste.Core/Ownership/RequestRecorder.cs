@@ -10,7 +10,7 @@ namespace Keypaste.Core.Ownership;
 /// point them elsewhere (THREATS.md T-14, T-30, T-32). A release whose line cannot be written is refused
 /// and nothing in it is sent, and a listing that names anything is a release here (T-6). A refusal is
 /// answered whether its line was written or not, since it releases nothing, and its reply says which.
-/// A line written while answering a connection names the program on it (<see cref="PipeCaller"/>).
+/// A line written while answering a connection names the program on it (<see cref="PipeCaller"/>) and the request it answers (<see cref="AuditRequest"/>).
 /// </remarks>
 /// <param name="audit">Opens the owner's log, asked before each request is decided and again when it is answered; a null answer refuses the request.</param>
 internal sealed class RequestRecorder(Func<AuditLog?> audit)
@@ -161,11 +161,14 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     /// <returns>Whether it was written.</returns>
     internal bool Recorded(AuditRecord record) => TryAppend(record);
 
+    private static AuditRecord Attributed(AuditRecord record) =>
+        record with { Caller = record.Caller ?? PipeCaller.Current, Request = record.Request ?? AuditRequest.Current };
+
     private bool TryAppendAll(IReadOnlyList<AuditRecord> records)
     {
         try
         {
-            return audit() is { } log && log.TryAppendAll([.. records.Select(record => record with { Caller = record.Caller ?? PipeCaller.Current })], out _);
+            return audit() is { } log && log.TryAppendAll([.. records.Select(Attributed)], out _);
         }
         catch (ObjectDisposedException)
         {
@@ -178,7 +181,7 @@ internal sealed class RequestRecorder(Func<AuditLog?> audit)
     {
         try
         {
-            return audit() is { } log && log.TryAppend(record with { Caller = record.Caller ?? PipeCaller.Current }, out _);
+            return audit() is { } log && log.TryAppend(Attributed(record), out _);
         }
         catch (ObjectDisposedException)
         {

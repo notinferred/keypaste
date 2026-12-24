@@ -25,6 +25,15 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
 
+        List<string> items = [];
+        var reply = await DecideSetAsync(request, connectionId, items, cancellationToken).ConfigureAwait(false);
+
+        return reply with { Items = items };
+    }
+
+    /// <summary>Decides a set as <see cref="RequestSetAsync"/> does, adding each item it resolves to <paramref name="items"/> by its UUID.</summary>
+    private async ValueTask<SetReply> DecideSetAsync(SetRequest request, string connectionId, List<string> items, CancellationToken cancellationToken)
+    {
         if (SetRequestRules.Check(request.Items, request.Reason) is { } problem)
         {
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
@@ -70,6 +79,11 @@ public sealed partial class ApproverHandler
 
             shown.Add(EntryName.Shown(name));
 
+            if (_source.ItemId(name) is { } id && !items.Contains(id, StringComparer.Ordinal))
+            {
+                items.Add(id);
+            }
+
             if (Within(exposure, name, item.Field) is { } outside)
             {
                 return SetRefused(AuditMethod.OutOfScope, outside, shown);
@@ -99,7 +113,7 @@ public sealed partial class ApproverHandler
             {
                 var blocked = $"the set asks for the {field} of {EntryName.Shown(entry)}, and {Blocked(decided)}";
                 _narrate?.Invoke($"refused a set: {blocked}");
-                return SetRefused(AuditMethod.Blocked, blocked, shown);
+                return SetRefused(AuditMethod.Blocked, blocked, shown) with { Decided = AuditDecider.Of(decided) };
             }
 
             if (Lacking(exposure, [entry], field) is { } lacking)

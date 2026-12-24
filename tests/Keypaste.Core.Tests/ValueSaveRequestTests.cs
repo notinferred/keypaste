@@ -80,6 +80,7 @@ public sealed class ValueSaveRequestTests : IDisposable
         Assert.DoesNotContain(_value, _log.Text(), StringComparison.Ordinal);
         Assert.Equal("request_save", Assert.Single(_log.Lines()).GetProperty("tool").GetString());
         Assert.Equal("agent", Assert.Single(_log.Lines()).GetProperty("actor").GetString());
+        Assert.Equal(_vault.EntryUuid(_github), Assert.Single(_log.Lines()).GetProperty("args").GetProperty("item").GetString());
     }
 
     [Fact]

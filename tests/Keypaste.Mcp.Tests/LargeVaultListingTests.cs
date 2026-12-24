@@ -135,6 +135,11 @@ public sealed class LargeVaultListingTests : IAsyncLifetime
         Assert.True(call.Structured.GetProperty("count").GetInt32() > 0);
         Assert.Contains(ToolText.ListingIncomplete, text, StringComparison.Ordinal);
 
+        // The bridge may drop names from what the owner sent it, so the owner's line covers at least what the agent read.
+        var shown = Assert.Single(_log!.Lines()).GetProperty("shown");
+        Assert.InRange(call.Structured.GetProperty("count").GetInt32(), 1, shown.GetProperty("count").GetInt32());
+        Assert.Equal(shown.GetProperty("count").GetInt32(), shown.GetProperty("items").GetArrayLength());
+
         // A listing is names. Nothing about running out of room turns it into a credential path.
         Assert.DoesNotContain(_sentinel, text, StringComparison.Ordinal);
         Assert.DoesNotContain(_sentinel, harness.Transcript, StringComparison.Ordinal);

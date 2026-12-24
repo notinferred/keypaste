@@ -267,6 +267,20 @@ public sealed class ApproverProtocolTests
         Assert.Null(unlabeled.ClientLabel);
     }
 
+    /// <summary>Said only when it is so, so an app or a bridge that doesn't know it exchanges the bytes it always did.</summary>
+    [Fact]
+    public void ANamesRequestSaysThatItLocates_OnlyWhenItDoes()
+    {
+        var plain = ApproverProtocol.Encode(new NamesRequest(["env/**"]));
+        Assert.DoesNotContain("locates", System.Text.Encoding.UTF8.GetString(plain), StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(plain, out NamesRequest? shown));
+        Assert.False(shown.Locates);
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new NamesRequest(["env/**"]) { Locates = true }), out NamesRequest? locating));
+        Assert.True(locating.Locates);
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned("""{"kind":"names","vault":"v","session":"s","exposure":["env/**"],"locates":"yes"}"""), out NamesRequest? _));
+    }
+
     /// <summary>An ordinary entry with no fields or tags, encoding to ninety-eight bytes with its separating comma.</summary>
     private static ListedEntry Ordinary(int i) =>
         Listed(new("env/dev/services", $"SERVICE_ACCOUNT_ACCESS_TOKEN_AB_{i:D4}"));

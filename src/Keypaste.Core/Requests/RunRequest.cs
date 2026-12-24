@@ -87,6 +87,12 @@ public sealed record RunReply(EnvResolved Set, AuditMethod Method, string Reason
     /// <summary>Each variable's type and what a release of it gives, for the audit line; never sent.</summary>
     internal string? Typed { get; init; }
 
+    /// <summary>The UUID as hex of each item released or asked about, for the audit line; never sent.</summary>
+    internal IReadOnlyList<string> Items { get; init; } = [];
+
+    /// <summary>What refused the run where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
+    internal AuditDecider? Decided { get; init; }
+
     /// <summary>Each entry released or asked about, as <see cref="EntryName.Shown"/> writes it.</summary>
     public IReadOnlyList<string> Entries { get; init; } = [];
 

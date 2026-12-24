@@ -84,6 +84,12 @@ public sealed record SetReply
     /// <summary>Each item the owner resolved, as every prompt shows it, for a refusal's line; never on the wire.</summary>
     internal IReadOnlyList<string> Entries { get; init; } = [];
 
+    /// <summary>The UUID as hex of each item the owner resolved, for a refusal's line; never on the wire.</summary>
+    internal IReadOnlyList<string> Items { get; init; } = [];
+
+    /// <summary>What refused the set where <see cref="Method"/> doesn't say which rule or default did, for its line; never sent.</summary>
+    internal AuditDecider? Decided { get; init; }
+
     /// <summary>The session that answered, or null when none did.</summary>
     public string? Session { get; init; }
 

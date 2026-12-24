@@ -37,9 +37,16 @@ public sealed partial class SessionAuthority
         ArgumentNullException.ThrowIfNull(connectionId);
 
         var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
+        var asked = AuditRequest.CurrentOrNew;
 
         AuditRecord LineOf(ValueReply reply, string? origin) =>
-            RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, ValueRequester.Agent, request.Exposure, request.Session, VaultNamed(request.Vault));
+            NamingItem(
+                RequestRecords.Value(client, request.Where, request.Named, request.Reason, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, ValueRequester.Agent, request.Exposure, request.Session, VaultNamed(request.Vault)),
+                reply.Item) with
+            {
+                Request = asked,
+                Decided = reply.Decided,
+            };
 
         ValueReply Answer(ValueReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, null));
 
@@ -188,20 +195,20 @@ public sealed partial class SessionAuthority
         var asker = ApprovalGate.Asker(label, connectionId);
         var deniedKey = ValueRequestRules.DeniedKey(asker, request.ForProject ? $"{survey.Project}/{survey.Stage}" : survey.Item, survey.Variable);
         // A value the vault does not hold has no type yet, so it is decided as a Secret, never looser.
-        var rule = rules.Decide(label, null, survey.Variable, FieldType.Secret, request.ForProject ? [survey.Project] : []).Rule;
+        var ruled = rules.Decide(label, null, survey.Variable, FieldType.Secret, request.ForProject ? [survey.Project] : []);
         var plan = ValueRequestRules.Plan(
             ValueRequester.Agent,
             !request.ForProject,
             survey.Stage,
             survey.Holding,
-            rule,
+            ruled.Rule,
             runs: request.AllowRun && AgentNames.IsNamed(label) && rules.Runs(label),
             values.DeniedAt(deniedKey, lifetime.Id));
 
         if (plan.Step == ValueStep.Refuse)
         {
             environments.Narrate?.Invoke($"refused {survey.Variable} for {ConnectedClient.Named(label, request.ClientName)} without asking: {plan.Refusal}");
-            return Refused(plan.Method, plan.Refusal ?? "refused");
+            return Refused(plan.Method, plan.Refusal ?? "refused") with { Decided = plan.Method == AuditMethod.Blocked ? AuditDecider.Of(ruled) : null };
         }
 
         if (plan.UseOnce != UseOnceOffer.Offered && suggestions.Count == 0 && vault.WriteBlock is { } block)
@@ -318,7 +325,7 @@ public sealed partial class SessionAuthority
             var plan = ValueRequestRules.Plan(requester, false, survey.Stage, survey.Holding, AccessRule.Ask, runs: true, values.DeniedAt(deniedKey, lifetime.Id));
 
             bool Record(ValueReply reply, string? origin) =>
-                _recorder.Recorded(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, requester, [], lifetime.Id, _vault.Key));
+                _recorder.Recorded(NamingItem(RequestRecords.Value(client, where, survey.Variable, string.Empty, reply.Decision, reply.Method, reply.Reason, reply.Where, origin, requester, [], lifetime.Id, _vault.Key), reply.Item));
 
             if (plan.Step == ValueStep.Refuse)
             {

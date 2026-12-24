@@ -103,6 +103,12 @@ public sealed record ValueReply(AuditDecision Decision, AuditMethod Method, stri
     /// <summary>The item that holds it, by path, once saved, linked or released; otherwise null.</summary>
     public string? Where { get; init; }
 
+    /// <summary>The UUID as hex of the item that holds it, for the audit line; never sent.</summary>
+    internal string? Item { get; init; }
+
+    /// <summary>What refused it where <see cref="Method"/> doesn't say which rule or default did, for the audit line; never sent.</summary>
+    internal AuditDecider? Decided { get; init; }
+
     /// <summary>The stored value, only for <see cref="ValueOutcome.Released"/>; never a value the person typed.</summary>
     public string? Value { get; init; }
 

@@ -425,7 +425,7 @@ internal sealed class FakeEntryNameSource : IEntryNameSource, IDisposable
         return this;
     }
 
-    public ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
+    public ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken, bool locates = false)
     {
         Calls++;
         Entered.Set();
