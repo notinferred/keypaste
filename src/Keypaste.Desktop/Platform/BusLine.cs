@@ -15,6 +15,7 @@ internal sealed class BusLine : IDisposable
     private readonly Action _silent;
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _ended = new();
+    private readonly CancellationToken _untilEnded;
     private DBusConnection? _connection;
     private bool _disposed;
 
@@ -26,6 +27,9 @@ internal sealed class BusLine : IDisposable
         _address = address;
         _listen = listen;
         _silent = silent;
+
+        // Read once: the source gives no token after it is disposed, as when the app quits while the bus is asked.
+        _untilEnded = _ended.Token;
     }
 
     /// <summary>
@@ -43,7 +47,7 @@ internal sealed class BusLine : IDisposable
 
         if (heard || dropped.IsCompleted)
         {
-            _ = KeepAsync(dropped, _ended.Token);
+            _ = KeepAsync(dropped, _untilEnded);
         }
     }
 

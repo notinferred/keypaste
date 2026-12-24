@@ -250,6 +250,27 @@ public sealed class LinuxSystemAwayTests
         await Eventually.HoldsAsync(() => away.TellsSleep && login.Holds > 0, _wait, () => $"tells sleep {away.TellsSleep}, tells the lock {away.TellsScreenLock}, holds given {login.Holds}");
     }
 
+    /// <summary>The app can quit while the bus is still being asked, which ends the listening quietly.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Quitting_while_the_bus_is_asked_ends_quietly(bool answered)
+    {
+        using var bus = PrivateBus.Start();
+        Action? quit = null;
+        using var line = new BusLine(
+            bus.Address,
+            _ =>
+            {
+                quit!();
+                return Task.FromResult(answered);
+            },
+            () => { });
+        quit = line.Dispose;
+
+        await line.StartAsync().WaitAsync(_wait, Token);
+    }
+
     /// <summary>What the login manager does on the system bus: gives a hold on sleep, names the session, and says what happens.</summary>
     private sealed class FakeLogin : IDisposable, IPathMethodHandler
     {
