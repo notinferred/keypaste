@@ -94,7 +94,7 @@ internal sealed partial class EnvSetsView : UserControl
         stage?.Focus();
     }
 
-    // Linking or restoring makes the row again, and with it the button that held the keyboard.
+    // Linking, restoring or picking an item makes the row again, and with it the button that held the keyboard.
     private void FocusTheMendedRow()
     {
         if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true })

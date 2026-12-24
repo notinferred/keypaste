@@ -782,6 +782,16 @@ internal static class UseText
     /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
     internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
 
+    /// <summary>"Resend no longer gives RESEND_API_KEY in this stage, so nothing was shown or copied. Check the list, then try again."</summary>
+    internal static string NoLongerGives(string item, string variable) => string.Format(CultureInfo.CurrentCulture, Strings.NoLongerGivesValue, item, variable);
+
+    /// <summary>"API_KEY expired 2020-01-02 03:04:05Z (work/Stripe). keypaste run refuses it.", each further reason a sentence of its own.</summary>
+    /// <param name="problems">One variable's problems, whose reasons each complete a sentence that starts with its name and name the item.</param>
+    internal static string RunRefuses(IReadOnlyList<EnvProblem> problems) => string.Format(
+        CultureInfo.CurrentCulture,
+        Strings.RunRefuses,
+        problems.Skip(1).Aggregate($"{problems[0].Key} {problems[0].Reason}", (said, next) => string.Format(CultureInfo.CurrentCulture, Strings.ReasonThenReason, said, next.Reason)));
+
     /// <summary>"1 value is missing.", "3 values can't be used."</summary>
     internal static string ValuesRefused(int count, bool allMissing) => allMissing
         ? Plural(count, Strings.ValueMissingOne, Strings.ValuesMissing)

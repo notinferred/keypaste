@@ -598,7 +598,7 @@
                                         </DataTemplate>
                                       </ContentControl.ContentTemplate>
                                     </ContentControl>
-                                    <!-- A value two items hold has no one value to copy or reveal; the item pane edits each. It draws a stored value's mask in the
+                                    <!-- Items holding different values, with none picked, give no one value to copy or reveal; the item pane edits each. It draws a stored value's mask in the
                                          mask's look, and like every mask it is no text a screen reader reads out. -->
                                     <ctl:FieldCell Classes="words">
                                       <ctl:FieldCell.IsVisible>

@@ -113,6 +113,32 @@ public sealed class RefusedRowTests
         Assert.Contains("billing/prod", said, StringComparison.Ordinal);
     });
 
+    /// <summary>Whatever a run refuses a value for, its tooltip is whole sentences, each naming the item.</summary>
+    [Theory]
+    [InlineData("deleted", "API_KEY is a reference to an item the vault no longer has (services/Shared). keypaste run refuses it.")]
+    [InlineData("holder expired", "API_KEY expired 2020-01-02 03:04:05Z (services/Shared). keypaste run refuses it.")]
+    [InlineData("case", "API_KEY differs only in case from api_key (services/Shared). keypaste run refuses it.")]
+    [InlineData("holder expired and link broken", "API_KEY expired 2020-01-02 03:04:05Z (services/Shared). It is a reference to an item the vault no longer has (services/Shared). keypaste run refuses it.")]
+    public Task The_tooltip_says_why_in_sentences(string cause, string said) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-refused-tip-", vault => Seed(vault, cause));
+
+        Assert.Equal(said, Row(shell.OpenProject()).Selected.Tip);
+    });
+
+    [Theory]
+    [InlineData("source holds a placeholder")]
+    [InlineData("private key")]
+    [InlineData("empty file")]
+    public Task Any_other_reason_reads_on_from_the_name(string cause) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-refused-tip-", vault => Seed(vault, cause));
+        var refused = shell.OpenProject().Rows.Where(row => row.IsRefused).ToList();
+
+        Assert.NotEmpty(refused);
+        Assert.All(refused, row => Assert.Matches($@"^{row.Key} (is|holds) [^.]*\(services/Shared\)\. keypaste run refuses it\.$", row.Selected.Tip));
+    });
+
     [Fact]
     public Task A_lock_closes_the_picker_and_reads_nothing_more() => HeadlessSession.On(() =>
     {
@@ -232,7 +258,7 @@ public sealed class RefusedRowTests
                 vault.SetExpiryUnchecked(_shared, new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero));
                 break;
             case "case":
-                ProjectVariables.Set(vault, "billing", "dev", "api_KEY", "1");
+                Hold(new EntryName("env/billing", "api_key"), "1", "api_key");
                 break;
             case "clash":
                 Hold(_second, "another-value");
@@ -258,10 +284,10 @@ public sealed class RefusedRowTests
                 break;
         }
 
-        void Hold(EntryName item, string value)
+        void Hold(EntryName item, string value, string key = "API_KEY")
         {
             vault.AddEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title });
-            Assert.True(vault.SetFields(item, [new FieldWrite("API_KEY", value)]));
+            Assert.True(vault.SetFields(item, [new FieldWrite(key, value)]));
             Assert.True(vault.AddTag(item, "env:billing"));
         }
     }

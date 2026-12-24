@@ -125,6 +125,16 @@ public sealed record EnvSource(string Key, EntryName Entry, string Field)
     /// <summary><see cref="Entry"/> with its UUID, for a person's screen, which reaches that item alone when another shares its name.</summary>
     public EntryName HeldBy => Entry with { Uuid = Item };
 
+    /// <summary>Whether the two are one field of one item, which two items of one name are not.</summary>
+    /// <param name="other">The other source.</param>
+    /// <returns>Whether their items and fields are the same.</returns>
+    public bool IsSameField(EnvSource other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return string.Equals(Item, other.Item, StringComparison.OrdinalIgnoreCase) && string.Equals(Field, other.Field, StringComparison.Ordinal);
+    }
+
     /// <summary>Whether the two read alike: one variable, from one field of an entry of one name.</summary>
     /// <param name="other">The other source.</param>
     /// <returns>Whether their keys, entry names and fields are the same.</returns>
@@ -594,6 +604,24 @@ public static class EnvResolution
         ArgumentNullException.ThrowIfNull(profile);
 
         return Listing(Listed(vault.ReadEnvSnapshot(), project, profile, out var outcome), outcome);
+    }
+
+    /// <summary>Where a run takes each variable of a stage from: where several items hold one, the item that answers for it, as <see cref="Settle"/> finds it.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="profile">The environment's name.</param>
+    /// <returns>One source for each variable, in the vault's order; none for one whose items differ and nobody picked, or one an attached file gives.</returns>
+    public static IReadOnlyList<EnvSource> Answering(Vault vault, string project, string profile)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        List<EnvClash> clashes = [];
+        var members = Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), clashes, []);
+
+        return [.. members.Where(member => !member.IsFile && !clashes.Any(clash => string.Equals(clash.Key, member.Key, StringComparison.Ordinal))).Select(member => member.Source)];
     }
 
     /// <summary>
