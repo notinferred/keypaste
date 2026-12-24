@@ -46,6 +46,13 @@ async function all() {
     await debug('node-js-trace');
     return;
   }
+  if (phase === 'hook') {
+    await limit(vscode.extensions.getExtension('ms-dotnettools.csharp')?.activate(), 90000);
+    for (const n of ['cs', 'cs-settings', 'cs-terminal']) await debug(n, { ms: 45000 });
+    const e = await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'cs-tests', 'Tests.cs')); e.selection = new vscode.Selection(10, 8, 10, 8); await sleep(20000);
+    for (const id of ['dotnet.test.runTestsInContext', 'dotnet.test.debugTestsInContext']) await command(id, 'cstest', id, [], { ms: 60000 });
+    return;
+  }
   for (let i = 0; i < 6; i++) await debug('node');
   await debug('node', { label: 'node Ctrl+F5 (noDebug)', noDebug: true });
   await command('node by the F5 command', 'node', 'workbench.action.debug.start');
@@ -75,6 +82,9 @@ async function all() {
     note({ phase, case: id + ' pytest', got: a?.got ?? 'program did not run', ms: a && a.tp - t0 }); note({ phase, case: id + ' vitest', got: b?.got ?? 'program did not run', ms: b && b.tp - t0 });
     await sleep(1500); await idle(); if (a && b) break;
   }
+  await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'py', 'test_sample.py')); await sleep(1500);
+  await command('testing.runCurrentFile pytest', 'pytest', 'testing.runCurrentFile', [], { ms: 25000 });
+  await command('testing.debugCurrentFile pytest', 'pytest', 'testing.debugCurrentFile', [], { ms: 25000 });
   const editor = await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'cs-tests', 'Tests.cs'));
   editor.selection = new vscode.Selection(10, 8, 10, 8);
   for (const id of ['dotnet.test.runTestsInContext', 'dotnet.test.debugTestsInContext']) for (let i = 0; i < 3; i++) { await command(id, 'cstest', id, [], { ms: 25000 }); if (fs.existsSync(file('cstest'))) break; }

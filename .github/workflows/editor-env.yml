@@ -8,19 +8,16 @@ concurrency:
   group: editor-env-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  vscode:
+  system:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
-        phase: [without, with, isolate, devkit]
-        exclude:
-          - { os: macos-15, phase: isolate }
-          - { os: macos-15, phase: devkit }
-          - { os: windows-2025, phase: isolate }
-          - { os: windows-2025, phase: devkit }
+        include:
+          - { os: ubuntu-24.04, phases: hook }
+          - { os: windows-2025, phases: hook }
+          - { os: macos-15, phases: hook without with }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 14
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -37,45 +34,10 @@ jobs:
           $(command -v python || command -v python3) -m pip install --quiet --target "$RUNNER_TEMP/pytest" pytest
           echo "PYTHONPATH=$RUNNER_TEMP/pytest" >> "$GITHUB_ENV"
           npm install --prefix run --no-save --ignore-scripts --no-audit --no-fund @vscode/test-electron@2.5.2 @vscode/vsce@3.6.0
+      - name: Startup hook
+        run: node run/hook.mjs
       - name: Run
+        if: always()
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node run/run.mjs ${{ matrix.phase }}; else node run/run.mjs ${{ matrix.phase }}; fi
-  jetbrains:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: idea, url: 'https://download.jetbrains.com/idea/idea-2026.3.2.tar.gz' }
-          - { name: rider, url: 'https://download.jetbrains.com/rider/JetBrains.Rider-2026.3.2.tar.gz' }
-          - { name: webstorm, url: 'https://download.jetbrains.com/webstorm/WebStorm-2026.3.2.tar.gz' }
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Inspect ${{ matrix.name }}
-        run: |
-          mkdir "$RUNNER_TEMP/ide" && curl -sSfL '${{ matrix.url }}' | tar xz -C "$RUNNER_TEMP/ide" --strip-components=1
-          python3 -I jetbrains/refs.py "$RUNNER_TEMP/ide"
-  jetbrains-windows:
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Run the script reader
-        shell: pwsh
-        run: |
-          curl.exe -sSfL -o "$env:RUNNER_TEMP\ide.zip" https://download.jetbrains.com/idea/idea-2026.3.2.win.zip
-          $ide = "$env:RUNNER_TEMP\ide"; $w = "$env:RUNNER_TEMP\w"; mkdir $ide, "$w\tmp" | Out-Null
-          tar.exe -xf "$env:RUNNER_TEMP\ide.zip" -C $ide lib jbr
-          javac -d $w jetbrains/Probe.java --release 17
-          Set-Content "$w\plain.bat" "@set FAKE_SETTING=FAKE_VALUE_123"
-          Set-Content "$w\refuse.bat" "@exit /b 3"
-          Set-Content "$w\plain.sh" "export FAKE_SETTING=FAKE_VALUE_123"
-          Remove-Item env:SHELL -ErrorAction SilentlyContinue
-          foreach ($s in 'plain.bat', 'refuse.bat', 'plain.sh') { "== $s"; & "$ide\jbr\bin\java.exe" "-Djava.io.tmpdir=$w\tmp" "-Didea.home.path=$ide" -cp "$w;$ide\lib\*" Probe "$w\$s" 2>&1 | Select-Object -First 15 }
-          exit 0
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node run/run.mjs ${{ matrix.phases }}; else node run/run.mjs ${{ matrix.phases }}; fi

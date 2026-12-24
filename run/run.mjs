@@ -18,8 +18,9 @@ sh('npm install --no-audit --no-fund --ignore-scripts', at('ws', 'vt'));
 sh('dotnet new sln -n all --format sln && dotnet sln add cs-plain cs-settings cs-tests && dotnet build all.sln -v q', at('ws'));
 
 step('download the editor and add-ons');
-const exe = await downloadAndUnzipVSCode({ version: 'stable', cachePath: at('vscode') });
+let exe = await downloadAndUnzipVSCode({ version: 'stable', cachePath: at('vscode') });
 const cli = resolveCliArgsFromVSCodeExecutablePath(exe)[0];
+if (!fs.existsSync(exe)) exe = path.join(path.dirname(exe), fs.readdirSync(path.dirname(exe))[0]); // the macOS program is no longer named Electron
 const install = (...x) => console.log(sh(`"${cli}" --user-data-dir "${at('install')}" --extensions-dir "${at('e')}" ${x.map(i => `--install-extension "${i}"`).join(' ')} --force`).split('\n').filter(l => /success|fail/i.test(l)).join('\n'));
 for (const n of ['addon', 'observer', 'driver']) {
   if (n === 'driver') fs.copyFileSync(path.join(here, 'run', 'scan.js'), path.join(here, 'ext', n, 'scan.js'));
@@ -63,8 +64,11 @@ async function phase(name, extra = [], bashrc) {
     db.close();
   }
 }
-const which = process.argv[2];
-if (which !== 'without') install(at('addon.vsix'));
-if (which === 'devkit') install('ms-dotnettools.csdevkit');
-await phase(which);
+for (const which of process.argv.slice(2)) {
+  if (['with', 'isolate', 'devkit'].includes(which)) install(at('addon.vsix'));
+  if (which === 'devkit') install('ms-dotnettools.csdevkit');
+  if (which === 'hook') { sh(`dotnet build lib -o "${at('hook')}" -v q`, path.join(here, 'hook')); Object.assign(process.env, { DOTNET_STARTUP_HOOKS: at('hook', 'hook.dll'), EE_HOOK_MODE: 'set' }); }
+  await phase(which);
+  delete process.env.DOTNET_STARTUP_HOOKS;
+}
 step('end');
