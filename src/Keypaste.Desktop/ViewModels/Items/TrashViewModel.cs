@@ -257,7 +257,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         ConfirmedRows.Count,
         EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(_session.VaultPath) ?? string.Empty).Text);
 
-    /// <summary>Up to three of the items that go, by name and age, as DESIGN's confirmation form lists them.</summary>
+    /// <summary>Up to three of the items that go, by name, what tells one from another of its name, and age, as DESIGN's confirmation form lists them.</summary>
     internal IReadOnlyList<TrashRow> ConfirmRows => [.. ConfirmedRows.Take(3)];
 
     /// <summary>"and 4 more" past the three items, or null.</summary>
@@ -329,12 +329,12 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         if (withoutFolder.Count > 0)
         {
-            said.Add(UseText.RestoredWithoutFolder([.. withoutFolder.Select(row => row.DisplayTitle)]));
+            said.Add(UseText.RestoredWithoutFolder([.. withoutFolder.Select(row => row.DisplayName)]));
         }
 
         Report(
             said.Count == 0 ? null : string.Join(' ', said),
-            left.Count == 0 ? null : $"Not restored: {string.Join(", ", left.Select(row => row.DisplayTitle))}. Restore each one alone to see why.");
+            left.Count == 0 ? null : $"Not restored: {string.Join(", ", left.Select(row => row.DisplayName))}. Restore each one alone to see why.");
         SelectedRows.Clear();
         Load();
     }
@@ -440,7 +440,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         var write = await _session.WriteAsync(
             vault => vault.RestoreRecycled(row.Id),
             outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot,
-            DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
+            DroppedEdit.Of(_session.Identity, row.DisplayName)).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {
@@ -451,11 +451,11 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         switch (write.Value)
         {
             case RestoreOutcome.Restored:
-                Report($"{row.DisplayTitle} is back in {row.Where}.", null);
+                Report($"{row.DisplayNameBesideFolder} is back in {row.Where}.", null);
                 break;
 
             case RestoreOutcome.RestoredToRoot:
-                Report(UseText.RestoredWithoutFolder([row.DisplayTitle]), null);
+                Report(UseText.RestoredWithoutFolder([row.DisplayName]), null);
                 break;
 
             case RestoreOutcome.DestinationOccupied:
@@ -463,7 +463,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
                 break;
 
             default:
-                Report(null, $"{row.DisplayTitle} is not in the Trash any more. Check the list.");
+                Report(null, $"{row.DisplayName} is not in the Trash any more. Check the list.");
                 break;
         }
 
@@ -476,7 +476,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         var write = await _session.WriteAsync(
             vault => asked.ToLookup(row => vault.PurgeRecycled(row.Id)),
             erased => erased.Contains(true),
-            DroppedEdit.Of(_session.Identity, asked is [var only] ? only.DisplayTitle : UseText.Items(asked.Count))).ConfigureAwait(true);
+            DroppedEdit.Of(_session.Identity, asked is [var only] ? only.DisplayName : UseText.Items(asked.Count))).ConfigureAwait(true);
 
         if (write.Problem(asked.Count == 1 ? "delete this forever again" : "delete these forever again") is { } problem)
         {
@@ -491,13 +491,13 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             gone switch
             {
                 [] => null,
-                [var row] => $"{row.DisplayTitle} and its history are gone.",
+                [var row] => $"{row.DisplayName} and its history are gone.",
                 _ => UseText.ItemsGoneForever(gone.Count),
             },
             absent switch
             {
                 [] => null,
-                [var row] => $"{row.DisplayTitle} is not in the Trash any more. Check the list.",
+                [var row] => $"{row.DisplayName} is not in the Trash any more. Check the list.",
                 _ => $"{UseText.Items(absent.Count)} are not in the Trash any more. Check the list.",
             });
 

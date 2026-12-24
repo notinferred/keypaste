@@ -11,7 +11,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>It carries no field value</b>, because <see cref="RecycledEntry"/> carries none: a recovery
+/// <b>It carries no field value</b> but <see cref="Tell"/>, because <see cref="RecycledEntry"/> carries none: a recovery
 /// list holds every row for as long as the screen is open, and a password among them would be the
 /// widest surface in the app. The one a person opens is a <see cref="RecycledItemViewModel"/>, which
 /// reads a hidden value only when it is shown or copied.
@@ -38,6 +38,8 @@ internal sealed class TrashRow
             : OriginalGroupPath is { Length: > 0 } path ? EnvConvention.ProjectOf(path)
             : null;
         Age = UseText.AgoInWords(DeletedAt, now);
+        OwnTell = recycled.Tell is { Length: > 0 } tell ? DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text : string.Empty;
+        Tell = recycled.Tell is null ? null : OwnTell.Length > 0 ? OwnTell : Summary;
     }
 
     /// <summary>The identity to restore or delete for good by.</summary>
@@ -60,10 +62,24 @@ internal sealed class TrashRow
     internal string KindIcon => EntryKinds.Icon(Kind);
 
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
-    public override string ToString() => $"{DisplayTitle}, {Origin}, {When}";
+    public override string ToString() => OwnTell.Length > 0 ? $"{DisplayTitle}, {OwnTell}, {Origin}, {When}" : $"{DisplayTitle}, {Origin}, {When}";
 
     /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
+
+    /// <summary>
+    /// What tells it from another deleted item of its name (A11): a username only it has, else a website only it has, else its folder and when it
+    /// went; null when no other has its name.
+    /// </summary>
+    internal string? Tell { get; }
+
+    private string OwnTell { get; }
+
+    /// <summary>The title as a sentence names this item, with <see cref="Tell"/> when another deleted item has its name.</summary>
+    internal string DisplayName => SameNameTells.WithTell(DisplayTitle, Tell);
+
+    /// <summary><see cref="DisplayName"/> in a sentence that says the folder itself, so only when it went is told where nothing else is.</summary>
+    internal string DisplayNameBesideFolder => SameNameTells.WithTell(DisplayTitle, Tell is null || OwnTell.Length > 0 ? Tell : When);
 
     /// <summary>Whether its name is a machine name, drawn in the monospace.</summary>
     internal bool IsMachineName => EntryRow.IsMachineTitle(DisplayTitle);

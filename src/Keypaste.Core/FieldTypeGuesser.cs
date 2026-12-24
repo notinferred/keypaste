@@ -214,7 +214,7 @@ public static partial class FieldTypeGuesser
     /// A value that carries a credential in its address or a connection string's password: <c>scheme://user@host</c> or
     /// <c>scheme://user:password@host</c>, since a token is often the user part, or a <c>Password=</c> or <c>Pwd=</c> pair.
     /// </summary>
-    private static bool HoldsPassword(string value) =>
+    internal static bool HoldsPassword(string value) =>
         UserInfoPattern().IsMatch(value) || BareUserInfoPattern().IsMatch(value) || DatabaseConnection.TryParse(value) is { Password.Length: > 0 };
 
     /// <summary>

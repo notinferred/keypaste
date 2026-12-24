@@ -43,9 +43,9 @@ internal sealed partial class KeePassInterop
             return [];
         }
 
-        List<RecycledEntry> rows = [];
+        List<(PwEntry Entry, RecycledEntry Row)> rows = [];
         CollectRecycled(bin, bin, rows);
-        return rows;
+        return ToldApart(rows);
     }
 
     /// <summary>What one recycled entry is and which fields it holds, without a value, or null when the bin holds no such entry.</summary>
@@ -227,12 +227,12 @@ internal sealed partial class KeePassInterop
         return bin;
     }
 
-    private void CollectRecycled(PwGroup group, PwGroup bin, List<RecycledEntry> rows)
+    private void CollectRecycled(PwGroup group, PwGroup bin, List<(PwEntry Entry, RecycledEntry Row)> rows)
     {
         // A project record deleted in another app is keypaste's own bookkeeping, never an item to restore.
         foreach (PwEntry entry in group.Entries.Where(entry => entry.Strings.Get(Projects.ProjectRecords.IdField) is null))
         {
-            rows.Add(new RecycledEntry(
+            rows.Add((entry, new RecycledEntry(
                 IdentityOf(entry),
                 ReadField(entry, PwDefs.TitleField),
                 OriginalPlaceOf(entry, bin)?.Path,
@@ -240,13 +240,34 @@ internal sealed partial class KeePassInterop
             {
                 Kind = KindOf(entry),
                 Tags = TagsOf(entry),
-            });
+            }));
         }
 
         foreach (PwGroup child in group.Groups)
         {
             CollectRecycled(child, bin, rows);
         }
+    }
+
+    /// <summary>The rows in order, each of a name another shares carrying what tells it apart; names are alike when they are drawn alike.</summary>
+    private static List<RecycledEntry> ToldApart(List<(PwEntry Entry, RecycledEntry Row)> found)
+    {
+        List<RecycledEntry> rows = [.. found.Select(each => each.Row)];
+
+        foreach (var alike in Enumerable.Range(0, rows.Count).GroupBy(at => EntryNameSanitizer.Sanitize(rows[at].Title).Text, StringComparer.Ordinal).Select(alike => alike.ToList()).Where(alike => alike.Count > 1))
+        {
+            var tells = SameNames.Tells([.. alike.Select(at => (ReadField(found[at].Entry, PwDefs.UserNameField), WebsiteOf(found[at].Entry)))]);
+
+            foreach (var (at, tell) in alike.Zip(tells))
+            {
+                rows[at] = rows[at] with { Tell = tell };
+            }
+        }
+
+        return rows;
+
+        // An address that carries a password tells nothing, since a row never holds one.
+        static string WebsiteOf(PwEntry entry) => ReadField(entry, PwDefs.UrlField) is var url && FieldTypeGuesser.HoldsPassword(url) ? string.Empty : url;
     }
 
     /// <summary>

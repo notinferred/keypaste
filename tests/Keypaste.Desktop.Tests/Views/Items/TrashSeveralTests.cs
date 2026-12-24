@@ -49,6 +49,66 @@ public sealed class TrashSeveralTests
         return trash;
     }
 
+    // Three of one name told apart by username, by website and by neither, and one of another name.
+    private static RenderedShell WithSameNames() => new("keypaste-trash-same-names-", vault =>
+    {
+        foreach (var (folder, title, username, url) in ((string, string, string, string)[])
+        [
+            ("Work", "github.com", "sam@northwind.example", "https://github.com"),
+            ("Work", "github.com", "deploy", "https://github.example/first"),
+            ("Home", "github.com", "deploy", "https://github.example/second"),
+            ("Home", "github.com", "", "https://robot:RobotsOwnPassword@github.example"),
+            ("Home", "router", "admin", ""),
+        ])
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = folder, Title = title, Username = username, Password = RenderedShell.Current, Url = url });
+            vault.RemoveEntry(new EntryName(folder, title));
+        }
+    });
+
+    [Fact]
+    public Task Items_of_one_name_say_what_tells_them_apart_in_the_list_the_question_and_what_follows() => HeadlessSession.On(async () =>
+    {
+        using var shell = WithSameNames();
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        shell.Settle();
+        var named = trash.Rows.Where(row => row.DisplayTitle == "github.com").ToList();
+        var unsaid = Assert.Single(named, row => row.Tell == row.Summary);
+
+        Assert.StartsWith("from Home \u00b7 ", unsaid.Tell, StringComparison.Ordinal);
+        Assert.Equal(
+            ["https://github.example/first", "https://github.example/second", "sam@northwind.example", unsaid.Tell],
+            named.Select(row => row.Tell).Order(StringComparer.Ordinal).OrderBy(tell => tell == unsaid.Tell));
+        Assert.Null(trash.Rows.Single(row => row.DisplayTitle == "router").Tell);
+        Assert.Equal(trash.Rows.Select(row => row.Tell).OfType<string>(), Shown<TextBlock>(shell.Named<ListBox>("TrashRows")).Where(text => text.Name == "TrashTell").Select(text => text.Text));
+        Assert.All(named.Where(row => row != unsaid), row => Assert.Contains(row.Tell!, row.ToString(), StringComparison.Ordinal));
+
+        var chosen = trash.Rows.Where(row => row.Tell is not null).Take(2).ToList();
+        Click(shell, chosen[0]);
+        Click(shell, chosen[1], modifiers: RawInputModifiers.Shift);
+        Assert.Equal(2, trash.SelectedRows.Count);
+        shell.Tap(shell.Named<Button>("PurgeSeveral"));
+        shell.Settle();
+        Assert.Equal(chosen.Select(row => row.Tell), Shown<TextBlock>(shell.Named<SheetBox>("TrashConfirmationForm")).Where(text => text.Name == "ConfirmTell").Select(text => text.Text));
+        shell.Tap(shell.Named<Button>("CancelTrashConfirmation"));
+        shell.Settle();
+
+        var sam = trash.Rows.Single(row => row.Tell == "sam@northwind.example");
+        Click(shell, sam);
+        await trash.RestoreCommand.ExecuteAsync(null);
+        shell.Settle();
+        Assert.Equal("github.com (sam@northwind.example) is back in Work.", trash.Notice);
+
+        var alone = trash.Rows.Single(row => row.DisplayTitle == "router");
+        Click(shell, alone);
+        shell.Tap(shell.Named<Button>("PurgeButton"));
+        shell.Settle();
+        Assert.DoesNotContain(Shown<TextBlock>(shell.Named<SheetBox>("TrashConfirmationForm")), text => text.Name == "ConfirmTell");
+        shell.Tap(shell.Named<Button>("ConfirmTrashConfirmation"));
+        shell.Settle();
+        Assert.Equal("router and its history are gone.", trash.Notice);
+    });
+
     [Fact]
     public Task Several_chosen_are_counted_in_the_details_place_and_asked_about_once() => HeadlessSession.On(() =>
     {

@@ -53,6 +53,31 @@ public sealed class VaultRecycleBinTests : IDisposable
         Assert.Equal("env/billing", recycled.OriginalGroupPath, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public void Recycled_entries_of_one_name_are_told_apart_and_no_other_is()
+    {
+        using var vault = Seeded(out _);
+
+        foreach (var (group, title, username, url) in ((string, string, string, string)[])
+        [
+            ("servers/one", "Mail", "alice", "https://mail.example"),
+            ("servers/two", "Mail", "shared", "https://two.example"),
+            ("servers/three", "Mail", "shared", "https://mail.example"),
+            ("servers/four", "Router", "admin", "https://router.example"),
+        ])
+        {
+            vault.AddEntry(new VaultEntry { Title = title, Username = username, Password = "value", Url = url, GroupPath = group });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(group, title)));
+        }
+
+        var tells = vault.ReadRecycled().ToDictionary(row => row.OriginalGroupPath!, row => row.Tell, StringComparer.Ordinal);
+
+        Assert.Equal("alice", tells["servers/one"]);
+        Assert.Equal("https://two.example", tells["servers/two"]);
+        Assert.Equal("", tells["servers/three"]);
+        Assert.Null(tells["servers/four"]);
+    }
+
     /// <summary>
     /// A tombstone says an object was deleted, and a merge that believed one would delete the
     /// entry in the other copy of the vault. Recycling is not that; purging is.
