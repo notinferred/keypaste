@@ -9,16 +9,16 @@ namespace Keypaste.Desktop.Clipboard;
 /// <para>
 /// <b>No member hands a caller the clipboard's text</b>, which is the rule
 /// <c>Keypaste.Cli.Clipboard.IClipboard</c> was written to and the reason both seams look alike.
-/// Auto-clear only needs to know whether the clipboard still holds what keypaste put there, so that
-/// one exposes a hash; paste needs the characters to reach a buffer the caller already owns, so
-/// that one takes the buffer and answers with an outcome. Returning the text would pull the user's
-/// whole clipboard into a process holding an unlocked vault, for no benefit, and would give some
-/// future caller something to log.
+/// Auto-clear only needs to know whether the clipboard still holds the copy keypaste made, so that
+/// question has a member of its own and nothing is read to answer it; paste needs the characters to
+/// reach a buffer the caller already owns, so that one takes the buffer and answers with an outcome.
+/// Returning the text would pull the user's whole clipboard into a process holding an unlocked
+/// vault, for no benefit, and would give some future caller something to log.
 /// </para>
 /// <para>
 /// <b>It is not the CLI's <c>IClipboard</c>, and that is deliberate.</b> The two front ends share
-/// the <em>rule</em> — <see cref="Core.Clipboard.ClipboardClear.Should"/>, one function, two callers
-/// — and not the transport. A terminal has no window and shells out to <c>clip.exe</c>,
+/// a purpose — a clipboard is cleared only while it holds what keypaste put there, or when that
+/// can't be told — and not the transport. A terminal has no window and shells out to <c>clip.exe</c>,
 /// <c>pbcopy</c> or <c>wl-copy</c>; this app has a window, so it can hand the windowing system a
 /// data object carrying the secret markers, the Windows exclusion formats among them, which a
 /// subprocess cannot express. So the app keeps copies out of Windows Clipboard History and asks
@@ -48,9 +48,10 @@ internal interface IAppClipboard
     /// </remarks>
     Task<bool> TrySetPlainAsync(string text);
 
-    /// <summary>Hashes what the clipboard holds now, without exposing it.</summary>
-    /// <returns>The hash, or null when the clipboard could not be read.</returns>
-    Task<byte[]?> TryReadHashAsync();
+    /// <summary>Whether the clipboard still holds the copy this made last, asked of the system and never found out by reading.</summary>
+    /// <returns>Whether it does, or null when the system can't say. Anything copied since is another copy, the same secret included.</returns>
+    /// <remarks>Reading would make macOS ask the person, who may be away, and would bring whatever they copied since into this process.</remarks>
+    Task<bool?> IsStillOursAsync();
 
     /// <summary>Appends what the clipboard holds to a buffer, without handing it back.</summary>
     /// <param name="destination">The buffer to append to.</param>

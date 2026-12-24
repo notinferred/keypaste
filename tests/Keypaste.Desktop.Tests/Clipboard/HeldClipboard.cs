@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Keypaste.Core;
 using Keypaste.Desktop.Clipboard;
 
@@ -26,6 +24,8 @@ internal sealed class HeldClipboard : IAppClipboard
 {
     private readonly List<TaskCompletionSource> _writes = [];
     private readonly List<TaskCompletionSource> _reads = [];
+    private readonly List<TaskCompletionSource> _asks = [];
+    private bool _ours;
 
     /// <summary>What is on it. A test reads this; production code has no equivalent.</summary>
     internal string? Content { get; private set; }
@@ -38,14 +38,20 @@ internal sealed class HeldClipboard : IAppClipboard
 
     internal bool SetFails { get; set; }
 
-    /// <summary>Forced failure of the read-back.</summary>
+    /// <summary>Forced failure of a paste's read.</summary>
     internal bool ReadFails { get; set; }
+
+    /// <summary>A system that can't say whose copy the clipboard holds.</summary>
+    internal bool CannotTell { get; set; }
 
     /// <summary>Whether a write should wait for <see cref="ReleaseWrites"/>.</summary>
     internal bool HoldWrites { get; set; }
 
     /// <summary>Whether a read should wait for <see cref="ReleaseReads"/>.</summary>
     internal bool HoldReads { get; set; }
+
+    /// <summary>Whether <see cref="IsStillOursAsync"/> should wait for <see cref="ReleaseAsks"/>.</summary>
+    internal bool HoldAsks { get; set; }
 
     /// <summary>How many writes are waiting to be released.</summary>
     internal int WritesInFlight => _writes.Count;
@@ -59,28 +65,30 @@ internal sealed class HeldClipboard : IAppClipboard
     /// <summary>Lets every held read finish.</summary>
     internal void ReleaseReads() => Release(_reads);
 
+    /// <summary>Lets every held question about whose copy it is finish.</summary>
+    internal void ReleaseAsks() => Release(_asks);
+
     /// <summary>Simulates the user copying something else.</summary>
     internal void ReplaceExternally(string text)
     {
         Content = text;
         ContentWasSetAsASecret = false;
+        _ours = false;
     }
 
     public Task<bool> TrySetSecretAsync(string secret) => SetAsync(secret, secret: true);
 
     public Task<bool> TrySetPlainAsync(string text) => SetAsync(text, secret: false);
 
-    public async Task<byte[]?> TryReadHashAsync()
+    public async Task<bool?> IsStillOursAsync()
     {
-        await Held(_reads, HoldReads).ConfigureAwait(true);
+        await Held(_asks, HoldAsks).ConfigureAwait(true);
 
-        return ReadFails
-            ? null
-            : SHA256.HashData(Encoding.UTF8.GetBytes(Content ?? string.Empty));
+        return CannotTell ? null : _ours;
     }
 
     /// <remarks>
-    /// Holdable like the hash read, and for the paste path that is the whole point: it is what lets
+    /// Holdable, and for the paste path that is the whole point: it is what lets
     /// a test prove the keystroke's task is still outstanding while the clipboard has not answered,
     /// rather than inferring it from a buffer that happened to fill in time.
     /// </remarks>
@@ -108,6 +116,7 @@ internal sealed class HeldClipboard : IAppClipboard
 
         Content = null;
         ContentWasSetAsASecret = false;
+        _ours = false;
         ClearCount++;
         return true;
     }
@@ -146,6 +155,7 @@ internal sealed class HeldClipboard : IAppClipboard
 
         Content = text;
         ContentWasSetAsASecret = secret;
+        _ours = true;
         SetCount++;
         return true;
     }

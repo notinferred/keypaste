@@ -1,4 +1,4 @@
-// The clipboard is read in one place, which hashes it at once.
+// The clipboard is read in one place, and only for a paste.
 M:Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(Avalonia.Input.Platform.IClipboard);only AvaloniaClipboard reads the clipboard
 
 // The app hands another program only a web address, through one launcher.

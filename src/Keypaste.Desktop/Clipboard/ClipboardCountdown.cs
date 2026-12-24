@@ -16,15 +16,15 @@ namespace Keypaste.Desktop.Clipboard;
 /// assertions live (CONTRIBUTING.md requires tests on the secret path).
 /// </para>
 /// <para>
-/// <b>The clear rule is not written here.</b>
-/// <see cref="ClipboardClear.Should"/> is, and the CLI's blocking strategy calls the same function,
-/// so the two front ends cannot come to different conclusions about whether the clipboard still
-/// holds what keypaste put there.
+/// <b>It clears only what is still keypaste's.</b> <see cref="IAppClipboard.IsStillOursAsync"/>
+/// says whether anything has been copied since, and each system answers in its own way. A system
+/// that can't say gets the clear: wiping something the person copied is recoverable, and leaving a
+/// secret behind is not.
 /// </para>
 /// <para>
-/// <b>This object holds a hash and never a value.</b> The equality guard needs to know whether the
-/// clipboard changed, which a SHA-256 answers. KeePassXC keeps the copied secret in a plain string
-/// for the whole timeout window purely to power the same guard; there is no reason to.
+/// <b>This object holds no value, and no trace of one.</b> KeePassXC keeps the copied secret in a
+/// plain string for the whole timeout window to tell whether the clipboard changed; the system
+/// already knows.
 /// </para>
 /// <para>
 /// <b>One operation at a time, and one point where ownership changes hands.</b> A lock, a quit or
@@ -35,7 +35,7 @@ namespace Keypaste.Desktop.Clipboard;
 /// </para>
 /// <para>
 /// <b>What it can promise, and what it cannot.</b> It clears at the deadline, on a lock and on an
-/// orderly quit, in each case only if the clipboard still holds the secret; a write the platform
+/// orderly quit, in each case only if the clipboard still holds that copy; a write the platform
 /// has not handed back is taken back as soon as it does, which is not the same as before the lock.
 /// It promises <i>nothing</i> against <c>kill -9</c>, a power cut or a logout. THREATS.md T-19 says
 /// so rather than implying otherwise.
@@ -51,7 +51,6 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     private Task _queue = Task.CompletedTask;
     private long _epoch;
     private bool _owns;
-    private byte[]? _expected;
     private ITimer? _timer;
     private ITimer? _plainShown;
     private DateTimeOffset _startedWall;
@@ -314,7 +313,7 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
     /// place and only after that comparison, so "no timer is revived" is structural rather than a
     /// check somebody has to remember to repeat.
     /// </remarks>
-    private (bool Owns, byte[]? Hash) Take()
+    private bool Take()
     {
         _epoch++;
         _timer?.Dispose();
@@ -322,27 +321,17 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _plainShown?.Dispose();
         _plainShown = null;
 
-        var owned = (_owns, _expected);
+        var owned = _owns;
         _owns = false;
-        _expected = null;
 
         return owned;
     }
 
     private bool Stale(long epoch) => _disposed || epoch != _epoch;
 
-    private async Task ReleaseAsync((bool Owns, byte[]? Hash) owned)
+    private async Task ReleaseAsync(bool owned)
     {
-        if (!owned.Owns)
-        {
-            return;
-        }
-
-        var current = await _clipboard.TryReadHashAsync().ConfigureAwait(true);
-
-        // A hash we never got is a read-back that failed, which ClipboardClear.Should answers with
-        // "clear anyway" — the same fail-closed direction as a read that fails at the deadline.
-        if (ClipboardClear.Should(current is not null && owned.Hash is not null, current ?? [], owned.Hash ?? []))
+        if (owned && await _clipboard.IsStillOursAsync().ConfigureAwait(true) is not false)
         {
             await _clipboard.TryClearAsync().ConfigureAwait(true);
         }
@@ -372,19 +361,13 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
 
         Landings++;
 
-        // The baseline is read straight after the copy, so whatever the platform's read-back does
-        // to the bytes it does identically at both ends of the wait. Owning it is not conditional
-        // on the read succeeding: a hash we could not take still has to be taken back.
-        var mine = (Owns: true, Hash: await _clipboard.TryReadHashAsync().ConfigureAwait(true));
-
         if (Stale(epoch))
         {
-            await ReleaseAsync(mine).ConfigureAwait(true);
+            await ReleaseAsync(owned: true).ConfigureAwait(true);
             return;
         }
 
         _owns = true;
-        _expected = mine.Hash;
         _label = label;
         _window = _clearsAfter();
         _startedWall = _clock.GetUtcNow();
@@ -467,7 +450,6 @@ internal sealed class ClipboardCountdown : ObservableObject, IDisposable
         _failure = message;
         _dismissed = false;
         _owns = false;
-        _expected = null;
         RaiseEverything();
     }
 

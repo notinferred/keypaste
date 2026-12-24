@@ -33,7 +33,7 @@ internal sealed class NoClipboard : IAppClipboard
     public Task<bool> TrySetPlainAsync(string text) => Task.FromResult(false);
 
     /// <inheritdoc/>
-    public Task<byte[]?> TryReadHashAsync() => Task.FromResult<byte[]?>(null);
+    public Task<bool?> IsStillOursAsync() => Task.FromResult<bool?>(null);
 
     /// <inheritdoc/>
     public Task<PasteOutcome> TryPasteIntoAsync(SecretBuffer destination) =>
