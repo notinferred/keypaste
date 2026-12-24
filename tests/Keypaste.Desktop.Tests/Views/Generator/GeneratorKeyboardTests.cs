@@ -63,6 +63,51 @@ public sealed class GeneratorKeyboardTests
         }
     });
 
+    /// <summary>A held Return repeats, and the popover opens with the keyboard on Apply, so a repeat must not use a value nobody has seen.</summary>
+    [Fact]
+    public Task Return_still_held_from_opening_neither_applies_nor_follows_into_the_settings() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-held-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+        var form = items.NewItem!;
+        shell.Named<Button>("NewEntryGenerate").Focus(NavigationMethod.Tab);
+        Down(3);
+        Assert.Equal("UseGenerated", Focused(shell).Name);
+        Assert.NotNull(form.GeneratorPopover);
+        Assert.False(form.Password.HasValue);
+        Up();
+
+        shell.Named<Button>("OpenGeneratorSettings").Focus(NavigationMethod.Tab);
+        Down(3);
+        Assert.Equal("LengthSlider", NameOf(Focused(shell)));
+        Assert.NotNull(form.GeneratorPopover);
+        Assert.False(form.Password.HasValue);
+        Up();
+
+        // Pressed anew, it applies.
+        Down(1);
+        Up();
+        Assert.Null(form.GeneratorPopover);
+        Assert.True(form.Password.HasValue);
+
+        void Down(int times)
+        {
+            for (var i = 0; i < times; i++)
+            {
+                shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                RenderedShell.Drain();
+            }
+        }
+
+        void Up()
+        {
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+    });
+
     [Fact]
     public Task Settings_that_make_no_password_keep_the_keyboard_in_the_popover() => HeadlessSession.On(() =>
     {
@@ -81,7 +126,7 @@ public sealed class GeneratorKeyboardTests
             RenderedShell.Drain();
         }
 
-        Assert.NotNull(popover.Generator.Error);
+        Assert.Equal("A generated password needs at least one kind of character.", popover.Generator.Error);
         Assert.False(popover.HasValue);
         Assert.False(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
         Assert.Equal("UseSymbols", Focused(shell).Name);

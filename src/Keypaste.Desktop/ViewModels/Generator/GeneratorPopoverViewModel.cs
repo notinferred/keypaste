@@ -122,13 +122,6 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         if (!target.IsGenerated && saved is { } recipe)
         {
             Generator.TakeRecipe(recipe);
-            // Which symbols an item's database takes is the command line's setting, so the app then draws none.
-            if (database && recipe is { Kind: SecretRecipeKind.Characters, Characters: { } kept } && (kept.SymbolSet ?? kept.Excluded) is not null)
-            {
-                Generator.LeaveOutSymbolsForDatabase();
-                Generator.Uppercase |= Generator.Recipe is null;
-                Generator.Lowercase |= Generator.Recipe is null;
-            }
         }
         else if (!target.IsGenerated && database)
         {
@@ -283,7 +276,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
             return;
         }
 
-        if (_preferences is not null && Generator.Recipe is { } recipe)
+        if (_preferences is not null && Generator.Choices is { } recipe)
         {
             _lastValid = (_lastValid ?? _preferences.Current.Generator ?? GeneratorOptions.Default).WithRecipe(recipe);
         }

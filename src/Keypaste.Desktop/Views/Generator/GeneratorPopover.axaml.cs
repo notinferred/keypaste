@@ -125,6 +125,7 @@ internal sealed partial class GeneratorPopover : UserControl
                 // Impossible settings disable the action. Keep Tab inside the popover where the settings can be changed.
                 var target = action.IsEffectivelyEnabled ? action : FirstSetting(opened);
                 target.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+                RowKeys.WaitForHeld(target);
             },
             DispatcherPriority.Loaded);
     }
@@ -161,6 +162,7 @@ internal sealed partial class GeneratorPopover : UserControl
                 {
                     Control target = shown is { IsMoreOpen: true, Generator.UseWords: false } ? this.FindControl<RadioButton>("PasswordKind")! : FirstSetting(shown);
                     target.Focus(how);
+                    RowKeys.WaitForHeld(target);
                 }
             },
             DispatcherPriority.Loaded);

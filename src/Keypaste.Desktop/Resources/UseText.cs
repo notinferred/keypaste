@@ -531,6 +531,9 @@ internal static class UseText
     /// <summary>"4 Dec 2026, by you": when the person did something in this app.</summary>
     internal static string ByYou(string when) => string.Format(CultureInfo.CurrentCulture, Strings.ValueByYou, when);
 
+    /// <summary>A reason Core words for a line of its own, as the sentence a screen says.</summary>
+    internal static string AsSentence(string reason) => Capitalized(reason) + ".";
+
     private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 
     /// <summary>How many whole days ago a time was: "today", "1 day ago" or "22 days ago".</summary>

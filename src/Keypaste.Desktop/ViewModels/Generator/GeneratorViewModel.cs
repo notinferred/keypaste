@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Settings;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Generator;
 
@@ -23,6 +24,9 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     private string _separator = PasswordGenerator.DefaultSeparator.ToString();
 
+    // What an item's saved settings ask for that no choice here says, such as the only symbols its site takes. They stay in force and stay saved.
+    private PasswordRecipe _rules = PasswordRecipe.Default;
+
     internal GeneratorViewModel()
     {
     }
@@ -34,6 +38,8 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         TakeRecipe(SecretRecipe.For(options.Password));
         TakeRecipe(SecretRecipe.For(options.Passphrase));
         UseWords = options.UseWords;
+        // The rules belong to an item's own site, so none is taken from what this device last used.
+        _rules = PasswordRecipe.Default;
     }
 
     /// <summary>Takes every setting <paramref name="other"/> holds, as Use carries a generator's settings back to its form.</summary>
@@ -48,6 +54,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         Digits = other.Digits;
         Symbols = other.Symbols;
         AvoidsLookalikes = other.AvoidsLookalikes;
+        _rules = other._rules;
         WordCount = other.WordCount;
         Separator = other.Separator;
         Capitalize = other.Capitalize;
@@ -75,8 +82,11 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         Lowercase = (characters.Alphabet & PasswordAlphabet.Lowercase) != 0;
         Digits = (characters.Alphabet & PasswordAlphabet.Digits) != 0;
         Symbols = (characters.Alphabet & PasswordAlphabet.Symbols) != 0;
-        // A recipe may say the look-alikes by its switch or by naming them; a symbol set, other characters left out and minimums are the command line's alone.
-        AvoidsLookalikes = characters.ExcludeLookalikes || (characters.Excluded is { } excluded && PasswordGenerator.Lookalikes.All(alike => excluded.Contains(alike, StringComparison.Ordinal)));
+        // A recipe may say the look-alikes by its switch or by naming them.
+        var excluded = characters.Excluded ?? string.Empty;
+        var namesLookalikes = PasswordGenerator.Lookalikes.All(alike => excluded.Contains(alike, StringComparison.Ordinal));
+        AvoidsLookalikes = characters.ExcludeLookalikes || namesLookalikes;
+        _rules = characters with { Excluded = namesLookalikes ? string.Concat(excluded.Except(PasswordGenerator.Lookalikes)) : excluded };
     }
 
     /// <summary>Makes letters and digits alone, since a database's password fills into its DATABASE_URL unencoded.</summary>
@@ -188,7 +198,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     internal static int MaximumWords => PasswordGenerator.MaximumWords;
 
     /// <summary>Why the current settings cannot be generated, or null when they can.</summary>
-    internal string? Error => Recipe is null && Refusal() is { Length: > 0 } refusal ? refusal : null;
+    internal string? Error => Recipe is null && Refusal() is { Length: > 0 } refusal ? UseText.AsSentence(refusal) : null;
 
     /// <summary>What to generate, or null when the settings on screen are not a recipe.</summary>
     /// <remarks>
@@ -207,6 +217,11 @@ internal sealed partial class GeneratorViewModel : ObservableObject
             return _separator.Length == 1 && WordRecipe.TryValidate(out _) ? SecretRecipe.For(WordRecipe) : null;
         }
     }
+
+    /// <summary>The choices on screen without an item's own rules, which is all this device remembers.</summary>
+    internal SecretRecipe? Choices => Recipe is not { Kind: SecretRecipeKind.Characters, Characters: var characters }
+        ? Recipe
+        : SecretRecipe.For(PasswordRecipe.Default with { Length = characters.Length, Alphabet = characters.Alphabet, ExcludeLookalikes = characters.ExcludeLookalikes });
 
     private bool Between(string separator) => string.Equals(_separator, separator, StringComparison.Ordinal);
 
@@ -227,6 +242,12 @@ internal sealed partial class GeneratorViewModel : ObservableObject
             | (Digits ? PasswordAlphabet.Digits : PasswordAlphabet.None)
             | (Symbols ? PasswordAlphabet.Symbols : PasswordAlphabet.None),
         ExcludeLookalikes = AvoidsLookalikes,
+        SymbolSet = Symbols ? _rules.SymbolSet : null,
+        Excluded = string.IsNullOrEmpty(_rules.Excluded) ? null : _rules.Excluded,
+        MinimumDigits = Digits ? _rules.MinimumDigits : 0,
+        MinimumSymbols = Symbols ? _rules.MinimumSymbols : 0,
+        MaximumRepeating = _rules.MaximumRepeating,
+        MaximumSequential = _rules.MaximumSequential,
     };
 
     private PassphraseRecipe WordRecipe => new()
@@ -246,7 +267,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
         if (_separator.Length != 1)
         {
-            return "Choose a single character to separate the words.";
+            return "choose a single character to separate the words";
         }
 
         return WordRecipe.TryValidate(out var error) ? string.Empty : error;

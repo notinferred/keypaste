@@ -126,10 +126,9 @@ public sealed class GeneratorViewModelTests
         Assert.True(generator.Lowercase);
         Assert.True(generator.AvoidsLookalikes);
         Assert.Equal(24, generator.Recipe!.Value.Characters.Length);
-        // A symbol set, other characters left out and larger minimums are the command line's; the app has no choice that says them.
-        Assert.Null(generator.Recipe!.Value.Characters.SymbolSet);
-        Assert.Null(generator.Recipe!.Value.Characters.Excluded);
-        Assert.Equal(0, generator.Recipe!.Value.Characters.MinimumDigits);
+        // No choice says a symbol set, other characters left out or a minimum, and they come back all the same.
+        Assert.Equal(characters, generator.Recipe);
+        Assert.Equal(SecretRecipe.For(PasswordRecipe.Default with { Length = 24, Alphabet = characters.Characters.Alphabet, ExcludeLookalikes = true }), generator.Choices);
 
         var words = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = 8, Separator = '_', Capitalize = true, AddNumber = true });
         generator.TakeRecipe(words);
@@ -157,7 +156,7 @@ public sealed class GeneratorViewModelTests
         new PasswordRecipe { Length = generator.Length, Alphabet = PasswordAlphabet.None }.TryValidate(out var reason);
 
         Assert.Null(generator.Recipe);
-        Assert.Equal(reason, generator.Error);
+        Assert.Equal(char.ToUpperInvariant(reason[0]) + reason[1..] + ".", generator.Error);
     }
 
     [Theory]
@@ -170,7 +169,7 @@ public sealed class GeneratorViewModelTests
         (PasswordRecipe.Default with { Length = length }).TryValidate(out var reason);
 
         Assert.Null(generator.Recipe);
-        Assert.Equal(reason, generator.Error);
+        Assert.Equal(char.ToUpperInvariant(reason[0]) + reason[1..] + ".", generator.Error);
     }
 
     [Fact]

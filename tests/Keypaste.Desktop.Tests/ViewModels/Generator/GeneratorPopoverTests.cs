@@ -504,23 +504,40 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Equal(PasswordRecipe.Default.Alphabet, shell.Shell.Preferences.Current.Generator!.Password.Alphabet);
     });
 
-    /// <summary>The command line can save a database's own symbols; the app has no choice that says them, so it draws none rather than all.</summary>
-    [Theory]
-    [InlineData(PasswordAlphabet.Lowercase | PasswordAlphabet.Symbols)]
-    [InlineData(PasswordAlphabet.Symbols)]
-    public Task A_databases_own_saved_symbols_become_letters_and_digits(PasswordAlphabet alphabet) => HeadlessSession.On(() =>
+    /// <summary>The command line saves a site's rules on an item. No choice here says them, and the app's next password still fits them and leaves them saved.</summary>
+    [Fact]
+    public Task An_items_saved_rules_stay_in_force_and_stay_saved() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-generator-db-symbols-");
-        var detail = shell.OpenPane();
-        detail.ChangeKindCommand.Press(TemplateChoice.Of(ItemTemplate.Database));
-        shell.Settle();
+        using var shell = new RenderedShell("keypaste-generator-rules-");
         var name = new EntryName(string.Empty, "github");
-        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, SecretRecipe.For(PasswordRecipe.Default with { Alphabet = alphabet, SymbolSet = "-_" })));
-        detail = shell.OpenPane();
+        var rules = PasswordRecipe.Default with { Length = 24, SymbolSet = "-_", Excluded = "xyz", MinimumDigits = 3, MinimumSymbols = 2, MaximumRepeating = 2 };
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, SecretRecipe.For(rules)));
+        var detail = shell.OpenPane();
         detail.GeneratePasswordCommand.Execute(null);
         shell.Settle();
+        var popover = detail.NewPasswordGenerator!;
+        popover.Generator.Length = 30;
 
-        Assert.All(detail.NewPasswordGenerator!.Reveal()!, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
+        for (var i = 0; i < 20; i++)
+        {
+            popover.RegenerateCommand.Execute(null);
+            var value = popover.Reveal()!;
+            Assert.Equal(30, value.Length);
+            Assert.All(value, character => Assert.True(char.IsAsciiLetterOrDigit(character) || character is '-' or '_'));
+            Assert.DoesNotContain(value, character => character is 'x' or 'y' or 'z');
+            Assert.True(value.Count(char.IsAsciiDigit) >= 3 && value.Count(character => character is '-' or '_') >= 2);
+        }
+
+        popover.UseCommand.Execute(null);
+        shell.Settle();
+        detail.SaveCommand.Execute(null);
+        shell.Settle();
+        Assert.Equal(SecretRecipe.For(rules with { Length = 30 }), shell.Session.Unlocked!.ReadGeneratorSettings(name));
+
+        // They are the item's own, so nothing else on this device takes them.
+        Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
+        Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.Excluded);
+        Assert.Equal(30, shell.Shell.Preferences.Current.Generator!.Password.Length);
     });
 
     [Fact]
