@@ -947,8 +947,16 @@
   <data name="ActivityCheckedRecordsWereEdited" xml:space="preserve"><value>Activity checked: {0} records were edited</value></data>
   <data name="ItemsMatch" xml:space="preserve"><value>{0} items match</value></data>
   <data name="ItemsMatchOne" xml:space="preserve"><value>{0} item matches</value></data>
-  <data name="HistoryEarlierVersions" xml:space="preserve"><value>History · {0} earlier versions</value></data>
-  <data name="HistoryEarlierVersionsOne" xml:space="preserve"><value>History · {0} earlier version</value></data>
+  <data name="HistoryVersions" xml:space="preserve"><value>History · {0} versions</value></data>
+  <data name="HistoryVersionsOne" xml:space="preserve"><value>History · {0} version</value></data>
+  <data name="AddedValue" xml:space="preserve"><value>Added {0}</value></data>
+  <data name="RemovedValue" xml:space="preserve"><value>Removed {0}</value></data>
+  <data name="RenamedValue" xml:space="preserve"><value>Renamed {0}</value></data>
+  <data name="ValueToValue" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="CurrentVersion" xml:space="preserve"><value>Current</value></data>
+  <data name="KeptFromAnotherCopy" xml:space="preserve"><value>Kept from another copy of the vault</value></data>
+  <data name="OldestVersionKept" xml:space="preserve"><value>Oldest version kept</value></data>
+  <data name="ChangedOtherDetails" xml:space="preserve"><value>Changed other details</value></data>
   <data name="ErasedForever" xml:space="preserve"><value>These items and their history are erased from {0}. This can't be undone.</value></data>
   <data name="ErasedForeverOne" xml:space="preserve"><value>This item and its history are erased from {0}. This can't be undone.</value></data>
   <data name="DeleteItemsForeverQuestion" xml:space="preserve"><value>Delete {0} items forever?</value></data>

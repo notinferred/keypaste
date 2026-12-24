@@ -50,8 +50,8 @@ public sealed class SameRowsTests
             Assert.True(rows.Count > 1);
             Assert.All(rows, row => Assert.Equal(44, row.Bounds.Height));
             Assert.All(rows.Zip(rows.Skip(1)), pair => Assert.Equal(pair.First.Bounds.Bottom, pair.Second.Bounds.Top));
-            Assert.Equal([false, .. rows.Skip(1).Select(_ => true)], rows.Select(row => row.GetVisualDescendants().OfType<Separator>().Single().IsVisible));
-            Assert.All(rows, row => Assert.Equal((14d, 13d), (In(row, When(row)).Left, When(row).FontSize)));
+            Assert.All(rows, row => Assert.True(row.GetVisualDescendants().OfType<Separator>().Single().IsVisible));
+            Assert.All(rows, row => Assert.Equal((12d, 13d), (In(row, When(row)).Left, When(row).FontSize)));
         },
         ["13-secrets-new"] = window =>
         {
@@ -160,7 +160,7 @@ public sealed class SameRowsTests
 
     private static int Lines(StackPanel words) => Shown<TextBlock>(words).Sum(text => text.TextLayout.TextLines.Count);
 
-    private static TextBlock When(ListBoxItem row) => row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("revision-when"));
+    private static TextBlock When(ListBoxItem row) => row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("version-when"));
 
     private static void MenuLeavesInView(TopLevel window, Button chip, string name)
     {

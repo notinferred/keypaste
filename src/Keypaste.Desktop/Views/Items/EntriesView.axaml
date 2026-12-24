@@ -601,6 +601,7 @@
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="OffersCopyAsDotEnv" />
                         <Binding Path="IsViewing" />
+                        <Binding Path="!History.IsOpen" />
                     </MultiBinding>
                   </Button.IsVisible>
                   <StackPanel Classes="icon-words">
@@ -615,6 +616,7 @@
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="HasPublicKey" />
                         <Binding Path="IsViewing" />
+                        <Binding Path="!History.IsOpen" />
                     </MultiBinding>
                   </Button.IsVisible>
                   <StackPanel Classes="mark-words">
@@ -1047,13 +1049,13 @@
 
                   </StackPanel>
 
-                  <!-- History, in the item pane in place of its fields (DESIGN 208): its earlier versions as a boxed table of when and what changed,
-                       newest first, each with Restore while pointed at or chosen; Back to fields in the header closes it. -->
+                  <!-- History, in the item pane in place of its fields (DESIGN 208): the current version, then its earlier ones, newest first, each by when it
+                       was made and what was changed, by field name; an earlier one has Restore while pointed at or chosen. Back to fields in the header closes it. -->
                   <StackPanel x:Name="HistoryForm" Classes="history-form" IsVisible="{Binding History.IsOpen}">
                     <StackPanel Classes="history-list">
                       <Grid Classes="history-heading" ColumnDefinitions="*,Auto">
-                        <TextBlock x:Name="HistoryHeading" Classes="label" Text="{Binding History.Heading}" />
-                        <TextBlock Grid.Column="1" Classes="label" Text="{x:Static res:Strings.RestoringKeepsThisVersionToo}" />
+                        <TextBlock x:Name="HistoryHeading" Classes="section-heading" Text="{Binding History.Heading}" />
+                        <TextBlock Grid.Column="1" Classes="section-heading" Text="{x:Static res:Strings.RestoringKeepsThisVersionToo}" />
                       </Grid>
 
                       <ctl:EmptyState x:Name="HistoryEmpty"
@@ -1061,41 +1063,54 @@
                                       IsVisible="{Binding History.ShowsEmptyNote}"
                                       Text="{Binding History.EmptyNote}" />
 
-                      <ctl:BoxedTable IsVisible="{Binding History.Rows.Count}">
+                      <StackPanel>
+                        <Border x:Name="CurrentVersion" Classes="current-version" IsVisible="{Binding History.ShowsCurrent}">
+                          <Grid Classes="version-row">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+                              <ColumnDefinition Width="{DynamicResource KpValueShare}" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Classes="size-13 version-when" Text="{Binding History.CurrentVersion.When, FallbackValue={x:Null}}" ToolTip.Tip="{Binding History.CurrentVersion.When, FallbackValue={x:Null}}" TextTrimming="CharacterEllipsis" />
+                            <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource KpHistoryColumnSpacing}">
+                              <ctl:TagChip DockPanel.Dock="Right" VerticalAlignment="Center" Content="{x:Static res:Strings.CurrentVersion}" />
+                              <TextBlock x:Name="CurrentChanges" Classes="size-13" Text="{Binding History.CurrentVersion.What, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding History.CurrentVersion.MachineNames, FallbackValue={x:Null}}" ToolTip.Tip="{Binding History.CurrentVersion.What, FallbackValue={x:Null}}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                          </Grid>
+                        </Border>
                         <ListBox x:Name="Revisions"
                                  Classes="history revisions"
+                                 IsVisible="{Binding History.Rows.Count}"
                                  AutomationProperties.Name="{x:Static res:Strings.EarlierVersions}"
                                  ItemsSource="{Binding History.Rows}"
                                  SelectedItem="{Binding History.Selected}">
                           <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="itemsvm:EntryRevisionRow">
-                              <Grid Classes="revision-row" ColumnDefinitions="Auto,*,Auto">
-                                <TextBlock Grid.Column="0" Classes="size-13 revision-when" Foreground="{DynamicResource KpMuted}" Text="{Binding When}" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1"
-                                           x:Name="RevisionChanges"
-                                           Text="{Binding Changes}"
-                                           Classes="size-13"
-                                           Foreground="{DynamicResource KpText2}"
-                                           ctl:MachineRuns.InText="True"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                                <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
-                                  <Button x:Name="RestoreRow"
-                                          Classes="sm"
-                                          Command="{Binding $parent[ListBox].((itemsvm:EntryDetailViewModel)DataContext).History.RestoreRowCommand}"
-                                          CommandParameter="{Binding}"
-                                          AutomationProperties.Name="{x:Static res:Strings.RestoreThisRevision}">
-                                    <StackPanel Classes="mark-words">
-                                      <ctl:KpIcon Classes="small" Icon="history" />
-                                      <TextBlock Text="{x:Static res:Strings.Restore}" />
-                                    </StackPanel>
-                                  </Button>
-                                </ctl:HoverActions>
+                              <Grid Classes="version-row">
+                                <Grid.ColumnDefinitions>
+                                  <ColumnDefinition Width="{DynamicResource KpNameShare}" MaxWidth="{DynamicResource KpNameColumnWidth}" />
+                                  <ColumnDefinition Width="{DynamicResource KpValueShare}" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="size-13 version-when" Text="{Binding Words.When}" ToolTip.Tip="{Binding When}" TextTrimming="CharacterEllipsis" />
+                                <DockPanel Grid.Column="1" HorizontalSpacing="{StaticResource KpHistoryColumnSpacing}">
+                                  <ctl:HoverActions DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <Button x:Name="RestoreRow"
+                                            Classes="sm"
+                                            Command="{Binding $parent[ListBox].((itemsvm:EntryDetailViewModel)DataContext).History.RestoreRowCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{x:Static res:Strings.RestoreThisRevision}">
+                                      <StackPanel Classes="mark-words">
+                                        <ctl:KpIcon Classes="small" Icon="history" />
+                                        <TextBlock Text="{x:Static res:Strings.Restore}" />
+                                      </StackPanel>
+                                    </Button>
+                                  </ctl:HoverActions>
+                                  <TextBlock x:Name="RevisionChanges" Classes="size-13" Text="{Binding Words.What}" ctl:MachineRuns.Words="{Binding Words.MachineNames}" ToolTip.Tip="{Binding Words.What}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
                               </Grid>
                             </DataTemplate>
                           </ListBox.ItemTemplate>
                         </ListBox>
-                      </ctl:BoxedTable>
+                      </StackPanel>
                     </StackPanel>
 
                     <!-- What the chosen revision held where the item differs now, each a row of its label and the old value, as the item's own rows read.
