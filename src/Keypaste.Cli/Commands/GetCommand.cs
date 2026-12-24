@@ -369,7 +369,7 @@ internal static class GetCommand
 
     private static int Copy(CliContext context, string secret, int timeoutSeconds, Action copied)
     {
-        var status = context.Clipboard.TrySet(secret, out var error);
+        var status = context.Clipboard.TrySet(secret, clearedLater: timeoutSeconds > 0, out var error);
         if (status != ClipboardStatus.Ok)
         {
             // Never fall back to printing the secret. A user who wants it on stdout says so.
@@ -387,12 +387,6 @@ internal static class GetCommand
             return ExitCode.Success;
         }
 
-        context.ClipboardClear.ClearAfter(
-            context.Clipboard,
-            ClipboardBaseline.Take(context.Clipboard),
-            TimeSpan.FromSeconds(timeoutSeconds),
-            context.Stderr);
-
-        return ExitCode.Success;
+        return context.ClearCopyAfter("get", TimeSpan.FromSeconds(timeoutSeconds));
     }
 }

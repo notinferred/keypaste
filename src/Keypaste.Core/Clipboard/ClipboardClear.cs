@@ -1,20 +1,11 @@
 namespace Keypaste.Core.Clipboard;
 
 /// <summary>
-/// When a clipboard keypaste wrote to and read back should be cleared, and the only copy of that rule.
+/// When a secret keypaste copied is cleared, and the only copy of that rule.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The rule is one line of logic and it is the wrong line to re-derive. It is for a front end that
-/// can only read a clipboard back, as <c>keypaste get</c> does through the platform's tools. The
-/// desktop app has a window, so it asks the system whether its copy is still the current one and
-/// reads nothing; both clear when they can't tell.
-/// </para>
-/// <para>
-/// <b>There is no clipboard here.</b> This namespace holds a decision, not a transport: the CLI
-/// reaches the clipboard through the tool the platform ships and the app reaches it through the
-/// windowing system it already depends on, and neither of those belongs in a library that opens no handle.
-/// </para>
+/// <c>keypaste get</c> and the desktop app wait and reach the clipboard differently, on purpose. What they must not do
+/// differently is decide, so the deciding lives here. There is no clipboard here: each asks its own.
 /// </remarks>
 public static class ClipboardClear
 {
@@ -26,33 +17,12 @@ public static class ClipboardClear
     /// </remarks>
     public static TimeSpan DefaultWindow { get; } = TimeSpan.FromSeconds(15);
 
-    /// <summary>
-    /// Whether a clipboard should be cleared, given what it holds now and what keypaste put there.
-    /// </summary>
-    /// <param name="readSucceeded">Whether the clipboard could be read back at all.</param>
-    /// <param name="current">A hash of the clipboard's current contents.</param>
-    /// <param name="expected">A hash taken immediately after keypaste wrote to it.</param>
+    /// <summary>Whether a clipboard should be cleared, given what the system says about keypaste's copy.</summary>
+    /// <param name="stillOurs">Whether the clipboard still holds the copy keypaste made, or <see langword="null"/> when the system can't say.</param>
     /// <returns><see langword="true"/> when the clipboard should be cleared.</returns>
     /// <remarks>
-    /// <para>
-    /// The clear is <b>conditional</b>: a user who copied something else in the meantime keeps it.
-    /// That is the defect in <c>keepassxc-cli clip</c> this deliberately does not repeat.
-    /// </para>
-    /// <para>
-    /// <b>A read-back that failed means clear anyway.</b> Skipping the clear because verification
-    /// was impossible would leave a password on the clipboard indefinitely, which is the worst
-    /// outcome available here, so it fails closed. Clearing something the user copied
-    /// since is recoverable; leaving a secret behind is not.
-    /// </para>
-    /// <para>
-    /// Hashes rather than text, because knowing whether the clipboard changed needs nothing more.
-    /// Comparison is <see cref="CryptographicOperations.FixedTimeEquals(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>, which also returns
-    /// <see langword="false"/> for a length mismatch, so a truncated or absent read is a change.
-    /// </para>
+    /// Anything copied since stays. <b>Not knowing means clear</b>: something copied can be copied again, and a secret left
+    /// behind can't be taken back.
     /// </remarks>
-    public static bool Should(
-        bool readSucceeded,
-        ReadOnlySpan<byte> current,
-        ReadOnlySpan<byte> expected) =>
-        !readSucceeded || CryptographicOperations.FixedTimeEquals(current, expected);
+    public static bool Should(bool? stillOurs) => stillOurs is not false;
 }

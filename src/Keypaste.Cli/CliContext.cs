@@ -43,6 +43,19 @@ internal sealed class CliContext
     /// <summary>How the clipboard is cleared after a copy.</summary>
     internal required IClipboardClearStrategy ClipboardClear { get; init; }
 
+    /// <summary>Waits, then clears the last copy off <see cref="Clipboard"/>.</summary>
+    /// <returns><see cref="ExitCode.InternalError"/> when the copy may still be there, which stderr then says.</returns>
+    internal int ClearCopyAfter(string verb, TimeSpan delay)
+    {
+        if (ClipboardClear.ClearAfter(Clipboard, delay, Stderr) is not { } failure)
+        {
+            return ExitCode.Success;
+        }
+
+        Refuse($"keypaste {verb}: could not clear the clipboard: {failure}. The copy may still be on it; copy something else to replace it.");
+        return ExitCode.InternalError;
+    }
+
     /// <summary>Environment variable access.</summary>
     internal required IEnvironmentProbe Environment { get; init; }
 
@@ -173,7 +186,7 @@ internal sealed class CliContext
             Stdout = stdout,
             Stderr = stderr,
             Prompt = new ConsoleSecretPrompt(stderr),
-            Clipboard = new SystemClipboard(processRunner, environment),
+            Clipboard = SystemClipboard.ForThisComputer(environment),
             ClipboardClear = new BlockingClearStrategy(TimeProvider.System),
             Environment = environment,
             ProcessLauncher = new SystemProcessLauncher(),

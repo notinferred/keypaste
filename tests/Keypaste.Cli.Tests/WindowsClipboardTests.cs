@@ -23,7 +23,7 @@ namespace Keypaste.Cli.Tests;
 /// </para>
 /// </remarks>
 [Trait("Level", "Unit")]
-public sealed class WindowsClipboardWriterTests
+public sealed class WindowsClipboardTests
 {
     private const uint _cfUnicodeText = 13;
 
@@ -32,7 +32,7 @@ public sealed class WindowsClipboardWriterTests
     {
         var win32 = new RecordingWin32();
 
-        Assert.True(new WindowsClipboardWriter(win32).TrySet("sk_live_the_secret", out _));
+        Assert.Equal(ClipboardStatus.Ok, new WindowsClipboard(win32).TrySet("sk_live_the_secret", clearedLater: true, out _));
 
         Assert.Equal(1, win32.Calls.Count(c => c == "open"));
         Assert.Equal(1, win32.Calls.Count(c => c == "close"));
@@ -46,10 +46,10 @@ public sealed class WindowsClipboardWriterTests
     {
         var win32 = new RecordingWin32();
 
-        Assert.True(new WindowsClipboardWriter(win32).TrySet("sk_live_the_secret", out _));
+        Assert.Equal(ClipboardStatus.Ok, new WindowsClipboard(win32).TrySet("sk_live_the_secret", clearedLater: true, out _));
 
         Assert.Contains(_cfUnicodeText, win32.Written.Keys);
-        foreach (var name in WindowsClipboardWriter.OptOutFormatNames)
+        foreach (var name in WindowsClipboard.OptOutFormatNames)
         {
             Assert.Contains(win32.IdOf(name), win32.Written.Keys);
         }
@@ -60,7 +60,7 @@ public sealed class WindowsClipboardWriterTests
     {
         var win32 = new RecordingWin32();
 
-        Assert.True(new WindowsClipboardWriter(win32).TrySet("hi", out _));
+        Assert.Equal(ClipboardStatus.Ok, new WindowsClipboard(win32).TrySet("hi", clearedLater: true, out _));
 
         // CF_UNICODETEXT means a null-terminated UTF-16 string. Omitting the terminator is the
         // classic way to paste the password plus whatever happened to follow it in memory.
@@ -74,10 +74,10 @@ public sealed class WindowsClipboardWriterTests
         // the exact defect this class exists to prevent, arrived at through the error path.
         var win32 = new RecordingWin32
         {
-            FailSetOfFormatNamed = WindowsClipboardWriter.OptOutFormatNames[0],
+            FailSetOfFormatNamed = WindowsClipboard.OptOutFormatNames[0],
         };
 
-        Assert.False(new WindowsClipboardWriter(win32).TrySet("sk_live_the_secret", out var error));
+        Assert.Equal(ClipboardStatus.Failed, new WindowsClipboard(win32).TrySet("sk_live_the_secret", clearedLater: true, out var error));
 
         Assert.Equal(2, win32.Calls.Count(c => c == "empty"));
         Assert.Equal("close", win32.Calls[^1]);
@@ -89,7 +89,7 @@ public sealed class WindowsClipboardWriterTests
     {
         var win32 = new RecordingWin32 { FailOpen = true };
 
-        Assert.False(new WindowsClipboardWriter(win32).TrySet("sk_live_the_secret", out var error));
+        Assert.Equal(ClipboardStatus.Failed, new WindowsClipboard(win32).TrySet("sk_live_the_secret", clearedLater: true, out var error));
 
         Assert.Empty(win32.Written);
         Assert.Contains("holding the clipboard", error, StringComparison.Ordinal);
@@ -100,7 +100,7 @@ public sealed class WindowsClipboardWriterTests
     {
         var win32 = new RecordingWin32();
 
-        Assert.True(new WindowsClipboardWriter(win32).TryClear(out _));
+        Assert.Equal(ClipboardStatus.Ok, new WindowsClipboard(win32).TryClear(out _));
 
         // Writing a blank value would put one more entry into the history we just opted out of.
         Assert.Empty(win32.Written);
@@ -112,10 +112,81 @@ public sealed class WindowsClipboardWriterTests
     {
         var win32 = new RecordingWin32 { FailRegister = true };
 
-        Assert.False(new WindowsClipboardWriter(win32).TrySet("sk_live_the_secret", out var error));
+        Assert.Equal(ClipboardStatus.Failed, new WindowsClipboard(win32).TrySet("sk_live_the_secret", clearedLater: true, out var error));
 
         Assert.Empty(win32.Calls);
         Assert.Contains("could not register", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_copy_nobody_replaced_is_still_ours()
+    {
+        var clipboard = new WindowsClipboard(new RecordingWin32());
+        clipboard.TrySet("sk_live_the_secret", clearedLater: true, out _);
+
+        Assert.True(clipboard.IsStillOurs());
+    }
+
+    [Fact]
+    public void Text_or_an_image_copied_since_is_not_ours()
+    {
+        var win32 = new RecordingWin32();
+        var clipboard = new WindowsClipboard(win32);
+        clipboard.TrySet("sk_live_the_secret", clearedLater: true, out _);
+
+        win32.Empty();
+        win32.SetData(8, [1, 2, 3]);
+
+        Assert.False(clipboard.IsStillOurs());
+    }
+
+    [Fact]
+    public void The_same_secret_copied_by_another_keypaste_is_not_ours()
+    {
+        var win32 = new RecordingWin32();
+        var first = new WindowsClipboard(win32);
+        var second = new WindowsClipboard(win32);
+        first.TrySet("sk_live_the_secret", clearedLater: true, out _);
+        second.TrySet("sk_live_the_secret", clearedLater: true, out _);
+
+        Assert.False(first.IsStillOurs());
+        Assert.True(second.IsStillOurs());
+    }
+
+    [Fact]
+    public void A_clipboard_Windows_will_not_open_or_answer_for_cannot_be_judged()
+    {
+        var win32 = new RecordingWin32();
+        var clipboard = new WindowsClipboard(win32);
+        clipboard.TrySet("sk_live_the_secret", clearedLater: true, out _);
+
+        win32.FailOpen = true;
+        Assert.Null(clipboard.IsStillOurs());
+
+        win32.FailAsking = true;
+        Assert.Null(clipboard.IsStillOurs());
+    }
+
+    [Fact]
+    public void Asking_reads_only_keypastes_own_mark()
+    {
+        var win32 = new RecordingWin32();
+        var clipboard = new WindowsClipboard(win32);
+        clipboard.TrySet("sk_live_the_secret", clearedLater: true, out _);
+
+        clipboard.IsStillOurs();
+
+        Assert.Equal([win32.IdOf(WindowsClipboard.CopyMarkName)], win32.Read);
+    }
+
+    [Fact]
+    public void A_mark_that_fails_empties_the_clipboard_rather_than_leaving_a_secret_no_clear_would_know()
+    {
+        var win32 = new RecordingWin32 { FailSetOfFormatNamed = WindowsClipboard.CopyMarkName };
+
+        Assert.Equal(ClipboardStatus.Failed, new WindowsClipboard(win32).TrySet("sk_live_the_secret", clearedLater: true, out _));
+
+        Assert.Empty(win32.Written);
     }
 
     private sealed class RecordingWin32 : IWin32Clipboard
@@ -126,7 +197,12 @@ public sealed class WindowsClipboardWriterTests
 
         internal Dictionary<uint, byte[]> Written { get; } = [];
 
-        internal bool FailOpen { get; init; }
+        internal bool FailOpen { get; set; }
+
+        internal bool FailAsking { get; set; }
+
+        /// <summary>Every format whose content was asked for.</summary>
+        internal List<uint> Read { get; } = [];
 
         internal bool FailRegister { get; init; }
 
@@ -195,6 +271,16 @@ public sealed class WindowsClipboardWriterTests
 
             Written[format] = data;
             return true;
+        }
+
+        public bool? HasFormat(uint format) => FailAsking ? null : Written.ContainsKey(format);
+
+        public byte[]? GetData(uint format)
+        {
+            Read.Add(format);
+
+            // Windows can round a block up.
+            return Written.TryGetValue(format, out var data) ? [.. data, 0, 0] : null;
         }
 
         public bool Close()

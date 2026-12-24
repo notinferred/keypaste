@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using Keypaste.Cli.Clipboard;
 using Keypaste.Cli.Prompting;
@@ -334,22 +333,33 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
     }
 }
 
-/// <summary>An in-memory clipboard that counts what happened to it.</summary>
+/// <summary>An in-memory clipboard that knows whose copy it holds and counts what happened to it.</summary>
 internal sealed class FakeClipboard : IClipboard
 {
+    private bool _ours;
+
     internal string? Content { get; private set; }
 
     internal int SetCount { get; private set; }
 
     internal int ClearCount { get; private set; }
 
+    /// <summary>Whether the last copy was made to be cleared, or null before one.</summary>
+    internal bool? ClearedLater { get; private set; }
+
     /// <summary>Forced failure mode, for the headless and missing-tool paths.</summary>
     internal ClipboardStatus SetStatus { get; set; } = ClipboardStatus.Ok;
 
-    /// <summary>How many of the next read-backs fail, as a timed-out or busy platform read does.</summary>
-    internal int FailingReads { get; set; }
+    /// <summary>Whether the system refuses to say whose copy the clipboard holds.</summary>
+    internal bool CannotSay { get; set; }
 
-    public ClipboardStatus TrySet(string text, out string error)
+    /// <summary>How many of the next clears the system refuses, as while another program holds the clipboard.</summary>
+    internal int RefusedClears { get; set; }
+
+    /// <summary>Runs as the system refuses a clear, so a test can copy something between two tries.</summary>
+    internal Action? OnRefusedClear { get; set; }
+
+    public ClipboardStatus TrySet(string text, bool clearedLater, out string error)
     {
         error = SetStatus == ClipboardStatus.Ok ? string.Empty : "no clipboard tool found";
         if (SetStatus != ClipboardStatus.Ok)
@@ -357,36 +367,31 @@ internal sealed class FakeClipboard : IClipboard
             return SetStatus;
         }
 
-        Content = text;
+        (Content, _ours, ClearedLater) = (text, true, clearedLater);
         SetCount++;
         return ClipboardStatus.Ok;
     }
 
-    public ClipboardStatus TryReadHash(out byte[] sha256, out string error)
+    public bool? IsStillOurs() => CannotSay ? null : _ours;
+
+    public ClipboardStatus TryClear(out string error)
     {
-        if (FailingReads > 0)
+        if (RefusedClears > 0)
         {
-            FailingReads--;
-            error = "the clipboard tool timed out";
-            sha256 = [];
+            RefusedClears--;
+            OnRefusedClear?.Invoke();
+            error = "another program is holding the clipboard";
             return ClipboardStatus.Failed;
         }
 
         error = string.Empty;
-        sha256 = SHA256.HashData(Encoding.UTF8.GetBytes(Content ?? string.Empty));
-        return ClipboardStatus.Ok;
-    }
-
-    public ClipboardStatus TryClear(out string error)
-    {
-        error = string.Empty;
-        Content = null;
+        (Content, _ours) = (null, false);
         ClearCount++;
         return ClipboardStatus.Ok;
     }
 
     /// <summary>Simulates the user copying something else.</summary>
-    internal void ReplaceExternally(string text) => Content = text;
+    internal void ReplaceExternally(string text) => (Content, _ours) = (text, false);
 }
 
 /// <summary>Records the clear request and performs it immediately, so no test waits.</summary>
@@ -399,22 +404,26 @@ internal sealed class FakeClearStrategy : IClipboardClearStrategy
     /// <summary>Runs during the simulated wait, so a test can change the clipboard underneath.</summary>
     internal Action? DuringWait { get; set; }
 
-    public void ClearAfter(IClipboard clipboard, byte[]? expectedHash, TimeSpan delay, TextWriter status)
+    public string? ClearAfter(IClipboard clipboard, TimeSpan delay, TextWriter status)
     {
         RequestedDelay = delay;
         DuringWait?.Invoke();
 
         // Decides by ClipboardClear.Should, as BlockingClearStrategy does, so command-level tests see its behaviour without a clock.
-        var read = clipboard.TryReadHash(out var current, out _);
-        if (!Core.Clipboard.ClipboardClear.Should(read == ClipboardStatus.Ok && expectedHash is not null, current, expectedHash ?? []))
+        if (!Core.Clipboard.ClipboardClear.Should(clipboard.IsStillOurs()))
         {
             status.WriteLine("Clipboard changed since the copy; leaving it alone.");
-            return;
+            return null;
         }
 
-        clipboard.TryClear(out _);
+        if (clipboard.TryClear(out var error) != ClipboardStatus.Ok)
+        {
+            return error;
+        }
+
         Cleared = true;
         status.WriteLine("Clipboard cleared.");
+        return null;
     }
 }
 
