@@ -65,7 +65,7 @@
       Grid.log-status             whether the history holds and how many records show, in its tone, its icon 8 before it
       ctl:Note.verdict            Check history's verdict over the menus
       WrapPanel.log-filters       the three menus, 6 apart; Button.filter-menu each one's words and chevron
-      ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider, more when its sentence wraps; edited for a record the chain says was changed,
+      ListBox.log-rows            the rows, each a Border.log-row 34 high including its divider; a sentence that wraps keeps the same room above and below; edited for a record the chain says was changed,
                                   its tint 12 past the page each side; alone for a line in the rows' place outside the list
       Grid.log-cells              a row's time, actor and sentence, 8 apart: TextBlock.log-time, StackPanel.log-actor with its Panel.mark-slot,
                                   TextBlock.log-text
@@ -559,6 +559,9 @@
   </Style>
   <Style Selector="Grid.log-cells > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.log-cells > :is(TextBlock).log-text">
+    <Setter Property="Padding" Value="{StaticResource KpLogSentencePad}" />
   </Style>
   <Style Selector=":is(TextBlock).log-time">
     <Setter Property="Width" Value="{StaticResource KpLogTimeWidth}" />

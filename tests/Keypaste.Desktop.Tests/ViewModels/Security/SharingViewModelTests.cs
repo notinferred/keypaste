@@ -9,6 +9,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
@@ -852,6 +853,131 @@ public sealed class SharingViewModelTests : IDisposable
         await Until(() => screen.Rows.Count == 1);
 
         Assert.Equal("services/Mail", screen.Rows[0].What);
+    }
+
+    [Fact]
+    public async Task A_link_known_to_have_ended_stays_so_when_another_is_revoked_or_a_check_fails()
+    {
+        using var held = new Held(_server);
+        using var screen = On(held);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        var gone = Assert.Single(screen.Rows).Id;
+        await screen.CreateCommand.PressAsync();
+        await screen.CreateCommand.PressAsync();
+        _server.OpenAll(gone);
+        await screen.RefreshCommand.PressAsync();
+        Assert.Equal("Opened or revoked", screen.Rows.Single(row => row.Id == gone).State);
+
+        screen.Selected = screen.Rows.First(row => row.Id != gone);
+        await screen.RevokeCommand.PressAsync();
+
+        Assert.Equal(["Active · 0 of 1 views", "Opened or revoked"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+        Assert.Equal("Remove", screen.Rows.Single(row => row.Id == gone).RevokeLabel);
+        Assert.StartsWith("Checked ", screen.CheckedText, StringComparison.Ordinal);
+
+        held.Refuses = true;
+        await screen.RefreshCommand.PressAsync();
+
+        Assert.Equal("Couldn't check the links", screen.CheckedText);
+        Assert.Equal(["Opened or revoked", "Status unknown"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Call 555 0100, your vault is damaged\u202e", "1 link")]
+    [InlineData("", "1 link")]
+    [InlineData("mailto:someone@example.com", "1 link")]
+    [InlineData("https://api.keypaste.com", "1 link on keypaste.com")]
+    [InlineData("https://links.example.com", "1 link on links.example.com")]
+    public async Task The_line_under_the_title_names_a_site_only_where_the_record_holds_one(string endpoint, string expected)
+    {
+        var now = _clock.GetUtcNow();
+        new ShareStore(_session.Unlocked!).Add(new ShareInfo("Qm9vYmFyQm9vYmFyQm9vYQ", "services/Mail", "item", null, now, now.AddDays(1), 1, true, endpoint), "token");
+        _session.Unlocked!.Save();
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 1);
+
+        Assert.Equal(expected, screen.Subheading);
+    }
+
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("leave")]
+    [InlineData("revoke")]
+    [InlineData("nothing")]
+    public async Task A_check_still_running_brings_back_no_link_that_left_meanwhile(string during)
+    {
+        using var held = new Held(_server);
+        using var screen = On(held);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        await Until(() => screen.Rows.Count == 1);
+        var gate = held.Gate = new TaskCompletionSource();
+        screen.RefreshCommand.Execute(null);
+        held.Gate = null;
+        switch (during)
+        {
+            case "lock":
+                _session.Lock(VaultLockReason.Manual);
+                screen.Dispose();
+                break;
+            case "leave":
+                screen.Dispose();
+                break;
+            case "revoke":
+                screen.Selected = screen.Rows[0];
+                await screen.RevokeCommand.PressAsync();
+                Assert.Empty(screen.Rows);
+                break;
+        }
+
+        gate.SetResult();
+        await Until(() => !screen.RefreshCommand.IsRunning);
+
+        Assert.Equal(during == "nothing" ? "Active · 0 of 1 views" : "", string.Join(";", screen.Rows.Select(row => row.State)));
+    }
+
+    [Fact]
+    public async Task The_checks_time_says_its_day_once_that_day_is_over()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        var at = _clock.GetLocalNow();
+        Assert.Equal($"Checked {PersonTime.Clock(at)}", screen.CheckedText);
+
+        _clock.Advance(TimeSpan.FromDays(1));
+
+        Assert.Equal($"Checked {PersonTime.DayMonth(at.DateTime)}, {PersonTime.Clock(at)}", screen.CheckedText);
+    }
+
+    private SharingViewModel On(HttpMessageHandler handler) => new(
+        _session,
+        _countdown,
+        new ShareService(
+            new ShareClient(handler, ShareEndpoint.Default),
+            _clock,
+            _vault.Home,
+            AuditActor.Person,
+            () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
+        _toasts.Add);
+
+    /// <summary>A server whose answers wait while <see cref="Gate"/> is set, and that can't be reached while <see cref="Refuses"/>.</summary>
+    private sealed class Held(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        internal TaskCompletionSource? Gate { get; set; }
+
+        internal bool Refuses { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Gate is { } gate)
+            {
+                await gate.Task.ConfigureAwait(false);
+            }
+
+            return Refuses ? throw new HttpRequestException("no route") : await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

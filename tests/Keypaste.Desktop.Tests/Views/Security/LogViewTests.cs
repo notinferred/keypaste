@@ -111,6 +111,36 @@ public sealed class LogViewTests
     });
 
     [Fact]
+    public Task A_sentence_on_two_lines_keeps_the_room_one_line_has() => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        home.Append("env/dev/STRIPE_KEY");
+        var window = new Window { Width = 1100, Height = 800, Content = new LogView { DataContext = new LogViewModel(home.Home) } };
+        window.Show();
+        DrawnFrame.AssertDrawn(window);
+        var row = window.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("log-row") && border.IsEffectivelyVisible);
+        var one = Room();
+        Assert.Equal(33, row.Bounds.Height);
+
+        window.Width = 480;
+        DrawnFrame.AssertDrawn(window);
+        var two = Room();
+
+        Assert.Equal(1, one.Lines);
+        Assert.Equal(2, two.Lines);
+        Assert.InRange(two.Above, one.Above - 1, one.Above + 1);
+        Assert.InRange(two.Below, one.Below - 1, one.Below + 1);
+        window.Close();
+
+        (int Lines, double Above, double Below) Room()
+        {
+            var sentence = Assert.Single(Sentences(window));
+            var top = sentence.TranslatePoint(new Point(0, sentence.Padding.Top), row)!.Value.Y;
+            return (sentence.TextLayout.TextLines.Count, top, row.Bounds.Height - top - sentence.TextLayout.Height);
+        }
+    });
+
+    [Fact]
     public Task The_log_divider_follows_the_whole_expanded_row() => HeadlessSession.On(() =>
     {
         using var home = new TempAuditHome();

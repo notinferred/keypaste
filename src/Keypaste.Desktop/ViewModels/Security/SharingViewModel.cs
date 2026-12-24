@@ -33,10 +33,17 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private readonly ClipboardCountdown _clipboard;
     private readonly ShareService _service;
     private readonly Action<string> _showToast;
+    private readonly Action<Action> _post;
     private readonly bool _cannotShare;
     private readonly TermsGate? _terms;
     private Dictionary<string, EntryName> _entries = new(StringComparer.Ordinal);
     private EntryName? _item;
+
+    // What the last check learned of each link by its id, so a reload that asks nothing says what is known; an ended link stays ended.
+    private Dictionary<string, (string Status, int? ViewsLeft, string Receipt)> _answers = new(StringComparer.Ordinal);
+    private DateTimeOffset? _checkedAt;
+    private ITimer? _dayTurns;
+    private bool _closed;
 
     private string _ttl = "24h";
 
@@ -49,6 +56,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="cancel">What the dialog's Cancel and Close do.</param>
     /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
     /// <param name="terms">Asks for the terms of use before a link on keypaste.com is made or signed in for; null asks nothing.</param>
+    /// <param name="post">Runs work on the window's thread; null runs it where it is.</param>
     internal SharingViewModel(
         AppVaultSession session,
         ClipboardCountdown clipboard,
@@ -58,7 +66,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         EntryName? what = null,
         Action? cancel = null,
         AccountSignIn? account = null,
-        TermsGate? terms = null)
+        TermsGate? terms = null,
+        Action<Action>? post = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -68,6 +77,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _clipboard = clipboard;
         _service = service;
         _showToast = showToast ?? (_ => { });
+        _post = post ?? (action => action());
         unavailable ??= session.Internet.IsOffline ? Sentence(InternetAccess.OfflineMessage) : null;
         _cannotShare = unavailable is not null;
         Passphrase = new SecretField(clipboard);
@@ -149,17 +159,20 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial string Subheading { get; private set; } = Strings.LinksMadeFromThisVaultOnKeypasteCom;
 
-    private static string Counted(IReadOnlyList<string> sites, int links) => sites switch
+    private static string Counted(IReadOnlyList<string?> sites, int links) => sites switch
     {
         [] => Strings.LinksMadeFromThisVaultOnKeypasteCom,
-        [var one] => $"{UseText.Links(links)} on {one}",
+        [{ } one] => $"{UseText.Links(links)} on {one}",
         _ => UseText.Links(links),
     };
 
-    /// <summary>The site a link is on as a person knows it: keypaste.com for every address of keypaste's own, another server's host.</summary>
-    private static string Site(string endpoint) =>
-        !Uri.TryCreate(endpoint, UriKind.Absolute, out var at) ? endpoint
-            : at.Host.EndsWith(".keypaste.com", StringComparison.OrdinalIgnoreCase) ? "keypaste.com" : at.Host;
+    /// <summary>
+    /// The site a link is on as a person knows it: keypaste.com for every address of keypaste's own, another server's host, or null where
+    /// the record names no server, since anyone who can edit the vault could have written it.
+    /// </summary>
+    private static string? Site(string endpoint) =>
+        !ShareEndpoint.TryParseRecorded(endpoint, out var at) ? null
+            : at.Host.EndsWith(".keypaste.com", StringComparison.OrdinalIgnoreCase) ? "keypaste.com" : at.IdnHost;
 
     /// <summary>Whether the vault remembers no link.</summary>
     internal bool IsEmpty => Rows.Count == 0 && !IsLoading;
@@ -488,6 +501,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Nothing read out of the vault outlives this.</summary>
     public void Dispose()
     {
+        _closed = true;
+        _dayTurns?.Dispose();
+        _answers = new(StringComparer.Ordinal);
         Rows = [];
         Candidates = [];
         FieldChoices = [];
@@ -640,6 +656,16 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         var outcome = await _service.RevokeAsync(vault, row.Id, CancellationToken.None).ConfigureAwait(true);
+        if (_closed)
+        {
+            return;
+        }
+
+        if (outcome is { Failure: ShareFailure.None, Info: { } revoked })
+        {
+            _answers[revoked.Id] = ("gone", null, string.Empty);
+        }
+
         if (outcome.Ok)
         {
             _showToast(row.Opens ? "Revoked. The link no longer opens." : "Removed from the list.");
@@ -658,6 +684,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     {
         if (online && _session.Internet.IsOffline)
         {
+            Learn(new(StringComparer.Ordinal));
+            _checkedAt = null;
             CheckedText = Sentence(InternetAccess.OfflineMessage);
             online = false;
         }
@@ -704,35 +732,104 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             LoadChoices(vault, shared);
         }
 
-        var wanted = Selected?.Id;
-        var listed = await _service.ListAsync(vault, online, CancellationToken.None).ConfigureAwait(true);
-        List<SharingRow> rows = [];
-        foreach (var share in listed.OrderByDescending(share => share.Info.Created))
+        if (online && !await AskAsync(vault).ConfigureAwait(true))
         {
-            var row = Row(share, online, tells);
-            if (online && share.Status != "expired" && await _service.ReceiptAsync(vault, share.Info, CancellationToken.None).ConfigureAwait(true) is { } opens)
-            {
-                // An open link nobody opened says so in its views.
-                row = row with { Receipt = row.Opens && opens.Count == 0 ? string.Empty : string.Join("\n", UseText.ShareReceipt(opens)) };
-            }
-
-            rows.Add(row);
+            return;
         }
 
-        Rows = rows;
-        Subheading = Counted([.. listed.Select(share => Site(share.Info.Endpoint)).Distinct(StringComparer.Ordinal)], rows.Count);
+        // The vault as it is now: while the server was asked, a link may have been revoked or the vault locked.
+        using var after = _session.Read();
+        if (after.Vault is not { } current)
+        {
+            return;
+        }
+
+        var wanted = Selected?.Id;
+        var listed = await _service.ListAsync(current, online: false, CancellationToken.None).ConfigureAwait(true);
+        Rows = [.. listed.OrderByDescending(share => share.Info.Created).Select(share => Row(share.Info, share.Status, tells))];
+        Subheading = Counted([.. listed.Select(share => Site(share.Info.Endpoint)).Distinct(StringComparer.Ordinal)], Rows.Count);
         IsLoading = false;
         Selected = wanted is null ? null : Rows.FirstOrDefault(row => row.Id == wanted);
-
-        if (online)
-        {
-            CheckedText = $"Checked {PersonTime.Clock(_session.Clock.GetLocalNow())}";
-        }
     }
 
-    private SharingRow Row((ShareInfo Info, string Status, int? ViewsLeft) listed, bool online, SameNameTells tells)
+    /// <summary>Asks the server about every link that has not expired; false when the page closed meanwhile, which then keeps nothing.</summary>
+    private async Task<bool> AskAsync(Vault vault)
     {
-        var (info, status, left) = listed;
+        Dictionary<string, (string Status, int? ViewsLeft, string Receipt)> answers = new(StringComparer.Ordinal);
+        foreach (var (info, status, left) in await _service.ListAsync(vault, online: true, CancellationToken.None).ConfigureAwait(true))
+        {
+            if (_closed)
+            {
+                return false;
+            }
+
+            if (status == "expired")
+            {
+                continue;
+            }
+
+            // An open link nobody opened says so in its views.
+            var opens = await _service.ReceiptAsync(vault, info, CancellationToken.None).ConfigureAwait(true);
+            answers[info.Id] = (status, left, opens is null || (opens.Count == 0 && status != "gone") ? string.Empty : string.Join("\n", UseText.ShareReceipt(opens)));
+        }
+
+        if (_closed)
+        {
+            return false;
+        }
+
+        _checkedAt = answers.Count > 0 && answers.Values.All(answer => answer.Status == "unknown") ? null : _session.Clock.GetLocalNow();
+        Learn(answers);
+        SayWhenChecked();
+        return true;
+    }
+
+    /// <summary>Takes a check's answers for what is known, keeping that a link has ended, which no later answer changes.</summary>
+    private void Learn(Dictionary<string, (string Status, int? ViewsLeft, string Receipt)> answers)
+    {
+        foreach (var (id, known) in _answers)
+        {
+            if (known.Status == "gone" && (!answers.TryGetValue(id, out var answer) || answer.Status != "gone"))
+            {
+                answers[id] = known;
+            }
+        }
+
+        _answers = answers;
+    }
+
+    /// <summary>Says when the server last answered, by its time today and with its day once that is over, or that it didn't.</summary>
+    private void SayWhenChecked()
+    {
+        if (_closed)
+        {
+            return;
+        }
+
+        _dayTurns?.Dispose();
+        _dayTurns = null;
+        if (_checkedAt is not { } at)
+        {
+            CheckedText = "Couldn't check the links";
+            return;
+        }
+
+        var now = _session.Clock.GetLocalNow();
+        if (at.Date != now.Date)
+        {
+            CheckedText = $"Checked {UseText.DayAndClock(PersonTime.DayMonth(at.DateTime), PersonTime.Clock(at))}";
+            return;
+        }
+
+        CheckedText = $"Checked {PersonTime.Clock(at)}";
+        _dayTurns = _session.Clock.CreateTimer(_ => _post(SayWhenChecked), null, now.Date.AddDays(1) - now.DateTime, Timeout.InfiniteTimeSpan);
+    }
+
+    private SharingRow Row(ShareInfo info, string recorded, SameNameTells tells)
+    {
+        // Past its expiry a link has ended whatever the server said before.
+        var asked = _answers.TryGetValue(info.Id, out var answer) && recorded != "expired";
+        var (status, left) = asked ? (answer.Status, answer.ViewsLeft) : (recorded, null);
         var expires = UseText.ShareExpiresIn(info.Expires - _session.Clock.GetUtcNow()).TrimEnd('.');
 
         // The server answers the same for a link opened to its last view and one revoked elsewhere, and before it is asked only the
@@ -742,13 +839,13 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             ("gone", _) => ("Opened or revoked", string.Empty, false),
             ("expired", _) => ("Expired", $"Expired {Day(info.Expires)}", false),
             (_, { } views) => ($"Active · {UseText.Count(info.Views - views)} of {UseText.Count(info.Views)} views", expires, true),
-            _ => (online ? "Status unknown" : $"{UseText.Views(info.Views)} allowed", expires, true),
+            _ => (asked ? "Status unknown" : $"{UseText.Views(info.Views)} allowed", expires, true),
         };
 
         var item = Named(info, tells);
         var field = FieldCarried(info);
 
-        return new SharingRow(info.Id, item, field ?? item, Detail(info, item, field), state, when, opens);
+        return new SharingRow(info.Id, item, field ?? item, Detail(info, item, field), state, when, opens) { Receipt = asked ? answer.Receipt : string.Empty };
     }
 
     /// <summary>The day a link ended, with the year when it isn't this one.</summary>
