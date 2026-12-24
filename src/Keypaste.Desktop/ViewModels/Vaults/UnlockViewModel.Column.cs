@@ -58,6 +58,23 @@ internal sealed partial class UnlockViewModel
     /// <summary>What a screen reader is told once as the card's line comes to ask for a click.</summary>
     internal string? CardClickSpoken => CardAwaitsClick ? CardPasswordLabel : null;
 
+    /// <summary>The label over the password in the window, asking for a click first while the window came up without the keyboard.</summary>
+    internal string PasswordLabel => WindowAwaitsClick ? Strings.ClickHereThenTypeTheVaultPassword : Strings.MasterPassword;
+
+    /// <summary>Whether the window came up on this form over the app in use, which has the keyboard until the person clicks the window.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PasswordLabel), nameof(WindowClickSpoken))]
+    internal partial bool WindowAwaitsClick { get; set; }
+
+    /// <summary>What a screen reader is told once as the window's line comes to ask for a click.</summary>
+    internal string? WindowClickSpoken => WindowAwaitsClick ? PasswordLabel : null;
+
+    /// <summary>Whether the unlock card can open the vault: it takes the password, Touch ID or Windows Hello, but has no word for a YubiKey's touch and no way to choose a key file.</summary>
+    internal bool OpensOnCard => !UsesHardwareKey && (Resumable || !IsKeyfileMissing);
+
+    /// <summary>Whether keypaste remembers opening the vault here, and so whether it needs a key file.</summary>
+    internal bool IsRemembered => Remembered(_selectedPath) is not null;
+
     /// <summary>The Touch ID or Windows Hello button's words.</summary>
     internal string QuickUnlockButtonLabel => QuickUnlockName == MachineQuickUnlock.TouchIdName ? Strings.UseTouchId : Strings.UseWindowsHello;
 

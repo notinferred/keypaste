@@ -89,7 +89,11 @@
                 </ctl:FieldCell>
               </Panel>
             </Grid>
-            <TextBlock Classes="item-sub" Text="{Binding SelectedTemplate.Label, FallbackValue={x:Null}}" />
+            <!-- Over the browser, the kind's line asks for a click until the window has had the keyboard. -->
+            <Panel>
+              <TextBlock Classes="item-sub" IsVisible="{Binding !AwaitsClick}" Text="{Binding SelectedTemplate.Label, FallbackValue={x:Null}}" />
+              <TextBlock x:Name="NewItemClickFirst" Classes="item-sub" IsVisible="{Binding AwaitsClick}" ctl:Announcer.Says="{x:Static res:Strings.ClickHereThenType}" Text="{x:Static res:Strings.ClickHereThenType}" />
+            </Panel>
             <TextBlock x:Name="NewItemTitleProblem" ctl:ShowInView.Scrolls="True" Classes="caption danger" TextWrapping="Wrap"
                        IsVisible="{Binding HasTitleProblem}" ctl:Announcer.Says="{Binding TitleProblem}" Text="{Binding TitleProblem}" />
             <TextBlock x:Name="NewItemCarriedOver" Classes="caption" TextWrapping="Wrap"

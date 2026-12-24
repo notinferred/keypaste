@@ -3,7 +3,6 @@ using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
-using Keypaste.Core.Requests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -388,32 +387,22 @@ internal sealed partial class ShellViewModel
     }
 
     /// <summary>
-    /// What a page's list asked keypaste to show, the window already forward: a locked vault's unlock form, New login in
-    /// the site's vault started from the page, whose Save and Cancel put the browser back in front, or the window as it is.
+    /// New login in the site's vault, asked for in a page's list and started from the page, whose Save and Cancel put the browser back in
+    /// front, or that vault's unlock form where it locked meanwhile.
     /// </summary>
-    /// <param name="what">What the person pressed.</param>
     /// <param name="vaultName">The vault the list named, by its file's name, or empty for the vault in view.</param>
     /// <param name="page">What a new login starts with.</param>
-    internal void ShowAsked(BrowserShow what, string vaultName, NewLoginPage page)
+    /// <param name="awaitsClick">Whether the window came up without the keyboard, so New login asks for a click.</param>
+    internal void StartLogin(string vaultName, NewLoginPage page, bool awaitsClick)
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        if (_disposed || what == BrowserShow.Open)
+        if (_disposed)
         {
             return;
         }
 
         var named = vaultName.Length > 0 && Vaults?.Named(vaultName) is { } open ? SectionOf(open.Session) : null;
-
-        if (what == BrowserShow.Unlock)
-        {
-            if (named is { IsLocked: true })
-            {
-                Leave(() => ShowVault(named));
-            }
-
-            return;
-        }
 
         var vault = named ?? VaultForScreens;
 
@@ -433,9 +422,38 @@ internal sealed partial class ShellViewModel
             if (Content is EntriesViewModel entries)
             {
                 entries.BeginAddOfKindCommand.Press(ItemTemplate.Login);
-                entries.NewItem?.StartFrom(page, () => HandBack?.Invoke());
+                entries.NewItem?.StartFrom(page, () => HandBack?.Invoke(), awaitsClick);
             }
         });
+    }
+
+    /// <summary>Whether the list's room shows the unlock form of the vault at <paramref name="path"/>.</summary>
+    internal bool IsAsking(string path) => Content is LockedVaultViewModel { Vault: var shown } && Core.Settings.ChosenVault.Same(shown.VaultPath, path);
+
+    /// <summary>Shows a locked vault's form for a request, keeping what is typed in one already up.</summary>
+    /// <param name="session">The locked vault's session.</param>
+    /// <returns>The form, or null while what the person was doing here asks first.</returns>
+    internal UnlockViewModel? ShowLocked(AppVaultSession session)
+    {
+        if (_disposed)
+        {
+            return null;
+        }
+
+        var vault = SectionOf(session);
+
+        // A form already up keeps what is typed in it.
+        if (Content is not LockedVaultViewModel shown || shown.Vault != vault)
+        {
+            Leave(() => ShowVault(vault));
+        }
+
+        if (Content is not LockedVaultViewModel locked || locked.Vault != vault)
+        {
+            return null;
+        }
+
+        return locked.Unlock;
     }
 
     /// <summary>A locked vault's form in the list's room: unlocking it, or creating the vault just added.</summary>
@@ -530,6 +548,8 @@ internal sealed partial class ShellViewModel
         {
             ShowVault(vault);
         }
+
+        OpenedHere?.Invoke(vault.Session);
     }
 
     /// <summary>The open vault of a section's session, or null where only the vault in view is open.</summary>

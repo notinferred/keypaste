@@ -365,6 +365,7 @@
   <data name="UnlockValue" xml:space="preserve"><value>Unlock {0}</value></data>
   <data name="OrTypeTheVaultPassword" xml:space="preserve"><value>or type the vault password</value></data>
   <data name="OrClickHereThenTypeTheVaultPassword" xml:space="preserve"><value>or click here, then type the vault password</value></data>
+  <data name="ClickHereThenType" xml:space="preserve"><value>Click here, then type</value></data>
   <data name="ClickHereThenTypeTheVaultPassword" xml:space="preserve"><value>Click here, then type the vault password</value></data>
   <data name="TypeTheVaultPassword" xml:space="preserve"><value>Type the vault password</value></data>
   <data name="AsksFor" xml:space="preserve"><value>wants</value></data>

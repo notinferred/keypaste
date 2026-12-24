@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
@@ -29,9 +30,11 @@ public sealed class BrowserHandBackTests
             var vault = ClosingTheMainWindowTests.Vault(fixture);
             var hidden = 0;
 
+            Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
+            using var held = claim;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
+            using var app = new App { Claim = claim, KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
@@ -42,7 +45,7 @@ public sealed class BrowserHandBackTests
             Assert.Equal(0, hidden);
 
             await LockAsync(app, main);
-            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None));
+            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
             AskedShown(main, vault);
             await UnlockOnScreenAsync(main, vault, offer: false);
             await ClosingTheMainWindowTests.Until(() => hidden == 1);
@@ -50,7 +53,7 @@ public sealed class BrowserHandBackTests
 
             // Brought forward by the person after the browser's ask, the window is theirs again.
             await LockAsync(app, main);
-            Assert.True(app.Vaults.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None));
+            Assert.True(app.Vaults.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
             AskedShown(main, vault);
             app.OpenWindowAtPersonsAct();
             await UnlockOnScreenAsync(main, vault, offer: false);
@@ -67,9 +70,11 @@ public sealed class BrowserHandBackTests
             var vault = ClosingTheMainWindowTests.Vault(fixture);
             var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
 
+            Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
+            using var held = claim;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => keys };
+            using var app = new App { Claim = claim, KeyDerivation = CheapKeyDerivation.Policy, Preferences = ClosingTheMainWindowTests.Tray(fixture, stays: true), QuickUnlockKeys = () => keys };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
             var main = lifetime.MainWindow!;
@@ -79,7 +84,7 @@ public sealed class BrowserHandBackTests
             await ClosingTheMainWindowTests.Until(() => Root(main) is ShellView);
             Assert.True(app.Authority!.Session.KeepsQuickUnlock);
             await LockAsync(app, main);
-            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None));
+            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
 
             await ClosingTheMainWindowTests.Until(() => app.Authority.Session.IsUnlocked);
             await ClosingTheMainWindowTests.Until(() => !main.IsVisible);
@@ -100,9 +105,11 @@ public sealed class BrowserHandBackTests
             }
 
             var hidden = 0;
+            Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
+            using var held = claim;
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
-            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
+            using var app = new App { Claim = claim, KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null, HideApp = () => hidden++ };
             app.Launch(lifetime);
             var main = lifetime.MainWindow!;
             main.Show();
@@ -121,7 +128,7 @@ public sealed class BrowserHandBackTests
             Drain();
             Assert.Equal(0, hidden);
 
-            Assert.True(vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None));
+            Assert.True(vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome"));
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(Root(main)).DataContext);
             Drain();
             var form = Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock;

@@ -38,7 +38,7 @@ public sealed class SeveralVaultsWindowTests
             Assert.True(acme.Session.IsUnlocked);
             Assert.Equal("test", Assert.IsType<LockedVaultViewModel>(rebuilt.Content).Unlock.Heading);
 
-            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login")));
+            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome"));
             await Until(() => rebuilt.Content is EntriesViewModel { NewItem: not null } items ? items : null);
             Assert.Equal("https://github.com", Assert.IsType<EntriesViewModel>(rebuilt.Content).NewItem!.Url);
 

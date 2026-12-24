@@ -379,7 +379,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     /// </summary>
     /// <param name="page">What the browser's address for the page gives.</param>
     /// <param name="handBack">What Save and Cancel do once the form closes, to put the browser back in front.</param>
-    internal void StartFrom(NewLoginPage page, Action handBack)
+    /// <param name="awaitsClick">Whether the browser still has the keyboard.</param>
+    internal void StartFrom(NewLoginPage page, Action handBack, bool awaitsClick)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(handBack);
@@ -395,7 +396,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         _presetUsername = _usernames.MostUsed ?? string.Empty;
         Username = _presetUsername;
         HandBack = handBack;
+        AwaitsClick = awaitsClick;
     }
+
+    /// <summary>Whether the form came up over the browser, which has the keyboard until the person clicks the window.</summary>
+    [ObservableProperty]
+    internal partial bool AwaitsClick { get; set; }
 
     /// <summary>What closing this form by Save or Cancel does after it closes, for a form the browser asked for; null otherwise.</summary>
     internal Action? HandBack { get; private set; }

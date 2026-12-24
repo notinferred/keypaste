@@ -691,12 +691,15 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             row.Tick(_waitingAt);
         }
 
-        foreach (var gone in WaitingAnywhere.Where(row => !_waitingEverywhere.Any(request => request.Token == row.Token)).ToList())
+        // Asked again, the same thing is one sentence on the card.
+        var sentences = _waitingEverywhere.DistinctBy(request => (request.Kind, request.Requester, request.Asked, request.Vault)).ToList();
+
+        foreach (var gone in WaitingAnywhere.Where(row => !sentences.Any(request => request.Token == row.Token)).ToList())
         {
             WaitingAnywhere.Remove(gone);
         }
 
-        foreach (var request in _waitingEverywhere.Where(request => !WaitingAnywhere.Any(row => row.Token == request.Token)))
+        foreach (var request in sentences.Where(request => !WaitingAnywhere.Any(row => row.Token == request.Token)))
         {
             WaitingAnywhere.Add(new WaitingRow(request));
         }
@@ -722,9 +725,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     /// <summary>Whether this form was disposed, as a vault's form in the list's room is once the vault opens or the person leaves it.</summary>
     public bool IsDisposed => _disposed;
-
-    /// <summary>Raised once the person cancels the Windows Hello or Touch ID asked here, which is their no to a browser's request waiting for it.</summary>
-    internal event EventHandler? QuickUnlockCancelled;
 
     /// <summary>Raised once the person's press of Unlock wakes the screen, so the window comes in front and asks the quick unlock at once.</summary>
     public event EventHandler? Woken;
@@ -1326,10 +1326,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
             {
                 UsesPassword = true;
             }
-            else
-            {
-                QuickUnlockCancelled?.Invoke(this, EventArgs.Empty);
-            }
 
             if (ExplainResume(outcome) is { } refusal)
             {
@@ -1809,10 +1805,12 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
 
     private string? RememberedKeyfile(string? vaultPath) => Remembered(vaultPath)?.KeyfilePath;
 
+    // A request names its vault by the file's own path, which differs from the one it was opened by where a folder is a link.
     private RecentVault? Remembered(string? vaultPath) =>
         vaultPath is null
             ? null
-            : _remembered.FirstOrDefault(vault => string.Equals(vault.Path, vaultPath, PathIdentity.Comparison));
+            : _remembered.FirstOrDefault(vault => string.Equals(vault.Path, vaultPath, PathIdentity.Comparison))
+                ?? _remembered.FirstOrDefault(vault => ChosenVault.Same(vault.Path, vaultPath));
 
     /// <summary>Why a hardware key gave no answer, in the register of <see cref="Explain"/>.</summary>
     internal static string ExplainHardwareKey(HardwareKeyException? failure, int? slot) => failure?.Failure switch
@@ -2072,6 +2070,15 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
     /// Called on success and on every failure. A wrong password is the path people take most and
     /// the one that would be easiest to leave holding a password until the next keystroke.
     /// </remarks>
+    /// <summary>Drops what is typed, unless an unlock is trying it.</summary>
+    internal void ClearTyped()
+    {
+        if (!_disposed && !Busy && _master.Length > 0)
+        {
+            ResetPassword();
+        }
+    }
+
     private void ResetPassword()
     {
         _master.Dispose();

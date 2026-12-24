@@ -55,7 +55,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         Func<OpenVaults, AppVaultSession, AppAuthority> serve,
         DesktopPreferences? preferences = null,
         PromptTurns? turns = null,
-        Action<BrowserShow, string, NewLoginPage>? showForBrowser = null)
+        Action<BrowserShow, string, NewLoginPage, string>? showForBrowser = null)
     {
         ArgumentNullException.ThrowIfNull(inView);
         ArgumentNullException.ThrowIfNull(newSession);

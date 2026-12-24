@@ -50,7 +50,7 @@
       </ItemsControl>
 
       <StackPanel Name="Live" Classes="unlock-live">
-        <!-- Touch ID or Windows Hello asks only at the person's press here, never at a request's (THREATS.md T-7). -->
+        <!-- Touch ID or Windows Hello asks at the person's press here, or at once for their click in a paired browser, never for another request (THREATS.md T-7, T-69). -->
         <Button Name="CardQuickUnlock" Classes="answer primary unlock-wide" IsVisible="{Binding OffersQuickUnlock}" Command="{Binding ResumeCommand}">
           <StackPanel Classes="face">
             <ctl:KpIcon Icon="fingerprint" />

@@ -549,7 +549,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(acme.IsLocked);
         Assert.Equal(1, _vaults.Listed.Count(vault => _vaults.PathOf(vault.Session) == AcmePath));
 
-        shell.ShowAsked(BrowserShow.Unlock, "acme", NewLoginPage.None);
+        Assert.NotNull(shell.ShowLocked(acme.Vault.Session));
 
         Assert.Equal("acme", Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock.Heading);
         Assert.Equal("acme", shell.VaultHeading.Title);
@@ -575,7 +575,7 @@ public sealed class OpenVaultsTests : IDisposable
         var handedBack = 0;
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults, HandBack = () => handedBack++ };
 
-        shell.ShowAsked(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login?return_to=%2Fsettings"));
+        shell.StartLogin("acme", NewLoginPage.Of("https://www.github.com/login?return_to=%2Fsettings"), awaitsClick: false);
 
         var items = Assert.IsType<EntriesViewModel>(shell.Content);
         var form = Assert.IsType<NewItemViewModel>(items.NewItem);
@@ -591,7 +591,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Null(items.NewItem);
         Assert.Equal(1, handedBack);
 
-        shell.ShowAsked(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://www.github.com/login"));
+        shell.StartLogin("acme", NewLoginPage.Of("https://www.github.com/login"), awaitsClick: false);
         items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.ConfirmAddCommand.Press();
         Assert.Null(items.NewItem);

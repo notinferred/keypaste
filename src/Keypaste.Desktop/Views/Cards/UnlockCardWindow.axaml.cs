@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
@@ -14,7 +15,7 @@ using Keypaste.Desktop.ViewModels.Vaults;
 namespace Keypaste.Desktop.Views.Cards;
 
 /// <summary>
-/// The unlock card: a locked vault's unlock that an agent's or a terminal's request puts in the corner of the screen where
+/// The unlock card: a locked vault's unlock that a request puts in the corner of the screen where
 /// keypaste's menu bar or tray icon is, over whatever app is in front, without bringing keypaste's window forward. It takes the keyboard at once,
 /// so the master password goes into keypaste only, never the window that asked, but takes no key until <see cref="ArmingDelay"/> has passed
 /// with none typed, so typing already under way answers nothing and no end of it is left in the box (THREATS.md T-7). Its password field is
@@ -36,9 +37,13 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private nint _earlier;
     private bool _asksSystem;
     private bool _isPastFirstSecond;
-    private long? _rowPressedAt;
+    private long? _chosenAt;
+    private long? _typedAt;
     private ITimer? _firstSecond;
     private PixelPoint? _placed;
+
+    // What another window asked to focus while the card had the keyboard.
+    private IInputElement? _focusWanted;
 
     public UnlockCardWindow()
         : this(TimeProvider.System)
@@ -54,9 +59,10 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         FrameCard();
 
         var password = PasswordField;
-        // Return only unlocks: Touch ID and Windows Hello ask at a press of their own button alone (THREATS.md T-7).
+        // Return only unlocks: Touch ID and Windows Hello ask at a press of their own button, or at once for a paired browser (THREATS.md T-7, T-69).
         password.Submitted += (_, _) => _form?.UnlockCommand.Press();
 
+        Focusable = true;
         Hold(true);
         Opened += (_, _) =>
         {
@@ -69,6 +75,13 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         Deactivated += (_, _) =>
         {
             Disarm();
+            Dispatcher.UIThread.Post(GiveFocus, DispatcherPriority.Send);
+
+            if (IsEnding)
+            {
+                Close();
+                return;
+            }
 
             // The system's own prompt is no app to go back to.
             if (!_asksSystem && Keyboard.InUse() is { } inUse)
@@ -84,10 +97,34 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             }
         };
 
+        // One element has the focus in all of keypaste's windows and takes the keys of each, so a screen changing behind the card must not take it.
+        AddHandler(LosingFocusEvent, (_, e) =>
+        {
+            if (e.NewFocusedElement is Visual taker && GetTopLevel(taker) is { } other && other != this && _hold.Look() && e.TryCancel())
+            {
+                _focusWanted = e.NewFocusedElement;
+            }
+        });
+
+        // The box gives the focus up as it is disabled, before the card is ready or while a password is tried.
+        AddHandler(LostFocusEvent, (_, e) =>
+        {
+            if (e.NewFocusedElement is null)
+            {
+                KeepFocus();
+            }
+        });
+
         // Before the field sees it, so nothing typed before the card is ready lands in it.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, (_, e) =>
         {
+            // Some systems send Return as text too.
+            if (e.Text?.Any(letter => !char.IsControl(letter)) == true)
+            {
+                _typedAt = _clock.GetTimestamp();
+            }
+
             if (!IsArmed)
             {
                 Wait();
@@ -117,6 +154,9 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <summary>Whether every request the card was for left unanswered, so it says "Expired, nothing was given" until dismissed.</summary>
     internal bool IsExpired { get; private set; }
 
+    /// <summary>Whether the card's work is done and it stays only until the typing under way in it stops.</summary>
+    internal bool IsEnding { get; private set; }
+
     /// <summary>Whether the card takes keys: it has had the keyboard for <see cref="ArmingDelay"/> with none typed.</summary>
     internal bool IsArmed { get; private set; }
 
@@ -129,6 +169,39 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         _earlier = Keyboard.InUse() is { } inUse and not 0 ? inUse : replaced?._earlier ?? 0;
         Keyboard.Show(this, NoteInUse);
+    }
+
+    /// <summary>Asks Touch ID or Windows Hello with no press on the card, for a request that was the person's own click in their paired browser.</summary>
+    internal void AskSystemAtOnce()
+    {
+        if (_form is { AsksQuickUnlockAtOnce: true } form)
+        {
+            _asksSystem = true;
+            form.AskQuickUnlockAtOnce();
+        }
+    }
+
+    /// <summary>
+    /// Closes the card with nothing left to ask. While keys are still being typed into it, it first drops what is in the box and takes the
+    /// rest of them, until a second passes with none: the end of a password never reaches the app it gives the keyboard back to (THREATS.md T-7).
+    /// </summary>
+    internal void Finish()
+    {
+        if (IsEnding)
+        {
+            return;
+        }
+
+        if (_typedAt is not { } typed || _clock.GetElapsedTime(typed) >= ArmingDelay || !_hold.Look())
+        {
+            Close();
+            return;
+        }
+
+        IsEnding = true;
+        _form?.ClearTyped();
+        Disarm();
+        Wait();
     }
 
     protected override void TakeKeyboard() => Keyboard.Take(this);
@@ -170,8 +243,10 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             return;
         }
 
+        KeepFocus();
+
         // An X11 window manager gives the keyboard only after the press that asks for it.
-        if (_rowPressedAt is { } pressed && _clock.GetElapsedTime(pressed) < ArmingDelay)
+        if (_chosenAt is { } pressed && _clock.GetElapsedTime(pressed) < ArmingDelay)
         {
             Arm();
         }
@@ -193,7 +268,13 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         }
 
         e.Handled = true;
-        _rowPressedAt = _clock.GetTimestamp();
+        TakeChosen();
+    }
+
+    // What is typed next is meant for the card, so it is ready as soon as it has the keyboard.
+    private void TakeChosen()
+    {
+        _chosenAt = _clock.GetTimestamp();
 
         if (_hold.LookOften())
         {
@@ -244,7 +325,11 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         _armTimer.Dispose();
         _armTimer = null;
 
-        if (_hold.Look())
+        if (IsEnding)
+        {
+            Close();
+        }
+        else if (_hold.Look())
         {
             Arm();
         }
@@ -252,14 +337,14 @@ internal sealed partial class UnlockCardWindow : PromptWindow
 
     private void Arm()
     {
-        if (IsArmed)
+        if (IsArmed || IsEnding)
         {
             return;
         }
 
         _armTimer?.Dispose();
         _armTimer = null;
-        _rowPressedAt = null;
+        _chosenAt = null;
         IsArmed = true;
         Hold(false);
         PasswordField.Focus();
@@ -270,7 +355,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         _armTimer?.Dispose();
         _armTimer = null;
-        _rowPressedAt = null;
+        _chosenAt = null;
         IsArmed = false;
         Hold(true);
     }
@@ -286,8 +371,32 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         }
     }
 
+    // With its box disabled the card itself has the focus, or keys typed here would go to whatever takes it in another window.
+    private void KeepFocus()
+    {
+        if (_hold.IsHeld && !PasswordField.IsKeyboardFocusWithin)
+        {
+            Focus();
+        }
+    }
+
+    // What the window behind focused meanwhile has the focus once the card no longer has the keyboard.
+    private void GiveFocus()
+    {
+        var wanted = _focusWanted;
+        _focusWanted = null;
+
+        if (!IsActive)
+        {
+            wanted?.Focus();
+        }
+    }
+
     private void OnKey(object? sender, KeyEventArgs e)
     {
+        // Return ends the typing: no rest of a password follows it.
+        _typedAt = IsArmed && e.Key == Key.Enter ? null : _clock.GetTimestamp();
+
         if (!IsArmed)
         {
             Wait();
@@ -329,13 +438,34 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         {
             _asksSystem = false;
 
-            // The system's own prompt had the keyboard, and refused there the person types the password next, unless they went to another app.
+            // "Use Password…" in the system's prompt reads as its Cancel, and the person types the password next, unless they went to another app.
             if (Keyboard.InUse() is not { } inUse || inUse == 0 || inUse == _earlier)
             {
-                TakeKeyboard();
+                if (_isPastFirstSecond)
+                {
+                    TakeChosen();
+                }
+                else
+                {
+                    TakeKeyboard();
+                }
             }
 
             ShowPrompt();
+        }
+
+        // A refused password leaves the box ready for the next, since a click on Unlock took the focus from it.
+        if (e.PropertyName == nameof(UnlockViewModel.Busy) && _form is { Busy: false, IsVaultUnlocked: false })
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (IsArmed)
+                    {
+                        PasswordField.Focus();
+                    }
+                },
+                DispatcherPriority.Send);
         }
 
         if (e.PropertyName != nameof(UnlockViewModel.HasWaitingAnywhere) || _form is not { } form)
@@ -350,7 +480,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         }
         else if (form.IsVaultUnlocked)
         {
-            Close();
+            Finish();
         }
         else
         {
@@ -370,6 +500,20 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         }
 
         IsExpired = expired;
+
+        // Nothing typed for one request is left for the next, whose card waits its second again.
+        _form?.ClearTyped();
+
+        if (!expired)
+        {
+            Disarm();
+
+            if (_hold.Look())
+            {
+                Wait();
+            }
+        }
+
         this.FindControl<Control>("Live")!.IsVisible = !expired;
         this.FindControl<Control>("ExpiredPanel")!.IsVisible = expired;
         Announcer.SetSays(this.FindControl<Control>("ExpiredText")!, expired ? Keypaste.Desktop.Resources.Strings.ExpiredNothingWasGiven : null);

@@ -59,7 +59,7 @@ public sealed class UnlockCardTests
             Assert.False(card.FindControl<Button>("CardUnlock")!.IsEffectivelyVisible);
         }
 
-        Assert.Null(card.FocusManager!.GetFocusedElement());
+        Assert.Same(card, card.FocusManager!.GetFocusedElement());
         Assert.Equal(prompt, label.Text);
         Assert.Equal(11.5, label.FontSize);
         Assert.Equal(16, label.LineHeight);
@@ -73,7 +73,7 @@ public sealed class UnlockCardTests
         card.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         card.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
         WindowInput.Drain();
-        Assert.Null(card.FocusManager!.GetFocusedElement());
+        Assert.Same(card, card.FocusManager!.GetFocusedElement());
         WindowInput.Type(card, "pending");
         Assert.Equal(0, password.MaskedLength);
         clock.Advance(UnlockCardWindow.ArmingDelay);

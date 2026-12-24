@@ -315,15 +315,18 @@ public sealed class WaitingListTests
             Assert.Equal(vault.Path_, screen.SelectedPath);
             await Until(() => screen.Waiting.Count == 1);
 
+            var form = Assert.IsType<UnlockViewModel>(card.DataContext);
             WindowInput.Type(card, "early");
-            Assert.Equal(0, screen.MaskedLength);
+            Assert.Equal(0, form.MaskedLength);
 
             clock.Advance(TimeSpan.FromSeconds(1));
             await Until(() =>
             {
                 WindowInput.Type(card, "s");
-                return screen.MaskedLength > 0;
+                return form.MaskedLength > 0;
             });
+            Assert.True(screen.IsAsleep, "the window's own unlock screen woke with the card");
+            Assert.Equal(0, screen.MaskedLength);
             card.Close();
             app.Main!.Close();
         });
@@ -517,7 +520,7 @@ public sealed class WaitingListTests
         });
 
     [Fact]
-    public Task A_card_owned_form_and_its_half_typed_password_go_when_the_app_locks() =>
+    public Task A_card_and_its_half_typed_password_stay_when_the_app_locks_and_go_as_it_closes() =>
         WithOneOpenOneLocked(shown: false, async (app, lifetime, _, acmePath, clock, _) =>
         {
             var (token, refusal) = await WaitForListeningAsync(NameOf(Home, acmePath));
@@ -530,7 +533,12 @@ public sealed class WaitingListTests
             Assert.Equal(3, form.MaskedLength);
 
             app.Vaults!.LockAll(VaultLockReason.Manual);
+            await Until(() => app.Main!.FindControl<ContentControl>("Root")!.Content is UnlockView);
+            WindowInput.Drain();
+            Assert.True(card.IsVisible, "a lock elsewhere closed the card under someone typing");
+            Assert.Equal(3, form.MaskedLength);
 
+            card.Close();
             await Until(() => form.IsDisposed);
             Assert.Equal(0, form.MaskedLength);
             Assert.False(card.IsVisible);
@@ -629,6 +637,23 @@ public sealed class WaitingListTests
             Assert.Equal(Path.GetFullPath(other), screen.SelectedPath);
             await Until(() => screen.WaitingAnywhere.Single(row => row.Token == token).Elsewhere.Length == 0);
             card.Close();
+        });
+
+    [Fact]
+    public Task The_same_request_made_again_is_one_sentence_on_the_card() =>
+        WithList(async (_, _, screen, home, vault, clock, _, _) =>
+        {
+            for (var i = 1; i <= 2; i++)
+            {
+                await AskAsync(home, vault, "claude-code", "a value");
+                await Until(() => screen.Waiting.Count == i);
+            }
+
+            Assert.Single(screen.WaitingAnywhere);
+            await AskAsync(home, vault, "claude-code", "run npm test");
+            await AskAsync(home, vault, "codex", "a value");
+            await Until(() => screen.WaitingAnywhere.Count > 1);
+            Assert.Equal(screen.WaitingAnywhere.Select(row => row.CardSentence).Distinct().Count(), screen.WaitingAnywhere.Count);
         });
 
     [Fact]

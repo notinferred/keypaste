@@ -27,12 +27,13 @@ public sealed class KeyboardHoldTests
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public Task The_window_a_paired_browser_brings_up_looks_ready_only_once_it_holds_the_keyboard() => WithApp(async (app, main, keyboard, clock) =>
+    public Task The_window_a_paired_browser_brings_up_looks_ready_only_once_it_holds_the_keyboard() => WithApp((app, main, keyboard, clock) =>
     {
         WindowInput.Deactivate(main);
         keyboard.Gives = false;
-        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "test", NewLoginPage.None));
-        await ClosingTheMainWindowTests.Until(() => main.IsActive && Password(main).IsKeyboardFocusWithin);
+        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "test", NewLoginPage.None, "Chrome"));
+        main.Activate();
+        WindowInput.Drain();
         clock.Advance(TimeSpan.FromSeconds(3));
         WindowInput.Drain();
         AssertLooksAtRest(Password(main));
@@ -44,6 +45,7 @@ public sealed class KeyboardHoldTests
 
         WindowInput.Deactivate(main);
         AssertLooksAtRest(Password(main));
+        return Task.CompletedTask;
     });
 
     /// <summary>Opened by the person, the window looks and types as it always did: ready at once, with no clock moved.</summary>
@@ -210,7 +212,9 @@ public sealed class KeyboardHoldTests
         await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is ShellView);
         WindowInput.Deactivate(main);
         keyboard.Gives = false;
-        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login")));
+        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        await ClosingTheMainWindowTests.Until(() => Named<TextBox>(main, "NewItemTitle") is not null);
+        main.Activate();
         await ClosingTheMainWindowTests.Until(() => main.IsActive && Named<TextBox>(main, "NewItemTitle") is { IsKeyboardFocusWithin: true });
         DrawnFrame.AssertDrawn(main);
 

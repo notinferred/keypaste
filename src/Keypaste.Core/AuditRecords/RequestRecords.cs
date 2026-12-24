@@ -900,15 +900,15 @@ public static class RequestRecords
         };
     }
 
-    /// <summary>The line for an agent's or a terminal's request that waited for a locked vault and was refused, naming who asked and what as it said them.</summary>
-    /// <param name="fromTerminal">Whether a terminal asked, rather than an agent.</param>
+    /// <summary>The line for an agent's, a terminal's or a browser's request that waited for a locked vault and was refused, naming who asked and what as it said them.</summary>
+    /// <param name="actor">The kind of party that asked.</param>
     /// <param name="requester">Who asked, already sanitized.</param>
     /// <param name="asked">What it asked for, already sanitized.</param>
     /// <param name="vault">The vault's key the line is recorded under.</param>
     /// <param name="method">How it ended: <see cref="AuditMethod.TimedOut"/>, <see cref="AuditMethod.Cancelled"/> or <see cref="AuditMethod.VaultLocked"/>.</param>
     /// <param name="why">keypaste's own words. Trusted text.</param>
     /// <returns>The record to append, naming no item and no value.</returns>
-    public static AuditRecord Waited(bool fromTerminal, string requester, string asked, string vault, AuditMethod method, string why)
+    public static AuditRecord Waited(AuditActor actor, string requester, string asked, string vault, AuditMethod method, string why)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
@@ -917,7 +917,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.WaitForUnlock,
-            Client = AuditClient.Of(fromTerminal ? AuditActor.Terminal : AuditActor.Agent, fromTerminal ? TerminalWaiter : null, null, requester),
+            Client = AuditClient.Of(actor, actor == AuditActor.Terminal ? TerminalWaiter : null, null, requester),
             Args = new AuditArgs { Field = "unlock" },
             Decision = AuditDecision.Denied,
             Method = method,

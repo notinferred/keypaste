@@ -1,3 +1,4 @@
+using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ownership;
 using Xunit;
@@ -142,14 +143,17 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(WaitingToUnlock.MostWaiting, waiting.Waiting.Count);
     }
 
+    /// <summary>The relay attaches to whichever vault opens, while something pressed in a page's list names its own.</summary>
     [Fact]
-    public void An_unlock_lets_its_vaults_requests_and_any_browsers_go_on_and_leaves_another_vaults_waiting()
+    public void An_unlock_lets_its_vaults_requests_and_the_relays_go_on_and_leaves_another_vaults_waiting()
     {
         var waiting = new WaitingToUnlock(_clock);
         List<UnlockWaitEnded> ended = [];
         waiting.Ended += (_, end) => ended.Add(end);
         var mine = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _)!;
-        var browser = waiting.TryAdd(UnlockWaitKind.Browser, "laptop", _other, "fill github.com", out _)!;
+        var held = new BrowserUnlockHeld(new string('a', 32), BrowserIdentity.ChromeWebStore, "laptop", "github.com", "fill your login", _clock.GetUtcNow() + WaitingToUnlock.Expiry, "https://github.com");
+        var browser = waiting.TryAdd(UnlockWaitKind.Browser, "laptop", _other, "fill github.com", held, out _)!;
+        var pressed = waiting.TryAdd(UnlockWaitKind.Browser, "Chrome", _other, "add a login", out _)!;
         var theirs = waiting.TryAdd(UnlockWaitKind.Terminal, "terminal", _other, "run npm test", out _)!;
 
         waiting.Unlocked(_vault.Path);
@@ -157,6 +161,7 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(mine.Token));
         Assert.Equal(UnlockWaitState.Unlocked, waiting.StateOf(browser.Token));
         Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(theirs.Token));
+        Assert.Equal(UnlockWaitState.Waiting, waiting.StateOf(pressed.Token));
         Assert.True(browser.WakesTheUnlock);
         Assert.Equal([new UnlockWaitEnded(mine, UnlockWaitEnd.Unlocked), new UnlockWaitEnded(browser, UnlockWaitEnd.Unlocked)], ended);
 
