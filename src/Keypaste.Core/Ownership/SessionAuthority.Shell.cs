@@ -106,14 +106,10 @@ public sealed partial class SessionAuthority
         }
 
         string? digest;
-        if (request.SealedFile is null ? !TryDirectGrant(request, admitted, out digest) : (digest = EnabledFile(request, admitted)) is null)
-        {
-            return ValueTask.FromResult(new ShellAliveReply(false, _manualFolder));
-        }
+        var enabled = request.SealedFile is null ? TryDirectGrant(request, admitted, out digest) : (digest = EnabledFile(request, admitted)) is not null;
+        var stands = enabled && _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, digest) is not null;
 
-        var stands = _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, digest) is not null;
-
-        return ValueTask.FromResult(new ShellAliveReply(stands, stands ? string.Empty : "this shell holds no grant for that stage")
+        return ValueTask.FromResult(new ShellAliveReply(stands, stands ? string.Empty : enabled ? "this shell holds no grant for that stage" : _manualFolder)
         {
             Held = DiffersFromItsFile(SourceOf(request.SealedFile, admitted) ?? (() => _environments?.VaultFor(admitted)))
                 || (!stands && _environments?.Gate.HasCard == true),

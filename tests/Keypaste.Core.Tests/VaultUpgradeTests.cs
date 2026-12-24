@@ -327,6 +327,44 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal(earlier, File.ReadAllBytes(_path));
     }
 
+    /// <summary>
+    /// A merge with a file from before the upgrade put back saves the upgrade with what it takes from the open copy, whose person agreed to it;
+    /// one that takes nothing leaves the file as it is.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_merge_with_a_file_from_before_the_upgrade_saves_it_only_with_something_from_the_open_copy(bool takes)
+    {
+        var path = Path.Combine(_directory, "earlier.kdbx");
+        using (var made = ClaimedVault.Create(path, UpgradeFixture.Password))
+        {
+            made.AddEntry(new VaultEntry { Title = "site", Password = "x" });
+            made.Save();
+        }
+
+        ForeignEdit.InFile(path, UpgradeFixture.Password, database => database.RootGroup.CustomData.Remove(VaultFormat.Key));
+        var earlier = File.ReadAllBytes(path);
+        using var vault = ClaimedVault.Open(path, UpgradeFixture.Password);
+        Assert.True(VaultUpgrade.AsksFirst(vault));
+        VaultUpgrade.Run(vault);
+
+        if (takes)
+        {
+            vault.AddEntry(new VaultEntry { Title = "mine", Password = "y" });
+            vault.Save();
+        }
+
+        File.WriteAllBytes(path, earlier);
+
+        var merged = vault.MergeAnotherSave();
+        using var copy = merged.Copy!;
+
+        Assert.Equal(takes ? VaultMergeSaveOutcome.Saved : VaultMergeSaveOutcome.Updated, merged.Outcome);
+        Assert.Equal(takes ? VaultSaveStatus.Saved : VaultSaveStatus.Unsaved, copy.SaveState().Status);
+        Assert.Equal(!takes, earlier.AsSpan().SequenceEqual(File.ReadAllBytes(path)));
+    }
+
     /// <summary>A reload whose conversion cannot be saved still gives what the file holds, and says it is unsaved.</summary>
     [Fact]
     public void A_reload_that_cannot_save_what_it_converted_gives_it_unsaved()

@@ -751,7 +751,7 @@ public sealed class Vault : IDisposable
                         : new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "A copy of the vault holds two objects under one UUID, so keypaste did not merge it.");
                 }
 
-                // What opening the file converted is saved too, since a copy that differs from its file releases nothing, but never a first upgrade nobody was asked about.
+                // What opening the file converted is saved too, since a copy that differs from its file releases nothing, but a first upgrade only with something from the open copy, whose person agreed to it.
                 if (!report!.TookFromOpenCopy && (!file._pending || file._asksBeforeUpgrade))
                 {
                     handedOver = true;

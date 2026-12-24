@@ -353,6 +353,31 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         Assert.False((await client.IsShellGrantAliveAsync(shell, Token))?.Alive);
     }
 
+    /// <summary>A terminal in a folder the hook may not load is told too that a load would be put off, so it does not ask again at every prompt.</summary>
+    [Fact]
+    public async Task A_folder_that_may_not_load_is_told_a_card_is_up()
+    {
+        var bytes = Seal();
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), string.Empty, _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Hold = true;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        await using var beside = await AttachedAsync(owner);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        var pending = client.LoadShellAsync(shell, Token);
+        await _fixture.Channel.Waiting.WaitAsync(_wait, Token);
+        Assert.True(_allows.TrySetAutomaticLoading(Folder, ProjectId(), false, out why), why);
+
+        var asked = await beside.IsShellGrantAliveAsync(shell, Token);
+        _fixture.Channel.Release();
+        await pending;
+        var after = await beside.IsShellGrantAliveAsync(shell, Token);
+
+        Assert.Equal((false, true), (asked!.Alive, asked.Held));
+        Assert.Equal((false, false), (after!.Alive, after.Held));
+    }
+
     [Fact]
     public async Task The_hook_cannot_reseal_a_disabled_link_or_recover_a_missing_or_changed_permission_file()
     {

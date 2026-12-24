@@ -608,6 +608,67 @@ public sealed class ShellStatusTests
     }
 
     /// <summary>
+    /// A merge or a reload that takes nothing from the open copy still writes the file when opening it gave a field its type: it says where the
+    /// copy of the file it replaced is, as any save does.
+    /// </summary>
+    [Theory]
+    [InlineData("merge", false)]
+    [InlineData("merge", true)]
+    [InlineData("reload", false)]
+    [InlineData("reload", true)]
+    public async Task WhatOpeningTheFileSaved_SaysWhereTheCopyIs(string how, bool alsoUnflushed)
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var authority = Opened(fixture, clock);
+        var session = authority.Session;
+        using var shell = new ShellViewModel(session, fixture.Home, authority, clock: clock);
+        AddUntypedField(fixture);
+        ForeignXml.AddTo(fixture.Path_, TempVault.Password);
+
+        using (alsoUnflushed ? UnflushableFolder.Stage(Path.GetDirectoryName(fixture.Path_)!) : null)
+        {
+            if (how == "merge")
+            {
+                await MergedByThePoll(shell, clock);
+            }
+            else
+            {
+                shell.ReloadCommand.Press();
+            }
+        }
+
+        var kept = VaultBackups.List(fixture.Path_)[0];
+        var told = new VaultLeftBehind(kept, OtherProgramsData: true, OldFormat: false).Text;
+        Assert.Equal(alsoUnflushed ? $"{told} {Vault.UnflushedText}" : told, shell.Notice);
+        Assert.True(ForeignXml.Holds(kept.Path, TempVault.Password));
+        Assert.False(ForeignXml.Holds(fixture.Path_, TempVault.Password));
+        Assert.Equal(VaultSaveStatus.Saved, session.Unlocked!.SaveState().Status);
+        Assert.Null(session.TakeLeftBehind());
+        Assert.False(session.TakeUnflushedSave());
+    }
+
+    /// <summary>A reload of a file another program saved as KDBX 3.1 writes the current format, and says so and where the old file is.</summary>
+    [Fact]
+    public void AReloadOfAKdbx31File_SaysWhereTheOldFileIs()
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home);
+        Unlock(session, fixture);
+        using var shell = new ShellViewModel(session, fixture.Home, authority: null, clock: clock);
+        AddUntypedField(fixture);
+        Kdbx31.SaveAs(fixture.Path_, TempVault.Password);
+
+        shell.ReloadCommand.Press();
+
+        var kept = VaultBackups.List(fixture.Path_)[0];
+        Assert.Equal(new VaultLeftBehind(kept, OtherProgramsData: false, OldFormat: true).Text, shell.Notice);
+        Assert.Equal(3, KdbxHeader.Read(kept.Path).FormatMajorVersion);
+        Assert.Equal(4, KdbxHeader.Read(fixture.Path_).FormatMajorVersion);
+    }
+
+    /// <summary>
     /// The item open in the pane is purged by another program while it is edited: the merge keeps the change in Trash, so
     /// the save succeeded and the pane closes with no claim that the item could not be read.
     /// </summary>
@@ -1243,6 +1304,15 @@ public sealed class ShellStatusTests
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
     }
+
+    private static void AddUntypedField(TempVault fixture) =>
+        ForeignEdit.InFile(fixture.Path_, TempVault.Password, database =>
+        {
+            var item = database.RootGroup.GetEntries(true).First();
+            item.CreateBackup(null);
+            item.Strings.Set("Region", new KeePassLib.Security.ProtectedString(false, "eu-west-1"));
+            item.LastModificationTime = item.LastModificationTime.AddMinutes(1);
+        });
 
     private static void SaveElsewhere(TempVault fixture, string title)
     {
