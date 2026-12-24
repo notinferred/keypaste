@@ -672,13 +672,14 @@ public sealed class FieldTypeRequestTests : IDisposable
 
     /// <summary>Another keypaste can strip a variable's type from the file, and the rules remember the stricter one they saw.</summary>
     [Fact]
-    public async Task A_run_is_refused_a_type_it_never_receives_by_default_even_under_an_Allow()
+    public async Task A_run_is_refused_a_type_it_never_receives_by_default_even_when_a_rule_asks_for_it()
     {
         var variable = AgentRules.RecordKey(_vault.EntryUuid(new EntryName("env/acme-api", "variables"))!, "DATABASE_URL");
         _rules.Rules = AgentRules.Defaults
             .Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [variable] = FieldType.PrivateKey })
             .WithRun(_agent, run: true)
-            .Setting(Every(FieldType.PrivateKey), AccessRule.Allow, confirmed: true);
+            .Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true)
+            .Setting(Every(FieldType.PrivateKey), AccessRule.Ask, confirmed: true);
 
         var reply = await RunAsync();
 
