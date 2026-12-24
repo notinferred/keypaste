@@ -6,6 +6,7 @@ using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 
@@ -294,6 +295,13 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsReview), nameof(IsEmpty))]
     internal partial IReadOnlyList<GuessedFieldRow> GuessedFields { get; private set; } = [];
+
+    /// <summary>The confirmation a guessed type that gives agents more waits on, or null while none does.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLoosening))]
+    internal partial LooseningForm? Loosening { get; private set; }
+
+    internal bool ShowsLoosening => Loosening is not null;
 
     /// <summary>Every item left out of Security's checks by its mark in the vault, in one place, each with Put back.</summary>
     [ObservableProperty]
@@ -632,6 +640,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Shows the last check's findings, each dismissed or not, without reading the vault again.</summary>
     private void Show()
     {
+        // A lock ends the question, and what a check finds can change what it asked.
+        Loosening = null;
+
         byte[]? key;
         string? keyfile;
         VaultKeyDerivation? derivation;
@@ -890,9 +901,10 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
     /// <summary>
     /// Confirms a guessed field's type as it is, so it is no longer marked guessed, and records it as set in this computer's app, so a
-    /// looser type written there later keeps this one until confirmed again; then checks again.
+    /// looser type written there later keeps this one until confirmed again; then checks again. One that gives agents more than the type
+    /// held here is asked about first.
     /// </summary>
-    internal async Task ConfirmTypeAsync(GuessedFieldRow row)
+    internal async Task ConfirmTypeAsync(GuessedFieldRow row, bool confirmed = false)
     {
         if (Find(row.Finding.EntryUuid, row.Entry) is not { } name)
         {
@@ -901,6 +913,21 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         var field = row.Finding.Field;
         var type = row.Finding.Type;
+
+        if (!confirmed && TypeLoosening.From(_session, row.Finding.EntryUuid, field, type, type) is { } from)
+        {
+            Loosening = TypeLoosening.Ask(
+                _session,
+                row.Finding.Projects,
+                [(field, from, type)],
+                new RelayCommand(() =>
+                {
+                    Loosening = null;
+                    _ = ConfirmTypeAsync(row, confirmed: true);
+                }),
+                new RelayCommand(() => Loosening = null));
+            return;
+        }
 
         // Only the type the finding showed is confirmed: one changed since, here or by another program, is checked again instead.
         var write = await _session.WriteAsync(

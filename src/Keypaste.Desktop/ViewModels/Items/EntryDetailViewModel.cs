@@ -2657,12 +2657,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         // Bind approval to the row and the exact change shown, even if the edit changes while the question is open.
         var looser = AllEditedFields.Where(row => !row.IsNew && row.TypeChanged && !row.LooseningConfirmed)
-            .Select(row => (Row: row, Name: row.Name.Trim(), From: HeldTypeOf(row.OpenedName!) is { } held ? FieldTypes.Stricter(row.OpenedType, held) : row.OpenedType, row.Type))
-            .Where(change => Loosens(change.From, change.Type)).ToList();
+            .Select(row => (Row: row, Name: row.Name.Trim(), From: TypeLoosening.From(_session, _uuid, row.OpenedName!, row.OpenedType, row.Type), row.Type))
+            .Where(change => change.From is not null).ToList();
 
         if (looser.Count > 0)
         {
-            AskLoosening([.. looser.Select(change => (change.Name, change.From, change.Type))], () =>
+            AskLoosening([.. looser.Select(change => (change.Name, change.From!.Value, change.Type))], () =>
             {
                 if (_disposed || !SaveCommand.CanExecute(null) || looser.Any(change => !AllEditedFields.Contains(change.Row)))
                 {
