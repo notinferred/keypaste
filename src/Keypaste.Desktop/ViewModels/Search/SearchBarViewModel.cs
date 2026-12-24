@@ -34,13 +34,25 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private readonly List<SearchTerm> _keptTerms = [];
     private bool _settingText;
 
-    // The item Return would have copied went with its vault, so nothing is copied until the person chooses, types or starts again.
-    private bool _awaitsChoice;
+    private ChoiceState _choice;
 
     internal SearchBarViewModel(ISearchBarHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
         _host = host;
+    }
+
+    /// <summary>Who settled what Return acts on in the suggestions; only the person's own act moves it on from Gone.</summary>
+    private enum ChoiceState
+    {
+        /// <summary>A search nobody has chosen in, whose first item a copy takes.</summary>
+        Untouched,
+
+        /// <summary>The person moved to a suggestion.</summary>
+        Picked,
+
+        /// <summary>What a copy would have taken left the suggestions, so none is taken until the person moves to one or searches anew.</summary>
+        Gone,
     }
 
     /// <summary>What is typed, which suggests as it changes and searches on Return.</summary>
@@ -347,9 +359,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal void Start(bool handsBack)
     {
         HandsBack = handsBack;
-        _awaitsChoice = false;
         SetText(Query);
-        Refresh();
+        Refresh(anew: true);
     }
 
     /// <summary>The list's search changed outside the bar, so the bar says it.</summary>
@@ -378,7 +389,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
         else
         {
-            SearchIn(scope);
+            SearchIn(scope, asked: false);
         }
     }
 
@@ -413,34 +424,27 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         Scope = ScopeOfPlace();
         ReadFilterChoicesAgain();
 
+        ReadAgainInPlace();
+    }
+
+    /// <summary>The suggestions read again under what is typed, for a change the person didn't make in the search, leaving the dropdown open or closed as it is.</summary>
+    private void ReadAgainInPlace()
+    {
+        // The field's focus reads them again, with nothing chosen.
         if (!IsFocused)
         {
             Suggestions = [];
+            _choice = _choice == ChoiceState.Picked ? ChoiceState.Gone : _choice;
             return;
         }
 
         var wasOpen = IsDropdownOpen;
-        var chosen = Active;
-        var copied = Copied;
-        Rebuild();
-        var still = Suggestions.FirstOrDefault(row => chosen is not null && row.IsSameAs(chosen));
-
-        _awaitsChoice |= chosen is not null ? still is null : copied is not null && Copied?.IsSameAs(copied) != true;
-
-        if (still is not null)
-        {
-            still.IsActive = true;
-        }
-        else
-        {
-            ChooseFirstToCopy();
-        }
-
+        ReadSuggestions(anew: false);
         IsDropdownOpen = wasOpen && Suggestions.Count > 0;
     }
 
     /// <summary>What Return copies while handing back, and ⌘Return always: the suggestion chosen, or the first item of a search nobody has chosen in; null when that is no item.</summary>
-    private SearchSuggestion? Copied => (Active ?? (_awaitsChoice ? null : Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item))) is { Item: not null } row ? row : null;
+    private SearchSuggestion? Copied => (Active ?? (_choice == ChoiceState.Gone ? null : Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item))) is { Item: not null } row ? row : null;
 
     /// <summary>The form's lists hold no folder or field name of a vault that is gone; one chosen from it goes back to Any, unless the bar's own text says it.</summary>
     private void ReadFilterChoicesAgain()
@@ -474,8 +478,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     {
         if (!_settingText)
         {
-            _awaitsChoice = false;
-            Refresh();
+            Refresh(anew: true);
         }
     }
 
@@ -490,14 +493,18 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (value)
         {
             IsFilterOpen = false;
-            _awaitsChoice = false;
-            Refresh();
+            Refresh(anew: _choice == ChoiceState.Untouched);
         }
         else
         {
             // A click elsewhere ends what the search shortcut began, without a copy.
             IsDropdownOpen = false;
             HandsBack = false;
+
+            if (_choice == ChoiceState.Untouched)
+            {
+                Activate(null);
+            }
         }
     }
 
@@ -508,20 +515,70 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         _settingText = false;
     }
 
-    /// <summary>Rebuilds the dropdown for what is typed, and opens it while the field has the keyboard.</summary>
-    private void Refresh()
+    /// <summary>Reads the suggestions for what is typed, and opens the dropdown while the field has the keyboard.</summary>
+    private void Refresh(bool anew)
     {
-        Rebuild();
-        ChooseFirstToCopy();
+        ReadSuggestions(anew);
         IsDropdownOpen = DropsDown;
     }
 
     /// <summary>
-    /// The dropdown's rows for what is typed, leaving it open or closed: with nothing typed, Recent searches,
+    /// The one way the suggestions are read, so that no reading chooses for the person: what was chosen stays chosen, and once it is no
+    /// longer listed nothing is. Only a search begun <paramref name="anew"/> has its first item chosen for it, and only while handing back.
+    /// </summary>
+    private void ReadSuggestions(bool anew)
+    {
+        var (chosen, copied) = (Active, Copied);
+        Suggestions = Suggest();
+
+        if (anew)
+        {
+            _choice = ChoiceState.Untouched;
+
+            // Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.
+            if (HandsBack && Copied is { } first)
+            {
+                Activate(first);
+                Announcement = first.ToString();
+            }
+
+            return;
+        }
+
+        if ((chosen ?? copied) is not { } kept)
+        {
+            return;
+        }
+
+        if (chosen is null ? Copied?.IsSameAs(kept) != true : !Suggestions.Any(row => row.IsSameAs(kept)))
+        {
+            _choice = ChoiceState.Gone;
+
+            if (chosen is not null)
+            {
+                Announcement = UseText.ItemsSelected(0);
+            }
+        }
+        else if (chosen is not null)
+        {
+            Activate(Suggestions.First(row => row.IsSameAs(kept)));
+        }
+    }
+
+    private void Activate(SearchSuggestion? chosen)
+    {
+        foreach (var row in Suggestions)
+        {
+            row.IsActive = ReferenceEquals(row, chosen);
+        }
+    }
+
+    /// <summary>
+    /// The dropdown's rows for what is typed: with nothing typed, Recent searches,
     /// Last used and Saved searches, each under its heading; while typing, the folders, tags and websites the word fits, then the
     /// items found, then Search and Save this search; a line parts each group from the one above.
     /// </summary>
-    private void Rebuild()
+    private List<SearchSuggestion> Suggest()
     {
         var typed = Text.Trim();
         List<SearchSuggestion> rows = [];
@@ -567,17 +624,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         Group(actions);
-        Suggestions = rows;
-    }
-
-    /// <summary>Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.</summary>
-    private void ChooseFirstToCopy()
-    {
-        if (HandsBack && !_awaitsChoice && Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item) is { } first)
-        {
-            first.IsActive = true;
-            Announcement = first.ToString();
-        }
+        return rows;
     }
 
     /// <summary>
@@ -743,16 +790,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         IsDropdownOpen = true;
-        _awaitsChoice = false;
+        _choice = ChoiceState.Picked;
         var at = rows.FindIndex(row => row.IsActive);
         var next = at < 0 ? (by > 0 ? 0 : rows.Count - 1) : ((at + by) % rows.Count + rows.Count) % rows.Count;
 
-        foreach (var row in rows)
-        {
-            row.IsActive = false;
-        }
-
-        rows[next].IsActive = true;
+        Activate(rows[next]);
         Announcement = rows[next].ToString();
     }
 
@@ -769,7 +811,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
                 return;
             }
 
-            if (command || _awaitsChoice)
+            if (command || _choice == ChoiceState.Gone)
             {
                 return;
             }
@@ -835,10 +877,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
                 break;
             case SuggestionKind.Item:
                 IsDropdownOpen = false;
+                ForgetChoice();
                 _host.Open(suggestion.Item!);
                 break;
             case SuggestionKind.Folder or SuggestionKind.SmartGroup:
                 IsDropdownOpen = false;
+                ForgetChoice();
                 SetText(string.Empty);
                 Query = string.Empty;
                 _host.Open(suggestion.Place!);
@@ -848,6 +892,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
                 break;
             case SuggestionKind.SaveSearch:
                 IsDropdownOpen = false;
+                ForgetChoice();
                 _host.SaveSearch();
                 break;
             case SuggestionKind.Heading:
@@ -858,6 +903,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
+    /// <summary>The person's choice was acted on, so the next one starts over.</summary>
+    private void ForgetChoice()
+    {
+        _choice = ChoiceState.Untouched;
+        Activate(null);
+    }
+
     /// <summary>A recent search's end button: forgets it.</summary>
     [RelayCommand]
     private void Act(SearchSuggestion suggestion)
@@ -865,7 +917,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (suggestion.Kind == SuggestionKind.Recent)
         {
             _host.ForgetSearch(suggestion.Text);
-            Refresh();
+            Refresh(anew: false);
         }
     }
 
@@ -880,10 +932,11 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private void ChooseScope(SearchScope scope)
     {
         _choseScope = true;
-        SearchIn(scope);
+        SearchIn(scope, asked: true);
     }
 
-    private void SearchIn(SearchScope scope)
+    /// <summary>Searches another scope: the person <paramref name="asked"/> for it, or the one in force is no longer offered, which leaves what is being typed alone.</summary>
+    private void SearchIn(SearchScope scope, bool asked)
     {
         if (scope == Scope || !OfferedScopes.Contains(scope))
         {
@@ -893,7 +946,16 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (!IsSearching)
         {
             Scope = scope;
-            Refresh();
+
+            if (asked)
+            {
+                Refresh(anew: false);
+            }
+            else
+            {
+                ReadAgainInPlace();
+            }
+
             return;
         }
 
@@ -902,14 +964,23 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         _host.BeforeSearch(() =>
         {
             Scope = scope;
-            RunNow(query);
+
+            if (asked)
+            {
+                RunNow(query, anew: false);
+            }
+            else
+            {
+                _host.Run(query, Scope);
+                ReadAgainInPlace();
+            }
         });
     }
 
     /// <summary>Searches the list, and keeps the search among recent ones when it found something.</summary>
-    internal void Run(string text) => _host.BeforeSearch(() => RunNow(text.Trim()));
+    internal void Run(string text) => _host.BeforeSearch(() => RunNow(text.Trim(), anew: true));
 
-    private void RunNow(string query)
+    private void RunNow(string query, bool anew)
     {
         IsDropdownOpen = false;
         HandsBack = false;
@@ -919,8 +990,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         var found = _host.Run(query, Scope);
 
         // The menu is made again for the search now in effect, so ↓ or the next focus offers Save this search; it stays closed until then.
-        _awaitsChoice = false;
-        Rebuild();
+        ReadSuggestions(anew);
         Announcement = UseText.Results(found);
 
         if (found > 0 && query.Length > 0)
@@ -946,7 +1016,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         SetText(string.Empty);
         Query = string.Empty;
         _host.Run(string.Empty, Scope);
-        Refresh();
+        Refresh(anew: true);
     }
 
     private async Task CopyAsync(EntryRow item, SearchCopy what)

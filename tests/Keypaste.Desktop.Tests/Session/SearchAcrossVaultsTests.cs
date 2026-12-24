@@ -349,6 +349,147 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Assert.NotNull(clipboard.Content);
     }
 
+    /// <summary>
+    /// Only the person moves the choice: whatever else happens, in whatever order, the suggestion chosen stays chosen or nothing is, what is
+    /// typed stays, and a copy takes the item shown chosen or none.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Orders))]
+    public async Task Nothing_but_the_person_moves_the_choice(int order)
+    {
+        var random = new Random(order);
+        var clipboard = new FakeClipboard();
+        using var shell = Shell(favorites: random.Next(4) == 0, third: random.Next(2) == 0, clipboard, two: true);
+        var passwords = new Dictionary<string, string> { ["example"] = TempVault.ExamplePassword, ["example-two"] = "hidden-example-two", ["example-acme"] = "hidden-acme", ["example-third"] = "hidden-third" };
+        var bar = shell.SearchBar;
+        var handsBack = random.Next(3) > 0;
+        bar.IsFocused = true;
+        bar.Start(handsBack);
+        bar.Text = "example";
+        List<string> done = [];
+        var added = 0;
+
+        for (var step = 0; step < 14; step++)
+        {
+            if (random.Next(4) == 0)
+            {
+                bar.MoveActive(random.Next(2) == 0 ? 1 : -1);
+                done.Add("move to " + Chosen());
+                continue;
+            }
+
+            var (before, open, typed) = (Chosen(), bar.IsDropdownOpen, bar.Text);
+            done.Add(Happen(random.Next(9)));
+            Assert.True(Chosen() is not { } now || now == before, $"{before} became {Chosen()}: {string.Join(", ", done)}");
+            Assert.Equal((open, typed), (bar.IsDropdownOpen, bar.Text));
+        }
+
+        // Once without a tick and once after one, so a copy never outruns the lock either.
+        for (var last = 0; last < 2; last++)
+        {
+            var chosen = bar.Suggestions.FirstOrDefault(row => row.IsActive);
+            clipboard.Plant("someone else's");
+            await bar.ReturnAsync(command: true);
+            Assert.True(
+                clipboard.Content == "someone else's" || (chosen is null ? !done.Any(did => did.StartsWith("move", StringComparison.Ordinal)) : clipboard.Content == passwords.GetValueOrDefault(chosen.Text, "hidden-" + chosen.Text)),
+                $"{chosen?.Text ?? "nothing"} chosen, another copied: {string.Join(", ", done)}");
+            Tick();
+        }
+
+        string? Chosen() => bar.Suggestions.SingleOrDefault(row => row.IsActive) is { } row ? row.Kind + " " + row.Text + " " + row.Item?.Uuid : null;
+
+        string Happen(int what)
+        {
+            var vault = random.Next(2) == 0 ? _acme : _third;
+            var name = ReferenceEquals(vault, _acme) ? "acme" : "third";
+
+            switch (what)
+            {
+                case 0 or 1 when vault.Session.IsUnlocked:
+                    _vaults.LockAlone(vault);
+                    return "lock " + name;
+                case 0 or 1 or 2 when !vault.Session.IsUnlocked:
+                    Unlock(vault, name);
+                    return "unlock " + name;
+                case 3:
+                    Edit(_personal, "note-" + added++);
+                    return "edit";
+                case 4:
+                    Edit(_personal, "example-more-" + added++);
+                    return "edit what is found";
+                case 5 when bar.OfferedScopes[random.Next(bar.OfferedScopes.Count)] is var scope:
+                    bar.ChooseScopeCommand.Execute(scope);
+                    return "scope " + scope;
+                case 6:
+                    shell.CountWhenAVaultChanged();
+                    return "hear of the vaults";
+                default:
+                    Tick();
+                    return "tick";
+            }
+        }
+    }
+
+    public static TheoryData<int> Orders => [.. Enumerable.Range(1, 60)];
+
+    /// <summary>The one vault left is edited, or merges another program's save, before the window hears that the other locked.</summary>
+    [Theory]
+    [InlineData("example-acme", false)]
+    [InlineData("example-acme", true)]
+    [InlineData("example-two", false)]
+    [InlineData("example-two", true)]
+    public async Task A_change_before_the_lock_is_heard_chooses_nothing_else(string picked, bool elsewhere)
+    {
+        var clipboard = new FakeClipboard();
+        using var shell = Shell(favorites: false, third: false, clipboard, two: true);
+        var bar = shell.SearchBar;
+        Pick(bar, handsBack: true, picked);
+        _vaults.LockAlone(_acme);
+
+        if (elsewhere)
+        {
+            using (var other = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+            {
+                other.AddEntry(new VaultEntry { Title = "synced", Password = "from-another-device" });
+                other.Save();
+            }
+
+            _personal.Session.Merge();
+            Assert.NotNull(_personal.Session.Unlocked!.Find(new EntryName(string.Empty, "synced")));
+        }
+        else
+        {
+            Edit(_personal, "notes");
+        }
+
+        var left = picked == "example-two" ? picked : null;
+        Assert.Equal(left, bar.Suggestions.SingleOrDefault(row => row.IsActive)?.Text);
+        Tick();
+        Assert.Equal(left, bar.Suggestions.SingleOrDefault(row => row.IsActive)?.Text);
+        Assert.StartsWith(left ?? UseText.ItemsSelected(0), bar.Announcement, StringComparison.Ordinal);
+        await bar.ReturnAsync(command: false);
+        Assert.Equal(left is null ? null : "hidden-example-two", clipboard.Content);
+    }
+
+    /// <summary>The vault in view locks with the choice in the other: Return copies that item or nothing, and never runs a search in its place.</summary>
+    [Fact]
+    public async Task Return_runs_no_search_once_the_vault_in_view_locked()
+    {
+        var clipboard = new FakeClipboard();
+        using var shell = Shell(favorites: false, third: false, clipboard, two: true);
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        shell.SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        Pick(shell.SearchBar, handsBack: true, "example-two");
+        Leave(shell, close: false);
+        await shell.SearchBar.ReturnAsync(command: false);
+
+        Assert.Equal((true, string.Empty), (shell.SearchBar.HandsBack, shell.SearchBar.Query));
+        Assert.True(clipboard.Content is null or "hidden-example-two", "Return copied another item");
+    }
+
+    private static void Edit(OpenVault open, string title) =>
+        Assert.Equal(WriteOutcome.Saved, open.Session.Write(vault => { vault.AddEntry(new VaultEntry { Title = title, Password = "hidden-" + title }); return true; }, added => added).Outcome);
+
     /// <summary>Between a lock and the window hearing of it, Return copies nothing either.</summary>
     [Fact]
     public async Task Return_copies_nothing_from_a_vault_that_has_just_locked()
@@ -370,8 +511,7 @@ public sealed class SearchAcrossVaultsTests : IDisposable
     [Fact]
     public void A_choice_stays_when_the_only_other_vault_locks()
     {
-        using var shell = Shell(favorites: false, third: false);
-        Assert.Equal(WriteOutcome.Saved, _personal.Session.Write(vault => { vault.AddEntry(new VaultEntry { Title = "example-two", Password = "hidden-two" }); return true; }, added => added).Outcome);
+        using var shell = Shell(favorites: false, third: false, two: true);
         var bar = shell.SearchBar;
 
         foreach (var title in new[] { "example", "example-two" })
@@ -501,10 +641,15 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Assert.Equal(UnlockOutcome.Opened, vault.Session.TryUnlock(PathOf(name), master.Value));
     }
 
-    private ShellViewModel Shell(bool favorites, bool third, IAppClipboard? clipboard = null)
+    private ShellViewModel Shell(bool favorites, bool third, IAppClipboard? clipboard = null, bool two = false)
     {
         Unlock(_personal, Path.GetFileNameWithoutExtension(_fixture.Path_));
         Unlock(_acme, "acme");
+
+        if (two)
+        {
+            Edit(_personal, "example-two");
+        }
 
         if (third)
         {
