@@ -74,23 +74,7 @@ internal sealed partial class EntryDetailViewModel
             : $"keypaste can't show this field's one-time code. {refusal} Edit the field to correct it.").Text;
 
     /// <summary>The type this computer's app recorded for a field, which agents get it as while a looser one set elsewhere waits; null when none is.</summary>
-    internal FieldType? HeldTypeOf(string field)
-    {
-        if (_uuid is not { Length: > 0 } uuid)
-        {
-            return null;
-        }
-
-        try
-        {
-            using var read = _session.Read();
-            return read.Vault is { } vault ? _session.ReadAgentRules(vault).ConfirmedFor(uuid, field) : null;
-        }
-        catch (VaultException)
-        {
-            return null;
-        }
-    }
+    internal FieldType? HeldTypeOf(string field) => TypeLoosening.HeldFor(_session, _uuid, field);
 
     /// <summary>
     /// The line under a Special type's row saying what agents get: its default, or once the person loosened the type's
@@ -441,63 +425,18 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool ShowsLoosening => Loosening is not null;
 
-    /// <summary>
-    /// Whether a field going from one type to another gives agents more: a type less strict, or one that leaves a Private key, a Passkey or a
-    /// one-time code, whose stored value no rule for every type releases.
-    /// </summary>
-    internal static bool Loosens(FieldType from, FieldType to) =>
-        from != to && (FieldTypes.Strictness(to) < FieldTypes.Strictness(from) || from is FieldType.PrivateKey or FieldType.Passkey or FieldType.OneTimeCode);
-
     /// <summary>Puts type changes that give agents more to the person, as the rules' sheet does, naming what agents then get; Cancel keeps the types.</summary>
-    private void AskLoosening(List<(string Field, FieldType From, FieldType To)> changes, Action confirmed)
-    {
-        AgentRules? rules = null;
-
-        try
-        {
-            using var read = _session.Read();
-            rules = read.Vault is { } vault ? _session.ReadAgentRules(vault) : null;
-        }
-        catch (VaultException)
-        {
-            // Said by the defaults when the rules can't be read.
-        }
-
-        var projects = ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag));
-        var statement = string.Join(" ", changes.Select(change => GetsAfter(rules, projects, change)));
-        var first = changes[0];
-        var title = changes.Count == 1
-            ? UseText.ChangeFieldType(EntryNameSanitizer.Sanitize(first.Field).Text, FieldTypeWords.Name(first.To))
-            : UseText.ChangeFieldsTypes(changes.Count);
-        Loosening = new LooseningForm(
-            title,
-            statement,
-            [.. changes.Select(change => new LooseningFact(EntryNameSanitizer.Sanitize(change.Field).Text, $"{FieldTypeWords.Name(change.From)} → {FieldTypeWords.Name(change.To)}"))],
-            changes.Count == 1 ? UseText.MakeIt(FieldTypeWords.Name(first.To)) : Strings.ChangeTypes,
-            Strings.ChangeTheTypeBackToGiveLess,
+    private void AskLoosening(IReadOnlyList<(string Field, FieldType From, FieldType To)> changes, Action confirmed) =>
+        Loosening = TypeLoosening.Ask(
+            _session,
+            ProjectTag.ProjectsOf(Tags.Select(chip => chip.Tag)),
+            changes,
             new RelayCommand(() =>
             {
                 Loosening = null;
                 confirmed();
             }),
             new RelayCommand(() => Loosening = null));
-    }
-
-    /// <summary>What agents get from a field once it has its new type, naming the agent the rules give the most.</summary>
-    private static string GetsAfter(AgentRules? rules, IReadOnlyList<string> projects, (string Field, FieldType From, FieldType To) change)
-    {
-        var target = new RuledType(change.To);
-        var (decided, agent) = rules?.LoosestFor(target, projects) ?? (new DecidedRule(target.Default, RuleLevel.Default, target, target.Release), null);
-        var who = agent is { } named ? EntryNameSanitizer.Sanitize(named, AgentNames.MaximumLength).Text : Strings.EveryAgentInASentence;
-        var field = EntryNameSanitizer.Sanitize(change.Field).Text;
-
-        return decided.Rule switch
-        {
-            AccessRule.Allow => UseText.AsTypeGetsWithoutAsking(FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
-            AccessRule.Ask => UseText.AsTypeIsAsked(FieldTypeWords.Name(change.To), who, field, FieldTypes.Gives(decided.Release)),
-            _ => UseText.AsTypeAgentsDontGet(FieldTypeWords.Name(change.To), field),
-        };
-    }
 
     /// <summary>
     /// Gives a field another type from Type and rules, protecting it as the type says, and records the type on this computer. Agents get it
@@ -513,11 +452,9 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
-        var decides = row.HeldAs ?? row.Type;
-
-        if (!confirmed && Loosens(decides, type))
+        if (!confirmed && TypeLoosening.From(_session, _uuid, row.Name, row.Type, type) is { } from)
         {
-            AskLoosening([(row.Name, decides, type)], () => _ = RetypeFieldAsync(row, type, showsNote, confirmed: true));
+            AskLoosening([(row.Name, from, type)], () => _ = RetypeFieldAsync(row, type, showsNote, confirmed: true));
             return;
         }
 
