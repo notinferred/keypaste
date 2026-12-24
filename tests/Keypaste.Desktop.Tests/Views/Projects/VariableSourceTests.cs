@@ -9,6 +9,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.Tests.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -312,6 +313,87 @@ public sealed class VariableSourceTests
         shell.Settle();
 
         Assert.Contains(shell.Shell.Toasts.Shown, shown => shown.Message == "Took Resend out of prod. The item and its fields stay.");
+    });
+
+    /// <summary>A change still waiting its turn at a lock writes nothing, and what it was about is named for the notice after the unlock.</summary>
+    [Theory]
+    [InlineData("take out", "Resend")]
+    [InlineData("undo", "Resend")]
+    [InlineData("add", "Spare")]
+    [InlineData("rename stage", "billing")]
+    [InlineData("remove stage", "billing")]
+    [InlineData("delete", "billing")]
+    public Task A_change_waiting_at_a_lock_writes_nothing_and_is_named(string change, string named) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-project-lock-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { Title = "Spare" });
+        });
+        var project = shell.OpenProject();
+        var path = shell.Session.VaultPath!;
+
+        if (change == "undo")
+        {
+            await TakeOut(project);
+            shell.Settle();
+        }
+
+        var before = Held(shell.Session.Unlocked!);
+        List<string?> lost = [];
+        shell.Session.NotSavedAtLock += (_, dropped) =>
+        {
+            lock (lost)
+            {
+                lost.Add(dropped.Item);
+            }
+        };
+        using var held = LockDuringASaveTests.Held.At(shell.Session.Unlocked!, "writing");
+        var saving = shell.Session.WriteAsync(vault => vault.AddTag(_backup, "first"), added => added);
+        held.WaitUntilReached();
+        var waiting = Start();
+
+        var locking = shell.Session.LockAsync(VaultLockReason.Manual);
+        held.Release();
+        await locking;
+        await saving;
+        await waiting;
+        await shell.Session.WritingAsync(() => true);
+
+        Assert.Equal([named], lost);
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Contains("first", reopened.Tags(_backup)!);
+        Assert.Equal(before, Held(reopened));
+
+        Task Start()
+        {
+            switch (change)
+            {
+                case "take out":
+                    return TakeOut(project);
+                case "undo":
+                    shell.Shell.Toasts.Shown.Single(shown => shown.HasOffer).ActCommand.Execute(null);
+                    return Task.CompletedTask;
+                case "add":
+                    project.BeginAddEntryToStageCommand.Execute(null);
+                    return project.AddItemCommand.ExecuteAsync(project.EntryCandidates.Single(candidate => candidate.Display == "Spare"));
+                case "rename stage":
+                    project.BeginRenameStage("prod");
+                    project.StageRenameTo = "release";
+                    project.ConfirmRenameStageCommand.Execute(null);
+                    Assert.True(project.IsConfirmingLoosening);
+                    return project.ConfirmRenameStageCommand.ExecuteAsync(null);
+                case "remove stage":
+                    project.BeginRemoveStage("dev");
+                    return project.ConfirmRemovalCommand.ExecuteAsync(null);
+                default:
+                    project.BeginDeleteCommand.Execute(null);
+                    return project.ConfirmRemovalCommand.ExecuteAsync(null);
+            }
+        }
+
+        static List<string> Held(Vault vault) =>
+            [.. ProjectCatalog.Read(vault).Find("billing")!.Environments.SelectMany(stage => stage.Members.Select(item => $"{stage.Name}: {item.Title}"))];
     });
 
     [Fact]

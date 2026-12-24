@@ -173,6 +173,7 @@ internal sealed partial class EnvProjectViewModel
         var shown = EntryNameSanitizer.Sanitize(stage).Text;
 
         if (await RetagAsync(
+            chosen.Entry,
             vault =>
             {
                 joined = ProjectTagChange.Preview(vault, chosen.Entry, [tag], adding: true)?.Fields ?? [];
@@ -194,6 +195,7 @@ internal sealed partial class EnvProjectViewModel
         var shown = EntryNameSanitizer.Sanitize(stage).Text;
 
         if (await RetagAsync(
+            item,
             vault =>
             {
                 var held = vault.Tags(item) ?? [];
@@ -225,10 +227,10 @@ internal sealed partial class EnvProjectViewModel
     }
 
     /// <summary>Changes an item's tags at once, or says why nothing changed.</summary>
-    private async Task<bool> RetagAsync(Func<Vault, bool> edit, string unchanged)
+    private async Task<bool> RetagAsync(EntryName item, Func<Vault, bool> edit, string unchanged)
     {
         var save = Setup.PrepareSave();
-        var write = await save.WriteAsync(edit).ConfigureAwait(true);
+        var write = await save.WriteAsync(edit, DroppedEdit.Of(_session.Identity, item)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave ? unchanged : write.Problem("make this change again");
         _report(problem);
 
@@ -257,7 +259,7 @@ internal sealed partial class EnvProjectViewModel
         async Task UndoAsync()
         {
             var save = Setup.PrepareSave();
-            var write = await save.WriteAsync(vault => undo(vault, tags)).ConfigureAwait(true);
+            var write = await save.WriteAsync(vault => undo(vault, tags), DroppedEdit.Of(_session.Identity, item)).ConfigureAwait(true);
 
             if (write.Outcome == WriteOutcome.NothingToSave)
             {

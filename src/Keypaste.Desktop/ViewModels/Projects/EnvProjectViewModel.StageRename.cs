@@ -131,7 +131,7 @@ internal sealed partial class EnvProjectViewModel
         var folders = LinkedFolders();
         var endGrants = TerminalGrantsOf?.Invoke(Name, rename.Stage);
         string? stopped = null;
-        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
         if (write.Outcome != WriteOutcome.Saved)
         {
