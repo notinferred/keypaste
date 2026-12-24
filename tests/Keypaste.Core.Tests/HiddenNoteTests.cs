@@ -100,6 +100,8 @@ public sealed class HiddenNoteTests : IDisposable
     [InlineData("{\"version\":2,\"notes\":[\"Notes\"]}")]
     [InlineData("[\"Notes\",{\"until\":\"2030-01-01\"}]")]
     [InlineData("[1,null]")]
+    [InlineData("""["\ud800"]""")]
+    [InlineData("""["Meeting notes","\ud800"]""")]
     public void AMarkThisVersionCannotRead_HidesEveryNote_AndIsWrittenBackUnchanged(string mark)
     {
         InFile(VaultPath, entry => entry.CustomData.Set(_mark, mark));
@@ -220,16 +222,41 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.DoesNotContain(vault.Fields(_item)!, field => field.IsMarkedHidden);
     }
 
+    /// <summary>The oldest version was kept before the notes were hidden, so only the item's own mark says they are.</summary>
     [Fact]
-    public void EmptiedNotes_AreForgotten()
+    public void EmptiedNotes_StayHidden_WhileAVersionInHistoryHoldsThem()
     {
-        using var vault = Open();
-        Assert.True(vault.SetNoteHidden(_item, PwDefs.NotesField, hidden: true));
+        using (var vault = Open())
+        {
+            Assert.True(vault.SetNoteHidden(_item, PwDefs.NotesField, hidden: true));
+            vault.EditItem(_item, new ItemEdit { Notes = "" });
+            vault.Save();
+        }
 
-        vault.EditItem(_item, new ItemEdit { Notes = "" });
-        vault.EditItem(_item, new ItemEdit { Notes = "new" });
+        using (var vault = Open())
+        {
+            Assert.False(vault.ReadHistory(_item)![^1].Notes.IsMarkedHidden);
+            Assert.Equal(_notes, vault.ReadHistory(_item)![^1].Fields.Notes);
+            Assert.True(vault.NotesField(_item)!.IsMarkedHidden);
+            vault.EditItem(_item, new ItemEdit { Username = "kim" });
+            vault.EditItem(_item, new ItemEdit { Notes = "new" });
+            Assert.Equal((true, false), Hidden(vault));
+            vault.Save();
+        }
 
-        Assert.Equal((false, false), Hidden(vault));
+        InFile(VaultPath, entry =>
+        {
+            entry.History.Clear();
+            entry.Strings.Set(PwDefs.NotesField, new KeePassLib.Security.ProtectedString(false, string.Empty));
+        });
+
+        using (var vault = Open())
+        {
+            // The version the first edit keeps has no notes either, so nothing is left to hide.
+            vault.EditItem(_item, new ItemEdit { Username = "alex" });
+            vault.EditItem(_item, new ItemEdit { Notes = "later" });
+            Assert.Equal((false, false), Hidden(vault));
+        }
     }
 
     [Fact]
@@ -296,6 +323,70 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.Equal("kim", there.Find(_item)!.Username);
         Assert.Empty(report!.Conflicts);
         Assert.Single(report.Combined);
+    }
+
+    /// <summary>Hidden on one copy and renamed on the other, in either order and on either side: it stays hidden under its new name.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AMerge_KeepsANoteHidden_WhenTheOtherCopyRenamedIt(bool hiddenHere, bool hiddenFirst)
+    {
+        File.Copy(VaultPath, OtherPath);
+        using var here = Open();
+        using var there = Open(OtherPath);
+        var (hiding, renaming) = hiddenHere ? (here, there) : (there, here);
+
+        foreach (var hides in new[] { hiddenFirst, !hiddenFirst })
+        {
+            _clock.Advance(TimeSpan.FromMinutes(1));
+
+            if (hides)
+            {
+                Assert.True(hiding.SetNoteHidden(_item, _custom, hidden: true));
+                hiding.Save();
+            }
+            else
+            {
+                renaming.EditItem(_item, new ItemEdit { Fields = [new FieldEdit(_custom, "Minutes"), new FieldEdit(null, "Other", "another note", Type: FieldType.Note)] });
+                renaming.Save();
+            }
+        }
+
+        Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out _));
+
+        var fields = there.Fields(_item)!.ToDictionary(field => field.Name);
+        Assert.DoesNotContain(_custom, fields.Keys);
+        Assert.Equal(_value, there.ReadField(_item, "Minutes"));
+        Assert.True(fields["Minutes"].IsMarkedHidden);
+        Assert.False(fields["Other"].IsMarkedHidden);
+    }
+
+    /// <summary>Both copies held it hidden and one showed it, then renamed it: it is shown.</summary>
+    [Fact]
+    public void AMerge_DoesNotHideAgain_ANoteShownThenRenamed()
+    {
+        using (var vault = Open())
+        {
+            Assert.True(vault.SetNoteHidden(_item, _custom, hidden: true));
+            vault.Save();
+        }
+
+        File.Copy(VaultPath, OtherPath);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        using var here = Open();
+        using var there = Open(OtherPath);
+        Assert.True(here.SetNoteHidden(_item, _custom, hidden: false));
+        here.EditItem(_item, new ItemEdit { Fields = [new FieldEdit(_custom, "Minutes")] });
+        here.Save();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        there.EditItem(_item, new ItemEdit { Username = "kim" });
+        there.Save();
+
+        Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out _));
+
+        Assert.False(there.Fields(_item)!.Single(field => field.Name == "Minutes").IsMarkedHidden);
     }
 
     /// <summary>Shown on one copy after both held it hidden, and edited on the other: it is shown.</summary>

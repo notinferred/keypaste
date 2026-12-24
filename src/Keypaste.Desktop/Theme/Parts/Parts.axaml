@@ -26,7 +26,7 @@
     </Setter>
   </ControlTheme>
 
-  <!-- A generator preview or opened Note accepts a selection only while revealed. -->
+  <!-- A generator preview accepts a selection only while revealed. -->
   <ControlTheme x:Key="{x:Type ctl:SelectableReveal}" TargetType="ctl:SelectableReveal">
     <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />

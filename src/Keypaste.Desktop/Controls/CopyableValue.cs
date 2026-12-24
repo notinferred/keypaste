@@ -197,10 +197,10 @@ internal sealed class CopyableValue : FieldCell
     /// <summary>Whether the copy icon shows its check.</summary>
     internal bool ShowsCheck => _copiedGlyph.IsVisible;
 
-    /// <summary>The masked cell it holds, which the eye shows and hides.</summary>
     private SelectableTextBlock? TextCell =>
         Content is SelectableTextBlock cell ? cell : (Content as ILogical)?.GetLogicalDescendants().OfType<SelectableTextBlock>().FirstOrDefault();
 
+    /// <summary>The masked cell it holds, which the eye shows and hides.</summary>
     private RevealedValue? MaskedCell =>
         Content is RevealedValue cell ? cell : (Content as ILogical)?.GetLogicalDescendants().OfType<RevealedValue>().FirstOrDefault();
 

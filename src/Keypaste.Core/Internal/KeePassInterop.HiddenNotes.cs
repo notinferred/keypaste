@@ -75,14 +75,16 @@ internal sealed partial class KeePassInterop
 
     private static bool HoldsNote(PwEntry entry, string field) => field == PwDefs.NotesField ? Holds(entry, field) : IsHeld(entry, field);
 
+    /// <summary>Whether a mark for this note still hides something: the entry holds it, or, for its own Notes, a version in History does.</summary>
+    private static bool KeepsNote(PwEntry entry, string field) =>
+        HoldsNote(entry, field) || (field == PwDefs.NotesField && entry.History.Any(version => Holds(version, field)));
+
     /// <summary>The names an entry's mark holds, or the mark as it is stored when it is not a list of names.</summary>
     private static HiddenNotes HiddenNotesOf(PwEntry entry)
     {
-        HashSet<string> names = new(StringComparer.Ordinal);
-
         if (entry.CustomData.Get(_hiddenNotes) is not { } stored)
         {
-            return new HiddenNotes(names, null);
+            return new HiddenNotes([], null);
         }
 
         try
@@ -91,16 +93,15 @@ internal sealed partial class KeePassInterop
 
             if (document.RootElement.ValueKind == JsonValueKind.Array && document.RootElement.EnumerateArray().All(name => name.ValueKind == JsonValueKind.String))
             {
-                names.UnionWith(document.RootElement.EnumerateArray().Select(name => name.GetString()!));
-                return new HiddenNotes(names, null);
+                return new HiddenNotes(new HashSet<string>(document.RootElement.EnumerateArray().Select(name => name.GetString()!), StringComparer.Ordinal), null);
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
-            // A later version may keep it in another form, so it is kept as it is.
+            // A later version may keep it in another form, so it is kept as it is. A name that is no text, such as half a character, is the InvalidOperationException.
         }
 
-        return new HiddenNotes(names, stored);
+        return new HiddenNotes([], stored);
     }
 
     private static void WriteHiddenNotes(PwEntry entry, HiddenNotes marked)
@@ -111,7 +112,7 @@ internal sealed partial class KeePassInterop
             return;
         }
 
-        List<string> held = [.. marked.Names.Where(name => HoldsNote(entry, name)).Order(StringComparer.Ordinal)];
+        List<string> held = [.. marked.Names.Where(name => KeepsNote(entry, name)).Order(StringComparer.Ordinal)];
 
         if (held.Count == 0)
         {
@@ -131,7 +132,7 @@ internal sealed partial class KeePassInterop
         entry.CustomData.Set(_hiddenNotes, Encoding.UTF8.GetString(buffer.WrittenSpan));
     }
 
-    /// <summary>Drops from the mark each note the entry no longer holds, so a later one of the same name starts readable.</summary>
+    /// <summary>Drops from the mark each note it no longer hides anything of (<see cref="KeepsNote"/>), so a later one of the same name starts readable.</summary>
     private static void PruneHiddenNotes(PwEntry entry)
     {
         if (entry.CustomData.Exists(_hiddenNotes))
@@ -150,6 +151,14 @@ internal sealed partial class KeePassInterop
             .Where(field => field.From is { } from && before.Contains(from) && field.To is not null && field.Type is null or FieldType.Note)
             .Select(field => field.To!));
         return new HiddenNotes(after, unread);
+    }
+
+    /// <summary>Marks a note hidden beside what the entry's mark already names, in custom data alone.</summary>
+    private static void MarkHidden(PwEntry entry, string field)
+    {
+        HiddenNotes marked = HiddenNotesOf(entry);
+        marked.Names.Add(field);
+        WriteHiddenNotes(entry, marked);
     }
 
     /// <summary>

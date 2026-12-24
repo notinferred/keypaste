@@ -566,8 +566,8 @@ internal sealed partial class KeePassInterop
 
         /// <summary>
         /// The hidden notes of two copies that are equal but for a mark a save wrote, or that both changed: one marked in either copy, unless the
-        /// other holds it readable and the latest version both keep had it hidden, so that copy showed it since. A mark this version can't read
-        /// is kept as it is.
+        /// other holds it readable and the latest version both keep had it hidden, so that copy showed it since. A note the other copy renamed
+        /// stays hidden under its new name. A mark this version can't read is kept as it is.
         /// </summary>
         private HiddenNotes MergedHiddenNotes(PwEntry mine, PwEntry theirs)
         {
@@ -577,10 +577,22 @@ internal sealed partial class KeePassInterop
             HiddenNotes either = own.With(other);
 
             either.Names.RemoveWhere(name => before.Contains(name) && (Shows(mine, own, name) || Shows(theirs, other, name)));
+
+            // One both kept hidden and one copy renamed took its mark along there, unless it was shown since.
+            either.Names.UnionWith(own.Names.Except(before, StringComparer.Ordinal).SelectMany(name => RenamedNotes(mine, name, theirs)));
+            either.Names.UnionWith(other.Names.Except(before, StringComparer.Ordinal).SelectMany(name => RenamedNotes(theirs, name, mine)));
             return either;
 
             static bool Shows(PwEntry copy, HiddenNotes hidden, string name) => !hidden.Hides(name) && HoldsNote(copy, name);
         }
+
+        /// <summary>The notes a copy holds that may be this one of the other copy, renamed: the same value under a name only that copy has, this name gone from it.</summary>
+        private static IEnumerable<string> RenamedNotes(PwEntry holder, string name, PwEntry renamer) =>
+            holder.Strings.Get(name) is { IsEmpty: false } value && !renamer.Strings.Exists(name)
+                ? FieldsOf(renamer)
+                    .Where(field => field.Type == FieldType.Note && !holder.Strings.Exists(field.Name) && value.Equals(renamer.Strings.Get(field.Name)!, false))
+                    .Select(field => field.Name)
+                : [];
 
         /// <summary>Whether a later copy keeps this version in its history, so nothing has happened to it since.</summary>
         private bool IsAncestor(PwEntry version, PwEntry later)

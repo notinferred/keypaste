@@ -385,6 +385,30 @@ public sealed class LongNoteTests
         }
     });
 
+    /// <summary>In an old version, hidden notes take a row as high as its hidden password; shown, they get the room the item's own page gives them.</summary>
+    [Fact]
+    public Task Hidden_notes_in_history_take_a_row_as_high_as_the_password() => HeadlessSession.On(() =>
+    {
+        using var shell = WithNote(Lines(3), hidden: true);
+        var detail = shell.OpenPane();
+        using (var read = shell.Session.Read())
+        {
+            Assert.Equal(ItemEditOutcome.Edited, read.Vault!.EditItem(_item, new ItemEdit { Notes = "short", Password = "another" }).Outcome);
+        }
+
+        detail.ReadAgain();
+        detail.History.ToggleCommand.Press();
+        detail.History.Selected = detail.History.Rows[0];
+        shell.Settle();
+        var rows = shell.Named<BoxedTable>("RevisionCard").GetVisualDescendants().OfType<FieldRow>().Where(row => row.IsEffectivelyVisible).ToDictionary(row => row.Label!);
+
+        Assert.Equal(rows["Password"].Bounds.Height, rows["Notes"].Bounds.Height, 1);
+
+        rows["Notes"].GetVisualDescendants().OfType<RevealedValue>().Single(value => value.IsEffectivelyVisible).BeginReveal();
+        shell.Settle();
+        Assert.Equal(rows["Password"].Bounds.Height + (2 * 18), rows["Notes"].Bounds.Height, 1);
+    });
+
     private static string Lines(int count) => string.Join('\n', Enumerable.Range(1, count).Select(line => $"{line:0000} check the light"));
 
     private static SecretEditor Editor(RenderedShell shell) =>

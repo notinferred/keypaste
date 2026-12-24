@@ -1138,7 +1138,7 @@
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Classes.in-cell="{Binding NotesHidden}" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
                             <Panel>
                               <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}" IsVisible="{Binding !NotesHidden}">
                                 <ctl:SelectableValueText x:Name="RevisionNotes" Classes="value lines" Text="{Binding DisplayNotes}" />
