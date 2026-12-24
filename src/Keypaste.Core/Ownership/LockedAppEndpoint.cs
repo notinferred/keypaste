@@ -108,7 +108,7 @@ public sealed class LockedAppEndpoint : IDisposable
         }
 
         var sent = false;
-        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true, outOfReach: outOfReach).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true, outOfReach: outOfReach, orPersonsOwn: true).ConfigureAwait(false);
         return reply is null ? sent ? null : false : reply["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
     }
 
