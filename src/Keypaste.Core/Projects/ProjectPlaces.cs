@@ -23,6 +23,9 @@ internal sealed record ProjectPlace(string Key, IReadOnlyList<ProjectRecord> Rec
     /// <summary>Whether a tag spelling <paramref name="name"/> means it.</summary>
     internal bool IsNamed(string name) => Names.Contains(name, StringComparer.Ordinal);
 
+    /// <summary>Whether it went by <paramref name="name"/> before a rename.</summary>
+    internal bool WasNamed(string name) => Records.Any(record => record.Formerly.Contains(name, StringComparer.Ordinal));
+
     /// <summary>Its live stages a tag spelling <paramref name="name"/> means.</summary>
     internal IReadOnlyList<StagePlace> LiveStages(string name) => [.. Stages.Where(stage => stage.IsLive && stage.Names.Contains(name, StringComparer.Ordinal))];
 }
@@ -100,6 +103,13 @@ internal sealed class ProjectPlaces
 
     /// <summary>The live projects a tag spelling <paramref name="name"/> means: more than one while two made apart share a name.</summary>
     internal IReadOnlyList<ProjectPlace> LiveNamed(string name) => [.. Projects.Where(project => project.IsLive && project.IsNamed(name))];
+
+    /// <summary>
+    /// The live projects a tag no link explains may mean: those of the name, or with none, those that had it before a rename the tag missed,
+    /// which agents ask about.
+    /// </summary>
+    internal IReadOnlyList<ProjectPlace> LiveMeant(string name) =>
+        LiveNamed(name) is { Count: > 0 } named ? named : [.. Projects.Where(project => project.IsLive && project.WasNamed(name))];
 
     /// <summary>
     /// The projects and stages an earlier ID stands for now, which refusals and references follow and nothing else: a stage's own, or its
