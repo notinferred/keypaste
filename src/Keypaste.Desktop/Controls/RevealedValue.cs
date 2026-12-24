@@ -62,6 +62,9 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<FontFamily> FontFamilyProperty =
         AvaloniaProperty.Register<RevealedValue, FontFamily>(nameof(FontFamily), FontFamily.Default);
 
+    internal static readonly StyledProperty<FontFamily?> ShownFontFamilyProperty =
+        AvaloniaProperty.Register<RevealedValue, FontFamily?>(nameof(ShownFontFamily));
+
     /// <summary>The size to draw at: a masked value stays at 14px or larger.</summary>
     internal static readonly StyledProperty<double> FontSizeProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(FontSize));
@@ -74,11 +77,8 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<double> LineHeightProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(LineHeight), double.NaN);
 
-    internal static readonly StyledProperty<FontFamily?> LinesFontFamilyProperty =
-        AvaloniaProperty.Register<RevealedValue, FontFamily?>(nameof(LinesFontFamily));
-
-    internal static readonly StyledProperty<double> LinesFontSizeProperty =
-        AvaloniaProperty.Register<RevealedValue, double>(nameof(LinesFontSize));
+    internal static readonly StyledProperty<double?> LinesFontSizeProperty =
+        AvaloniaProperty.Register<RevealedValue, double?>(nameof(LinesFontSize));
 
     /// <summary>The most lines a value read as lines lays out, or 0 for all of them.</summary>
     internal static readonly StyledProperty<int> MaxLinesProperty =
@@ -147,8 +147,8 @@ internal class RevealedValue : Control
 
     static RevealedValue()
     {
-        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontFamilyProperty, LinesFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
+        AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -185,6 +185,15 @@ internal class RevealedValue : Control
         set => SetValue(FontFamilyProperty, value);
     }
 
+    /// <summary>The face of a shown value, leaving the dots in <see cref="FontFamily"/>, which draws both when this is unset.</summary>
+    internal FontFamily? ShownFontFamily
+    {
+        get => GetValue(ShownFontFamilyProperty);
+        set => SetValue(ShownFontFamilyProperty, value);
+    }
+
+    internal FontFamily RenderedFontFamily => IsRevealed ? ShownFontFamily ?? FontFamily : FontFamily;
+
     internal double FontSize
     {
         get => GetValue(FontSizeProperty);
@@ -203,15 +212,8 @@ internal class RevealedValue : Control
         set => SetValue(MaxLinesProperty, value);
     }
 
-    /// <summary>The face of a shown value that needs more than one line, so it reads as it does while edited; <see cref="FontFamily"/> when unset.</summary>
-    internal FontFamily? LinesFontFamily
-    {
-        get => GetValue(LinesFontFamilyProperty);
-        set => SetValue(LinesFontFamilyProperty, value);
-    }
-
-    /// <summary>The size of a shown value that needs more than one line, with <see cref="LinesFontFamily"/>.</summary>
-    internal double LinesFontSize
+    /// <summary>The size of a shown value that needs more than one line, so it reads as it does while edited; the size of a shorter one when unset.</summary>
+    internal double? LinesFontSize
     {
         get => GetValue(LinesFontSizeProperty);
         set => SetValue(LinesFontSizeProperty, value);
@@ -219,7 +221,7 @@ internal class RevealedValue : Control
 
     private bool _takesLines;
 
-    private LineStyle LinesStyle => new(_takesLines ? LinesFontFamily! : FontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush);
+    private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush);
 
     // No row is wide enough for this many characters, so a long value is not laid out whole only to find that it is long.
     private const int _moreThanALine = 1024;
@@ -237,7 +239,7 @@ internal class RevealedValue : Control
         set => SetValue(LineHeightProperty, value);
     }
 
-    internal double RenderedFontSize => !IsRevealed ? FontSize : _takesLines ? LinesFontSize : ShownFontSize ?? FontSize;
+    internal double RenderedFontSize => !IsRevealed ? FontSize : (_takesLines ? LinesFontSize : ShownFontSize) ?? FontSize;
 
     internal IBrush? Foreground
     {
@@ -329,8 +331,9 @@ internal class RevealedValue : Control
     /// <summary><see cref="SecretRoom"/> while the buttons show their keys too, on Windows and Linux Ctrl R, the widest.</summary>
     internal const int SecretRoomBesideKeys = 23;
 
-    /// <summary>The width a long secret is given in this cell's face, the same whatever the value holds.</summary>
-    internal double RoomForASecret(bool besideKeys) => Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom)).WidthIncludingTrailingWhitespace;
+    /// <summary>The width a long secret is given in a shown value's face, the same whatever the value holds.</summary>
+    internal double RoomForASecret(bool besideKeys) =>
+        Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom), isValue: false, ShownFontFamily ?? FontFamily).WidthIncludingTrailingWhitespace;
 
     /// <summary>
     /// What is on screen: the value while shown, otherwise dots.
@@ -432,7 +435,7 @@ internal class RevealedValue : Control
         {
             var width = Math.Max(1, availableSize.Width - ShownEndInset);
             _takesLines = false;
-            _takesLines = LinesFontFamily is not null && !FitsOneLine(width);
+            _takesLines = LinesFontSize is not null && !FitsOneLine(width);
             _lines.Measure(_shown, LinesStyle, width, MaxLines);
             // The lines wrap in the room the row gives. Asking for their own width would show a value's length in the measures of what holds it.
             return new Size(mask, _lines.Height);
@@ -472,9 +475,10 @@ internal class RevealedValue : Control
         var bounds = new Rect(Bounds.Size);
         context.FillRectangle(Brushes.Transparent, bounds);
 
+        // A shown value in another face stays on the baseline of its row's, so it is level with its label.
         if (ReadsAsLines)
         {
-            _lines.Draw(context, _shown!, LinesStyle, _inView ?? bounds);
+            _lines.Draw(context, _shown!, LinesStyle, _inView ?? bounds, _takesLines ? 0 : FirstBaseline(LinesStyle with { Face = FontFamily }) - FirstBaseline(LinesStyle));
             return;
         }
 
@@ -542,7 +546,7 @@ internal class RevealedValue : Control
                 context.DrawRectangle(background, null, new RoundedRect(face, Token.Of<CornerRadius>("KpRevealRadius")));
             }
 
-            context.DrawText(text, new Point(start, 0));
+            context.DrawText(text, new Point(start, KeepsMaskRoom ? Dot().Dot.Baseline - text.Baseline : 0));
         }
     }
 
@@ -740,17 +744,23 @@ internal class RevealedValue : Control
         return (dot, dot.WidthIncludingTrailingWhitespace + MaskSpacing);
     }
 
+    private static double FirstBaseline(in LineStyle style)
+    {
+        using var text = style.Layout("0", double.PositiveInfinity, 1);
+        return text.Baseline;
+    }
+
     private double MaskWidth(int dots, double step) => dots == 0 ? 0 : (dots * step) - MaskSpacing;
 
-    private FormattedText Layout(string? drawn = null) => Layout(drawn ?? Rendered, drawn is null);
+    private FormattedText Layout(string? drawn = null) => Layout(drawn ?? Rendered, drawn is null, drawn is null ? RenderedFontFamily : FontFamily);
 
-    private FormattedText Layout(string drawn, bool isValue)
+    private FormattedText Layout(string drawn, bool isValue, FontFamily face)
     {
         var text = new FormattedText(
             drawn,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
-            new Typeface(FontFamily),
+            new Typeface(face),
             isValue ? RenderedFontSize : FontSize,
             _shown is null ? MaskBrush ?? Foreground : Foreground);
 

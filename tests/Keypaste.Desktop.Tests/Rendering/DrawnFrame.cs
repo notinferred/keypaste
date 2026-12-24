@@ -18,10 +18,11 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="LetterSpacing">The tracking.</param>
 /// <param name="Shades">How strongly a shown value's letters, digits and symbols stand off their ground, where they take colours of their own; null for one ink.</param>
 /// <param name="MaskSpacing">The tracking of a mask's dots, which a value's letters don't take.</param>
-internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null, double MaskSpacing = 0)
+/// <param name="MaskTypeface">The face of a mask's dots, where a shown value takes another; null for the same.</param>
+internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null, double MaskSpacing = 0, Typeface? MaskTypeface = null)
 {
     /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
-    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing);
+    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.ShownFontFamily ?? cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing, MaskTypeface: new Typeface(cell.FontFamily));
 
     /// <summary>The style <see cref="SecretEditor"/> draws what is typed in: its value with how far each of its runs stands off the ground under it, or its dots the mask's spacing apart.</summary>
     internal static TextStyle Of(SecretEditor editor) => new(new Typeface(editor.FontFamily), editor.FontSize, Shades: RunShades.Of(editor), MaskSpacing: editor.MaskSpacing);
@@ -359,13 +360,13 @@ internal sealed class DrawnFrame
         internal static Reference Of(string text, TextStyle style, double scaling)
         {
             // FormattedText has no letter spacing, so a tracked heading, and a mask's tracked dots, are laid out as a TextBlock lays them out.
-            var spacing = text.Length > 0 && text.All(character => character == '•') ? style.MaskSpacing : style.LetterSpacing;
-            using var tracked = spacing == 0 ? null : new TextLayout(text, style.Typeface, style.Size, Brushes.Black, letterSpacing: spacing);
+            var (spacing, typeface) = text.Length > 0 && text.All(character => character == '•') ? (style.MaskSpacing, style.MaskTypeface ?? style.Typeface) : (style.LetterSpacing, style.Typeface);
+            using var tracked = spacing == 0 ? null : new TextLayout(text, typeface, style.Size, Brushes.Black, letterSpacing: spacing);
             var layout = new FormattedText(
                 text,
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
-                style.Typeface,
+                typeface,
                 style.Size,
                 style.Shades?.Letters ?? Brushes.Black);
 
