@@ -50,8 +50,8 @@ internal static partial class ShortcutText
     [GeneratedRegex(@"(?<=\w)\+(?=.)")]
     private static partial Regex NameJoin();
 
-    /// <summary>The Return key inside a sentence, by the name its keyboard gives it.</summary>
-    public static string ReturnKey => DrawnSystem.IsMac ? "↵" : "Enter";
+    /// <summary>The Return key inside a sentence, by the name its keyboard gives it: on a Mac the sign a bundled typeface has.</summary>
+    public static string ReturnKey => DrawnSystem.IsMac ? "↩" : "Enter";
 
     /// <summary>The library icon every button and menu row shows for Return on every system, since neither bundled typeface has the character.</summary>
     public const string ReturnIcon = "return";
