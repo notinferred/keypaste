@@ -436,7 +436,10 @@ check_desktop_gates() {
       done
     fi
   fi
-  if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" = true ]; then timed 'clipboard programs' run bash scripts/apt-install.sh "${clipboard_packages[@]}"; fi
+  if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+    timed 'clipboard programs' run bash scripts/apt-install.sh "${clipboard_packages[@]}"
+    export KEYPASTE_CLIPBOARD_TOOLS=required
+  fi
   trx_options processes
   run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}" || code=$?
   for i in "${!pids[@]}"; do

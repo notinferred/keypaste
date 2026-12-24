@@ -46,7 +46,7 @@ internal sealed class LinuxClipboard(IClipboardTools tools, IEnvironmentProbe en
         var type = $"text/x-keypaste-{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16))}";
 
         var status = Start(
-            tool => !clearedLater ? tool.Leave : tool == _wlCopy ? [.. tool.Hold, "--type", type] : tool.Hold,
+            tool => [.. clearedLater ? tool.Hold : tool.Leave, .. tool == _wlCopy ? (string[])["--type", type] : []],
             text,
             out var tool,
             out var started,
@@ -59,7 +59,7 @@ internal sealed class LinuxClipboard(IClipboardTools tools, IEnvironmentProbe en
 
         if (!clearedLater)
         {
-            return Finish(tool, started, _copyLimit, out error);
+            return started.WaitForExit(_copyLimit) ? Ended(tool, started, out error) : TimedOut(tool, started, type, out error);
         }
 
         status = Landed(tool, started, type, out error);
@@ -82,7 +82,14 @@ internal sealed class LinuxClipboard(IClipboardTools tools, IEnvironmentProbe en
         var status = Start(tool => tool.Clear, string.Empty, out var tool, out var started, out error);
         if (status == ClipboardStatus.Ok)
         {
-            status = Finish(tool, started, _clearLimit, out error);
+            if (!started.WaitForExit(_clearLimit))
+            {
+                started.Kill();
+                error = $"{tool.Name}: timed out";
+                return ClipboardStatus.Failed;
+            }
+
+            status = Ended(tool, started, out error);
         }
 
         // The copy's own tool ends once the clipboard is no longer its, so one still running still holds the secret.
@@ -143,7 +150,7 @@ internal sealed class LinuxClipboard(IClipboardTools tools, IEnvironmentProbe en
             if (started.WaitForExit(_poll))
             {
                 // One that ended already with 0 did copy, and something has been copied since.
-                return Finish(tool, started, _copyLimit, out error);
+                return Ended(tool, started, out error);
             }
 
             var landed = tool == _xclip
@@ -157,8 +164,19 @@ internal sealed class LinuxClipboard(IClipboardTools tools, IEnvironmentProbe en
             }
         }
 
+        return TimedOut(tool, started, type, out error);
+    }
+
+    /// <summary>Ends a copy that took too long, and clears what it put on the clipboard or says that it may be there.</summary>
+    private ClipboardStatus TimedOut(Tool tool, IClipboardTool started, string type, out string error)
+    {
+        // Asked before the kill: a desktop that takes over a dead program's text drops the type that tells whose it was.
+        var ours = tool == _wlCopy && Offers(type) is true;
         started.Kill();
-        error = $"{tool.Name}: timed out";
+
+        error = ours && TryClear(out _) == ClipboardStatus.Ok
+            ? $"{tool.Name}: timed out"
+            : $"{tool.Name}: timed out, and the copy may still be on the clipboard; copy something else to replace it";
         return ClipboardStatus.Failed;
     }
 
@@ -179,15 +197,9 @@ internal sealed class LinuxClipboard(IClipboardTools tools, IEnvironmentProbe en
         return listing.Output.Contains(type, StringComparison.Ordinal);
     }
 
-    private static ClipboardStatus Finish(Tool tool, IClipboardTool started, TimeSpan within, out string error)
+    /// <summary>What a tool that ended by itself made of its work.</summary>
+    private static ClipboardStatus Ended(Tool tool, IClipboardTool started, out string error)
     {
-        if (!started.WaitForExit(within))
-        {
-            started.Kill();
-            error = $"{tool.Name}: timed out";
-            return ClipboardStatus.Failed;
-        }
-
         if (started.ExitCode is 0)
         {
             error = string.Empty;

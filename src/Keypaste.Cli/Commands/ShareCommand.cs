@@ -313,8 +313,8 @@ internal static class ShareCommand
 
         if (copied)
         {
-            var cleared = context.ClearCopyAfter("share", TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds));
-            return exit == ExitCode.Success ? cleared : exit;
+            // A copy left behind is said, not failed: the link is made, and a script that tried again would make a second one.
+            context.ClearCopyAfter("share", TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds));
         }
 
         return exit;

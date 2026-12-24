@@ -12,6 +12,7 @@ namespace Keypaste.Cli.Tests;
 public sealed class LinuxClipboardTests
 {
     private const string _secret = "sk_live_the_secret";
+    private const string _mayBeThere = "wl-copy: timed out, and the copy may still be on the clipboard; copy something else to replace it";
 
     private readonly FakeTools _tools = new();
     private readonly Dictionary<string, string> _environment = new() { ["DISPLAY"] = ":0" };
@@ -170,8 +171,53 @@ public sealed class LinuxClipboardTests
 
         Assert.Equal(ClipboardStatus.Failed, Clipboard().TrySet(_secret, clearedLater: true, out var error));
 
-        Assert.Equal("wl-copy: timed out", error);
+        Assert.Equal(_mayBeThere, error);
         Assert.True(_tools.Started[0].Killed);
+        Assert.DoesNotContain(_tools.Started, tool => tool.Arguments.Contains("--clear"));
+    }
+
+    /// <summary>The tool hangs after the clipboard took the secret, so ending it isn't enough: a desktop can keep the text.</summary>
+    [Theory]
+    [InlineData(true, "wl-copy: timed out")]
+    [InlineData(false, _mayBeThere)]
+    public void A_copy_that_hangs_with_the_secret_on_the_clipboard_is_cleared_or_said(bool clears, string said)
+    {
+        _tools.Installed.UnionWith(["wl-copy", "wl-paste"]);
+        _environment["WAYLAND_DISPLAY"] = "wayland-0";
+        _tools.OnStart = tool =>
+        {
+            if (tool.Name == "wl-paste")
+            {
+                Assert.False(_tools.Started[0].Killed);
+                tool.Says(string.Join('\n', _tools.Started[0].Arguments));
+                tool.Exit(0);
+            }
+            else if (tool.Arguments.Contains("--clear"))
+            {
+                Assert.True(_tools.Started[0].Killed);
+                tool.Exit(clears ? 0 : 1);
+            }
+        };
+
+        Assert.Equal(ClipboardStatus.Failed, Clipboard().TrySet(_secret, clearedLater: false, out var error));
+
+        Assert.Equal(said, error);
+        Assert.Contains(_tools.Started, tool => tool.Arguments.Contains("--clear"));
+    }
+
+    /// <summary>X11 has no way to ask whose text it is without reading it, so what is there is left alone.</summary>
+    [Theory]
+    [InlineData("xclip", true)]
+    [InlineData("xclip", false)]
+    [InlineData("xsel", false)]
+    public void A_copy_that_hangs_on_X11_is_ended_and_says_it_may_be_there(string tool, bool clearedLater)
+    {
+        _tools.Installed.Add(tool);
+
+        Assert.Equal(ClipboardStatus.Failed, Clipboard().TrySet(_secret, clearedLater, out var error));
+
+        Assert.Equal($"{tool}: timed out, and the copy may still be on the clipboard; copy something else to replace it", error);
+        Assert.True(Assert.Single(_tools.Started).Killed);
     }
 
     private LinuxClipboard Clipboard() => new(_tools, new FakeEnvironment(_environment), TimeSpan.FromSeconds(1));

@@ -47,6 +47,20 @@ internal abstract class ClipboardDesk : IDisposable
         }
     }
 
+    /// <summary>Skips on Linux without the programs, or fails where <c>KEYPASTE_CLIPBOARD_TOOLS</c> says they were installed.</summary>
+    protected static void OnlyWith(params string[] programs)
+    {
+        Only(OperatingSystem.IsLinux(), "It needs Linux.");
+
+        var missing = programs.Distinct().Where(program => !Installed(program)).ToArray();
+        if (missing.Length > 0 && System.Environment.GetEnvironmentVariable("KEYPASTE_CLIPBOARD_TOOLS") == "required")
+        {
+            Assert.Fail($"KEYPASTE_CLIPBOARD_TOOLS requires {string.Join(", ", missing)}, not found on PATH.");
+        }
+
+        Only(missing.Length == 0, $"It needs {string.Join(", ", missing)}.");
+    }
+
     protected static bool OnRunner => System.Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
     protected static bool Installed(string program) => Find(program) is not null;
@@ -80,7 +94,7 @@ internal abstract class ClipboardDesk : IDisposable
 
         internal X11Desk(string tool)
         {
-            Only(OperatingSystem.IsLinux() && Installed("Xvfb") && Installed("xclip") && Installed(tool), $"It needs Linux with Xvfb, xclip and {tool}.");
+            OnlyWith("Xvfb", "xclip", tool);
             _path = Directory.CreateTempSubdirectory("keypaste-tool-").FullName;
             File.CreateSymbolicLink(Path.Combine(_path, tool), Find(tool)!);
             Environment["PATH"] = _path;
@@ -115,7 +129,7 @@ internal abstract class ClipboardDesk : IDisposable
 
         internal WaylandDesk()
         {
-            Only(OperatingSystem.IsLinux() && Installed("sway") && Installed("wl-copy"), "It needs Linux with sway and wl-clipboard.");
+            OnlyWith("sway", "wl-copy", "wl-paste");
             _runtime = Directory.CreateTempSubdirectory("keypaste-wayland-").FullName;
             var config = Path.Combine(_runtime, "config");
             File.WriteAllText(config, "xwayland disable\n");

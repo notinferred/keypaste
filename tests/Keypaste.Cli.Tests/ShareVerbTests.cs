@@ -170,13 +170,14 @@ public sealed class ShareVerbTests : IDisposable
     }
 
     [Fact]
-    public void Share_ALinkThatCouldNotBeCleared_FailsAndSaysTheCopyMayStillBeThere()
+    public void Share_ALinkThatCouldNotBeCleared_IsStillMadeAndSaysTheCopyMayStillBeThere()
     {
         _cli.Clipboard.RefusedClears = 1;
 
-        _cli.AssertExit(ExitCode.InternalError, Share("env/acme-api/STRIPE_KEY"));
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY"));
 
         Assert.Contains("keypaste share: could not clear the clipboard", _cli.Err, StringComparison.Ordinal);
+        Assert.Contains("The copy may still be on it", _cli.Err, StringComparison.Ordinal);
     }
 
     [Fact]
