@@ -1928,7 +1928,7 @@ public sealed class Vault : IDisposable
 
                 if (removed && item is not null)
                 {
-                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, [(field, null)], Clock.GetUtcNow(), _interop.WriteProjectRecord);
+                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, [(field, null)], _interop.WriteProjectRecord);
                 }
 
                 return removed;
@@ -1982,7 +1982,7 @@ public sealed class Vault : IDisposable
 
                 if (result.Outcome == ItemEditOutcome.Edited && item is not null && fields.Count > 0)
                 {
-                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, Clock.GetUtcNow(), _interop.WriteProjectRecord);
+                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, _interop.WriteProjectRecord);
                 }
 
                 return result;

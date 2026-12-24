@@ -144,52 +144,37 @@ public sealed class ProjectIdentityMergeTests : IDisposable
     }
 
     [Fact]
-    public void Stages_and_required_marks_join_with_the_later_choice_winning()
+    public void Stages_added_on_either_copy_join()
+    {
+        Edit(Mine, vault => vault.AddTag(Item("loose"), "env:shop:mine"));
+        Edit(Theirs, vault => vault.AddTag(Item("loose"), "env:shop:theirs"));
+
+        InBothOrders(merged => Assert.Equal(["mine", "prod", "theirs"], ProjectRecords.Find(merged, "shop")!.Stages.Select(stage => stage.Name).Order(StringComparer.Ordinal)));
+    }
+
+    /// <summary>A later keypaste may write fields this one doesn't know; an edit made here, later than theirs, is no reason to lose them.</summary>
+    [Fact]
+    public void Fields_a_later_version_wrote_on_a_record_survive_a_save_and_a_merge()
     {
         Edit(Mine, vault =>
         {
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "DEBUG", true));
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "TRACE", true));
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", null, "API_URL", true));
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", null, "OLD_URL", true));
-            vault.AddTag(Item("loose"), "env:shop:mine");
+            Write(vault, "shop", "keypaste.later-kept", "kept");
+            Write(vault, "shop", "keypaste.later-changed", "before");
         });
         File.Copy(Mine, Theirs, overwrite: true);
         Edit(Mine, vault =>
         {
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "DEBUG", false));
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", null, "OLD_URL", false));
+            Write(vault, "shop", "keypaste.later-changed", "after");
+            Write(vault, "shop", "keypaste.later-added", "added");
         });
-        Edit(Theirs, vault =>
-        {
-            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "VERBOSE", true));
-            vault.AddTag(Item("loose"), "env:shop:theirs");
-        });
+        Edit(Theirs, vault => vault.AddTag(Item("loose"), "env:shop:theirs"));
 
         InBothOrders(merged =>
         {
-            Assert.False(ProjectRecords.IsRequired(merged, "shop", "prod", "DEBUG"));
-            Assert.True(ProjectRecords.IsRequired(merged, "shop", "prod", "TRACE"));
-            Assert.False(ProjectRecords.IsRequired(merged, "shop", "mine", "TRACE"));
-            Assert.True(ProjectRecords.IsRequired(merged, "shop", "prod", "API_URL"));
-            Assert.True(ProjectRecords.IsRequired(merged, "shop", "theirs", "API_URL"));
-            Assert.False(ProjectRecords.IsRequired(merged, "shop", "prod", "OLD_URL"));
-            Assert.True(ProjectRecords.IsRequired(merged, "shop", "prod", "VERBOSE"));
-            Assert.Equal(["mine", "prod", "theirs"], ProjectRecords.Find(merged, "shop")!.Stages.Select(stage => stage.Name).Order(StringComparer.Ordinal));
+            var fields = Assert.Single(merged.ReadProjectRecords(), record => record.Fields["keypaste.name"] == "shop").Fields;
+            Assert.Equal(("kept", "after", "added"), (fields["keypaste.later-kept"], fields["keypaste.later-changed"], fields["keypaste.later-added"]));
+            Assert.Contains("theirs", ProjectRecords.Find(merged, "shop")!.Stages.Select(stage => stage.Name));
         });
-    }
-
-    [Fact]
-    public void Renaming_a_variable_in_keypaste_moves_its_required_mark()
-    {
-        using var vault = Open(Mine);
-        vault.SetFields(Item("database"), [new FieldWrite("DEBUG", "1", Protect: true)]);
-        vault.AddTag(Item("loose"), "env:shop:dev");
-        Assert.True(ProjectRecords.SetRequired(vault, "shop", "dev", "DEBUG", true));
-
-        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(Item("database"), new ItemEdit { Fields = [new FieldEdit("DEBUG", "DEBUG_MODE")] }).Outcome);
-        Assert.True(ProjectRecords.IsRequired(vault, "shop", "dev", "DEBUG_MODE"));
-        Assert.False(ProjectRecords.IsRequired(vault, "shop", "dev", "DEBUG"));
     }
 
     [Fact]
@@ -281,7 +266,7 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         Edit(Mine, vault =>
         {
             Rename(vault, "shop", "store");
-            Assert.True(ProjectRecords.SetRequired(vault, "store", "prod", "DEBUG", true));
+            vault.AddTag(Item("loose"), "env:store:gamma");
         });
         Edit(Theirs, vault =>
         {
@@ -295,7 +280,7 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         var memberships = ProjectMemberships.Read(merged);
         Assert.Equal([Shop], memberships.IdsOf("store"));
         Assert.Single(memberships.StageIdsOf(Shop, "beta"));
-        Assert.True(ProjectRecords.IsRequired(merged, "store", "prod", "DEBUG"));
+        Assert.Single(memberships.StageIdsOf(Shop, "gamma"));
         Assert.Equal(StageMembership.Member, memberships.Of(Uuid(merged, "database"), Shop));
         Assert.Equal(StageMembership.Member, memberships.Of(Uuid(merged, "beta"), Shop));
     }

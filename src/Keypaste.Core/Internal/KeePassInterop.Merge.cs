@@ -243,7 +243,7 @@ internal sealed partial class KeePassInterop
 
             return new VaultMergeReport(!Same(before, StateOf(_result, currentDigests: null)), conflicts, [.. _kept], renamed)
             {
-                Combined = [.. _combined.Select(entry => NameIn(_file, entry))],
+                Combined = [.. _combined.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
                 Taken = [.. _taken.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
                 ReplacedSmartGroups = [.. _replacedSmartGroups],
             };
@@ -489,7 +489,9 @@ internal sealed partial class KeePassInterop
             bool mineCurrent = onlyMine || (byTime && (tie ? WinsTie(mine, theirs, sameItem) : Second(mine.LastModificationTime) > Second(theirs.LastModificationTime)));
             PwEntry? displaced = onlyMine || byTime ? VersionOf(mineCurrent ? theirs : mine) : null;
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
-            FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
+            FieldsToKeep? combination = !byTime ? null
+                : IsReservedEntry(mine, theirs) ? UnreadFieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!)
+                : FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!);
 
             IdentifiedItem myLinks = _open.Identify(mine);
             IdentifiedItem theirLinks = _file.Identify(theirs);
@@ -675,6 +677,26 @@ internal sealed partial class KeePassInterop
             return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes
                 ? null
                 : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide };
+        }
+
+        /// <summary>
+        /// What only the older of two changed versions of a project's record changed in fields a later keypaste wrote, which this one can't
+        /// join by their meaning as it does its own (<see cref="ProjectRecords.Repair"/>); null with nothing to join.
+        /// </summary>
+        private FieldsToKeep? UnreadFieldsOnlyTheOlderChanged(PwEntry mine, PwEntry theirs, PwEntry older, PwEntry newer)
+        {
+            if (!older.Strings.Exists(ProjectRecords.IdField) || LatestSharedVersion(mine, theirs) is not { } shared)
+            {
+                return null;
+            }
+
+            List<string> strings =
+            [
+                .. older.Strings.Select(field => field.Key).Union(shared.Strings.Select(field => field.Key), StringComparer.Ordinal)
+                    .Where(name => ProjectRecords.IsUnread(name) && !SameString(older, shared, name) && SameString(newer, shared, name)),
+            ];
+
+            return strings.Count == 0 ? null : new FieldsToKeep(older, strings, [], Tags: false, Kind: null, Icon: false);
         }
 
         private static bool SameBrowserHide(PwEntry one, PwEntry other) =>
