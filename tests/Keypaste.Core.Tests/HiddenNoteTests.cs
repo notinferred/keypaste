@@ -223,6 +223,158 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.DoesNotContain(vault.Fields(_item)!, field => field.IsMarkedHidden);
     }
 
+    /// <summary>
+    /// Notes another app protected, then emptied there or here, stay hidden in the versions that hold them, after any save, and a restored one
+    /// stays hidden too. The item holds no note to hide, so one written later starts readable, and hiding or showing it leaves the versions hidden.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EmptiedNotesAnotherAppProtected_StayHiddenInHistory_AndALaterNoteStartsReadable(bool emptiedThere)
+    {
+        ProtectOwnNotes(VaultPath);
+
+        if (emptiedThere)
+        {
+            InDatabase(VaultPath, database =>
+            {
+                database.MemoryProtection.ProtectNotes = true;
+                Entry(database).CreateBackup(null);
+                Entry(database).Strings.Set(PwDefs.NotesField, new KeePassLib.Security.ProtectedString(true, string.Empty));
+                database.Save(null);
+            });
+        }
+
+        using (var vault = Open())
+        {
+            vault.EditItem(_item, new ItemEdit { Username = "kim", Notes = "" });
+            Assert.All(VersionsHoldingNotes(vault), version => Assert.True(StartsHidden(version)));
+            vault.Save();
+        }
+
+        using (var vault = Open())
+        {
+            Assert.NotEmpty(VersionsHoldingNotes(vault));
+            Assert.All(VersionsHoldingNotes(vault), version => Assert.True(StartsHidden(version)));
+            Assert.Equal((false, false), Hidden(vault));
+
+            vault.EditItem(_item, new ItemEdit { Notes = "later" });
+            Assert.Equal((false, false), Hidden(vault));
+            Assert.True(vault.SetNoteHidden(_item, PwDefs.NotesField, hidden: true));
+            Assert.True(vault.SetNoteHidden(_item, PwDefs.NotesField, hidden: false));
+            vault.Save();
+        }
+
+        using (var vault = Open())
+        {
+            Assert.Equal((false, false), Hidden(vault));
+            var history = vault.ReadHistory(_item)!;
+            var old = history.First(version => version.Fields.Notes == _notes);
+            Assert.All(history.Where(version => version.Fields.Notes == _notes), version => Assert.True(StartsHidden(version)));
+
+            Assert.True(vault.RestoreRevision(_item, old.Index));
+            Assert.Equal(_notes, vault.Find(_item)!.Notes);
+            Assert.Equal((true, false), Hidden(vault));
+            vault.Save();
+        }
+
+        using var again = Open();
+        Assert.Equal((true, false), Hidden(again));
+    }
+
+    /// <summary>A version only the other copy holds, or both hold and only one marked, is hidden once merged and saved, whatever the item's own note is.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AMerge_KeepsAVersionHidden_WhoseNotesOneCopyHoldsProtected(bool protectedHere, bool sharedVersion)
+    {
+        if (sharedVersion)
+        {
+            using var vault = Open();
+            vault.EditItem(_item, new ItemEdit { Notes = "" });
+            vault.Save();
+        }
+
+        File.Copy(VaultPath, OtherPath);
+        var holder = protectedHere ? VaultPath : OtherPath;
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        InDatabase(holder, database =>
+        {
+            var entry = Entry(database);
+
+            if (!sharedVersion)
+            {
+                entry.CreateBackup(null);
+                entry.Strings.Set(PwDefs.NotesField, new KeePassLib.Security.ProtectedString(false, "readable"));
+                entry.LastModificationTime = _clock.GetUtcNow().UtcDateTime;
+            }
+
+            foreach (var version in entry.History)
+            {
+                version.Strings.Set(PwDefs.NotesField, version.Strings.GetSafe(PwDefs.NotesField).WithProtection(true));
+            }
+
+            database.MemoryProtection.ProtectNotes = true;
+            database.Save(null);
+        });
+
+        if (sharedVersion)
+        {
+            using var marks = Open(holder);
+            marks.AddEntry(new VaultEntry { GroupPath = "work", Title = "other" });
+            marks.Save();
+        }
+
+        using (var here = Open())
+        using (var there = Open(OtherPath))
+        {
+            Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out var report));
+            Assert.Empty(report!.Conflicts);
+            there.Save();
+        }
+
+        using var merged = Open(OtherPath);
+        var versions = VersionsHoldingNotes(merged).Where(version => version.Fields.Notes == _notes).ToList();
+        Assert.NotEmpty(versions);
+        Assert.All(versions, version => Assert.True(StartsHidden(version)));
+    }
+
+    /// <summary>The other copy arrives still protected and has no mark yet, which is not somebody showing the note.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AMerge_DoesNotTakeAProtectedNoteForOneShown(bool savedHere)
+    {
+        ProtectOwnNotes(VaultPath);
+        InDatabase(VaultPath, database =>
+        {
+            database.MemoryProtection.ProtectNotes = true;
+            Entry(database).CreateBackup(null);
+            database.Save(null);
+        });
+        File.Copy(VaultPath, OtherPath);
+
+        using (var saved = Open(savedHere ? VaultPath : OtherPath))
+        {
+            saved.AddEntry(new VaultEntry { GroupPath = "work", Title = "other" });
+            saved.Save();
+        }
+
+        using (var here = Open())
+        using (var there = Open(OtherPath))
+        {
+            Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out _));
+            there.Save();
+        }
+
+        using var merged = Open(OtherPath);
+        Assert.Equal((true, false), Hidden(merged));
+        Assert.All(VersionsHoldingNotes(merged), version => Assert.True(StartsHidden(version)));
+    }
+
     /// <summary>The oldest version was kept before the notes were hidden, so only the item's own mark says they are.</summary>
     [Fact]
     public void EmptiedNotes_StayHidden_WhileAVersionInHistoryHoldsThem()
@@ -587,6 +739,10 @@ public sealed class HiddenNoteTests : IDisposable
 
     private static (bool Own, bool Custom) Hidden(Vault vault) =>
         (FieldTypes.StartsHidden(vault.NotesField(_item)!, ItemKind.Login), FieldTypes.StartsHidden(Custom(vault), ItemKind.Login));
+
+    private static bool StartsHidden(EntryRevision version) => FieldTypes.StartsHidden(version.Notes, ItemKind.Login);
+
+    private static List<EntryRevision> VersionsHoldingNotes(Vault vault) => [.. vault.ReadHistory(_item)!.Where(version => version.Fields.Notes.Length > 0)];
 
     private Vault Open() => Open(VaultPath);
 

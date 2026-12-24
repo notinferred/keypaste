@@ -44,6 +44,33 @@ public sealed class HistoryTests
         Assert.Equal(uuid, entry.Element("UUID")!.Value);
     }
 
+    /// <summary>A version's own mark is in KDBX data KeePassXC writes back, so its notes stay hidden after KeePassXC edits the item.</summary>
+    [Fact]
+    public void A_version_whose_notes_were_protected_stays_hidden_after_KeePassXC_saves()
+    {
+        using var file = new KeePassXcVault();
+        using (var vault = file.Create())
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = _name.GroupPath, Title = _name.Title, Password = "v1-first", Notes = "old notes" });
+            vault.Save();
+        }
+
+        ForeignEdit.ProtectNotes(file.Path_, KeePassXcCli.Password);
+        using (var vault = file.Open())
+        {
+            vault.EditItem(_name, new ItemEdit { Notes = "" });
+            vault.Save();
+        }
+
+        KeePassXcCli.Run("edit", file.Path_, "-u", "edited-in-keepassxc", _path);
+
+        using var reopened = file.Open();
+        Assert.Equal("edited-in-keepassxc", reopened.Find(_name)!.Username);
+        var old = Assert.Single(reopened.ReadHistory(_name)!, version => version.Fields.Notes == "old notes");
+        Assert.True(FieldTypes.StartsHidden(old.Notes, ItemKind.Login));
+        Assert.False(FieldTypes.StartsHidden(reopened.NotesField(_name)!, ItemKind.Login));
+    }
+
     [Fact]
     public void A_revision_the_entry_does_not_have_is_refused_without_changing_the_file()
     {

@@ -481,6 +481,8 @@ internal sealed partial class KeePassInterop
                 if (shared >= 0)
                 {
                     at = shared + 1;
+                    PwEntry held = history[shared].Entry;
+                    WriteHiddenNotes(held, HiddenNotesOf(held).With(HiddenNow(version)));
                 }
                 else if (Hold(history, version, copy: true, kept: false, at))
                 {
@@ -571,8 +573,8 @@ internal sealed partial class KeePassInterop
         /// </summary>
         private HiddenNotes MergedHiddenNotes(PwEntry mine, PwEntry theirs)
         {
-            HiddenNotes own = HiddenNotesOf(mine);
-            HiddenNotes other = HiddenNotesOf(theirs);
+            HiddenNotes own = HiddenNow(mine);
+            HiddenNotes other = HiddenNow(theirs);
             HashSet<string> before = LatestSharedVersion(mine, theirs) is { } shared ? HiddenNotesOf(shared).Names : [];
             HiddenNotes either = own.With(other);
 

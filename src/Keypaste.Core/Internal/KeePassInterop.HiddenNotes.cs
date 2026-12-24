@@ -162,18 +162,34 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Marks hidden each item's Notes that arrived protected from another app, since KeePassLib's writer drops that flag at every save. Like a
-    /// kind a save keeps, it moves no modification time, and it is written only by a save made for another reason.
+    /// Marks hidden the Notes that arrived protected from another app, of each item and of each of its versions, since KeePassLib's writer drops
+    /// that flag at every save. A version keeps its own mark, so emptied Notes stay hidden in it while later ones start readable. Like a kind a
+    /// save keeps, it moves no modification time, and it is written only by a save or a merge made for another reason.
     /// </summary>
     private void KeepArrivedProtection()
     {
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true).SelectMany(entry => entry.History.Prepend(entry)))
         {
-            if (Holds(entry, PwDefs.NotesField) && entry.Strings.Get(PwDefs.NotesField).IsProtected && HiddenNotesOf(entry) is var marked && marked.Names.Add(PwDefs.NotesField))
+            if (ArrivedProtected(entry) && !HiddenNotesOf(entry).Hides(PwDefs.NotesField))
             {
-                WriteHiddenNotes(entry, marked);
+                WriteHiddenNotes(entry, HiddenNow(entry));
             }
         }
+    }
+
+    private static bool ArrivedProtected(PwEntry entry) => Holds(entry, PwDefs.NotesField) && entry.Strings.Get(PwDefs.NotesField).IsProtected;
+
+    /// <summary>What an entry's mark says, and its own Notes while they are protected as another app left them, which no save has marked yet.</summary>
+    private static HiddenNotes HiddenNow(PwEntry entry)
+    {
+        HiddenNotes marked = HiddenNotesOf(entry);
+
+        if (ArrivedProtected(entry))
+        {
+            marked.Names.Add(PwDefs.NotesField);
+        }
+
+        return marked;
     }
 
     /// <summary>What an entry's mark says.</summary>
