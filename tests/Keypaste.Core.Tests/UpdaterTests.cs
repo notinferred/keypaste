@@ -269,6 +269,25 @@ public sealed class UpdaterTests : IDisposable
         Assert.False(Directory.Exists(Staging));
     }
 
+    [Fact]
+    public async Task Preparing_again_after_a_refused_download_fetches_it_afresh_and_takes_a_good_one()
+    {
+        const string Package = "v1.0.1/keypaste-app-1.0.1-linux-x64.AppImage";
+        using var downloads = FakeDownloads.Release(_target, "1.0.1", _package);
+        var tampered = (byte[])_package.Clone();
+        tampered[150_000] ^= 0x01;
+        downloads.Serve(Package, tampered);
+        using var updater = Updater(downloads, "1.0.0");
+        Assert.Equal(UpdateRefusal.ChecksumMismatch, (await updater.PrepareAsync(Offer("1.0.1"), null, Token)).Refusal);
+
+        downloads.Serve(Package, _package);
+        var again = await updater.PrepareAsync(Offer("1.0.1"), null, Token);
+
+        Assert.True(again.IsReady);
+        Assert.Equal(2, downloads.Requests.Count(request => request.Uri.AbsolutePath == "/" + Package));
+        Assert.Single(_platform.Prepared);
+    }
+
     [Theory]
     [InlineData(UpdateKind.MacBundle, Architecture.Arm64, "keypaste-app-1.0.1-osx-arm64.dmg")]
     [InlineData(UpdateKind.MacBundle, Architecture.X64, "keypaste-app-1.0.1-osx-x64.dmg")]

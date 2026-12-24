@@ -198,7 +198,7 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.True(updates.NoticeOffersWhatsNew);
         Assert.Equal("Update to 1.0.1", updates.UpdateHeader);
         Assert.Equal("Fixes the idle lock.", updates.Notes);
-        Assert.StartsWith("keypaste 1.0.1 is ready. It installs when you quit keypaste after ", updates.Status, StringComparison.Ordinal);
+        Assert.StartsWith("keypaste 1.0.1 is ready. Installs when you quit, after ", updates.Status, StringComparison.Ordinal);
         Assert.True(changes > 0);
         Assert.Equal(new FoundRelease("1.0.1", _clock.GetUtcNow()), new DesktopPreferences(_home.Path).Current.UpdateFound);
 
@@ -242,11 +242,14 @@ public sealed class AppUpdatesTests : IDisposable
         await Drained();
 
         Assert.Equal(UpdateState.Refused, updates.State);
-        Assert.Contains("signed by someone other than keypaste's developer, so nothing changed", updates.Status, StringComparison.Ordinal);
+        Assert.Equal("keypaste 1.0.1 is available.", updates.Status);
         Assert.True(updates.ShowsNotice);
-        Assert.Equal(updates.Status, updates.NoticeText);
+        Assert.Equal("The download is signed by someone other than keypaste's developer. Nothing changed.", updates.NoticeText);
         Assert.False(updates.NoticeOffersUpdateNow);
-        Assert.True(updates.UpdateCommand.CanExecute(null));
+        Assert.False(updates.UpdateCommand.CanExecute(null));
+        Assert.True(updates.OffersCheckNow);
+        Assert.True(updates.CheckNowCommand.CanExecute(null));
+        Assert.False(updates.OffersUpdateSite);
         Assert.True(updates.ShowsResult);
         Assert.False(updates.ShowsReadyStrip);
         Assert.Equal("Open keypaste.com", updates.ResultAction);
@@ -267,12 +270,64 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal(UpdateState.Ready, updates.State);
     }
 
+    /// <summary>A refused file is never installed again: Update now goes, and Check for updates downloads afresh, or finds the release and offers Update now where nothing downloads unasked.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Checking_again_after_a_refused_file_downloads_a_fresh_one(bool automatic)
+    {
+        _updater.Offer = Feed("1.0.1");
+        _updater.Refusal = UpdateRefusal.ChecksumMismatch;
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.Update(settings => settings with { CheckForUpdates = automatic });
+        using var updates = Updates(preferences);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        if (!automatic)
+        {
+            await updates.UpdateCommand.ExecuteAsync(null);
+        }
+
+        Assert.Equal((UpdateState.Refused, "The download wasn't intact. Nothing changed."), (updates.State, updates.NoticeText));
+        Assert.False(updates.OffersUpdateNow);
+        Assert.Single(_updater.Prepares);
+
+        _updater.Refusal = null;
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.Equal(automatic ? UpdateState.Ready : UpdateState.Available, updates.State);
+        Assert.True(updates.OffersUpdateNow);
+
+        if (!automatic)
+        {
+            await updates.UpdateCommand.ExecuteAsync(null);
+        }
+
+        Assert.Equal(["1.0.1", "1.0.1"], _updater.Prepares);
+    }
+
+    [Fact]
+    public async Task Once_the_notice_is_gone_settings_says_why_a_download_was_refused_and_offers_keypaste_com()
+    {
+        _updater.Offer = Feed("1.0.1");
+        _updater.Refusal = UpdateRefusal.ChecksumMismatch;
+        using var updates = Updates(new DesktopPreferences(_home.Path));
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        updates.DismissNoticeCommand.Execute(null);
+
+        Assert.False(updates.ShowsNotice);
+        Assert.Equal("The download wasn't intact. Nothing changed.", updates.Status);
+        Assert.True(updates.OffersUpdateSite);
+        updates.OpenUpdateSiteCommand.Execute(null);
+        Assert.Equal("https://keypaste.com/download/", Assert.Single(_web.Opened).AbsoluteUri);
+    }
+
     /// <summary>When a quit may install reads as a person says it, in local time: today, tomorrow, a weekday within the week, else the date.</summary>
     [Theory]
-    [InlineData(5, "It installs when you quit keypaste after 15:12 today.")]
-    [InlineData(29, "It installs when you quit keypaste after 15:12 tomorrow.")]
-    [InlineData(53, "It installs when you quit keypaste after 15:12 on Thursday.")]
-    [InlineData(24 * 9 + 5, "It installs when you quit keypaste after 2026-08-06 15:12.")]
+    [InlineData(5, "Installs when you quit, after 15:12 today.")]
+    [InlineData(29, "Installs when you quit, after 15:12 tomorrow.")]
+    [InlineData(53, "Installs when you quit, after 15:12 on Thursday.")]
+    [InlineData(24 * 9 + 5, "Installs when you quit, after 2026-08-06 15:12.")]
     public void When_a_quit_may_install_reads_as_a_day_and_a_time(int hoursAhead, string expected)
     {
         var now = new DateTimeOffset(new DateTime(2026, 7, 28, 10, 12, 0, DateTimeKind.Local));
@@ -289,7 +344,7 @@ public sealed class AppUpdatesTests : IDisposable
 
         try
         {
-            Assert.Equal("It installs when you quit keypaste after 3:12 PM on Thursday.", UseText.InstallsAfter(now.AddHours(53), now).Replace('\u202F', ' '));
+            Assert.Equal("Installs when you quit, after 3:12 PM on Thursday.", UseText.InstallsAfter(now.AddHours(53), now).Replace('\u202F', ' '));
         }
         finally
         {
@@ -307,11 +362,11 @@ public sealed class AppUpdatesTests : IDisposable
         await updates.CheckNowCommand.ExecuteAsync(null);
 
         Assert.Equal(UpdateState.Refused, updates.State);
-        Assert.Equal(Strings.UpdateRefusedNeedsAdministrator, updates.Status);
-        Assert.Contains("updating needs an administrator", updates.Status, StringComparison.Ordinal);
-        Assert.Contains("drag it to Applications", updates.Status, StringComparison.Ordinal);
+        Assert.Equal(Strings.UpdateRefusedNeedsAdministrator, updates.NoticeText);
+        Assert.Contains("updating needs an administrator", updates.NoticeText, StringComparison.Ordinal);
+        Assert.Contains("drag it to Applications", updates.NoticeText, StringComparison.Ordinal);
         Assert.True(updates.ShowsNotice);
-        Assert.Equal(updates.Status, updates.NoticeText);
+        Assert.Equal("keypaste 1.0.1 is available.", updates.Status);
         Assert.True(updates.IsOffered);
         Assert.False(updates.OffersUpdateNow);
         Assert.False(updates.NoticeOffersUpdateNow);
@@ -357,7 +412,7 @@ public sealed class AppUpdatesTests : IDisposable
         // The computer sleeps for 26 hours and the person quits on waking, before any check has run.
         _clock.Advance(TimeSpan.FromHours(26));
         Assert.False(updates.MayInstallAtQuit);
-        Assert.Equal("keypaste 1.0.1 is ready. It installs when you quit keypaste, once a check confirms dl.keypaste.com still offers it.", updates.Status);
+        Assert.Equal("keypaste 1.0.1 is ready. Installs when you quit, once a check confirms dl.keypaste.com still offers it.", updates.Status);
         Assert.False(updates.InstallAtQuit(1));
 
         // The release was withdrawn while it slept: the check on waking drops it.
@@ -389,7 +444,7 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal(UpdateState.Current, updates.State);
         Assert.Equal(cleared + 1, _updater.Cleared);
         Assert.True(updates.ShowsNotice);
-        Assert.Equal("keypaste no longer offers this update, so nothing changed. Check for updates again.", updates.NoticeText);
+        Assert.Equal("keypaste no longer offers this update. Nothing changed. Check for updates again.", updates.NoticeText);
         Assert.False(updates.NoticeOffersUpdateNow);
     }
 
@@ -484,7 +539,7 @@ public sealed class AppUpdatesTests : IDisposable
 
         _clock.Advance(TimeSpan.FromMinutes(1));
         Assert.True(updates.MayInstallAtQuit);
-        Assert.Equal("keypaste 1.0.1 is ready. It installs when you quit keypaste.", updates.Status);
+        Assert.Equal("keypaste 1.0.1 is ready. Installs when you quit.", updates.Status);
         Assert.True(updates.InstallAtQuit(7));
 
         Assert.Equal([(7, false)], _updater.Finished);
@@ -524,7 +579,7 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Equal(UpdateState.Ready, updates.State);
         Assert.True(updates.ShowsNotice);
         Assert.True(updates.NoticeOffersUpdateNow);
-        Assert.Equal("keypaste 1.0.1 is ready. It installs when you choose Update now.", updates.Status);
+        Assert.Equal("keypaste 1.0.1 is ready.", updates.Status);
         _clock.Advance(AppUpdates.InstallAtQuitAfter * 10);
         Assert.False(updates.InstallAtQuit(1));
         Assert.Empty(_updater.Finished);
