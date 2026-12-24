@@ -1433,7 +1433,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        _contentSpansVaults = ListsEveryVault;
         var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;

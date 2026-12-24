@@ -22,7 +22,9 @@ internal sealed partial class ShellViewModel
     private ItemPlace _place;
     private bool _allAccounts;
     private bool _rebuildingSidebar;
-    private string _lockStates = string.Empty;
+
+    // The vaults and their locks as the screen in view last followed them: an edit's count can see a lock first, and must not hide it.
+    private string _followedStates = string.Empty;
     private (VaultSection Vault, string Path)? _creating;
     private string? _folder;
     private SmartGroup? _smartGroup;
@@ -61,6 +63,7 @@ internal sealed partial class ShellViewModel
             }
 
             Count();
+            _followedStates = LockStates(Account.Vaults);
         }
     }
 
@@ -363,6 +366,7 @@ internal sealed partial class ShellViewModel
 
             Vaults!.Remove(open);
             Count();
+            FollowOpenVaults();
             Show(_current);
         });
     }
@@ -893,15 +897,9 @@ internal sealed partial class ShellViewModel
         return [.. sessions.Select(SectionOf)];
     }
 
-    /// <summary>Counts each vault's places and the projects of the vault in view for the sidebar, and its lock state.</summary>
-    /// <param name="edited">The vault an edit changed, which with any vault opened, closed, locked or unlocked since its count is all that is counted again; null counts every vault.</param>
-    private void Count(AppVaultSession? edited = null)
+    /// <summary>The sections of the vaults open now, which the local account lists from here on; the vault in view is one of them.</summary>
+    private IReadOnlyList<VaultSection> ListVaults()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
         var inView = SectionOf(_session);
         _sections[_session] = inView;
         var sections = Sections();
@@ -911,24 +909,29 @@ internal sealed partial class ShellViewModel
             _itemsVault = inView;
         }
 
-        // Every edit raises its own vault's count, so a vault neither edited nor opened again since its count still holds it.
-        foreach (var section in sections.Where(section => edited is null || ReferenceEquals(section.Session, edited) || !section.CountsVaultOpenNow))
-        {
-            section.Count();
-        }
-
-        var lockStates = LockStates(sections);
-        var changed = !string.Equals(lockStates, _lockStates, StringComparison.Ordinal);
-        _lockStates = lockStates;
-
         if (!sections.SequenceEqual(Account.Vaults))
         {
             Account = Account with { Vaults = sections };
         }
 
-        if (changed)
+        return sections;
+    }
+
+    /// <summary>Counts each vault's places and the projects of the vault in view for the sidebar, and its lock state.</summary>
+    /// <param name="edited">The vault an edit changed, which with any vault opened, closed, locked or unlocked since its count is all that is counted again; null counts every vault.</param>
+    private void Count(AppVaultSession? edited = null)
+    {
+        if (_disposed)
         {
-            SearchOpenVaults();
+            return;
+        }
+
+        var sections = ListVaults();
+
+        // Every edit raises its own vault's count, so a vault neither edited nor opened again since its count still holds it.
+        foreach (var section in sections.Where(section => edited is null || ReferenceEquals(section.Session, edited) || !section.CountsVaultOpenNow))
+        {
+            section.Count();
         }
 
         Toasts.KeepReportsFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
@@ -953,7 +956,7 @@ internal sealed partial class ShellViewModel
         RebuildSidebar();
     }
 
-    /// <summary>Counts again when another vault opened, locked or closed since the last count; the status tick asks.</summary>
+    /// <summary>Shows and counts again when another vault opened, locked or closed since the screen last followed them; the status tick asks.</summary>
     internal void CountWhenAVaultChanged()
     {
         // The share dialog holds its item's title and a typed passphrase, so it closes with its vault's lock whichever count saw the lock first.
@@ -962,7 +965,7 @@ internal sealed partial class ShellViewModel
             CloseShare();
         }
 
-        if (Vaults is null || string.Equals(LockStates([.. Vaults.Listed.Select(vault => SectionOf(vault.Session))]), _lockStates, StringComparison.Ordinal))
+        if (Vaults is null || string.Equals(LockStates([.. Vaults.Listed.Select(vault => SectionOf(vault.Session))]), _followedStates, StringComparison.Ordinal))
         {
             return;
         }
@@ -987,8 +990,11 @@ internal sealed partial class ShellViewModel
             _smartGroup = null;
         }
 
+        ListVaults();
+        FollowOpenVaults();
+
         // Nothing read from a vault outlives its lock, a screen of several vaults reads them again, and a locked vault's place shows its form.
-        var stale = contentLocked || _contentSpansVaults
+        var stale = contentLocked || (EntriesInView is null ? _contentSpansVaults : ListsEveryVault)
             || (ShowsItemsPlace && _itemsVault.IsLocked && Content is not LockedVaultViewModel && !_allAccounts)
             || Content is LockedVaultViewModel { Vault.IsLocked: false };
 
@@ -998,14 +1004,14 @@ internal sealed partial class ShellViewModel
         }
         else if (stale && typing.Items is { Home.IsUnlocked: true } shown)
         {
-            shown.ListBeside(OthersUnlocked(_itemsVault));
+            shown.ListBeside(OthersListed(_itemsVault));
             shown.ListSubtitle = ListSubtitle();
             _contentVaults = ContentVaults();
         }
         else if (stale && !contentLocked && EntriesInView is { } beside && ReferenceEquals(beside.Home, VaultForItems.Session))
         {
             // A vault that opened only adds its items, so the item in the pane stays open.
-            beside.ListBeside(OthersUnlocked(VaultForItems));
+            beside.ListBeside(OthersListed(VaultForItems));
             beside.ListSubtitle = ListSubtitle();
             _contentVaults = ContentVaults();
         }

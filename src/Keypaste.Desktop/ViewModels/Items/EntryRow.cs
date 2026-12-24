@@ -171,6 +171,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The vault the item is in, whose session reads and writes it, or null for the list's own vault.</summary>
     internal Session.AppVaultSession? Vault { get; init; }
 
+    /// <summary>Whether <paramref name="other"/> is this item, in the same vault, however often its list was read again.</summary>
+    internal bool IsSameItem(EntryRow other) => string.Equals(Uuid, other.Uuid, StringComparison.Ordinal) && ReferenceEquals(Vault, other.Vault) && Is(other.Name);
+
     /// <summary>The vault's title, muted on the row where the list holds several vaults' items; otherwise empty.</summary>
     internal string VaultName { get; init; } = string.Empty;
 

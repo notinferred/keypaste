@@ -34,6 +34,9 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private readonly List<SearchTerm> _keptTerms = [];
     private bool _settingText;
 
+    // The item Return would have copied went with its vault, so nothing is copied until the person chooses, types or starts again.
+    private bool _awaitsChoice;
+
     internal SearchBarViewModel(ISearchBarHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -131,6 +134,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     [
         .. OfferedScopes.Select(scope => new SearchScopeChoice(scope, Label(scope), _host.ScopeDetail(scope), scope == Scope, ChooseScopeCommand)),
     ];
+
+    private static FilterChoice AnyChoice => new(Strings.Any, string.Empty);
 
     /// <summary>The form's Changed: Any, or within a day, a week, a month or a year.</summary>
     public static IReadOnlyList<FilterChoice> ChangedChoices =>
@@ -240,25 +245,20 @@ internal sealed partial class SearchBarViewModel : ObservableObject
             return term is not null && shown.Add(name + ":" + term.Value.ToUpperInvariant()) ? term.Value : null;
         }
 
-        var any = new FilterChoice(Strings.Any, string.Empty);
         FormTitle = Take(SearchQuery.Title) ?? string.Empty;
         FormUsername = Take(SearchQuery.User) ?? string.Empty;
         FormWebsite = Take(SearchQuery.Site) ?? string.Empty;
         FormTag = Take(SearchQuery.Tag) ?? string.Empty;
-        FormChanged = Choice(ChangedChoices, Take(SearchQuery.Changed, value => Choice(ChangedChoices, value) is not null)) ?? any;
+        FormChanged = Choice(ChangedChoices, Take(SearchQuery.Changed, value => Choice(ChangedChoices, value) is not null)) ?? AnyChoice;
         FormOneTimeCode = Take(SearchQuery.Has, value => value.Equals(SearchQuery.OneTimeCode, StringComparison.OrdinalIgnoreCase)) is not null;
-        FormKind = Choice(KindChoices, Take(SearchQuery.Kind, value => Choice(KindChoices, value) is not null)) ?? any;
+        FormKind = Choice(KindChoices, Take(SearchQuery.Kind, value => Choice(KindChoices, value) is not null)) ?? AnyChoice;
         FormAttachment = Take(SearchQuery.Has, value => value.Equals(SearchQuery.Attachment, StringComparison.OrdinalIgnoreCase)) is not null;
-        FormExpires = Choice(ExpiresChoices, Take(SearchQuery.Expires, value => Choice(ExpiresChoices, value) is not null)) ?? any;
+        FormExpires = Choice(ExpiresChoices, Take(SearchQuery.Expires, value => Choice(ExpiresChoices, value) is not null)) ?? AnyChoice;
 
         var folder = Take(SearchQuery.Folder) is { } typedFolder ? SearchQuery.GroupPathOf(typedFolder) : null;
-        List<FilterChoice> folders = [.. _host.Places(Scope).OfType<FolderRow>().Select(row => new FilterChoice(row.Name, row.GroupPath)).DistinctBy(choice => choice.Value, StringComparer.Ordinal)];
-        FolderChoices = [any, .. folders, .. folder is not null && !folders.Any(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(VaultFolders.NameOf(folder), folder)] : Array.Empty<FilterChoice>()];
-        FormFolder = folder is null ? FolderChoices[0] : FolderChoices.First(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase));
-
         var field = Take(SearchQuery.Field);
-        List<FilterChoice> fields = [.. _host.FieldNames(Scope).Order(StringComparer.CurrentCultureIgnoreCase).Select(name => new FilterChoice(name, name))];
-        FieldChoices = [any, .. fields, .. field is not null && !fields.Any(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(field, field)] : Array.Empty<FilterChoice>()];
+        ReadFilterChoices(folder, field);
+        FormFolder = folder is null ? FolderChoices[0] : FolderChoices.First(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase));
         FormField = field is null ? FieldChoices[0] : FieldChoices.First(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase));
 
         _keptTerms.AddRange(parts.Terms.Where(term => !shown.Contains(term.Name + ":" + term.Value.ToUpperInvariant())));
@@ -347,6 +347,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal void Start(bool handsBack)
     {
         HandsBack = handsBack;
+        _awaitsChoice = false;
         SetText(Query);
         Refresh();
     }
@@ -403,11 +404,15 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A vault opened, locked or closed, so the suggestions are read again from those open now. The item chosen stays chosen, so Return
-    /// never copies another in its place, and the dropdown neither opens nor, unless it has nothing left to list, closes. Focus reads them again.
+    /// A vault opened, locked or closed: the scope settles, then the suggestions and the filter form are read again, once, from the vaults
+    /// open now, leaving what is typed and an open or closed dropdown as they are. What Return would copy stays chosen while its vault is
+    /// open; once it is gone nothing is, and no key copies another item in its place until the person chooses.
     /// </summary>
     internal void VaultsChanged()
     {
+        Scope = ScopeOfPlace();
+        ReadFilterChoicesAgain();
+
         if (!IsFocused)
         {
             Suggestions = [];
@@ -415,27 +420,61 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         var wasOpen = IsDropdownOpen;
-        var chosen = Active?.Item;
-        Refresh();
+        var chosen = Active;
+        var copied = Copied;
+        Rebuild();
+        var still = Suggestions.FirstOrDefault(row => chosen is not null && row.IsSameAs(chosen));
 
-        if (chosen is not null && Suggestions.FirstOrDefault(row => row.Item is { } item && item.Uuid == chosen.Uuid && ReferenceEquals(item.Vault, chosen.Vault) && item.Is(chosen.Name)) is { IsActive: false } still)
+        _awaitsChoice |= chosen is not null ? still is null : copied is not null && Copied?.IsSameAs(copied) != true;
+
+        if (still is not null)
         {
-            foreach (var row in Suggestions)
-            {
-                row.IsActive = false;
-            }
-
             still.IsActive = true;
-            Announcement = still.ToString();
+        }
+        else
+        {
+            ChooseFirstToCopy();
         }
 
-        IsDropdownOpen &= wasOpen;
+        IsDropdownOpen = wasOpen && Suggestions.Count > 0;
+    }
+
+    /// <summary>What Return copies while handing back, and ⌘Return always: the suggestion chosen, or the first item of a search nobody has chosen in; null when that is no item.</summary>
+    private SearchSuggestion? Copied => (Active ?? (_awaitsChoice ? null : Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item))) is { Item: not null } row ? row : null;
+
+    /// <summary>The form's lists hold no folder or field name of a vault that is gone; one chosen from it goes back to Any, unless the bar's own text says it.</summary>
+    private void ReadFilterChoicesAgain()
+    {
+        if (!IsFilterOpen)
+        {
+            FolderChoices = [AnyChoice];
+            FieldChoices = [AnyChoice];
+            FormFolder = FolderChoices[0];
+            FormField = FieldChoices[0];
+            return;
+        }
+
+        var (folder, field) = (FormFolder.Value, FormField.Value);
+        var terms = SearchQuery.Read(Text).Terms;
+        ReadFilterChoices(terms.FirstOrDefault(term => term.Name == SearchQuery.Folder) is { } typed ? SearchQuery.GroupPathOf(typed.Value) : null, terms.FirstOrDefault(term => term.Name == SearchQuery.Field)?.Value);
+        FormFolder = FolderChoices.FirstOrDefault(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ?? FolderChoices[0];
+        FormField = FieldChoices.FirstOrDefault(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase)) ?? FieldChoices[0];
+    }
+
+    /// <summary>The folders and field names of the scope's open vaults, Any first, and last the one the bar's text says where none of them has it.</summary>
+    private void ReadFilterChoices(string? folder, string? field)
+    {
+        List<FilterChoice> folders = [.. _host.Places(Scope).OfType<FolderRow>().Select(row => new FilterChoice(row.Name, row.GroupPath)).DistinctBy(choice => choice.Value, StringComparer.Ordinal)];
+        FolderChoices = [AnyChoice, .. folders, .. folder is not null && !folders.Any(choice => choice.Value.Equals(folder, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(VaultFolders.NameOf(folder), folder)] : Array.Empty<FilterChoice>()];
+        List<FilterChoice> fields = [.. _host.FieldNames(Scope).Order(StringComparer.CurrentCultureIgnoreCase).Select(name => new FilterChoice(name, name))];
+        FieldChoices = [AnyChoice, .. fields, .. field is not null && !fields.Any(choice => choice.Value.Equals(field, StringComparison.OrdinalIgnoreCase)) ? [new FilterChoice(field, field)] : Array.Empty<FilterChoice>()];
     }
 
     partial void OnTextChanged(string value)
     {
         if (!_settingText)
         {
+            _awaitsChoice = false;
             Refresh();
         }
     }
@@ -451,6 +490,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (value)
         {
             IsFilterOpen = false;
+            _awaitsChoice = false;
             Refresh();
         }
         else
@@ -468,12 +508,20 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         _settingText = false;
     }
 
+    /// <summary>Rebuilds the dropdown for what is typed, and opens it while the field has the keyboard.</summary>
+    private void Refresh()
+    {
+        Rebuild();
+        ChooseFirstToCopy();
+        IsDropdownOpen = DropsDown;
+    }
+
     /// <summary>
-    /// Rebuilds the dropdown for what is typed, and opens it while the field has the keyboard: with nothing typed, Recent searches,
+    /// The dropdown's rows for what is typed, leaving it open or closed: with nothing typed, Recent searches,
     /// Last used and Saved searches, each under its heading; while typing, the folders, tags and websites the word fits, then the
     /// items found, then Search and Save this search; a line parts each group from the one above.
     /// </summary>
-    private void Refresh()
+    private void Rebuild()
     {
         var typed = Text.Trim();
         List<SearchSuggestion> rows = [];
@@ -520,15 +568,16 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         Group(actions);
         Suggestions = rows;
+    }
 
-        // Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.
-        if (HandsBack && Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item) is { } first)
+    /// <summary>Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.</summary>
+    private void ChooseFirstToCopy()
+    {
+        if (HandsBack && !_awaitsChoice && Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item) is { } first)
         {
             first.IsActive = true;
             Announcement = first.ToString();
         }
-
-        IsDropdownOpen = DropsDown;
     }
 
     /// <summary>
@@ -694,6 +743,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
 
         IsDropdownOpen = true;
+        _awaitsChoice = false;
         var at = rows.FindIndex(row => row.IsActive);
         var next = at < 0 ? (by > 0 ? 0 : rows.Count - 1) : ((at + by) % rows.Count + rows.Count) % rows.Count;
 
@@ -713,13 +763,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         if (HandsBack || command)
         {
-            if ((active ?? Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item)) is { Item: { } item })
+            if (Copied is { Item: { } item })
             {
                 await CopyAsync(item, SearchCopy.Password).ConfigureAwait(true);
                 return;
             }
 
-            if (command)
+            if (command || _awaitsChoice)
             {
                 return;
             }
@@ -738,7 +788,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     /// <summary>⇧⌘C or ⌘T while handing back: the chosen item's username or one-time code.</summary>
     internal async Task<bool> CopyChosenAsync(SearchCopy what)
     {
-        if (!HandsBack || (Active ?? Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item)) is not { Item: { } item })
+        if (!HandsBack || Copied is not { Item: { } item })
         {
             return false;
         }
@@ -869,8 +919,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         var found = _host.Run(query, Scope);
 
         // The menu is made again for the search now in effect, so ↓ or the next focus offers Save this search; it stays closed until then.
-        Refresh();
-        IsDropdownOpen = false;
+        _awaitsChoice = false;
+        Rebuild();
         Announcement = UseText.Results(found);
 
         if (found > 0 && query.Length > 0)

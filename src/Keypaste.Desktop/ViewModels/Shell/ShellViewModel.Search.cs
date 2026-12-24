@@ -266,9 +266,11 @@ internal sealed partial class ShellViewModel : ISearchBarHost
             finder.Search = string.Empty;
         }
 
-        finder.Selected = finder.Rows.FirstOrDefault(row => row.Uuid == item.Uuid && ReferenceEquals(row.Vault, item.Vault) && row.Is(item.Name));
+        var found = finder.Rows.FirstOrDefault(row => row.IsSameItem(item));
+        finder.Selected = found;
 
-        if (finder.Detail is not { } detail)
+        // Choosing no row leaves the last one chosen, whose value must not be copied in this one's place.
+        if (found is null || finder.Detail is not { } detail)
         {
             ShowToast(finder.Error ?? Strings.ThatCouldntBeCopiedTryAgain, ToastTone.Warning);
             return false;
@@ -334,16 +336,26 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         BeginSmartGroup(_itemsVault, null, SmartGroups.New(name.Length > SmartGroups.MaximumNameLength ? name[..SmartGroups.MaximumNameLength].TrimEnd() : name, conditions));
     }
 
-    /// <summary>A vault opened, locked or closed: the search keeps nothing read from one that is gone, and the empty list offers what is open now.</summary>
-    private void SearchOpenVaults()
+    /// <summary>
+    /// A vault opened, locked or closed: the search settles its scope once, before the list is made again, and keeps nothing read from a
+    /// vault that is gone; the empty list offers what is open now.
+    /// </summary>
+    private void FollowOpenVaults()
     {
+        _followedStates = LockStates(Account.Vaults);
+
         if (_finderVaults.Any(session => !UnlockedSections.Any(open => ReferenceEquals(open.Session, session))))
         {
             DisposeFinder();
         }
 
         SearchBar.VaultsChanged();
-        EntriesInView?.OpenVaultsChanged();
+
+        if (EntriesInView is { } entries)
+        {
+            entries.Scope = SearchBar.Scope;
+            entries.OpenVaultsChanged();
+        }
     }
 
     /// <summary>The search shortcut and Find leave a finder built over vaults that may since have locked.</summary>
