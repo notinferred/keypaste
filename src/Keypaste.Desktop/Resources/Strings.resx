@@ -1176,6 +1176,7 @@
   <data name="TermWithOneValue" xml:space="preserve"><value>{1} · {0} item</value></data>
   <data name="MatchedTagValue" xml:space="preserve"><value>tag {0}</value></data>
   <data name="InFolderValue" xml:space="preserve"><value>in {0}</value></data>
+  <data name="OldValueStaysInHistory" xml:space="preserve"><value>The old value stays in history.</value></data>
   <data name="MatchedTagsValue" xml:space="preserve"><value>tags {0}</value></data>
   <data name="MatchedFieldValue" xml:space="preserve"><value>field {0}</value></data>
   <data name="MatchedFieldsValue" xml:space="preserve"><value>fields {0}</value></data>

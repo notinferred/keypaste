@@ -363,13 +363,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal bool IsReplacing => Replacing is not null;
 
     /// <summary>What the replace form is headed with.</summary>
-    /// <remarks>An entry several environments read is named with each of them, since every one gets the new value.</remarks>
-    internal string ReplacePrompt => Replacing is { } row
-        ? $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source.HeldBy)}. The old one stays in the item's history."
-        : string.Empty;
+    /// <remarks>A variable's own item says only where the old value goes. An item it shares is named, with each stage that reads it, since every one gets the new value.</remarks>
+    internal string ReplacePrompt => Replacing is not { } row ? string.Empty
+        : ReplacesOwnValue(row) ? Strings.OldValueStaysInHistory
+        : $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source.HeldBy)}. The old one stays in the item's history.";
 
     /// <summary>The key and the item in <see cref="ReplacePrompt"/>, for its mono runs.</summary>
-    internal string? ReplaceWords => Replacing is { } row ? $"{row.DisplayKey}|{EntryName.Shown(row.Source.Entry)}" : null;
+    internal string? ReplaceWords => Replacing is { } row && !ReplacesOwnValue(row) ? $"{row.DisplayKey}|{EntryName.Shown(row.Source.Entry)}" : null;
+
+    private bool ReplacesOwnValue(EnvVariableRow row) => IsOwn(row.Source.HeldBy) && ReadBy(row.Source.HeldBy).Length == 0;
 
     /// <summary>The value replacing an existing variable value.</summary>
     internal SecretField ReplacementValue { get; }
@@ -655,6 +657,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _catalog = ProjectCatalog.Read(vault);
         RecordNotice = Unmatched(vault);
 
+        DescribeVariables(vault, listing);
         Layout();
         BeginRemoveSelectedStageCommand.NotifyCanExecuteChanged();
         ListEnvironments(vault);
@@ -758,6 +761,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         Rows = [.. keys.Select(key => Sourced(new EnvKeyRow(key, [.. profiles.Select(profile => Cell(key, profile.Name))], SelectedProfile)))];
+        MarkAgentUse();
 
         Columns =
         [
@@ -1141,6 +1145,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         _left = true;
+        _activity?.Changed -= OnActivity;
         Revealed = null;
         Variables = [];
         Profiles = [];
@@ -1257,6 +1262,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (written.Vault is { } current)
         {
             Matrix = EnvMatrix.Build(current, Name, _session.Clock);
+            DescribeVariables(current, EnvResolution.List(current, Name, SelectedProfile));
             Layout();
         }
 

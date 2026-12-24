@@ -13,6 +13,7 @@ using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
@@ -307,6 +308,46 @@ public sealed class EntryActivityRowsTests
         Assert.Equal(["claude-code · 5 minutes ago · once", "cursor · 15 minutes ago · once"], screen.Entries.Detail.AgentLines);
     }
 
+    /// <summary>A stage marks the variable an agent received, and a field of a shared item only when the agent asked for that field.</summary>
+    [Fact]
+    public async Task AStage_MarksTheVariablesAnAgentReceived()
+    {
+        await using var app = await App.StartAsync();
+        var session = app.Authority.Session;
+        var key = session.Identity!.Key;
+        var shared = new EntryName(string.Empty, "Mail");
+        Assert.Equal(WriteOutcome.Saved, session.Write(
+            vault =>
+            {
+                var store = new EnvStore(vault);
+                Assert.Null(store.Set("shop", "dev", "DATABASE_URL", "demo-1").Refusal);
+                Assert.Null(store.Set("shop", "dev", "SENTRY_DSN", "demo-2").Refusal);
+                vault.AddEntry(new VaultEntry { Title = shared.Title });
+                return vault.SetFields(shared, [new FieldWrite("MAIL_KEY", "demo-3"), new FieldWrite("MAIL_ID", "demo-4")]) && vault.AddTag(shared, "env:shop");
+            },
+            written => written).Outcome);
+
+        using var countdown = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var activity = new EntryActivitySource(app.Authority, KeypasteHome.AuditPath(app.Fixture.Home), key, app.Clock);
+        using var project = new EnvProjectViewModel(session, countdown, "shop", _ => { }) { Activity = activity };
+        Assert.Empty(Marked());
+
+        app.Audit("env/shop/DATABASE_URL", key, ago: TimeSpan.FromMinutes(5));
+        app.Audit("Mail", key, ago: TimeSpan.FromMinutes(5), field: "MAIL_KEY");
+        activity.Refresh();
+        Assert.Equal(["DATABASE_URL", "MAIL_KEY"], Marked());
+
+        // A stage read again keeps its marks.
+        project.Reload();
+        Assert.Equal(["DATABASE_URL", "MAIL_KEY"], Marked());
+
+        app.Clock.Advance(EntryActivity.RecentWindow);
+        activity.Refresh();
+        Assert.Empty(Marked());
+
+        IEnumerable<string> Marked() => project.Variables.Where(row => row.HasAgentMark).Select(row => row.Key).Order(StringComparer.Ordinal);
+    }
+
     /// <summary>
     /// With a post, the first read of the whole log runs off the post's thread: nothing is built until its picture is posted,
     /// and the interval starts only once that picture is built.
@@ -437,13 +478,13 @@ public sealed class EntryActivityRowsTests
                 Token).AsTask();
 
         /// <summary>Appends a granted line written <paramref name="ago"/> before now, as a bridge wrote it then.</summary>
-        internal void Audit(string entry, string vaultKey, string label = "ci-probe", TimeSpan ago = default, string? item = null) =>
+        internal void Audit(string entry, string vaultKey, string label = "ci-probe", TimeSpan ago = default, string? item = null, string field = "password") =>
             Append(
                 new AuditRecord
                 {
                     Tool = "request_credential",
                     Client = new AuditClient(AuditActor.Agent, "some-client", null, label),
-                    Args = AuditArgs.ForCredentialRequest(entry, "password", "deploy") with { Item = item },
+                    Args = AuditArgs.ForCredentialRequest(entry, field, "deploy") with { Item = item },
                     Decision = AuditDecision.Granted,
                     Method = AuditMethod.Prompt,
                     Reason = "a person approved this request",

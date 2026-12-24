@@ -11,7 +11,7 @@
       Border.project-step              one of Blank's numbered setup instructions, with a control at the end
       Border.project-command           the command and its Copy button, together in the code chip
       StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
-      ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
+      ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it: its name, its value and, in a 96 column at its end, its type
       TextBlock.value-source            where a variable's value comes from, after its dots in a SourcedValue; warn where it says instead
                                         that one of several items is to be picked, or why a run refuses the value
       Grid.broken-value                 why a variable's link gives no value, its icon and its words 7 apart in the interface font
@@ -122,6 +122,28 @@
     <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
   </Style>
 
+  <!-- A variable's type starts in a column of its own at the row's end, and gives its place to the actions while they show. -->
+  <Style Selector="ctl|FieldRow.variable-row ctl|FieldCell /template/ ctl|HoverActions#Slot">
+    <Setter Property="MinWidth" Value="{StaticResource KpVariableTypeWidth}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.variable-row ctl|FieldCell /template/ TextBlock#RestWords">
+    <Setter Property="Width" Value="{StaticResource KpVariableTypeWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="ctl|FieldRow.variable-row ctl|FieldCell[(ctl|HoverActions.Active)=True] /template/ TextBlock#RestWords">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <!-- A shown value keeps to its line. -->
+  <Style Selector="ctl|FieldRow.variable-row SelectableTextBlock.value">
+    <Setter Property="TextWrapping" Value="NoWrap" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
   <!-- A value and where it comes from, 12 after its dots. -->
   <Style Selector="ctl|SourcedValue">
     <Setter Property="Spacing" Value="{StaticResource KpValueSourceSpacing}" />
@@ -175,6 +197,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="StackPanel.edit-in-row">
+    <Setter Property="Margin" Value="{StaticResource KpEditInRowMargin}" />
     <Setter Property="Spacing" Value="{StaticResource KpEditInRowSpacing}" />
   </Style>
   <Style Selector="Grid.projects-form-row">

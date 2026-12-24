@@ -55,6 +55,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Types in a project's list.** Each variable shows its type at the end of its row, and a Text, URL, Email, Date, Checkbox or Note shows its value, as on its item's page, where every value was dots. The type may be keypaste's guess, so a secret that looks plain, such as a web hook's address, shows until you choose Secret on its item. A variable an agent was given lately carries the agent mark.
 - **A share whose link is used up says so.** Once a share link's last view is spent, its sheet warns above Close that closing without saving loses the login or item, instead of only asking after you press Close.
 - **Sidebar order.** Trash moves up under All items and Favorites. A line sets Projects and Folders apart from them, and another line sets apart Security, Agents and Settings, which stay in view as a long list of folders scrolls. The strip of icons keeps the same order and lines.
 - **Favorites when you have some.** The sidebar lists Favorites once the vault in view has a starred item.

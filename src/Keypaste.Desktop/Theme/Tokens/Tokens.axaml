@@ -1081,10 +1081,13 @@
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
   <x:Double x:Key="KpValueSourceSpacing">12</x:Double>
+  <x:Double x:Key="KpVariableTypeWidth">96</x:Double>
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
   <x:Double x:Key="KpBrokenValueSpacing">7</x:Double>
   <x:Double x:Key="KpRefusedLineSpacing">4</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
+  <!-- A value typed in its row starts where the row's value stood, past the inset its copy ground takes. -->
+  <Thickness x:Key="KpEditInRowMargin">9,0,0,0</Thickness>
   <Thickness x:Key="KpNameTitleMargin">0,8</Thickness>
   <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>
   <Thickness x:Key="KpProjectNameProblemPadding">8,0,0,0</Thickness>

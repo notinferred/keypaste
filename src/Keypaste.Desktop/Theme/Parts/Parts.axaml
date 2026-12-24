@@ -1082,6 +1082,11 @@
                             VerticalAlignment="Center"
                             HorizontalContentAlignment="Right"
                             Content="{TemplateBinding Actions}" />
+          <TextBlock Name="RestWords"
+                     Grid.Column="1"
+                     Text="{TemplateBinding RestWords}"
+                     IsHitTestVisible="False"
+                     IsVisible="{TemplateBinding RestWords, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </Grid>
       </ControlTemplate>
     </Setter>

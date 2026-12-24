@@ -1332,26 +1332,30 @@ internal static partial class ScreenDrawing
 
         foreach (var (row, at) in releases)
         {
-            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(at), out var log, out var error), error);
+            // The open item's release names the field the drawing marks, or none, so no row is marked the drawing leaves bare.
+            Released(home, session, EntryPath(sample, row), row == open ? sample.Fields?.FirstOrDefault(drawn => drawn.Agent)?.Name : "password", at);
+        }
+    }
 
-            using (log)
-            {
-                // The open item's release names the field the drawing marks, or none, so no row is marked the drawing leaves bare.
-                var field = row == open ? sample.Fields?.FirstOrDefault(drawn => drawn.Agent)?.Name : "password";
-                Assert.True(log.TryAppend(
-                    new AuditRecord
-                    {
-                        Tool = "request_credential",
-                        Client = new AuditClient(AuditActor.Agent, "claude-code", null, "Claude Code"),
-                        Args = AuditArgs.ForCredentialRequest(EntryPath(sample, row), field, "run the newsletter migration"),
-                        Decision = AuditDecision.Granted,
-                        Method = AuditMethod.Prompt,
-                        Reason = "a person approved this request",
-                        Exposure = ["**"],
-                        Vault = session.Identity!.Key,
-                    },
-                    out var failure), failure);
-            }
+    private static void Released(string home, AppVaultSession session, string path, string? field, DateTimeOffset at)
+    {
+        Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(home), new ManualClock(at), out var log, out var error), error);
+
+        using (log)
+        {
+            Assert.True(log.TryAppend(
+                new AuditRecord
+                {
+                    Tool = "request_credential",
+                    Client = new AuditClient(AuditActor.Agent, "claude-code", null, "Claude Code"),
+                    Args = AuditArgs.ForCredentialRequest(path, field, "run the newsletter migration"),
+                    Decision = AuditDecision.Granted,
+                    Method = AuditMethod.Prompt,
+                    Reason = "a person approved this request",
+                    Exposure = ["**"],
+                    Vault = session.Identity!.Key,
+                },
+                out var failure), failure);
         }
     }
 

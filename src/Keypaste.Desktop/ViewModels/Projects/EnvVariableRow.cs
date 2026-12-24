@@ -9,13 +9,13 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// input its new value is typed in.
 /// </summary>
 /// <remarks>
-/// <b>The value is not a property of this object.</b> <see cref="Reveal"/> reads it out of the open
+/// <b>A hidden value is not a property of this object</b>; only one whose <see cref="Type"/> shows it is, as <see cref="ShownValue"/>. <see cref="Reveal"/> reads it out of the open
 /// vault at the moment of the press and hands it to the control that draws it, which keeps it in a
 /// private field until the finger comes up. A row that carried its value would put every variable's
 /// value in memory, in a view model, for as long as the screen is open — the thing
 /// <c>SecretHygieneTests</c> exists to catch.
 /// </remarks>
-internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsCopies
+internal sealed partial class EnvVariableRow : ObservableObject, IRevealSource, ICountsCopies
 {
     private readonly EnvProjectViewModel _owner;
     private int _maskedLength;
@@ -45,6 +45,22 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
 
     /// <summary>The entry and field holding the value, which a copy, reveal, replace or removal addresses.</summary>
     internal EnvSource Source { get; }
+
+    /// <summary>The value, as the table shows it, where its <see cref="Type"/> lets it show; null for every other.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHidden))]
+    internal partial string? ShownValue { get; private set; }
+
+    /// <summary>What the table says of its type.</summary>
+    [ObservableProperty]
+    internal partial VariableType Type { get; private set; } = VariableType.Unread;
+
+    /// <summary>Whether the row draws dots, which its eye shows the value behind.</summary>
+    internal bool IsHidden => ShownValue is null;
+
+    /// <summary>Whether an agent received the value lately, which the row's agent mark says.</summary>
+    [ObservableProperty]
+    internal partial bool HasAgentMark { get; private set; }
 
     /// <summary>Where a Reference leads, or why nowhere; null for a value of its own.</summary>
     internal FollowedReference? Followed { get; init; }
@@ -131,6 +147,15 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
         SetProperty(ref _isEditing, editing, nameof(IsEditing));
         OnPropertyChanged(nameof(IsAtRest));
     }
+
+    /// <summary>Takes the type Core gives the variable, and its value only where Core shows it, a value of several lines on the row's one line.</summary>
+    internal void Describe(VariableType type, string value)
+    {
+        Type = type;
+        ShownValue = type.ShowsValue ? DisplayTextSanitizer.SanitizeWhole(value).Replace('\n', ' ') : null;
+    }
+
+    internal void MarkAgentUse(bool lately) => HasAgentMark = lately;
 
     /// <summary>Picks up a new length after the value changed.</summary>
     internal void Resize(int length)

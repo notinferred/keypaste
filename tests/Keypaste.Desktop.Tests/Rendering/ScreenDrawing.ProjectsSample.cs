@@ -377,6 +377,11 @@ internal static partial class ScreenDrawing
 
             AgentsActed(directory, session, sample, clock);
 
+            foreach (var marked in (sample.Fields ?? []).Where(field => field.Agent))
+            {
+                Released(directory, session, $"env/{project}/{marked.Name}", marked.Name, clock.GetUtcNow() - TimeSpan.FromMinutes(5));
+            }
+
             var picker = missing is { } count ? FolderOffer(directory, session, project, count) : new FakeVaultFilePicker();
             var clipboard = new FakeClipboard();
             using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker);

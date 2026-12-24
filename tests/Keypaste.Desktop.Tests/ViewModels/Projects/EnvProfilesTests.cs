@@ -421,6 +421,10 @@ public sealed class EnvProfilesTests : IDisposable
             project.RemovePrompt);
         project.BeginReplace(project.Variables.Single(row => row.Key == "MAIL_KEY"));
         Assert.Equal("New value for MAIL_KEY on services/Mail. The old one stays in the item's history.", project.ReplacePrompt);
+
+        // A variable's own item is the variable, so its name and path say nothing the row doesn't.
+        project.BeginReplace(project.Variables.Single(row => row.Key == "DATABASE_URL"));
+        Assert.Equal(("The old value stays in history.", null), (project.ReplacePrompt, project.ReplaceWords));
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Keypaste.Core.Processes;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
@@ -8,6 +9,9 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 internal sealed record ProjectConnections
 {
     internal DesktopPreferences? GeneratorPreferences { get; init; }
+
+    /// <summary>What agents did lately, which marks the variables they received; null for a vault they don't reach.</summary>
+    internal EntryActivitySource? Activity { get; init; }
 
     /// <summary>Told once a run command is copied, so the window can offer to link the <c>keypaste</c> it runs; none tells nobody.</summary>
     internal Action? RunCommandCopied { get; init; }

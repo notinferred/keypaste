@@ -1175,6 +1175,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 new ProjectConnections
                 {
                     GeneratorPreferences = Preferences,
+                    Activity = ReferenceEquals(itemsVault, _session) ? EntryActivity : null,
                     RunCommandCopied = OfferCliLink,
                     ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
                     TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),

@@ -954,6 +954,7 @@ public static class Strings
     public static string OfflineSinceSettingsCantBeRead => Manager.GetString("OfflineSinceSettingsCantBeRead", CultureInfo.CurrentUICulture)!;
     public static string OfflineSoSignInStaysOnServer => Manager.GetString("OfflineSoSignInStaysOnServer", CultureInfo.CurrentUICulture)!;
     public static string OldExtension => Manager.GetString("OldExtension", CultureInfo.CurrentUICulture)!;
+    public static string OldValueStaysInHistory => Manager.GetString("OldValueStaysInHistory", CultureInfo.CurrentUICulture)!;
     public static string OlderCopyIsInHistory => Manager.GetString("OlderCopyIsInHistory", CultureInfo.CurrentUICulture)!;
     public static string On => Manager.GetString("On", CultureInfo.CurrentUICulture)!;
     public static string OnThisMac => Manager.GetString("OnThisMac", CultureInfo.CurrentUICulture)!;

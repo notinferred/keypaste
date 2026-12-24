@@ -173,7 +173,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A rule covers the vault's current contents, so a new field or tag changes what an Allow releases [T-13].
 - Nobody reads the reason behind an unasked release, and timing reveals which categories, unreleased which types, are Allow [T-12] [T-17].
 - Unreleased: keypaste 1.0.2 and earlier don't know field types. A device still running one releases a typed one-time code's setup key, a Private key and a Passkey under its old rules, and writes fields the upgrade converts again at the next unlock here; update every device that uses the vault [T-8] [T-86].
-- Unreleased: a field guessed as a type you can be shown whose value is in fact secret, such as a date or a plain-looking address used as a password, is released to agents by default until you correct its type [T-13].
+- Unreleased: a field guessed as a type you can be shown whose value is in fact secret, such as a date or a plain-looking address used as a password, is released to agents by default, and readable on its item's page and in its project's list of variables, until you correct its type [T-13] [T-25]. A web hook's address is one: anyone who has it can use it, and it is guessed a URL.
 - A run's command is the runner's claim, and a run can leak values its scrubber misses [T-30] [T-35].
 - A CLI command that opens the vault itself writes no log line: `run` with piped input, with no app or with `--no-session`, and `get`, `show --reveal` and `project export --reveal`. It is the person's own act and a known limit until logging ships [T-30].
 - A token bundle made before 1.0.1 still can't be revoked, and opens with its token in 1.0.0's CLI; rotate its values [T-32].

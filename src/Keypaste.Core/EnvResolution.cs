@@ -375,7 +375,11 @@ public sealed class EnvResolved
 /// <param name="Outcome"><see cref="EnvOutcome.Resolved"/>, or <see cref="EnvOutcome.NoProject"/> or <see cref="EnvOutcome.NoProfile"/> when it is not there.</param>
 /// <param name="Variables">Its variables, ordinal by key; a key two entries hold is listed twice.</param>
 /// <param name="Sources">Where each lives, in <see cref="Variables"/> order.</param>
-public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> Variables, IReadOnlyList<EnvSource> Sources);
+public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> Variables, IReadOnlyList<EnvSource> Sources)
+{
+    /// <summary>The type that decides each, in <see cref="Variables"/> order: never looser than its field's protection or than this computer last recorded.</summary>
+    public IReadOnlyList<FieldType> Types { get; init; } = [];
+}
 
 /// <summary>One variable an environment holds before anything is judged, with the entry it came from.</summary>
 /// <param name="Key">The variable's name, which is its field's.</param>
@@ -898,7 +902,10 @@ public static class EnvResolution
     }
 
     private static EnvListing Listing(List<EnvMember> members, EnvOutcome outcome) =>
-        new(outcome, [.. members.Select(member => new EnvVariable(member.Key, member.Value))], [.. members.Select(member => member.Source)]);
+        new(outcome, [.. members.Select(member => new EnvVariable(member.Key, member.Value))], [.. members.Select(member => member.Source)])
+        {
+            Types = [.. members.Select(member => member.IsFile ? FieldType.File : member.Entry.TypeOf(member.Field))],
+        };
 
     /// <summary>The entries holding some members, as a prompt shows them, in ordinal order; two entries sharing a path are both named.</summary>
     private static string Where(IReadOnlyList<EnvMember> members) =>

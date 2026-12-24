@@ -487,18 +487,6 @@
                        A value is drawn by a control that publishes nothing to the accessibility bus (THREATS.md T-22). The last row adds one, in the
                        same inputs, and a paste anywhere in the card is previewed. -->
                   <StackPanel Classes="fields-block" IsVisible="{Binding !ShowsEmptyStage}">
-                    <!-- One picker for every broken link, under the Link pressed. -->
-                    <Popup x:Name="LinkPicker" Placement="BottomEdgeAlignedRight" IsLightDismissEnabled="True"
-                           IsOpen="{Binding Link.IsOpen, Mode=TwoWay}" Opened="OnSearchOpened">
-                      <Border Classes="popover field-picker" DataContext="{Binding Link}" x:DataType="vm:VariableLinkViewModel"
-                              AutomationProperties.Name="{x:Static res:Strings.LinkToAField}"
-                              ctl:FormKeys.Confirm="{Binding ChooseFirstCommand}" ctl:FormKeys.Cancel="{Binding CloseCommand}">
-                        <StackPanel>
-                          <ctl:SearchField x:Name="FieldFind" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAField}" AutomationProperties.Name="{x:Static res:Strings.FindAField}" />
-                          <items:FieldPicks />
-                        </StackPanel>
-                      </Border>
-                    </Popup>
                     <!-- The table's label, Variables, or that the stage holds none of them yet. -->
                     <TextBlock Classes="table-label" Classes.nothing-set="{Binding NothingSet}" Text="{Binding VariablesLabel}" IsVisible="{Binding !HasRefused}" />
                     <!-- In the label's place while a run would refuse the stage: how many values stop it, each saying why in its row. -->
@@ -507,6 +495,18 @@
                       <TextBlock Classes="table-label" Text="{x:Static res:Strings.KeypasteRunStopsBeforeItStarts}" ctl:MachineRuns.InText="True" />
                     </WrapPanel>
                     <StackPanel>
+                      <!-- One picker for every broken link, under the Link pressed. -->
+                      <Popup x:Name="LinkPicker" Placement="BottomEdgeAlignedRight" IsLightDismissEnabled="True"
+                             IsOpen="{Binding Link.IsOpen, Mode=TwoWay}" Opened="OnSearchOpened">
+                        <Border Classes="popover field-picker" DataContext="{Binding Link}" x:DataType="vm:VariableLinkViewModel"
+                                AutomationProperties.Name="{x:Static res:Strings.LinkToAField}"
+                                ctl:FormKeys.Confirm="{Binding ChooseFirstCommand}" ctl:FormKeys.Cancel="{Binding CloseCommand}">
+                          <StackPanel>
+                            <ctl:SearchField x:Name="FieldFind" Text="{Binding Query}" PlaceholderText="{x:Static res:Strings.FindAField}" AutomationProperties.Name="{x:Static res:Strings.FindAField}" />
+                            <items:FieldPicks />
+                          </StackPanel>
+                        </Border>
+                      </Popup>
                       <Border Name="VariablesCard" Classes="fields" Classes.empty-stage="{Binding IsEmptySetup}">
                         <ctl:GroupedRows>
                           <ItemsControl Name="VariableRows" Button.Click="OnVariableRowPressed" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
@@ -515,14 +515,15 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:EnvKeyRow">
-                                <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}">
+                                <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}"
+                                              HasAgentMark="{Binding Variable.HasAgentMark, FallbackValue={x:False}}" AgentMarkWords="{x:Static res:Strings.AnAgentUsedItRecently}">
                                   <Panel VerticalAlignment="Center" ToolTip.Tip="{Binding Selected.Tip}">
                                     <ContentControl Content="{Binding Variable}" IsVisible="{Binding HasVariable}">
                                       <ContentControl.ContentTemplate>
                                         <DataTemplate x:DataType="vm:EnvVariableRow">
                                           <Panel>
                                             <!-- At rest: the value's eye and copy icon at the row's end, as an item's field has them. -->
-                                            <ctl:CopyableValue x:Name="CopyVariable" Words="True" Masked="True" Command="{Binding CopyValueCommand}"
+                                            <ctl:CopyableValue x:Name="CopyVariable" Words="True" Masked="{Binding IsHidden}" RestWords="{Binding Type.Name}" Command="{Binding CopyValueCommand}"
                                                                Subject="{Binding DisplayKey}"
                                                                CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}"
                                                                AutomationProperties.AutomationId="{Binding Key, StringFormat='CopyVariable:{0}'}">
@@ -537,11 +538,12 @@
                                               </ctl:CopyableValue.More>
                                               <ctl:SourcedValue>
                                                 <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
-                                                <ctl:RevealedValue Source="{Binding}"
+                                                <ctl:RevealedValue Source="{Binding}" IsVisible="{Binding IsHidden}"
                                                                    MaskedLength="{x:Static pres:Mask.StoredDots}"
                                                                    HugsShownValue="True"
                                                                    VerticalAlignment="Center"
                                                                    RevealBackground="{DynamicResource KpSel}" />
+                                                <ctl:SelectableValueText Classes="value" Text="{Binding ShownValue}" IsVisible="{Binding !IsHidden}" />
                                                 <projects:VariableSource DataContext="{Binding $parent[ctl:FieldRow].((vm:EnvKeyRow)DataContext)}" x:DataType="vm:EnvKeyRow" IsVisible="{Binding HasSource, FallbackValue=False}" />
                                               </ctl:SourcedValue>
                                             </ctl:CopyableValue>

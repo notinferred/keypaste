@@ -5,7 +5,7 @@ using Avalonia.VisualTree;
 namespace Keypaste.Desktop.Controls;
 
 /// <summary>
-/// A value and where it comes from, after its dots, or under them where both don't fit. A shown value takes the whole line and what stands beside
+/// A value and where it comes from, its last child, after the one value of the others that shows: after its dots, or under them where both don't fit. A shown value takes the whole line and what stands beside
 /// it gives way until it is hidden, so nothing moves by the value's length.
 /// </summary>
 internal sealed class SourcedValue : Panel
@@ -23,9 +23,9 @@ internal sealed class SourcedValue : Panel
         set => SetValue(SpacingProperty, value);
     }
 
-    private RevealedValue Value => (RevealedValue)Children[0];
+    private Control Value => Children.Take(Children.Count - 1).FirstOrDefault(value => value.IsVisible) ?? Children[0];
 
-    private Control Source => Children[1];
+    private Control Source => Children[^1];
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -75,7 +75,7 @@ internal sealed class SourcedValue : Panel
         GiveWay(false);
     }
 
-    private void GiveWay() => GiveWay(_beside && Source.IsVisible && Value.IsRevealed);
+    private void GiveWay() => GiveWay(_beside && Source.IsVisible && Value is RevealedValue { IsRevealed: true });
 
     // Unseen rather than gone, so a screen reader still finds it.
     private void GiveWay(bool gives)

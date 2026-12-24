@@ -132,6 +132,10 @@ internal class FieldCell : ContentControl
     internal static readonly StyledProperty<object?> ActionsProperty =
         AvaloniaProperty.Register<FieldCell, object?>(nameof(Actions));
 
+    /// <summary>Words at the row's end while its actions are hidden, such as a variable's type; none by default.</summary>
+    internal static readonly StyledProperty<string?> RestWordsProperty =
+        AvaloniaProperty.Register<FieldCell, string?>(nameof(RestWords));
+
     /// <summary>Whether the value in the cell was refused, such as a keep the vault would not take; the cell shows it as <c>:error</c>.</summary>
     internal static readonly StyledProperty<bool> HasErrorProperty =
         AvaloniaProperty.Register<FieldCell, bool>(nameof(HasError));
@@ -140,6 +144,12 @@ internal class FieldCell : ContentControl
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
+    }
+
+    internal string? RestWords
+    {
+        get => GetValue(RestWordsProperty);
+        set => SetValue(RestWordsProperty, value);
     }
 
     internal bool HasError
