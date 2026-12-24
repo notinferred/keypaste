@@ -1,0 +1,53 @@
+{
+ "candidate": "681cf135ccfa64533e170a6d67fe5da4fa88633f",
+ "old": "212336e08",
+ "old_tests": [],
+ "groups": [
+  {
+   "name": "1-new",
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Core.Tests.ProjectRulesFollowTests",
+    "Keypaste.Core.Tests.VaultIndexTests",
+    "Keypaste.Core.Tests.ProjectEditsTests",
+    "Keypaste.Core.Tests.SealedAgentRulesTests"
+   ],
+   "trait": ""
+  },
+  {
+   "name": "2-old",
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "old",
+   "classes": [
+    "Keypaste.Core.Tests.ProjectRulesFollowTests",
+    "Keypaste.Core.Tests.VaultIndexTests"
+   ],
+   "trait": ""
+  },
+  {
+   "name": "5-desk-projects",
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.RenameProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.RenameStageTests",
+    "Keypaste.Desktop.Tests.Views.Projects.TwinItemsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectFolderTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ProjectVariablesTests",
+    "Keypaste.Desktop.Tests.Session.OpenVaultsTests",
+    "Keypaste.Desktop.Tests.Session.DesktopFolderSealTests"
+   ],
+   "trait": ""
+  },
+  {
+   "name": "6-desk-old",
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "old",
+   "classes": [
+    "Keypaste.Desktop.Tests.Views.Projects.RenameProjectTests"
+   ],
+   "trait": ""
+  }
+ ]
+}
