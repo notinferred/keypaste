@@ -709,6 +709,51 @@ public sealed class BrowserUnlockCardTests
         Assert.Equal(1, running.Raised);
     });
 
+    [Fact]
+    public Task A_login_a_browser_asks_to_see_comes_over_it_without_the_keyboard() => With(MainWindow.Behind, async running =>
+    {
+        var login = await OpenedLoginAsync(running);
+
+        Assert.Null(Show(running, login));
+
+        Assert.Equal(1, running.Raised);
+        Assert.False(running.Main.IsActive, "the window took the keyboard from the browser");
+        Assert.Equal(login.Title, Assert.IsType<EntriesViewModel>(running.Shell.Content).Detail!.Title);
+    });
+
+    /// <summary>The browser hears it is not shown while the person's own unsaved work asks first, and once the vault no longer holds it.</summary>
+    [Fact]
+    public Task A_login_a_browser_asks_to_see_is_not_called_shown_when_it_is_not() => With(MainWindow.Behind, async running =>
+    {
+        var login = await OpenedLoginAsync(running);
+
+        Assert.Equal("the vault no longer holds that login", Show(running, login with { Uuid = new string('0', 32) }));
+        Assert.Equal(0, running.Raised);
+
+        running.Shell.StartLogin(string.Empty, NewLoginPage.Of("https://github.com/login"), awaitsClick: false);
+        Assert.IsType<EntriesViewModel>(running.Shell.Content).NewItem!.Username = "typed";
+
+        Assert.Equal("keypaste has something else open, which comes first", Show(running, login));
+        Assert.True(running.Shell.HasDiscardPrompt);
+        Assert.Equal(1, running.Raised);
+    });
+
+    private static async Task<EntryName> OpenedLoginAsync(Running running)
+    {
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.Root is ShellView);
+        Assert.Equal(SavedRead.Current, running.Shell.Anchor.Unlocked!.ReadSavedBrowserItems(out var items));
+        return items![0].Name;
+    }
+
+    private static string? Show(Running running, EntryName login)
+    {
+        var answer = running.App.Vaults!.Pairings.ShowLoginAsync(running.Vault, login, CancellationToken.None);
+        WindowInput.Drain();
+        Assert.True(answer.IsCompletedSuccessfully);
+        return answer.GetAwaiter().GetResult();
+    }
+
     /// <summary>
     /// A vault the card can't open is unlocked in the window, which comes over the browser without the keyboard, asks for a click first, lists
     /// the request, and is handed back once the vault opens.

@@ -22,6 +22,7 @@ namespace Keypaste.Browser.Tests;
 public sealed class RelayTests
 {
     private const string _pairing = "keypaste on this computer";
+    private const string _uuid = "0123456789abcdef0123456789abcdef";
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
@@ -924,6 +925,27 @@ public sealed class RelayTests
 
         Assert.NotNull(answer.Message);
         Assert.Equal(new BrowserShowRequest(shown) { VaultName = vault, Url = url, Vault = rig.VaultPath, Session = "session-one" }, Assert.IsType<BrowserShowRequest>(rig.Owner.Asked[^1]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_login_saved_by_itself_or_shown_reaches_only_an_owner_that_knows_both(bool knows)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = knows ? [BrowserFeatures.Saves] : [];
+        await CheckAsync(rig, Key());
+        var asked = rig.Owner.Asked.Count;
+
+        var shown = await rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "login", ["url"] = "https://shop.example/", ["uuid"] = _uuid }, Token);
+        var save = new JsonObject { ["url"] = "https://shop.example/", ["login"] = "dana", ["password"] = "pw", ["answer"] = "automatic", ["id"] = _pairing, ["key"] = Key() };
+        var saved = await rig.Browser.RequestAsync("set-login", save, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        var heard = rig.Owner.Asked.Skip(asked).ToList();
+
+        Assert.Equal(knows ? null : "6", shown.ErrorCode);
+        Assert.Equal(knows, heard.OfType<BrowserShowRequest>().Any(request => request is { What: BrowserShow.Login, Uuid: _uuid }));
+        Assert.Equal(knows, heard.OfType<BrowserSaveRequest>().Any(request => request.Write == BrowserWrite.Automatic));
+        Assert.Equal(knows, saved.ErrorCode is null);
     }
 
     [Fact]

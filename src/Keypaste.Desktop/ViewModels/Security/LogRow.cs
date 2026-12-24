@@ -451,6 +451,7 @@ internal sealed record LogRow
             "narrowing" => ("Narrowed", LogTone.Muted),
             "picked" => ("You picked it in the page", LogTone.Ok),
             "answered" => ("You answered in the page", LogTone.Ok),
+            "saved-unasked" => ("Saved by itself", LogTone.Ok),
             "pressed" => (entry.Reason.EndsWith(RequestRecords.OpenTerminalPressed, StringComparison.Ordinal) ? "You pressed Open terminal" : "You pressed Run", LogTone.Ok),
             "continued" => ("Continued your pick", LogTone.Ok),
             "merged" => ("Merged", LogTone.Muted),

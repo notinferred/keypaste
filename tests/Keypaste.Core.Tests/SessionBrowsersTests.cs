@@ -35,6 +35,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private AgentSave? _writeRefusal;
     private Exception? _writeFailure;
     private Action? _duringWrite;
+    private (string Vault, string Title)? _shownLogin;
     private Vault _vault;
     private Action? _onBrowserRead;
     private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -111,6 +112,29 @@ public sealed partial class SessionBrowsersTests : IDisposable
         var reply = await owner.Browsers.ShowAsync(new BrowserShowRequest(BrowserShow.Unlock) { VaultName = "Acme" }, BrowserIdentity.ChromeWebStore, "one", Token);
 
         Assert.Equal(new BrowserReply(outcome, refusal ?? string.Empty), reply);
+    }
+
+    [Fact]
+    public async Task A_login_is_shown_in_keypaste_only_for_a_page_it_matches()
+    {
+        var github = AddLogin("web", "GitHub", "dana", "s3cret", "https://github.com");
+        await using var owner = Owner.Start(this);
+        Task<BrowserReply> Ask(string url, string uuid) =>
+            owner.Browsers.ShowAsync(new BrowserShowRequest(BrowserShow.Login) { Url = url, Uuid = uuid }, BrowserIdentity.ChromeWebStore, "one", Token).AsTask();
+
+        Assert.Equal(BrowserOutcome.Refused, (await Ask("https://evil.example/", github)).Outcome);
+        Assert.Equal(BrowserOutcome.Refused, (await Ask("https://github.com/", "0123456789abcdef0123456789abcdef")).Outcome);
+        Assert.Null(_shownLogin);
+
+        Assert.Equal(BrowserOutcome.Done, (await Ask("https://github.com/login", github)).Outcome);
+        Assert.Equal("GitHub", _shownLogin?.Title);
+
+        _shownLogin = null;
+        Assert.Equal(BrowserOutcome.Refused, (await Ask("https://github.com/login", github)).Outcome);
+        Assert.Null(_shownLogin);
+        _fixture.Clock.Advance(OwnerPairings.ShowsLoginEvery);
+        _fixture.Clock.RewindWallOnly(TimeSpan.FromHours(1));
+        Assert.Equal(BrowserOutcome.Done, (await Ask("https://github.com/login", github)).Outcome);
     }
 
     [Fact]
@@ -1057,7 +1081,11 @@ public sealed partial class SessionBrowsersTests : IDisposable
         internal static Owner Start(SessionBrowsersTests test, Func<IReadOnlyList<PairingVault>>? besides = null, Func<IReadOnlyList<string>>? locked = null, string? showRefusal = null)
         {
             var identity = VaultIdentity.Of(test._directory, test.VaultPath);
-            var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked, (_, _, _, _, _) => Task.FromResult(showRefusal));
+            var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked, (_, _, _, _, _) => Task.FromResult(showRefusal), (path, login, _) =>
+            {
+                test._shownLogin = (path, login.Title);
+                return Task.FromResult(showRefusal);
+            });
             var browsers = new SessionBrowsers(
                 identity,
                 test._lifetime,

@@ -228,7 +228,8 @@ internal sealed partial class App : Application, IDisposable
             turns,
 
             // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
-            ShowAskedAsync);
+            ShowAskedAsync,
+            ShowLoginAsync);
 #pragma warning restore CA2000
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
@@ -2033,12 +2034,51 @@ internal sealed partial class App : Application, IDisposable
         return null;
     }
 
-    // Posted, not invoked, so a failure on the UI thread ends as any other there does.
-    private Task<string?> ShowAskedAsync(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser, CancellationToken cancellationToken)
+    private Task<string?> ShowAskedAsync(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser, CancellationToken cancellationToken) =>
+        ShowOnUiThreadAsync(() => ShowAsked(what, vault, page, browser), cancellationToken);
+
+    private Task<string?> ShowLoginAsync(string vaultPath, EntryName login, CancellationToken cancellationToken) =>
+        ShowOnUiThreadAsync(() => ShowLogin(vaultPath, login), cancellationToken);
+
+    // Posted, not invoked, so a failure on the UI thread ends as any other there does, once the browser waiting on it is answered.
+    internal static Task<string?> ShowOnUiThreadAsync(Func<string?> show, CancellationToken cancellationToken)
     {
         var answered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Dispatcher.UIThread.Post(() => answered.SetResult(ShowAsked(what, vault, page, browser)));
+        Dispatcher.UIThread.Post(() =>
+        {
+            try
+            {
+                answered.SetResult(show());
+            }
+            catch
+            {
+                answered.TrySetResult("keypaste could not show it");
+                throw;
+            }
+        });
         return answered.Task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>Shows one login of an open vault in the window, over the browser, which keeps the keyboard until the person clicks.</summary>
+    /// <returns>Null once shown, or why not.</returns>
+    private string? ShowLogin(string vaultPath, EntryName login)
+    {
+        if (_shell is not { } shell || _vaults?.Holding(vaultPath) is not { Session: { IsUnlocked: true } session })
+        {
+            return "the vault is locked";
+        }
+
+        // Before the window comes over the browser, so one for a login the vault no longer holds never does.
+        var isShown = shell.OpenEntry(login, session);
+
+        if ((isShown || shell.IsCovered) && !IsWindowInUse)
+        {
+            RaiseWindow();
+        }
+
+        return isShown ? null
+            : shell.IsCovered ? "keypaste has something else open, which comes first"
+            : "the vault no longer holds that login";
     }
 
     private void ShowNewLogin(string vault, Core.Browser.NewLoginPage page)

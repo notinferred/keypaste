@@ -402,6 +402,8 @@ public sealed class ApproverFrameBytesTests
             })),
         new("BrowserShowRequestFrame", typeof(BrowserShowRequestFrame), () => ApproverProtocol.Encode(
             new BrowserShowRequest(BrowserShow.NewLogin) { VaultName = "personal", Url = "https://github.com/login", Vault = _vault, Session = _session })),
+        new("BrowserShowRequestFrame.login", typeof(BrowserShowRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserShowRequest(BrowserShow.Login) { Url = "https://github.com/login", Uuid = "0123456789ABCDEF0123456789ABCDEF", Vault = _vault, Session = _session })),
         new("BrowserReplyFrame", typeof(BrowserReplyFrame), () => ApproverProtocol.Encode(
             new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = _pairing, CheckForUpdate = true })),
         new("BrowserListReplyFrame", typeof(BrowserListReplyFrame), () => ApproverProtocol.Encode(
@@ -440,6 +442,14 @@ public sealed class ApproverFrameBytesTests
                 Uuid = "0123456789ABCDEF0123456789ABCDEF",
                 Folder = "Work/Cloud",
                 Generated = "g-0001",
+                Vault = _vault,
+                Session = _session,
+            })),
+        new("BrowserSaveRequestFrame.automatic", typeof(BrowserSaveRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserSaveRequest(_pairing, _identificationKey, "https://github.com/signup", BrowserWrite.Automatic)
+            {
+                Username = "octocat",
+                Password = "fake-password-6",
                 Vault = _vault,
                 Session = _session,
             })),

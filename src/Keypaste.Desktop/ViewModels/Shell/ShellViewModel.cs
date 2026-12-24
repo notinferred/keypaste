@@ -1991,7 +1991,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     internal void OpenEntry(EntryName name) => OpenEntry(name, _session);
 
     /// <summary>Items listing every item of <paramref name="vault"/>'s vault with <paramref name="name"/> selected.</summary>
-    internal void OpenEntry(EntryName name, AppVaultSession vault) => ShowItem(name, vault, changePassword: false);
+    /// <returns>Whether the person sees it now: not while a question or a sheet covers the window, nor once the vault no longer holds it.</returns>
+    internal bool OpenEntry(EntryName name, AppVaultSession vault)
+    {
+        ShowItem(name, vault, changePassword: false);
+        return Content is EntriesViewModel entries && entries.IsShowing(name, vault) && !IsCovered;
+    }
 
     /// <summary>Items with <paramref name="name"/> selected and in its edit, the generator open for a new password, as the item's Generate a new password… opens it.</summary>
     internal void ChangePassword(EntryName name, AppVaultSession vault) => ShowItem(name, vault, changePassword: true);

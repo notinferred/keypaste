@@ -1216,6 +1216,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
     }
 
+    /// <summary>Whether the pane shows that item of that vault.</summary>
+    internal bool IsShowing(EntryName name, AppVaultSession vault) =>
+        Detail is not null && string.Equals(_selection?.Uuid, name.Uuid, StringComparison.Ordinal) && ReferenceEquals(_selectionVault, vault);
+
     /// <summary>Opens an item the shell was asked to show, whether or not the list lists it; a name the vault no longer holds changes nothing.</summary>
     internal void ShowItem(EntryName name, AppVaultSession vault)
     {

@@ -574,8 +574,8 @@ internal sealed class Relay : IAsyncDisposable
 
     /// <summary>
     /// Asks the owner to write a login the page's form held: KeePassXC's <c>set-login</c> with its <c>url</c>, <c>submitUrl</c>,
-    /// <c>login</c>, <c>password</c>, <c>group</c> and <c>uuid</c>, and keypaste's <c>answer</c> (<c>save</c>, <c>update</c> or
-    /// <c>choose</c>; without one, a <c>uuid</c> updates and none saves), or keypaste's own <c>keep-draft</c>,
+    /// <c>login</c>, <c>password</c>, <c>group</c> and <c>uuid</c>, and keypaste's <c>answer</c> (<c>save</c>, <c>update</c>,
+    /// <c>choose</c> or <c>automatic</c>; without one, a <c>uuid</c> updates and none saves), or keypaste's own <c>keep-draft</c>,
     /// <c>discard-draft</c> and <c>undo-login</c>. Answered as KeePassXC answers <c>set-login</c>, with keypaste's
     /// <c>uuid</c> and <c>written</c>.
     /// </summary>
@@ -593,6 +593,7 @@ internal sealed class Relay : IAsyncDisposable
                 "save" => BrowserWrite.Save,
                 "update" => BrowserWrite.Update,
                 "choose" => BrowserWrite.Choose,
+                "automatic" => BrowserWrite.Automatic,
                 _ => null,
             },
         };
@@ -609,7 +610,13 @@ internal sealed class Relay : IAsyncDisposable
             return refusal!;
         }
 
-        var carriesLogin = answered is BrowserWrite.Save or BrowserWrite.Update or BrowserWrite.Choose;
+        // An owner that doesn't know it would log a save the person never answered as their answer.
+        if (answered == BrowserWrite.Automatic && !Decides(BrowserFeatures.Saves))
+        {
+            return Error(action, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var carriesLogin = answered is BrowserWrite.Save or BrowserWrite.Automatic or BrowserWrite.Update or BrowserWrite.Choose;
         var request = new BrowserSaveRequest(page.Paired.Id, page.Paired.Key, page.Url, answered)
         {
             SubmitUrl = page.SubmitUrl,
@@ -742,13 +749,15 @@ internal sealed class Relay : IAsyncDisposable
             "open" => BrowserShow.Open,
             "new-login" => BrowserShow.NewLogin,
             "unlock" => BrowserShow.Unlock,
+            "login" => BrowserShow.Login,
             _ => null,
         };
 
         var vaultName = inner.GetValueOrDefault("vault") ?? string.Empty;
         var url = inner.GetValueOrDefault("url") ?? string.Empty;
+        var uuid = what == BrowserShow.Login ? inner.GetValueOrDefault("uuid") ?? string.Empty : null;
 
-        if (what is not { } shown || vaultName.Length > AttachClient.MaximumLength || url.Length > _longestNewLoginUrl)
+        if (what is not { } shown || uuid is { Length: 0 or > AttachClient.MaximumLength } || vaultName.Length > AttachClient.MaximumLength || url.Length > _longestNewLoginUrl)
         {
             return Error(OpenKeypaste, ExtensionError.IncorrectAction);
         }
@@ -763,7 +772,12 @@ internal sealed class Relay : IAsyncDisposable
             return Error(OpenKeypaste, ExtensionError.DatabaseNotOpened);
         }
 
-        var request = new BrowserShowRequest(shown) { VaultName = vaultName, Url = url, Vault = VaultPath, Session = session };
+        if (shown == BrowserShow.Login && !Decides(BrowserFeatures.Saves))
+        {
+            return Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        var request = new BrowserShowRequest(shown) { VaultName = vaultName, Url = url, Uuid = uuid, Vault = VaultPath, Session = session };
         var reply = await ExchangeAsync((link, token) => link.ShowAsync(request, token), stop).ConfigureAwait(false);
 
         return reply is { Outcome: BrowserOutcome.Done }

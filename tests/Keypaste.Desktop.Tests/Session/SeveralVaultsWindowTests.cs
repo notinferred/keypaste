@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
@@ -48,6 +49,59 @@ public sealed class SeveralVaultsWindowTests
 
             await Until(() => Root(main) as UnlockView);
             Assert.Empty(app.Vaults!.Unlocked);
+        });
+
+    [Fact]
+    public Task A_login_a_page_asks_for_is_shown_from_the_vault_that_holds_it() =>
+        WithOneLockedBesideAnother(async (app, _, acme, rebuilt) =>
+        {
+            var path = app.Vaults!.PathOf(acme.Session)!;
+            Assert.Equal(SavedRead.Current, acme.Session.Unlocked!.ReadSavedBrowserItems(out var items));
+            var login = items!.Single(item => item.Name.Title == "github").Name;
+
+            Assert.Null(await app.Vaults.Pairings.ShowLoginAsync(path, login, CancellationToken.None));
+
+            var detail = await Until(() => rebuilt.Content is EntriesViewModel { Detail: { } shown } ? shown : null);
+            Assert.Equal("github", detail.Title);
+        });
+
+    [Fact]
+    public Task A_login_a_page_asks_for_from_a_vault_locked_meanwhile_is_not_shown() =>
+        WithOneLockedBesideAnother(async (app, _, _, rebuilt) =>
+        {
+            var before = rebuilt.Content;
+            var locked = app.Vaults!.Listed.Single(vault => !vault.Session.IsUnlocked);
+
+            Assert.Equal("the vault is locked", await app.Vaults.Pairings.ShowLoginAsync(app.Vaults.PathOf(locked.Session)!, new EntryName(string.Empty, "github"), CancellationToken.None));
+
+            Assert.Same(before, rebuilt.Content);
+        });
+
+    /// <summary>The browser waiting on it hears that it failed, and the failure still ends as any other on the UI thread.</summary>
+    [Fact]
+    public Task A_failure_while_showing_something_for_a_browser_leaves_it_answered() =>
+        HeadlessSession.On(async () =>
+        {
+            Exception? unhandled = null;
+            void Handle(object sender, DispatcherUnhandledExceptionEventArgs failed)
+            {
+                unhandled = failed.Exception;
+                failed.Handled = true;
+            }
+
+            Dispatcher.UIThread.UnhandledException += Handle;
+
+            try
+            {
+                var answered = App.ShowOnUiThreadAsync(() => throw new InvalidOperationException("no window"), CancellationToken.None);
+
+                Assert.Equal("keypaste could not show it", await answered.WaitAsync(_wait));
+                Assert.IsType<InvalidOperationException>(unhandled);
+            }
+            finally
+            {
+                Dispatcher.UIThread.UnhandledException -= Handle;
+            }
         });
 
     /// <summary>The window's strip and notices are drawn from the screen in view too, and draw no second form to unlock with.</summary>

@@ -152,11 +152,17 @@ public static class BrowserFeatures
     /// </summary>
     public const string Generator = "generator";
 
+    /// <summary>
+    /// A new login may be saved with no answer of the person's (<see cref="BrowserWrite.Automatic"/>), and a page may ask keypaste to
+    /// show one of its logins (<see cref="BrowserShow.Login"/>).
+    /// </summary>
+    public const string Saves = "saves";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -201,6 +207,9 @@ public enum BrowserShow
 
     /// <summary>A locked vault's unlock.</summary>
     Unlock = 2,
+
+    /// <summary>One of the page's logins, to edit it or copy from it.</summary>
+    Login = 3,
 }
 
 /// <summary>Asks the vault's owner to bring keypaste forward for what the person pressed in a page's list; nothing is released.</summary>
@@ -210,8 +219,11 @@ public sealed record BrowserShowRequest(BrowserShow What)
     /// <summary>The locked vault to unlock, or the vault of the logins the list showed for a new login, as the list named it, or empty.</summary>
     public string VaultName { get; init; } = string.Empty;
 
-    /// <summary>The page a new login is for, as the browser named it, or empty.</summary>
+    /// <summary>The page a new login is for, or the one the login to show matches, as the browser named it, or empty.</summary>
     public string Url { get; init; } = string.Empty;
+
+    /// <summary>The login to show, or null for anything else.</summary>
+    public string? Uuid { get; init; }
 
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
@@ -354,6 +366,9 @@ public enum BrowserWrite
 
     /// <summary>Undo: the last save or update this pairing made on the site is taken back.</summary>
     Undo = 5,
+
+    /// <summary>A new login saved with no answer: the site moved on after the person sent it. Never one that would stand beside a login of that username.</summary>
+    Automatic = 6,
 }
 
 /// <summary>Asks the vault's owner to write a login a page's form held, as the person answered, under the one pairing the relay checked.</summary>
