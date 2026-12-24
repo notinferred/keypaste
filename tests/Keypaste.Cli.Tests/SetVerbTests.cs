@@ -168,7 +168,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Enqueue(_master, _value);
         _harness.AssertExit(ExitCode.Success, Set("Work/github"));
         _harness.Prompt.Enqueue(_master);
-        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "old", "--notes", "kept"));
+        _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "old", "--notes", "kept\r\nlines"));
         _harness.ResetOutput();
 
         _harness.Prompt.PromptsSeen.Clear();
@@ -180,7 +180,7 @@ public sealed class SetVerbTests : IDisposable
         Assert.Equal(_value, entry.Password);
         Assert.Equal("alex", entry.Username);
         Assert.Equal("https://github.example", entry.Url);
-        Assert.Equal("kept", entry.Notes);
+        Assert.Equal("kept\nlines", entry.Notes);
         Assert.StartsWith("  ✓ set username and URL on Work/github · the item's earlier state stays in history" + Environment.NewLine, _harness.Err, StringComparison.Ordinal);
 
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);

@@ -71,6 +71,48 @@ public sealed class PasteIntoFieldTests
         Assert.Equal((FieldType.Text, "true"), (form.Type, form.Value));
     });
 
+    /// <summary>Notes pasted with <c>\r\n</c>, as Windows copies lines, are saved with each line kept, in Edit and in New item, where Return types the system's own line end.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Notes_pasted_with_Windows_line_ends_are_saved(bool edit) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-paste-notes-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var title = edit ? "github" : "pasted notes";
+        Control notes;
+
+        if (edit)
+        {
+            items.Selected = items.Rows.Single(row => row.Title == title);
+            items.Detail!.EditCommand.Press();
+            shell.Settle();
+            notes = shell.Named<SecretEditor>("DraftNotes");
+        }
+        else
+        {
+            items.BeginAddCommand.Execute(null);
+            items.NewItem!.Title = title;
+            shell.Settle();
+            var box = shell.Named<TextBox>("NewItemNotes");
+            box.NewLine = "\r\n";
+            notes = box;
+        }
+
+        WindowInput.Reveal(shell.Window, notes);
+        WindowInput.Click(shell.Window, notes);
+        shell.Window.KeyPressQwerty(PhysicalKey.A, Command);
+        await PasteAsync(shell, "first\r\nsecond");
+        WindowInput.Enter(shell.Window);
+        WindowInput.Type(shell.Window, "third");
+        (edit ? items.Detail!.SaveCommand : items.ConfirmAddCommand).Press();
+        shell.Settle();
+
+        Assert.Null(items.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("first\nsecond\nthird", file.Find(new EntryName(string.Empty, title))!.Notes);
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -622,6 +664,17 @@ public sealed class PasteIntoFieldTests
         Assert.Equal(20, edit ? form.Items.Detail!.AddedFields.Count(row => row.Name.StartsWith("SERVICE_", StringComparison.Ordinal)) : form.Items.NewItem!.AddedCustomFields.Count);
     });
 
+    private static RawInputModifiers Command =>
+        Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    private static async Task PasteAsync(RenderedShell shell, string text)
+    {
+        await shell.Window.Clipboard!.SetTextAsync(text);
+        shell.Clipboard.Plant(text);
+        shell.Window.KeyPressQwerty(PhysicalKey.V, Command);
+        RenderedShell.Drain();
+    }
+
     /// <summary>A field being added, with the keyboard in its value: the masked box while it has no name, the plain one of a plainly named field.</summary>
     private sealed class AddedField : IDisposable
     {
@@ -745,13 +798,7 @@ public sealed class PasteIntoFieldTests
         internal IEnumerable<T> Of<T>(object context) where T : Control => Shell.Window.GetVisualDescendants().OfType<T>().Where(control => ReferenceEquals(control.DataContext, context));
 
         /// <summary>Copies as another app does, then presses the platform's paste chord where the keyboard is.</summary>
-        internal async Task PasteAsync(string text)
-        {
-            await Shell.Window.Clipboard!.SetTextAsync(text);
-            Shell.Clipboard.Plant(text);
-            Shell.Window.KeyPressQwerty(PhysicalKey.V, Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control);
-            RenderedShell.Drain();
-        }
+        internal Task PasteAsync(string text) => PasteIntoFieldTests.PasteAsync(Shell, text);
 
         /// <summary>What Save wrote: the value and the type.</summary>
         internal (string? Value, FieldType? Type) Saved(string field)

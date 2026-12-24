@@ -319,6 +319,21 @@ public sealed class FieldsTests
         Assert.Equal(("api/Stripe", "Secret key", "sk-custom-1"), (EntryName.Shown(followed.Source!), followed.Field, followed.Value));
     }
 
+    /// <summary>Notes with Windows line breaks are saved as KeePassXC reads them, and keep every line through its own save.</summary>
+    [Fact]
+    public void Notes_with_Windows_line_breaks_keep_every_line_in_KeePassXC()
+    {
+        using var file = Seeded();
+        Change(file, vault => vault.EditItem(_stripe, new ItemEdit { Notes = "one\r\ntwo\rthree" }).Outcome == ItemEditOutcome.Edited);
+        Assert.Equal("one\ntwo\nthree", KeePassXcVault.StringValue(KeePassXcVault.Entry(file.Current(), "Stripe"), "Notes"));
+
+        KeePassXcCli.Run("edit", file.Path_, "-u", "edited-in-keepassxc", "api/Stripe");
+
+        Change(file, vault => vault.SetFields(_stripe, [new FieldWrite("plain", "plain-changed")]));
+        using var reopened = file.Open();
+        Assert.Equal(("one\ntwo\nthree", "edited-in-keepassxc"), (reopened.Find(_stripe)!.Notes, reopened.Find(_stripe)!.Username));
+    }
+
     private static KeePassXcVault Seeded()
     {
         var file = new KeePassXcVault();

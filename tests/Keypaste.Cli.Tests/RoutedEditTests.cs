@@ -205,7 +205,7 @@ public sealed class RoutedEditTests : IDisposable
             using (Hold(OwnerKind.DesktopApp))
             {
                 _harness.AssertExit(ExitCode.Success, _harness.Run(
-                    "set", "Work/github", "--username", "alex-routed", "--notes", "routed-notes", "--generate", "--length", "32", "--vault", _harness.VaultPath));
+                    "set", "Work/github", "--username", "alex-routed", "--notes", "routed-notes\r\nlines", "--generate", "--length", "32", "--vault", _harness.VaultPath));
             }
 
             Assert.Equal("keypaste set", owner.Channel.LastEdit!.Command);
@@ -221,7 +221,7 @@ public sealed class RoutedEditTests : IDisposable
         using var vault = ClaimedVault.Open(_harness.VaultPath, _master);
         var entry = vault.Find(new EntryName("Work", "github"))!;
         Assert.Equal("alex-routed", entry.Username);
-        Assert.Equal("routed-notes", entry.Notes);
+        Assert.Equal("routed-notes\nlines", entry.Notes);
         Assert.Equal(32, entry.Password.Length);
         Assert.DoesNotContain(entry.Password, _harness.Out + _harness.Err, StringComparison.Ordinal);
         Assert.Contains(
