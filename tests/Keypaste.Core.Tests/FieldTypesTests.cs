@@ -67,6 +67,8 @@ public sealed class FieldTypesTests
         AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false));
         AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
         AssertHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        AssertHidden(new EntryField("Address", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true });
+        Assert.True(FieldTypes.ShowsValue(new EntryField("Address", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note, IsTypeGuessed = true }, ItemKind.None));
 
         Assert.False(FieldTypes.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
     }

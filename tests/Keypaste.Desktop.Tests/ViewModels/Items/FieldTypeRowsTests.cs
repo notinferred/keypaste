@@ -177,12 +177,38 @@ public sealed class FieldTypeRowsTests : IDisposable
         }
         else
         {
-            detail.TypeAndRules.Menu.Options.Single(option => option.Type == FieldType.Note).Command.Execute(null);
+            var note = detail.TypeAndRules.Menu.Options.Single(option => option.Type == FieldType.Note);
+            note.Command.Execute(note);
         }
 
         Eventually.Holds(() => !Row(detail, "Config").StartsHidden, TimeSpan.FromSeconds(10), "the field did not become the person's note");
         Assert.False(Row(detail, "Config").IsTypeGuessed);
         Assert.Equal(_note, Row(detail, "Config").DisplayValue);
+    }
+
+    /// <summary>A guessed Note whose name holds no secret is shown; Starts hidden hides it, and turning it off shows it again and leaves it a guess.</summary>
+    [Fact]
+    public void A_guessed_note_known_to_hold_no_secret_is_shown_and_hides_and_shows_again()
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_item, [new FieldWrite("Address", _note, Protect: false, Type: FieldType.Note, TypeGuessed: true)]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        Assert.Equal(_note, Row(detail, "Address").DisplayValue);
+
+        foreach (var hidden in new[] { true, false })
+        {
+            Row(detail, "Address").TypeAndRulesCommand.Execute(null);
+            detail.TypeAndRules!.HideCommand!.Execute(null);
+            Eventually.Holds(() => Row(detail, "Address").StartsHidden == hidden, TimeSpan.FromSeconds(10), "Starts hidden did not change");
+            Assert.True(Row(detail, "Address").IsTypeGuessed);
+        }
+
+        Assert.Equal(_note, Row(detail, "Address").DisplayValue);
     }
 
     /// <summary>Save a copy writes the certificate where the person chose, only where nothing is, and never a field of another type.</summary>

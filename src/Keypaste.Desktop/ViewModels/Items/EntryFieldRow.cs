@@ -55,6 +55,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         var shownAs = field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
         StartsHidden = IsMultiline ? FieldTypes.StartsHidden(field, owner.Layout.Kind) : FieldTypes.Of(Type).StartsHidden;
+        IsHiddenAsGuess = IsMultiline && StartsHidden && field is { IsTypeGuessed: true, IsMarkedHidden: false };
         HideKeptByNewer = IsMultiline && field.IsHideKeptByNewer;
         ShowsInClear = ShowsText && Type != FieldType.Checkbox;
         Value = ShowsInClear || Type == FieldType.Checkbox ? owner.ReadField(field.Name) ?? string.Empty : null;
@@ -117,6 +118,9 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     internal override FieldType Type { get; }
 
     internal override bool StartsHidden { get; }
+
+    /// <summary>Whether it is a note hidden only because keypaste guessed its type, not because the person hid it.</summary>
+    internal bool IsHiddenAsGuess { get; }
 
     internal override bool HideKeptByNewer { get; }
 

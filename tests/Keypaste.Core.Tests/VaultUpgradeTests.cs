@@ -380,7 +380,7 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
     }
 
-    /// <summary>The upgrade hides no note the person typed, whatever 1.0.2 masked: not on the item, in its versions or on a variable's own item. One it only guesses stays hidden.</summary>
+    /// <summary>The upgrade hides no note the person typed, whatever 1.0.2 masked: not on the item, in its versions or on a variable's own item. One it only guesses stays hidden, unless its name holds no secret.</summary>
     [Fact]
     public void A_typed_note_102_masked_is_readable_after_the_upgrade_and_search_finds_it()
     {
@@ -393,7 +393,7 @@ public sealed class VaultUpgradeTests : IDisposable
         }
 
         using var upgraded = ClaimedVault.Open(path, UpgradeFixture.Password);
-        Assert.Equal(["Address", "Steps"], Hidden(upgraded, router));
+        Assert.Equal(["Steps"], Hidden(upgraded, router));
         Assert.All(upgraded.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
         Assert.False(upgraded.NotesField(router)!.IsMarkedHidden);
 
@@ -408,7 +408,7 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Empty(upgraded.SearchShown("\"first step\""));
         Assert.Single(upgraded.SearchShown("\"first release line\""));
         Assert.Single(upgraded.SearchShown("\"first plan line\""));
-        Assert.Empty(upgraded.SearchShown("\"first street line\""));
+        Assert.Single(upgraded.SearchShown("\"first street line\""));
     }
 
     /// <summary>1.0.2 stopped showing a Multi-line field once another app changed its value; as a Note it is readable either way.</summary>
@@ -467,7 +467,7 @@ public sealed class VaultUpgradeTests : IDisposable
 
         var router = EntryName.Of(vault.ReadEntries().Single(entry => entry.Title == "Router"));
         Assert.All(vault.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
-        Assert.Equal(["Address", "Steps"], Hidden(vault, router));
+        Assert.Equal(["Steps"], Hidden(vault, router));
     }
 
     private static string[] Hidden(Vault vault, EntryName name) =>

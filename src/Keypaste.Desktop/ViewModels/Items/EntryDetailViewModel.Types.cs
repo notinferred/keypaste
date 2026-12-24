@@ -416,7 +416,7 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>Hides a note on screen, or shows it again, and saves it, as one revision. One hidden as a guess is shown by making it the person's Note.</summary>
     private async Task HideNoteAsync(ItemField row)
     {
-        if (row is EntryFieldRow { IsTypeGuessed: true, StartsHidden: true } guessed)
+        if (row is EntryFieldRow { IsHiddenAsGuess: true } guessed)
         {
             await RetypeFieldAsync(guessed, FieldType.Note).ConfigureAwait(true);
             return;

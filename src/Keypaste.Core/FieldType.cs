@@ -205,9 +205,9 @@ public static class FieldTypes
     /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/> named <c>Notes</c>.</param>
     /// <param name="kind">The item's kind.</param>
     /// <returns>
-    /// For an item's own notes and a field the person made a Note, whether the person hid it and nothing else. <see langword="true"/> for a field
-    /// keypaste only guessed is a Note, until the person chooses that type. For any other field, <see langword="true"/> when the file protects it,
-    /// and otherwise what the type says.
+    /// For an item's own notes and a field the person made a Note, whether the person hid it and nothing else. A field keypaste only guessed is a
+    /// Note is hidden until the person chooses that type, unless it is an unprotected <see cref="KnownPlainFields"/> name. For any other field,
+    /// <see langword="true"/> when the file protects it, and otherwise what the type says.
     /// </returns>
     public static bool StartsHidden(EntryField field, ItemKind kind)
     {
@@ -215,7 +215,9 @@ public static class FieldTypes
 
         var drawn = DrawnAs(field, kind);
 
-        return drawn == FieldType.Note ? field.IsMarkedHidden || field is { Type: FieldType.Note, IsTypeGuessed: true } : field.IsProtected || Of(drawn).StartsHidden;
+        return drawn == FieldType.Note
+            ? field.IsMarkedHidden || (field is { Type: FieldType.Note, IsTypeGuessed: true } && !KnownPlainFields.IsPlain(field.Name, field.IsProtected, kind))
+            : field.IsProtected || Of(drawn).StartsHidden;
     }
 
     /// <summary>Whether the item's page shows a field's stored value with nothing pressed, which is what search may read of it.</summary>

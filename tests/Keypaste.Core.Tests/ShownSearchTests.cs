@@ -144,6 +144,35 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Single(reopened.SearchShown("SENTINEL-lines"));
     }
 
+    /// <summary>A guessed Note whose name holds no secret is shown and found, unless the file protects it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Lines_in_a_field_known_to_hold_no_secret_are_shown_and_found_unless_the_file_protects_them(bool isProtected)
+    {
+        using (var vault = Seeded())
+        {
+        }
+
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry => entry.Strings.Set("Address", new ProtectedString(isProtected, "SENTINEL-lines\nsecond line")));
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Upgrades.VaultUpgrade.Run(reopened);
+        var guessed = reopened.Fields(_router)!.Single(field => field.Name == "Address");
+        Assert.True(guessed.IsTypeGuessed);
+        Assert.Equal(isProtected, FieldTypes.StartsHidden(guessed, ItemKind.Login));
+
+        if (isProtected)
+        {
+            AssertNeverFound(reopened, "SENTINEL-lines");
+        }
+        else
+        {
+            Assert.Equal(FieldType.Note, guessed.Type);
+            Assert.Single(reopened.SearchShown("SENTINEL-lines"));
+        }
+    }
+
     private static void AssertNeverFound(Vault vault, string line)
     {
         foreach (var query in new[] { line, line[..^1], "router " + line })
