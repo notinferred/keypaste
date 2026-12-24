@@ -74,7 +74,7 @@
                    ctl:ListRow.HeadingType="{x:Type agentsvm:AgentListHeading}"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    ItemsSource="{Binding Listed}"
-                   SelectedItem="{Binding Selected}">
+                   SelectedItem="{Binding ListedChoice}">
             <ListBox.DataTemplates>
               <DataTemplate DataType="agentsvm:AgentListHeading">
                 <Panel>

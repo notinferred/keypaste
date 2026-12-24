@@ -144,10 +144,26 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>The agent whose detail is drawn, or null while the list is empty.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelected), nameof(ShowsAgent))]
+    [NotifyPropertyChangedFor(nameof(HasSelected), nameof(ShowsAgent), nameof(ListedChoice))]
     internal partial AgentRow? Selected { get; set; }
 
     internal bool HasSelected => Selected is not null;
+
+    /// <summary>The row the list marks: the chosen agent's, or none while Every agent, a row of its own, is open.</summary>
+    internal AgentRow? ListedChoice
+    {
+        get => ShowsEveryAgent ? null : Selected;
+        set
+        {
+            if (value == ListedChoice)
+            {
+                return;
+            }
+
+            Selected = value;
+            ShowsEveryAgent = false;
+        }
+    }
 
     /// <summary>Agents › Every agent: the rules every agent follows until the person adds an exception on its page; null where nothing here answers agents.</summary>
     internal AgentRulesViewModel? EveryAgent { get; }
@@ -157,7 +173,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>Whether the detail shows Every agent rather than the chosen agent.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsAgent), nameof(ShowsEmpty))]
+    [NotifyPropertyChangedFor(nameof(ShowsAgent), nameof(ShowsEmpty), nameof(ListedChoice))]
     internal partial bool ShowsEveryAgent { get; private set; }
 
     /// <summary>Whether the detail shows the chosen agent.</summary>
