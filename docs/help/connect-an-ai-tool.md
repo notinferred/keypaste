@@ -23,9 +23,9 @@ To change which vaults a connected tool reaches, choose it in **Agents**, click 
 
 1. Leave keypaste running with your vault unlocked, and ask your AI tool to do something that needs a key.
 2. keypaste shows which tool is asking, for which item, and the reason the tool gave.
-3. Click **Deny** to send nothing, **Allow once** to send this one value, or **Allow until locked** to keep sending that field to that tool without asking until the vault locks.
+3. Click **Deny** to send nothing, **Allow once** to send this one value, or **Always allow** to keep sending that field to that tool without asking. A line under the answers says how long Always allow lasts.
 
-**Allow until locked** also ends when keypaste quits or you change that tool's rules, and you can remove it sooner from the tool's page in **Agents**. To make it last until you remove it instead, choose Until I remove it under Always allow lasts in **Agents › Every agent**; the button then reads **Always allow**. **Security › Activity log** lists every request and its answer, never the value.
+By default **Always allow** lasts until the vault locks. It also ends when keypaste quits or you change that tool's rules, and you can remove it sooner from the tool's page in **Agents**. To make it last until you remove it instead, choose Until I remove it under Always allow lasts in **Agents › Every agent**. **Security › Activity log** lists every request and its answer, never the value.
 
 ![keypaste asking whether to give Claude Code a key, with Deny, Allow once and Always allow](images/agent-request.png)
 
