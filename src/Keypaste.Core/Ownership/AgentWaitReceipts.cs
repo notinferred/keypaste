@@ -15,6 +15,10 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     private const string Prefix = VaultIdentity.LockedAppPrefix + "r-";
     private static readonly SearchValues<char> _hex = SearchValues.Create("0123456789abcdef");
     private static readonly TimeSpan _lineBound = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long a quit waits for owed lines and for their results to be collected.</summary>
+    internal static readonly TimeSpan CloseGrace = TimeSpan.FromSeconds(1);
+
     private static readonly TimeSpan _lifetime = WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld;
     // Space for a full list ending every poll throughout the time results are kept.
     internal static readonly int MostPending = WaitingToUnlock.MostWaiting * (int)(WaitingToUnlock.UnlockedHeld / UnlockHold.Poll);
@@ -162,7 +166,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     }
 
     /// <summary>Give outstanding writes and their acknowledgements one shared, bounded shutdown grace.</summary>
-    internal void Drain(Task[] writers)
+    internal void Drain(Task written)
     {
         string? name;
         Task? drained;
@@ -173,8 +177,8 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             drained = _drained?.Task;
         }
 
-        Task[] pending = drained is null ? writers : [.. writers, drained];
-        if (!Task.WaitAll(pending, _lineBound) && name is not null)
+        Task[] pending = drained is null ? [written] : [written, drained];
+        if (!Task.WaitAll(pending, CloseGrace) && name is not null)
         {
             Stop(name);
         }

@@ -1604,6 +1604,73 @@ public sealed class LockedAppTests
         Assert.Equal(failWrite ? new[] { "failed" } : [], bridge.Select(row => Text(row, "method")));
     }
 
+    /// <summary>
+    /// Every request the app can hold, each through a bridge of its own, ends while the log is busy: no bridge's check goes unanswered long
+    /// enough for it to record a refusal beside the app's.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFullListEndingWhileTheAuditFileIsBusy_IsRecordedOnceEach(bool locks)
+    {
+        var home = Directory.CreateTempSubdirectory("keypaste-full-list-").FullName;
+        var vaultPath = Path.Combine(home, "vault.kdbx");
+        var noOwner = "keypaste-unheld-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        List<McpHarness> bridges = [];
+        using var log = new OwnerLog(Path.Combine(home, "owner"));
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var vault = VaultIdentity.Of(home, vaultPath);
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, _ => { }, _ => { });
+
+        try
+        {
+            List<Task<CallToolResult>> asking = [];
+            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            {
+                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i / WaitingToUnlock.MostPerRequester}" });
+                var client = await bridges[i].StartAsync();
+                asking.Add(client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask());
+                await Eventually.HoldsAsync(() => waiting.Waiting.Count == i + 1, _wait, $"request {i} was never held");
+            }
+
+            using (var locked = AuditLog.AcquireWriteLock(log.Path))
+            {
+                Assert.NotNull(locked);
+                var ending = Task.Run(() =>
+                {
+                    if (locks)
+                    {
+                        waiting.Lock();
+                    }
+                    else
+                    {
+                        clock.Advance(WaitingToUnlock.Expiry);
+                    }
+                }, Token);
+
+                await Task.WhenAny([.. asking, Task.Delay(TimeSpan.FromSeconds(20), Token)]);
+                Assert.Empty(bridges.SelectMany(bridge => bridge.AuditLines()).Select(line => Text(Line(line), "method")));
+                Assert.DoesNotContain(asking, call => call.IsCompleted);
+                Assert.Empty(log.Lines());
+                await ending.WaitAsync(_wait, Token);
+            }
+
+            Assert.All(await Task.WhenAll(asking).WaitAsync(_wait, Token), result => Assert.True(result.IsError));
+            Assert.Equal(Enumerable.Repeat(locks ? "vault-locked" : "timed-out", WaitingToUnlock.MostWaiting), log.Lines().Select(line => Text(line, "method")));
+            Assert.Empty(bridges.SelectMany(bridge => bridge.AuditLines()));
+        }
+        finally
+        {
+            foreach (var bridge in bridges)
+            {
+                await bridge.DisposeAsync();
+            }
+
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
     /// <summary>The file stays busy until every write has failed and every bridge has stopped asking, so only the app is left to write the lines.</summary>
     [Fact]
     public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_AreEachRecordedOnceItIsFree()

@@ -95,9 +95,13 @@ public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 /// </summary>
 /// <remarks>
 /// <para>
-/// While another writer holds the log, the row stays, on no screen, until its line is written, so the app alone owes that line. An
-/// agent's reads as waiting until then. A terminal's or a browser's is let go at once, since a refusal starts a browser's hold-back.
-/// A log that cannot be written at all, or a quit, leaves the line to an agent's bridge, which is told the app wrote none.
+/// Until its line is written the row stays, on no screen, so the app alone owes that line. An agent's reads as waiting until then. A
+/// terminal's or a browser's is let go at once, since a refusal starts a browser's hold-back and nobody else writes its line. A log
+/// that fails while no other writer holds it, or a quit, leaves the line to an agent's bridge, which is told the app wrote none.
+/// </para>
+/// <para>
+/// No check waits for the log: one that finds a wait to end has it written elsewhere and reads waiting, since the checks of one vault
+/// come one after another and a bridge whose checks go unanswered records its own refusal.
 /// </para>
 /// <para>
 /// A request to an unlocked vault that another program saved waits here too, for the reload, under the same limits and expiry. It is
@@ -142,6 +146,9 @@ public sealed class WaitingToUnlock
     // Half of what a bridge waits for a write: a failure found later may reach a bridge that stopped asking.
     private static readonly TimeSpan _handedBack = TimeSpan.FromSeconds(1);
 
+    // Half of a quit's grace, so a bridge can still collect the line handed back to it.
+    private static readonly TimeSpan _handedBackAtClose = AgentWaitReceipts.CloseGrace / 2;
+
     private readonly TimeProvider _clock;
     private readonly Func<AuditLog?>? _audit;
     private readonly Lock _gate = new();
@@ -150,7 +157,8 @@ public sealed class WaitingToUnlock
     private readonly Dictionary<string, (string VaultKey, DateTimeOffset Until)> _unlocked = new(StringComparer.Ordinal);
     // A batch reserves its outcomes together. Only one thread can claim each write.
     private readonly Dictionary<string, Ending> _ending = new(StringComparer.Ordinal);
-    private bool _closing;
+    private readonly TaskCompletionSource _written = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private long? _closingAt;
 
     /// <summary>Whether keypaste is closing, which let every request go.</summary>
     internal bool IsClosing
@@ -159,7 +167,7 @@ public sealed class WaitingToUnlock
         {
             lock (_gate)
             {
-                return _closing;
+                return _closingAt is not null;
             }
         }
     }
@@ -171,7 +179,6 @@ public sealed class WaitingToUnlock
 
         /// <summary>When its writer claimed it, which a bridge's wait for the result never starts long before.</summary>
         internal long ClaimedAt { get; set; }
-        internal Task? Writer { get; set; }
 
         /// <summary>Its requester was told it is gone, and only its line is still owed.</summary>
         internal bool LetGo { get; set; }
@@ -204,7 +211,7 @@ public sealed class WaitingToUnlock
 
     private IReadOnlyList<UnlockWait> Held(bool forReload)
     {
-        ExpireDue();
+        EndDueElsewhere();
 
         lock (_gate)
         {
@@ -244,14 +251,14 @@ public sealed class WaitingToUnlock
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(asked);
 
-        ExpireDue();
+        EndDueElsewhere();
         var name = EntryNameSanitizer.Sanitize(requester, LongestRequester).Text;
         var what = EntryNameSanitizer.SanitizeAskedForPerson(asked, LongestAsked).Text;
         UnlockWait held;
 
         lock (_gate)
         {
-            if (_closing)
+            if (_closingAt is not null)
             {
                 refusal = "keypaste is closing";
                 return null;
@@ -313,7 +320,7 @@ public sealed class WaitingToUnlock
         ArgumentNullException.ThrowIfNull(token);
 
         bool Matches(UnlockWait row) => (vaultKey is null || row.VaultKey == vaultKey) && FixedEquals(row.Token, token);
-        ExpireDue(Matches);
+        EndDueElsewhere(Matches);
         var now = _clock.GetUtcNow();
 
         lock (_gate)
@@ -382,15 +389,7 @@ public sealed class WaitingToUnlock
                 return false;
             }
 
-            // Each pipe answers one connection at a time. A slow append must leave it free to confirm other withdrawals.
-            if (!ending.Claimed)
-            {
-                ending.Claimed = true;
-                ending.ClaimedAt = Stopwatch.GetTimestamp();
-                // The row still counts toward MostWaiting until its result is published.
-                ending.Writer = Task.Run(() => Notify(Publish(request, ending.Outcome) is { } ended ? [ended] : []));
-            }
-
+            WriteElsewhere([request]);
             return true;
         }
     }
@@ -401,8 +400,8 @@ public sealed class WaitingToUnlock
         bool Matches(UnlockWait request) =>
             request.Kind == UnlockWaitKind.Agent && request.VaultKey == vaultKey && FixedEquals(request.Token, token);
 
-        ExpireDue(Matches);
-        End(Matches, released ? UnlockWaitEnd.Released : UnlockWaitEnd.Cancelled);
+        EndDueElsewhere(Matches);
+        EndElsewhere(Matches, released ? UnlockWaitEnd.Released : UnlockWaitEnd.Cancelled, Matches);
 
         lock (_gate)
         {
@@ -421,83 +420,120 @@ public sealed class WaitingToUnlock
         }
     }
 
-    /// <summary>At shutdown stop admission, record the remaining waits and give their bridges one second to collect the results.</summary>
+    /// <summary>At shutdown stop admission, record the remaining waits and give their lines, and the bridges collecting the results, one second.</summary>
     public void Close()
     {
         lock (_gate)
         {
-            _closing = true;
+            _closingAt ??= Stopwatch.GetTimestamp();
         }
 
         Lock();
-        Task[] writers;
         lock (_gate)
         {
-            writers = [.. _ending.Values.Where(ending => !ending.LetGo).Select(ending => ending.Writer).OfType<Task>()];
+            SayWritten();
         }
 
-        AgentReceipts.Drain(writers);
+        AgentReceipts.Drain(_written.Task);
+    }
+
+    // Under the gate.
+    private void SayWritten()
+    {
+        if (_closingAt is not null && _ending.Count == 0)
+        {
+            _written.TrySetResult();
+        }
     }
 
     /// <summary>keypaste locked, closed or quit: every request is recorded and let go.</summary>
     public void Lock() => End(_ => true, UnlockWaitEnd.Locked);
 
-    private void ExpireDue(Func<UnlockWait, bool>? only = null)
+    private void ExpireDue()
     {
         var now = _clock.GetUtcNow();
-        End(request => now >= request.Expires, UnlockWaitEnd.Expired, only);
+        End(request => now >= request.Expires, UnlockWaitEnd.Expired);
     }
 
-    private void End(Func<UnlockWait, bool> which, UnlockWaitEnd end, Func<UnlockWait, bool>? only = null)
+    /// <summary>Ends what expired without waiting for the log, for a caller that must not be held up.</summary>
+    /// <param name="only">The one request a check is about, which can finish its reserved row ahead of a slow batch; null for every one.</param>
+    private void EndDueElsewhere(Func<UnlockWait, bool>? only = null)
     {
-        List<UnlockWait> ending = [];
+        var now = _clock.GetUtcNow();
+        EndElsewhere(request => now >= request.Expires, UnlockWaitEnd.Expired, only);
+    }
+
+    private void EndElsewhere(Func<UnlockWait, bool> which, UnlockWaitEnd end, Func<UnlockWait, bool>? only)
+    {
+        List<UnlockWait> unrecorded = [];
         lock (_gate)
         {
-            foreach (var request in _waiting)
+            List<UnlockWait> owed = [];
+            foreach (var request in _waiting.Where(request => only is null || only(request)))
             {
-                if (only is not null && !only(request))
+                if (_ending.TryGetValue(request.Token, out var reserved) ? only is not null && !reserved.Claimed : which(request) && _ending.TryAdd(request.Token, new Ending(end)))
                 {
-                    continue;
-                }
-
-                // Only a check for this agent can finish its reserved row ahead of a slow batch.
-                if (_ending.TryGetValue(request.Token, out var reserved))
-                {
-                    if (only is not null && request.Kind == UnlockWaitKind.Agent && !reserved.Claimed)
-                    {
-                        ending.Add(request);
-                    }
-                }
-                else if (which(request))
-                {
-                    _ending.Add(request.Token, new Ending(end));
-                    ending.Add(request);
+                    (NeedsRecord(request, _ending[request.Token].Outcome) ? owed : unrecorded).Add(request);
                 }
             }
+
+            WriteElsewhere(owed);
         }
 
-        if (ending.Count == 0)
+        Publish(unrecorded);
+    }
+
+    /// <summary>Claims reserved requests' writes and makes them on another thread; under the gate.</summary>
+    private void WriteElsewhere(IReadOnlyList<UnlockWait> requests)
+    {
+        // The rows still count toward MostWaiting until their results are published.
+        var claimed = requests.Where(Claim).ToList();
+        if (claimed.Count > 0)
         {
-            return;
+            _ = Task.Run(() => Notify([.. claimed.Select(request => Publish(request)).OfType<UnlockWaitEnded>()]));
+        }
+    }
+
+    // Under the gate.
+    private bool Claim(UnlockWait request)
+    {
+        if (!_ending.TryGetValue(request.Token, out var reserved) || reserved.Claimed)
+        {
+            return false;
         }
 
+        reserved.Claimed = true;
+        reserved.ClaimedAt = Stopwatch.GetTimestamp();
+        return true;
+    }
+
+    private void End(Func<UnlockWait, bool> which, UnlockWaitEnd end)
+    {
+        List<UnlockWait> ending;
+        lock (_gate)
+        {
+            ending = [.. _waiting.Where(request => !_ending.ContainsKey(request.Token) && which(request))];
+            ending.ForEach(request => _ending.Add(request.Token, new Ending(end)));
+        }
+
+        Publish(ending);
+    }
+
+    // Each is claimed only when its turn comes, so a check can finish its own ahead of a slow one.
+    private void Publish(List<UnlockWait> ending)
+    {
         List<UnlockWaitEnded> finished = [];
         foreach (var request in ending)
         {
-            UnlockWaitEnd outcome;
             lock (_gate)
             {
-                if (!_ending.TryGetValue(request.Token, out var reserved) || reserved.Claimed)
+                if (!Claim(request))
                 {
                     continue;
                 }
-
-                outcome = reserved.Outcome;
-                reserved.Claimed = true;
-                reserved.ClaimedAt = Stopwatch.GetTimestamp();
             }
 
-            if (Publish(request, outcome) is { } ended)
+            if (Publish(request) is { } ended)
             {
                 finished.Add(ended);
             }
@@ -506,25 +542,30 @@ public sealed class WaitingToUnlock
         Notify(finished);
     }
 
-    /// <summary>Records a request's end and lets it go.</summary>
-    /// <returns>What to tell of it, or null while an agent's line waits for a busy log, which tells it once written.</returns>
-    private UnlockWaitEnded? Publish(UnlockWait request, UnlockWaitEnd outcome)
+    /// <summary>Records a claimed request's end and lets it go, trying the log once.</summary>
+    /// <returns>What to tell of it, or null while an agent's line is still owed, which tells it once written.</returns>
+    private UnlockWaitEnded? Publish(UnlockWait request)
     {
-        var busy = false;
-        bool? recorded = NeedsRecord(request, outcome) ? Record(request, outcome, waits: true, out busy) : null;
+        Ending ending;
         lock (_gate)
         {
-            var ending = _ending[request.Token];
-            if (recorded is not false || _closing || !(busy || Stopwatch.GetElapsedTime(ending.ClaimedAt) > _handedBack))
+            ending = _ending[request.Token];
+        }
+
+        var busy = false;
+        bool? recorded = NeedsRecord(request, ending.Outcome) ? Record(request, ending.Outcome, again: false, out busy) : null;
+        lock (_gate)
+        {
+            if (recorded is not false || GivesUp(request, ending, busy))
             {
-                return Finish(request, outcome, recorded);
+                return Finish(request, ending.Outcome, recorded);
             }
 
             ending.LetGo = request.Kind != UnlockWaitKind.Agent;
-            ending.Writer = Task.Run(() => KeepWritingAsync(request, ending));
+            _ = Task.Run(() => KeepWritingAsync(request, ending));
             if (ending.LetGo)
             {
-                return new UnlockWaitEnded(request, outcome);
+                return new UnlockWaitEnded(request, ending.Outcome);
             }
 
             AgentReceipts.Owes(request);
@@ -535,23 +576,36 @@ public sealed class WaitingToUnlock
         return null;
     }
 
-    /// <summary>Tries an owed line again until it is written or keypaste closes.</summary>
+    /// <summary>Tries an owed line again until it is written or is given up.</summary>
     private async Task KeepWritingAsync(UnlockWait request, Ending ending)
     {
         bool recorded;
+        bool busy;
 
         do
         {
             await Task.Delay(_writeAgain).ConfigureAwait(false);
-            recorded = Record(request, ending.Outcome, waits: false, out _);
+            recorded = Record(request, ending.Outcome, again: true, out busy);
         }
-        while (!recorded && !IsClosing);
+        while (!recorded && !GivesUp(request, ending, busy));
 
         var ended = Finish(request, ending.Outcome, recorded);
 
         if (!ending.LetGo)
         {
             Notify([ended]);
+        }
+    }
+
+    /// <summary>Whether a line that could not be written now is left: to an agent's bridge while it still asks, or to nobody once a quit's grace is over.</summary>
+    private bool GivesUp(UnlockWait request, Ending ending, bool busy)
+    {
+        lock (_gate)
+        {
+            var closing = _closingAt is { } at ? Stopwatch.GetElapsedTime(at) : TimeSpan.Zero;
+            return _audit is null || (request.Kind == UnlockWaitKind.Agent
+                ? closing >= _handedBackAtClose || (!busy && Stopwatch.GetElapsedTime(ending.ClaimedAt) <= _handedBack)
+                : closing >= AgentWaitReceipts.CloseGrace);
         }
     }
 
@@ -567,6 +621,7 @@ public sealed class WaitingToUnlock
 
             _waiting.Remove(request);
             _ending.Remove(request.Token);
+            SayWritten();
             if (_expiries.Remove(request.Token, out var expiry))
             {
                 expiry.Dispose();
@@ -601,7 +656,7 @@ public sealed class WaitingToUnlock
     private static bool NeedsRecord(UnlockWait request, UnlockWaitEnd end) =>
         request.Reload is null && (request.IsNotice ? end == UnlockWaitEnd.Cancelled : end is not (UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released));
 
-    private bool Record(UnlockWait request, UnlockWaitEnd end, bool waits, out bool busy)
+    private bool Record(UnlockWait request, UnlockWaitEnd end, bool again, out bool busy)
     {
         busy = false;
         var (method, why) = end switch
@@ -624,7 +679,7 @@ public sealed class WaitingToUnlock
                 ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
                 : RequestRecords.Waited(request.Kind switch { UnlockWaitKind.Terminal => AuditActor.Terminal, UnlockWaitKind.Browser => AuditActor.Browser, _ => AuditActor.Agent }, request.Requester, request.Asked, request.VaultKey, method, why);
 
-            return log.TryAppend(line, waits, out busy);
+            return log.TryAppendNow(line, again, out busy);
         }
         catch (ObjectDisposedException)
         {

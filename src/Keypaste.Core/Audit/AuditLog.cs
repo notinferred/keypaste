@@ -266,19 +266,34 @@ public sealed class AuditLog : IDisposable
         return written;
     }
 
-    /// <summary>Appends one record, saying whether a refusal was only another writer holding the log.</summary>
+    /// <summary>Appends one record if no writer, in this process or another, holds the log now; never waits for one.</summary>
     /// <param name="record">What happened.</param>
-    /// <param name="waits">Whether to wait for that writer, as <see cref="TryAppend(AuditRecord, out string)"/> does. A try that doesn't is a repeat, whose failure was told already.</param>
+    /// <param name="again">Whether this repeats a try whose failure was told already.</param>
     /// <param name="busy">Whether another writer held the log, so the same line can be written later.</param>
-    internal bool TryAppend(AuditRecord record, bool waits, out bool busy)
+    internal bool TryAppendNow(AuditRecord record, bool again, out bool busy)
     {
+        ArgumentNullException.ThrowIfNull(record);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append([record], out var error, out busy, waits);
+        var written = false;
+        string? error = null;
+        busy = !_gate.TryEnter();
 
-        if (written || waits)
+        if (!busy)
         {
-            AppendFinished?.Invoke(written ? null : error);
+            try
+            {
+                written = Append([record], out error, out busy, waits: false);
+            }
+            finally
+            {
+                _gate.Exit();
+            }
+        }
+
+        if (written || !again)
+        {
+            AppendFinished?.Invoke(written ? null : error ?? $"another write to the audit log at '{Path}' is under way");
         }
 
         return written;
