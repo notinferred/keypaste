@@ -12,6 +12,7 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -56,6 +57,8 @@ internal static partial class ScreenDrawing
         "final-2026-12-13/screens/401-empty-vault.html",
         "final-2026-12-13/screens/403-search-no-results.html",
         "final-2026-12-13/screens/410-narrow-1100.html",
+        "final-2026-12-13/screens/201-share-sheet.html",
+        "final-2026-12-13/screens/203-receive-share.html",
         "final-2026-12-13/screens/204-import-sheet.html",
         "final-2026-12-13/screens/209-generator.html",
         "final-2026-12-13/screens/212-update-ready.html",
@@ -98,19 +101,11 @@ internal static partial class ScreenDrawing
     // What a drawing shows beyond its sample, which the seeder can't give yet: an ask, a review or a toast that only an action brings up.
     private static readonly Dictionary<string, string> _beyondSample = new(StringComparer.Ordinal)
     {
-        ["A10-login-item--rotate"] = "the rotate ask comes from Rotate, which the sample doesn't record",
-        ["A10-login-item--delete-field"] = "the delete-field ask comes from a field's menu, which the sample doesn't record",
-        ["A10-login-item--paste-env-one"] = "the paste into Add field isn't in the sample, which lists the pasted line as a stored field",
-        ["A10-login-item--paste-env-lines"] = "the paste review isn't in the sample, which lists the pasted lines as stored fields",
-        ["A10-login-item--paste-env-added"] = "the pasted fields' changed marks aren't in the sample",
-        ["A10-login-item--leaves-protected-stage"] = "the tag edit that removes the stage tag isn't in the sample",
-        ["1101b-add-field-row"] = "the field being added isn't in the sample, which lists it as a stored field",
-        ["1102-add-field-guess"] = "the field being added and its guessed type aren't in the sample, which lists it as a stored field",
+        ["A10-login-item--leaves-protected-stage"] = "the app says nothing when an edit takes an item out of a protected stage",
+        ["A10-login-item--delete-field"] = "the app asks Delete? only for a field a person added, and the drawing asks it for Website, a login's own field",
+        ["408-loading"] = "the app opens a vault on the lock screen and shows the window once it is open, so it draws no place while it loads",
         ["142-migration"] = "the sample omits the folder results, and the app opens their summary in a separate window with Done",
-        ["A36-uninstall-unfinished--over-lock"] = "the sheet is drawn over the lock screen, which the sample doesn't record",
         ["1103-add-field-sheet"] = "the Add field sheet isn't in the sample",
-        ["A13-search--scope-menu"] = "the scope menu is drawn over no list or open item, which the seeder needs to seed",
-        ["A13-search--all-vaults"] = "its search looks in All vaults, a choice the seeder's one vault on All items doesn't offer",
     };
 
     // The Details rows the seeder writes: where the item is, its marks, the agents that used it, its projects and its times.
@@ -148,9 +143,12 @@ internal static partial class ScreenDrawing
     {
         Dictionary<string, string> missing = new(StringComparer.Ordinal);
 
-        foreach (var (id, file, sample) in states)
+        foreach (var (id, file, drawn) in states)
         {
-            if (Unseeded(id, file, sample) is { } reason)
+            var steps = _steps.GetValueOrDefault(id);
+            var sample = drawn is not null && steps?.Sample is { } complete ? complete(drawn) : drawn;
+
+            if (steps is null && Unseeded(id, file, sample) is { } reason)
             {
                 missing[id] = reason;
             }
@@ -161,6 +159,10 @@ internal static partial class ScreenDrawing
                     if (IsCards(sample))
                     {
                         DrawCardsSeeded(id, sample!, output, scaling, check);
+                    }
+                    else if (IsRemovalOverLock(sample))
+                    {
+                        DrawRemovalOverLock(id, output, width, scaling, check);
                     }
                     else if (IsAgents(sample))
                     {
@@ -185,6 +187,10 @@ internal static partial class ScreenDrawing
                     else if (SectionOf(sample) is { } section)
                     {
                         DrawPlaceSeeded(id, sample!, section, output, width, scaling, check);
+                    }
+                    else if (steps?.System is { } system)
+                    {
+                        DrawAs(system, () => DrawSeeded(id, sample!, output, width, scaling, check));
                     }
                     else
                     {
@@ -221,7 +227,12 @@ internal static partial class ScreenDrawing
 
         if (IsAgents(sample))
         {
-            return AgentsUnseeded(id, sample!);
+            return AgentsUnseeded(sample!);
+        }
+
+        if (IsRemovalOverLock(sample))
+        {
+            return null;
         }
 
         if (IsSecurity(sample))
@@ -437,9 +448,10 @@ internal static partial class ScreenDrawing
     private static string DrawnFolder(DrawnSample sample, string title, IReadOnlyList<DrawnPlace> folders) =>
         folders.FirstOrDefault(folder => sample.Menus?.Any(menu => menu.Contains(title + " " + Keypaste.Desktop.Resources.UseText.InFolder(folder.Place))) == true)?.Place ?? string.Empty;
 
-    // The open item's folder, from its Details' Location: "Folders › Host", or "Personal › Host" in the vault's own name; empty at the top.
+    // The open item's folder, from its Details' Location or, where the drawing cuts Details off, its header's line, "Login · Folders › Host":
+    // "Folders › Host", or "Personal › Host" in the vault's own name; empty at the top.
     private static string OpenFolder(DrawnSample sample) =>
-        sample.Table("Location")?.Split(" › ", 2) is [var under, var folder] && (under == "Folders" || under == (sample.Vault ?? "Personal")) ? folder : string.Empty;
+        (sample.Table("Location") ?? sample.Item?.Sub?.Split(" · ")[^1])?.Split(" › ", 2) is [var under, var folder] && (under == "Folders" || under == (sample.Vault ?? "Personal")) ? folder : string.Empty;
 
     // A row's second line naming the tag a search found it by, as the list words it ("tag env"), or null.
     private static string? FoundByTag(DrawnRow row) =>
@@ -505,12 +517,14 @@ internal static partial class ScreenDrawing
 
     private static void DrawSeeded(string id, DrawnSample sample, string output, int width, double scaling, Action<Window, string>? check)
     {
+        var steps = _steps.GetValueOrDefault(id);
         var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
 
         try
         {
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
             FillFromSample(path, sample);
+            steps?.Vault?.Invoke(path, sample);
 
             var clock = new ManualClock(_sampleNow);
 
@@ -538,15 +552,16 @@ internal static partial class ScreenDrawing
                 vault.Save();
             }
 
-#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
-#pragma warning restore CA2000
-            var session = authority.Session;
+            using var vaults = VaultsOf(directory, clock);
+            var authority = vaults.InView.Authority!;
+            var session = vaults.InView.Session;
 
             using (var master = TempVault.Secret(_master))
             {
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
             }
+
+            OpenBeside(vaults, sample, directory);
 
             AgentsActed(directory, session, sample, clock);
 
@@ -566,13 +581,14 @@ internal static partial class ScreenDrawing
 
             var clipboard = new FakeClipboard();
             using var shares = SharesFor(sample, directory);
-            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ImportFile or SeededSheet.ExportReview || IsEmptyVault(sample) ? new FakeVaultFilePicker() : null;
+            var picker = SheetOf(sample) is SeededSheet.KeePassImport or SeededSheet.ImportFile or SeededSheet.ExportReview || IsEmptyVault(sample) || steps is not null ? new FakeVaultFilePicker() : null;
             using var updates = ReadyVersion(sample.Strip) is null ? null : UpdatesFromSample(directory, sample);
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { ShareTransport = shares, Updates = updates, ComputerRemoval = () => UnfinishedRemoval(directory) };
+            using var library = DrawnSites(sample) is { Count: > 0 } sites ? new FakeIconLibrary { Answer = site => IconsOf(sites, site) } : null;
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, picker: picker) { SiteIcons = library?.For(new DesktopPreferences(directory)), ShareTransport = shares, Updates = updates, ComputerRemoval = () => UnfinishedRemoval(directory), Vaults = sample.Others.Count > 0 ? vaults : null };
             // A waiting request puts its item first under Recent. A later mark alone is already supplied by AgentsActed.
             var listed = sample.List!.Rows!;
             var marksAreRecent = sample.Strip is null && sample.List.Sort == Keypaste.Desktop.Resources.Strings.Recent && listed is not [{ Agent: true }, ..];
-            var asking = !marksAreRecent && listed.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
+            var asking = steps?.Asks != false && !marksAreRecent && listed.Any(row => row.Agent) ? Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0 : 0;
             using var waiting = RequestsWaiting(authority, path, asking, [.. listed.Where(row => row.Agent).Select(row => EntryPath(sample, row))],
                 listed.FirstOrDefault(row => listed.Count(other => Title(other) == Title(row)) == 1) is { } first ? EntryPath(sample, first) : string.Empty);
 
@@ -581,8 +597,20 @@ internal static partial class ScreenDrawing
             shell.EntryActivity?.Refresh();
             // StateChecks can request an explicit width independently of the drawing's own window.
             var window = new MainWindow { Width = width == _width ? sample.Window?.Width ?? width : width, Height = sample.Window?.Height ?? _height };
-            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
+            var commands = steps is null ? null : new AppCommands(new AppCommandHost { Session = session, Shell = () => shell, Unlock = () => null, Window = () => window });
+            window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell, Commands = commands };
+
+            if (steps?.System is not null)
+            {
+                window.UseMenuButton(AppMenu.Flyout(commands!.AppMenu, commands.Menus));
+            }
+
             window.Show();
+
+            if (steps?.System is not null)
+            {
+                DrawnDecorations.Show(window, 1);
+            }
 
             if (scaling != 1)
             {
@@ -718,21 +746,22 @@ internal static partial class ScreenDrawing
                 WindowInput.Drain();
             }
 
-            // A file dragged over the window, named as drawn, cued as the window cues it while it is dragged.
-            if (sample.Drop is { } dragged)
+            CueDrop(window, sample, directory);
+
+            var drawing = new Drawing(sample, window, shell, session, clipboard, clock, directory);
+            steps?.Show?.Invoke(drawing);
+
+            if (library is not null)
             {
-                var file = Path.Combine(directory, dragged.File);
-                File.WriteAllText(file, Path.GetExtension(file) == ".env" ? "PORT=8080\n" : "demo");
-                Assert.True(window.GetVisualDescendants().OfType<ShellView>().First().CueFile(file), $"the window takes no drop of {dragged.File}");
-                WindowInput.Drain();
+                ShowSiteIcons(window, library, DrawnSites(sample));
             }
 
             ShowSampleCounts(window, shell, sample);
 
             // The menu the drawing shows open, opened from the window's button whose menu it is, and drawn over the window as the screen shows it.
-            List<TopLevel> over = [];
+            var over = drawing.Over;
 
-            if (DrawnMenu(sample) is { } lines)
+            if (over.Count == 0 && DrawnMenu(sample) is { } lines)
             {
                 if ((OpenMenuOf(window, lines) ?? OpenPopoverOf(window, entries, lines) ?? OpenChoiceOf(window, lines)) is not { } opened)
                 {
@@ -744,6 +773,7 @@ internal static partial class ScreenDrawing
             }
 
             Save(window, output, id, over: over);
+            drawing.Ended.ForEach(end => end());
             check?.Invoke(window, id);
             window.Close();
         }
@@ -751,6 +781,25 @@ internal static partial class ScreenDrawing
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    // A file dragged over the window, named as drawn, cued as the window cues it while it is dragged.
+    private static void CueDrop(Window window, DrawnSample sample, string directory)
+    {
+        if (sample.Drop is not { } dragged)
+        {
+            return;
+        }
+
+        var file = Path.Combine(directory, dragged.File);
+        File.WriteAllText(file, Path.GetExtension(file) switch
+        {
+            ".env" => "PORT=8080\n",
+            ".json" => """{"encrypted":false,"folders":[],"items":[{"type":1,"name":"example.com","login":{"username":"demo"}}]}""",
+            _ => "demo",
+        });
+        Assert.True(window.GetVisualDescendants().OfType<ShellView>().First().CueFile(file), $"the window takes no drop of {dragged.File}");
+        WindowInput.Drain();
     }
 
     /// <summary>
@@ -788,9 +837,10 @@ internal static partial class ScreenDrawing
                 _ => null,
             };
 
-            if (drawn is not null && row.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Classes.Contains("place-count")) is { } count)
+            // A project being renamed has its count beside the name typed too.
+            foreach (var count in row.GetVisualDescendants().OfType<TextBlock>().Where(text => drawn is not null && text.Classes.Contains("place-count")))
             {
-                count.Text = drawn.Count ?? string.Empty;
+                count.Text = drawn!.Count ?? string.Empty;
             }
 
             if (row.DataContext is ListSection section && sample.List?.Sections?.FirstOrDefault(drawn => drawn.Title == section.Title) is { Count: { } sectionCount }
@@ -803,6 +853,21 @@ internal static partial class ScreenDrawing
         if (sample.List?.Count is { } listed && window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.Name == "ListCount" && text.IsEffectivelyVisible) is { } header)
         {
             header.Text = listed;
+        }
+
+        // The activity log's verdict and count, where the app's verdict is the drawn one: "History intact · 4,812 entries since 3 Nov 2026".
+        if (sample.Text.FirstOrDefault(run => run.StartsWith("History ", StringComparison.Ordinal) && run.Contains(" entries", StringComparison.Ordinal)) is { } history
+            && window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.IsEffectivelyVisible && text.Text?.StartsWith(history.Split(" · ")[0] + " · ", StringComparison.Ordinal) == true) is { } verdict)
+        {
+            verdict.Text = history;
+        }
+
+        var file = " · " + Keypaste.Desktop.Resources.Strings.KeePassFile;
+
+        if (sample.Item?.Sub is { } held && held.EndsWith(file, StringComparison.Ordinal)
+            && window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(text => text.IsEffectivelyVisible && text.Text?.EndsWith(file, StringComparison.Ordinal) == true) is { } summary)
+        {
+            summary.Text = held;
         }
 
         WindowInput.Drain();
@@ -869,6 +934,11 @@ internal static partial class ScreenDrawing
 
         if (sample.Search is { } typed)
         {
+            if (bar.ScopeChoices.FirstOrDefault(choice => choice.Label == sample.Scope && !choice.IsChosen) is { } wider)
+            {
+                wider.Command.Execute(wider.Scope);
+            }
+
             bar.Run(typed);
         }
 
@@ -1246,10 +1316,13 @@ internal static partial class ScreenDrawing
         var changed = clock.GetUtcNow() - Ago(sample.Table("Changed"));
         var open = sample.Item is null ? null : OpenRow(sample);
 
+        // A row above the open item was used after it changed.
+        DateTimeOffset UsedAt(int at) => (open is not null && at < rows.IndexOf(open) && changed < clock.GetUtcNow() - _abovesAge ? clock.GetUtcNow() - _abovesAge : changed).AddMinutes(-at);
+
         // When each marked row was last used in the sample's order, so the agent's use keeps the list where the drawing has it.
         // The open item's releases are the Agents row's own where Details draws one.
         var counted = sample.Table("Agents") is not null;
-        List<(DrawnRow Row, DateTimeOffset At)> releases = [.. rows.Where(row => row.Agent && !(counted && row == open)).Select(row => (row, changed.AddMinutes(-rows.IndexOf(row)).AddSeconds(30)))];
+        List<(DrawnRow Row, DateTimeOffset At)> releases = [.. rows.Where(row => row.Agent && !(counted && row == open)).Select(row => (row, UsedAt(rows.IndexOf(row)).AddSeconds(30)))];
 
         // "Claude Code · 25 minutes ago · 2 times": that many releases, the last that long ago.
         if (open is not null && sample.Table("Agents")?.Split(" · ") is [_, var ago, var times] && (times == "once" ? 1 : Count(times.Split(' ')[0])) is { } count)
@@ -1280,6 +1353,34 @@ internal static partial class ScreenDrawing
                     out var failure), failure);
             }
         }
+    }
+
+    // How long ago the rows above an older open item were used, as most drawings' first row says.
+    private static readonly TimeSpan _abovesAge = TimeSpan.FromHours(1);
+
+    // The vaults this run holds, the sample's own in view and locked.
+    private static OpenVaults VaultsOf(string home, ManualClock clock)
+    {
+#pragma warning disable CA2000 // The open vaults own every session and authority made here.
+        return new OpenVaults(
+            new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home),
+            () => new AppVaultSession(CheapKeyDerivation.Policy, clock, home: home),
+            (open, session) => new AppAuthority(session, null, () => new HoldsEveryAsk(), turns: open.Turns, otherKeys: () => open.KeysBesides(session), pairings: open.Pairings));
+#pragma warning restore CA2000
+    }
+
+    // Opens the other vault the sample draws rows of beside its own.
+    private static void OpenBeside(OpenVaults vaults, DrawnSample sample, string home)
+    {
+        if (sample.Others.Count == 0)
+        {
+            return;
+        }
+
+        var path = Path.Combine(home, "Work.kdbx");
+        FillFromSample(path, sample with { Vault = "Work", Sidebar = [.. sample.Sidebar!.Where(place => place.Section is null)], List = sample.List! with { Rows = sample.Others }, Item = null, Fields = null, Tables = sample.Tables?.Where(row => row.StartsWith("Changed | ", StringComparison.Ordinal)).ToList() });
+        using var master = TempVault.Secret(_master);
+        Assert.Equal(UnlockOutcome.Opened, vaults.Add(path).Session.TryUnlock(path, master.Value));
     }
 
     /// <summary>
@@ -1454,13 +1555,7 @@ internal static partial class ScreenDrawing
 
             vault.WriteSmartGroups(SavedSearches(sample));
 
-            // The sidebar lists Favorites only while an item is starred: one not open, whose header would draw the star, and none where the
-            // search's menu would list it among its top items.
-            if (places.Any(place => place.Place == Keypaste.Desktop.Resources.Strings.Favorites) && !sample.SearchFocus
-                && vault.ReadEntries().Select(EntryName.Of).LastOrDefault(name => name.Title != sample.Item?.Title && !vault.NameIsShared(name)) is { Title.Length: > 0 } starred)
-            {
-                Assert.True(vault.AddTag(starred, Favorites.Tag));
-            }
+            StarOne(vault, sample);
 
             // The generator history's kept values, oldest first, each for the listed item of its name or, where none has it, for none.
             foreach (var (kept, index) in (sample.Kept ?? []).Reverse().Select((kept, index) => (kept, index)))
@@ -1490,6 +1585,13 @@ internal static partial class ScreenDrawing
             return at;
         }
 
+        // A row the drawing lists among another vault's keeps its place among both.
+        int MinutesOlder(int place) => place >= 0 && place < rows.Count && rows[place].Place is { } among ? among : place;
+        // A row above the open item changed after it did.
+        var opened = sample.Item is not null && NewItemOf(sample) is null && rows.Count > 0 ? order.IndexOf(ItemKey(Title(OpenRow(sample)), Username(sample.Fields))) : -1;
+        var above = _sampleNow.UtcDateTime - _abovesAge;
+        DateTime ChangedAt(int place) => (place >= 0 && place < opened && changed < above ? above : changed).AddMinutes(-MinutesOlder(place));
+
         ForeignEdit.InFile(path, _master, database =>
         {
             foreach (var (title, folder) in intoFolder)
@@ -1510,7 +1612,7 @@ internal static partial class ScreenDrawing
             foreach (var entry in database.RootGroup.GetEntries(true).Except(generated))
             {
                 var title = entry.Strings.ReadSafe(KeePassLib.PwDefs.TitleField);
-                var at = changed.AddMinutes(-Place(ItemKey(title, entry.Strings.ReadSafe(KeePassLib.PwDefs.UserNameField)), ItemKey(title, null)));
+                var at = ChangedAt(Place(ItemKey(title, entry.Strings.ReadSafe(KeePassLib.PwDefs.UserNameField)), ItemKey(title, null)));
                 entry.CreationTime = created;
                 entry.LastModificationTime = at;
                 entry.LastAccessTime = at.AddSeconds(30);
@@ -1518,6 +1620,20 @@ internal static partial class ScreenDrawing
                 entry.LocationChanged = at;
             }
         });
+    }
+
+    // The sidebar lists Favorites only while an item is starred: one not open, whose header would draw the star, and none where the
+    // search's menu would list it among its top items.
+    private static void StarOne(Vault vault, DrawnSample sample)
+    {
+        var entries = vault.ReadEntries();
+
+        if (sample.Sidebar?.Any(place => place.Place == Keypaste.Desktop.Resources.Strings.Favorites) == true && !(sample.SearchFocus && sample.Menus is { Count: > 0 })
+            && !vault.ReadTags().Any(tagged => tagged.Tags.Contains(Favorites.Tag))
+            && entries.Select(EntryName.Of).LastOrDefault(name => name.Title != sample.Item?.Title && !vault.NameIsShared(name)) is { Title.Length: > 0 } starred)
+        {
+            Assert.True(vault.AddTag(starred, Favorites.Tag));
+        }
     }
 
     // A kept value's time as the generator history says it, "Today, 08:02", "Yesterday, 09:41" or "11 Dec 2026, 18:20", in this computer's
@@ -1553,10 +1669,10 @@ internal static partial class ScreenDrawing
         HideDrawnNotes(vault, name, sample);
     }
 
-    // A note drawn as dots is one someone hid.
+    // A note drawn as dots is one someone hid, as is a key's text, which a drawing shows only while it is held shown.
     private static void HideDrawnNotes(Vault vault, EntryName name, DrawnSample sample)
     {
-        foreach (var note in (sample.Fields ?? []).Where(field => field is { Hidden: true, Editing: false } && (field.Name == "Notes" || field.Type == nameof(FieldType.Note))))
+        foreach (var note in (sample.Fields ?? []).Where(field => field is { Editing: false } && (field.Hidden ? field.Name == "Notes" || field.Type == nameof(FieldType.Note) : field.Type == nameof(FieldType.Note) && field.Value?.StartsWith("-----", StringComparison.Ordinal) == true)))
         {
             Assert.True(vault.SetNoteHidden(name, note.Name, hidden: true));
         }
@@ -1579,14 +1695,15 @@ internal static partial class ScreenDrawing
             Notes = Value("Notes"),
         };
         var fields = drawn.Where(field => !standard.Contains(field.Name) && !IsDrawnCode(field)).Select(Custom).ToList();
-        var tags = Value("Tags").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var tags = Value("Tags").Split(' ', StringSplitOptions.RemoveEmptyEntries).Union(ProjectTags(sample), StringComparer.Ordinal).ToList();
         return (entry, fields, tags);
 
         FieldWrite Custom(DrawnField field)
         {
-            if (field.Type == nameof(FieldType.Note))
+            if (field.Type is { } named)
             {
-                return new FieldWrite(field.Name, ValueOf(field), Type: FieldType.Note);
+                var type = Enum.Parse<FieldType>(named);
+                return new FieldWrite(field.Name, ValueOf(field), Protect: type is FieldType.Secret or FieldType.PrivateKey, Type: type);
             }
 
             // A plain sample says its text is shown. An untyped, unprotected import would still be masked.
@@ -1595,6 +1712,10 @@ internal static partial class ScreenDrawing
             return new FieldWrite(field.Name, ValueOf(field), Protect: field.Hidden, Type: plain ? FieldType.Text : null);
         }
     }
+
+    // Details' Projects row, "keypaste-services › prod protected", comes from the item's stage tags, which its Tags row leaves out.
+    private static IEnumerable<string> ProjectTags(DrawnSample sample) =>
+        sample.Table("Projects")?.Split(" › ", 2) is [var project, var stage] && ProjectTag.TryFor(project, stage.Split(' ')[0], out var tag, out _) ? [tag] : [];
 
     // A listed item that isn't open: what its kind holds, with values of its own.
     private static (VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags) ListedEntry(string title, string? username, EntryKind kind, int index)
@@ -1648,7 +1769,7 @@ internal static partial class ScreenDrawing
 
     private static int? Count(string? drawn) => int.TryParse(drawn, NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ? count : null;
 
-    // How long ago a Details row's "1 hour ago, by you" was, or an hour when it says no time.
+    // How long ago a Details row's "1 hour ago, by you", "Just now, by you" or "3 Nov 2026, by you" was, or an hour when it says no time.
     private static TimeSpan Ago(string? drawn)
     {
         var words = (drawn ?? string.Empty).Split(' ', ',');
@@ -1660,10 +1781,19 @@ internal static partial class ScreenDrawing
                 "minute" => TimeSpan.FromMinutes(amount),
                 "hour" => TimeSpan.FromHours(amount),
                 "day" => TimeSpan.FromDays(amount),
+                "week" => TimeSpan.FromDays(7 * amount),
+                "month" => TimeSpan.FromDays(31 * amount),
                 _ => TimeSpan.FromHours(1),
             };
         }
 
-        return TimeSpan.FromHours(1);
+        if (words[0] == "Just")
+        {
+            return TimeSpan.Zero;
+        }
+
+        return DateTime.TryParseExact((drawn ?? string.Empty).Split(", ")[0], "d MMM yyyy", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var day)
+            ? _sampleNow.UtcDateTime - day.AddHours(10)
+            : TimeSpan.FromHours(1);
     }
 }

@@ -189,22 +189,32 @@ internal static partial class ScreenDrawing
             return;
         }
 
+        if (last == Strings.CopyLink)
+        {
+            Wait(share.CreateCommand.PressAsync());
+            return;
+        }
+
         throw new UnseededException($"its Share sheet's step \"{last}\" isn't one the seeder walks to");
     }
 
-    // A link someone sent, of the item the sheet names, from the address it names: before it is opened, or opened and asking before it closes.
+    // A link someone sent, of the item the sheet names, from the address it names if any: before it is opened, opened, or opened and asking before it closes.
     private static void ShowReceived(ShellViewModel shell, DrawnSample sample, FakeShareServer shares)
     {
         var sheet = sample.Sheet!;
-        var sender = sample.Text.Select(run => Regex.Match(run, @"^From ([^@\s]+@[^@\s.]+\.[a-z]+)")).FirstOrDefault(found => found.Success)?.Groups[1].Value
-            ?? throw new UnseededException("its sheet names no sender");
+        var sender = sample.Text.Select(run => Regex.Match(run, @"^From ([^@\s]+@[^@\s.]+\.[a-z]+)")).FirstOrDefault(found => found.Success)?.Groups[1].Value;
         var (title, fields) = SharedItem(sample);
 
         var payload = new SharePayload(title, fields, shares.Now);
         var sealedShare = ShareCrypto.Seal(payload, ReadOnlySpan<char>.Empty);
         var id = System.Buffers.Text.Base64Url.EncodeToString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
-        var account = Guid.NewGuid().ToString();
-        shares.Accounts[account] = new FakeShareServer.Account(sender, shares.Now);
+        var account = sender is null ? null : Guid.NewGuid().ToString();
+
+        if (account is not null)
+        {
+            shares.Accounts[account] = new FakeShareServer.Account(sender!, shares.Now);
+        }
+
         // A day's link, made a moment ago, as the sheet counts the hours it has left.
         shares.Shares[id] = new FakeShareServer.Share(sealedShare.Envelope, 1, shares.Now.AddDays(1).AddMinutes(1), new string('0', 64), account);
         Assert.True(ShareAddress.TryRead(ShareLink.Format(ShareEndpoint.Default, id, sealedShare.Key), out var address));
@@ -220,6 +230,12 @@ internal static partial class ScreenDrawing
         {
             Wait(shell.Received!.OpenCommand.PressAsync());
             shell.Received.CloseCommand.Press();
+            return;
+        }
+
+        if (sheet.Actions is [.., var save] && save.StartsWith("Save to ", StringComparison.Ordinal))
+        {
+            Wait(shell.Received!.OpenCommand.PressAsync());
             return;
         }
 
@@ -418,8 +434,8 @@ internal static partial class ScreenDrawing
     {
         shell.ImportCommand.Execute(null);
         var import = shell.ImportSheet ?? throw new UnseededException("Import opened no sheet");
-        import.IsExport = true;
         import.File = sample.Sheet!.Name?.Split(' ')[0] ?? throw new UnseededException("its sheet names no file");
+        import.Kind = import.File.EndsWith(".env", StringComparison.Ordinal) ? ImportKind.DotEnv : ImportKind.Export;
     }
 
     // Another app's export, imported: a Bitwarden export with as many items as the sheet says it held, of which the ones it says weren't
