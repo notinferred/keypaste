@@ -1,4 +1,7 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -9,7 +12,9 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -60,7 +65,6 @@ public sealed class SecretCopyParityTests
         { "url", "holds the KeePass placeholder {TOTP}, which keypaste does not fill in" },
         { "field", "holds the KeePass placeholder {S:…}, which names no field of its item" },
         { "revision", "holds the KeePass placeholder {UUID}, which keypaste does not fill in" },
-        { "env", "holds the KeePass placeholder {REF:…}, which keypaste does not fill in" },
     };
 
     /// <summary>
@@ -163,6 +167,37 @@ public sealed class SecretCopyParityTests
             Assert.Equal($"{subject} {reason}, so it was not copied. Edit the item so keypaste can fill it in.", screen.Error);
         });
 
+    /// <summary>A variable whose link gives no value shows its reason and no Copy button, and Copy value in either menu copies nothing and says why.</summary>
+    [Theory]
+    [InlineData("right-click")]
+    [InlineData("menu bar")]
+    public Task A_variable_whose_link_gives_no_value_says_why_and_its_menus_copy_nothing(string menu) =>
+        HeadlessSession.On(async () =>
+        {
+            using var screen = new ShellScreen();
+            Assert.True(await screen.Clipboard.TrySetPlainAsync(_before));
+            var row = screen.OpenVariable("relay", "API_KEY");
+
+            Assert.Equal("keypaste doesn't follow this kind of link", AutomationProperties.GetName(Assert.Single(Drawn<TextBlock>(row), text => text.Name == "BrokenWords")));
+            Assert.Equal(["LinkVariable"], Drawn<Button>(row).Select(button => button.Name));
+            Assert.Null(screen.Error);
+
+            if (menu == "right-click")
+            {
+                screen.RightClickCopyValue(row);
+            }
+            else
+            {
+                screen.MenuBarCopyValue(row);
+            }
+
+            await screen.Settle();
+
+            Assert.False(screen.Shell.Clipboard.IsCounting);
+            Assert.Equal(ClipboardContents.Hash(_before), await ClipboardContents.HashAsync(screen.Window));
+            Assert.Equal("API_KEY holds the KeePass placeholder {REF:…}, which keypaste does not fill in, so it was not copied. Edit the item so keypaste can fill it in.", screen.Error);
+        });
+
     [Fact]
     public Task Opening_a_web_address_fills_it_in() => HeadlessSession.On(() =>
     {
@@ -224,6 +259,7 @@ public sealed class SecretCopyParityTests
     private sealed class ShellScreen : IDisposable
     {
         private readonly string _directory;
+        private readonly Shortcuts _shortcuts;
 
         internal ShellScreen()
         {
@@ -263,7 +299,8 @@ public sealed class SecretCopyParityTests
             Window = new Window();
             Clipboard = new AvaloniaClipboard(Window);
             Shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, web: Launcher);
-            Window.Content = new ShellView { DataContext = Shell };
+            _shortcuts = App.Bind(Window, Session, () => null, () => Shell);
+            Window.Content = new ShellView { DataContext = Shell, Commands = _shortcuts.Commands };
             Window.Show();
             Drain();
         }
@@ -339,7 +376,6 @@ public sealed class SecretCopyParityTests
                 "url" => ("The URL", Named(OpenEntry("legacy"), "CopyUrl")),
                 "field" => ("TOKEN", FieldCopy("legacy", "TOKEN")),
                 "revision" => RevisionCopy("legacy"),
-                "env" => ("API_KEY", EnvCopy("relay", "API_KEY")),
                 _ => throw new ArgumentOutOfRangeException(nameof(surface)),
             };
 
@@ -399,6 +435,7 @@ public sealed class SecretCopyParityTests
 
         public void Dispose()
         {
+            _shortcuts.Dispose();
             Shell.Dispose();
             Session.Dispose();
             Window.Close();
@@ -419,7 +456,11 @@ public sealed class SecretCopyParityTests
             return Window.GetVisualDescendants().OfType<CopyableValue>().Single(value => value.Name == name).CopyButton!;
         }
 
-        private Button EnvCopy(string project, string key)
+        private Button EnvCopy(string project, string key) =>
+            OpenVariable(project, key).GetVisualDescendants().OfType<CopyableValue>().Single(value => value.DataContext is EnvVariableRow).CopyButton!;
+
+        /// <summary>The row of the project's variable of that name.</summary>
+        internal FieldRow OpenVariable(string project, string key)
         {
             Shell.Current = Destinations.All.Single(d => d.Kind == DestinationKind.EnvSets);
             Drain();
@@ -428,8 +469,30 @@ public sealed class SecretCopyParityTests
             env.OpenCommand.Press(project);
             Drain();
 
-            return Window.GetVisualDescendants().OfType<CopyableValue>()
-                .Single(value => value.DataContext is EnvVariableRow row && row.Key == key).CopyButton!;
+            return Drawn<FieldRow>(Window).Single(row => row.Classes.Contains("variable-row") && row.DataContext is EnvKeyRow variable && variable.Key == key);
+        }
+
+        internal void RightClickCopyValue(FieldRow row)
+        {
+            var centre = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), Window)!.Value;
+            Window.MouseDown(centre, MouseButton.Right);
+            Window.MouseUp(centre, MouseButton.Right);
+            Drain();
+
+            var menu = Assert.Single(row.GetVisualAncestors().Concat(row.GetSelfAndVisualDescendants()).OfType<Control>().Select(FlyoutBase.GetAttachedFlyout).OfType<MenuFlyout>(), menu => menu.IsOpen);
+            var copy = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == Strings.CopyValueMenu);
+            Assert.True(copy.IsEffectivelyEnabled);
+            Menus.Choose(menu, copy);
+        }
+
+        internal void MenuBarCopyValue(FieldRow row)
+        {
+            Assert.True(Drawn<Button>(row).First().Focus());
+            var copy = _shortcuts.Commands.Menus.Single(group => group.Header == Strings.Project).Entries.OfType<AppSubmenu>()
+                .Single(submenu => submenu.Header == Strings.KeyMenu).Entries().OfType<AppCommand>().Single(command => command.Header == Strings.CopyValueMenu);
+            Assert.True(copy.CanRun());
+            copy.Run();
+            Drain();
         }
 
         private Button FieldCopy(string title, string field)
@@ -448,6 +511,9 @@ public sealed class SecretCopyParityTests
         }
 
     }
+
+    private static IEnumerable<T> Drawn<T>(Visual within)
+        where T : Control => within.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
 
     /// <summary>Records each address the item pane asks the platform to open.</summary>
     private sealed class RecordingLauncher : IWebLauncher

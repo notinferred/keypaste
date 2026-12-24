@@ -78,13 +78,13 @@
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
-  <Style Selector="Button.search-row.two > Grid > StackPanel > TextBlock">
-    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
-  </Style>
   <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightCaption}" />
+  </Style>
+  <Style Selector="Button.search-row.two > Grid > StackPanel > TextBlock">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
   </Style>
   <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.second">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
