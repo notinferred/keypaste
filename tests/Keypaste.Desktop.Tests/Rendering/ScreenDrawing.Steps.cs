@@ -131,6 +131,7 @@ internal static partial class ScreenDrawing
         ["A70-project-variables--narrow-720-stages"] = new(sample => NarrowStage(sample) with { Menus = null }, Show: OpenStageMenu),
         ["422b-remove-stage"] = new(Vault: LinkUnnamedValues),
         ["A73-stage-rename--drops-protection"] = new(Vault: TagRenamed),
+        ["A73-stage-rename--taken"] = new(StagingOpen),
         ["A74-items-in-stage--add-item"] = new(sample => sample with { Menus = null }, OfferItems, SearchItemsToAdd),
         ["A74-items-in-stage--item-menu"] = new(WithoutResend, HoldInResend, OpenResendMenu),
         ["A74-items-in-stage--taken-out"] = new(WithoutResend, HoldInResend, TakeResendOut),
@@ -297,6 +298,13 @@ internal static partial class ScreenDrawing
         Sidebar = [.. PersonalPlaces(sample, sample.Item!.Sub!), new("billing", "Projects", null, Agent: false, Selected: false)],
         List = new(sample.Item.Sub, null, null, null, [Stage("dev", sample), Stage("staging", sample), Stage("prod", sample)]),
     };
+
+    // The drawing renames dev, whose name the app keeps, so staging is renamed to a name another stage has.
+    private static DrawnSample StagingOpen(DrawnSample sample)
+    {
+        var staging = sample with { Item = sample.Item! with { Title = "staging" } };
+        return staging with { List = sample.List! with { Rows = [Stage("dev", staging), Stage("staging", staging), .. sample.List.Rows!.SkipWhile(row => row.Name != "prod")] } };
+    }
 
     private static DrawnRow Stage(string name, DrawnSample sample) => new(name, "braces", null, Agent: false, Selected: sample.Item!.Title == name, Hover: false);
 
@@ -709,8 +717,8 @@ internal static partial class ScreenDrawing
         });
     }
 
-    // While the item is being edited, a sync tool leaves another device's copy beside the vault and puts a file this session's password doesn't open
-    // in the vault's place, the change on disk keypaste can't merge.
+    // While the item is being edited, a sync tool leaves another device's copy beside the vault and leaves half a file in the vault's place, the change
+    // on disk keypaste can't merge; one its password didn't open would lock the vault instead.
     private static void SaveOverAnotherDevice(Drawing drawing)
     {
         TypeSender(drawing);
@@ -720,14 +728,8 @@ internal static partial class ScreenDrawing
             drawing.Session.ConflictedCopies.Look(vault);
             return drawing.Session.ConflictedCopies.Found.Count == 1;
         }, false));
-        var other = Path.Combine(drawing.Directory, "other.kdbx");
-
-        using (var vault = ClaimedVault.Create(other, "another-demo-password"))
-        {
-            vault.Save();
-        }
-
-        File.Copy(other, drawing.VaultPath, overwrite: true);
+        var whole = File.ReadAllBytes(drawing.VaultPath);
+        File.WriteAllBytes(drawing.VaultPath, whole[..(whole.Length / 2)]);
         SaveEdit(drawing);
     }
 

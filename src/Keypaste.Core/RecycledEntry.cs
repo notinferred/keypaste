@@ -131,6 +131,11 @@ public readonly record struct RecycledEntryId
 /// opens is a <see cref="RecycledItem"/>, which names its fields and holds no value either.
 /// </para>
 /// <para>
+/// <see cref="Tell"/> is the one exception: among items of one name, the username or website's host a person
+/// needs to choose the right one. No other row carries either, and none carries a whole address, whose other
+/// parts can hold a password.
+/// </para>
+/// <para>
 /// The rule is held by a test rather than by this paragraph —
 /// <c>SecretHygieneTests</c> walks every string these rows expose and fails on a sentinel value.
 /// </para>
@@ -154,6 +159,15 @@ public sealed record RecycledEntry(
 
     /// <summary>Its own tags, which say the projects it was in.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>
+    /// What tells it from the others of its name in the bin, unsanitized: a username only it has, else its website's host when only it has that;
+    /// empty when neither does, and null when no other has its name.
+    /// </summary>
+    public string? Tell { get; init; }
+
+    /// <summary>When its content last changed, which a delete doesn't touch.</summary>
+    public DateTime ModifiedUtc { get; init; }
 
     /// <summary>The entry title, verbatim.</summary>
     /// <remarks>

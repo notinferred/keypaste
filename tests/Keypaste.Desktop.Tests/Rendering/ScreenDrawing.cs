@@ -2236,7 +2236,7 @@ internal static partial class ScreenDrawing
 
         Wait(shell.Shell.Recommendations.Checking);
         shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        var settingsWidth = shell.Window.Width;
+        var (settingsWidth, settingsHeight) = (shell.Window.Width, shell.Window.Height);
         shell.Window.Height = 1400;
         Save(shell.Window, output, "12h-recommendations-same-name");
 
@@ -2251,6 +2251,30 @@ internal static partial class ScreenDrawing
         Assert.Equal(2, trash.Rows.Count(row => row.Title == "Forum"));
         shell.Window.Width = settingsWidth;
         Save(shell.Window, output, "12i-trash-same-name");
+
+        shell.Window.Height = settingsHeight;
+        trash.SelectedRows.Clear();
+        trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
+        trash.PurgeCommand.Press();
+        Save(shell.Window, output, "12j-trash-same-name-confirm");
+        trash.CancelConfirmCommand.Execute(null);
+
+        // Four, so that two still look alike if the minute turns while they go.
+        shell.Session.Write(vault =>
+        {
+            for (var twin = 0; twin < 4; twin++)
+            {
+                vault.AddEntry(new VaultEntry { Title = "Wiki", Username = "carol@example.test", Password = "carol-wiki-horse-battery-staple", GroupPath = "services" });
+                vault.RemoveEntry(new EntryName("services", "Wiki"));
+            }
+
+            return true;
+        }, _ => true);
+        trash.Load();
+        trash.Selected = trash.Rows.First(row => trash.Rows.Any(row.LooksLike));
+        trash.PurgeCommand.Press();
+        Assert.True(trash.LeavesLookAlike);
+        Save(shell.Window, output, "12k-trash-look-alike-confirm");
     }
 
     private static void DrawTerms(string output)

@@ -47,10 +47,10 @@ public sealed class ItemListDrawnTests
         Assert.Equal(30, row.Bounds.Height);
         Assert.Equal(new Thickness(6, 0), row.Margin);
         Assert.Equal(new Thickness(12, 0), row.Padding);
-        var grid = row.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("list-row"));
+        var grid = row.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Classes.Contains("item-row"));
         Assert.Equal(10, grid.ColumnSpacing);
         Assert.Equal(12, grid.Children.OfType<TextBlock>().Single(text => text.Text == trash.Selected.Age).FontSize);
-        var icon = grid.Children.OfType<KpIcon>().Single();
+        var icon = grid.GetVisualDescendants().OfType<KpIcon>().Single();
         Assert.Equal(16, icon.Size);
         Assert.True(shell.Window.TryFindResource("KpAccent", shell.Window.ActualThemeVariant, out var token));
         Assert.Equal(((ISolidColorBrush)token!).Color, ((ISolidColorBrush)icon.Foreground!).Color);

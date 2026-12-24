@@ -113,6 +113,27 @@ public sealed class GuessedTypeFindingTests : IDisposable
         Assert.True(Assert.Single(_authority.Session.Unlocked!.Fields(_database)!, field => field.Name == "DB_TOKEN").IsTypeGuessed);
     }
 
+    /// <summary>
+    /// A field one agent gets without asking though this computer holds it as a Secret: confirming it as text would give it to every agent, so
+    /// pressing Confirm alone changes nothing.
+    /// </summary>
+    [Fact]
+    public async Task Confirm_type_changes_nothing_by_itself_when_a_stricter_type_is_held()
+    {
+        Assert.True(_authority.ChangeRules("claude-code", rules => rules.Setting(new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, AccessRule.Allow), AccessRule.Allow, confirmed: true)).Changed);
+        Assert.Null(_authority.Session.ConfirmTypes(_database, [("DB_HOST", FieldType.Secret)]));
+
+        using var security = new RecommendationsViewModel(_authority.Session, _fixture.Home) { Toast = _said.Tell };
+        var row = security.GuessedFields.Single(guessed => guessed.Field == "DB_HOST");
+        Assert.Equal("Guessed text · claude-code gets it without asking", row.Detail);
+
+        await security.ConfirmTypeAsync(row);
+        await security.Checking;
+
+        Assert.Equal(FieldType.Secret, _authority.Session.Unlocked!.TypeOfCustom(_database, "DB_HOST"));
+        Assert.True(Assert.Single(_authority.Session.Unlocked!.Fields(_database)!, field => field.Name == "DB_HOST").IsTypeGuessed);
+    }
+
     /// <summary>A field retyped after the check is not confirmed as the type the finding showed: its new type stays, and Security checks again.</summary>
     [Fact]
     public async Task Confirm_type_confirms_nothing_once_the_field_changed_since_the_check()
