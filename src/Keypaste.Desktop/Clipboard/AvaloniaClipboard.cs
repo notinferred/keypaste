@@ -44,7 +44,7 @@ internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<ICli
     // Avalonia answers with the newest transfer even when its write failed and the system still holds an earlier copy.
     private static readonly ConditionalWeakTable<IAsyncDataTransfer, object> _neverLanded = [];
 
-    private static readonly ConditionalWeakTable<IClipboard, SemaphoreSlim> _turns = [];
+    private static readonly ConditionalWeakTable<IClipboard, Turns> _turns = [];
 
     // Weak, since Avalonia holds the transfer for as long as its copy is there, and this must not hold the secret longer.
     private readonly WeakReference<IAsyncDataTransfer?> _landed = new(null);
@@ -94,14 +94,25 @@ internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<ICli
             item.Set(DataFormat.CreateBytesPlatformFormat(name), content);
         }
 
-        return TrySetAsync(item);
+        return system() is { } clipboard ? InTurnAsync(clipboard, () => SetAsync(clipboard, item)) : Task.FromResult(false);
     }
 
     /// <inheritdoc/>
-    public Task<bool> TrySetPlainAsync(string text) => TrySetAsync(DataTransferItem.CreateText(text));
+    /// <remarks>
+    /// Text still waiting its turn gives way to newer text, which would replace it at once. Written in turn, each could be tried for a second and
+    /// land over what the person copied elsewhere meanwhile. Only text gives way: a secret and a clear always have their turn.
+    /// </remarks>
+    public Task<bool> TrySetPlainAsync(string text)
+    {
+        if (system() is not { } clipboard)
+        {
+            return Task.FromResult(false);
+        }
 
-    private Task<bool> TrySetAsync(DataTransferItem item) =>
-        system() is { } clipboard ? InTurnAsync(clipboard, () => SetAsync(clipboard, item)) : Task.FromResult(false);
+        var turns = _turns.GetOrCreateValue(clipboard);
+        var asked = ++turns.TextsAsked;
+        return InTurnAsync(clipboard, () => asked == turns.TextsAsked ? SetAsync(clipboard, DataTransferItem.CreateText(text)) : Task.FromResult(false));
+    }
 
     private async Task<bool> SetAsync(IClipboard clipboard, DataTransferItem item)
     {
@@ -134,8 +145,8 @@ internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<ICli
             return await use().ConfigureAwait(true);
         }
 
-        var turn = _turns.GetValue(clipboard, _ => new SemaphoreSlim(1));
-        await turn.WaitAsync().ConfigureAwait(true);
+        var turns = _turns.GetOrCreateValue(clipboard);
+        await turns.WaitAsync().ConfigureAwait(true);
 
         try
         {
@@ -143,7 +154,7 @@ internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<ICli
         }
         finally
         {
-            turn.Release();
+            turns.Release();
         }
     }
 
@@ -266,4 +277,10 @@ internal sealed class AvaloniaClipboard(Func<IClipboard?> system, Func<Task<ICli
     // Windows answers a clipboard another program holds open with a COMException.
     private static bool IsUnreachable(Exception e) =>
         e is PlatformNotSupportedException or InvalidOperationException or TimeoutException or ExternalException;
+
+    /// <summary>Whose turn it is at one clipboard, and how many texts it was asked to take.</summary>
+    private sealed class Turns() : SemaphoreSlim(1)
+    {
+        internal long TextsAsked { get; set; }
+    }
 }

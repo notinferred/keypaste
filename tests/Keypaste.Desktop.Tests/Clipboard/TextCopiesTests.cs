@@ -74,6 +74,37 @@ public sealed class TextCopiesTests
         Assert.Equal("a shopping list", typed.Box.Text);
     });
 
+    /// <summary>On Windows a cut can wait a second or more for another program to let go of the clipboard.</summary>
+    [Theory]
+    [InlineData("nothing", " two three")]
+    [InlineData("the selection", "one two three")]
+    [InlineData("the text", "one two three four")]
+    public Task A_cut_that_waited_removes_only_what_it_copied(string changed, string left) => HeadlessSession.On(async () =>
+    {
+        var box = new TextBox { Text = "one two three", SelectionStart = 0, SelectionEnd = 3 };
+        var clipboard = new HeldClipboard { HoldWrites = true };
+        var cutting = TextCopies.CutAsync(box, clipboard);
+
+        switch (changed)
+        {
+            case "the selection":
+                box.SelectionStart = 8;
+                box.SelectionEnd = 13;
+                break;
+            case "the text":
+                box.Text = "one two three four";
+                box.SelectionStart = 0;
+                box.SelectionEnd = 3;
+                break;
+        }
+
+        clipboard.ReleaseWrites();
+        await cutting;
+
+        Assert.Equal("one", clipboard.Content);
+        Assert.Equal(left, box.Text);
+    });
+
     /// <summary>A box with the last word of its text selected, in a window that notes whether a copy was answered before Avalonia's own.</summary>
     private sealed class Typed : IDisposable
     {
