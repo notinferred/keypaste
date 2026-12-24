@@ -101,7 +101,7 @@ public sealed class VaultIndexTests : IDisposable
     }
 
     [Fact]
-    public void A_field_that_holds_nothing_is_not_listed()
+    public void A_field_that_holds_nothing_is_listed_as_that()
     {
         using var vault = ClaimedVault.Create(Path.Combine(_directory, "empty.kdbx"), _master);
         var name = new EntryName("Ops", "Database");
@@ -109,12 +109,16 @@ public sealed class VaultIndexTests : IDisposable
         vault.SetFields(name, [new FieldWrite("DATABASE_URL", "postgres://x"), new FieldWrite("SPARE_TOKEN", string.Empty, Protect: true), new FieldWrite("Region", string.Empty)]);
         vault.Save();
 
-        Assert.Equal(["password", "DATABASE_URL"], Assert.Single(Index(vault, showsUsername: true)).Listing.Fields);
+        var before = Assert.Single(Index(vault, showsUsername: true)).Listing;
+        Assert.Equal(["password", "DATABASE_URL"], before.Fields);
+        Assert.Equal(["Region", "SPARE_TOKEN"], before.WithoutValue);
 
         vault.SetFields(name, [new FieldWrite("SPARE_TOKEN", "held now", Protect: true)]);
         vault.Save();
 
-        Assert.Equal(["password", "DATABASE_URL", "SPARE_TOKEN"], Assert.Single(Index(vault, showsUsername: true)).Listing.Fields);
+        var after = Assert.Single(Index(vault, showsUsername: true)).Listing;
+        Assert.Equal(["password", "DATABASE_URL", "SPARE_TOKEN"], after.Fields);
+        Assert.Equal(["Region"], after.WithoutValue);
     }
 
     [Fact]

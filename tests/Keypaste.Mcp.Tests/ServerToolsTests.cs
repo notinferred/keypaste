@@ -57,7 +57,7 @@ public sealed class ServerToolsTests
     }
 
     private static Dictionary<string, object?> Credential(
-        string entry = "k1_0123456789abcdef",
+        string entry = "k2_0123456789abcdef",
         string field = "password",
         string reason = "deploy the billing service to staging") =>
         new()
@@ -277,7 +277,7 @@ public sealed class ServerToolsTests
 
         foreach (var entry in entries.EnumerateArray())
         {
-            Assert.StartsWith("k1_", entry.GetProperty("handle").GetString(), StringComparison.Ordinal);
+            Assert.StartsWith(EntryHandle.Prefix, entry.GetProperty("handle").GetString(), StringComparison.Ordinal);
             Assert.Equal("env/dev", entry.GetProperty("group").GetString());
         }
     }

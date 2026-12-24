@@ -26,7 +26,7 @@ public sealed class MessageFramerTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static ListedEntry Astral(int runes) =>
-        new(new EntryName("env/dev", string.Concat(Enumerable.Repeat("\U000E0041", runes))), [], []);
+        new(new EntryName("env/dev", string.Concat(Enumerable.Repeat("\U000E0041", runes))).WithId(), [], []);
 
     private static CredentialReply Released(string value) => new()
     {
@@ -52,7 +52,7 @@ public sealed class MessageFramerTests
     /// <summary>Ordinary names with no fields or tags, encoding to ninety-eight bytes each. See <see cref="ApproverProtocolTests"/>.</summary>
     private static IReadOnlyList<ListedEntry> Ordinary(int count) =>
         [.. Enumerable.Range(0, count)
-            .Select(i => new ListedEntry(new EntryName("env/dev/services", $"SERVICE_ACCOUNT_ACCESS_TOKEN_AB_{i:D4}"), [], []))];
+            .Select(i => new ListedEntry(new EntryName("env/dev/services", $"SERVICE_ACCOUNT_ACCESS_TOKEN_AB_{i:D4}").WithId(), [], []))];
 
     [Fact]
     public async Task AFrameAtTheLimit_IsSent()

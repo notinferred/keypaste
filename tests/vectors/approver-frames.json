@@ -6,7 +6,7 @@
     },
     {
       "name": "NamesReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"names\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"names\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"tags\":[\"deploy\"]}]}"
+      "frame": "{\"v\":3,\"kind\":\"names\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"names\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"handle\":\"k2_22a48051594c1949\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"without_value\":[\"GITHUB_TOKEN\"],\"tags\":[\"deploy\"]}]}"
     },
     {
       "name": "NamesReplyFrame.refused",
@@ -14,15 +14,19 @@
     },
     {
       "name": "FindRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"find\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"exposure\":[\"Work/**\"],\"client_label\":\"terminal-1\",\"text\":\"github\",\"host\":\"github.com\",\"item_kind\":1,\"related_to\":\"Work/Cloud/GitHub\",\"project\":\"api\"}"
+      "frame": "{\"v\":3,\"kind\":\"find\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"exposure\":[\"Work/**\"],\"client_label\":\"terminal-1\",\"text\":\"github\",\"host\":\"github.com\",\"item_kind\":1,\"related_to\":\"Work/Cloud/GitHub\",\"project\":\"api\",\"skip\":5,\"after\":\"k2_0123456789abcdef\",\"limit\":5,\"waits\":false}"
     },
     {
       "name": "FindReplyFrame",
-      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"found\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"kind\":1,\"origin\":\"https://github.com:443\",\"username\":\"octocat\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"tags\":[\"deploy\"],\"links\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub token\",\"site\":\"github.com\",\"projects\":[\"api\"],\"same_account\":true,\"references\":true,\"referenced_by\":true}]}],\"projects\":[{\"name\":\"api\",\"environments\":[\"dev\",\"prod\"],\"items\":2}]}"
+      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"matched\":7,\"passed\":5,\"found\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub\",\"handle\":\"k2_22a48051594c1949\",\"kind\":1,\"origin\":\"https://github.com:443\",\"username\":\"octocat\",\"fields\":[{\"name\":\"password\",\"type\":\"secret\",\"release\":\"value\"},{\"name\":\"username\",\"type\":\"text\",\"release\":\"value\"},{\"name\":\"GITHUB_2FA\",\"type\":\"otp\",\"release\":\"current-code\"}],\"without_value\":[\"GITHUB_TOKEN\"],\"tags\":[\"deploy\"],\"links\":[{\"group\":\"Work/Cloud\",\"title\":\"GitHub token\",\"handle\":\"k2_425ed4e4a36b30ea\",\"site\":\"github.com\",\"projects\":[\"api\"],\"same_account\":true,\"references\":true,\"referenced_by\":true}]}],\"projects\":[{\"name\":\"api\",\"environments\":[\"dev\",\"prod\"],\"items\":2}]}"
+    },
+    {
+      "name": "FindReplyFrame.tooLarge",
+      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"recorded\":true,\"matched\":1,\"passed\":0,\"found\":[{\"group\":\"\",\"title\":\"\",\"handle\":\"k2_22a48051594c1949\",\"too_large\":true,\"kind\":0,\"fields\":[],\"tags\":[],\"links\":[]}],\"projects\":[]}"
     },
     {
       "name": "FindReplyFrame.refused",
-      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":false,\"reason\":\"the vault is locked\",\"complete\":false,\"session\":\"c2Vzc2lvbi0wMDAx\",\"method\":0,\"recorded\":true,\"found\":[],\"projects\":[]}"
+      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":false,\"reason\":\"the vault is locked\",\"complete\":false,\"session\":\"c2Vzc2lvbi0wMDAx\",\"method\":0,\"recorded\":true,\"matched\":0,\"passed\":0,\"found\":[],\"projects\":[]}"
     },
     {
       "name": "AttachRequestFrame",

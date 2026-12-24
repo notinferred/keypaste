@@ -4,6 +4,7 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 
 namespace Keypaste.Mcp.Tests;
 
@@ -295,7 +296,7 @@ internal sealed class FakeApprover : IAsyncDisposable
                 throw new IOException("the fake approver drops every listing unanswered");
             }
 
-            return ValueTask.FromResult(approver.Names with { Session = approver.Session, Recorded = approver.Records });
+            return ValueTask.FromResult(approver.Names with { Names = [.. approver.Names.Names.Select(Identified)], Session = approver.Session, Recorded = approver.Records });
         }
 
         public ValueTask<SetReply> RequestSetAsync(SetRequest request, string connectionId, CancellationToken cancellationToken)
@@ -307,8 +308,24 @@ internal sealed class FakeApprover : IAsyncDisposable
         public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken)
         {
             approver.SearchesReceived.Enqueue(request);
-            return ValueTask.FromResult((approver.FindAnswer?.Invoke(request) ?? approver.Found) with { Session = approver.Session, Recorded = approver.Records });
+            var reply = approver.FindAnswer?.Invoke(request) ?? approver.Found;
+            return ValueTask.FromResult(reply with
+            {
+                Found = [.. reply.Found.Select(Identified)],
+                Matched = Math.Max(reply.Matched, reply.Passed + reply.Found.Count),
+                Session = approver.Session,
+                Recorded = approver.Records,
+            });
         }
+
+        // An owner always sends each item's handle, so an item a test gives no identity gets one.
+        private static ListedEntry Identified(ListedEntry entry) => entry with { Name = entry.Name.WithId() };
+
+        private static FoundAccess Identified(FoundAccess found) => found with
+        {
+            Entry = found.Entry with { Listing = Identified(found.Entry.Listing) },
+            Links = [.. found.Links.Select(link => link with { Name = link.Name.WithId() })],
+        };
 
         public async ValueTask<CredentialReply> RequestAsync(
             CredentialRequest request,

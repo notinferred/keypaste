@@ -4,6 +4,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -419,7 +420,7 @@ internal sealed class FakeEntryNameSource : IEntryNameSource, IDisposable
 
     internal FakeEntryNameSource With(string groupPath, string title, string[] fields, string[] tags, Dictionary<string, FieldType>? types = null)
     {
-        _names.Add(new ListedEntry(new EntryName(groupPath, title), fields, tags) { Types = types ?? [] });
+        _names.Add(new ListedEntry(new EntryName(groupPath, title).WithId(), fields, tags) { Types = types ?? [] });
         Availability = VaultAvailability.Available;
         return this;
     }

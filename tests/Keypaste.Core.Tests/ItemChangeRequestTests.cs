@@ -300,11 +300,33 @@ public sealed class ItemChangeRequestTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var outside = await ChangeAsync(Change(EntryHandle.For(_github), ItemChangeRules.MarkExpired) with { Exposure = ["other/**"] });
-        var inside = await ChangeAsync(Change(EntryHandle.For(_github), ItemChangeRules.MarkExpired));
+        var outside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired) with { Exposure = ["other/**"] });
+        var inside = await ChangeAsync(Change(TestItems.HandleIn(_vault, _github), ItemChangeRules.MarkExpired));
 
         Assert.Equal(AuditMethod.OutOfScope, outside.Method);
         Assert.Equal(("work/github", 1), (inside.Item, _channel.Asked));
+    }
+
+    /// <summary>Two items share the path: an agent that sees one changes that one, and one that sees neither hears what it hears of any item out of its sight.</summary>
+    [Fact]
+    public async Task A_path_two_items_share_never_tells_of_one_the_agent_does_not_see()
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var first = _vault.EntryUuid(_github)!;
+        _vault.AddEntry(new VaultEntry { GroupPath = _github.GroupPath, Title = _github.Title, Username = "second", Password = "second-password" });
+        var second = _vault.ReadEntries().Single(entry => entry.Username == "second").Uuid!;
+        _vault.AddTag(_github with { Uuid = second }, "env:mail");
+        _vault.Save();
+        ItemChangeRequest Asking(string exposure, string entry = "work/github") => Change(entry, ItemChangeRules.MarkNeedsUpdate) with { Exposure = [exposure] };
+
+        var both = await ChangeAsync(Asking("**"));
+        var one = await ChangeAsync(Asking("tag:env:mail"));
+        var neither = await ChangeAsync(Asking("other/**"));
+        var alone = await ChangeAsync(Asking("other/**", EntryHandle.For(_github with { Uuid = first })));
+
+        Assert.Equal(AuditMethod.InvalidRequest, both.Method);
+        Assert.Contains("environment tag", one.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, alone.Reason), (neither.Method, neither.Reason));
     }
 
     [Fact]

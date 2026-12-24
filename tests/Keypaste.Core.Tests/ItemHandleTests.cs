@@ -7,8 +7,8 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The handle a search gives an item names that item and no other, whatever the item is called or wherever it is later, and a handle made
-/// from a name two items share reaches neither.
+/// The handle a search gives an item names that item and no other, whatever the item is called or wherever it is later, and one from an
+/// earlier version, which was made from a name, reaches nothing.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ItemHandleTests : IDisposable
@@ -24,6 +24,7 @@ public sealed class ItemHandleTests : IDisposable
         _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = "alice", Url = "https://mail.example.com", Password = "alice-password" });
         _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Username = "bob", Password = "bob-password" });
         _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Forum", Username = "carol", Url = "https://forum.example.com", Password = "carol-password" });
+        _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Notes", Username = "dave", Password = "dave-password" });
         _vault.Save();
 
         _handler = new ApproverHandler(new VaultCredentialSource(() => _vault), new VaultEntryNameLister(() => _vault), _fixture.Gate, _fixture.Rules);
@@ -33,8 +34,8 @@ public sealed class ItemHandleTests : IDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    /// <summary>The handle earlier versions gave every item of this name.</summary>
-    private static string Earlier(string group, string title) => EntryHandle.For(new EntryName(group, title));
+    /// <summary>A handle as earlier versions made them.</summary>
+    private const string _earlier = "k1_0123456789abcdef";
 
     public void Dispose()
     {
@@ -61,7 +62,7 @@ public sealed class ItemHandleTests : IDisposable
         var listed = await _handler.ListAsync(new NamesRequest(["**"]), "conn-1", Token);
 
         Assert.Equal(
-            new[] { await HandleOf("alice"), await HandleOf("bob"), await HandleOf("carol") }.Order(StringComparer.Ordinal),
+            new[] { await HandleOf("alice"), await HandleOf("bob"), await HandleOf("carol"), await HandleOf("dave") }.Order(StringComparer.Ordinal),
             listed.Names.Select(entry => EntryHandle.For(entry.Name)).Order(StringComparer.Ordinal));
     }
 
@@ -87,30 +88,47 @@ public sealed class ItemHandleTests : IDisposable
         var handle = await HandleOf("carol");
 
         _vault.RenameEntry(new EntryName("services", "Forum"), "Community", out _);
-        _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Forum", Username = "dave", Password = "dave-password" });
+        _vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Forum", Username = "erin", Password = "erin-password" });
         _vault.Save();
 
         Assert.Equal("carol-password", (await AskAsync(handle)).Value);
     }
 
+    /// <summary>Whatever asks with it: each way in is refused before a person is asked, and says what to do.</summary>
     [Fact]
-    public async Task An_earlier_handle_still_names_the_one_item_of_its_name()
+    public async Task An_earlier_handle_is_refused_and_says_what_to_do()
     {
-        var reply = await AskAsync(Earlier("services", "Forum"));
+        var carol = await HandleOf("carol");
 
-        Assert.Equal((AuditDecision.Granted, "carol-password"), (reply.Decision, reply.Value));
+        var asked = await AskAsync(_earlier);
+        var set = await _handler.RequestSetAsync(Set(carol, _earlier), "conn-1", Token);
+        var related = await _handler.FindAsync(new FindRequest(["**"], null, null, null, _earlier), "conn-1", Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (asked.Decision, asked.Method, asked.Value));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (set.Decision, set.Method));
+        Assert.All([asked.Reason, set.Reason], reason =>
+        {
+            Assert.Contains("search again with find_access", reason, StringComparison.Ordinal);
+            Assert.Contains("ask the user to restart the AI tool", reason, StringComparison.Ordinal);
+        });
+        Assert.Empty(related.Found);
+        Assert.Equal(0, _fixture.Channel.Asked);
     }
 
+    /// <summary>A title that copies the handle of an item that is gone does not take its place.</summary>
     [Fact]
-    public async Task An_earlier_handle_two_items_answer_to_is_refused_and_says_what_to_do()
+    public async Task An_item_titled_like_a_gone_items_handle_is_not_given_in_its_place()
     {
-        _fixture.Channel.Pick = _ => 0;
+        var handle = await HandleOf("carol");
+        _vault.RemoveEntry(new EntryName("services", "Forum"));
+        _vault.AddEntry(new VaultEntry { Title = handle, Username = "planted", Password = "planted-password" });
+        _vault.Save();
 
-        var reply = await AskAsync(Earlier("services", "Mail"));
+        var reply = await AskAsync(handle);
 
-        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest, null), (reply.Decision, reply.Method, reply.Value));
-        Assert.Contains("search again with find_access", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditMethod.OutOfScope, null), (reply.Method, reply.Value));
         Assert.Equal(0, _fixture.Channel.Asked);
+        Assert.Equal("planted-password", (await AskAsync(await HandleOf("planted"))).Value);
     }
 
     /// <summary>The path two items share still goes to the person, who can tell them apart.</summary>
@@ -123,16 +141,23 @@ public sealed class ItemHandleTests : IDisposable
         Assert.Equal(1, _fixture.Channel.PickersAsked);
     }
 
-    /// <summary>An agent that sees one of the two is not told there is another.</summary>
+    /// <summary>An agent that sees one of the two is given that one, and one that sees neither is told what it is told of any item out of its sight.</summary>
     [Fact]
-    public async Task An_earlier_handle_reaches_the_one_item_of_its_name_the_agent_sees()
+    public async Task A_set_naming_a_path_two_items_share_never_tells_of_one_the_agent_does_not_see()
     {
         Tag("bob", "env:mail");
+        Tag("carol", "env:mail");
+        SetRequest Asking(string entry, string exposure) => Set("services/Forum", entry) with { Items = [new("services/Forum", "MAIL_TOKEN"), new(entry, "MAIL_TOKEN")], Exposure = [exposure] };
 
-        var reply = await _handler.RequestAsync(Request(Earlier("services", "Mail"), "MAIL_TOKEN", "tag:env:mail"), "conn-1", Token);
+        var one = await _handler.RequestSetAsync(Asking("services/Mail", "tag:env:mail"), "conn-1", Token);
+        Untag("bob", "env:mail");
+        var none = await _handler.RequestSetAsync(Asking("services/Mail", "tag:env:mail"), "conn-1", Token);
+        Tag("dave", "env:other");
+        var hidden = await _handler.RequestSetAsync(Asking("services/Notes", "tag:env:mail"), "conn-1", Token);
 
-        Assert.Equal((AuditDecision.Granted, "bob-token"), (reply.Decision, reply.Value));
-        Assert.Equal(0, _fixture.Channel.PickersAsked);
+        Assert.Equal((AuditDecision.Granted, "bob-token"), (one.Decision, one.Fields.LastOrDefault()?.Value));
+        Assert.Equal((AuditMethod.OutOfScope, hidden.Reason), (none.Method, none.Reason));
+        Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
     }
 
     [Fact]
@@ -157,43 +182,42 @@ public sealed class ItemHandleTests : IDisposable
     }
 
     [Fact]
-    public async Task A_refusal_of_a_path_holds_for_its_earlier_handle_and_its_own()
+    public async Task A_refusal_of_a_path_holds_for_its_handle()
     {
         _fixture.Channel.Answer = ApprovalAnswer.Denied;
 
         Assert.Equal(AuditMethod.Prompt, (await AskAsync("services/Forum")).Method);
-        Assert.Equal(AuditMethod.Cooldown, (await AskAsync(Earlier("services", "Forum"))).Method);
         Assert.Equal(AuditMethod.Cooldown, (await AskAsync(await HandleOf("carol"))).Method);
     }
 
     [Fact]
-    public async Task A_set_names_each_of_two_items_by_its_handle_and_refuses_the_name_they_share()
+    public async Task A_set_names_each_of_two_items_by_its_handle_and_refuses_the_path_they_share()
     {
         Tag("alice", "env:mail");
         Tag("bob", "env:mail");
         var (alice, bob) = (await HandleOf("alice"), await HandleOf("bob"));
 
         var both = await _handler.RequestSetAsync(Set(alice, bob), "conn-1", Token);
-        var shared = await _handler.RequestSetAsync(Set(Earlier("services", "Mail"), alice), "conn-1", Token);
+        var shared = await _handler.RequestSetAsync(Set("services/Mail", alice), "conn-1", Token);
 
         Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (both.Decision, both.Method));
         Assert.Equal(["alice-password", "bob-password"], both.Fields.Select(field => field.Value));
         Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (shared.Decision, shared.Method));
-        Assert.Contains("search again with find_access", shared.Reason, StringComparison.Ordinal);
+        Assert.Contains("search with find_access", shared.Reason, StringComparison.Ordinal);
         Assert.Equal(1, _fixture.Channel.SetsAsked);
     }
 
     [Fact]
-    public async Task What_is_related_to_an_earlier_handle_two_items_answer_to_is_refused()
+    public async Task What_is_related_to_one_of_two_items_of_a_name_is_that_ones()
     {
         Tag("alice", "env:mail");
         Tag("carol", "env:mail");
 
-        var shared = await _handler.FindAsync(new FindRequest(["**"], null, null, null, Earlier("services", "Mail")), "conn-1", Token);
         var alice = await _handler.FindAsync(new FindRequest(["**"], null, null, null, await HandleOf("alice")), "conn-1", Token);
+        var bob = await _handler.FindAsync(new FindRequest(["**"], null, null, null, await HandleOf("bob")), "conn-1", Token);
 
-        Assert.Equal((false, AuditMethod.InvalidRequest), (shared.VaultUnlocked, shared.Refusal));
         Assert.Equal(["carol"], alice.Found.Select(found => found.Entry.Username));
+        Assert.Empty(bob.Found);
     }
 
     private static SetRequest Set(params string[] entries) => new()
@@ -223,6 +247,13 @@ public sealed class ItemHandleTests : IDisposable
         var found = await _handler.FindAsync(new FindRequest(["**"], username, null, null, null), "conn-1", Token);
 
         return EntryHandle.For(Assert.Single(found.Found).Entry.Listing.Name);
+    }
+
+    private void Untag(string username, string tag)
+    {
+        var entry = _vault.ReadEntries().Single(each => each.Username == username);
+        _vault.RemoveTags(EntryName.Of(entry) with { Uuid = entry.Uuid }, [tag]);
+        _vault.Save();
     }
 
     private void Tag(string username, string tag)
