@@ -378,6 +378,8 @@ internal sealed partial class EntryDetailViewModel
     {
         ArgumentNullException.ThrowIfNull(row);
 
+        // Said here too, since the button turns off as soon as this waits.
+        Redrawing?.Invoke();
         var problem = await _session.WritingAsync(() => _session.ConfirmTypes(Name, [(row.Name, row.Type)])).ConfigureAwait(true);
         Report(problem);
         ReadFieldsAndTags();

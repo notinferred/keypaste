@@ -97,6 +97,36 @@ public sealed class ItemAddMenuTests
         Assert.Same(row, shell.Window.FocusManager?.GetFocusedElement());
     });
 
+    /// <summary>A dialog is modal: New's chord leaves the keyboard in it.</summary>
+    [Theory]
+    [InlineData("FolderName")]
+    [InlineData("SmartGroupName")]
+    public Task The_chord_opens_nothing_over_a_folder_or_saved_search_dialog(string field) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-item-add-modal-");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+
+        if (field == "FolderName")
+        {
+            shell.Shell.NewFolderCommand.Execute(null);
+        }
+        else
+        {
+            shell.Shell.BeginSmartGroup(shell.Shell.VaultInView, null);
+        }
+
+        RenderedShell.Drain();
+        Assert.True(shell.Named<TextBox>(field).IsFocused);
+
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        shell.Window.KeyPressQwerty(PhysicalKey.N, command);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.N, command);
+        RenderedShell.Drain();
+
+        Assert.False(shell.Named<Button>("NewButton").Flyout!.IsOpen, "New's menu opened over a dialog");
+        Assert.True(shell.Named<TextBox>(field).IsFocused);
+    });
+
     [Fact]
     public Task The_menu_lists_the_common_kinds_with_icons_then_the_vaults_other_ways_in_and_names_no_vault_with_one_open() => HeadlessSession.On(() =>
     {

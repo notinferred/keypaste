@@ -146,6 +146,25 @@ internal sealed partial class ShellViewModel
     [NotifyPropertyChangedFor(nameof(RailRows))]
     internal partial IReadOnlyList<object> SidebarRows { get; private set; } = [];
 
+    /// <summary>Raised before <see cref="SidebarRows"/> changes, which draws every row again and would leave the keyboard on nothing.</summary>
+    internal event Action? SidebarRedrawing;
+
+    partial void OnSidebarRowsChanging(IReadOnlyList<object> value) => SidebarRedrawing?.Invoke();
+
+    /// <summary>Whether two rows go to the same place, whatever each counts.</summary>
+    internal static bool IsSamePlace(object? row, object? other)
+    {
+        return Equals(Uncounted(row), Uncounted(other));
+
+        static object? Uncounted(object? row) => row switch
+        {
+            PlaceRow place => place with { Count = string.Empty },
+            ProjectRow project => project with { Count = 0 },
+            FolderRow folder => folder with { Items = 0 },
+            _ => row,
+        };
+    }
+
     /// <summary>The rows the rail draws: each place, and each group's label standing for the projects or folders under it.</summary>
     internal IReadOnlyList<object> RailRows => [.. SidebarRows.Where(row => row is PlaceRow or SectionRow)];
 

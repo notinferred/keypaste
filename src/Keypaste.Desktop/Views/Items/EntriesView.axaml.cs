@@ -29,7 +29,7 @@ internal sealed partial class EntriesView : UserControl
     private EntryDetailViewModel? _detail;
     private EntryRow? _opened;
     private Button? _noteOpener;
-    private (Button Button, bool ByKeyboard)? _starHeld;
+    private (HeldKeyboard Keyboard, int Row, string? Field)? _held;
 
     public EntriesView()
     {
@@ -574,6 +574,12 @@ internal sealed partial class EntriesView : UserControl
             _detail.EditedFieldAdded -= FocusEditedFieldName;
             _detail.EditedFieldMoved -= FocusMovedField;
             _detail.PropertyChanged -= OnDetailChanged;
+            _detail.Redrawing -= HoldKeyboard;
+        }
+
+        if (!ReferenceEquals(_detail, _entries?.Detail))
+        {
+            _held = null;
         }
 
         _detail = _entries?.Detail;
@@ -585,6 +591,7 @@ internal sealed partial class EntriesView : UserControl
             _detail.EditedFieldAdded += FocusEditedFieldName;
             _detail.EditedFieldMoved += FocusMovedField;
             _detail.PropertyChanged += OnDetailChanged;
+            _detail.Redrawing += HoldKeyboard;
         }
     }
 
@@ -624,9 +631,7 @@ internal sealed partial class EntriesView : UserControl
                     return;
                 }
 
-                var action = row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
-                    ?? row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
-                if (action?.Focus(NavigationMethod.Tab) != true)
+                if (ActionOf(row)?.Focus(NavigationMethod.Tab) != true)
                 {
                     row.Focus(NavigationMethod.Tab);
                 }
@@ -694,10 +699,9 @@ internal sealed partial class EntriesView : UserControl
             FocusEditFrom(_detail, focused?.GetSelfAndVisualAncestors().OfType<FieldRow>().FirstOrDefault());
         }
 
-        if (e.PropertyName == nameof(EntryDetailViewModel.IsSaving) && _detail is { IsSaving: false } && _starHeld is { } star)
+        if (e.PropertyName is nameof(EntryDetailViewModel.IsSaving) or nameof(EntryDetailViewModel.Fields) && _detail is { IsSaving: false } && _held is not null)
         {
-            _starHeld = null;
-            Dispatcher.UIThread.Post(() => ReturnKeyboardTo(star.Button, star.ByKeyboard), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(ReturnKeyboard, DispatcherPriority.Loaded);
         }
 
         // The popup sits in the pane's template, a name scope of its own.
@@ -719,18 +723,51 @@ internal sealed partial class EntriesView : UserControl
         }
     }
 
-    // The pane takes no input while it saves, which would leave the keyboard on nothing once the star was pressed.
-    private void OnStarPressed(object? sender, RoutedEventArgs e) =>
-        _starHeld = sender is Button { IsFocused: true } star ? (star, star.Classes.Contains(":focus-visible")) : null;
-
-    // Only while nothing else took the keyboard meanwhile.
-    private void ReturnKeyboardTo(Button star, bool byKeyboard)
+    private void HoldKeyboard()
     {
-        if (star.IsEffectivelyVisible && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is null)
+        if (_held is not null || HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!) is not { } keyboard)
         {
-            star.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+            return;
+        }
+
+        // Asking to remove a field holds the keyboard under the fields, for the field it asks about.
+        var field = keyboard.Control.GetSelfAndVisualAncestors().OfType<FieldRow>().Select(row => row.DataContext).OfType<EntryFieldRow>().FirstOrDefault()?.Name
+            ?? _detail?.RemovingField?.Name;
+        _held = (keyboard, DrawnFields().FindIndex(row => ((EntryFieldRow)row.DataContext!).Name == field), field);
+    }
+
+    /// <summary>Gives the keyboard back to the control that had it, else to its field drawn again, else to the field now in that place, else to Edit.</summary>
+    private void ReturnKeyboard()
+    {
+        if (_held is not { } held)
+        {
+            return;
+        }
+
+        _held = null;
+
+        if (held.Keyboard.GiveTo(held.Keyboard.Control))
+        {
+            return;
+        }
+
+        var fields = DrawnFields();
+        var row = fields.Find(row => ((EntryFieldRow)row.DataContext!).Name == held.Field)
+            ?? (held.Row >= 0 && fields.Count > 0 ? fields[Math.Min(held.Row, fields.Count - 1)] : null);
+
+        if (row is null || !(held.Keyboard.GiveTo(ActionOf(row)) || held.Keyboard.GiveTo(row)))
+        {
+            held.Keyboard.GiveTo(this.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "EditItem"));
         }
     }
+
+    private List<FieldRow> DrawnFields() =>
+        [.. this.GetVisualDescendants().OfType<FieldRow>().Where(row => row is { DataContext: EntryFieldRow, IsEffectivelyVisible: true })];
+
+    // Copy, or the checkbox a field of that type has in its place.
+    private static Control? ActionOf(FieldRow row) =>
+        row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
+            ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
 
     /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
     private void OnTypeAndRulesClosed(object? sender, EventArgs e)

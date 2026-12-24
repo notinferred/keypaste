@@ -4,6 +4,8 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -65,7 +67,7 @@ public sealed class SidebarOrderTests
     public Task Starring_the_first_item_shows_Favorites_and_leaves_the_keyboard_on_the_star() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-first-star-");
-        var entries = shell.Show<EntriesViewModel>(Keypaste.Desktop.Navigation.DestinationKind.Entries);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         shell.Frame();
         var star = shell.Named<Button>("FavoriteItem");
@@ -81,4 +83,85 @@ public sealed class SidebarOrderTests
             Assert.Same(star, shell.Window.FocusManager?.GetFocusedElement());
         }
     });
+
+    /// <summary>Leaving an empty Favorites by an arrow takes its row away under the keyboard, which goes on walking the places.</summary>
+    [Theory]
+    [InlineData(1280, "Nav")]
+    [InlineData(720, "RailNav")]
+    public Task Arrowing_off_an_empty_Favorites_keeps_the_keyboard_in_the_places(int width, string nav) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-leave-favorites-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "starred", Password = "p" });
+            vault.AddTag(new EntryName(string.Empty, "starred"), Favorites.Tag);
+        });
+        shell.Window.Width = width;
+        shell.Frame();
+        shell.Shell.SelectedSidebarRow = shell.Shell.Place(ItemPlace.Favorites);
+        shell.Settle();
+        Write(shell, vault => vault.RemoveTags(new EntryName(string.Empty, "starred"), [Favorites.Tag]));
+        Focus(shell, nav, ItemPlace.Favorites);
+
+        Key(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(DestinationKind.Trash, shell.Shell.Current.Kind);
+        Assert.DoesNotContain(shell.Shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.Favorites });
+        AssertHeld(shell, nav, ItemPlace.Trash);
+
+        Key(shell, PhysicalKey.ArrowUp);
+        Assert.Equal(DestinationKind.Entries, shell.Shell.Current.Kind);
+        AssertHeld(shell, nav, ItemPlace.All);
+    });
+
+    /// <summary>A star or an item that comes from elsewhere draws the places again, and the keyboard stays on the one it was on.</summary>
+    [Theory]
+    [InlineData(1280, "Nav")]
+    [InlineData(720, "RailNav")]
+    public Task A_place_that_comes_or_a_count_that_changes_leaves_the_keyboard_where_it_was(int width, string nav) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-count-under-keyboard-", vault => vault.AddEntry(new VaultEntry { Title = "starred", Password = "p" }));
+        shell.Window.Width = width;
+        shell.Frame();
+        shell.Settle();
+
+        Focus(shell, nav, ItemPlace.All);
+        Key(shell, PhysicalKey.ArrowDown);
+        AssertHeld(shell, nav, ItemPlace.Trash);
+        Write(shell, vault => vault.AddTag(new EntryName(string.Empty, "starred"), Favorites.Tag));
+        Assert.Contains(shell.Shell.SidebarRows, row => row is PlaceRow { Place: ItemPlace.Favorites });
+        AssertHeld(shell, nav, ItemPlace.Trash);
+
+        Key(shell, PhysicalKey.ArrowUp);
+        AssertHeld(shell, nav, ItemPlace.Favorites);
+        Key(shell, PhysicalKey.ArrowUp);
+        AssertHeld(shell, nav, ItemPlace.All);
+        var was = shell.Shell.Place(ItemPlace.All);
+        Write(shell, vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "added elsewhere", Password = "p" });
+            return true;
+        });
+        Assert.NotEqual(was, shell.Shell.Place(ItemPlace.All));
+        AssertHeld(shell, nav, ItemPlace.All);
+    });
+
+    private static void Write(RenderedShell shell, Func<Vault, bool> change)
+    {
+        Assert.Equal(WriteOutcome.Saved, shell.Session.Write(change, changed => changed).Outcome);
+        shell.Settle();
+        shell.Frame();
+    }
+
+    private static void Focus(RenderedShell shell, string nav, ItemPlace place) =>
+        Assert.True(shell.Named<ListBox>(nav).ContainerFromItem(shell.Shell.Place(place))!.Focus(NavigationMethod.Tab));
+
+    private static void Key(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        shell.Settle();
+        shell.Frame();
+    }
+
+    private static void AssertHeld(RenderedShell shell, string nav, ItemPlace place) =>
+        Assert.Same(shell.Named<ListBox>(nav).ContainerFromItem(shell.Shell.Place(place)), shell.Window.FocusManager?.GetFocusedElement());
 }

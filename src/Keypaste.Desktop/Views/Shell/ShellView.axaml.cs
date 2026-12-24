@@ -54,6 +54,7 @@ internal sealed partial class ShellView : UserControl
     // Kept past the moment a control leaves the screen and takes the focus with it.
     private Visual? _lastFocused;
     private Control? _focusBeforeFolderDialog;
+    private (HeldKeyboard Keyboard, object? Row)? _heldInSidebar;
     private TopLevel? _root;
 
     public ShellView()
@@ -471,13 +472,14 @@ internal sealed partial class ShellView : UserControl
     }
 
     /// <summary>Gives the keyboard to the sidebar's chosen row.</summary>
-    internal void FocusChosenRow()
+    internal void FocusChosenRow() => GiveFocus(ChosenRow(), NavigationMethod.Directional);
+
+    private Control? ChosenRow()
     {
         var rail = _shell is { ShowsRail: true };
-        var chosen = (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? this.FindControl<ListBox>(rail ? "RailNav" : "Nav")!.ContainerFromItem(row)
+        return (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? PlacesList.ContainerFromItem(row)
             : _shell?.SelectedFootPlace is { } place ? this.FindControl<ListBox>(rail ? "RailFoot" : "FootNav")!.ContainerFromItem(place)
             : null;
-        GiveFocus(chosen, NavigationMethod.Directional);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -489,6 +491,7 @@ internal sealed partial class ShellView : UserControl
             _shell.SearchFocusRequested -= OnSearchFocusRequested;
             _shell.NewMenuRequested -= OnNewMenuRequested;
             _shell.PropertyChanged -= OnShellChanged;
+            _shell.SidebarRedrawing -= HoldSidebarKeyboard;
             _shell.VaultMoved -= RevealedValue.HideShown;
         }
 
@@ -500,6 +503,7 @@ internal sealed partial class ShellView : UserControl
             _shell.SearchFocusRequested += OnSearchFocusRequested;
             _shell.NewMenuRequested += OnNewMenuRequested;
             _shell.PropertyChanged += OnShellChanged;
+            _shell.SidebarRedrawing += HoldSidebarKeyboard;
             _width = Bounds.Width;
             _shell.IsNarrow = _width > 0 && _width < WindowChrome.RailBelow;
         }
@@ -600,6 +604,37 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
+    private void HoldSidebarKeyboard()
+    {
+        if (_heldInSidebar is null && HeldKeyboard.In(PlacesList) is { } held)
+        {
+            _heldInSidebar = (held, held.Control.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext);
+        }
+    }
+
+    /// <summary>Gives the keyboard back to the place that had it, or to the chosen one once that place is gone.</summary>
+    private void ReturnKeyboardToSidebar()
+    {
+        if (_heldInSidebar is not { } held)
+        {
+            return;
+        }
+
+        _heldInSidebar = null;
+        var places = PlacesList;
+        var row = places.Items.FirstOrDefault(row => ShellViewModel.IsSamePlace(row, held.Row)) is { } same ? places.ContainerFromItem(same) : null;
+
+        // Projects' + is a button in its row.
+        var control = held.Keyboard.Control is Button { Name: { } name } ? row?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name) : null;
+
+        if (!held.Keyboard.GiveTo(control) && !held.Keyboard.GiveTo(row))
+        {
+            held.Keyboard.GiveTo(ChosenRow());
+        }
+    }
+
+    private ListBox PlacesList => this.FindControl<ListBox>(_shell is { ShowsRail: true } ? "RailNav" : "Nav")!;
+
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ShellViewModel.WindowTitle))
@@ -634,6 +669,7 @@ internal sealed partial class ShellView : UserControl
                 {
                     this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
                     this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailRow;
+                    ReturnKeyboardToSidebar();
                 },
                 DispatcherPriority.Loaded);
         }

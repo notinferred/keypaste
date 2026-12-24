@@ -542,7 +542,6 @@ internal sealed class AppCommands : IShellMenus
 
     private TextBox? TextToCopy() => SearchHoldsNoSelection() ? null : Text();
 
-    // The import, share, discard, handed-file and YubiKey-touch dialogs are modal: nothing may move focus or the page out from under them.
     // Starts a save on the unmodal shell that the menu does not wait for, the shell saying if it fails.
     private void ForgetIn(Func<ShellViewModel, Task> save)
     {
@@ -552,8 +551,9 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
+    // A dialog over the window is modal: nothing may move focus or the page out from under it.
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, CanAskRemoval: true } shell ? shell : null;
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, HasFolderPrompt: false, HasSmartGroupEditor: false, IsWaitingForTouch: false, CanAskRemoval: true } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 
