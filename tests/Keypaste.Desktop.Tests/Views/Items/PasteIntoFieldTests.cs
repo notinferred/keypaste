@@ -113,6 +113,27 @@ public sealed class PasteIntoFieldTests
         Assert.Equal("first\nsecond\nthird", file.Find(new EntryName(string.Empty, title))!.Notes);
     });
 
+    /// <summary>Spaces alone, typed in the notes or a Text field, are saved as typed rather than stopping the save.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Spaces_alone_are_saved(bool edit) => HeadlessSession.On(() =>
+    {
+        using var form = new AddedField(edit, "Host");
+        WindowInput.Type(form.Shell.Window, "  ");
+        Control notes = edit ? form.Shell.Named<SecretEditor>("DraftNotes") : form.Shell.Named<TextBox>("NewItemNotes");
+        WindowInput.Reveal(form.Shell.Window, notes);
+        WindowInput.Click(form.Shell.Window, notes);
+        form.Shell.Window.KeyPressQwerty(PhysicalKey.A, Command);
+        WindowInput.Type(form.Shell.Window, "   ");
+        form.Save();
+
+        Assert.Null(form.Items.Error);
+        using var file = ClaimedVault.Open(form.Shell.Session.VaultPath!, RenderedShell.Master);
+        EntryName saved = new(string.Empty, edit ? "github" : "pasted into");
+        Assert.Equal(("  ", "   "), (file.ReadField(saved, "Host"), file.Find(saved)!.Notes));
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

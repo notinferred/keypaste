@@ -51,7 +51,7 @@ internal static class ForeignXml
             || file.InnerHeaderIds.Contains(_fieldId);
     }
 
-    private static void Edit(string path, string masterPassword, Func<string, string>? xml = null, bool header = false, bool innerHeader = false)
+    internal static void Edit(string path, string masterPassword, Func<string, string>? xml = null, bool header = false, bool innerHeader = false)
     {
         var file = Read(path, masterPassword);
         var outer = WithField(file.Bytes[..(file.PayloadStart - 64)], file.HeaderEnd, header);
