@@ -152,19 +152,18 @@ public sealed class LongValueTests
         static TextBox Boxes(FieldRow row) => row.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible && !box.Classes.Contains("field-name"));
     });
 
-    /// <summary>A long value laid out as one line of dots while the window was behind another takes its lines again as it shows, not its first line alone.</summary>
+    /// <summary>Edit that opens while the window is behind another draws a long value as one line of dots, and gives it its lines as the window comes to the front.</summary>
     [Fact]
     public Task A_long_secret_laid_out_behind_another_window_takes_its_lines_as_it_shows() => HeadlessSession.On(() =>
     {
         using var shell = Long();
-        shell.OpenPane().EditCommand.Press();
+        var detail = shell.OpenPane();
+        WindowInput.Deactivate(shell.Window);
+        shell.Settle();
+        detail.EditCommand.Press();
         shell.Settle();
         var key = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
-        key.Masked = false;
-
-        WindowInput.Deactivate(shell.Window);
-        key.InvalidateMeasure();
-        shell.Settle();
+        Assert.False(key.ShowsValue);
         Assert.Equal(_line, key.Bounds.Height, 1);
 
         WindowInput.ActivateFromAnotherApp(shell.Window);

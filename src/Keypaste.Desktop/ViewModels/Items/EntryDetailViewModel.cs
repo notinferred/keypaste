@@ -2418,7 +2418,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
 
     /// <summary>
     /// Add N fields: each <c>KEY=value</c> line pasted into a new field after the first becomes a field of its own under it, named by its key, with
@@ -2455,6 +2455,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Raised with a row the person moved, so the view keeps the keyboard on it.</summary>
     internal event Action<EditedFieldRow>? EditedFieldMoved;
+
+    /// <summary>Raised once with the row whose type the person asked to change, so the view opens the type menu on it.</summary>
+    internal event Action<EditedFieldRow>? EditedFieldAsksType;
 
     /// <summary>Raised with the row Save refused for its name, so the view gives the name the keyboard.</summary>
     internal event Action<EditedFieldRow>? EditedFieldRefused;

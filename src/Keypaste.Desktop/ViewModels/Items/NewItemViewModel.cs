@@ -777,9 +777,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 ? $"That is not a name keypaste will create. Try '{sanitized.Text}'."
                 : _titleRefusal;
 
-    /// <summary>Goes up as Save is pressed without a title, which gives the title the keyboard.</summary>
-    [ObservableProperty]
-    internal partial int TitleRequests { get; private set; }
+    /// <summary>Raised with the part Save refused, and the field when it is one's row, so the view gives it the keyboard.</summary>
+    internal event Action<NewItemPart, NewItemCustomField?>? Refused;
+
+    private void Refuse(NewItemPart part, NewItemCustomField? field = null) => Refused?.Invoke(part, field);
 
     partial void OnTitleChanged(string value)
     {
@@ -962,14 +963,15 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         if (title.Length == 0)
         {
             _titleRefused = true;
-            TitleRequests++;
             OnPropertyChanged(nameof(TitleProblem));
             OnPropertyChanged(nameof(HasTitleProblem));
+            Refuse(NewItemPart.Title);
             return null;
         }
 
         if (HasTitleProblem)
         {
+            Refuse(NewItemPart.Title);
             return null;
         }
 
@@ -979,6 +981,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             _titleRefusal = refused;
             OnPropertyChanged(nameof(TitleProblem));
             OnPropertyChanged(nameof(HasTitleProblem));
+            Refuse(NewItemPart.Title);
             return null;
         }
 
@@ -993,6 +996,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 _keyNameRefused = true;
                 OnPropertyChanged(nameof(KeyNameProblem));
                 OnPropertyChanged(nameof(HasKeyNameProblem));
+                Refuse(NewItemPart.KeyName);
                 return null;
             }
 
@@ -1001,6 +1005,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             if (value.Length == 0)
             {
                 KeyValueProblem = "Type or paste the key's value.";
+                Refuse(NewItemPart.KeyValue);
                 return null;
             }
 
@@ -1051,6 +1056,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             if (!TotpSetup.IsAccepted(oneTimeCode, out var refusal))
             {
                 OneTimeCodeProblem = DisplayTextSanitizer.Sanitize(refusal).Text;
+                Refuse(NewItemPart.OneTimeCode);
                 return null;
             }
         }
@@ -1133,6 +1139,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 _titleRefusal = problem;
                 OnPropertyChanged(nameof(TitleProblem));
                 OnPropertyChanged(nameof(HasTitleProblem));
+                Refuse(NewItemPart.Title);
             }
             else
             {
@@ -1217,7 +1224,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private bool TryCustomFields(List<FieldWrite> fields)
     {
         var taken = fields.Select(field => field.Name).ToHashSet(StringComparer.Ordinal);
-        var refused = false;
+        NewItemCustomField? refused = null;
 
         foreach (var field in CustomFields.Where(field => !field.IsUntouched))
         {
@@ -1226,14 +1233,19 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
             if (field.Refuses(taken))
             {
-                refused = true;
+                refused ??= field;
                 continue;
             }
 
             fields.Add(new FieldWrite(name, field.ComposeValue(), field.IsProtected, field.IsPreset ? null : field.Type, field.IsTypeGuessed));
         }
 
-        return !refused;
+        if (refused is not null)
+        {
+            Refuse(NewItemPart.Field, refused);
+        }
+
+        return refused is null;
     }
 
     /// <summary>Whether an item in the vault already answers to <paramref name="name"/>, which core refuses to create a second of.</summary>

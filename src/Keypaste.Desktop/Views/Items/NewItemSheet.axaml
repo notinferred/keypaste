@@ -86,7 +86,7 @@
               </Grid.ColumnDefinitions>
               <Panel Classes="title-cells">
                 <ctl:FieldCell Classes="in-place new-title" HasError="{Binding HasTitleProblem}">
-                  <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" ctl:EditorSwap.Paste="{Binding TitlePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" ctl:FocusOn.Requests="{Binding TitleRequests}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                  <TextBox x:Name="NewItemTitle" Classes="bare item-title" Text="{Binding Title}" ctl:EditorSwap.Paste="{Binding TitlePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                 </ctl:FieldCell>
               </Panel>
             </Grid>

@@ -94,17 +94,12 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool IsReadOnlyVault => ReadOnlyReason is not null;
 
-    /// <summary>Whether the tags row shows: while the item has tags, or once Add tag asked for the first in Edit.</summary>
+    /// <summary>Whether the tags row shows: while the item has tags, or once Add tag opened Edit for the first.</summary>
     internal bool ShowsTagsRow => HasRowTags || (IsEditing && _asksTags);
 
     // The empty rows an open edit shows because they were asked for.
     private bool _asksTags;
     private bool _asksNotes;
-
-    /// <summary>Add tag: the edit's empty tags row, opening Edit for it first.</summary>
-    internal RelayCommand AddFirstTagCommand => _addFirstTag ??= new RelayCommand(() => AskRow(NewItemField.Tags));
-
-    private RelayCommand? _addFirstTag;
 
     /// <summary>Add a note: in Edit the empty notes row at once, otherwise as a click on an empty value, which asks before Edit opens.</summary>
     internal RelayCommand AddNoteCommand => _addNote ??= new RelayCommand(
@@ -112,7 +107,7 @@ internal sealed partial class EntryDetailViewModel
         {
             if (IsEditing)
             {
-                AskRow(NewItemField.Notes);
+                AskNotes();
             }
             else if (NotesField.RowCommand is { } ask && ask.CanExecute(null))
             {
@@ -125,21 +120,14 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>Raised when an edit already open shows a row it was asked for, which <see cref="EditStartsAt"/> names, so the view gives it the keyboard.</summary>
     internal event Action? EditRowAsked;
 
-    private void AskRow(NewItemField row)
+    private void AskNotes()
     {
         if (IsSaving)
         {
             return;
         }
 
-        if (!IsEditing)
-        {
-            EditCommand.Execute(row);
-            return;
-        }
-
-        ShowAskedRow(row);
-        OnPropertyChanged(nameof(ShowsTagsRow));
+        ShowAskedRow(NewItemField.Notes);
         OnPropertyChanged(nameof(ShowsNotesRow));
         OnPropertyChanged(nameof(ShowsAddNote));
         EditRowAsked?.Invoke();

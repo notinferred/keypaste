@@ -46,7 +46,7 @@ public sealed class ReturnPressesThePrimaryTests
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
-        entries.Detail!.AddFirstTagCommand.Press();
+        entries.Detail!.EditCommand.Press(NewItemField.Tags);
         RenderedShell.Drain();
         shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
         RenderedShell.Drain();

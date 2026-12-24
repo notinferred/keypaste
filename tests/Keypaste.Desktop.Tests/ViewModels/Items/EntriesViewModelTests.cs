@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
@@ -147,10 +148,12 @@ public sealed class EntriesViewModelTests : IDisposable
 
         var form = NewItemForm.Open(context.Entries, "   ");
         var items = context.Entries.TotalCount;
+        var refused = new List<NewItemPart>();
+        form.Refused += (part, _) => refused.Add(part);
         await context.Entries.ConfirmAddCommand.ExecuteAsync(null);
 
         Assert.True(form.HasTitleProblem);
-        Assert.Equal(1, form.TitleRequests);
+        Assert.Equal([NewItemPart.Title], refused);
         Assert.True(context.Entries.IsAdding);
         Assert.Equal(items, context.Entries.TotalCount);
 

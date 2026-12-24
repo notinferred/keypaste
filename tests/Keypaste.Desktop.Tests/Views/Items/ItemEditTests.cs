@@ -498,9 +498,11 @@ public sealed class ItemEditTests
         entries.Detail!.EditCommand.Press();
         shell.Settle();
         Assert.False(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Edit showed an empty Tags row nobody asked for");
-        entries.Detail.AddFirstTagCommand.Press();
+        entries.Detail.CancelCommand.Press();
         shell.Settle();
-        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Add tag did not show the Tags row in Edit");
+        entries.Detail!.EditCommand.Press(NewItemField.Tags);
+        shell.Settle();
+        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Add tag did not show the Tags row");
         Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
 
         shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
@@ -874,6 +876,7 @@ public sealed class ItemEditTests
         shell.Settle();
 
         Assert.Equal((FieldType.Secret, false, true), (added.Type, added.IsTypeGuessed, added.SaysStartsHidden));
+        Assert.Contains(Strings.StartsHiddenOnceYouSave, shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live")).Text, StringComparison.Ordinal);
         Assert.True(added.ToEdit()!.TypeGuessed);
 
         added.Value.Type('r');

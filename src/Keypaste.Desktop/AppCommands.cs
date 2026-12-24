@@ -401,7 +401,7 @@ internal sealed class AppCommands : IShellMenus
         var moveToFolder = new AppSubmenu(Strings.MoveToFolder, MoveToFolderEntries) { Icon = "folder-input" };
         // An item's right-click menu, on its list row or its pane: its copies, then exactly the ⋯ menu's rows (311).
         var historyRow = Routed(Strings.History, PaneOutOfEdit, detail => detail.History.ToggleCommand) with { Icon = "history" };
-        var addTag = Routed(Strings.AddTag, () => Pane() is { OffersAddTag: true, ShowsTagsRow: false } detail ? detail : null, detail => detail.AddFirstTagCommand) with { Icon = "tag", Shows = () => Pane() is not { OffersAddTag: false } };
+        var addTag = Routed(Strings.AddTag, () => PaneOutOfEdit() is { OffersAddTag: true } detail ? detail : null, detail => detail.EditCommand, _ => NewItemField.Tags) with { Icon = "tag", Shows = () => Pane() is not { OffersAddTag: false } };
         var moveToTrash = Routed(Strings.MoveToTrash, ItemsInView, items => items.DeleteCommand) with { Icon = "trash", IsDestructive = true, Keys = [DeleteKeys(Mac)], Says = () => Pane()?.DeleteLabel ?? Strings.MoveToTrash };
         var importAsVariables = Routed(Strings.ImportAsVariablesEllipsis, PaneOutOfEdit, detail => detail.ImportVariablesCommand) with { Icon = "braces" };
         _itemMenu = [copyUsername, copyPassword, copyTotp, copyUrl, _line, historyRow, addTag, duplicateRow, moveToFolder, importAsVariables, copyReference, _line, moveToTrash];

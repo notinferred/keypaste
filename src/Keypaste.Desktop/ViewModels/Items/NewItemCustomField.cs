@@ -261,6 +261,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     internal bool HasProblem => Problem is not null;
 
+    /// <summary>Whether what is refused is its value rather than its name.</summary>
+    internal bool IsValueRefused => Problem == TotpSetup.CodeRefusal;
+
     /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and that a one-time code holds its setup, and says whether the field is refused.</summary>
     internal bool Refuses(ISet<string> taken)
     {

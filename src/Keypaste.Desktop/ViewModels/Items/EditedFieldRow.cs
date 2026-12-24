@@ -32,6 +32,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     /// <param name="remove">Removes the row.</param>
     /// <param name="generate">Opens the generator for its value.</param>
     /// <param name="move">Moves the row up (-1) or down (+1) among the person's own fields.</param>
+    /// <param name="changeType">Opens the type menu on the row's chip.</param>
     /// <param name="secrets">What hides the edit's secrets together.</param>
     /// <param name="addPasted">Gives the pasted lines after the first a field each, after this one.</param>
     /// <param name="preset">The item's template's own field this row is, labelled by its name and drawn among the item's rows; null for one the person names.</param>
@@ -44,6 +45,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         Action<EditedFieldRow> remove,
         Action<SecretField> generate,
         Action<EditedFieldRow, int> move,
+        Action<EditedFieldRow> changeType,
         ShownSecrets secrets,
         Action<EditedFieldRow, IReadOnlyList<PastedLine>> addPasted,
         PresetField? preset = null,
@@ -55,6 +57,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         ArgumentNullException.ThrowIfNull(remove);
         ArgumentNullException.ThrowIfNull(generate);
         ArgumentNullException.ThrowIfNull(move);
+        ArgumentNullException.ThrowIfNull(changeType);
         ArgumentNullException.ThrowIfNull(addPasted);
 
         NamePaste = new OneLinePaste(clipboard);
@@ -83,6 +86,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         {
             OnPropertyChanged(nameof(ShownNameProblem));
             OnPropertyChanged(nameof(HasNameProblem));
+            OnPropertyChanged(nameof(StartsHiddenNote));
             OnPropertyChanged(nameof(SaysStartsHidden));
             OnPropertyChanged(nameof(IsTypeGuessed));
             OnPropertyChanged(nameof(IsChanged));
@@ -98,7 +102,13 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         };
         RemoveCommand = new RelayCommand(() => remove(this), () => !IsReadOnly);
         GenerateCommand = new RelayCommand(() => generate(Value), () => !IsReadOnly);
-        ChangeTypeCommand = new RelayCommand(ChangeType, () => !IsReadOnly);
+        ChangeTypeCommand = new RelayCommand(
+            () =>
+            {
+                AsksType = true;
+                changeType(this);
+            },
+            () => !IsReadOnly);
         MoveUpCommand = new RelayCommand(() => move(this, -1));
         MoveDownCommand = new RelayCommand(() => move(this, 1));
         _opening = false;
@@ -129,7 +139,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(SaysStartsHidden))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(StartsHiddenNote), nameof(SaysStartsHidden))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -264,18 +274,24 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     [NotifyPropertyChangedFor(nameof(OffersType))]
     private partial bool AsksType { get; set; }
 
-    /// <summary>Goes up as Change type… is chosen, which opens the type menu.</summary>
+    /// <summary>What the empty row the person is in says its type does with the value once saved, or null.</summary>
+    internal string? StartsHiddenNote => HasKeyboard && IsNew && IsNamed && TypeStartsHidden && IsEmpty ? Resources.Strings.StartsHiddenOnceYouSave : null;
+
+    internal bool SaysStartsHidden => StartsHiddenNote is not null;
+
     [ObservableProperty]
-    internal partial int TypeRequests { get; private set; }
+    [NotifyPropertyChangedFor(nameof(StartsHiddenNote), nameof(SaysStartsHidden))]
+    private partial bool HasKeyboard { get; set; }
 
-    private void ChangeType()
+    /// <summary>The keyboard reached the row.</summary>
+    internal void Enter() => HasKeyboard = true;
+
+    /// <summary>The keyboard went elsewhere, so a name still missing is said.</summary>
+    internal void Leave()
     {
-        AsksType = true;
-        TypeRequests++;
+        HasKeyboard = false;
+        NameIsDue();
     }
-
-    /// <summary>Whether the empty row says what its type does with the value once saved.</summary>
-    internal bool SaysStartsHidden => IsNew && IsNamed && TypeStartsHidden && IsEmpty;
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
@@ -458,7 +474,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>The value of a field whose row takes text, a date or a checkbox; ignored on a masked row.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShownNameProblem), nameof(HasNameProblem), nameof(SaysStartsHidden), nameof(IsTypeGuessed), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
+    [NotifyPropertyChangedFor(nameof(ShownNameProblem), nameof(HasNameProblem), nameof(StartsHiddenNote), nameof(SaysStartsHidden), nameof(IsTypeGuessed), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
     internal partial string Text { get; set; }
 
     /// <summary>The date a date field holds, or null; written as its text in <see cref="FieldTypes.DateFormat"/>.</summary>
@@ -513,7 +529,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     private bool _nameDue;
 
-    /// <summary>The keyboard left the row, or Save was pressed: a name still missing is said from now on.</summary>
+    /// <summary>A name still missing is said from now on.</summary>
     internal void NameIsDue()
     {
         if (_nameDue || Paste.IsOffered)

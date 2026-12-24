@@ -229,8 +229,7 @@ public sealed class ItemFieldLayoutTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         shell.Settle();
         var item = entries.Detail!;
-        item.EditCommand.Press();
-        item.AddFirstTagCommand.Press();
+        item.EditCommand.Press(NewItemField.Tags);
         foreach (var tag in new[] { "env:keypaste-services:prod", "work" })
         {
             item.DraftTag = tag;

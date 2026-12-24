@@ -199,10 +199,6 @@
   <Style Selector="ctl|FieldRow.item-field.editing ctl|FieldCell.in-place /template/ ctl|HoverActions#Slot:not(:revealed)">
     <Setter Property="Opacity" Value="0" />
   </Style>
-  <!-- What a new field's type does with the value, said while the person is in its row. -->
-  <Style Selector="StackPanel.edited-field:not(:focus-within) ContentControl#EditedFieldStartsHidden">
-    <Setter Property="IsVisible" Value="False" />
-  </Style>
   <!-- Folded, no more lines are laid out than tell whether there are enough to fold. -->
   <Style Selector="ctl|FoldedLines SelectableTextBlock.value.lines">
     <Setter Property="MaxLines" Value="{Binding $parent[ctl:FoldedLines].LinesNeeded}" />

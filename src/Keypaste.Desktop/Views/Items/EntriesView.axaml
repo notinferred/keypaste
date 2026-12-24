@@ -82,7 +82,7 @@
     <!-- A person's own field while the item is in Edit: its name typed in the label's place, its value in the cell its type takes where the item shows it,
          and its eye and menu in the slot, the menu holding Generate, its type, Move up and down, and Remove. A hidden value not read here is kept unless typed over. -->
     <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
-      <StackPanel Classes="edited-field">
+      <StackPanel>
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
       <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
@@ -208,7 +208,7 @@
               </Grid>
             </ctl:FieldCell.Actions>
           </ctl:FieldCell>
-          <items:FieldTypeChip MenuRequests="{Binding TypeRequests}" />
+          <items:FieldTypeChip />
           </ctl:ValueAndType>
           <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
           <TextBlock x:Name="LosesProtection"
@@ -224,9 +224,8 @@
       <ContentControl Classes="item-field-problem" IsVisible="{Binding HasNameProblem}"
                       ctl:Announcer.Says="{Binding ShownNameProblem}" Content="{Binding ShownNameProblem}" />
       <!-- Said only while the person is in the row, under it. -->
-      <Panel IsVisible="{Binding SaysStartsHidden}">
-        <ContentControl x:Name="EditedFieldStartsHidden" Classes="item-field-problem help" IsHitTestVisible="False" Content="{x:Static res:Strings.StartsHiddenOnceYouSave}" />
-      </Panel>
+      <ContentControl x:Name="EditedFieldStartsHidden" Classes="item-field-problem help" IsHitTestVisible="False" IsVisible="{Binding SaysStartsHidden}"
+                      ctl:Announcer.Says="{Binding StartsHiddenNote}" Content="{Binding StartsHiddenNote}" />
       </StackPanel>
     </DataTemplate>
 
