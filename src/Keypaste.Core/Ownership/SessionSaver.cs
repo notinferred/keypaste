@@ -161,6 +161,7 @@ public sealed partial class SessionSaver
                 try
                 {
                     open.MarkTypedFor(holder, request.Named, new TypedMark(AgentNames.IsNamed(request.ClientLabel) ? request.ClientLabel : string.Empty, prompt.Client, DateOnly.FromDateTime(_clock.GetLocalNow().DateTime)));
+                    made = made with { Item = open.EntryUuid(holder) };
                     return true;
                 }
                 catch (VaultException failure)

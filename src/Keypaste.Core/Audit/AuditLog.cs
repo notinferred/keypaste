@@ -72,7 +72,7 @@ public sealed class AuditLog : IDisposable
     /// the file (THREATS.md assumption 1): the writer reads <see cref="TailWindowBytes"/> back to find
     /// the line a record links to, and the verifier buffers no line past four times the cap. It
     /// matches the 64 KiB the owner reads a request under, which lets a run's line name about a
-    /// thousand items. A record over it is rewritten without the agent's reason, then
+    /// thousand items. A record over it is rewritten without its items' IDs, which its entries name too, then without the agent's reason, then
     /// without a run's command head, then without its caller, and refused if it still does not fit. The chain spends
     /// <see cref="AuditChain.ChainOverheadBytes"/> of it.
     /// </remarks>
@@ -112,6 +112,10 @@ public sealed class AuditLog : IDisposable
 
     private readonly Lock _gate = new();
     private readonly TimeProvider _clock;
+
+    // The long lists of items this instance wrote on one day of one file, each by the request whose line holds it.
+    private readonly Dictionary<string, string> _longLists = new(StringComparer.Ordinal);
+    private string _longListsOf = string.Empty;
     private bool _disposed;
 
     private AuditLog(string path, TimeProvider clock, bool tightened)
@@ -371,8 +375,9 @@ public sealed class AuditLog : IDisposable
                 var previous = tail.Previous;
                 using var lines = new MemoryStream();
 
-                foreach (var record in records)
+                foreach (var each in records)
                 {
+                    var record = WithoutRepeating(each, timestamp, tailStream);
                     sequence++;
 
                     if (!TrySigner(record, out var signer, out error))
@@ -410,6 +415,7 @@ public sealed class AuditLog : IDisposable
 
                 stream.Write(lines.GetBuffer().AsSpan(0, (int)lines.Length));
                 stream.Flush();
+                RememberLongLists(records, timestamp, tailStream);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -424,6 +430,87 @@ public sealed class AuditLog : IDisposable
             error = string.Empty;
             return true;
         }
+    }
+
+    /// <summary>The most items' IDs a line can hold beside what it says already.</summary>
+    /// <param name="record">The line, without its list.</param>
+    /// <returns>How many fit, none when the rest fills the line.</returns>
+    internal static int ItemsThatFit(AuditRecord record)
+    {
+        var rest = Compose(
+            record with { Shown = null, Caller = null },
+            signer: null,
+            DateTime.UnixEpoch.ToString(TimestampFormat, CultureInfo.InvariantCulture),
+            long.MaxValue,
+            AuditChain.Genesis,
+            withReasonExcerpt: false,
+            out _);
+
+        return Math.Max(0, (MaximumRecordBytes - rest.Length - _listOverheadBytes) / _itemBytes);
+    }
+
+    /// <summary>What a line's signature and the members around its list add to the line measured without them.</summary>
+    private const int _listOverheadBytes = 512;
+
+    /// <summary>One item's UUID as hex, quoted and followed by a comma.</summary>
+    private const int _itemBytes = 35;
+
+    /// <summary>The most long lists remembered, past which every one is forgotten and written whole again.</summary>
+    private const int _maximumLongLists = 64;
+
+    /// <summary>The line, naming the request that already holds its long list when this log wrote the same one earlier the same UTC day.</summary>
+    /// <remarks>
+    /// The same day only, so a line and the one it names are folded and removed together. A file that was replaced begins with other
+    /// bytes, which forgets every list.
+    /// </remarks>
+    private AuditRecord WithoutRepeating(AuditRecord record, string timestamp, FileStream file)
+    {
+        if (!HoldsLongList(record, out var shown))
+        {
+            return record;
+        }
+
+        return string.Equals(_longListsOf, DayOfFile(timestamp, file), StringComparison.Ordinal) && _longLists.TryGetValue(shown.Fingerprint(record.Vault), out var earlier)
+            ? record with { Shown = new AuditShown(shown.Count) { SameAs = earlier } }
+            : record;
+    }
+
+    /// <summary>Remembers each long list just written whole, so the next line the same day can name its request.</summary>
+    private void RememberLongLists(IReadOnlyList<AuditRecord> records, string timestamp, FileStream file)
+    {
+        foreach (var record in records)
+        {
+            if (!HoldsLongList(record, out var shown))
+            {
+                continue;
+            }
+
+            var day = DayOfFile(timestamp, file);
+
+            if (!string.Equals(_longListsOf, day, StringComparison.Ordinal) || _longLists.Count >= _maximumLongLists)
+            {
+                _longLists.Clear();
+                _longListsOf = day;
+            }
+
+            _longLists.TryAdd(shown.Fingerprint(record.Vault), record.Request!);
+        }
+    }
+
+    private static bool HoldsLongList(AuditRecord record, [NotNullWhen(true)] out AuditShown? shown)
+    {
+        shown = record.Shown;
+        return shown is { Items.Count: >= AuditShown.LongList } && record.Request is not null;
+    }
+
+    /// <summary>The day a line is written, with the first bytes of the file it is written to, which a file put in its place changes.</summary>
+    private static string DayOfFile(string timestamp, FileStream file)
+    {
+        var head = new byte[(int)Math.Min(file.Length, AuditPosition.HeadBytes)];
+        file.Seek(0, SeekOrigin.Begin);
+        file.ReadExactly(head);
+
+        return timestamp[..10] + Convert.ToHexStringLower(head);
     }
 
     /// <summary>The log's latest chained line, for the vault's anchor.</summary>
@@ -651,12 +738,19 @@ public sealed class AuditLog : IDisposable
         return true;
     }
 
-    /// <summary>One record composed as it will be written, its agent's reason, command head and caller dropped in that order until it fits.</summary>
+    /// <summary>One record composed as it will be written, its items' IDs, its agent's reason, command head and caller dropped in that order until it fits; never what it showed.</summary>
     /// <returns>The line, with the hash the next one links to, or null with the reason when even the smallest form is over the limit.</returns>
     private static byte[]? Fitted(AuditRecord record, AuditCheckpointKey? signer, string timestamp, long sequence, string previous, out string hash, out string error)
     {
         error = string.Empty;
         var bytes = Compose(record, signer, timestamp, sequence, previous, withReasonExcerpt: true, out hash);
+
+        // The items' names stay in the line's entries.
+        if (bytes.Length > MaximumRecordBytes && record.Items is not null)
+        {
+            record = record with { Items = null };
+            bytes = Compose(record, signer, timestamp, sequence, previous, withReasonExcerpt: true, out hash);
+        }
 
         if (bytes.Length > MaximumRecordBytes)
         {
@@ -815,6 +909,15 @@ public sealed class AuditLog : IDisposable
                 writer.WriteEndArray();
             }
 
+            WriteOptional(writer, "request", record.Request);
+            WriteDecider(writer, record.Decided ?? AuditDecider.Of(record.Method));
+
+            if (record.Items is { Count: > 0 } items)
+            {
+                WriteItems(writer, items);
+            }
+
+            WriteShown(writer, record.Shown);
             WriteOptional(writer, "command", record.Command);
             WriteOptional(writer, "command_sha256", record.CommandSha256);
             WriteSummary(writer, record.Summary);
@@ -849,6 +952,50 @@ public sealed class AuditLog : IDisposable
         return buffer.ToArray();
     }
 
+    private static void WriteDecider(Utf8JsonWriter writer, AuditDecider? decider)
+    {
+        if (decider is null)
+        {
+            return;
+        }
+
+        writer.WriteStartObject("decided");
+        writer.WriteString("by", AuditDecider.Wire(decider.By));
+        WriteOptional(writer, "rule", decider.Rule);
+        WriteOptional(writer, "name", decider.Name);
+        writer.WriteEndObject();
+    }
+
+    private static void WriteShown(Utf8JsonWriter writer, AuditShown? shown)
+    {
+        if (shown is null)
+        {
+            return;
+        }
+
+        writer.WriteStartObject("shown");
+        writer.WriteNumber("count", shown.Count);
+        WriteOptional(writer, "same_as", shown.SameAs);
+
+        if (shown.Items.Count > 0)
+        {
+            WriteItems(writer, shown.Items);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteItems(Utf8JsonWriter writer, IReadOnlyList<string> items)
+    {
+        writer.WriteStartArray("items");
+        foreach (var item in items)
+        {
+            writer.WriteStringValue(item);
+        }
+
+        writer.WriteEndArray();
+    }
+
     private static void WriteSummary(Utf8JsonWriter writer, AuditSummary? summary)
     {
         if (summary is null)
@@ -867,6 +1014,12 @@ public sealed class AuditLog : IDisposable
             writer.WriteString("tool", count.Tool);
             writer.WriteString("decision", Wire(count.Decision));
             writer.WriteNumber("count", count.Count);
+
+            if (count.Shown is { } shown)
+            {
+                writer.WriteNumber("shown", shown);
+            }
+
             writer.WriteEndObject();
         }
 

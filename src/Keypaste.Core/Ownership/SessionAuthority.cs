@@ -391,7 +391,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <inheritdoc/>
     /// <remarks>
     /// A listing carries nothing of its own (T-4), so it is recorded under the client its connection
-    /// attached as, and its line counts the names that cross the pipe.
+    /// attached as, and its line counts the names that cross the pipe and names each item by its ID.
     /// </remarks>
     public async ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken)
     {
@@ -402,10 +402,9 @@ public sealed partial class SessionAuthority : IApproverHandler
             ? AuditClient.Of(AuditActor.Agent, attached.Name, attached.Version, attached.Label)
             : AuditClient.UnnamedAgent;
 
-        NamesReply Answer(NamesReply reply) => _recorder.Recorded(
-            reply,
+        AuditRecord LineOf(NamesReply reply) =>
             reply.VaultUnlocked
-                ? RequestRecords.Listed(client, reply.Names.Count, request.Exposure, reply.Session, VaultNamed(request.Vault))
+                ? RequestRecords.Listed(client, reply.Names, request.Exposure, reply.Session, VaultNamed(request.Vault))
                 : RequestRecords.Listing(
                     client,
                     AuditDecision.Denied,
@@ -413,7 +412,15 @@ public sealed partial class SessionAuthority : IApproverHandler
                     reply.Reason,
                     request.Exposure,
                     reply.Session,
-                    VaultNamed(request.Vault)));
+                    VaultNamed(request.Vault));
+
+        // A listing whose items one line could not name is cut to those it can, and says it is not complete.
+        NamesReply Nameable(NamesReply reply) =>
+            AuditLog.ItemsThatFit(LineOf(reply)) is var most && reply.Names.Count > most
+                ? reply with { Names = [.. reply.Names.Take(most)], Complete = false }
+                : reply;
+
+        NamesReply Answer(NamesReply reply) => _recorder.Recorded(reply, LineOf(reply));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -440,7 +447,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             reply = new NamesReply(false, [], _lockedReason, true) { Refusal = AuditMethod.VaultLocked };
         }
 
-        return Answer(ApproverProtocol.Fitted(reply with { Session = request.Session, Recorded = true }));
+        return Answer(Nameable(ApproverProtocol.Fitted(reply with { Session = request.Session, Recorded = true })));
     }
 
     /// <inheritdoc/>
@@ -534,7 +541,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply.Session,
                 VaultNamed(request.Vault),
                 reply.Item,
-                reply.Typed));
+                reply.Typed) with { Decided = reply.Decided });
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -603,7 +610,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             reply,
             reply.Decision == AuditDecision.Granted
                 ? RequestRecords.SetReleased(auditClient, set, request.Items, request.Reason, reply.Fields, reply.Reason, request.Exposure, reply.Session, VaultNamed(request.Vault))
-                : [RequestRecords.SetRefused(auditClient, set, request.Items, request.Reason, reply.Method, reply.Reason, reply.Entries, request.Exposure, reply.Session, VaultNamed(request.Vault))]);
+                : [RequestRecords.SetRefused(auditClient, set, request.Items, request.Reason, reply.Method, reply.Reason, reply.Entries, request.Exposure, reply.Session, VaultNamed(request.Vault)) with { Items = reply.Items, Decided = reply.Decided }]);
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -627,7 +634,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             {
                 // The released strings are dropped here, never sent: the lock or the reload came before the release.
                 var (method, reason) = WithdrawnBy(lifetime, judged.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
-                judged = SetRefused(method, reason, judged.Entries);
+                judged = SetRefused(method, reason, judged.Entries) with { Items = judged.Items };
             }
 
             return judged;
@@ -645,7 +652,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         if (reply.Decision == AuditDecision.Granted && !ApproverProtocol.Fits(reply with { Recorded = true }))
         {
-            reply = SetRefused(AuditMethod.Undeliverable, ApproverProtocol.UndeliverableReason(reply.Method), reply.Entries) with { Session = request.Session };
+            reply = SetRefused(AuditMethod.Undeliverable, ApproverProtocol.UndeliverableReason(reply.Method), reply.Entries) with { Items = reply.Items, Session = request.Session };
         }
 
         var answered = Answer(reply);
@@ -995,9 +1002,10 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
+        var asked = AuditRequest.CurrentOrNew;
 
         AuditRecord LineOf(SaveReply reply) =>
-            RequestRecords.Save(client, request, reply.Decision, reply.Method, reply.Reason, request.Session, VaultNamed(request.Vault));
+            NamingItem(RequestRecords.Save(client, request, reply.Decision, reply.Method, reply.Reason, request.Session, VaultNamed(request.Vault)), reply.Item) with { Request = asked };
 
         SaveReply Answer(SaveReply reply) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply));
 
@@ -1051,9 +1059,10 @@ public sealed partial class SessionAuthority : IApproverHandler
         ArgumentNullException.ThrowIfNull(connectionId);
 
         var client = AuditClient.Of(AuditActor.Agent, request.ClientName, request.ClientVersion, request.ClientLabel);
+        var asked = AuditRequest.CurrentOrNew;
 
         AuditRecord LineOf(SessionItemChanger.Decided decided) =>
-            RequestRecords.ItemChange(client, request, decided.Reply.Decision, decided.Reply.Method, decided.Reply.Reason, decided.Resolved, decided.Item, request.Session, VaultNamed(request.Vault));
+            RequestRecords.ItemChange(client, request, decided.Reply.Decision, decided.Reply.Method, decided.Reply.Reason, decided.Resolved, decided.Item, request.Session, VaultNamed(request.Vault)) with { Request = asked };
 
         ItemChangeReply Answer(SessionItemChanger.Decided decided) =>
             decided.Recorded ? decided.Reply with { Recorded = true }
@@ -1504,7 +1513,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 request.Exposure,
                 reply.Session,
                 VaultNamed(request.Vault),
-                reply.Typed));
+                reply.Typed) with { Items = reply.Items, Decided = reply.Decided });
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
         {
@@ -1607,6 +1616,8 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var answer = ApprovalAnswer.NoChannel;
         IReadOnlyList<string> shown = [];
+        IReadOnlyList<string> items = [];
+        AuditDecider? decider = null;
         string? refused = null;
         var refusedMethod = AuditMethod.InvalidRequest;
 
@@ -1634,6 +1645,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // A reply carries only entries its line can hold, so a refusal of a larger set is still recorded.
             shown = recordable ? named : [];
+            items = recordable ? [.. preview.Sources.Select(source => source.Item).OfType<string>().Distinct(StringComparer.Ordinal)] : [];
 
             // What the agent can see first, so a set outside it is refused as out of scope whatever its size (T-4).
             // A File variable is reached as its project's variable is, by its own name.
@@ -1695,6 +1707,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             if (decisions.FirstOrDefault(entry => entry.Decided.Rule == AccessRule.Block) is { Decided.Rule: AccessRule.Block } blocked)
             {
                 (refused, refusedMethod) = ($"a variable of the set is blocked: {ApproverHandler.Blocked(blocked.Decided)}", AuditMethod.Blocked);
+                decider = AuditDecider.Of(blocked.Decided);
                 return false;
             }
 
@@ -1782,7 +1795,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 writes: true,
                 cancellationToken).ConfigureAwait(false) is { } pickRefused)
             {
-                return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown);
+                return Refuse(EnvOutcome.Declined, pickRefused.Method, pickRefused.Reason, shown) with { Items = items };
             }
 
             resolved = document is not null
@@ -1804,19 +1817,20 @@ public sealed partial class SessionAuthority : IApproverHandler
                 : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it")
             {
                 Entries = shown,
+                Items = items,
                 Typed = typedLine,
             };
         }
 
         if (refused is not null)
         {
-            return Refuse(EnvOutcome.Declined, refusedMethod, refused, shown) with { Typed = typedLine };
+            return Refuse(EnvOutcome.Declined, refusedMethod, refused, shown) with { Items = items, Typed = typedLine, Decided = decider };
         }
 
         var reason = resolved.Outcome == EnvOutcome.Declined ? Declined(answer) : resolved.Refusal;
         var outcomeMethod = resolved.Outcome == EnvOutcome.Declined ? answer.ToAuditMethod() : MethodOf(resolved.Outcome);
 
-        return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Typed = typedLine };
+        return new RunReply(resolved, outcomeMethod, reason) { Entries = shown, Items = items, Typed = typedLine };
     }
 
     /// <summary>A run reply refused before anything was released.</summary>
@@ -1856,6 +1870,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             : new RunReply(EnvResolved.Refused(reply.Set.Project, outcome, profile: reply.Set.Profile), method, reason)
             {
                 Entries = reply.Entries,
+                Items = reply.Items,
                 Session = reply.Session,
             };
     }

@@ -4025,7 +4025,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Every live entry in the group at this path or under it, keypaste's own included.</summary>
     private List<EntryName> Beneath(string groupPath) =>
-        [.. _interop.ReadListing().Select(listed => listed.Name).Where(entry => IsBeneath(entry.GroupPath, groupPath))];
+        [.. _interop.ReadListing().Select(listed => listed.Name with { Uuid = null }).Where(entry => IsBeneath(entry.GroupPath, groupPath))];
 
     /// <summary>Copies groups of another vault into this one, all or none. Call <see cref="Save"/> to persist it.</summary>
     /// <param name="source">The vault copied from; <see cref="ImportSource.ApplyTo"/> has checked every destination.</param>

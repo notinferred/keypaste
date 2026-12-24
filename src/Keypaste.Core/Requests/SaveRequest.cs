@@ -78,6 +78,9 @@ public sealed record SaveReply(AuditDecision Decision, AuditMethod Method, strin
     /// <summary>Where the value was saved, by path, or null when nothing was.</summary>
     public string? Where { get; init; }
 
+    /// <summary>The UUID as hex of the item that holds the value, for the audit line; never sent.</summary>
+    internal string? Item { get; init; }
+
     /// <summary>For a project's variable, the reference it is found by, with its ID; null otherwise.</summary>
     public string? Reference { get; init; }
 

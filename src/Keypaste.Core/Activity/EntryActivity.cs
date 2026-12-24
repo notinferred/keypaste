@@ -165,9 +165,11 @@ public sealed class EntryActivity
         {
             FoldChange(folded, entry, vaultKey);
 
-            // A terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
+            // A listing, a search, a terminal's edit or lookup, an agent's item change, a merge, a kind change and a rule's change or end name items but release nothing, so none is a use.
             if (!entry.Granted
                 || entry.At is not { } at
+                || string.Equals(entry.Tool, AuditTools.List, StringComparison.Ordinal)
+                || string.Equals(entry.Tool, AuditTools.Find, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.Edit, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.ItemExists, StringComparison.Ordinal)
                 || string.Equals(entry.Tool, AuditTools.ItemChange, StringComparison.Ordinal)

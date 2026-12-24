@@ -89,6 +89,7 @@ public sealed partial class SessionSaver
                     made = made with
                     {
                         Where = TerminalEdit.PathOf(saved),
+                        Item = open.EntryUuid(saved),
                         Reference = request.ForProject ? SessionValues.ReferenceOf(open, request.Project, request.Key, TerminalEdit.PathOf(saved)) : null,
                     };
                     return true;

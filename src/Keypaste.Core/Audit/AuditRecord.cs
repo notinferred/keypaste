@@ -230,7 +230,8 @@ public enum AuditMethod
 /// <param name="Tool">The tool, <see cref="AuditTools.List"/> or <see cref="AuditTools.Find"/>, or <see cref="AuditTools.Browser"/> for a page's lookup.</param>
 /// <param name="Decision">Whether they named anything.</param>
 /// <param name="Count">How many lines.</param>
-public sealed record AuditFoldCount(string Tool, AuditDecision Decision, int Count);
+/// <param name="Shown">How many items those lines showed, an item counted each time it was shown; null when none of them says.</param>
+public sealed record AuditFoldCount(string Tool, AuditDecision Decision, int Count, int? Shown = null);
 
 /// <summary>One agent's or one browser pairing's lookups on one UTC day, folded into one line.</summary>
 /// <param name="Day">The UTC day, <c>yyyy-MM-dd</c>.</param>
@@ -473,6 +474,7 @@ public sealed record AuditQuery(string? Text, string? Host, string? Kind, string
 /// <b>Never present, at any schema version:</b> a password, user name, URL, notes, the master
 /// password, or any entry title read out of the vault. The only entry text recorded is the argument
 /// the agent itself supplied.
+/// A listing or a search names what it showed by each item's UUID alone, in <see cref="Shown"/>.
 /// </remarks>
 public sealed record AuditRecord
 {
@@ -538,6 +540,18 @@ public sealed record AuditRecord
 
     /// <summary>Each entry a release named or a run asked about, as <c>EntryName.Shown</c> writes it, or null.</summary>
     public IReadOnlyList<string>? Entries { get; init; }
+
+    /// <summary>The ID every line about one request carries, or null on a line no request caused.</summary>
+    public string? Request { get; init; }
+
+    /// <summary>What settled the request, or null where <see cref="Method"/> alone says it or nothing did.</summary>
+    public AuditDecider? Decided { get; init; }
+
+    /// <summary>The UUID, as hex, of each item a line about several names, each once; null on any other line, whose one item is in <see cref="AuditArgs.Item"/>.</summary>
+    public IReadOnlyList<string>? Items { get; init; }
+
+    /// <summary>On a listing or a search that was answered, the items its reply showed; otherwise null.</summary>
+    public AuditShown? Shown { get; init; }
 
     /// <summary>The command a run started or asked to, one line, at most <see cref="CommandLength"/> characters, or null.</summary>
     /// <remarks>Its full argv is <see cref="CommandSha256"/>, so a tail past the cut is still committed to.</remarks>

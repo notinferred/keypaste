@@ -60,6 +60,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.List,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Decision = decision,
             Method = method,
@@ -83,7 +84,26 @@ public static class RequestRecords
         IReadOnlyList<string> exposure,
         string? session,
         string? vault) =>
-        Listing(client, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"listed {count} item names"), exposure, session, vault);
+        Listing(client, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"listed {count} item names"), exposure, session, vault) with { Shown = new AuditShown(count) };
+
+    /// <summary>The line for a listing that named entries, by the process that read them from the vault, which knows each one's ID.</summary>
+    /// <param name="client">Who asked.</param>
+    /// <param name="names">The entries as the reply carries them.</param>
+    /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
+    /// <param name="session">The unlocked session that answered, or null.</param>
+    /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <returns>The record to append, listing the entries by ID and never by name.</returns>
+    public static AuditRecord Listed(
+        AuditClient client,
+        IReadOnlyList<ListedEntry> names,
+        IReadOnlyList<string> exposure,
+        string? session,
+        string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+
+        return Listed(client, names.Count, exposure, session, vault) with { Shown = AuditShown.Of([.. names.Select(entry => entry.Name)]) };
+    }
 
     /// <summary>The line for an agent's search, naming what it searched for and never what it found.</summary>
     /// <param name="client">Who asked.</param>
@@ -113,6 +133,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Find,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = AuditArgs.ForFind(query),
             Decision = decision,
@@ -131,7 +152,7 @@ public static class RequestRecords
     /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
-    /// <returns>The record to append.</returns>
+    /// <returns>The record to append, listing the items by ID where the names carry one, and never by name.</returns>
     public static AuditRecord Found(
         AuditClient client,
         AccessQuery query,
@@ -142,12 +163,14 @@ public static class RequestRecords
     {
         ArgumentNullException.ThrowIfNull(found);
 
-        var linked = found.SelectMany(item => item.Links).Select(link => link.Name)
-            .Except(found.Select(item => item.Entry.Listing.Name))
-            .Distinct()
-            .Count();
+        List<EntryName> names = [.. found.Select(item => item.Entry.Listing.Name)];
+        List<EntryName> links = [.. found.SelectMany(item => item.Links).Select(link => link.Name)];
+        var linked = links.Except(names).Count();
 
-        return Finding(client, query, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"found {Count(found.Count, "item")} and linked {linked} more"), exposure, session, vault);
+        return Finding(client, query, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"found {Count(found.Count, "item")} and linked {linked} more"), exposure, session, vault) with
+        {
+            Shown = AuditShown.Of(names, links),
+        };
     }
 
     /// <summary>A credential line's reason, naming the attachment a request asked for, since the line's field says only <c>attachment</c>.</summary>
@@ -211,6 +234,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Credential,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = args,
             Decision = decision,
@@ -247,10 +271,12 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(asked);
         ArgumentNullException.ThrowIfNull(released);
 
+        var request = AuditRequest.CurrentOrNew;
+
         AuditRecord Line(SetField field, int index)
         {
             var line = Credential(client, asked[index].Entry, field.Field, statedReason, AuditDecision.Granted, AuditMethod.Prompt, reason, field.Entry, exposure, session, vault, field.Item, field.Typed);
-            return line with { Tool = AuditTools.Set, Args = line.Args with { Set = new AuditSet(set, index + 1, released.Count) } };
+            return line with { Tool = AuditTools.Set, Request = request, Args = line.Args with { Set = new AuditSet(set, index + 1, released.Count) } };
         }
 
         return [.. released.Select(Line)];
@@ -389,7 +415,9 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(request);
 
         var record = Credential(client, request.Entry, request.Change, request.Reason, decision, method, reason, resolved, request.Exposure, session, vault, item);
-        return record with { Tool = AuditTools.ItemChange };
+
+        // Allowed on an item's change is only its needs-update tag, which keypaste lets every agent set whatever the rules say.
+        return record with { Tool = AuditTools.ItemChange, Decided = method == AuditMethod.Allowed ? AuditDecider.Default : null };
     }
 
     /// <summary>The line for an agent's request to run a command.</summary>
@@ -431,6 +459,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Run,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = AuditArgs.ForRun(group, asked.Reason),
             Decision = decision,
@@ -671,6 +700,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Edit,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = new AuditArgs
             {
@@ -709,6 +739,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.ItemExists,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = new AuditArgs
             {
@@ -917,6 +948,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.WaitForUnlock,
+            Request = AuditRequest.CurrentOrNew,
             Client = AuditClient.Of(actor, actor == AuditActor.Terminal ? TerminalWaiter : null, null, requester),
             Args = new AuditArgs { Field = "unlock" },
             Decision = AuditDecision.Denied,
@@ -1047,6 +1079,7 @@ public static class RequestRecords
         return new AuditRecord
         {
             Tool = AuditTools.Run,
+            Request = AuditRequest.CurrentOrNew,
             Client = client,
             Args = new AuditArgs
             {
@@ -1061,6 +1094,7 @@ public static class RequestRecords
             Vault = vault,
             ReleasedFrom = released && !string.Equals(releasedFrom, vault, StringComparison.Ordinal) ? releasedFrom : null,
             Entries = released ? reply.Set.Entries.Select(EntryName.Shown).ToList() : null,
+            Items = released ? [.. reply.Set.Sources.Select(source => source.Item).OfType<string>().Distinct(StringComparer.Ordinal)] : null,
         };
     }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO.Pipes;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
@@ -492,6 +493,9 @@ public sealed class ApproverListener : IDisposable
         {
             return null;
         }
+
+        // One message is one request: every line written while answering it carries the ID begun here.
+        AuditRequest.Begin();
 
         switch (kind)
         {
