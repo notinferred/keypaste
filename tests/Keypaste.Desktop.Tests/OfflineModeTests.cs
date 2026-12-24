@@ -169,7 +169,7 @@ public sealed class OfflineModeTests
 
         app.TurnOffline(false);
         await links.RefreshCommand.ExecuteAsync(null);
-        Assert.StartsWith("Status checked ", links.CheckedText, StringComparison.Ordinal);
+        Assert.StartsWith("Checked ", links.CheckedText, StringComparison.Ordinal);
         Assert.True(app.Server.Requests.Count > made);
     });
 

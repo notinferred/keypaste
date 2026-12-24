@@ -282,6 +282,22 @@ public sealed class LogViewModelTests : IDisposable
         Assert.False(model.VerdictShown);
     }
 
+    /// <summary>A file with nothing in it reads as no activity yet, not as a history that holds or a filter that hides.</summary>
+    [Fact]
+    public void An_empty_file_reads_as_no_activity_yet()
+    {
+        File.WriteAllText(_home.LogPath, string.Empty);
+
+        var model = new LogViewModel(_home.Home, connect: () => { });
+
+        Assert.True(model.IsEmpty);
+        Assert.True(model.OffersConnect);
+        Assert.False(model.HasTable);
+        Assert.False(model.FilterEmpty);
+        Assert.Empty(model.Status);
+        Assert.False(model.VerifyCommand.CanExecute(null));
+    }
+
     [Fact]
     public void Verify_checks_the_lines_this_vaults_key_signed_and_shows_an_unsigned_line_as_unsigned()
     {

@@ -338,8 +338,8 @@ internal static class UseText
         return opens.Count == 0
             ? [Strings.ShareNotOpenedYet]
             : [.. opens.Select(open => open.By is { } by
-                ? string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedByValueOnValue, EntryNameSanitizer.SanitizeProse(by).Text, PersonTime.MonthDay(open.At.ToLocalTime()))
-                : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedNotSignedInOnValue, PersonTime.MonthDay(open.At.ToLocalTime())))];
+                ? string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedByValueOnValue, EntryNameSanitizer.SanitizeProse(by).Text, PersonTime.DayMonth(open.At.ToLocalTime().DateTime))
+                : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedNotSignedInOnValue, PersonTime.DayMonth(open.At.ToLocalTime().DateTime)))];
     }
 
     /// <summary>"It expires in 6 days.", rounded down so it never claims more time than is left, as the link's page says it.</summary>
@@ -1043,6 +1043,9 @@ internal static class UseText
 
     /// <summary>How many times a share link opens: "1 view", "3 views".</summary>
     internal static string Views(int count) => Plural(count, Strings.ViewCountOne, Strings.ViewCount);
+
+    /// <summary>"1 link", "3 links".</summary>
+    internal static string Links(int count) => Plural(count, Strings.LinkCountOne, Strings.LinkCount);
 
     /// <summary>Keys found in an item's notes: "1 key", "4 keys".</summary>
     internal static string Keys(int count) => Plural(count, Strings.KeyCountOne, Strings.KeyCount);

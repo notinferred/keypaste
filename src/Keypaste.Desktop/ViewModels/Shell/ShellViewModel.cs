@@ -1647,7 +1647,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             what,
             cancel,
             ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? AccountSignIn() : null,
-            ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? Terms : null);
+            ShareEndpoint.IsDefault(endpoint ?? ShareEndpoint.Default) ? Terms : null,
+            why => ShowToast(why, ToastTone.Warning));
     }
 
     /// <summary>Signs this computer in to the keypaste account, over the share links' transport.</summary>

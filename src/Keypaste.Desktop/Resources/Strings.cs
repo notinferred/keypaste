@@ -784,6 +784,8 @@ public static class Strings
     public static string LinesOfThisLogCouldNotBeRead => Manager.GetString("LinesOfThisLogCouldNotBeRead", CultureInfo.CurrentUICulture)!;
     public static string LinesReading => Manager.GetString("LinesReading", CultureInfo.CurrentUICulture)!;
     public static string Link => Manager.GetString("Link", CultureInfo.CurrentUICulture)!;
+    public static string LinkCount => Manager.GetString("LinkCount", CultureInfo.CurrentUICulture)!;
+    public static string LinkCountOne => Manager.GetString("LinkCountOne", CultureInfo.CurrentUICulture)!;
     public static string LinkCreated => Manager.GetString("LinkCreated", CultureInfo.CurrentUICulture)!;
     public static string LinkKeypasteBeforeTheShellHook => Manager.GetString("LinkKeypasteBeforeTheShellHook", CultureInfo.CurrentUICulture)!;
     public static string LinkLoops => Manager.GetString("LinkLoops", CultureInfo.CurrentUICulture)!;
@@ -798,8 +800,8 @@ public static class Strings
     public static string LinkedFolder => Manager.GetString("LinkedFolder", CultureInfo.CurrentUICulture)!;
     public static string LinkedValues => Manager.GetString("LinkedValues", CultureInfo.CurrentUICulture)!;
     public static string LinkedValuesOne => Manager.GetString("LinkedValuesOne", CultureInfo.CurrentUICulture)!;
-    public static string LinksCantBeShownAgain => Manager.GetString("LinksCantBeShownAgain", CultureInfo.CurrentUICulture)!;
     public static string LinksFieldReadBy => Manager.GetString("LinksFieldReadBy", CultureInfo.CurrentUICulture)!;
+    public static string LinksHeading => Manager.GetString("LinksHeading", CultureInfo.CurrentUICulture)!;
     public static string LinksMadeFromThisVaultOnKeypasteCom => Manager.GetString("LinksMadeFromThisVaultOnKeypasteCom", CultureInfo.CurrentUICulture)!;
     public static string LoadAutomatically => Manager.GetString("LoadAutomatically", CultureInfo.CurrentUICulture)!;
     public static string LocateEllipsis => Manager.GetString("LocateEllipsis", CultureInfo.CurrentUICulture)!;

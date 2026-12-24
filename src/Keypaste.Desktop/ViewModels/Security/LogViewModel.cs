@@ -122,7 +122,7 @@ internal sealed partial class LogViewModel : ObservableObject
         _item = _allItems;
         Mark();
 
-        VerifyCommand = new RelayCommand(() => ShowVerdict(true), () => _verdict is not null);
+        VerifyCommand = new RelayCommand(() => ShowVerdict(true), () => _verdict is not null && !HoldsNothing);
         HideVerdictCommand = new RelayCommand(() => ShowVerdict(false));
         CopyHashCommand = new RelayCommand(() => _ = CopyHashAsync(), () => _clipboard is not null && _verdict is { HasHash: true });
 
@@ -233,7 +233,7 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool HasRows => _rows.Count > 0;
 
     /// <summary>Whether the table is drawn at all: the file was read and checked.</summary>
-    internal bool HasTable => _history.Kind is AuditReadKind.Intact or AuditReadKind.Broken;
+    internal bool HasTable => (_history.Kind is AuditReadKind.Intact or AuditReadKind.Broken) && !HoldsNothing;
 
     internal bool FilterEmpty => HasTable && _rows.Count == 0;
 
@@ -290,7 +290,10 @@ internal sealed partial class LogViewModel : ObservableObject
     internal bool HasMessage => _message.Length > 0;
 
     /// <summary>Whether no log has been written yet, which the screen draws as its empty state rather than a notice.</summary>
-    internal bool IsEmpty => !IsReading && _history.Kind == AuditReadKind.Missing && !AuditText.Fails(_history.Anchor);
+    internal bool IsEmpty => !IsReading && (_history.Kind == AuditReadKind.Missing || HoldsNothing) && !AuditText.Fails(_history.Anchor);
+
+    // A file that is there with nothing in it reads as no log yet; one the vault knows held records does not.
+    private bool HoldsNothing => _history is { Kind: AuditReadKind.Intact, Total: 0, Unreadable: 0, Report.Records: 0 } && !AuditText.Fails(_history.Anchor);
 
     /// <summary>Whether the log's first read off the screen's thread has not come back yet, while the table shows its loading rows.</summary>
     internal bool IsReading => _reads == 0;
@@ -386,6 +389,7 @@ internal sealed partial class LogViewModel : ObservableObject
             _ when AuditText.Fails(_history.Anchor) && _acknowledged => "The vault's next save keeps this log's latest record as its anchor.",
             _ when AuditText.Fails(_history.Anchor) => AuditText.Kept(_history.Anchor),
             AuditReadKind.Missing => NothingYet,
+            _ when HoldsNothing => NothingYet,
             AuditReadKind.Unreadable => $"That log couldn't be read: {_history.Error.TrimEnd('.')}. Check the file, then open this screen again.",
             AuditReadKind.Unchecked => "That log couldn't be checked, so nothing from it is shown here. Check the file, then open this screen again.",
             _ => string.Empty,
@@ -535,6 +539,7 @@ internal sealed partial class LogViewModel : ObservableObject
         var tally = Tally(_rows.Count, _history.Total, words, since);
         _status = _history.Kind switch
         {
+            _ when HoldsNothing => string.Empty,
             AuditReadKind.Intact when AuditText.Fails(_history.Anchor) => $"History missing entries · {tally}",
             AuditReadKind.Intact => $"History intact · {tally}",
             AuditReadKind.Broken when _verdict?.EditedAt is { } at => $"History edited at {at} · {tally}",

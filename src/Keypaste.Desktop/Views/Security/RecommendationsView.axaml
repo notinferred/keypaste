@@ -107,26 +107,28 @@
             <ctl:BoxedTable>
               <ctl:FieldRow Classes="boxed wide tall" AutomationProperties.Name="{Binding Description}">
                 <StackPanel Classes="finding-stack">
-                  <Grid Classes="opens-item finding-row tight" ColumnDefinitions="Auto,*,Auto" Background="Transparent">
-                    <ToggleButton Classes="disclosure" IsVisible="{Binding HasSeveralKeys}" IsChecked="{Binding IsExpanded}" VerticalAlignment="Center"
-                                  ToolTip.Tip="{x:Static res:Strings.ShowEachKey}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ShowEachKeyInValue}}">
-                      <Panel>
-                        <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !IsExpanded}" />
-                        <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding IsExpanded}" />
-                      </Panel>
-                    </ToggleButton>
-                    <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
-                      <StackPanel Classes="finding-line">
-                        <TextBlock Name="RecommendationTokenKind" Classes="size-13" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
-                                   Text="{Binding Keys[0].TokenKind}" IsVisible="{Binding HasOneKey}" />
-                        <TextBlock Name="RecommendationKey" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
-                          <TextBlock Text="{x:Static res:Strings.Dismissed}" />
-                        </ctl:TagChip>
+                  <Grid Classes="opens-item finding-row tight" ColumnDefinitions="*,Auto" Background="Transparent">
+                    <DockPanel>
+                      <ToggleButton DockPanel.Dock="Left" Classes="disclosure" IsVisible="{Binding HasSeveralKeys}" IsChecked="{Binding IsExpanded}" VerticalAlignment="Center"
+                                    ToolTip.Tip="{x:Static res:Strings.ShowEachKey}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.ShowEachKeyInValue}}">
+                        <Panel>
+                          <ctl:KpIcon Classes="small" Icon="chevron-right" IsVisible="{Binding !IsExpanded}" />
+                          <ctl:KpIcon Classes="small" Icon="chevron-down" IsVisible="{Binding IsExpanded}" />
+                        </Panel>
+                      </ToggleButton>
+                      <StackPanel Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
+                        <StackPanel Classes="finding-line">
+                          <TextBlock Name="RecommendationTokenKind" Classes="size-13" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
+                                     Text="{Binding TokenKind}" IsVisible="{Binding TokenKind, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                          <TextBlock Name="RecommendationKey" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                          <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
+                            <TextBlock Text="{x:Static res:Strings.Dismissed}" />
+                          </ctl:TagChip>
+                        </StackPanel>
+                        <TextBlock Classes="caption" Classes.mono="{Binding HasSeveralKeys}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                       </StackPanel>
-                      <TextBlock Classes="caption" Classes.mono="{Binding HasSeveralKeys}" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                    <ctl:HoverActions Grid.Column="2">
+                    </DockPanel>
+                    <ctl:HoverActions Grid.Column="1">
                       <StackPanel Classes="finding-line">
                         <Button Classes="sm" Content="{x:Static res:Strings.MoveToFields}" AutomationProperties.AutomationId="{Binding Entry, StringFormat='MoveToFields:{0}'}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToFields}}" IsVisible="{Binding NeedsReview}" Command="{Binding MoveCommand}" />
                         <Button Classes="sm" Content="{x:Static res:Strings.MoveToStage}" AutomationProperties.Name="{Binding Entry, StringFormat={x:Static res:Strings.MoveTheKeysOfValueToAStage}}" IsVisible="{Binding NeedsReview}" Command="{Binding AskMoveToStageCommand}" />
