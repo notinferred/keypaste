@@ -142,6 +142,11 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
+  <!-- Off, it only dims: a disabled button's line would touch its words. -->
+  <Style Selector="Button.field-add:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+  </Style>
   <!-- The row's hover fill reaches into the pane margin. Only the scroll viewport should clip it. -->
   <Style Selector="Border.fields ctl|GroupedRows > ContentControl,
                    Border.fields ctl|GroupedRows > ItemsControl,
