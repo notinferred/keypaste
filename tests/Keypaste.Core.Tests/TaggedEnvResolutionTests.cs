@@ -279,6 +279,23 @@ public sealed class TaggedEnvResolutionTests : IDisposable
     }
 
     [Fact]
+    public void An_items_note_is_never_a_variable_even_one_that_reads_like_one()
+    {
+        using var vault = Saved(v =>
+        {
+            v.AddEntry(new VaultEntry { GroupPath = "services", Title = "Stripe", Notes = "NOTE_KEY=note-value" });
+            var name = new EntryName("services", "Stripe");
+            Assert.True(v.SetFields(name, [new FieldWrite("STRIPE_KEY", "stripe-value")]));
+            Assert.True(v.AddTag(name, "env:billing"));
+        });
+
+        Assert.Equal([new EnvVariable("STRIPE_KEY", "stripe-value")], EnvResolution.Resolve(vault, "billing", _clock).Variables);
+        Assert.Equal(["STRIPE_KEY"], EnvMatrix.Build(vault, "billing", _clock).Rows.Select(row => row.Key));
+        using var copy = EnvDotEnvCopy.Format(vault, "billing", "dev", _clock);
+        Assert.Equal(DotEnvWriter.Header + "STRIPE_KEY=stripe-value\n", new string(copy.Text!.Value));
+    }
+
+    [Fact]
     public void The_matrix_and_the_listing_read_tagged_environments_with_their_sources()
     {
         using var vault = Saved(v =>

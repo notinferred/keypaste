@@ -114,7 +114,7 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>A Note has a body even while empty. On other items, offer to add the first note alongside Add field.</summary>
     internal bool ShowsNotesRow => Kind == EntryKind.Note || ShowsNotes || IsEditing;
 
-    internal bool ShowsAddNote => IsLoose && !ShowsNotesRow && !IsReadOnlyVault;
+    internal bool ShowsAddNote => !ShowsNotesRow && !IsReadOnlyVault;
 
     /// <summary>
     /// The item's kind's own fields it does not hold yet, each an empty row Edit fills, such as a card's Number after its kind changed to a card;

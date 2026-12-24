@@ -723,6 +723,7 @@
                        PlacementTarget="{Binding #EntryMenu}"
                        Placement="BottomEdgeAlignedRight"
                        IsLightDismissEnabled="True"
+                       ShouldUseOverlayLayer="True"
                        DataContext="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext)}"
                        x:DataType="itemsvm:EntriesViewModel"
                        IsOpen="{Binding IsChoosingMove, Mode=TwoWay}"
@@ -948,7 +949,7 @@
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                         </ItemsControl>
-                        <ctl:FieldRow Classes="item-field add-row" IsVisible="{Binding IsLoose}">
+                        <ctl:FieldRow Classes="item-field add-row">
                           <WrapPanel ItemSpacing="{StaticResource KpFormFieldsGap}">
                             <Button x:Name="AddEditedField" Classes="field-add" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
                               <StackPanel>
