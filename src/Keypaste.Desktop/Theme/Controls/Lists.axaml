@@ -304,7 +304,7 @@
     <Setter Property="Margin" Value="{StaticResource KpMenuSeparatorMargin}" />
   </Style>
 
-  <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl, ctl|UsernameBox /template/ ListBox#PART_SelectingItemsControl">
+  <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl">
     <Setter Property="ItemContainerTheme" Value="{StaticResource SuggestionRow}" />
   </Style>
 

@@ -264,7 +264,7 @@ public sealed class ItemKindTests : IDisposable
 
         detail.EditCommand.Press();
         Assert.Equal(["First name", "Last name", "Email", "Phone", "Address"], detail.EditedLeadFields.Select(row => row.Name));
-        Assert.True(detail.EditedLeadFields.Single(row => row.Name == "Address").IsMultiline);
+        Assert.True(detail.EditedLeadFields.Single(row => row.Name == "Address").TakesLines);
         Assert.Null(detail.EditDraft());
 
         detail.EditedLeadFields.Single(row => row.Name == "Email").Text = "it@acme.dev";

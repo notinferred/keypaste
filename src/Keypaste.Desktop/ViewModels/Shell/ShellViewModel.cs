@@ -83,7 +83,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         string? notice = null,
         IVaultFilePicker? picker = null,
         Action<string, string?, int?>? openInPlace = null,
-        IWebLauncher? web = null)
+        IWebLauncher? web = null,
+        bool isInView = true)
     {
         ArgumentNullException.ThrowIfNull(session);
 
@@ -109,7 +110,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Preferences.ClearsCopiedAfter);
 
         LockCommand = new AsyncRelayCommand(LockAllAsync);
-        Toasts = new ToastStack(_clock, Post);
+        Toasts = new ToastStack(_clock, Post) { IsInView = isInView };
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(HasImport) or nameof(HasShare) or nameof(HasReceived) or nameof(HasDiscardPrompt) or nameof(HasGeneratorPopover) or nameof(HasGeneratorHistory))
@@ -916,8 +917,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private (string VaultKey, ToastAction Open)? _droppedNotice;
-
     internal void RememberDroppedEdit()
     {
         DropFormsLockedOut();
@@ -927,15 +926,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Keep(dropped);
         }
 
-        Toasts.KeepSavedCopiesFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
-
-        if (_droppedNotice is { } shown && !UnlockedSections.Any(section => section.Session.Identity?.Key == shown.VaultKey))
-        {
-            Toasts.Withdraw(shown.Open);
-            _droppedNotice = null;
-        }
+        Toasts.KeepReportsFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
     }
 
+    /// <summary>Names each open vault's lost changes. One leaves the list once it is told, so a lock before then leaves it for the next unlock.</summary>
     internal void ShowDroppedEdits()
     {
         foreach (var section in UnlockedSections)
@@ -947,7 +941,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             foreach (var dropped in DroppedEdits.FindAll(each => each.VaultKey == vault.Key))
             {
-                DroppedEdits.Remove(dropped);
                 SayEditDropped(dropped);
             }
         }
@@ -963,31 +956,36 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (dropped.ImportedFrom is { } file)
         {
-            ShowToast(Resources.UseText.ImportNotSavedAtLock(file), ToastTone.Information);
+            SayLost(Resources.UseText.ImportNotSavedAtLock(file));
             return;
         }
 
         if (dropped.MergedFrom is { } copy)
         {
-            ShowToast(Resources.UseText.MergeNotSavedAtLock(copy), ToastTone.Information);
+            SayLost(Resources.UseText.MergeNotSavedAtLock(copy));
             return;
         }
 
         if (dropped.Item is null)
         {
-            ShowToast(Resources.Strings.NewItemNotSavedAtLock, ToastTone.Information);
+            SayLost(Resources.Strings.NewItemNotSavedAtLock);
             return;
         }
 
         if (dropped.ItemUuid is null)
         {
-            ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information);
+            SayLost(Resources.UseText.ChangesNotSavedAtLock(dropped.Item));
             return;
         }
 
-        if (UnlockedSections.FirstOrDefault(section => section.Session.Identity?.Key == dropped.VaultKey) is not { } source
-            || dropped.FindIn(source.Session) is null)
+        if (UnlockedSections.FirstOrDefault(section => section.Session.Identity?.Key == dropped.VaultKey) is not { } source)
         {
+            return;
+        }
+
+        if (dropped.FindIn(source.Session) is null)
+        {
+            DroppedEdits.Remove(dropped);
             return;
         }
 
@@ -999,8 +997,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 OpenEntry(item, source.Session);
             }
         }));
-        _droppedNotice = (dropped.VaultKey, offer);
-        ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information, offer);
+        SayLost(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), offer);
+
+        void SayLost(string message, ToastAction? offer = null) => Toasts.ShowLost(dropped, message, offer, () => DroppedEdits.Remove(dropped));
     }
 
     /// <summary>The current destination's title, for the content header.</summary>

@@ -59,7 +59,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="Border.generator-value > Grid > Button, Border.generator-value > Grid > ctl|RevealButton">
+  <Style Selector="Border.generator-value > Grid > Button">
     <Setter Property="Width" Value="{StaticResource KpGeneratorValueButtonSize}" />
     <Setter Property="Height" Value="{StaticResource KpGeneratorValueButtonSize}" />
     <Setter Property="VerticalAlignment" Value="Center" />

@@ -304,7 +304,7 @@ public sealed class SecretEditorTests
         shell.Settle();
 
         // Lines too many to show at once are entered at their start, so the keyboard's arrival scrolls nothing.
-        Assert.Equal(multiline ? 0 : value.Length, editor.Caret);
+        Assert.Equal(0, editor.Caret);
         editor.Select(value.Length, value.Length);
         shell.Settle();
 

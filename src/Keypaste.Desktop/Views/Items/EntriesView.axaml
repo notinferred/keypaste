@@ -24,24 +24,22 @@
          a one-line value its type shows in the clear in a bare text box, any other, a Note's lines included, drawn by the secret editor and kept unless
          typed over, with its eye and its menu in the row's slot. -->
     <DataTemplate x:Key="TemplateFieldRow" x:DataType="itemsvm:EditedFieldRow">
-      <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding IsMultiline}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+      <ctl:FieldRow x:Name="TemplateField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <StackPanel>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
             <Panel ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="TemplateFieldText"
-                       Classes="bare"
+                       Classes="bare lines"
                        IsVisible="{Binding TakesText}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
-                       TextWrapping="Wrap"
                        AutomationProperties.Name="{Binding DisplayName}" />
               <ctl:SecretEditor x:Name="TemplateFieldValue"
-                                Classes="in-place"
+                                Classes="in-place lines"
                                 CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
                                 Classes.notes-editor="{Binding TakesLines}"
-                                Classes.lines="{Binding DrawsLines}"
                                 AcceptsReturn="{Binding TakesLines}"
-                                DrawsLines="{Binding DrawsLines}"
+                                DrawsLines="True"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
@@ -86,13 +84,14 @@
     <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
       <StackPanel>
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
-      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding IsMultiline}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
                    Classes="bare field-name"
                    Classes.mono="{Binding IsMachineName}"
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
+                   ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}"
                    PlaceholderText="{x:Static res:Strings.FieldName}"
                    ctl:FocusOn.Requests="{Binding Paste.NameRequests}"
                    AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
@@ -102,20 +101,18 @@
             <ctl:ValueAndType>
             <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="EditedFieldText"
-                       Classes="bare"
+                       Classes="bare lines"
                        Classes.mono="{Binding IsMachineName}"
                        IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
-                       TextWrapping="Wrap"
                        AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
               <ctl:SecretEditor x:Name="EditedFieldValue"
-                                Classes="in-place"
+                                Classes="in-place lines"
                                 CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
                                 Classes.notes-editor="{Binding TakesLines}"
-                                Classes.lines="{Binding DrawsLines}"
                                 AcceptsReturn="{Binding TakesLines}"
-                                DrawsLines="{Binding DrawsLines}"
+                                DrawsLines="True"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
@@ -214,6 +211,7 @@
                      IsVisible="{Binding LosesProtection}"
                      ctl:Announcer.Says="{Binding ProtectionNote}"
                      Text="{x:Static res:Strings.FieldNoLongerProtected}" />
+          <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding NamePaste.Note.Length}" ctl:Announcer.Says="{Binding NamePaste.Note}" Text="{Binding NamePaste.Note}" />
           <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Value.Note.Length}" Text="{Binding Value.Note}" />
         </StackPanel>
       </ctl:FieldRow>
@@ -260,12 +258,16 @@
       </items:ItemFieldTemplate.Copy>
       <items:ItemFieldTemplate.Plain>
         <DataTemplate x:DataType="itemsvm:ItemField">
-          <ctl:SelectableValueText Classes="value" Text="{Binding DisplayValue}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
+            <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" />
+          </ctl:FoldedLines>
         </DataTemplate>
       </items:ItemFieldTemplate.Plain>
       <items:ItemFieldTemplate.Masked>
         <DataTemplate x:DataType="itemsvm:ItemField">
-          <ctl:RevealedValue Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" AutomationProperties.Name="{Binding ValueName}" />
+          <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
+            <ctl:RevealedValue Classes="lines secret" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" AutomationProperties.Name="{Binding ValueName}" />
+          </ctl:FoldedLines>
         </DataTemplate>
       </items:ItemFieldTemplate.Masked>
       <items:ItemFieldTemplate.Note>
@@ -397,10 +399,12 @@
       </items:ItemFieldTemplate.Placeholder>
       <items:ItemFieldTemplate.UsernameEditor>
         <DataTemplate x:DataType="itemsvm:BuiltInField">
-          <ctl:FieldCell x:Name="UsernameEditor" Classes="in-place" IsVisible="{Binding Owner.IsEditing}" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
+          <StackPanel IsVisible="{Binding Owner.IsEditing}">
+          <ctl:FieldCell x:Name="UsernameEditor" Classes="in-place" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
             <ctl:UsernameBox x:Name="DraftUsername"
-                             Classes="bare"
+                             Classes="bare lines no-actions"
                              ListsAsTyped="True"
+                             ctl:EditorSwap.Paste="{Binding Owner.UsernamePaste.PasteCommand}"
                              Text="{Binding Owner.DraftUsername, Mode=TwoWay}"
                              ItemsSource="{Binding Owner.UsedUsernames}"
                              Suggest="{Binding Owner.SuggestUsernames}"
@@ -408,6 +412,8 @@
                              ctl:Announcer.Says="{Binding Owner.SuggestedUsernamesSpoken}"
                              AutomationProperties.Name="{x:Static res:Strings.Username}" />
           </ctl:FieldCell>
+            <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Owner.UsernamePaste.Note.Length}" ctl:Announcer.Says="{Binding Owner.UsernamePaste.Note}" Text="{Binding Owner.UsernamePaste.Note}" />
+          </StackPanel>
         </DataTemplate>
       </items:ItemFieldTemplate.UsernameEditor>
       <items:ItemFieldTemplate.PasswordEditor>
@@ -415,8 +421,9 @@
           <StackPanel IsVisible="{Binding Owner.IsEditing}">
             <ctl:FieldCell x:Name="PasswordEditor" Classes="in-place" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
               <ctl:SecretEditor x:Name="ReplacementPassword"
-                                Classes="in-place"
+                                Classes="in-place lines"
                                 CopyValueCommand="{Binding Owner.CopyEditedPasswordCommand}"
+                                DrawsLines="True"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding Owner.IsEditMasked}"
                                 Sink="{Binding Owner.NewPassword}"
@@ -446,8 +453,9 @@
               </MultiBinding>
             </StackPanel.IsVisible>
             <ctl:FieldCell x:Name="UrlEditor" Classes="in-place" IsVisible="{Binding Owner.IsEditing}" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
-              <TextBox x:Name="DraftUrl" Classes="bare" Text="{Binding Owner.DraftUrl}" PlaceholderText="https://" AutomationProperties.Name="{x:Static res:Strings.URL}" />
+              <TextBox x:Name="DraftUrl" Classes="bare lines no-actions" Text="{Binding Owner.DraftUrl}" ctl:EditorSwap.Paste="{Binding Owner.UrlPaste.PasteCommand}" PlaceholderText="https://" AutomationProperties.Name="{x:Static res:Strings.URL}" />
             </ctl:FieldCell>
+            <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Owner.UrlPaste.Note.Length}" ctl:Announcer.Says="{Binding Owner.UrlPaste.Note}" Text="{Binding Owner.UrlPaste.Note}" />
             <TextBlock x:Name="UrlNote"
                        Classes="caption url-note"
                        TextWrapping="Wrap"
@@ -555,7 +563,7 @@
                         <TextBlock x:Name="EntryTitle" Classes="item-title" Classes.mono="{Binding IsMachineTitle}" Classes.unnamed="{Binding IsUnnamed}" Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                       </ctl:FieldCell>
                       <ctl:FieldCell x:Name="TitleEditor" Classes.mono="{Binding IsMachineTitle}" Classes="in-place title" HasError="{Binding HasTitleProblem}" IsVisible="{Binding IsEditing}" ctl:FormKeys.Confirm="{Binding SaveCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-                        <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
+                        <TextBox x:Name="DraftTitle" Classes="bare item-title" Classes.mono="{Binding IsMachineTitle}" Text="{Binding DraftTitle}" ctl:EditorSwap.Paste="{Binding TitlePaste.PasteCommand}" MinHeight="0" Padding="0" VerticalContentAlignment="Center" AutomationProperties.Name="{x:Static res:Strings.Title}" />
                       </ctl:FieldCell>
                     </Panel>
                     <TextBlock x:Name="ItemSubtitle" Classes="item-sub" Classes.mono="{Binding IsProjectItem}" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !IsVariable}" />
@@ -568,6 +576,7 @@
                       </Button>
                       <TextBlock x:Name="VariableStageCount" Grid.Column="2" Classes="item-sub" Text="{Binding StageLine}" ToolTip.Tip="{Binding StageLine}" TextTrimming="CharacterEllipsis" IsVisible="{Binding !LinksStage}" />
                     </Grid>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" IsVisible="{Binding TitlePaste.Note.Length}" ctl:Announcer.Says="{Binding TitlePaste.Note}" Text="{Binding TitlePaste.Note}" />
                     <TextBlock x:Name="TitleProblem"
                                Classes="caption danger"
                                TextWrapping="Wrap"
@@ -1103,7 +1112,7 @@
                     <ctl:BoxedTable x:Name="RevisionCard" IsVisible="{Binding History.HasSelection}">
                       <StackPanel>
                         <ctl:GroupedRows DataContext="{Binding History.Selected}" x:DataType="itemsvm:EntryRevisionRow">
-                          <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Classes.in-cell="{Binding HasPassword}" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
                             <Panel>
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !HasPassword}" />
                               <ctl:CopyableValue x:Name="CopyRevisionPassword"
@@ -1113,23 +1122,29 @@
                                                  Subject="{x:Static res:Strings.Password}"
                                                  CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                                 <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
-                                <ctl:RevealedValue x:Name="RevisionPassword"
-                                                   Source="{Binding}"
-                                                   MaskedLength="{Binding MaskedLength}"
-                                                   AutomationProperties.Name="{Binding Subject}"
-                                                   VerticalAlignment="Center" />
+                                <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                  <ctl:RevealedValue x:Name="RevisionPassword"
+                                                     Classes="lines secret"
+                                                     Source="{Binding}"
+                                                     MaskedLength="{Binding MaskedLength}"
+                                                     AutomationProperties.Name="{Binding Subject}" />
+                                </ctl:FoldedLines>
                               </ctl:CopyableValue>
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.Username}" IsVisible="{Binding UsernameDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Username}" IsVisible="{Binding UsernameDiffers}">
                             <Panel>
-                              <ctl:SelectableValueText x:Name="RevisionUsername" Classes="value" Text="{Binding DisplayUsername}" TextTrimming="CharacterEllipsis" />
+                              <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                <ctl:SelectableValueText x:Name="RevisionUsername" Classes="value lines" Text="{Binding DisplayUsername}" />
+                              </ctl:FoldedLines>
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUsername, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>
-                          <ctl:FieldRow Classes="boxed item-field" Label="{x:Static res:Strings.URL}" IsVisible="{Binding UrlDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.URL}" IsVisible="{Binding UrlDiffers}">
                             <Panel>
-                              <ctl:SelectableValueText x:Name="RevisionUrl" Classes="value" Text="{Binding DisplayUrl}" TextTrimming="CharacterEllipsis" />
+                              <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                <ctl:SelectableValueText x:Name="RevisionUrl" Classes="value lines" Text="{Binding DisplayUrl}" />
+                              </ctl:FoldedLines>
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             </Panel>
                           </ctl:FieldRow>

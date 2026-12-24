@@ -73,21 +73,24 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="sheetsvm:ReceivedFieldRow">
                     <!-- As an item's row reads: the label, then the value at the row's end with its copy icon, and a protected one's eye before it. -->
-                    <ctl:FieldRow Classes="boxed item-field" Label="{Binding Label}">
+                    <ctl:FieldRow Classes="boxed item-field top-label in-cell" Label="{Binding Label}">
                       <ctl:CopyableValue x:Name="CopyReceived"
                                          Masked="{Binding IsMasked}"
                                          Command="{Binding CopyCommand}"
                                          Subject="{Binding Label}"
                                          CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                        <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((sheetsvm:ReceiveShareViewModel)DataContext).ShowsAllLines, FallbackValue=False}">
                         <Panel>
-                          <ctl:SelectableValueText Classes="value" TextWrapping="Wrap" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
+                          <ctl:SelectableValueText Classes="value lines" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
                           <ctl:RevealedValue x:Name="ReceivedSecret"
+                                             Classes="lines"
+                                             Classes.secret="{Binding !IsNote}"
                                              IsVisible="{Binding IsMasked}"
                                              Source="{Binding}"
                                              MaskedLength="{Binding MaskedLength}"
-                                             AutomationProperties.Name="{Binding Label}"
-                                             VerticalAlignment="Center" />
+                                             AutomationProperties.Name="{Binding Label}" />
                         </Panel>
+                        </ctl:FoldedLines>
                       </ctl:CopyableValue>
                     </ctl:FieldRow>
                   </DataTemplate>

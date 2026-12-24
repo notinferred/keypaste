@@ -1,0 +1,147 @@
+using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Utilities;
+
+namespace Keypaste.Desktop.Controls;
+
+/// <summary>
+/// Where each line of a drawn value starts once it wraps, so a frame lays out only the lines in view however long the value is.
+/// It keeps places, never text.
+/// </summary>
+internal sealed class WrappedLines
+{
+    private readonly List<(int Start, int Length, double Top)> _places = [];
+    private (double Width, int Most, double Size, FontFamily? Face, double Step) _for;
+
+    internal double Height { get; private set; }
+
+    internal void Forget()
+    {
+        _places.Clear();
+        _for = default;
+        Height = 0;
+    }
+
+    /// <summary>Places the lines of <paramref name="shown"/>, unless they are placed already; whoever changes the value calls <see cref="Forget"/>.</summary>
+    /// <param name="shown">The value, read for this call alone.</param>
+    /// <param name="style">How it is drawn.</param>
+    /// <param name="width">Where a line wraps.</param>
+    /// <param name="most">The most lines to place, or 0 for all.</param>
+    internal void Measure(string shown, in LineStyle style, double width, int most)
+    {
+        var wanted = (width, most, style.Size, style.Face, style.LineHeight);
+
+        if (_places.Count > 0 && _for == wanted)
+        {
+            return;
+        }
+
+        Forget();
+        _for = wanted;
+
+        for (var start = 0; start <= shown.Length && (most == 0 || _places.Count < most);)
+        {
+            var end = shown.IndexOf('\n', start, StringComparison.Ordinal);
+            end = end < 0 ? shown.Length : end;
+            var last = end > start && end < shown.Length && shown[end - 1] == '\r' ? end - 1 : end;
+
+            if (last == start)
+            {
+                Place(start, 0);
+            }
+            else
+            {
+                using var text = style.Layout(shown[start..last], width, most == 0 ? 0 : most - _places.Count);
+
+                foreach (var line in text.TextLines)
+                {
+                    Place(start + line.FirstTextSourceIndex, line.Length - line.NewLineLength);
+                }
+            }
+
+            start = end + 1;
+        }
+
+        void Place(int at, int length)
+        {
+            _places.Add((at, length, Height));
+            Height += _for.Step;
+        }
+    }
+
+    /// <summary>Where the caret stands at <paramref name="at"/>, from the first line's top; <paramref name="trailing"/> keeps it at the end of a line that wrapped there.</summary>
+    internal Rect Caret(string shown, in LineStyle style, int at, bool trailing)
+    {
+        var index = Math.Max(0, _places.FindLastIndex(place => place.Start <= at));
+
+        if (trailing && index > 0 && _places[index].Start == at && _places[index - 1].Start + _places[index - 1].Length == at)
+        {
+            index--;
+        }
+
+        var place = _places[index];
+
+        if (place.Length == 0)
+        {
+            return new Rect(0, place.Top, 1, _for.Step);
+        }
+
+        using var line = style.Layout(shown.Substring(place.Start, place.Length), double.PositiveInfinity, 0);
+        return new Rect(line.HitTestTextPosition(Math.Min(at - place.Start, place.Length)).Left, place.Top, 1, _for.Step);
+    }
+
+    /// <summary>Draws the lines that <paramref name="view"/> covers, the first line's top at <paramref name="top"/>.</summary>
+    internal void Draw(DrawingContext context, string shown, in LineStyle style, Rect view, double top = 0, IBrush? selection = null, int selectedFrom = 0, int selected = 0)
+    {
+        for (var i = Math.Max(0, (int)Math.Floor((view.Top - top) / _for.Step)); i < _places.Count && _places[i].Top + top < view.Bottom; i++)
+        {
+            if (_places[i] is { Length: > 0 } place && place.Start + place.Length <= shown.Length)
+            {
+                using var line = style.Layout(shown.Substring(place.Start, place.Length), double.PositiveInfinity, 0);
+                var from = Math.Max(selectedFrom, place.Start);
+                var length = Math.Min(selectedFrom + selected, place.Start + place.Length) - from;
+
+                if (selection is not null && length > 0)
+                {
+                    SecretSelection.Highlight(context, line, selection, from - place.Start, length, new Vector(0, top + place.Top));
+                }
+
+                line.Draw(context, new Point(0, top + place.Top));
+            }
+        }
+    }
+}
+
+/// <summary>How a drawn value's lines look.</summary>
+internal readonly record struct LineStyle(FontFamily Face, double Size, double LineHeight, IBrush? Text, IBrush? Digits, IBrush? Symbols)
+{
+    /// <summary>Lays <paramref name="text"/> out, its digits and symbols in their own brushes where there are any.</summary>
+    internal TextLayout Layout(string text, double width, int most)
+    {
+        var face = new Typeface(Face);
+        return new TextLayout(text, face, Size, Text, TextAlignment.Left, TextWrapping.Wrap, maxWidth: width, lineHeight: LineHeight, maxLines: most, textStyleOverrides: Coloured(text, face));
+    }
+
+    private List<ValueSpan<TextRunProperties>>? Coloured(string text, Typeface face)
+    {
+        if (Digits is null && Symbols is null)
+        {
+            return null;
+        }
+
+        List<ValueSpan<TextRunProperties>> spans = [];
+        TextRunProperties? digits = Digits is null ? null : new GenericTextRunProperties(face, Size, foregroundBrush: Digits);
+        TextRunProperties? symbols = Symbols is null ? null : new GenericTextRunProperties(face, Size, foregroundBrush: Symbols);
+
+        foreach (var (start, length, isDigit) in RevealedValue.Tinted(text))
+        {
+            if ((isDigit ? digits : symbols) is { } properties)
+            {
+                spans.Add(new ValueSpan<TextRunProperties>(start, length, properties));
+            }
+        }
+
+        return spans;
+    }
+}

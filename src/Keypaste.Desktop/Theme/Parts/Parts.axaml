@@ -79,6 +79,7 @@
                                   FontFamily="{TemplateBinding FontFamily}"
                                   FontSize="{TemplateBinding FontSize}"
                                   AlwaysMasked="True"
+                                  DrawsLines="{TemplateBinding DrawsLines}"
                                   Foreground="{DynamicResource KpInk}" />
                 <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->
                 <ctl:RevealedValue Name="PART_Revealed"

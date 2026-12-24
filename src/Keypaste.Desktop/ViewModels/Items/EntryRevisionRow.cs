@@ -95,11 +95,11 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
 
     /// <summary>The username this revision held, as the pane draws it.</summary>
     internal string DisplayUsername =>
-        DisplayTextSanitizer.Sanitize(_username, DisplayTextSanitizer.MaximumLength).Text;
+        DisplayTextSanitizer.SanitizeWhole(_username);
 
     /// <summary>The URL this revision held, as the pane draws it.</summary>
     internal string DisplayUrl =>
-        DisplayTextSanitizer.Sanitize(_url, DisplayTextSanitizer.MaximumLength).Text;
+        DisplayTextSanitizer.SanitizeWhole(_url);
 
     /// <summary>The notes this revision held, as the pane draws them, or empty while they are hidden.</summary>
     internal string DisplayNotes => NotesHidden ? string.Empty : DrawnNotes;
@@ -125,7 +125,7 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
 
     internal bool HasPassword => MaskedLength > 0;
 
-    // What is stored decides, not what is drawn: drawing cuts long text and takes out invisible characters.
+    // What is stored decides, not what is drawn: drawing takes out invisible characters.
     internal bool UsernameDiffers => !string.Equals(_username, _owner.Current.Username, StringComparison.Ordinal);
 
     internal bool UrlDiffers => !string.Equals(_url, _owner.Current.Url, StringComparison.Ordinal);

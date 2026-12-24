@@ -161,7 +161,7 @@
       </FocusAdornerTemplate>
     </Setter>
   </Style>
-  <!-- A note's lines, each wrapping where the row ends, the first level with the label; a hidden one, once shown, reads the same. -->
+  <!-- A value's lines, each wrapping where the row ends, the first level with the label; a hidden one, once shown, reads the same. -->
   <Style Selector="SelectableTextBlock.value.lines">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
@@ -171,12 +171,28 @@
   </Style>
   <Style Selector="ctl|RevealedValue.lines">
     <Setter Property="WrapsShownValue" Value="True" />
-    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
   </Style>
-  <!-- Its icons stay level with its first line, so Hide is still beside the start of a note that is open to its end. -->
-  <Style Selector="ctl|FieldRow.item-field.top-label :is(ctl|FieldCell):not(.in-place) /template/ ctl|HoverActions#Slot">
+  <Style Selector="ctl|RevealedValue.lines:not(.secret)">
+    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
+  </Style>
+  <!-- A secret of more than one line, such as a key, reads in the monospace it is edited in, so it takes the same lines in both. -->
+  <Style Selector="ctl|RevealedValue.lines.secret">
+    <Setter Property="LinesFontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="LinesFontSize" Value="{StaticResource KpFontSizeMono}" />
+  </Style>
+  <!-- Its icons stay level with its first line, so Hide is still beside the start of a note that is open to its end, and in Edit so are its type and its menu. -->
+  <Style Selector="ctl|FieldRow.item-field.top-label :is(ctl|FieldCell) /template/ ctl|HoverActions#Slot">
     <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.top-label /template/ ContentPresenter#Actions">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.top-label ctl|ValueAndType > :is(UserControl)">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
   </Style>
   <!-- Folded, no more lines are laid out than tell whether there are enough to fold. -->
   <Style Selector="ctl|FoldedLines SelectableTextBlock.value.lines">
@@ -224,7 +240,7 @@
   </Style>
   <!-- The value keeps its letter spacing when the text editor takes the place of the selection. -->
   <Style Selector="ctl|FieldRow.item-field.editing ctl|FieldCell.in-place TextBox.bare:not(.mono),
-                   ctl|FieldRow.item-field.editing ctl|UsernameBox.bare /template/ TextBox#PART_TextBox">
+                   ctl|FieldRow.item-field.editing AutoCompleteBox.bare /template/ TextBox#PART_TextBox">
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingValue}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
@@ -485,12 +501,17 @@
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
   </Style>
-  <Style Selector="ctl|SecretEditor.notes-editor.no-actions > ScrollBar">
+  <Style Selector="ctl|SecretEditor.notes-editor.no-actions > ScrollBar,
+                   TextBox.lines.no-actions /template/ ScrollBar,
+                   AutoCompleteBox.lines.no-actions /template/ TextBox#PART_TextBox /template/ ScrollBar">
     <Setter Property="RenderTransform" Value="{StaticResource KpNotesBarToRowEnd}" />
   </Style>
-  <!-- A secret of several lines, such as a private key, in its own monospace and no taller than notes. -->
-  <Style Selector="ctl|SecretEditor.lines:not(.notes-editor)">
+  <!-- Any other secret, such as a private key, in its own monospace and no taller than notes. -->
+  <Style Selector="ctl|SecretEditor.lines:not(.notes-editor), ctl|MaskedInput.lines /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="BarRoom" Value="{StaticResource KpLinesBarRoom}" />
     <Setter Property="MaxHeight" Value="{DynamicResource KpNotesEditorHeight}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
     <Setter Property="Margin" Value="{StaticResource KpNotesEditorMargin}" />
     <Setter Property="VerticalAlignment" Value="Top" />
   </Style>

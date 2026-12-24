@@ -283,16 +283,16 @@ public sealed class DrawnRevealTests
         Assert.False(hidden.Shows(value, style, hidden.Everywhere), "the value is still drawn after the second click");
     });
 
-    /// <summary>A value longer than its cell is cut on its one line, so the cell keeps its width and height, and its tooltip draws it whole without publishing it.</summary>
+    /// <summary>
+    /// A project's variable longer than its cell is cut on its one line, so the row keeps its height, and its tooltip draws it whole without
+    /// publishing it. An item's own values take lines instead (LongValueTests).
+    /// </summary>
     [Fact]
-    public Task A_long_revealed_value_is_cut_within_its_cell_and_drawn_whole_in_its_tooltip() => HeadlessSession.On(() =>
+    public Task A_long_revealed_variable_is_cut_within_its_cell_and_drawn_whole_in_its_tooltip() => HeadlessSession.On(() =>
     {
-        var longValue = new string('x', 150);
-        using var shell = new RenderedShell(seed: vault => vault.AddEntry(new Core.VaultEntry { Title = "long", Username = "me", Password = longValue }));
-        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
-        entries.Selected = entries.Rows.Single(row => row.Title == "long");
-        RenderedShell.Drain();
-        var cell = shell.Named<RevealedValue>("CurrentPassword");
+        var longValue = new string('x', 300);
+        using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "billing", "STRIPE_KEY", longValue));
+        var (cell, _) = shell.Open("env");
         shell.Frame();
         var atRest = cell.Bounds;
 

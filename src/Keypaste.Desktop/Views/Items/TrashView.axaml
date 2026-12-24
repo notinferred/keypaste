@@ -120,17 +120,17 @@
                       <ItemsControl x:Name="TrashFields" ItemsSource="{Binding Item.Fields, FallbackValue={x:Null}}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:RecycledFieldRow">
-                            <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding IsMultiline}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                            <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLines}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
                                           Label="{Binding DisplayName}" ctl:RowKeys.Reads="True">
                               <Panel>
                                 <ctl:CopyableValue Words="True" IsVisible="{Binding IsPlain}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                                   <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.ShowsAllLines, FallbackValue=False}" VerticalAlignment="Center">
-                                    <ctl:SelectableValueText Classes="value" Classes.lines="{Binding IsMultiline}" Text="{Binding DisplayValue}" TextTrimming="CharacterEllipsis" />
+                                    <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" />
                                   </ctl:FoldedLines>
                                 </ctl:CopyableValue>
                                 <ctl:CopyableValue Words="True" Masked="True" IsVisible="{Binding IsRevealable}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                                   <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.ShowsAllLines, FallbackValue=False}" VerticalAlignment="Center">
-                                    <ctl:RevealedValue Classes.lines="{Binding IsMultiline}" Source="{Binding}" MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
+                                    <ctl:RevealedValue Classes="lines" Classes.secret="{Binding !IsMultiline}" Source="{Binding}" MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
                                   </ctl:FoldedLines>
                                 </ctl:CopyableValue>
                                 <!-- What identifies a value that never shows, such as a key's fingerprint, or its dots alone. -->

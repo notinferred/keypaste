@@ -29,7 +29,8 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
             _ => EntryNameSanitizer.Sanitize(field.Name).Text,
         };
         IsMasked = field.Masked;
-        Shown = field.Masked ? string.Empty : DisplayTextSanitizer.Sanitize(field.Value).Text;
+        Shown = field.Masked ? string.Empty : DisplayTextSanitizer.SanitizeWhole(field.Value);
+        IsNote = field.Type == FieldType.Note;
         CopyCommand = new AsyncRelayCommand(() => _field is { } held ? _clipboard.CopyAsync(held.Value, Label) : Task.CompletedTask);
     }
 
@@ -41,6 +42,9 @@ internal sealed class ReceivedFieldRow : ObservableObject, IRevealSource
 
     /// <summary>Whether it is masked until revealed: every type but Text, URL, Email, Date and Checkbox.</summary>
     internal bool IsMasked { get; }
+
+    /// <summary>Whether it is a note, whose lines read as words once revealed.</summary>
+    internal bool IsNote { get; }
 
     /// <summary>A value shown in the clear as drawn, its control characters made visible; empty for a masked one, which <see cref="Reveal"/> draws.</summary>
     internal string Shown { get; private set; }

@@ -228,6 +228,11 @@ public sealed class KeyboardHoldTests
         AssertCarets(shown: false);
         Assert.Equal(Colors.Transparent, Assert.IsAssignableFrom<ISolidColorBrush>(title.SelectionBrush).Color);
 
+        username.Focus();
+        WindowInput.Drain();
+        Assert.True(username.IsFocused);
+        AssertCarets(shown: false);
+
         password.Focus();
         WindowInput.Drain();
         Assert.Equal(default, Part("Surface").BoxShadow);

@@ -251,6 +251,8 @@ internal sealed partial class App : Application, IDisposable
             {
                 _requested?.WindowTaken();
             }
+
+            _shell?.Toasts.IsInView = hold.IsHeld;
         };
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
@@ -1902,7 +1904,8 @@ internal sealed partial class App : Application, IDisposable
             notice,
             Pickers(_window),
             OpenInPlace,
-            WebLaunchers(_window))
+            WebLaunchers(_window),
+            isInView: !KeyboardHold.GetIsElsewhere(_window))
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,

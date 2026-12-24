@@ -131,8 +131,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     {
         null => string.Empty,
         _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString(FieldTypes.ShownDateFormat, CultureInfo.CurrentCulture),
-        _ when IsMultiline => DisplayTextSanitizer.SanitizeWhole(Value),
-        _ => DisplayTextSanitizer.Sanitize(Value, DisplayTextSanitizer.MaximumLength).Text,
+        _ => DisplayTextSanitizer.SanitizeWhole(Value),
     };
 
     /// <summary>Whether a checkbox is checked.</summary>

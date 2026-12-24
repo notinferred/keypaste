@@ -74,6 +74,12 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<double> LineHeightProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(LineHeight), double.NaN);
 
+    internal static readonly StyledProperty<FontFamily?> LinesFontFamilyProperty =
+        AvaloniaProperty.Register<RevealedValue, FontFamily?>(nameof(LinesFontFamily));
+
+    internal static readonly StyledProperty<double> LinesFontSizeProperty =
+        AvaloniaProperty.Register<RevealedValue, double>(nameof(LinesFontSize));
+
     /// <summary>The most lines a value read as lines lays out, or 0 for all of them.</summary>
     internal static readonly StyledProperty<int> MaxLinesProperty =
         AvaloniaProperty.Register<RevealedValue, int>(nameof(MaxLines));
@@ -135,14 +141,14 @@ internal class RevealedValue : Control
     private ITimer? _hides;
     private Window? _window;
     private Rect? _inView;
-    private readonly Paragraphs _paragraphs = new();
+    private readonly WrappedLines _lines = new();
 
     public RevealedValue() => FlowDirection = FlowDirection.LeftToRight;
 
     static RevealedValue()
     {
         AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, WrapsShownValueProperty, MaskSpacingProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontFamilyProperty, LinesFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -197,7 +203,32 @@ internal class RevealedValue : Control
         set => SetValue(MaxLinesProperty, value);
     }
 
-    // A value read as lines, such as a note's, is laid out a paragraph at a time, since a whole long one laid out for each frame takes seconds.
+    /// <summary>The face of a shown value that needs more than one line, so it reads as it does while edited; <see cref="FontFamily"/> when unset.</summary>
+    internal FontFamily? LinesFontFamily
+    {
+        get => GetValue(LinesFontFamilyProperty);
+        set => SetValue(LinesFontFamilyProperty, value);
+    }
+
+    /// <summary>The size of a shown value that needs more than one line, with <see cref="LinesFontFamily"/>.</summary>
+    internal double LinesFontSize
+    {
+        get => GetValue(LinesFontSizeProperty);
+        set => SetValue(LinesFontSizeProperty, value);
+    }
+
+    private bool _takesLines;
+
+    private LineStyle LinesStyle => new(_takesLines ? LinesFontFamily! : FontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush);
+
+    // No row is wide enough for this many characters, so a long value is not laid out whole only to find that it is long.
+    private const int _moreThanALine = 1024;
+
+    private bool FitsOneLine(double width) =>
+        _shown is { Length: < _moreThanALine } shown && !Presentation.SecretField.HasLines(shown)
+        && Layout().WidthIncludingTrailingWhitespace <= width;
+
+    // Only the lines in view are laid out for each frame, since a whole long value takes seconds.
     private bool ReadsAsLines => WrapsShownValue && !double.IsNaN(LineHeight) && _shown is not null;
 
     internal double LineHeight
@@ -206,7 +237,7 @@ internal class RevealedValue : Control
         set => SetValue(LineHeightProperty, value);
     }
 
-    internal double RenderedFontSize => IsRevealed ? ShownFontSize ?? FontSize : FontSize;
+    internal double RenderedFontSize => !IsRevealed ? FontSize : _takesLines ? LinesFontSize : ShownFontSize ?? FontSize;
 
     internal IBrush? Foreground
     {
@@ -386,16 +417,22 @@ internal class RevealedValue : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        var (dot, step) = Dot();
+        var mask = MaskWidth(MaskedLength > 0 ? MaskDots : 0, step);
+
         if (_shown is null || (KeepsMaskRoom && !WrapsShownValue))
         {
-            var (dot, step) = Dot();
-            return new Size(MaskWidth(MaskedLength > 0 ? MaskDots : 0, step), dot.Height);
+            return new Size(mask, dot.Height);
         }
 
         if (ReadsAsLines)
         {
-            _paragraphs.Measure(this, availableSize.Width - ShownEndInset);
-            return new Size(_paragraphs.Width, _paragraphs.Height);
+            var width = Math.Max(1, availableSize.Width - ShownEndInset);
+            _takesLines = false;
+            _takesLines = LinesFontFamily is not null && !FitsOneLine(width);
+            _lines.Measure(_shown, LinesStyle, width, MaxLines);
+            // The lines wrap in the room the row gives. Asking for their own width would show a value's length in the measures of what holds it.
+            return new Size(mask, _lines.Height);
         }
 
         var text = Layout();
@@ -434,7 +471,7 @@ internal class RevealedValue : Control
 
         if (ReadsAsLines)
         {
-            _paragraphs.Draw(this, context, _inView ?? bounds);
+            _lines.Draw(context, _shown!, LinesStyle, _inView ?? bounds);
             return;
         }
 
@@ -523,7 +560,8 @@ internal class RevealedValue : Control
     private void StopShowing()
     {
         _shown = null;
-        _paragraphs.Forget();
+        _takesLines = false;
+        _lines.Forget();
         EffectiveViewportChanged -= OnInViewChanged;
         _inView = null;
         _hides?.Dispose();
@@ -628,7 +666,7 @@ internal class RevealedValue : Control
         }
 
         _shown = source.Reveal();
-        _paragraphs.Forget();
+        _lines.Forget();
 
         if (_shown is null)
         {
@@ -733,6 +771,18 @@ internal class RevealedValue : Control
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(shown);
 
+        foreach (var (start, length, isDigit) in Tinted(shown))
+        {
+            if ((isDigit ? digits : symbols) is { } brush)
+            {
+                text.SetForegroundBrush(brush, start, length);
+            }
+        }
+    }
+
+    /// <summary>Each run of digits and of symbols; letters and spaces, which keep the text's brush, are left out.</summary>
+    internal static IEnumerable<(int Start, int Length, bool IsDigit)> Tinted(string shown)
+    {
         var start = 0;
 
         while (start < shown.Length)
@@ -745,9 +795,9 @@ internal class RevealedValue : Control
                 end++;
             }
 
-            if ((kind == CharacterKind.Digit ? digits : kind == CharacterKind.Symbol ? symbols : null) is { } brush)
+            if (kind != CharacterKind.Letter)
             {
-                text.SetForegroundBrush(brush, start, end - start);
+                yield return (start, end - start, kind == CharacterKind.Digit);
             }
 
             start = end;
@@ -758,93 +808,6 @@ internal class RevealedValue : Control
         char.IsDigit(character) ? CharacterKind.Digit
         : char.IsLetter(character) || char.IsWhiteSpace(character) || char.IsSurrogate(character) || char.GetUnicodeCategory(character) is UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark ? CharacterKind.Letter
         : CharacterKind.Symbol;
-
-    /// <summary>
-    /// Where each paragraph of a value read as lines sits, so only those in view are laid out again to be drawn. It keeps places, never text.
-    /// </summary>
-    private sealed class Paragraphs
-    {
-        private readonly List<(int Start, int Length, double Top)> _places = [];
-        private (double Width, int MaxLines, double Size, FontFamily? Face) _for;
-
-        internal double Width { get; private set; }
-
-        internal double Height { get; private set; }
-
-        internal void Forget()
-        {
-            _places.Clear();
-            _for = default;
-            Width = Height = 0;
-        }
-
-        internal void Measure(RevealedValue cell, double width)
-        {
-            var wanted = (width, cell.MaxLines, cell.RenderedFontSize, cell.FontFamily);
-
-            if (_places.Count > 0 && _for == wanted)
-            {
-                return;
-            }
-
-            Forget();
-            _for = wanted;
-            var shown = cell._shown!;
-            var most = cell.MaxLines > 0 ? cell.MaxLines * cell.LineHeight : double.PositiveInfinity;
-
-            for (var start = 0; start <= shown.Length && Height < most;)
-            {
-                var end = shown.IndexOf('\n', start, StringComparison.Ordinal);
-                end = end < 0 ? shown.Length : end;
-                _places.Add((start, end - start, Height));
-
-                if (end == start)
-                {
-                    Height += cell.LineHeight;
-                }
-                else
-                {
-                    var text = Text(cell, start, end - start);
-                    Width = Math.Max(Width, text.Width);
-                    Height += text.Height;
-                }
-
-                start = end + 1;
-            }
-
-            Height = Math.Min(Height, most);
-        }
-
-        internal void Draw(RevealedValue cell, DrawingContext context, Rect view)
-        {
-            var first = _places.FindLastIndex(place => place.Top <= view.Top);
-
-            for (var i = Math.Max(0, first); i < _places.Count && _places[i].Top < view.Bottom; i++)
-            {
-                if (_places[i] is { Length: > 0 } place)
-                {
-                    context.DrawText(Text(cell, place.Start, place.Length), new Point(0, place.Top));
-                }
-            }
-        }
-
-        private FormattedText Text(RevealedValue cell, int start, int length)
-        {
-            var text = cell.Layout(cell._shown!.Substring(start, length), isValue: true);
-
-            if (_for.Width is > 0 and < double.PositiveInfinity)
-            {
-                text.MaxTextWidth = _for.Width;
-            }
-
-            if (_for.MaxLines > 0)
-            {
-                text.MaxLineCount = _for.MaxLines;
-            }
-
-            return text;
-        }
-    }
 
     private enum CharacterKind
     {

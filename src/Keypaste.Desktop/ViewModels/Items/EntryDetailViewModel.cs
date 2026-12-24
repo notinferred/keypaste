@@ -171,6 +171,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Reference = read.Vault?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
         }
 
+        TitlePaste = new OneLinePaste(clipboard);
+        UsernamePaste = new OneLinePaste(clipboard);
+        UrlPaste = new OneLinePaste(clipboard);
         NewPassword = new SecretField(clipboard);
         NewNotes = new SecretField(clipboard) { TakesLines = true };
         NewNotes.PropertyChanged += (_, _) => OnPropertyChanged(nameof(NotesChanged));
@@ -532,14 +535,26 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool NotesChanged => IsEditing && NewNotes.ChangedSinceLoad;
 
     /// <summary>Why the title typed cannot be used, or null.</summary>
-    /// <remarks>The rejected text is not echoed back unless the sanitizer offers a name it will create.</remarks>
+    /// <remarks>
+    /// The rejected text is not echoed back unless the sanitizer offers a name it will create. A title nobody changed is never refused, since
+    /// another app may have written one keypaste would not create, and the item's other fields must still save.
+    /// </remarks>
     internal string? TitleProblem =>
-        !IsEditing ? null
+        !IsEditing || !TitleChanged ? null
         : DraftTitle.Trim().Length == 0 ? "An item needs a name."
         : EntryNameSanitizer.Sanitize(DraftTitle.Trim()) is { WasAltered: true } sanitized ? $"That is not a name keypaste will create. Try '{sanitized.Text}'."
         : null;
 
     internal bool HasTitleProblem => TitleProblem is not null;
+
+    private bool TitleChanged => DraftTitle != _editOpenedWith.Title && DraftTitle.Trim() != _editOpenedWith.Title;
+
+    /// <summary>What a paste into each box of one line does.</summary>
+    internal OneLinePaste TitlePaste { get; }
+
+    internal OneLinePaste UsernamePaste { get; }
+
+    internal OneLinePaste UrlPaste { get; }
 
     /// <summary>What a new title can do to what agents see, said only while an attached agent sees the item by its title and the title typed is new, or null.</summary>
     /// <remarks>
@@ -547,7 +562,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// can take the item out of its view; THREATS.md T-13 records that keypaste does not prevent this, so it is a line on the form, never a refusal.
     /// </remarks>
     internal string? RenameAgentNote =>
-        IsEditing && DraftTitle.Trim() != _editOpenedWith.Title && SeeingByName is { Count: > 0 } agents
+        IsEditing && TitleChanged && SeeingByName is { Count: > 0 } agents
             ? $"{string.Join(", ", agents)} sees {UnnamedItem.Shown(Title, Url, Username)} by its title; renaming it can hide it from {string.Join(", ", agents)}."
             : null;
 
@@ -1487,11 +1502,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// </para>
     /// </remarks>
     internal string DisplayUsername =>
-        DisplayTextSanitizer.Sanitize(Username, DisplayTextSanitizer.MaximumLength).Text;
+        DisplayTextSanitizer.SanitizeWhole(Username);
 
     /// <summary>The URL as the pane draws it. Separate from <see cref="Url"/> for the same reason.</summary>
     internal string DisplayUrl =>
-        DisplayTextSanitizer.Sanitize(Url, DisplayTextSanitizer.MaximumLength).Text;
+        DisplayTextSanitizer.SanitizeWhole(Url);
 
     /// <summary>The notes as the pane draws it. Separate from <see cref="Notes"/> likewise.</summary>
     internal string DisplayNotes =>
@@ -1781,6 +1796,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Variable = null;
         DraftTag = string.Empty;
         NewPassword.Dispose();
+        TitlePaste.Dispose();
+        UsernamePaste.Dispose();
+        UrlPaste.Dispose();
         History.Dispose();
         Attachments.Dispose();
 
@@ -1850,7 +1868,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Opens the URL in the default browser, its placeholders filled in.</summary>
     [RelayCommand(CanExecute = nameof(OpensUrl))]
-    private async Task OpenUrlAsync() => await OpenAddressAsync(Url, "The URL", DisplayUrl).ConfigureAwait(true);
+    private async Task OpenUrlAsync() => await OpenAddressAsync(Url, "The URL").ConfigureAwait(true);
 
     /// <summary>Opens a web-address field in the default browser, its placeholders filled in, as the URL opens.</summary>
     internal async Task OpenFieldAsync(EntryFieldRow row)
@@ -1859,11 +1877,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (row.Value is { } stored)
         {
-            await OpenAddressAsync(stored, row.DisplayName, row.DisplayValue).ConfigureAwait(true);
+            await OpenAddressAsync(stored, row.DisplayName).ConfigureAwait(true);
         }
     }
 
-    private async Task OpenAddressAsync(string stored, string what, string shown)
+    private async Task OpenAddressAsync(string stored, string what)
     {
         if (Filled(vault => vault.FillPlaceholders(Name, stored), what, "opened") is not { } url)
         {
@@ -1878,7 +1896,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         if (!await LaunchAsync(address).ConfigureAwait(true))
         {
-            Report($"Your system didn't open {shown}. Copy it and paste it into your browser.");
+            Report($"Your system didn't open {DisplayTextSanitizer.Sanitize(stored).Text}. Copy it and paste it into your browser.");
         }
     }
 
@@ -2531,7 +2549,15 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         ?? AllEditedFields.Select(row => row.NameProblem).FirstOrDefault(problem => problem is not null)
         ?? AllEditedFields.Select(row => row.ValueProblem()).FirstOrDefault(problem => problem is not null);
 
-    partial void OnDraftTitleChanged(string value) => ForgetSolvedProblem();
+    partial void OnDraftTitleChanged(string value)
+    {
+        TitlePaste.Forget();
+        ForgetSolvedProblem();
+    }
+
+    partial void OnDraftUsernameChanged(string value) => UsernamePaste.Forget();
+
+    partial void OnDraftUrlChanged(string value) => UrlPaste.Forget();
 
     // The notice goes once what it asks for is done.
     private void ForgetSolvedProblem()
@@ -2557,6 +2583,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         Loosening = null;
         _usedInEdit = false;
         _passwordFromPopover = false;
+        TitlePaste.Forget();
+        UsernamePaste.Forget();
+        UrlPaste.Forget();
         NewPassword.EndEdit();
         NewNotes.EndEdit();
         DisposeEditedFields();
@@ -2766,13 +2795,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>The core change the edit's inputs make: only what differs from what the form opened with.</summary>
     private ItemEdit ComposeEdit()
     {
-        var title = DraftTitle.Trim();
         var opened = new HashSet<string>(_editOpenedTags, StringComparer.Ordinal);
         var drafted = DraftTags.Select(chip => chip.Tag).ToList();
 
         return new ItemEdit
         {
-            Title = title != _editOpenedWith.Title ? title : null,
+            Title = TitleChanged ? DraftTitle.Trim() : null,
             Username = DraftUsername != _editOpenedWith.Username ? DraftUsername : null,
             Url = DraftUrl != _editOpenedWith.Url ? DraftUrl : null,
             Notes = NotesChanged ? NewNotes.Compose() : null,
