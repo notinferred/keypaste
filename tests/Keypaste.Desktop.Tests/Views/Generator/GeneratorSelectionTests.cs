@@ -160,6 +160,64 @@ public sealed class GeneratorSelectionTests
         }
     });
 
+    /// <summary>These values wrap to more lines drawn with their symbols coloured than they would in one colour.</summary>
+    [Theory]
+    [InlineData(100, """&/=TqU[K|wxLZM|c;~$z/:~c%R{$TgpKx~!_cEB<P&jw[?ALmsG&YNq(.*;$Zr)[g,o!.r~N@&/h*&j[pMSA#M,/?_}xR#Ax.spfZ%Z{s{f[$hmiX<Nm$UsYaC:ew^<~ERwQRewP:Yi-F{k%Y.$UopXu~Uev,U!Q>fQm/!VT#~yeLNrfsmKKbE/q]cQ>~b@w>W=zH|)>uk[o(S+QC~c%jqPVvyt+kYU@Bbh(^)@uvMq)N!zDt~Ya|>n=hp7i*h,!""")]
+    [InlineData(200, """&/=TqU[K|wxLZM|c;~$z/:~c%R{$TgpKx~!_cEB<P&jw[?ALmsG&YNq(.*;$Zr)[g,o!.r~N@&/h*&j[pMSA#M,/?_}xR#Ax.spfZ%Z{s{f[$hmiX<Nm$UsYaC:ew^<~ERwQRewP:Yi-F{k%Y.$UopXu~Uev,U!Q>fQm/!VT#~yeLNrfsmKKbE/q]cQ>~b@w>W=zH|)>uk[o(S+QC~c%jqPVvyt+kYU@Bbh(^)@uvMq)N!zDt~Ya|>n=hp7i*h,!""")]
+    [InlineData(100, """x%;qUou}BEP/%cg[j:_MrVPg~LQTDPxtPe%)QH:@/T,YNJCPJY_f?h?^q+qi#^V:guyZBpE%~h##-)WThai_*sKGv|%*s-~i||Rsk&nusef^Jj<zp!a@W/i;/[CCP@MtiU%_CCHD::R$m->kbESV-AQn(#GsC?_VV.X;Jq<.rZ/-xJ^f{sBij[P=eR)%}qadh<hAki%.H^CiR_(J<BykL!K$A./]yv)bZ=!ABE{.RQ$GTFtx!L*X[;VLPG7zx+Rn""")]
+    [InlineData(200, """x%;qUou}BEP/%cg[j:_MrVPg~LQTDPxtPe%)QH:@/T,YNJCPJY_f?h?^q+qi#^V:guyZBpE%~h##-)WThai_*sKGv|%*s-~i||Rsk&nusef^Jj<zp!a@W/i;/[CCP@MtiU%_CCHD::R$m->kbESV-AQn(#GsC?_VV.X;Jq<.rZ/-xJ^f{sBij[P=eR)%}qadh<hAki%.H^CiR_(J<BykL!K$A./]yv)bZ=!ABE{.RQ$GTFtx!L*X[;VLPG7zx+Rn""")]
+    public Task The_keyboard_and_the_pointer_select_the_character_drawn_where_the_highlight_is(int zoom, string value) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        try
+        {
+            using var shell = new RenderedShell("keypaste-generator-lines-");
+            shell.Window.MinWidth = 720;
+            shell.Window.Width = 720;
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            shell.Settle();
+            var preview = shell.Named<SelectableReveal>("GeneratedValue");
+            var scroll = shell.Named<ScrollViewer>("GeneratedValueBox");
+            preview.Source = new FixedValue(value);
+            preview.BeginReveal();
+            shell.Settle();
+            Assert.True(preview.Focus(NavigationMethod.Tab));
+            Press(shell, PhysicalKey.End, RawInputModifiers.Control);
+            Assert.Equal(scroll.Extent.Height, scroll.Offset.Y + scroll.Viewport.Height, 1.0);
+
+            // The one digit is the only character drawn in the digits' brush, so its place is read from the picture, never from a layout.
+            var digit = value.IndexOf('7', StringComparison.Ordinal);
+            for (var at = value.Length; at > digit + 1; at--)
+            {
+                Press(shell, PhysicalKey.ArrowLeft, RawInputModifiers.None);
+            }
+
+            Press(shell, PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+            Assert.Equal((digit, 1), (preview.SelectionStart, preview.SelectionLength));
+            var drawn = Painted(shell, preview, RevealedValue.DigitBrushProperty);
+            AssertHighlighted();
+
+            var row = drawn.Center.Y;
+            shell.Window.MouseDown(new Point(drawn.Left, row), MouseButton.Left);
+            shell.Window.MouseMove(new Point(drawn.Right, row), RawInputModifiers.LeftMouseButton);
+            shell.Window.MouseUp(new Point(drawn.Right, row), MouseButton.Left);
+            shell.Settle();
+            Assert.Equal((digit, 1), (preview.SelectionStart, preview.SelectionLength));
+            AssertHighlighted();
+
+            void AssertHighlighted()
+            {
+                var highlight = Painted(shell, preview, SelectableReveal.SelectionBrushProperty);
+                Assert.True(highlight.Contains(drawn), $"The digit is drawn at {drawn} and the highlight at {highlight}.");
+                Assert.True(highlight.Width < 2 * drawn.Width && highlight.Height < 2 * drawn.Height, $"The highlight at {highlight} covers more than the digit at {drawn}.");
+            }
+        }
+        finally
+        {
+            InterfaceZoom.ActualSize();
+        }
+    });
+
     [Theory]
     [InlineData(FlowDirection.LeftToRight)]
     [InlineData(FlowDirection.RightToLeft)]
@@ -448,8 +506,8 @@ public sealed class GeneratorSelectionTests
         shell.Shell.GeneratorPopover!.Generator.Length = 256;
         shell.Settle();
         var preview = shell.Named<SelectableReveal>("GeneratedValue");
-        using var layout = new TextLayout(preview.Rendered, new Typeface(preview.FontFamily), preview.RenderedFontSize, preview.Foreground,
-            TextAlignment.Left, TextWrapping.Wrap, maxWidth: preview.Bounds.Width);
+        using var layout = new LineStyle(preview.FontFamily, preview.RenderedFontSize, preview.LineHeight, preview.Foreground, preview.DigitBrush, preview.SymbolBrush)
+            .Layout(preview.Rendered, preview.Bounds.Width, 0);
         Assert.True(layout.TextLines.Count > 2);
         Assert.True(preview.Focus(NavigationMethod.Tab));
         Press(shell, end, modifiers);
@@ -469,6 +527,61 @@ public sealed class GeneratorSelectionTests
         Press(shell, PhysicalKey.C, modifiers == RawInputModifiers.None ? RawInputModifiers.Control : modifiers);
         Assert.True(shell.Clipboard.Content == preview.Rendered);
     });
+
+    /// <summary>Where <paramref name="brush"/> paints in the window: the pixels that change once it paints nothing.</summary>
+    private static Rect Painted(RenderedShell shell, SelectableReveal preview, StyledProperty<IBrush?> brush)
+    {
+        var painting = preview.GetValue(brush);
+        var with = Pixels();
+        preview.SetValue(brush, Brushes.Transparent);
+        var without = Pixels();
+        preview.SetValue(brush, painting);
+        shell.Settle();
+
+        Rect? painted = null;
+        for (var y = 0; y < with.Length; y++)
+        {
+            for (var x = 0; x < with[y].Length / 4; x++)
+            {
+                if (!with[y].AsSpan(4 * x, 4).SequenceEqual(without[y].AsSpan(4 * x, 4)))
+                {
+                    var pixel = new Rect(x, y, 1, 1);
+                    painted = painted?.Union(pixel) ?? pixel;
+                }
+            }
+        }
+
+        Assert.NotNull(painted);
+        var scale = shell.Window.RenderScaling;
+        return new Rect(painted.Value.TopLeft / scale, painted.Value.Size / scale);
+
+        byte[][] Pixels()
+        {
+            shell.Settle();
+            using var frame = shell.Window.CaptureRenderedFrame()!;
+            return FramePixels.Read(frame, pixels =>
+            {
+                var rows = new byte[frame.PixelSize.Height][];
+                for (var y = 0; y < rows.Length; y++)
+                {
+                    rows[y] = pixels.Row(y).ToArray();
+                }
+
+                return rows;
+            });
+        }
+    }
+
+    private sealed class FixedValue(string value) : IRevealSource
+    {
+        public int MaskedLength => value.Length;
+
+        public string? Reveal() => value;
+
+        public void Conceal()
+        {
+        }
+    }
 
     private static void Press(RenderedShell shell, PhysicalKey key, RawInputModifiers modifiers)
     {

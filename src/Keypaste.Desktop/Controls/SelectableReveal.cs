@@ -221,27 +221,48 @@ internal sealed class SelectableReveal : RevealedValue
         return bounds.WithX(Math.Min(bounds.X, Math.Max(0, Bounds.Width - 1)));
     }
 
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (!IsRevealed)
+        {
+            return base.MeasureOverride(availableSize);
+        }
+
+        using var text = Lines(availableSize.Width);
+        return new Size(text.Width, text.Height);
+    }
+
     public override void Render(DrawingContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (IsFocused && IsRevealed)
+
+        if (!IsRevealed)
         {
-            using var text = Lines();
-            if (SelectionLength > 0 && SelectionBrush is { } selection)
-            {
-                SecretSelection.Highlight(context, text, selection, SelectionStart, SelectionLength, default);
-            }
-            else if (CaretBrush is { } caret)
-            {
-                context.FillRectangle(caret, CaretBounds(text));
-            }
+            base.Render(context);
+            return;
         }
 
-        base.Render(context);
+        // Hit testing follows what is drawn, so the whole box takes the pointer and not only the letters.
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        using var text = Lines();
+
+        if (IsFocused && SelectionLength > 0 && SelectionBrush is { } selection)
+        {
+            SecretSelection.Highlight(context, text, selection, SelectionStart, SelectionLength, default);
+        }
+        else if (IsFocused && CaretBrush is { } caret)
+        {
+            context.FillRectangle(caret, CaretBounds(text));
+        }
+
+        text.Draw(context, default);
     }
 
-    private TextLayout Lines() =>
-        new(Rendered, new Typeface(FontFamily), RenderedFontSize, Foreground, TextAlignment.Left, TextWrapping.Wrap, maxWidth: Math.Max(1, Bounds.Width));
+    private TextLayout Lines() => Lines(Bounds.Width);
+
+    // The value is drawn, measured and pointed at through this one layout: its coloured runs can wrap where one colour would not.
+    private TextLayout Lines(double width) =>
+        new LineStyle(FontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush).Layout(Rendered, Math.Max(1, width), 0);
 
     // A keyboard stop needs a name. A control peer has no text, value or selection provider.
     protected override AutomationPeer OnCreateAutomationPeer() => new ControlAutomationPeer(this);
