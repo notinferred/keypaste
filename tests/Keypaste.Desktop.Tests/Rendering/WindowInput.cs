@@ -91,12 +91,17 @@ internal static class WindowInput
     }
 
     /// <summary>What the platform does when the window stops being the one in front.</summary>
-    internal static void Deactivate(Window window)
+    internal static void Deactivate(Window window) => Tell(window, "Deactivated");
+
+    /// <summary>What the platform does when a window comes to the front from another app: that window alone is told, since no other of keypaste's was in front.</summary>
+    internal static void ActivateFromAnotherApp(Window window) => Tell(window, "Activated");
+
+    private static void Tell(Window window, string change)
     {
-        var deactivated = (Action)typeof(Avalonia.Platform.IWindowBaseImpl)
-            .GetProperty("Deactivated", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
+        var tell = (Action)typeof(Avalonia.Platform.IWindowBaseImpl)
+            .GetProperty(change, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!
             .GetValue(window.PlatformImpl)!;
-        deactivated();
+        tell();
         Drain();
     }
 

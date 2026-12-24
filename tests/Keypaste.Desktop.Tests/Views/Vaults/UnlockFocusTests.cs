@@ -12,6 +12,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
 using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
@@ -301,6 +302,35 @@ public sealed class UnlockFocusTests
         WindowInput.Drain();
         WindowInput.Type(window, "a");
         Assert.Equal(1, model.MaskedLength);
+        window.Close();
+    });
+
+    /// <summary>A form that came to ask for another field while a prompt was in front gives that field the keyboard once the person comes to the lock, the prompt still open.</summary>
+    [Fact]
+    public Task A_field_asked_for_behind_a_prompt_has_the_keyboard_once_the_person_comes_to_the_lock() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        var picker = new FakeVaultFilePicker { NewPath = Path.Combine(fixture.Home, "created.kdbx") };
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, picker, () => { });
+        var prompt = new Window();
+        var window = new MainWindow { AppWindows = () => [prompt] };
+        window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = model };
+        window.Show();
+        WindowInput.Drain();
+        prompt.Show();
+        prompt.Activate();
+        WindowInput.Deactivate(window);
+
+        model.StartCreateAsync().GetAwaiter().GetResult();
+        WindowInput.Deactivate(prompt);
+        Assert.False(Field(window, "NewPassword").IsKeyboardFocusWithin);
+
+        WindowInput.ActivateFromAnotherApp(window);
+        Assert.True(prompt.IsVisible);
+        Assert.True(Field(window, "NewPassword").IsKeyboardFocusWithin);
+        prompt.Close();
         window.Close();
     });
 
