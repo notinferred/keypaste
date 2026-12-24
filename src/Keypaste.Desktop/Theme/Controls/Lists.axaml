@@ -228,6 +228,14 @@
       <Style Selector="^.nav">
         <Setter Property="ItemContainerTheme" Value="{StaticResource SidebarRow}" />
       </Style>
+      <!-- A recycling panel adds a place that comes later after the others, which is the order a screen reader walks. -->
+      <Style Selector="^.foot">
+        <Setter Property="ItemsPanel">
+          <ItemsPanelTemplate>
+            <StackPanel />
+          </ItemsPanelTemplate>
+        </Setter>
+      </Style>
       <Style Selector="^.nav.foot">
         <Setter Property="ItemContainerTheme" Value="{StaticResource SidebarFootRow}" />
       </Style>

@@ -474,6 +474,23 @@ public sealed class AppSettingsTests : IDisposable
     /// are read as nothing this build knows and left in the file as written, as any section another build wrote is.
     /// </summary>
     [Fact]
+    public void Hidden_suggestions_are_kept_one_section_each_and_a_kind_a_later_version_wrote_stays_as_it_was()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[hidden_suggestion]]\nkind = \"from-later\"\nsince = \"2.0\"\n");
+        var read = AppSettings.Load(SettingsFile);
+        Assert.Equal(["from-later"], read.HiddenSuggestions);
+
+        Assert.True(AppSettings.Save(SettingsFile, read with { HiddenSuggestions = [.. read.HiddenSuggestions, "import"] }));
+        // A form's older copy, which holds neither, drops neither.
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Default));
+
+        Assert.Equal(["from-later", "import"], AppSettings.Load(SettingsFile).HiddenSuggestions.Order(StringComparer.Ordinal));
+        var lines = File.ReadAllText(SettingsFile).Split('\n');
+        Assert.Equal(2, lines.Count(line => line == "[[hidden_suggestion]]"));
+        Assert.Single(lines, line => line.StartsWith("since = \"2.0\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_tour_or_terminal_section_an_earlier_build_wrote_is_left_as_it_was_written()
     {
         File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n\n[[tour]]\nseen = 1\n\n[[terminal]]\nlink_answered = 1\n");

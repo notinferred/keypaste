@@ -253,6 +253,15 @@ internal static class UseText
     /// <summary>A Security finding's keys: how many, and the item whose notes hold them.</summary>
     internal static string KeysInNotes(int count, string item) => Plural(count, Strings.NKeysInTheNotesOfValueOne, Strings.NKeysInTheNotesOfValue, item);
 
+    /// <summary>"Keys left in 4 notes".</summary>
+    internal static string KeysLeftIn(int notes) => Plural(notes, Strings.KeysLeftInNNotesOne, Strings.KeysLeftInNNotes);
+
+    /// <summary>What a suggestion offers of an AI tool, by its own name: "Let Claude Code ask for secrets".</summary>
+    internal static string LetAsk(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.LetValueAskForSecrets, tool);
+
+    /// <summary>"Touch ID wasn't turned on".</summary>
+    internal static string NotTurnedOn(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWasntTurnedOn, name);
+
     /// <summary>What the receive sheet asks before fetching a link made on another host.</summary>
     internal static string ShareFromHost(string host) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromHostValue, host);
 

@@ -49,6 +49,7 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Search;
@@ -2835,6 +2836,7 @@ internal static partial class ScreenDrawing
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
+        shell.Suggestions.List(EverySuggestion());
 
         foreach (var destination in Destinations.All)
         {
@@ -3297,6 +3299,16 @@ internal static partial class ScreenDrawing
         signingIn.CancelCommand.Press();
         TestAccount.SignIn(home);
     }
+
+    // Every line at its longest, so its place stands in the sidebar of every screen drawn here.
+    private static Suggestion[] EverySuggestion() =>
+    [
+        new(SetUpKind.QuickUnlock, "fingerprint", Strings.UnlockWithWindowsHello, Strings.OpenThisVaultWithWindowsHelloAfterItLocks, Strings.TurnOn, () => Task.CompletedTask),
+        new(SetUpKind.Browser, "globe", Strings.FillLoginsInYourBrowser, Strings.InstallOrConnectTheKeypasteExtension, Strings.Connect, () => Task.CompletedTask),
+        new(SetUpKind.AITool, "shield", UseText.LetAsk("Claude Desktop"), Strings.ItAsksYouEachTimeUnlessYouAllowMore, Strings.Connect, () => Task.CompletedTask),
+        new(SetUpKind.Import, "download", Strings.BringInYourPasswords, Strings.FromOtherAppsOrAFile, Strings.Import, () => Task.CompletedTask),
+        new(SetUpKind.NoteKeys, "file-text", UseText.KeysLeftIn(1234), Strings.MoveThemIntoHiddenFields, Strings.Review, () => Task.CompletedTask),
+    ];
 
     /// <summary>A place is named by its digit; a screen under one by its place's digit and both names.</summary>
     private static string ScreenName(Destination destination) =>

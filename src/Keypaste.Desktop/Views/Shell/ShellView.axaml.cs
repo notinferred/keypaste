@@ -478,7 +478,7 @@ internal sealed partial class ShellView : UserControl
     {
         var rail = _shell is { ShowsRail: true };
         return (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? PlacesList.ContainerFromItem(row)
-            : _shell?.SelectedFootPlace is { } place ? this.FindControl<ListBox>(rail ? "RailFoot" : "FootNav")!.ContainerFromItem(place)
+            : _shell?.SelectedFootPlace is { } place ? FootList.ContainerFromItem(place)
             : null;
     }
 
@@ -492,6 +492,7 @@ internal sealed partial class ShellView : UserControl
             _shell.NewMenuRequested -= OnNewMenuRequested;
             _shell.PropertyChanged -= OnShellChanged;
             _shell.SidebarRedrawing -= HoldSidebarKeyboard;
+            _shell.PageChanging -= HoldPageKeyboard;
             _shell.VaultMoved -= RevealedValue.HideShown;
         }
 
@@ -504,6 +505,7 @@ internal sealed partial class ShellView : UserControl
             _shell.NewMenuRequested += OnNewMenuRequested;
             _shell.PropertyChanged += OnShellChanged;
             _shell.SidebarRedrawing += HoldSidebarKeyboard;
+            _shell.PageChanging += HoldPageKeyboard;
             _width = Bounds.Width;
             _shell.IsNarrow = _width > 0 && _width < WindowChrome.RailBelow;
         }
@@ -604,11 +606,22 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
+    /// <summary>A page that goes with the keyboard on it leaves the keyboard on the place now open, as opening that place from the sidebar does.</summary>
+    private void HoldPageKeyboard()
+    {
+        if (HeldKeyboard.In(this.FindControl<Border>("ContentArea")!) is { } held)
+        {
+            // After what the new page, or a sheet over it, takes the keyboard for itself.
+            Dispatcher.UIThread.Post(() => _ = held.GiveTo(held.Control) || held.GiveTo(ChosenRow()), DispatcherPriority.Background);
+        }
+    }
+
     private void HoldSidebarKeyboard()
     {
-        if (_heldInSidebar is null && HeldKeyboard.In(PlacesList) is { } held)
+        if (_heldInSidebar is null && (HeldKeyboard.In(PlacesList) ?? HeldKeyboard.In(FootList)) is { } held)
         {
             _heldInSidebar = (held, held.Control.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext);
+            Dispatcher.UIThread.Post(ReturnKeyboardToSidebar, DispatcherPriority.Loaded);
         }
     }
 
@@ -621,8 +634,9 @@ internal sealed partial class ShellView : UserControl
         }
 
         _heldInSidebar = null;
-        var places = PlacesList;
-        var row = places.Items.FirstOrDefault(row => ShellViewModel.IsSamePlace(row, held.Row)) is { } same ? places.ContainerFromItem(same) : null;
+        var row = new[] { PlacesList, FootList }
+            .Select(list => list.Items.FirstOrDefault(row => ShellViewModel.IsSamePlace(row, held.Row)) is { } same ? list.ContainerFromItem(same) : null)
+            .FirstOrDefault(row => row is not null);
 
         // Projects' + is a button in its row.
         var control = held.Keyboard.Control is Button { Name: { } name } ? row?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name) : null;
@@ -634,6 +648,8 @@ internal sealed partial class ShellView : UserControl
     }
 
     private ListBox PlacesList => this.FindControl<ListBox>(_shell is { ShowsRail: true } ? "RailNav" : "Nav")!;
+
+    private ListBox FootList => this.FindControl<ListBox>(_shell is { ShowsRail: true } ? "RailFoot" : "FootNav")!;
 
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -669,7 +685,6 @@ internal sealed partial class ShellView : UserControl
                 {
                     this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
                     this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailRow;
-                    ReturnKeyboardToSidebar();
                 },
                 DispatcherPriority.Loaded);
         }

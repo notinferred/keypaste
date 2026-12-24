@@ -11,8 +11,11 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
@@ -21,6 +24,7 @@ using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
 
@@ -182,6 +186,27 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "QUEUE_URL"), "QUEUE_URL"));
         Assert.Empty(EnvResolution.List(_personal.Session.Unlocked!, "acme-api", "dev").Variables);
     }
+
+    /// <summary>Suggestions' Connect connects the tool to the vault in view, whichever vault Agents showed last.</summary>
+    [Fact]
+    public Task Connect_in_Suggestions_reaches_the_vault_in_view() => HeadlessSession.On(async () =>
+    {
+        UnlockBoth();
+        var computer = new FakeTools(Path.Combine(_fixture.Home, "computer")).ClaudeCode(connected: false);
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock, post: UiThread.Post) { Vaults = _vaults, Tools = () => computer.Connector() };
+        shell.LookForSuggestions();
+        await shell.LookingForSuggestions;
+        WindowInput.Drain();
+        shell.Current = Destinations.Of(DestinationKind.AgentActivity);
+        ShowIn(shell, "acme", ItemPlace.All);
+
+        await shell.Suggestions.Rows.Single(row => row.Suggestion.Kind == SetUpKind.AITool).ActCommand.ExecuteAsync(null);
+
+        var agents = Assert.IsType<AgentActivityViewModel>(shell.Content);
+        await Eventually.HoldsAsync(() => agents.Connection is { AddedLines.Length: > 0 }, _connect, () => $"Connect planned nothing: {agents.Connection?.Message}");
+        Assert.Contains("acme.kdbx", agents.Connection!.AddedLines, StringComparison.Ordinal);
+        Assert.DoesNotContain("test.kdbx", agents.Connection.AddedLines, StringComparison.Ordinal);
+    });
 
     /// <summary>Your change to the second vault meeting another program's change to the same item is merged and saved there, the notice naming that vault.</summary>
     [Fact]

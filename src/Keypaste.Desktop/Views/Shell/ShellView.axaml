@@ -20,6 +20,8 @@
              xmlns:vault="using:Keypaste.Desktop.Views.Vaults"
              xmlns:gen="using:Keypaste.Desktop.Views.Generator"
              xmlns:searchviews="using:Keypaste.Desktop.Views.Search"
+             xmlns:suggestions="using:Keypaste.Desktop.Views.Suggestions"
+             xmlns:suggestionsvm="using:Keypaste.Desktop.ViewModels.Suggestions"
              xmlns:ctl="using:Keypaste.Desktop.Controls"
              xmlns:plat="using:Keypaste.Desktop.Platform"
              x:Class="Keypaste.Desktop.Views.Shell.ShellView"
@@ -40,6 +42,10 @@
 
     <DataTemplate DataType="projectsvm:EnvSetsViewModel">
       <projects:EnvSetsView />
+    </DataTemplate>
+
+    <DataTemplate DataType="suggestionsvm:SuggestionsViewModel">
+      <suggestions:SuggestionsView />
     </DataTemplate>
 
     <DataTemplate DataType="itemsvm:TrashViewModel">
@@ -205,7 +211,7 @@
           <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
-        <!-- The sidebar: the vault's heading and its menu, the places in one list, so the arrow keys walk it, and Security, Agents and Settings at its foot. -->
+        <!-- The sidebar: the vault's heading and its menu, the places in one list, so the arrow keys walk it, and Suggestions while it lists something, Security, Agents and Settings at its foot. -->
         <Border Name="Sidebar" Grid.Column="0" Classes="side-pane" IsVisible="{Binding ShowsSidebar}">
           <DockPanel KeyboardNavigation.TabNavigation="Local">
 

@@ -103,6 +103,8 @@ public sealed record AppSettings
     internal const string AccountVaultPathKey = "path";
     internal const string QuickUnlockOffSectionName = "quick_unlock_off";
     internal const string QuickUnlockOffVaultKey = "vault";
+    internal const string HiddenSuggestionSectionName = "hidden_suggestion";
+    internal const string HiddenSuggestionKindKey = "kind";
     internal const string UpdatesSectionName = "updates";
     internal const string CheckForUpdatesKey = "check_automatically";
     internal const string InstallUpdatesKey = "install_automatically";
@@ -145,6 +147,7 @@ public sealed record AppSettings
 
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
     private const string _accountVaultComment = "a vault the local account holds";
+    private const string _hiddenSuggestionComment = "a suggestion hidden in the desktop app";
     private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
@@ -231,6 +234,10 @@ public sealed record AppSettings
     /// <summary>The vaults whose Windows Hello or Touch ID the person turned off in Settings, each a full path, so a password unlock never offers it again.</summary>
     /// <remarks>One <c>[[quick_unlock_off]]</c> section each; only turning it on in Settings removes a vault.</remarks>
     public IReadOnlyList<string> QuickUnlockOff { get; init; } = [];
+
+    /// <summary>The kinds of suggestion the person hid from the desktop's Suggestions, each once; a kind this version doesn't know is among them.</summary>
+    /// <remarks>One <c>[[hidden_suggestion]]</c> section each. Saving adds sections and never drops or changes one, since a line is hidden for good.</remarks>
+    public IReadOnlyList<string> HiddenSuggestions { get; init; } = [];
 
     /// <summary>How many days before an item expires Recommendations lists it, 0 for never.</summary>
     /// <value>Never above <see cref="MaximumExpiryReminderDays"/>; a longer period is shortened on the way in.</value>
@@ -516,6 +523,11 @@ public sealed record AppSettings
             settings = settings with { QuickUnlockOff = off };
         }
 
+        if (HiddenSuggestionsIn(document) is { Count: > 0 } hidden)
+        {
+            settings = settings with { HiddenSuggestions = hidden };
+        }
+
         return true;
     }
 
@@ -781,6 +793,11 @@ public sealed record AppSettings
                 writer.BlankLine().Table(QuickUnlockOffSectionName).Text(QuickUnlockOffVaultKey, RecentVaults.Portable(vault), _quickUnlockOffComment);
             }
 
+            foreach (var kind in settings.HiddenSuggestions.Except(HiddenSuggestionsIn(existing), StringComparer.Ordinal).Where(kind => writer.CanWrite(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment)))
+            {
+                writer.BlankLine().Table(HiddenSuggestionSectionName).Text(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment);
+            }
+
             foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
@@ -911,6 +928,14 @@ public sealed record AppSettings
     private static bool IsAccountVaultSection(TomlTable table) => string.Equals(table.Name, AccountVaultSectionName, StringComparison.Ordinal);
 
     private static bool IsQuickUnlockOffSection(TomlTable table) => string.Equals(table.Name, QuickUnlockOffSectionName, StringComparison.Ordinal);
+
+    private static List<string> HiddenSuggestionsIn(TomlDocument document) =>
+    [
+        .. document.Tables.Where(table => string.Equals(table.Name, HiddenSuggestionSectionName, StringComparison.Ordinal))
+            .Select(table => TextOf(table, HiddenSuggestionKindKey))
+            .OfType<string>()
+            .Distinct(StringComparer.Ordinal),
+    ];
 
     private static bool IsRetiredKindsUsedSection(TomlTable table) => string.Equals(table.Name, Upgrades.AppSettingsUpgrade.KindsUsedSectionName, StringComparison.Ordinal);
 

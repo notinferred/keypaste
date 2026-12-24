@@ -42,6 +42,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     private readonly AppAuthority? _authority;
     private readonly ClientConnector? _connector;
+    private McpClient? _connects;
     private readonly ClipboardCountdown? _clipboard;
     private readonly IWebLauncher? _web;
     private readonly string _auditPath;
@@ -137,6 +138,9 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>Shows another vault's agents and rules, set by the shell.</summary>
     internal Action<VaultChoice>? ShowVault { get; init; }
+
+    /// <summary>Takes what each look at this computer's AI tools found, set by the shell.</summary>
+    internal Action<IReadOnlyList<McpToolFinding>>? Found { get; init; }
 
     /// <summary>The agent whose detail is drawn, or null while the list is empty.</summary>
     [ObservableProperty]
@@ -255,6 +259,30 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     /// <summary>Opens the Connect sheet: the tools found, and the entry for a tool set up by hand.</summary>
     [RelayCommand]
     internal void StartConnect() => OpenSheet(string.Empty);
+
+    /// <summary>Opens a tool's part of the Connect sheet, as its row's Connect does, once the look has listed it; a tool no longer found leaves the list in view.</summary>
+    internal void Connect(McpClient tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+
+        _connects = tool;
+        ConnectPicked();
+    }
+
+    private void ConnectPicked()
+    {
+        if (IsLooking || _connects is not { } tool)
+        {
+            return;
+        }
+
+        _connects = null;
+
+        if (!HasSheet && _rows.FirstOrDefault(row => row.Tool?.Id == tool.Id) is { OffersConnect: true } row)
+        {
+            Open(row, removes: false);
+        }
+    }
 
     /// <summary>Opens the Connect sheet with a name for an agent that has none, so its entry gives it settings of its own.</summary>
     [RelayCommand]
@@ -884,6 +912,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
             _chosenVault = ChosenVault.Read(_home);
             IsLooking = false;
             ReadClients(force: false);
+            Found?.Invoke(found);
+            ConnectPicked();
         });
     }
 

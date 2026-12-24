@@ -1015,6 +1015,10 @@
   <x:Double x:Key="KpFindingTileSize">30</x:Double>
   <Thickness x:Key="KpFindingKeysIndent">32,0,0,0</Thickness>
   <x:Double x:Key="KpFindingStageWidth">200</x:Double>
+  <!-- Suggestions: a line 58 high, 14 in at its start and 4 at its end, its button and × 16 apart. -->
+  <x:Double x:Key="KpSuggestionRowHeight">58</x:Double>
+  <Thickness x:Key="KpSuggestionRowInset">14,0,4,0</Thickness>
+  <x:Double x:Key="KpSuggestionActionsGap">16</x:Double>
   <!-- Shared links: a link's row 52 high at least, 14 in and 8 down, its lines 2 apart; a line beside a table 14 in. -->
   <Thickness x:Key="KpShareRowPad">14,8</Thickness>
   <x:Double x:Key="KpShareRowHeight">52</x:Double>

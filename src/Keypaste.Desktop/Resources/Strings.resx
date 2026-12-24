@@ -1650,4 +1650,18 @@
   <data name="ShowInFinder" xml:space="preserve"><value>Show in Finder</value></data>
   <data name="ShowInFileExplorer" xml:space="preserve"><value>Show in File Explorer</value></data>
   <data name="ShowInFolder" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="BringInYourPasswords" xml:space="preserve"><value>Bring in your passwords</value></data>
+  <data name="FillLoginsInYourBrowser" xml:space="preserve"><value>Fill logins in your browser</value></data>
+  <data name="FromOtherAppsOrAFile" xml:space="preserve"><value>From 1Password, Bitwarden, Chrome or a file</value></data>
+  <data name="InstallOrConnectTheKeypasteExtension" xml:space="preserve"><value>Install or connect the keypaste extension</value></data>
+  <data name="ItAsksYouEachTimeUnlessYouAllowMore" xml:space="preserve"><value>It asks you each time, unless you allow more</value></data>
+  <data name="KeysLeftInNNotes" xml:space="preserve"><value>Keys left in {0} notes</value></data>
+  <data name="KeysLeftInNNotesOne" xml:space="preserve"><value>Keys left in {0} note</value></data>
+  <data name="LetValueAskForSecrets" xml:space="preserve"><value>Let {0} ask for secrets</value></data>
+  <data name="MoveThemIntoHiddenFields" xml:space="preserve"><value>Move them into hidden fields</value></data>
+  <data name="OpenThisVaultWithWindowsHelloAfterItLocks" xml:space="preserve"><value>Open this vault with Windows Hello after it locks</value></data>
+  <data name="OpenThisVaultWithYourFingerprintAfterItLocks" xml:space="preserve"><value>Open this vault with your fingerprint after it locks</value></data>
+  <data name="TurnOn" xml:space="preserve"><value>Turn on</value></data>
+  <data name="ValueWasntTurnedOn" xml:space="preserve"><value>{0} wasn't turned on</value></data>
+  <data name="WorthALookWheneverYouLike" xml:space="preserve"><value>Worth a look, whenever you like</value></data>
 </root>
