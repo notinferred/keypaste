@@ -31,21 +31,31 @@ public static partial class ApproverProtocol
     /// <param name="reply">The items, or the reason there are none.</param>
     /// <returns>
     /// The items that fit one frame, complete only when nothing was dropped, with the projects a kept item is a member of, or the
-    /// <see cref="Undersized"/> stand-in.
+    /// <see cref="Undersized"/> stand-in. An item too large for a frame of its own is marked so, and only its handle is sent; projects too
+    /// large to travel beside the first item are left out before it is.
     /// </returns>
     public static FindReply Fitted(FindReply reply)
     {
         ArgumentNullException.ThrowIfNull(reply);
 
-        var kept = Fit(WriteFound(reply with { Found = [], Complete = false }).Length, FoundRow.Of(reply.Found), Wire.FoundRow);
-        var fitted = kept == reply.Found.Count
-            ? reply
-            : reply with
-            {
-                Found = [.. reply.Found.Take(kept)],
-                Projects = [.. reply.Projects.Where(project => reply.Found.Take(kept).Any(item => item.Entry.Projects.Contains(project.Name, StringComparer.Ordinal)))],
-                Complete = false,
-            };
+        FindReply With(IReadOnlyList<FoundAccess> items, bool complete) => reply with
+        {
+            Found = items,
+            Projects = [.. reply.Projects.Where(project => items.Any(item => !item.IsTooLarge && item.Entry.Projects.Contains(project.Name, StringComparer.Ordinal)))],
+            Complete = complete,
+        };
+
+        var bare = WriteFound(reply with { Found = [], Projects = [], Complete = false }).Length;
+        List<FoundAccess> found = [.. reply.Found.Select(item => Fit(bare, FoundRow.Of([item]), Wire.FoundRow) == 1 ? item : item with { IsTooLarge = true })];
+        var whole = With(found, reply.Complete);
+        var kept = Fit(WriteFound(whole with { Found = [], Complete = false }).Length, FoundRow.Of(found), Wire.FoundRow);
+        var fitted = kept == found.Count ? whole : With([.. found.Take(kept)], complete: false);
+
+        if (kept == 0 && found.Count > 0)
+        {
+            kept = Fit(bare, FoundRow.Of(found), Wire.FoundRow);
+            fitted = reply with { Found = [.. found.Take(kept)], Projects = [], Complete = reply.Complete && kept == found.Count };
+        }
 
         return WriteFound(fitted).Length <= MessageFramer.MaximumPayloadBytes
             ? fitted
@@ -69,7 +79,9 @@ public static partial class ApproverProtocol
             && TryQueryPart(root, "related_to", out var relatedTo)
             && TryQueryPart(root, "project", out var project)
             && TryOptionalKind(root, "item_kind", out var kind)
-            && TryCount(root, "skip", 0, AccessIndex.MaximumNames, out var skip)
+            && TryCount(root, "skip", 0, int.MaxValue, out var skip)
+            && TryQueryPart(root, "after", out var after)
+            && (after is null || EntryHandle.LooksLikeHandle(after))
             && TryCount(root, "limit", 1, AccessIndex.MaximumResults, out var limit)
             && TryWaits(root, out var waits)
                 ? new FindRequest(exposure, text, host, kind, relatedTo)
@@ -79,6 +91,7 @@ public static partial class ApproverProtocol
                     Session = session,
                     Project = project,
                     Skip = skip ?? 0,
+                    After = after,
                     Limit = limit ?? AccessIndex.MaximumResults,
                     Waits = waits,
                 }
@@ -93,7 +106,7 @@ public static partial class ApproverProtocol
     /// <returns><see langword="true"/> when the frame was a well-formed search reply within every bound.</returns>
     /// <remarks>
     /// An origin is accepted only as <c>scheme://host:port</c> exactly as the owner writes one, a kind only when this version defines it,
-    /// and a project only with its environments and a count of at least one item within their bounds; a frame without projects has none.
+    /// and a project only with its environments and a count of at least one item; a frame without projects has none.
     /// </remarks>
     public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out FindReply? reply)
     {
@@ -131,7 +144,10 @@ public static partial class ApproverProtocol
             }
 
             if (!TryProjects(root, out var projects)
-                || !TryCount(root, "matched", found.Count, AccessIndex.MaximumNames, out var matched))
+                || !TryInteger(root, "matched", out var matched)
+                || !TryInteger(root, "passed", out var passed)
+                || passed < 0
+                || matched - passed < found.Count)
             {
                 return false;
             }
@@ -143,6 +159,7 @@ public static partial class ApproverProtocol
                 TrueOnly(root, "complete"))
             {
                 Matched = matched,
+                Passed = passed,
                 Projects = projects,
                 Session = Optional(root, "session"),
                 Refusal = TryInteger(root, "method", out var method)
@@ -169,7 +186,9 @@ public static partial class ApproverProtocol
             || !TryOptionalString(row, "origin", out var originText)
             || (originText is not null && (!WebOrigin.TryRead(originText, out origin, out _) || origin.ToString() != originText))
             || !TryOptionalString(row, "username", out var username)
+            || !TryOptionalBoolean(row, "too_large", out var isTooLarge)
             || !TryFieldRows(row, out var fields, out var types)
+            || !TryNames(row, "without_value", out var withoutValue)
             || !TryStrings(row, "tags", out var tags)
             || !row.TryGetProperty("links", out var links)
             || links.ValueKind != JsonValueKind.Array
@@ -203,8 +222,8 @@ public static partial class ApproverProtocol
             });
         }
 
-        var listing = new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types };
-        found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked);
+        var listing = new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue };
+        found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked) { IsTooLarge = isTooLarge };
         return true;
     }
 
@@ -232,7 +251,7 @@ public static partial class ApproverProtocol
                 || !TryStrings(row, "environments", out var environments)
                 || environments.Count > AccessIndex.MaximumEnvironments
                 || !TryInteger(row, "items", out var items)
-                || items is < 1 or > AccessIndex.MaximumNames)
+                || items < 1)
             {
                 return false;
             }
@@ -300,9 +319,28 @@ public static partial class ApproverProtocol
         return true;
     }
 
-    /// <summary>A row's item handle: absent, as an owner from before items had their own sends it, reads as null, and one present must be a handle.</summary>
-    private static bool TryItemHandle(JsonElement row, out string? handle) =>
-        TryOptionalString(row, "handle", out handle) && (handle is null || EntryHandle.LooksLikeHandle(handle));
+    /// <summary>A row's item handle, which every row names its item by.</summary>
+    private static bool TryItemHandle(JsonElement row, [NotNullWhen(true)] out string? handle) =>
+        TryString(row, "handle", out handle) && EntryHandle.LooksLikeHandle(handle);
+
+    /// <summary>An optional list of names: absent reads as none, and one present must be strings.</summary>
+    private static bool TryNames(JsonElement root, string name, out IReadOnlyList<string> names)
+    {
+        names = [];
+
+        if (!root.TryGetProperty(name, out _))
+        {
+            return true;
+        }
+
+        if (!TryStrings(root, name, out var listed))
+        {
+            return false;
+        }
+
+        names = listed;
+        return true;
+    }
 
     /// <summary>An optional string: absent reads as null, and one present must be a string.</summary>
     private static bool TryOptionalString(JsonElement root, string name, out string? value)

@@ -89,13 +89,23 @@ public sealed class SessionItemChanger
 
         if (!source.TryResolve(request.Entry, out var name, out var failure))
         {
-            return failure switch
+            IReadOnlyList<EntryName> seen = failure == CredentialFailure.Ambiguous ? ((ICredentialSource)source).Seen(request.Entry, exposure) : [];
+
+            if (seen is [var only])
             {
-                CredentialFailure.Ambiguous => Refused(AuditMethod.InvalidRequest, "more than one item answers to that handle or path; name the item by the handle find_access gives it now"),
-                CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
-                CredentialFailure.NotFound => Refused(AuditMethod.OutOfScope, "no item answers to that handle or path"),
-                _ => Refused(AuditMethod.VaultChanged, "the vault could not be read as its file holds it"),
-            };
+                name = only;
+            }
+            else
+            {
+                return failure switch
+                {
+                    CredentialFailure.Ambiguous when seen.Count > 0 => Refused(AuditMethod.InvalidRequest, "more than one item answers to that path; name the item by the handle find_access gives it"),
+                    CredentialFailure.Ambiguous => Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge"),
+                    CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
+                    CredentialFailure.NotFound => Refused(AuditMethod.OutOfScope, "no item answers to that handle or path"),
+                    _ => Refused(AuditMethod.VaultChanged, "the vault could not be read as its file holds it"),
+                };
+            }
         }
 
         // The re-check that makes a handle safe, and stricter than a request for a value: a reach through a project tag

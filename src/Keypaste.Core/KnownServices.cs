@@ -2,19 +2,6 @@ using Keypaste.Core.Web;
 
 namespace Keypaste.Core;
 
-/// <summary>Where the value of a variable comes from, as far as its exact name says.</summary>
-public enum VariableOrigin
-{
-    /// <summary>keypaste doesn't know the name, so a random value may be useless in it: a person says what belongs there.</summary>
-    Unknown = 0,
-
-    /// <summary>A service issues the value, so one made here would look saved and fail when used.</summary>
-    Issued = 1,
-
-    /// <summary>The program that reads it accepts any long random value, so keypaste may make one.</summary>
-    Generated = 2,
-}
-
 /// <summary>A host a service answers on, or below.</summary>
 /// <param name="Host">The host, such as <c>github.com</c>.</param>
 /// <param name="NewCredential">The service's own page for making a key, for an item on this host; null where that page is uncertain.</param>
@@ -36,11 +23,11 @@ internal sealed record KnownService(string Name, IReadOnlyList<KnownHost> Hosts,
 
 /// <summary>
 /// The one list of services keypaste knows by a website or by a variable's exact name, which <see cref="Recommendations.NewCredentialPages"/>
-/// and <see cref="Recommendations.TokenPrefixes"/> read too, and the names it may make a random value for.
+/// and <see cref="Recommendations.TokenPrefixes"/> read too.
 /// </summary>
 /// <remarks>
 /// It is small and conservative. A name counts only whole and in its own case, so a name somebody wrote into a vault is never read for
-/// what it resembles, and a name in neither list is unknown rather than safe.
+/// what it resembles.
 /// </remarks>
 public static class KnownServices
 {
@@ -100,21 +87,6 @@ public static class KnownServices
         .SelectMany(service => service.Tokens.Select(token => token.Variable).Concat(service.Variables), (service, variable) => (service.Name, variable))
         .ToDictionary(pair => pair.variable, pair => pair.Name, StringComparer.Ordinal);
 
-    // Each is one its framework's documentation tells the reader to fill with a long random value.
-    private static readonly HashSet<string> _generated = new(StringComparer.Ordinal)
-    {
-        "AUTH_SECRET", "JWT_SECRET", "NEXTAUTH_SECRET", "SECRET_KEY_BASE", "SESSION_SECRET",
-    };
-
-    /// <summary>Whether a service issues the value a variable holds, keypaste may make it, or its name says neither.</summary>
-    /// <param name="variable">The variable's name, compared whole and in its own case.</param>
-    /// <returns><see cref="VariableOrigin.Unknown"/> for every name in neither list, whatever it resembles.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="variable"/> is null.</exception>
-    public static VariableOrigin OriginOf(string variable) =>
-        OfVariable(variable) is not null ? VariableOrigin.Issued
-        : _generated.Contains(variable) ? VariableOrigin.Generated
-        : VariableOrigin.Unknown;
-
     /// <summary>The service that issues the value of a variable of exactly this name, or null.</summary>
     /// <param name="variable">The variable's name.</param>
     /// <exception cref="ArgumentNullException"><paramref name="variable"/> is null.</exception>
@@ -129,23 +101,27 @@ public static class KnownServices
     /// <param name="entry">The item, narrowed to what may be shown.</param>
     /// <param name="variable">The field a search asked for by its exact name, or null.</param>
     /// <returns>
-    /// Its website's service, or that website's site when no known service answers there; without a website, the service of
-    /// <paramref name="variable"/>, or else the one service its fields' names agree on; null when nothing says.
+    /// The service of <paramref name="variable"/>, whatever the website; or else its website's service, or without a website the one
+    /// service its fields' names agree on. Null when nothing says, as for a website no known service answers at, whose own address already
+    /// says what it is.
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="entry"/> is null.</exception>
     public static string? Of(IndexedEntry entry, string? variable = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        // An address or a bare host names a computer, not a service.
-        if (entry.Origin is { IsExactHost: false, Site: { } site } origin)
+        if (variable is not null && OfVariable(variable) is { } searched)
         {
-            return All.FirstOrDefault(service => service.Hosts.Any(known => Answers(known, origin)))?.Name ?? site;
+            return searched;
         }
 
-        return variable is not null
-            ? OfVariable(variable)
-            : entry.Listing.Fields.Select(OfVariable).OfType<string>().Distinct(StringComparer.Ordinal).ToList() is [var only] ? only : null;
+        // An address or a bare host names a computer, not a service.
+        if (entry.Origin is { IsExactHost: false, Site: not null } origin)
+        {
+            return All.FirstOrDefault(service => service.Hosts.Any(known => Answers(known, origin)))?.Name;
+        }
+
+        return entry.Listing.Fields.Select(OfVariable).OfType<string>().Distinct(StringComparer.Ordinal).ToList() is [var only] ? only : null;
     }
 
     /// <summary>Whether an origin is a known host, or below it on the same registrable domain.</summary>

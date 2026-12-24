@@ -90,7 +90,7 @@ internal static class ToolSchemas
             "after": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256,
+              "maxLength": 4096,
               "description": "The after a result gave, with the same search as before, for the next items."
             }
           },
@@ -146,8 +146,10 @@ internal static class ToolSchemas
                   "kind": { "type": "string" },
                   "origin": { "type": ["string", "null"] },
                   "username": { "type": ["string", "null"] },
-                  "service": { "type": ["string", "null"], "description": "The service it is for, by its website or by a variable's exact name; null when neither says." },
+                  "service": { "type": ["string", "null"], "description": "The service it is for, by the variable searched for, its website or its variables' exact names; null when none says." },
                   "matched_by": { "type": ["string", "null"], "description": "Why it was found." },
+                  "too_large": { "type": "boolean", "description": "Whether its names are too large to show, so only its handle and vault are given." },
+                  "without_value": { "type": "array", "items": { "type": "string" }, "description": "Variables that hold nothing, so there is nothing to ask for." },
                   "fields": {
                     "type": "array",
                     "items": {

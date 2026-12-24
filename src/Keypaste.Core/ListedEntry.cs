@@ -14,6 +14,9 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <summary>The type that decides each custom field of <see cref="Fields"/> by name; <see cref="TypeOf"/> reads it.</summary>
     public IReadOnlyDictionary<string, FieldType> Types { get; init; } = _untyped;
 
+    /// <summary>Its custom fields that hold nothing, ordinally, which a listing names as such and never offers to ask for.</summary>
+    public IReadOnlyList<string> WithoutValue { get; init; } = [];
+
     /// <summary>Its own project tags as written, each one <see cref="ProjectTag"/> reads as a member.</summary>
     public IReadOnlyList<string> Tags
     {
@@ -37,7 +40,11 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <param name="reach">How much of the entry an exposure reaches.</param>
     /// <returns>The entry with only those fields.</returns>
     public ListedEntry Within(ExposureReach reach) =>
-        this with { Fields = [.. Fields.Where(field => EntryExposure.Permits(reach, field))] };
+        this with
+        {
+            Fields = [.. Fields.Where(field => EntryExposure.Permits(reach, field))],
+            WithoutValue = [.. WithoutValue.Where(field => EntryExposure.Permits(reach, field))],
+        };
 
     /// <summary>The type that decides one of <see cref="Fields"/>.</summary>
     /// <param name="field">The field as a request names it.</param>
@@ -53,6 +60,7 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
         && Name == other.Name
         && Fields.SequenceEqual(other.Fields, StringComparer.Ordinal)
         && Fields.All(field => TypeOf(field) == other.TypeOf(field))
+        && WithoutValue.SequenceEqual(other.WithoutValue, StringComparer.Ordinal)
         && Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
 
     /// <inheritdoc/>

@@ -50,9 +50,6 @@ internal enum VaultAvailability
 
     /// <summary>No process holding the vault could be reached.</summary>
     NoApprover = 8,
-
-    /// <summary>The owner refused the search as asked, and its reason says what to ask instead.</summary>
-    Invalid = 9,
 }
 
 /// <summary>What the vault had to say when asked for its entry names or searched.</summary>
@@ -76,6 +73,9 @@ internal sealed record EntryNameListing(
 
     /// <summary>How many items matched the search in all, those an earlier page gave included.</summary>
     public int Matched { get; init; }
+
+    /// <summary>How many of those come before <see cref="Found"/>.</summary>
+    public int Passed { get; init; }
 
     /// <summary>The projects the owner says the items found belong to, unsanitized and unfiltered. Empty unless available.</summary>
     public IReadOnlyList<AccessProject> Projects { get; init; } = [];
@@ -105,7 +105,6 @@ internal sealed record EntryNameListing(
         VaultAvailability.Changed => AuditMethod.VaultChanged,
         VaultAvailability.Cancelled => AuditMethod.Cancelled,
         VaultAvailability.NoApprover => AuditMethod.NoApprover,
-        VaultAvailability.Invalid => AuditMethod.InvalidRequest,
         VaultAvailability.Failed or VaultAvailability.Unrecorded => AuditMethod.Failed,
         _ => throw new InvalidOperationException("a vault that was read refused nothing"),
     };
@@ -195,6 +194,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                     ClientLabel = options.ClientLabel,
                     Project = query.Project,
                     Skip = query.Skip,
+                    After = query.After,
                     Limit = AccessIndex.MaximumShown,
                     Waits = waits,
                 },
@@ -207,9 +207,9 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
         return await RefusalAsync(answer, outcome, refusal, cancellationToken).ConfigureAwait(false)
             ?? new EntryNameListing(VaultAvailability.Available, [], string.Empty, reply!.Complete)
             {
-                // An owner from before pages sends every match it carries, from the first.
-                Found = reply.Matched is null ? [.. reply.Found.Skip(query.Skip).Take(AccessIndex.MaximumShown)] : reply.Found,
-                Matched = reply.Matched ?? reply.Found.Count,
+                Found = reply.Found,
+                Matched = reply.Matched,
+                Passed = reply.Passed,
                 Projects = reply.Projects,
                 Session = reply.Session,
                 Recorded = true,
@@ -294,11 +294,6 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 Session = answer.Session,
                 Recorded = true,
             };
-        }
-
-        if (answer.Refusal == AuditMethod.InvalidRequest)
-        {
-            return new EntryNameListing(VaultAvailability.Invalid, [], ToolText.RelatedAmbiguous, true) { Session = answer.Session, Recorded = true };
         }
 
         return answer.VaultUnlocked

@@ -8,6 +8,8 @@ namespace Keypaste.Core.Approval;
 // A linked set: fields of one item and of the items find_access links to it, asked about whole and released whole or not at all.
 public sealed partial class ApproverHandler
 {
+    private const string _outside = "the item is outside what this agent can see through this bridge";
+
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
     /// <param name="connectionId">Who is asking.</param>
@@ -51,12 +53,19 @@ public sealed partial class ApproverHandler
                     return ForSet(Unresolved(failure), shown);
                 }
 
-                // Only an agent that sees more than one of them is told, so an item outside what it sees is never shown to be there.
-                var several = _source.TryChoose(item.Entry, out var items, out _) && Seen(exposure, items) > 1;
-                return SetRefused(
-                    several ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope,
-                    "more than one item answers to a name in the set; search again with find_access and name each item by the handle it gives now",
-                    shown);
+                switch (_source.Seen(item.Entry, exposure))
+                {
+                    case [var only]:
+                        name = only;
+                        break;
+                    case []:
+                        return SetRefused(AuditMethod.OutOfScope, _outside, shown);
+                    default:
+                        return SetRefused(
+                            AuditMethod.InvalidRequest,
+                            "more than one item answers to a path in the set; search with find_access and name each item by the handle it gives",
+                            shown);
+                }
             }
 
             shown.Add(EntryName.Shown(name));
@@ -132,7 +141,7 @@ public sealed partial class ApproverHandler
     {
         var reach = exposure.Reach(name, _source.Tags(name));
 
-        return reach == ExposureReach.None ? "the item is outside what this agent can see through this bridge"
+        return reach == ExposureReach.None ? _outside
             : !EntryExposure.Permits(reach, field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
             : null;
     }
@@ -155,7 +164,7 @@ public sealed partial class ApproverHandler
 
         if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {
-            return SetRefused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge", shown);
+            return SetRefused(AuditMethod.OutOfScope, _outside, shown);
         }
 
         var links = AccessIndex.LinksOf(indexed, admitted);

@@ -97,8 +97,9 @@ internal sealed class NameRow(ListedEntry entry)
 {
     public string Group => entry.Name.GroupPath;
     public string Title => entry.Name.Title;
-    public string? Handle => EntryHandle.OfItem(entry.Name);
+    public string Handle => EntryHandle.For(entry.Name);
     public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(entry);
+    public IReadOnlyList<string>? WithoutValue => entry.WithoutValue.Count == 0 ? null : entry.WithoutValue;
     public IReadOnlyList<string> Tags => entry.Tags;
 
     public static IEnumerable<NameRow> Of(IEnumerable<ListedEntry> entries) => entries.Select(entry => new NameRow(entry));
@@ -128,6 +129,7 @@ internal sealed class FindRequestFrame(FindRequest request)
     public string? RelatedTo => request.RelatedTo;
     public string? Project => request.Project;
     public int? Skip => request.Skip == 0 ? null : request.Skip;
+    public string? After => request.After;
     public int? Limit => request.Limit == AccessIndex.MaximumResults ? null : request.Limit;
     public bool? Waits => request.Waits ? null : false;
 }
@@ -142,7 +144,8 @@ internal sealed class FindReplyFrame(FindReply reply)
     public string? Session => reply.Session;
     public int? Method => (int?)reply.Refusal;
     public bool Recorded => reply.Recorded;
-    public int? Matched => reply.Matched;
+    public int Matched => reply.Matched;
+    public int Passed => reply.Passed;
     public IEnumerable<FoundRow> Found => FoundRow.Of(reply.Found);
     public IEnumerable<FoundProjectRow> Projects => reply.Projects.Select(project => new FoundProjectRow(project));
 }
@@ -154,17 +157,24 @@ internal sealed class FoundProjectRow(AccessProject project)
     public int Items => project.Items;
 }
 
+/// <summary>One item a search found; one too large for a message is its handle and that alone.</summary>
 internal sealed class FoundRow(FoundAccess found)
 {
-    public string Group => found.Entry.Listing.Name.GroupPath;
-    public string Title => found.Entry.Listing.Name.Title;
-    public string? Handle => EntryHandle.OfItem(found.Entry.Listing.Name);
-    public int Kind => (int)found.Entry.Kind;
-    public string? Origin => found.Entry.Origin?.ToString();
-    public string? Username => found.Entry.Username;
-    public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(found.Entry.Listing);
-    public IReadOnlyList<string> Tags => found.Entry.Listing.Tags;
-    public IEnumerable<LinkRow> Links => found.Links.Select(link => new LinkRow(link));
+    private readonly FoundAccess _sent = found.IsTooLarge
+        ? new FoundAccess(new IndexedEntry(new ListedEntry(new EntryName(string.Empty, string.Empty) { Handle = EntryHandle.For(found.Entry.Listing.Name) }, [], []), ItemKind.None, null, null), []) { IsTooLarge = true }
+        : found;
+
+    public string Group => _sent.Entry.Listing.Name.GroupPath;
+    public string Title => _sent.Entry.Listing.Name.Title;
+    public string Handle => EntryHandle.For(_sent.Entry.Listing.Name);
+    public bool? TooLarge => _sent.IsTooLarge ? true : null;
+    public int Kind => (int)_sent.Entry.Kind;
+    public string? Origin => _sent.Entry.Origin?.ToString();
+    public string? Username => _sent.Entry.Username;
+    public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(_sent.Entry.Listing);
+    public IReadOnlyList<string>? WithoutValue => _sent.Entry.Listing.WithoutValue is { Count: > 0 } empty ? empty : null;
+    public IReadOnlyList<string> Tags => _sent.Entry.Listing.Tags;
+    public IEnumerable<LinkRow> Links => _sent.Links.Select(link => new LinkRow(link));
 
     public static IEnumerable<FoundRow> Of(IEnumerable<FoundAccess> found) => found.Select(item => new FoundRow(item));
 }
@@ -173,7 +183,7 @@ internal sealed class LinkRow(AccessLink link)
 {
     public string Group => link.Name.GroupPath;
     public string Title => link.Name.Title;
-    public string? Handle => EntryHandle.OfItem(link.Name);
+    public string Handle => EntryHandle.For(link.Name);
     public string? Site => link.Site;
     public IReadOnlyList<string> Projects => link.Projects;
     public bool SameAccount => link.SameAccount;

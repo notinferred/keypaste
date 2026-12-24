@@ -576,12 +576,13 @@ public static partial class ApproverProtocol
                     || !TryString(element, "title", out var title)
                     || !TryItemHandle(element, out var handle)
                     || !TryFieldRows(element, out var fields, out var types)
+                    || !TryNames(element, "without_value", out var withoutValue)
                     || !TryStrings(element, "tags", out var tags))
                 {
                     return false;
                 }
 
-                decoded.Add(new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types });
+                decoded.Add(new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue });
             }
 
             reply = new NamesReply(

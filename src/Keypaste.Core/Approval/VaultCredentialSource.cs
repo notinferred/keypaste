@@ -235,41 +235,20 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        // Handles first, an exact path second. An entry can legitimately be titled something
-        // handle-shaped (EntryHandle.Classify says so), so a handle matching nothing must still be
-        // tried as a path or that entry becomes permanently unreachable.
-        if (EntryHandle.LooksLikeHandle(entryArgument))
-        {
-            var byHandle = Single(
-                entries,
-                entry => EntryHandle.Names(entryArgument, Named(entry)),
-                out failure);
-
-            if (byHandle is not null)
-            {
-                name = Named(byHandle);
-                return true;
-            }
-
-            if (failure == CredentialFailure.Ambiguous)
-            {
-                return false;
-            }
-        }
-
-        var byPath = Single(
-            entries,
-            entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal),
-            out failure);
-
-        if (byPath is null)
+        if (Single(entries, Naming(entryArgument), out failure) is not { } entry)
         {
             return false;
         }
 
-        name = Named(byPath);
+        name = Named(entry);
         return true;
     }
+
+    /// <summary>What an <c>entry</c> argument names: one shaped like a handle is never tried as a path, which is text whoever edits the vault chooses.</summary>
+    private static Func<VaultEntry, bool> Naming(string entryArgument) =>
+        EntryHandle.Classify(entryArgument) == EntryAddressKind.Handle
+            ? entry => entry.Uuid is { } uuid && string.Equals(EntryHandle.OfUuid(uuid), entryArgument, StringComparison.Ordinal)
+            : entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal);
 
     /// <summary>An entry's name with its UUID, so what is decided and read next is that item and never another of its name.</summary>
     private static EntryName Named(VaultEntry entry) => EntryName.Of(entry) with { Uuid = entry.Uuid };
@@ -286,16 +265,14 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        List<VaultEntry> named = EntryHandle.LooksLikeHandle(entryArgument)
-            ? [.. entries.Where(entry => EntryHandle.Names(entryArgument, Named(entry)))]
-            : [];
-
-        if (named.Count == 0)
+        // A handle stands for one item, so two answering to it is a damaged file and no choice to put to a person (law 7).
+        if (EntryHandle.Classify(entryArgument) == EntryAddressKind.Handle)
         {
-            named = [.. entries.Where(entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal))];
+            failure = CredentialFailure.Ambiguous;
+            return false;
         }
 
-        items = [.. named.Where(entry => entry.Uuid is not null).Select(entry => new AnsweringItem(Named(entry), entry.Username, entry.Url))];
+        items = [.. entries.Where(Naming(entryArgument)).Where(entry => entry.Uuid is not null).Select(entry => new AnsweringItem(Named(entry), entry.Username, entry.Url))];
         return true;
     }
 

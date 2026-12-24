@@ -361,16 +361,12 @@ public sealed partial class ApproverHandler
 
         var admitted = AccessIndex.Admitted(index, exposure);
 
-        if (AccessIndex.IsAmbiguous(admitted, query))
-        {
-            return ValueTask.FromResult(new FindReply(false, [], AmbiguousRelated, true) { Refusal = AuditMethod.InvalidRequest });
-        }
-
         var page = AccessIndex.Find(admitted, query, request.Limit);
 
-        return ValueTask.FromResult(new FindReply(true, page.Found, string.Empty, query.Skip + page.Found.Count >= page.Matched)
+        return ValueTask.FromResult(new FindReply(true, page.Found, string.Empty, page.Passed + page.Found.Count >= page.Matched)
         {
             Matched = page.Matched,
+            Passed = page.Passed,
             Projects = AccessIndex.Projects(page.Found, admitted),
         });
     }
@@ -512,21 +508,12 @@ public sealed partial class ApproverHandler
         _ => Refused(AuditMethod.OutOfScope, Explain(failure)),
     };
 
-    /// <summary>Why a handle more than one item the agent sees answers to is refused: the agent, not the person, knows which it was given.</summary>
-    internal const string AmbiguousHandle =
-        "more than one item answers to that handle, which was made from a name they share; search again with find_access and use the handle it gives the item you mean now, or give the item's path, so the person picks";
-
-    /// <summary>Why a search for what is related to such a handle is refused.</summary>
-    internal const string AmbiguousRelated =
-        "more than one item answers to the related_to handle, which was made from a name they share; search for the item by its name and use the handle that search gives it now";
-
-    /// <summary>How many of the items a request names the agent can see at all.</summary>
-    private int Seen(EntryExposure exposure, IReadOnlyList<AnsweringItem> items) =>
-        items.Count(item => exposure.Reach(item.Name, _source.Tags(item.Name)) != ExposureReach.None);
-
     /// <summary>The cooldown key for one field of one item, the same whether it was named by a handle, by its path or by a run.</summary>
     internal string CooldownKey(EntryName name, RequestSubject subject) =>
-        ApprovalGate.FieldKey(EntryHandle.For(name.Uuid is null && _source.ItemId(name) is { } item ? name with { Uuid = item } : name), subject);
+        ApprovalGate.FieldKey(EntryHandle.OfItem(name.Uuid is null && _source.ItemId(name) is { } item ? name with { Uuid = item } : name) ?? PathKey(name), subject);
+
+    /// <summary>What a cooldown holds back for a name whose item could not be read: its path, less the mark that ends a key's item.</summary>
+    private static string PathKey(EntryName name) => TerminalEdit.PathOf(name).Replace('|', '/');
 
     /// <summary>Whether the bridge lets the agent name this field of this item.</summary>
     private bool Reaches(EntryExposure exposure, EntryName name, string field) =>
@@ -782,9 +769,8 @@ public sealed partial class ApproverHandler
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
-    /// there; when that leaves one, the request is decided as one naming it. A handle more than one of them answers to is refused
-    /// instead, since a handle stands for one item (<see cref="AmbiguousHandle"/>). Of those, the ones that hold the field are put to the person. Exactly the picked item's field is read, by its
-    /// UUID, once the person allows it.
+    /// there; when that leaves one, the request is decided as one naming it. Of those, the ones
+    /// that hold the field are put to the person. Exactly the picked item's field is read, by its UUID, once the person allows it.
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
         CredentialRequest request,
@@ -796,11 +782,6 @@ public sealed partial class ApproverHandler
     {
         var agent = Named(request);
         var subject = Subject(request);
-
-        if (EntryHandle.LooksLikeHandle(request.Entry) && Seen(exposure, items) > 1)
-        {
-            return Refused(AuditMethod.InvalidRequest, AmbiguousHandle);
-        }
 
         List<AnsweringItem> seen = [.. items.Where(item => Reaches(exposure, item.Name, request.Field))];
 

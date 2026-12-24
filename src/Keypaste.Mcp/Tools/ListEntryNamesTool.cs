@@ -188,6 +188,7 @@ internal sealed class ListEntryNamesTool(
                 var group = EntryNameSanitizer.SanitizePath(entry.Name.GroupPath);
                 var title = EntryNameSanitizer.Sanitize(entry.Name.Title);
                 var fields = ListedField.Of(entry);
+                var (withoutValue, isAltered) = ListedField.WithoutValue(entry);
                 var tags = entry.Tags.Select(tag => EntryNameSanitizer.Sanitize(tag)).ToList();
 
                 rows.Add(new Row(
@@ -196,8 +197,9 @@ internal sealed class ListEntryNamesTool(
                     group.Text,
                     title.Text,
                     fields,
+                    withoutValue,
                     [.. tags.Select(tag => tag.Text)],
-                    group.WasAltered || title.WasAltered || fields.Any(field => field.Altered) || tags.Any(tag => tag.WasAltered)));
+                    group.WasAltered || title.WasAltered || isAltered || fields.Any(field => field.Altered) || tags.Any(tag => tag.WasAltered)));
             }
         }
 
@@ -222,6 +224,11 @@ internal sealed class ListEntryNamesTool(
             if (row.Fields.Count > 0)
             {
                 text.Append("  fields: ").Append(ListedField.Text(row.Fields));
+            }
+
+            if (row.WithoutValue.Count > 0)
+            {
+                text.Append("  without a value: ").Append(string.Join(", ", row.WithoutValue));
             }
 
             if (row.Tags.Count > 0)
@@ -271,6 +278,7 @@ internal sealed class ListEntryNamesTool(
                 writer.WriteString("group", row.Group);
                 writer.WriteString("name", row.Name);
                 ListedField.Write(writer, row.Fields);
+                WriteStrings(writer, "without_value", row.WithoutValue);
                 WriteStrings(writer, "tags", row.Tags);
                 writer.WriteBoolean("altered", row.Altered);
                 writer.WriteEndObject();
@@ -313,5 +321,5 @@ internal sealed class ListEntryNamesTool(
     }
 
     /// <summary>One entry as the reply shows it, every string sanitized.</summary>
-    private sealed record Row(string Handle, string Vault, string Group, string Name, IReadOnlyList<ListedField> Fields, IReadOnlyList<string> Tags, bool Altered);
+    private sealed record Row(string Handle, string Vault, string Group, string Name, IReadOnlyList<ListedField> Fields, IReadOnlyList<string> WithoutValue, IReadOnlyList<string> Tags, bool Altered);
 }

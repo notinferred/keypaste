@@ -4,15 +4,19 @@ namespace Keypaste.Core;
 /// <param name="Text">Words, each found ignoring case in a title, host, username, group, project, stage or field name, as <see cref="SearchMatcher"/> matches them.</param>
 /// <param name="Host">A host or URL, matched by its registrable domain, its own host ranked first.</param>
 /// <param name="Kind">The kind of item.</param>
-/// <param name="RelatedTo">An entry's handle as <see cref="EntryHandle.For"/> makes it, matching the items linked to that one; one two entries answer to matches nothing (<see cref="AccessIndex.IsAmbiguous"/>).</param>
+/// <param name="RelatedTo">An entry's handle as <see cref="EntryHandle.For"/> makes it, matching the items linked to that one; one no entry has, or two, matches nothing.</param>
 /// <param name="Project">A project, matched ordinally, matching its members in any environment.</param>
 public sealed record AccessQuery(string? Text = null, string? Host = null, ItemKind? Kind = null, string? RelatedTo = null, string? Project = null)
 {
     /// <summary>The longest text, host, handle or project a search carries to the vault's owner.</summary>
     public const int MaximumPartLength = 256;
 
-    /// <summary>How many of the best matches to pass over, because an earlier page of the same search gave them.</summary>
+    /// <summary>How many of the best matches to pass over, because earlier pages of the same search gave them.</summary>
     public int Skip { get; init; }
+
+    /// <summary>The handle of the last item those pages gave, or null for the first page or where none can be named.</summary>
+    /// <remarks>The vault may have changed since, so this and not <see cref="Skip"/> alone says where the page starts (<see cref="AccessIndex.Find"/>).</remarks>
+    public string? After { get; init; }
 
     /// <summary>Whether it asks for nothing, which <see cref="AccessIndex.Find"/> refuses.</summary>
     public bool IsEmpty =>
@@ -44,12 +48,17 @@ public sealed record AccessLink(EntryName Name, string? Site, IReadOnlyList<stri
 /// <summary>An item a search found, with the items it is linked to.</summary>
 /// <param name="Entry">The item.</param>
 /// <param name="Links">The items it is linked to, the most shared first, at most <see cref="AccessIndex.MaximumLinks"/>.</param>
-public sealed record FoundAccess(IndexedEntry Entry, IReadOnlyList<AccessLink> Links);
+public sealed record FoundAccess(IndexedEntry Entry, IReadOnlyList<AccessLink> Links)
+{
+    /// <summary>Whether its names alone are larger than one message, so a bridge is sent only its handle.</summary>
+    public bool IsTooLarge { get; init; }
+}
 
 /// <summary>One page of a search.</summary>
 /// <param name="Found">The page's items, best first.</param>
 /// <param name="Matched">How many items matched in all, those passed over included.</param>
-public sealed record AccessPage(IReadOnlyList<FoundAccess> Found, int Matched);
+/// <param name="Passed">How many matches come before the page.</param>
+public sealed record AccessPage(IReadOnlyList<FoundAccess> Found, int Matched, int Passed);
 
 /// <summary>A project the items a search found belong to, as the searched items show it.</summary>
 /// <param name="Name">The project.</param>
@@ -64,17 +73,17 @@ public static class AccessIndex
     /// <summary>The most names one listing will walk out of a vault.</summary>
     /// <remarks>
     /// <para>
-    /// <b>This bounds the work, not the answer.</b> What an agent actually sees is bounded by what
-    /// one frame can carry, decided in <see cref="Ipc.ApproverProtocol"/> — the only place that
-    /// knows what a name costs once it is escaped. An unbounded walk is still a cost problem, so a
-    /// ceiling stays here; the frame bound, not this, keeps a large vault out of a context window
-    /// (THREATS.md T-1).
+    /// It bounds a listing only: a search reads every item the exposure reaches, so that no match is missed and its count is true.
     /// </para>
     /// <para>
-    /// <b>It sits deliberately above the most names any frame could hold.</b> The smallest possible
-    /// element is forty-five bytes, so no frame carries more than about one thousand four hundred. A cap below that would drop names the encoder never sees, and the encoder would then
-    /// report as complete a listing that was not. <c>ApproverProtocolTests.NoFrameCanHoldMoreNamesThanTheListersCap</c>
-    /// keeps the two numbers apart.
+    /// <b>This bounds the work, not the answer.</b> What an agent sees of a listing is bounded by what
+    /// one frame can carry, decided in <see cref="Ipc.ApproverProtocol"/>, the only place that
+    /// knows what a name costs once it is escaped.
+    /// </para>
+    /// <para>
+    /// <b>It sits deliberately above the most names any frame could hold</b>, under nine hundred, since each name carries its item's
+    /// handle. A cap below that would drop names the encoder never sees, and the encoder would then report as complete a listing that
+    /// was not. <c>ApproverProtocolTests.NoFrameCanHoldMoreNamesThanTheListersCap</c> keeps the two numbers apart.
     /// </para>
     /// </remarks>
     public const int MaximumNames = 4096;
@@ -94,7 +103,7 @@ public static class AccessIndex
     /// <summary>The most environments one project names.</summary>
     public const int MaximumEnvironments = 8;
 
-    /// <summary>The entries an exposure reaches, each as its reach shows it, at most <see cref="MaximumNames"/>.</summary>
+    /// <summary>The entries an exposure reaches, each as its reach shows it.</summary>
     /// <param name="index">Every entry, as <see cref="Vault.ReadSavedIndex"/> reads them.</param>
     /// <param name="exposure">What may be named.</param>
     /// <returns>The admitted entries, in the vault's order.</returns>
@@ -108,17 +117,18 @@ public static class AccessIndex
             .. index
                 .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Listing.Name, entry.Listing.Tags)))
                 .Where(admitted => admitted.Reach != ExposureReach.None)
-                .Select(admitted => admitted.Entry.Within(admitted.Reach))
-                .Take(MaximumNames),
+                .Select(admitted => admitted.Entry.Within(admitted.Reach)),
         ];
     }
 
     /// <summary>The entries matching a query, best first, each with its links among <paramref name="entries"/>.</summary>
     /// <param name="entries">The entries to search, which the exposure has already admitted.</param>
-    /// <param name="query">What to match; every part given must match, and <see cref="AccessQuery.Skip"/> says where the page starts.</param>
+    /// <param name="query">What to match; every part given must match, and <see cref="AccessQuery.Skip"/> with <see cref="AccessQuery.After"/> says where the page starts.</param>
     /// <param name="limit">The most items on the page.</param>
     /// <returns>
-    /// The page, and how many matched. The order is <see cref="AccessMatch.Rank"/>'s: a field of exactly that name, then the exact host, then every word
+    /// The page, how many matched and how many of those come before it. With <see cref="AccessQuery.After"/> it starts just after that item
+    /// wherever it stands now, but never later than <see cref="AccessQuery.Skip"/>, and at the first match when the item no longer matches:
+    /// a vault that changed between two pages may show an item again and never passes one over in silence. The order is <see cref="AccessMatch.Rank"/>'s: a field of exactly that name, then the exact host, then every word
     /// in the title, then the same site, then every word in its other names; within each, the host above its site, then the text's score
     /// (<see cref="SearchMatcher"/>), then how much each shares with the related item, then group, title and UUID ordinally, so asking again
     /// gives the same order. A host that does not parse, or a handle no entry or more than one has, matches nothing; a project matches its
@@ -134,11 +144,16 @@ public static class AccessIndex
 
         var matcher = new AccessMatcher(query);
         var handle = string.IsNullOrWhiteSpace(query.RelatedTo) ? null : query.RelatedTo.Trim();
-        var related = handle is null || IsAmbiguous(entries, query) ? null : entries.FirstOrDefault(entry => EntryHandle.Names(handle, entry.Listing.Name));
+        IndexedEntry? related = null;
 
-        if (handle is not null && related is null)
+        if (handle is not null)
         {
-            return new AccessPage([], 0);
+            if (entries.Where(entry => IsNamed(entry, handle)).Take(2).ToList() is not [var only])
+            {
+                return new AccessPage([], 0, 0);
+            }
+
+            related = only;
         }
 
         List<IndexedEntry> matched =
@@ -154,22 +169,12 @@ public static class AccessIndex
                 .Select(found => found.Entry),
         ];
 
-        return new AccessPage([.. matched.Skip(query.Skip).Take(limit).Select(entry => new FoundAccess(entry, Linked(entry, entries)))], matched.Count);
+        var passed = Math.Min(query.Skip, query.After is { } after ? matched.FindLastIndex(entry => IsNamed(entry, after)) + 1 : matched.Count);
+
+        return new AccessPage([.. matched.Skip(passed).Take(limit).Select(entry => new FoundAccess(entry, Linked(entry, entries)))], matched.Count, passed);
     }
 
-    /// <summary>Whether more than one entry answers to the handle a query asks for the items related to, so there is no one item to relate them to.</summary>
-    /// <param name="entries">The entries searched, which the exposure has already admitted, so an entry it leaves out is never counted.</param>
-    /// <param name="query">The query.</param>
-    /// <returns><see langword="true"/> for a handle made from a name two of the entries share.</returns>
-    public static bool IsAmbiguous(IReadOnlyList<IndexedEntry> entries, AccessQuery query)
-    {
-        ArgumentNullException.ThrowIfNull(entries);
-        ArgumentNullException.ThrowIfNull(query);
-
-        return !string.IsNullOrWhiteSpace(query.RelatedTo)
-            && query.RelatedTo.Trim() is var handle
-            && entries.Where(entry => EntryHandle.Names(handle, entry.Listing.Name)).Skip(1).Any();
-    }
+    private static bool IsNamed(IndexedEntry entry, string handle) => string.Equals(EntryHandle.OfItem(entry.Listing.Name), handle, StringComparison.Ordinal);
 
     /// <summary>The projects the items found are members of, each with the environments and the count of its members among <paramref name="entries"/>.</summary>
     /// <param name="found">The items a search returns.</param>

@@ -81,9 +81,8 @@ public interface ICredentialSource
     /// <returns><see langword="true"/> when exactly one entry answers to the argument.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="entryArgument"/> is null.</exception>
     /// <remarks>
-    /// Handles are tried first and an exact path match is the fallback, because an entry may
-    /// legitimately be <em>titled</em> something handle-shaped (<see cref="EntryHandle.Classify"/>).
-    /// An argument matching more than one entry is <see cref="CredentialFailure.Ambiguous"/>. A name read from a vault carries its
+    /// An argument shaped like a handle (<see cref="EntryHandle.Classify"/>) is only ever tried as one, so an item titled
+    /// like a handle is never reached by that title. An argument matching more than one entry is <see cref="CredentialFailure.Ambiguous"/>. A name read from a vault carries its
     /// UUID, so what follows reaches that entry and never another of its name.
     /// </remarks>
     bool TryResolve(
@@ -91,11 +90,11 @@ public interface ICredentialSource
         [NotNullWhen(true)] out EntryName? name,
         out CredentialFailure failure);
 
-    /// <summary>Every item an agent's <c>entry</c> argument names, by the rule <see cref="TryResolve"/> applies, for the person to pick one.</summary>
+    /// <summary>Every item an agent's path names, by the rule <see cref="TryResolve"/> applies, for the person to pick one; a handle offers no pick.</summary>
     /// <param name="entryArgument">The argument exactly as it arrived, handle or path.</param>
     /// <param name="items">The items, each carrying its UUID, in the vault's order.</param>
     /// <param name="failure">Why none could be read.</param>
-    /// <returns><see langword="true"/> when the vault could be read.</returns>
+    /// <returns><see langword="true"/> when the vault could be read and the argument is a path.</returns>
     /// <remarks>
     /// Each item's username and URL are for the person picking, who sees them on Items too, and never for the agent.
     /// Nothing here reads a field the agent asked for.
@@ -105,6 +104,19 @@ public interface ICredentialSource
         items = [];
         failure = CredentialFailure.Ambiguous;
         return false;
+    }
+
+    /// <summary>The items an ambiguous path names that an agent sees at all, so what it is told never shows that another is there.</summary>
+    /// <param name="entryArgument">The argument <see cref="TryResolve"/> found ambiguous.</param>
+    /// <param name="exposure">What the agent's bridge exposes.</param>
+    /// <returns>The items' names, each carrying its UUID; empty when the agent sees none or the argument is no path.</returns>
+    IReadOnlyList<EntryName> Seen(string entryArgument, EntryExposure exposure)
+    {
+        ArgumentNullException.ThrowIfNull(exposure);
+
+        return TryChoose(entryArgument, out var items, out _)
+            ? [.. items.Select(item => item.Name).Where(name => exposure.Reach(name, Tags(name)) != ExposureReach.None)]
+            : [];
     }
 
     /// <summary>Whether an entry holds something in a field, read without its value, so a request for one it lacks or left empty is refused before a person is asked.</summary>

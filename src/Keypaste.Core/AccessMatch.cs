@@ -23,8 +23,11 @@ public enum AccessMatchReason
     /// <summary>Its website's host is the one searched for.</summary>
     Host = 5,
 
+    /// <summary>A field without a value has exactly the name searched for, in the same case.</summary>
+    EmptyVariable = 6,
+
     /// <summary>One of its fields has exactly the name searched for, in the same case.</summary>
-    Variable = 6,
+    Variable = 7,
 }
 
 /// <summary>How an item matched a search, which orders one match against another.</summary>
@@ -41,6 +44,7 @@ public sealed record AccessMatch(AccessMatchReason Reason, int Site, int Score, 
     public string Why => Reason switch
     {
         AccessMatchReason.Variable => "exact field name",
+        AccessMatchReason.EmptyVariable => "exact field name, without a value",
         AccessMatchReason.Host => "exact host",
         AccessMatchReason.Title => "title",
         AccessMatchReason.Site => "same site",
@@ -132,8 +136,11 @@ public sealed class AccessMatcher
         }
 
         // The words a request uses for a standard field name no variable: every item has a password.
-        var variable = entry.Listing.Fields.FirstOrDefault(field => string.Equals(field, _exact, StringComparison.Ordinal) && !CredentialFields.IsRequestWord(field));
-        var why = variable is not null ? AccessMatchReason.Variable
+        bool IsExact(string field) => string.Equals(field, _exact, StringComparison.Ordinal) && !CredentialFields.IsRequestWord(field);
+        var held = entry.Listing.Fields.FirstOrDefault(IsExact);
+        var variable = held ?? entry.Listing.WithoutValue.FirstOrDefault(IsExact);
+        var why = held is not null ? AccessMatchReason.Variable
+            : variable is not null ? AccessMatchReason.EmptyVariable
             : site == 2 || (_textHost is not null && HostRank(entry, _textHost) == 2) ? AccessMatchReason.Host
             : SearchMatcher.Match(_text, [new(SearchField.Title, entry.Listing.Name.Title)]) is not null ? AccessMatchReason.Title
             : site == 1 ? AccessMatchReason.Site
@@ -167,7 +174,7 @@ public sealed class AccessMatcher
 
         names.Add(new(SearchField.Group, name.GroupPath));
         names.AddRange(entry.Projects.Concat(entry.Listing.Stages).Select(projectPart => new SearchName(SearchField.Tag, projectPart)));
-        names.AddRange(entry.Listing.Fields.Select(field => new SearchName(SearchField.FieldName, field)));
+        names.AddRange(entry.Listing.Fields.Concat(entry.Listing.WithoutValue).Select(field => new SearchName(SearchField.FieldName, field)));
         return names;
     }
 }

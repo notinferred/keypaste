@@ -562,17 +562,23 @@ internal sealed partial class KeePassInterop
     {
         var types = TypesOf(entry, name.GroupPath);
 
+        IEnumerable<string> Custom(bool isEmpty) => entry.Strings.Where(field => field.Value.IsEmpty == isEmpty).Select(field => field.Key)
+            .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
+            .Order(StringComparer.Ordinal);
+
         // Emptiness is read from the length KeePassLib keeps, so no value is decrypted; a field whose type never leaves is never offered.
         List<string> fields =
         [
             .. _standardFields.Where(field => entry.Strings.Get(field.Value) is { IsEmpty: false }).Select(field => field.Key),
             .. Totp.TotpSpec.MayHold(source => entry.Strings.Get(source) is { IsEmpty: false }) ? [CredentialFields.Totp] : Array.Empty<string>(),
-            .. entry.Strings.Where(field => !field.Value.IsEmpty).Select(field => field.Key)
-                .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
-                .Order(StringComparer.Ordinal),
+            .. Custom(isEmpty: false),
         ];
 
-        return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)]) { Types = types };
+        return new ListedEntry(name, fields, [.. TagsOf(entry).Where(tag => ProjectTag.Read(tag).Kind == ProjectTagKind.Member)])
+        {
+            Types = types,
+            WithoutValue = [.. Custom(isEmpty: true)],
+        };
     }
 
     private void CollectEnvEntries(PwGroup group, string groupPath, List<EnvEntry> found, PwGroup? bin, bool fileContents)
