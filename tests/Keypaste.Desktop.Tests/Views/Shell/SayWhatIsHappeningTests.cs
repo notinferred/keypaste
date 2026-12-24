@@ -1,7 +1,6 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
+using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
@@ -236,7 +235,7 @@ public sealed class SayWhatIsHappeningTests
     });
 
     [Fact]
-    public Task Changing_access_keeps_both_actions_readable_but_blocks_them_until_the_key_answers() => HeadlessSession.On(async () =>
+    public Task Changing_access_asks_in_place_of_the_form_and_waits_in_one_line_with_nothing_left_to_press() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         using var key = new HeldKey(new SoftwareYubiKey(new byte[20]));
@@ -265,11 +264,23 @@ public sealed class SayWhatIsHappeningTests
             access.ReviewCommand.Press();
             WindowInput.Drain();
             var confirm = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmAccessChange");
+            var form = window.GetVisualDescendants().OfType<BoxedTable>().Single(box => box.Name == "AccessForm");
+            var password = form.GetVisualDescendants().OfType<MaskedInput>().Single(field => field.Name == "CurrentPassword");
             WindowInput.Reveal(window, confirm);
-            var form = Assert.IsType<Card>(confirm.FindAncestorOfType<Card>());
-            Assert.Contains("danger", form.Classes);
-            var cancel = form.GetVisualDescendants().OfType<Button>().Single(button => button.Command == access.CancelCommand);
-            Button[] actions = [cancel, confirm];
+            Assert.False(password.IsEffectivelyVisible);
+            Assert.Equal("Add YubiKey", confirm.Content);
+
+            // The keyboard is on Cancel, whose Escape gives the form back as it was typed.
+            Assert.Equal("CancelAccessChange", (window.FocusManager?.GetFocusedElement() as Control)?.Name);
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            WindowInput.Drain();
+            Assert.False(access.IsConfirming);
+            Assert.True(password.IsEffectivelyVisible);
+            Assert.True(password.IsKeyboardFocusWithin);
+            Assert.Equal(TempVault.Password.Length, password.MaskedLength);
+
+            access.ReviewCommand.Press();
+            WindowInput.Drain();
             var changing = access.ConfirmCommand.ExecuteAsync(null);
             try
             {
@@ -277,23 +288,9 @@ public sealed class SayWhatIsHappeningTests
                 WindowInput.Drain();
                 AssertWaiting(window, "Changing…");
                 Assert.True(access.Busy);
-                Assert.True(form.IsEffectivelyVisible);
-                Assert.True(form.TryFindResource("KpDangerTint", form.ActualThemeVariant, out var danger));
-                Assert.Equal(danger, form.Background);
-                Assert.All(actions, button =>
-                {
-                    Assert.True(button.IsEffectivelyVisible);
-                    Assert.False(button.IsEffectivelyEnabled);
-                    Assert.False(button.Focus(NavigationMethod.Tab));
-                    Assert.False(button.IsHitTestVisible);
-                    var face = button.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
-                    Assert.Equal(0, face.BoxShadow.Count);
-                    Assert.True(button.TryFindResource(button == confirm ? "KpDanger" : "KpMuted", button.ActualThemeVariant, out var ink));
-                    Assert.Equal(ink, face.Foreground);
-                    Assert.Equal(button == confirm ? ((ISolidColorBrush)danger!).Color : Colors.Transparent, ((ISolidColorBrush)face.Background!).Color);
-                    WindowInput.Tap(window, button);
-                });
-                Assert.True(access.IsConfirming);
+                Assert.False(form.IsEffectivelyVisible);
+                Assert.False(access.ConfirmCommand.CanExecute(null));
+                Assert.False(access.CancelCommand.CanExecute(null));
                 Assert.False(changing.IsCompleted);
             }
             finally
@@ -305,7 +302,6 @@ public sealed class SayWhatIsHappeningTests
             WindowInput.Drain();
             Assert.False(access.Busy);
             Assert.False(form.IsEffectivelyVisible);
-            Assert.All(actions, button => Assert.True(button.IsHitTestVisible));
         }
         finally
         {

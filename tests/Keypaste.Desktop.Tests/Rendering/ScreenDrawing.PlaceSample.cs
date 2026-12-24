@@ -9,6 +9,7 @@ using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
+using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
@@ -156,7 +157,8 @@ internal static partial class ScreenDrawing
             // Browser fill's rows are this computer's pairings, which the other pages don't show.
             var pairings = section == SettingsSectionChoice.Browser ? new OwnerPairings(BrowserPairings.In(directory), () => unlocked?.Unlocked is { } open ? [Pairing(unlocked, open)] : []) : null;
             var touchId = sample.Tables?.Contains("Touch ID") == true ? new FakeQuickUnlockKeys("Touch ID") : null;
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory, quickUnlock: touchId), null, () => new HoldsEveryAsk(), pairings: pairings);
+            var device = sample.Tables?.Any(row => row.StartsWith("Hardware key", StringComparison.Ordinal)) == true ? new SoftwareYubiKey(new byte[20]) : null;
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory, hardwareKeys: device, quickUnlock: touchId), null, () => new HoldsEveryAsk(), pairings: pairings);
 #pragma warning restore CA2000
             var session = unlocked = authority.Session;
 

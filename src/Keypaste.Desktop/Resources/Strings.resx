@@ -38,6 +38,20 @@
   <data name="CantRead" xml:space="preserve"><value>Can't read</value></data>
   <data name="Change" xml:space="preserve"><value>Change</value></data>
   <data name="ChangeAccess" xml:space="preserve"><value>Change access</value></data>
+  <data name="ChangeMasterPassword" xml:space="preserve"><value>Change master password</value></data>
+  <data name="AddKeyFile" xml:space="preserve"><value>Add key file</value></data>
+  <data name="ChangeKeyFile" xml:space="preserve"><value>Change key file</value></data>
+  <data name="RemoveKeyFile" xml:space="preserve"><value>Remove key file</value></data>
+  <data name="AddYubiKey" xml:space="preserve"><value>Add YubiKey</value></data>
+  <data name="ChangeYubiKey" xml:space="preserve"><value>Change YubiKey</value></data>
+  <data name="RemoveYubiKey" xml:space="preserve"><value>Remove YubiKey</value></data>
+  <data name="BackupsStillOpenWithValue" xml:space="preserve"><value>Backups still open with the current {0}. If it may have leaked, delete them.</value></data>
+  <data name="BackupsStillOpenWithValues" xml:space="preserve"><value>Backups still open with the current {0}. If those may have leaked, delete the backups.</value></data>
+  <data name="BackupsStillOpenWithValueAlone" xml:space="preserve"><value>Backups still open with the current {0} alone. If it may have leaked, delete them.</value></data>
+  <data name="BackupsStillOpenWithValuesAlone" xml:space="preserve"><value>Backups still open with the current {0} alone. If those may have leaked, delete the backups.</value></data>
+  <data name="ValueValueAndValue" xml:space="preserve"><value>{0}, {1} and {2}</value></data>
+  <data name="PasswordFactor" xml:space="preserve"><value>password</value></data>
+  <data name="KeyFileFactor" xml:space="preserve"><value>key file</value></data>
   <data name="ChangePasswordLabel" xml:space="preserve"><value>Change password…</value></data>
   <data name="Changing" xml:space="preserve"><value>Changing…</value></data>
   <data name="CheckedOnThisComputerNothingChangesUntilYouChoose" xml:space="preserve"><value>Checked on this computer. Nothing changes until you choose.</value></data>

@@ -340,99 +340,99 @@
                 </ctl:BoxedTable>
 
                 <!-- The method's form, in place: the current password, then only the chosen method's change. Every password field here is a MaskedInput. -->
-                <ctl:BoxedTable Name="AccessForm" Classes="padded" IsVisible="{Binding IsFormOpen}" ctl:ShowInView.OnShow="True"
-                        ctl:FormKeys.Confirm="{Binding ReviewCommand}" ctl:FormKeys.Cancel="{Binding CloseFormCommand}">
-                  <StackPanel Classes="form-fields">
-                    <StackPanel Classes="field-stack">
-                      <TextBlock Classes="label" Text="{x:Static res:Strings.CurrentMasterPassword}" />
-                      <ctl:MaskedInput x:Name="CurrentPassword" Classes="field"
-                                       Sink="{Binding CurrentInput}"
-                                       MaskedLength="{Binding CurrentMaskedLength}"
-                                       RevealSource="{Binding CurrentRevealed}"
-                                       AutomationProperties.Name="{x:Static res:Strings.CurrentMasterPassword}"
-                                       IsEnabled="{Binding IsEditing}" />
-                    </StackPanel>
-
-                    <StackPanel Classes="form-body" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
+                <ctl:BoxedTable Name="AccessForm" Classes="padded under-table" IsVisible="{Binding ShowsForm}" ctl:ShowInView.OnShow="True">
+                  <Panel>
+                    <StackPanel Classes="form-fields" IsVisible="{Binding !IsConfirming}" ctl:ShowInView.OnShow="True"
+                                ctl:FormKeys.Confirm="{Binding ReviewCommand}" ctl:FormKeys.Cancel="{Binding CloseFormCommand}">
                       <StackPanel Classes="field-stack">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
-                        <ctl:MaskedInput x:Name="AccessNewPassword" Classes="field"
-                                         Sink="{Binding NewInput}"
-                                         MaskedLength="{Binding NewMaskedLength}"
-                                         RevealSource="{Binding NewRevealed}"
-                                         AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
+                        <TextBlock Classes="label" Text="{x:Static res:Strings.CurrentMasterPassword}" />
+                        <ctl:MaskedInput x:Name="CurrentPassword" Classes="field"
+                                         Sink="{Binding CurrentInput}"
+                                         MaskedLength="{Binding CurrentMaskedLength}"
+                                         RevealSource="{Binding CurrentRevealed}"
+                                         AutomationProperties.Name="{x:Static res:Strings.CurrentMasterPassword}"
+                                         IsEnabled="{Binding IsEditing}" />
                       </StackPanel>
-                      <StackPanel Classes="field-stack">
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmNewMasterPassword}" />
-                        <ctl:MaskedInput x:Name="AccessConfirmPassword" Classes="field"
-                                         Sink="{Binding ConfirmInput}"
-                                         MaskedLength="{Binding ConfirmMaskedLength}"
-                                         RevealSource="{Binding ConfirmRevealed}"
-                                         AutomationProperties.Name="{x:Static res:Strings.ConfirmNewMasterPassword}" />
-                      </StackPanel>
-                    </StackPanel>
 
-                    <StackPanel Classes="form-body" IsVisible="{Binding ChangesKeyfile}" IsEnabled="{Binding IsEditing}">
-                      <ComboBox Name="KeyfileChange" Classes="field" ItemsSource="{Binding KeyfileChanges}" SelectedItem="{Binding KeyfileChange}"
-                                AutomationProperties.Name="{x:Static res:Strings.KeyFile}" />
-                      <StackPanel Classes="form-buttons" IsVisible="{Binding AttachKeyfile}">
-                        <Button Classes="ghost" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseKeyFile}">
-                          <StackPanel Classes="icon-words">
-                            <ctl:KpIcon Classes="small" Icon="file-key" />
-                            <TextBlock Text="{x:Static res:Strings.ChooseKeyFile}" />
+                      <StackPanel Classes="form-body fields" IsVisible="{Binding ChangesPassword}" IsEnabled="{Binding IsEditing}">
+                        <StackPanel Classes="field-stack">
+                          <TextBlock Classes="label" Text="{x:Static res:Strings.NewMasterPassword}" />
+                          <ctl:MaskedInput x:Name="AccessNewPassword" Classes="field"
+                                           Sink="{Binding NewInput}"
+                                           MaskedLength="{Binding NewMaskedLength}"
+                                           RevealSource="{Binding NewRevealed}"
+                                           AutomationProperties.Name="{x:Static res:Strings.NewMasterPassword}" />
+                        </StackPanel>
+                        <StackPanel Classes="field-stack">
+                          <TextBlock Classes="label" Text="{x:Static res:Strings.ConfirmNewMasterPassword}" />
+                          <ctl:MaskedInput x:Name="AccessConfirmPassword" Classes="field"
+                                           Sink="{Binding ConfirmInput}"
+                                           MaskedLength="{Binding ConfirmMaskedLength}"
+                                           RevealSource="{Binding ConfirmRevealed}"
+                                           AutomationProperties.Name="{x:Static res:Strings.ConfirmNewMasterPassword}" />
+                        </StackPanel>
+                      </StackPanel>
+
+                      <StackPanel Classes="form-body" IsVisible="{Binding ChangesKeyfile}" IsEnabled="{Binding IsEditing}">
+                        <ComboBox Name="KeyfileChange" Classes="field" ItemsSource="{Binding KeyfileChanges}" SelectedItem="{Binding KeyfileChange}"
+                                  AutomationProperties.Name="{x:Static res:Strings.KeyFile}" />
+                        <StackPanel Classes="form-buttons" IsVisible="{Binding AttachKeyfile}">
+                          <Button Classes="ghost" Command="{Binding ChooseKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.ChooseKeyFile}">
+                            <StackPanel Classes="icon-words">
+                              <ctl:KpIcon Classes="small" Icon="file-key" />
+                              <TextBlock Text="{x:Static res:Strings.ChooseKeyFile}" />
+                            </StackPanel>
+                          </Button>
+                          <Button Classes="ghost" Command="{Binding CreateKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.CreateKeyFile}">
+                            <StackPanel Classes="icon-words">
+                              <ctl:KpIcon Classes="small" Icon="plus" />
+                              <TextBlock Text="{x:Static res:Strings.CreateKeyFile}" />
+                            </StackPanel>
+                          </Button>
+                          <TextBlock Classes="mono secondary" Text="{Binding NewKeyfileName}" VerticalAlignment="Center"
+                                     ToolTip.Tip="{Binding NewKeyfilePath}" />
+                        </StackPanel>
+                      </StackPanel>
+
+                      <StackPanel Classes="form-body" IsVisible="{Binding ChangesHardwareKey}" IsEnabled="{Binding IsEditing}">
+                        <ComboBox Name="HardwareKeyChange" Classes="field" ItemsSource="{Binding HardwareKeyChanges}" SelectedItem="{Binding HardwareKeyChange}"
+                                  AutomationProperties.Name="{x:Static res:Strings.YubiKey}" />
+                        <StackPanel Classes="field-stack" IsVisible="{Binding AttachHardwareKey}">
+                          <StackPanel Classes="choice-row">
+                            <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot1}" IsChecked="{Binding NewSlotOne}" />
+                            <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot2}" IsChecked="{Binding NewSlotTwo}" />
                           </StackPanel>
-                        </Button>
-                        <Button Classes="ghost" Command="{Binding CreateKeyfileCommand}" AutomationProperties.Name="{x:Static res:Strings.CreateKeyFile}">
-                          <StackPanel Classes="icon-words">
-                            <ctl:KpIcon Classes="small" Icon="plus" />
-                            <TextBlock Text="{x:Static res:Strings.CreateKeyFile}" />
-                          </StackPanel>
-                        </Button>
-                        <TextBlock Classes="mono secondary" Text="{Binding NewKeyfileName}" VerticalAlignment="Center"
-                                   ToolTip.Tip="{Binding NewKeyfilePath}" />
+                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX754e43}" />
+                        </StackPanel>
+                      </StackPanel>
+
+                      <StackPanel Classes="form-buttons end" IsVisible="{Binding IsEditing}">
+                        <Button Name="CloseAccessForm" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseFormCommand}" />
+                        <Button Name="ReviewAccessChange" Classes="primary" Content="{x:Static res:Strings.Change}" Command="{Binding ReviewCommand}" />
                       </StackPanel>
                     </StackPanel>
 
-                    <StackPanel Classes="form-body" IsVisible="{Binding ChangesHardwareKey}" IsEnabled="{Binding IsEditing}">
-                      <ComboBox Name="HardwareKeyChange" Classes="field" ItemsSource="{Binding HardwareKeyChanges}" SelectedItem="{Binding HardwareKeyChange}"
-                                AutomationProperties.Name="{x:Static res:Strings.YubiKey}" />
-                      <StackPanel Classes="field-stack" IsVisible="{Binding AttachHardwareKey}">
-                        <StackPanel Classes="choice-row">
-                          <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot1}" IsChecked="{Binding NewSlotOne}" />
-                          <RadioButton Classes="radio-row" GroupName="HardwareKeySlot" Content="{x:Static res:Strings.Slot2}" IsChecked="{Binding NewSlotTwo}" />
-                        </StackPanel>
-                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.PlugInAYubiKeyWhoseSlotIsX754e43}" />
+                    <!-- In place of the fields: what older copies still open with, what a new factor costs, and the change by its name. -->
+                    <StackPanel Name="AccessConfirmation" Classes="form-body" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+                      <Grid Classes="warn-line" ColumnDefinitions="Auto,*">
+                        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+                        <TextBlock Name="BackupCost" Grid.Column="1" IsVisible="{Binding IsConfirming}" ctl:Announcer.Says="{Binding BackupCost}" Text="{Binding BackupCost}" TextWrapping="Wrap" />
+                      </Grid>
+                      <TextBlock Name="WhatOpens" Text="{Binding Summary}" TextWrapping="Wrap" IsVisible="{Binding SaysWhatOpens}" />
+                      <TextBlock Classes="caption" Text="{Binding KeyfileWarning}" TextWrapping="Wrap" IsVisible="{Binding HasKeyfileWarning}" />
+                      <TextBlock Name="HardwareKeyWarning" Classes="caption primary" TextWrapping="Wrap" Text="{Binding HardwareKeyWarning}"
+                                 IsVisible="{Binding HasHardwareKeyWarning}" />
+                      <StackPanel Classes="form-buttons end">
+                        <Button Name="CancelAccessChange" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+                        <Button Name="ConfirmAccessChange" Classes="danger" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
                       </StackPanel>
                     </StackPanel>
-
-                    <ctl:Card Classes="danger" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelCommand}">
-                      <StackPanel Classes="form-body">
-                        <StackPanel Classes="form-buttons">
-                          <ctl:KpIcon Classes="danger" Icon="alert-triangle" />
-                          <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Classes="cell"
-                                     Foreground="{DynamicResource KpInk}" />
-                        </StackPanel>
-                        <TextBlock Classes="caption" ctl:MachineRuns.InText="True" Text="{Binding BackupCost}" TextWrapping="Wrap" />
-                        <TextBlock Classes="caption" Text="{Binding KeyfileWarning}" TextWrapping="Wrap" IsVisible="{Binding HasKeyfileWarning}" />
-                        <TextBlock Name="HardwareKeyWarning" Classes="caption primary" TextWrapping="Wrap" Text="{Binding HardwareKeyWarning}"
-                                   IsVisible="{Binding HasHardwareKeyWarning}" />
-                        <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
-                          <Button Name="ConfirmAccessChange" Classes="danger" Classes.busy="{Binding Busy}" Content="{x:Static res:Strings.ChangeAccess}" Command="{Binding ConfirmCommand}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </ctl:Card>
-
-                    <StackPanel Classes="form-buttons end" IsVisible="{Binding IsEditing}">
-                      <Button Name="CloseAccessForm" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CloseFormCommand}" />
-                      <Button Name="ReviewAccessChange" Classes="primary" Content="{x:Static res:Strings.Change}" Command="{Binding ReviewCommand}" />
-                    </StackPanel>
-                  </StackPanel>
+                  </Panel>
                 </ctl:BoxedTable>
 
                 <StackPanel Classes="busy-line" IsVisible="{Binding Busy}">
-                  <ctl:KpIcon Classes="muted small" Icon="refresh-cw" Classes.spinning="{Binding Busy}" />
-                  <TextBlock Classes="caption" Text="{x:Static res:Strings.Changing}" VerticalAlignment="Center" />
+                  <ctl:Spinner />
+                  <TextBlock Classes="caption" IsVisible="{Binding Busy}" ctl:Announcer.Says="{x:Static res:Strings.Changing}" Text="{x:Static res:Strings.Changing}" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock ctl:MachineRuns.InText="True" Name="AccessMessage"
                            Classes="table-note" TextWrapping="Wrap"

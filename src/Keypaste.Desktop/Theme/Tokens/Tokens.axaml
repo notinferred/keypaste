@@ -435,6 +435,11 @@
   <x:Double x:Key="KpSheetScrollHeight">420</x:Double>
   <Thickness x:Key="KpTableFormPad">14,14,14,12</Thickness>
   <x:Double x:Key="KpFormFieldsGap">14</x:Double>
+  <x:Double x:Key="KpFormLabelGap">4</x:Double>
+  <Thickness x:Key="KpFormEndMargin">0,2,0,0</Thickness>
+  <Thickness x:Key="KpFormAnswerMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="KpFormUnderTableMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpBusyUnderTableMargin">0,6,0,0</Thickness>
   <!-- A place's header: its name and the line under it 4 apart, every place's. -->
   <x:Double x:Key="KpPlaceHeadingGap">4</x:Double>
   <x:Double x:Key="KpChoiceGap">16</x:Double>

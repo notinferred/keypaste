@@ -288,6 +288,25 @@ internal static class UseText
     /// <summary>What closing loses once a share's last view is spent.</summary>
     internal static string ShareUsedUp(bool isLogin) => isLogin ? Strings.ShareUsedUpLogin : Strings.ShareUsedUpItem;
 
+    /// <summary>What copies of a vault still open with after a change: what it replaced, or, where it only adds to it, all the vault had.</summary>
+    internal static string BackupsStillOpen(IReadOnlyList<string> factors, bool alone)
+    {
+        var format = (factors.Count > 1, alone) switch
+        {
+            (false, false) => Strings.BackupsStillOpenWithValue,
+            (true, false) => Strings.BackupsStillOpenWithValues,
+            (false, true) => Strings.BackupsStillOpenWithValueAlone,
+            (true, true) => Strings.BackupsStillOpenWithValuesAlone,
+        };
+        var named = factors switch
+        {
+            [var one] => one,
+            [var one, var two] => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, one, two),
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueValueAndValue, factors[0], factors[1], factors[2]),
+        };
+        return string.Format(CultureInfo.CurrentCulture, format, named);
+    }
+
     /// <summary>Who sent a share, as keypaste's server attests it: "From alice@example.com".</summary>
     internal static string ShareFrom(string sender) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, sender);
 
