@@ -220,6 +220,10 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Fill">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>
+  <!-- A row whose menu is open keeps its focus ring, which the menu's own focus would take. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field:under-menu /template/ Border#Fill">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRow}" />
+  </Style>
   <!-- A row keeps its error line, with the keyboard cue just above it as on a password field. -->
   <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface,
                    Border.fields ctl|FieldRow.item-field.draft:focus-within /template/ Border#Surface,

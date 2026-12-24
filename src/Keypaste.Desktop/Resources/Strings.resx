@@ -934,11 +934,17 @@
   <data name="ItemsMatchOne" xml:space="preserve"><value>{0} item matches</value></data>
   <data name="HistoryEarlierVersions" xml:space="preserve"><value>History · {0} earlier versions</value></data>
   <data name="HistoryEarlierVersionsOne" xml:space="preserve"><value>History · {0} earlier version</value></data>
-  <data name="ErasedForever" xml:space="preserve"><value>These items and their history are erased from this vault. This can't be undone.</value></data>
-  <data name="ErasedForeverOne" xml:space="preserve"><value>This item and its history are erased from this vault. This can't be undone.</value></data>
+  <data name="ErasedForever" xml:space="preserve"><value>These items and their history are erased from {0}. This can't be undone.</value></data>
+  <data name="ErasedForeverOne" xml:space="preserve"><value>This item and its history are erased from {0}. This can't be undone.</value></data>
   <data name="DeleteItemsForeverQuestion" xml:space="preserve"><value>Delete {0} items forever?</value></data>
   <data name="DeleteItemsForeverQuestionOne" xml:space="preserve"><value>Delete {0} item forever?</value></data>
   <data name="DeleteItemsForeverValue" xml:space="preserve"><value>Delete {0} items forever</value></data>
+  <data name="ItemsGoneForever" xml:space="preserve"><value>{0} items and their history are gone.</value></data>
+  <data name="ItemsGoneForeverOne" xml:space="preserve"><value>{0} item and its history are gone.</value></data>
+  <data name="ItemsSelected" xml:space="preserve"><value>{0} items selected</value></data>
+  <data name="ItemsSelectedOne" xml:space="preserve"><value>{0} item selected</value></data>
+  <data name="EscCancels" xml:space="preserve"><value>Esc cancels</value></data>
+  <data name="CopyName" xml:space="preserve"><value>Copy name</value></data>
   <data name="ItemsAreBack" xml:space="preserve"><value>{0} items are back.</value></data>
   <data name="ItemsAreBackOne" xml:space="preserve"><value>{0} item is back.</value></data>
   <data name="TrashEmptied" xml:space="preserve"><value>The Trash is empty. {0} items and their history are gone.</value></data>

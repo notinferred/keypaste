@@ -12,6 +12,9 @@ internal abstract record AppMenuEntry
 /// <summary>The line between two groups of a menu's commands.</summary>
 internal sealed record AppMenuSeparator : AppMenuEntry;
 
+/// <summary>What the commands under it act on, such as a field's name, at a context menu's head.</summary>
+internal sealed record AppMenuHeading(string Header) : AppMenuEntry;
+
 /// <summary>A submenu whose entries are read each time it opens, as Open recent's are.</summary>
 internal sealed record AppSubmenu(string Header, Func<IReadOnlyList<AppMenuEntry>> Entries) : AppMenuEntry;
 

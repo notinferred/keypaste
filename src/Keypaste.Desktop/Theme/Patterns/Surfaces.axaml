@@ -26,6 +26,10 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
+  <Style Selector="ctl|EmptyState.buttons > StackPanel">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpEmptyStateButtonsGap}" />
+  </Style>
   <Style Selector="Grid.sheet-foot > StackPanel">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpSheetFooterGap}" />

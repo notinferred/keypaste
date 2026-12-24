@@ -34,8 +34,18 @@ internal sealed class HoverActions : ContentControl
         set => SetValue(KeyHintsProperty, value);
     }
 
-    private double _withWords;
-    private bool _tight;
+    // What gives way as the row narrows: first the Edit key, which is no button's, then the buttons' words and keys.
+    private enum Room
+    {
+        All,
+        Buttons,
+        Icons,
+    }
+
+    private Room _room;
+    private double _withAll;
+    private double _withButtons;
+    private Control? _editHint;
 
     public HoverActions() => AddHandler(SelectingItemsControl.SelectionChangedEvent, OnSelectionChanged);
 
@@ -73,31 +83,35 @@ internal sealed class HoverActions : ContentControl
     // A different action or label needs its own measurement, even if it arrived in a narrow row.
     internal void RemeasureWords()
     {
-        if (_tight)
-        {
-            SetTight(false);
-        }
+        SetRoom(Room.All);
     }
 
-    // Decide from the width actually arranged. Remember the width with words so hiding them cannot make them fit again.
+    // Decide from the width actually arranged. Remember each width as it was measured, so hiding a part cannot make it fit again.
     internal void Fit(double available, double required)
     {
-        if (!_tight)
+        if (_room == Room.All)
         {
-            _withWords = required;
+            _withAll = required;
+            _withButtons = required - (_editHint is { IsVisible: true } hint ? hint.DesiredSize.Width : 0);
         }
 
-        var tight = _withWords > available + 0.5;
-        if (tight != _tight)
+        SetRoom(_withAll <= available + 0.5 ? Room.All : _withButtons <= available + 0.5 ? Room.Buttons : Room.Icons);
+    }
+
+    private void SetRoom(Room room)
+    {
+        if (room != _room)
         {
-            SetTight(tight);
+            _room = room;
+            PseudoClasses.Set(":buttons-only", room != Room.All);
+            PseudoClasses.Set(":tight", room == Room.Icons);
         }
     }
 
-    private void SetTight(bool tight)
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
-        _tight = tight;
-        PseudoClasses.Set(":tight", tight);
+        base.OnApplyTemplate(e);
+        _editHint = e.NameScope.Find<Control>("EditHint");
     }
 
     protected override Size ArrangeOverride(Size finalSize)

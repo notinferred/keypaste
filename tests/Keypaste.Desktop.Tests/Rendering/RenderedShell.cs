@@ -86,7 +86,7 @@ internal sealed class RenderedShell : IDisposable
 
         // One preferences for the session, the shell and the shortcut, as the app composes them, so a choice in Settings reaches each.
         var preferences = new DesktopPreferences(_directory);
-        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory) { Internet = preferences.Internet };
+        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, SessionClock) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
         var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))
@@ -168,6 +168,9 @@ internal sealed class RenderedShell : IDisposable
 
     /// <summary>The shell's clock, which times what the app does after a while, such as Hide a revealed value after.</summary>
     internal ManualClock Clock { get; } = new(AppClock.Start);
+
+    /// <summary>The first vault's session's clock, which a refused save waits on between its attempts.</summary>
+    internal ManualClock SessionClock { get; } = new(AppClock.Start);
 
     internal MainWindow Window { get; }
 

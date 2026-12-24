@@ -525,9 +525,15 @@ public sealed class AgentActivityViewTests
         Assert.Equal("Connect 3 tools", AutomationProperties.GetName(connect));
         Assert.Empty(On<Button>(sheet, "CloseSheet"));
 
+        // Narrowing puts the open agent in the list's place behind the sheet, which keeps the keyboard.
+        agents.Model.Open(agents.Model.Selected!);
+        agents.Settle();
+        connect.Focus(Avalonia.Input.NavigationMethod.Tab);
         agents.Window.Width = 720;
         agents.Window.Height = 520;
         agents.Settle();
+        Assert.True(agents.Window.GetVisualDescendants().OfType<ListDetail>().Single(split => split.IsEffectivelyVisible).ShowsBack);
+        Assert.True(connect.IsFocused, "the keyboard left the sheet for the page behind it");
 
         // Ticking a tool other than the one the list has chosen leaves the list in place, so the keyboard stays on the tick.
         var other = On<CheckBox>(sheet, "ConnectFoundTool").First(box => box.IsChecked == true && box.CommandParameter != agents.Model.Selected);

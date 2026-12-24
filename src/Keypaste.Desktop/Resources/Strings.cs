@@ -288,6 +288,7 @@ public static class Strings
     public static string CopyItNowKeypasteDoesntKeepTheKey => Manager.GetString("CopyItNowKeypasteDoesntKeepTheKey", CultureInfo.CurrentUICulture)!;
     public static string CopyLatestHash => Manager.GetString("CopyLatestHash", CultureInfo.CurrentUICulture)!;
     public static string CopyLink => Manager.GetString("CopyLink", CultureInfo.CurrentUICulture)!;
+    public static string CopyName => Manager.GetString("CopyName", CultureInfo.CurrentUICulture)!;
     public static string CopyOneProtectedValue => Manager.GetString("CopyOneProtectedValue", CultureInfo.CurrentUICulture)!;
     public static string CopyOrOpenWithKeysValue => Manager.GetString("CopyOrOpenWithKeysValue", CultureInfo.CurrentUICulture)!;
     public static string CopyPassphrase => Manager.GetString("CopyPassphrase", CultureInfo.CurrentUICulture)!;
@@ -415,6 +416,7 @@ public static class Strings
     public static string EnvExtensions => Manager.GetString("EnvExtensions", CultureInfo.CurrentUICulture)!;
     public static string ErasedForever => Manager.GetString("ErasedForever", CultureInfo.CurrentUICulture)!;
     public static string ErasedForeverOne => Manager.GetString("ErasedForeverOne", CultureInfo.CurrentUICulture)!;
+    public static string EscCancels => Manager.GetString("EscCancels", CultureInfo.CurrentUICulture)!;
     public static string EveryAgent => Manager.GetString("EveryAgent", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentFollowsTheseRules => Manager.GetString("EveryAgentFollowsTheseRules", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentInASentence => Manager.GetString("EveryAgentInASentence", CultureInfo.CurrentUICulture)!;
@@ -648,10 +650,14 @@ public static class Strings
     public static string ItemsComeIntoValue => Manager.GetString("ItemsComeIntoValue", CultureInfo.CurrentUICulture)!;
     public static string ItemsGoIntoFolderValue => Manager.GetString("ItemsGoIntoFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ItemsGoIntoFolderValueOne => Manager.GetString("ItemsGoIntoFolderValueOne", CultureInfo.CurrentUICulture)!;
+    public static string ItemsGoneForever => Manager.GetString("ItemsGoneForever", CultureInfo.CurrentUICulture)!;
+    public static string ItemsGoneForeverOne => Manager.GetString("ItemsGoneForeverOne", CultureInfo.CurrentUICulture)!;
     public static string ItemsInEachStage => Manager.GetString("ItemsInEachStage", CultureInfo.CurrentUICulture)!;
     public static string ItemsInEachStageLabel => Manager.GetString("ItemsInEachStageLabel", CultureInfo.CurrentUICulture)!;
     public static string ItemsMatch => Manager.GetString("ItemsMatch", CultureInfo.CurrentUICulture)!;
     public static string ItemsMatchOne => Manager.GetString("ItemsMatchOne", CultureInfo.CurrentUICulture)!;
+    public static string ItemsSelected => Manager.GetString("ItemsSelected", CultureInfo.CurrentUICulture)!;
+    public static string ItemsSelectedOne => Manager.GetString("ItemsSelectedOne", CultureInfo.CurrentUICulture)!;
     public static string ItemsYouCanAdd => Manager.GetString("ItemsYouCanAdd", CultureInfo.CurrentUICulture)!;
     public static string ItsFirstVariableSavesIt => Manager.GetString("ItsFirstVariableSavesIt", CultureInfo.CurrentUICulture)!;
     public static string ItsItemGoesToTrash => Manager.GetString("ItsItemGoesToTrash", CultureInfo.CurrentUICulture)!;
