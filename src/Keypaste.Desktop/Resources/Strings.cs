@@ -597,6 +597,7 @@ public static class Strings
     public static string ImportFromAnotherAppLabel => Manager.GetString("ImportFromAnotherAppLabel", CultureInfo.CurrentUICulture)!;
     public static string ImportIntoValue => Manager.GetString("ImportIntoValue", CultureInfo.CurrentUICulture)!;
     public static string ImportLinksFolderValue => Manager.GetString("ImportLinksFolderValue", CultureInfo.CurrentUICulture)!;
+    public static string ImportNotSavedAtLock => Manager.GetString("ImportNotSavedAtLock", CultureInfo.CurrentUICulture)!;
     public static string ImportPlaintextWarning => Manager.GetString("ImportPlaintextWarning", CultureInfo.CurrentUICulture)!;
     public static string Imported => Manager.GetString("Imported", CultureInfo.CurrentUICulture)!;
     public static string ImportedIntoStageValue => Manager.GetString("ImportedIntoStageValue", CultureInfo.CurrentUICulture)!;

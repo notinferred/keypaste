@@ -33,6 +33,9 @@ public sealed record AgentSave(AgentSaveOutcome Outcome, string Reason)
     /// <summary>Nothing needed saving.</summary>
     public static AgentSave Unchanged { get; } = new(AgentSaveOutcome.Unchanged, string.Empty);
 
+    /// <summary>The vault locked before the change was saved, and what to do about it.</summary>
+    public static AgentSave LockedFirst { get; } = new(AgentSaveOutcome.Locked, "the vault was locked before this was saved, so nothing changed; unlock it in keypaste, then try again");
+
     /// <summary>Whether the vault's file now holds what was asked.</summary>
     public bool Holds => Outcome is AgentSaveOutcome.Saved or AgentSaveOutcome.Unchanged;
 }

@@ -32,6 +32,7 @@ public sealed class Vault : IDisposable
     private long _usesSaved;
     private bool _writing;
     private bool _disposed;
+    private Vault? _merging;
     private bool _backedUp;
     private bool _rekeyed;
     private VaultBackup? _lastKept;
@@ -739,6 +740,7 @@ public sealed class Vault : IDisposable
 
             var handedOver = false;
             file.BeforeEachSave = BeforeEachSave;
+            MergingInto(file);
 
             try
             {
@@ -779,6 +781,8 @@ public sealed class Vault : IDisposable
             }
             finally
             {
+                MergingInto(null);
+
                 if (!handedOver)
                 {
                     file.Dispose();
@@ -789,6 +793,21 @@ public sealed class Vault : IDisposable
         return new VaultMergeSave(
             VaultMergeSaveOutcome.ChangedAgain,
             $"Another program saved '{Path}' again each time keypaste merged it, so keypaste waits for its next save.");
+    }
+
+    /// <summary>Notes the copy being merged, which holds the key too, so closing this vault closes it.</summary>
+    private void MergingInto(Vault? file)
+    {
+        lock (_state)
+        {
+            if (_disposed)
+            {
+                file?.Dispose();
+                return;
+            }
+
+            _merging = file;
+        }
     }
 
     /// <summary>When the entry with this name was created and last modified, and when it expires.</summary>
@@ -5083,7 +5102,10 @@ public sealed class Vault : IDisposable
         return _lastKept;
     }
 
-    /// <summary>Releases the vault's key material and decrypted contents.</summary>
+    /// <summary>Whether <see cref="Dispose"/> has released the vault's key.</summary>
+    public bool IsClosed => Volatile.Read(ref _disposed);
+
+    /// <summary>Releases the vault's key material and decrypted contents, and those of a copy still being merged from it.</summary>
     public void Dispose()
     {
         lock (_state)
@@ -5092,6 +5114,9 @@ public sealed class Vault : IDisposable
             {
                 return;
             }
+
+            _merging?.Dispose();
+            _merging = null;
 
             _interop.Dispose();
             CryptographicOperations.ZeroMemory(_baseKey);

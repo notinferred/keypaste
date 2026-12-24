@@ -488,7 +488,7 @@ public sealed class RestoreBackupTests : IDisposable
         session.Lock(VaultLockReason.Manual);
 
         // The lock's save of the field types this unlock saw holds the claim until it finishes, as a save of uses does.
-        await session.SavingUses.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await session.LockFinished.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.True(VaultClaim.TryAcquire(_home, _vaultPath, OwnerKind.CommandLine, out var free, out _));
         free.Dispose();
     }
@@ -728,7 +728,7 @@ public sealed class RestoreBackupTests : IDisposable
         session.Lock(VaultLockReason.Manual);
 
         // The lock saves the field types the unlock saw on a thread of its own, holding the vault's claim, and disposing waits for it only so long.
-        session.SavingUses.Wait(TestContext.Current.CancellationToken);
+        session.LockFinished.Wait(TestContext.Current.CancellationToken);
 
         Assert.Equal(password, Read(_vaultPath));
     }

@@ -161,7 +161,7 @@ internal sealed partial class EntryDetailViewModel
     public bool IsLockedOut => _unlock is not { IsLive: true };
 
     /// <inheritdoc/>
-    public DroppedEdit? DraftIfClosed => _savingEdit ?? (EditDraft() is not null ? EditIdentity : null);
+    public DroppedEdit? DraftIfClosed => !IsWriting && EditDraft() is not null ? EditIdentity : null;
 
     // Set while the edit waits off the screen for its save.
     private Action<bool>? _saveEnded;
@@ -194,8 +194,6 @@ internal sealed partial class EntryDetailViewModel
     private DroppedEdit? EditIdentity => _vaultKey is not null && _uuid is not null
         ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
         : null;
-
-    private DroppedEdit? _savingEdit;
 
     /// <summary>Edit, ⌘E or Return in the item pane: opens every field of the item at once.</summary>
     internal RelayCommand<NewItemField?> EditCommand => _edit ??= new RelayCommand<NewItemField?>(

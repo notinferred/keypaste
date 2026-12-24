@@ -320,7 +320,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         // The revision's own title: restoring one from before a rename renames the entry back.
         var restored = new EntryName(_owner.GroupPath, row.Title) { Uuid = _owner.Name.Uuid };
         var owner = _owner.Name;
-        var write = await _session.WriteAsync(vault => TryRestore(vault, owner, row, confirmed), attempt => attempt.Outcome == RevisionRestore.Restored).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => TryRestore(vault, owner, row, confirmed), attempt => attempt.Outcome == RevisionRestore.Restored, DroppedEdit.Of(_session.Identity, owner)).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {

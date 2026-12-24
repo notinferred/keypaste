@@ -387,7 +387,7 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
 
         try
         {
-            var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
+            var write = await _session.WriteWholeAsync((vault, save) => source.Commit(vault, plan, save), DroppedEdit.Import(_session.Identity, FileName)).ConfigureAwait(true);
 
             if (State == ExportDialogState.Closed)
             {

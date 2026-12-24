@@ -96,7 +96,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `run-off` | A run from an agent with run off |
 | `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt`. Your Let it ask again in Activity is a `rules-changed` line naming the requester, the place and the name it may ask for again, written before the refusal ends |
-| `no-approver` / `no-session` / `vault-locked` | No app had the vault open, or not this unlock |
+| `no-approver` / `no-session` / `vault-locked` | No app had the vault open, or not this unlock; or it was locked before the change you allowed was saved, so nothing changed |
 | `vault-changed` / `merged` | Refused because another program saved the vault and it was not reloaded in time, or was reloaded or merged while you were being asked; and that save merged |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |
 | `undeliverable` / `unfillable` / `unchanged` | Too large, a placeholder unfilled, nothing to write |

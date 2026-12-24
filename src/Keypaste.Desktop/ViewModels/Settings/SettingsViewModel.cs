@@ -875,7 +875,8 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
                     vault.ExportTo(destination);
                     return true;
                 },
-                _ => false).ConfigureAwait(true);
+                _ => false,
+                DroppedEdit.Nothing).ConfigureAwait(true);
 
             Toast?.Invoke(write.Outcome switch
             {

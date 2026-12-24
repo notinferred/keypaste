@@ -88,11 +88,11 @@ public sealed class AwayLockTests
     });
 
     /// <summary>
-    /// One vault still saving holds up neither the others' locks nor the computer past the system's limit; a save the window queued that
-    /// ends inside the lock's own wait reaches the file, and the vault locks after it.
+    /// One vault still saving locks at once like the others and holds up the computer no longer than the system's limit; that save, which
+    /// ends inside the lock's own wait, reaches the file.
     /// </summary>
     [Fact]
-    public Task A_slow_save_holds_up_no_other_lock_and_reaches_the_file_before_its_vault_locks() => HeadlessSession.On(async () =>
+    public Task A_slow_save_holds_up_no_lock_and_reaches_the_file_after_its_vault_locks() => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
         using var running = await Running.UnlockedAsync(fixture);
@@ -112,16 +112,16 @@ public sealed class AwayLockTests
         (bool Slow, bool Second, bool Third, string? Copied)? asleep = null;
 
         var sleeping = running.System.SleepAsync(() => asleep = (slow.IsUnlocked, second.Session.IsUnlocked, third.Session.IsUnlocked, running.Clipboard.Content));
-        await Eventually.HoldsAsync(() => !second.Session.IsUnlocked && !third.Session.IsUnlocked && running.Clipboard.Content is null, TimeSpan.FromSeconds(5), "the slow save held up another vault's lock or the copied value");
+        await Eventually.HoldsAsync(() => !slow.IsUnlocked && !second.Session.IsUnlocked && !third.Session.IsUnlocked && running.Clipboard.Content is null, TimeSpan.FromSeconds(5), "the slow save held up a vault's lock or the copied value");
         Assert.Null(asleep);
 
         running.System.Clock.Advance(running.System.Limit);
         await sleeping;
-        Assert.Equal((true, false, false, null), asleep);
+        Assert.Equal((false, false, false, null), asleep);
 
         release.Set();
         Assert.Equal(WriteOutcome.Saved, (await saving).Outcome);
-        await Eventually.HoldsAsync(() => !slow.IsUnlocked && running.Root is UnlockView, TimeSpan.FromSeconds(10), "the slow vault stayed open after its save");
+        await Eventually.HoldsAsync(() => running.Root is UnlockView, TimeSpan.FromSeconds(10), "the window never showed the lock");
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, slow.TryUnlock(fixture.Path_, master.Value));
         Assert.NotNull(slow.Unlocked!.Find("slow"));

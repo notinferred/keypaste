@@ -209,6 +209,7 @@ internal sealed partial class EntriesViewModel
 
         CloseOtherForms();
         var note = SightNote(moving, groupPath);
+        var about = moving.Count == 1 ? DroppedEdit.Of(session.Identity, moving[0].Name) : DroppedEdit.Of(session.Identity, UseText.Items(moving.Count));
         var write = await session.WriteAsync(
             vault =>
             {
@@ -237,7 +238,8 @@ internal sealed partial class EntriesViewModel
 
                 return new FolderMove(moved, null, default);
             },
-            result => result.Moved.Count > 0).ConfigureAwait(true);
+            result => result.Moved.Count > 0,
+            about).ConfigureAwait(true);
 
         if (write.Problem("move them again") is { } problem)
         {

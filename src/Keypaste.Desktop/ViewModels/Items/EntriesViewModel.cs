@@ -1554,7 +1554,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var session = SessionOf(row);
         var write = await session.WriteAsync(
             vault => (Outcome: vault.RemoveEntry(row.Name, out var id), Recycled: id),
-            removal => removal.Outcome != DeletionOutcome.NothingMatched).ConfigureAwait(true);
+            removal => removal.Outcome != DeletionOutcome.NothingMatched,
+            DroppedEdit.Of(session.Identity, row.Name)).ConfigureAwait(true);
 
         if (write.Problem("delete this again") is { } problem)
         {
@@ -1678,7 +1679,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var session = SessionOf(row);
         var write = await session.WriteAsync(
             vault => (Outcome: vault.CloneEntry(row.Name, out var copy, out var dropped), Copy: copy, Dropped: dropped),
-            result => result.Outcome == OrganizeOutcome.Copied).ConfigureAwait(true);
+            result => result.Outcome == OrganizeOutcome.Copied,
+            DroppedEdit.Of(session.Identity, row.Name)).ConfigureAwait(true);
 
         if (write.Problem("duplicate it again") is { } problem)
         {

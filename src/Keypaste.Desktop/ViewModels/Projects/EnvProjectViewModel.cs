@@ -1186,7 +1186,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         string? stopped = null;
-        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
         if (write.Outcome != WriteOutcome.Saved)
         {
@@ -1311,7 +1311,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         string? stopped = null;
-        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => rename.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
         if (stopped is { Length: > 0 } || write.Outcome != WriteOutcome.Saved)
         {
@@ -1369,7 +1369,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         if (deletion is not null && (deletion.ToTrash.Count > 0 || deletion.ToUntag.Count > 0))
         {
             string? stopped = null;
-            var write = await _session.WriteAsync(vault => deletion.TryApply(vault, out stopped), changed => changed).ConfigureAwait(true);
+            var write = await _session.WriteAsync(vault => deletion.TryApply(vault, out stopped), changed => changed, DroppedEdit.Of(_session.Identity, DisplayName)).ConfigureAwait(true);
 
             if (stopped is { Length: > 0 } || write.Outcome != WriteOutcome.Saved)
             {
@@ -1555,7 +1555,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
                 return plan;
             },
-            plan => plan.Refusal is null && plan.WritesAnything).ConfigureAwait(true);
+            plan => plan.Refusal is null && plan.WritesAnything,
+            DroppedEdit.Of(_session.Identity, row.DisplayKey)).ConfigureAwait(true);
 
         if (write.Value?.Refusal is { } refusal)
         {
@@ -1599,7 +1600,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         var stage = SelectedProfile;
         var write = await _session.WriteAsync(
             vault => new EnvStore(vault).Remove(project, stage, row.Key, row.Source.Entry),
-            removal => removal.Outcome is not (EnvRemoveOutcome.NothingMatched or EnvRemoveOutcome.Ambiguous or EnvRemoveOutcome.Refused)).ConfigureAwait(true);
+            removal => removal.Outcome is not (EnvRemoveOutcome.NothingMatched or EnvRemoveOutcome.Ambiguous or EnvRemoveOutcome.Refused),
+            DroppedEdit.Of(_session.Identity, row.DisplayKey)).ConfigureAwait(true);
 
         if (write.Value is { Outcome: EnvRemoveOutcome.NothingMatched })
         {
@@ -1805,7 +1807,8 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         var environment = EntryNameSanitizer.SanitizePath(change.Environment ?? string.Empty).Text;
         var save = Setup.PrepareSave();
         var write = await save.WriteAsync(
-            vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags)).ConfigureAwait(true);
+            vault => change.Adding ? vault.AddTag(change.Entry, change.Tags[0]) : vault.RemoveTags(change.Entry, change.Tags),
+            DroppedEdit.Of(_session.Identity, change.Entry)).ConfigureAwait(true);
 
         if (write.Outcome == WriteOutcome.NothingToSave)
         {

@@ -553,6 +553,81 @@ public sealed class DroppedEditTests
             }
         });
 
+    /// <summary>
+    /// The lock screen comes while a change is still being saved, and after the unlock only a change that was still waiting is named: the one
+    /// being saved is in the file and says nothing.
+    /// </summary>
+    [Theory]
+    [InlineData("item", "Changes to example weren’t saved: the vault locked.")]
+    [InlineData("import", "The import of export.csv wasn’t saved: the vault locked.")]
+    [InlineData("vault", "Changes to {0} weren’t saved: the vault locked.")]
+    [InlineData("nothing", null)]
+    [InlineData("none", null)]
+    public Task A_change_waiting_at_the_lock_is_named_after_the_unlock_and_the_one_being_saved_is_not(string waiting, string? said) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(fixture.Home), QuickUnlockKeys = () => null };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            await UnlockAsync(main, fixture.Path_);
+            var shell = Current(main);
+            var session = shell.Anchor;
+            var example = new EntryName(string.Empty, "example");
+            using var held = LockDuringASaveTests.Held.At(session.Unlocked!, "writing");
+            var saving = session.WriteAsync(vault => vault.AddTag(example, "first"), added => added);
+            held.WaitUntilReached();
+
+            if (waiting == "item")
+            {
+                shell.EntriesInView!.Selected = shell.EntriesInView.Rows.Single();
+                var moving = shell.EntriesInView.MoveChosenAsync("Moved");
+                Assert.False(moving.IsCompleted, $"the move never waited: {shell.EntriesInView.Error}");
+            }
+            else if (waiting == "import")
+            {
+                _ = session.WriteWholeAsync(
+                    (vault, save) =>
+                    {
+                        vault.AddTag(example, "second");
+                        save(vault);
+                        return true;
+                    },
+                    DroppedEdit.Import(session.Identity, "export.csv"));
+            }
+            else if (waiting != "none")
+            {
+                _ = session.WriteAsync(vault => vault.AddTag(example, "second"), added => added, waiting == "nothing" ? DroppedEdit.Nothing : null);
+            }
+
+            var locking = app.Vaults!.LockAllAsync(VaultLockReason.Manual);
+            // Draining the window waits for the held save, which the lock screen must not.
+            await Eventually.HoldsAsync(
+                () =>
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    return Root(main) is UnlockView;
+                },
+                TimeSpan.FromSeconds(10),
+                "the lock screen waited for the save");
+            Assert.False(saving.IsCompleted);
+            held.Release();
+            await locking;
+            Assert.Equal(WriteOutcome.Saved, (await saving).Outcome);
+
+            await UnlockAsync(main, fixture.Path_);
+            await ClosingTheMainWindowTests.Until(() => said is null || Current(main).Toasts.Shown.Count > 0);
+            Rendering.WindowInput.Drain();
+
+            // The name the vault's own file gives it, for a change no caller named.
+            string[] expected = said is null ? [] : [said.Replace("{0}", Path.GetFileNameWithoutExtension(fixture.Path_), StringComparison.Ordinal)];
+            Assert.Equal(expected, Current(main).Toasts.Shown.Select(toast => toast.Message));
+            Assert.Equal(["first"], Current(main).Anchor.Unlocked!.Tags(example));
+        });
+
     private static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;
 
     private static SecretField Draft(ShellViewModel shell, AppVaultSession vault)

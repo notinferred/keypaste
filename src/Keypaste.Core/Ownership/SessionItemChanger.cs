@@ -283,7 +283,7 @@ public sealed class SessionItemChanger
     private static Decided Withdrawn(SessionLifetime lifetime, string where, string? item) =>
         lifetime.IsLive
             ? Refused(AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before this was changed", where, item)
-            : Refused(AuditMethod.VaultLocked, "the vault was locked before this was changed", where, item);
+            : Refused(AuditMethod.VaultLocked, Agents.AgentSave.LockedFirst.Reason, where, item);
 
     private static Decided Refused(AuditMethod method, string reason, string? where = null, string? item = null) =>
         new(new ItemChangeReply(AuditDecision.Denied, method, reason), where, item);

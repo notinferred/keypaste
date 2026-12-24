@@ -276,7 +276,8 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     {
         var write = await _session.WriteAsync(
             vault => rows.ToLookup(row => vault.RestoreRecycled(row.Id)),
-            restored => restored.Contains(RestoreOutcome.Restored) || restored.Contains(RestoreOutcome.RestoredToRoot)).ConfigureAwait(true);
+            restored => restored.Contains(RestoreOutcome.Restored) || restored.Contains(RestoreOutcome.RestoredToRoot),
+            DroppedEdit.Of(_session.Identity, UseText.Items(rows.Count))).ConfigureAwait(true);
 
         if (write.Problem("restore these again") is { } problem)
         {
@@ -412,7 +413,8 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         var write = await _session.WriteAsync(
             vault => vault.RestoreRecycled(row.Id),
-            outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot).ConfigureAwait(true);
+            outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot,
+            DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {
@@ -449,7 +451,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var write = await _session.WriteAsync(vault => vault.PurgeRecycled(row.Id), removed => removed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => vault.PurgeRecycled(row.Id), removed => removed, DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
 
         if (write.Problem("delete this for good again") is { } problem)
         {
@@ -480,7 +482,8 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         var shown = Rows.Select(row => row.Id).ToHashSet();
         var write = await _session.WriteAsync(
             vault => shown.SetEquals(vault.ReadRecycled().Select(recycled => recycled.Id)) ? vault.EmptyRecycleBin() : (int?)null,
-            removed => removed > 0).ConfigureAwait(true);
+            removed => removed > 0,
+            DroppedEdit.Of(_session.Identity, Resources.Strings.Trash)).ConfigureAwait(true);
 
         if (write.Problem("empty the Trash again") is { } problem)
         {

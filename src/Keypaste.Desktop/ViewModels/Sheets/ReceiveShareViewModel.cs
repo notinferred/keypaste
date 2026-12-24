@@ -638,7 +638,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         }
 
         var sharedBy = _sharedBy;
-        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddItem(vault, payload, ShareReceipt.FreeTitle(vault, payload.Title), sharedBy), _ => true).ConfigureAwait(true);
+        var write = await place.Session.WriteAsync(vault => ShareReceipt.AddItem(vault, payload, ShareReceipt.FreeTitle(vault, payload.Title), sharedBy), _ => true, DroppedEdit.Of(place.Session.Identity, payload.Title)).ConfigureAwait(true);
         if (write.Problem("add it again") is { } problem)
         {
             Error = problem;

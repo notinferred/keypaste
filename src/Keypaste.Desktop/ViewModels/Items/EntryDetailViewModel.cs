@@ -2052,10 +2052,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         return true;
     }
 
-    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed) =>
-        _unlock is { } lifetime
-            ? _session.WritingAsync(() => _session.WriteFor(lifetime, edit, changed, lockApart: false))
+    private Task<WriteResult<T>> WriteInThisUnlockAsync<T>(Func<Vault, T> edit, Func<T, bool> changed)
+    {
+        var about = EditIdentity;
+        return _unlock is { } lifetime
+            ? _session.WritingAsync(() => _session.WriteFor(lifetime, edit, changed, lockApart: false, about))
             : Task.FromResult(new WriteResult<T>(WriteOutcome.Locked));
+    }
 
     /// <summary>Holds the pane still while <paramref name="write"/> saves, so nothing typed meanwhile is lost to the end of the save.</summary>
     private async Task<WriteResult<T>> SavingAsync<T>(Task<WriteResult<T>> write)
@@ -2499,25 +2502,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         _editOrderChanged = false;
     }
 
-    private async Task<WriteResult<ItemEditResult>> SavingEditAsync(Func<WriteResult<ItemEditResult>> save)
-    {
-        // A submitted change can be a generated value alone, even when leaving would need no discard prompt.
-        _savingEdit = EditIdentity;
-        _savingEdit?.Saved = null;
-        var saved = false;
-        try
-        {
-            var result = await SavingAsync(_session.WritingAsync(save)).ConfigureAwait(true);
-            saved = result.Outcome == WriteOutcome.Saved || result is { Outcome: WriteOutcome.NothingToSave, Value.Outcome: ItemEditOutcome.Unchanged };
-            return result;
-        }
-        finally
-        {
-            _savingEdit?.Saved = saved;
-            _savingEdit = null;
-        }
-    }
-
     /// <summary>Takes a notice back once it no longer holds, unless another has replaced it.</summary>
     internal Action<string>? Withdraw { get; set; }
 
@@ -2675,16 +2659,17 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
 
         CancelEditPastes();
+        var about = EditIdentity;
 
         // Keep the draft still and the write queue occupied through the matching type confirmations.
-        var write = await SavingEditAsync(() =>
+        var write = await SavingAsync(_session.WritingAsync(() =>
         {
             if (lifetime is null)
             {
                 return new WriteResult<ItemEditResult>(WriteOutcome.Locked);
             }
 
-            var written = _session.WriteFor(lifetime, Apply, result => result.Outcome == ItemEditOutcome.Edited, lockApart: false);
+            var written = _session.WriteFor(lifetime, Apply, result => result.Outcome == ItemEditOutcome.Edited, lockApart: false, about);
 
             if (written.Outcome == WriteOutcome.Saved || written is { Outcome: WriteOutcome.NothingToSave, Value.Outcome: ItemEditOutcome.Unchanged })
             {
@@ -2693,7 +2678,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             }
 
             return written;
-        }).ConfigureAwait(true);
+        })).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
             ? write.Value?.Outcome switch
             {

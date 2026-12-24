@@ -1202,6 +1202,9 @@ internal static class UseText
     /// <summary>What a quit asks about when it would lose more than one form: <c>what you typed in 2 items</c>.</summary>
     internal static string WhatYouTypedIn(int items) => string.Format(CultureInfo.CurrentCulture, Strings.WhatYouTypedInItems, Items(items));
 
+    /// <summary>What the notice after the unlock says of an import a lock lost, naming the file it came from.</summary>
+    internal static string ImportNotSavedAtLock(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportNotSavedAtLock, file);
+
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 

@@ -95,14 +95,13 @@ public sealed class WriteThroughSessionTests
         Assert.All(new[] { first, second, third }, write => Assert.Equal(WriteOutcome.Saved, write.Result.Outcome));
     }
 
-    /// <summary>A lock during a write from the window ends it as locked and writes nothing, and the window is told so (D.6).</summary>
+    /// <summary>A lock during a write from the window closes the vault at once and lets that write reach the file; one still waiting for it writes nothing, and the window is told so.</summary>
     [Fact]
-    public async Task A_lock_during_a_write_from_the_window_writes_nothing_and_says_it_is_locked()
+    public async Task A_lock_during_a_write_from_the_window_finishes_it_and_refuses_the_one_waiting()
     {
         using var fixture = new TempVault();
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
         Unlock(session, fixture);
-        var before = File.ReadAllBytes(fixture.Path_);
         using var editing = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
 
@@ -115,13 +114,18 @@ public sealed class WriteThroughSessionTests
             },
             added => added);
         Assert.True(editing.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken), "the edit never ran");
+        var waiting = session.WriteAsync(vault => Add(vault, "WAITING"), added => added);
         session.Lock(VaultLockReason.Manual);
+        Assert.False(session.IsUnlocked);
         release.Set();
-        var written = await write;
+        var refused = await waiting;
 
-        Assert.Equal(WriteOutcome.Locked, written.Outcome);
-        Assert.Equal("The vault is locked. Unlock it, then try again.", written.Problem("try again"));
-        Assert.Equal(before, File.ReadAllBytes(fixture.Path_));
+        Assert.Equal(WriteOutcome.Saved, (await write).Outcome);
+        Assert.Equal(WriteOutcome.Locked, refused.Outcome);
+        Assert.Equal("The vault is locked. Unlock it, then try again.", refused.Problem("try again"));
+        var onDisk = TitlesOnDisk(fixture);
+        Assert.Contains("MINE", onDisk);
+        Assert.DoesNotContain("WAITING", onDisk);
         Assert.False(session.IsWriting);
     }
 

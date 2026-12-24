@@ -435,7 +435,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
 
         PendingFix = null;
         var entry = row.Problem.Entry;
-        var write = await _session.WriteAsync(vault => vault.RemoveTags(entry, [row.Problem.Tag]) | vault.AddTag(entry, tag), changed => changed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => vault.RemoveTags(entry, [row.Problem.Tag]) | vault.AddTag(entry, tag), changed => changed, DroppedEdit.Of(_session.Identity, entry)).ConfigureAwait(true);
 
         if (write.Problem("change the tag again") is { } problem)
         {

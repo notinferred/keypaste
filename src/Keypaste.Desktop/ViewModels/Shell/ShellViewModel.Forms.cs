@@ -1,3 +1,4 @@
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
@@ -127,7 +128,7 @@ internal sealed partial class ShellViewModel
     {
         if (form.DraftIfClosed is { } dropped)
         {
-            DroppedEdits[dropped.VaultKey] = dropped;
+            Keep(dropped);
         }
 
         form.Dispose();

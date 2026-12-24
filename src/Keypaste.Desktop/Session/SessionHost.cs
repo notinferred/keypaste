@@ -67,6 +67,9 @@ internal sealed class SessionHost : IDisposable
     private readonly Action<SessionAuthority>? _started;
     private readonly WaitingToUnlock? _line;
     private readonly Lock _gate = new();
+
+    // Held while an unlock's owner starts or stops, which waits for its connections; the window reads under _gate meanwhile.
+    private readonly Lock _changing = new();
     private Hosted? _hosted;
     private int _auditFailureTold;
     private bool _disposed;
@@ -118,7 +121,7 @@ internal sealed class SessionHost : IDisposable
         _launchName = servesLaunches ? LaunchEndpoint.NewName() : null;
 
         _session.Opened += OnOpened;
-        _session.Locked += OnLocked;
+        _session.EndpointEnds += OnEndpointEnds;
 
         if (_session.IsUnlocked)
         {
@@ -545,57 +548,67 @@ internal sealed class SessionHost : IDisposable
 
     private void OnOpened(object? sender, EventArgs e) => Start();
 
-    private void OnLocked(object? sender, VaultLockReason reason) => Stop();
+    private void OnEndpointEnds(object? sender, EventArgs e) => Stop(onlyEnded: true);
 
     private void Start()
     {
-        lock (_gate)
+        lock (_changing)
         {
-            if (_disposed)
+            Stop(onlyEnded: false);
+
+            lock (_gate)
             {
-                return;
+                StartUnderGate();
             }
-
-            StopLocked();
-
-            if (_session.Identity is not { } vault || _session.Lifetime is not { } lifetime)
-            {
-                return;
-            }
-
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
-            _hosted = hosted;
-
-            // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
-            _session.MergeThrough(lifetime, hosted.Merge);
-            Endpoint = hosted.Endpoint;
-            Failure = hosted.Failure;
-            LaunchFailure = hosted.LaunchFailure;
         }
     }
 
-    private void Stop()
+    private void StartUnderGate()
     {
-        lock (_gate)
+        if (_disposed || _session.Identity is not { } vault || _session.Lifetime is not { } lifetime)
         {
-            StopLocked();
+            return;
         }
+
+        var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
+        _hosted = hosted;
+
+        // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
+        _session.MergeThrough(lifetime, hosted.Merge);
+        Endpoint = hosted.Endpoint;
+        Failure = hosted.Failure;
+        LaunchFailure = hosted.LaunchFailure;
     }
 
-    private void StopLocked()
+    /// <summary>Stops the owner of an unlock and waits for its connections to end.</summary>
+    /// <param name="onlyEnded">Whether to leave one whose unlock is still live, as when the vault opened again before its last lock got here.</param>
+    private void Stop(bool onlyEnded)
     {
-        var hosted = _hosted;
-        _hosted = null;
-
-        if (hosted is not null)
+        lock (_changing)
         {
-            _session.MergeThrough(hosted.Lifetime, null);
-        }
+            Hosted? hosted;
 
-        Endpoint = null;
-        Failure = null;
-        LaunchFailure = null;
-        hosted?.Dispose();
+            lock (_gate)
+            {
+                hosted = _hosted;
+
+                if (onlyEnded && hosted is { Lifetime.IsLive: true })
+                {
+                    return;
+                }
+
+                _hosted = null;
+                Endpoint = null;
+                Failure = null;
+                LaunchFailure = null;
+            }
+
+            if (hosted is not null)
+            {
+                _session.MergeThrough(hosted.Lifetime, null);
+                hosted.Dispose();
+            }
+        }
     }
 
     public void Dispose()
@@ -608,11 +621,12 @@ internal sealed class SessionHost : IDisposable
             }
 
             _disposed = true;
-            _session.Opened -= OnOpened;
-            _session.Locked -= OnLocked;
-            _pairings.Changed -= OnPairingsChanged;
-            StopLocked();
         }
+
+        _session.Opened -= OnOpened;
+        _session.EndpointEnds -= OnEndpointEnds;
+        _pairings.Changed -= OnPairingsChanged;
+        Stop(onlyEnded: false);
     }
 
     /// <summary>What saving an edit through a session's own save came to, as an owner's write reports it.</summary>
@@ -622,7 +636,7 @@ internal sealed class SessionHost : IDisposable
     {
         WriteOutcome.Saved => AgentSave.Saved,
         WriteOutcome.NothingToSave => AgentSave.Unchanged,
-        WriteOutcome.Locked => new AgentSave(AgentSaveOutcome.Locked, "the vault is locked"),
+        WriteOutcome.Locked => AgentSave.LockedFirst,
         WriteOutcome.ChangedOnDisk => new AgentSave(AgentSaveOutcome.ChangedOnDisk, "another program changed the vault since the app opened it; reload it in the app first"),
         _ => new AgentSave(AgentSaveOutcome.Failed, written.Reason ?? "the vault could not be saved"),
     };
@@ -654,15 +668,17 @@ internal sealed class SessionHost : IDisposable
     private sealed class Hosted : IDisposable
     {
         private readonly SessionServer _server;
+        private readonly AppVaultSession _session;
         private readonly AuditOpener _audit;
         private readonly LaunchEndpoint? _launches;
         private readonly CancellationTokenSource _stop = new();
         private readonly Task? _agents;
         private readonly Task? _launching;
 
-        private Hosted(SessionServer server, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
+        private Hosted(SessionServer server, AppVaultSession session, SessionLifetime lifetime, AuditOpener audit, string? endpoint, string? failure, LaunchEndpoint? launches, string? launchFailure)
         {
             _server = server;
+            _session = session;
             Lifetime = lifetime;
             _audit = audit;
             _launches = launches;
@@ -841,7 +857,7 @@ internal sealed class SessionHost : IDisposable
                 }
 
                 var (endpoint, failure) = BindForAgents(server, approverOverride, vault);
-                var hosted = new Hosted(server, lifetime, audit, endpoint, failure, launches, launchFailure);
+                var hosted = new Hosted(server, session, lifetime, audit, endpoint, failure, launches, launchFailure);
                 audit = null;
                 server = null;
                 launches = null;
@@ -885,6 +901,7 @@ internal sealed class SessionHost : IDisposable
             }
         }
 
+        /// <summary>Stops answering, waits for the connections to end, and closes the audit log once the lock has finished: a merge it left to finish still writes its line.</summary>
         public void Dispose()
         {
             _stop.Cancel();
@@ -895,8 +912,18 @@ internal sealed class SessionHost : IDisposable
 
             _server.Dispose();
             _launches?.Dispose();
-            _audit.Dispose();
             _stop.Dispose();
+
+            var finished = _session.LockFinished;
+
+            if (finished.IsCompleted)
+            {
+                _audit.Dispose();
+            }
+            else
+            {
+                _ = finished.ContinueWith(_ => _audit.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            }
         }
 
         private static void Stopped(Task? accepting)

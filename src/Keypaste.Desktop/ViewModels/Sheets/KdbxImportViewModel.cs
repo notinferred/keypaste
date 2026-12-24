@@ -568,7 +568,7 @@ internal sealed partial class KdbxImportViewModel : ObservableObject, IDisposabl
         {
             // The commit saves for itself and takes its copies back when the save fails, so the open vault
             // never holds an import its file does not, and Confirm can be pressed again.
-            var write = await _session.WritingAsync(() => _session.WriteWhole((vault, save) => source.Commit(vault, plan, save))).ConfigureAwait(true);
+            var write = await _session.WriteWholeAsync((vault, save) => source.Commit(vault, plan, save), DroppedEdit.Import(_session.Identity, FileName)).ConfigureAwait(true);
 
             if (Disposed)
             {

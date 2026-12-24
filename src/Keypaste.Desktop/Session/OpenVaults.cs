@@ -118,6 +118,9 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <summary>Raised on the locking thread when any open vault locks, after the vaults it locks with have locked.</summary>
     internal event EventHandler<VaultLockReason>? Locked;
 
+    /// <summary>Raised when a lock of any open vault loses a change the window asked for, as <see cref="AppVaultSession.NotSavedAtLock"/> says.</summary>
+    internal event EventHandler<DroppedEdit>? NotSavedAtLock;
+
     /// <summary>Raised on the opening thread when any open vault opens, after a locked place that named its file has given way.</summary>
     internal event EventHandler? Opened;
 
@@ -245,8 +248,8 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 #pragma warning disable CA2000
         var vault = new OpenVault(session, authority, new VaultFileWatch(session));
 #pragma warning restore CA2000
-        session.Locking += OnLocking;
         session.Locked += OnLocked;
+        session.NotSavedAtLock += OnNotSavedAtLock;
         session.Opened += OnOpened;
 
         lock (_gate)
@@ -291,24 +294,23 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>Locks every vault for <paramref name="reason"/>.</summary>
-    internal void LockAll(VaultLockReason reason) => LockInTurn(All, reason);
+    internal void LockAll(VaultLockReason reason) => LockTogether(All, reason);
 
-    // A vault's lock can wait for its saves, so every unlock ends first: none of these can open while another is still saving.
-    private static void LockInTurn(IReadOnlyList<OpenVault> vaults, VaultLockReason reason)
+    // A connection's save can hold up its vault's endpoint, so every vault closes, and the window hears of it, before any endpoint is waited for.
+    private static void LockTogether(IReadOnlyList<OpenVault> vaults, VaultLockReason reason, Action? said = null)
     {
-        EndUnlocks(vaults, reason);
+        List<AppVaultSession> closed = [.. vaults.Select(vault => vault.Session).Where(session => session.CloseNow(reason))];
 
-        foreach (var vault in vaults)
+        foreach (var session in closed)
         {
-            vault.Session.Lock(reason);
+            session.SayLocked();
         }
-    }
 
-    private static void EndUnlocks(IReadOnlyList<OpenVault> vaults, VaultLockReason reason)
-    {
-        foreach (var vault in vaults)
+        said?.Invoke();
+
+        foreach (var session in closed)
         {
-            vault.Session.EndUnlocks(reason);
+            session.StopServing();
         }
     }
 
@@ -494,7 +496,11 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             _preferences.Changed -= OnPreferencesChanged;
         }
 
-        EndUnlocks(vaults, VaultLockReason.Shutdown);
+        // Every vault closes before any is waited for, and what each left to save finishes meanwhile.
+        foreach (var vault in vaults)
+        {
+            vault.Session.CloseNow(VaultLockReason.Shutdown);
+        }
 
         foreach (var vault in vaults)
         {
@@ -504,25 +510,23 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
 
     private void Drop(OpenVault vault)
     {
-        vault.Session.Locking -= OnLocking;
         vault.Session.Locked -= OnLocked;
+        vault.Session.NotSavedAtLock -= OnNotSavedAtLock;
         vault.Session.Opened -= OnOpened;
         vault.Watch.Dispose();
         vault.Authority.Dispose();
     }
-
-    // The vault may first wait for its saves, and the others lock only after it, so their unlocks end now.
-    private void OnLocking(object? sender, VaultLockReason reason) => EndUnlocks(LockedWith(sender, reason), reason);
 
     private List<OpenVault> LockedWith(object? sender, VaultLockReason reason) =>
         LocksTogether(reason) && !ReferenceEquals(sender, Volatile.Read(ref _alone)) ? [.. All.Where(vault => !ReferenceEquals(vault.Session, sender))] : [];
 
     private void OnLocked(object? sender, VaultLockReason reason)
     {
-        LockInTurn(LockedWith(sender, reason), reason);
-
-        Locked?.Invoke(sender, reason);
+        // One closed with these already is not closed again, so each vault's own turn here waits for no other's endpoint.
+        LockTogether(LockedWith(sender, reason), reason, () => Locked?.Invoke(sender, reason));
     }
+
+    private void OnNotSavedAtLock(object? sender, DroppedEdit lost) => NotSavedAtLock?.Invoke(sender, lost);
 
     private void OnOpened(object? sender, EventArgs e)
     {
