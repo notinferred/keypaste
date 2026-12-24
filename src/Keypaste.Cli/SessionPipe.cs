@@ -38,17 +38,18 @@ internal static class SessionPipe
     /// <summary>Connects and attaches to the session holding the vault.</summary>
     /// <returns>
     /// The attachment; <see cref="SessionAttachment.Nobody"/> when nothing listens or the vault is
-    /// locked, which both mean nothing holds it unlocked.
+    /// locked, which both mean nothing holds it unlocked, and with <see cref="SessionAttachment.OutOfReach"/> when an app is there
+    /// that this process could not reach, whose vault may be open.
     /// </returns>
     internal static async Task<SessionAttachment> AttachAsync(string pipe, string vaultPath, CancellationToken cancellationToken)
     {
-        var client = await ApproverClient.TryConnectAsync(pipe, _connectTimeout, cancellationToken);
+        var (client, outOfReach) = await ApproverClient.ConnectAsync(pipe, _connectTimeout, cancellationToken);
 
         if (client is null)
         {
             return ApproverEndpoint.SocketPathProblem(pipe) is { } problem
                 ? new SessionAttachment(null, null, $"keypaste can't reach the keypaste app: {problem}")
-                : SessionAttachment.Nobody;
+                : SessionAttachment.Nobody with { OutOfReach = outOfReach };
         }
 
         var attached = await client.AttachAsync(new AttachRequest(vaultPath), cancellationToken);
@@ -80,6 +81,9 @@ internal sealed record SessionAttachment(ApproverClient? Client, string? Session
 
     /// <summary>Whether the owner said it takes an edit, by its wire word; an owner that sent no list takes none of the edits added with it.</summary>
     internal bool Takes(string edit) => Edits?.Contains(edit, StringComparer.Ordinal) == true;
+
+    /// <summary>Whether an app is there that this process could not reach, so whether it holds the vault unlocked is unknown.</summary>
+    internal bool OutOfReach { get; init; }
 
     /// <summary>Nothing holds the vault unlocked.</summary>
     internal static SessionAttachment Nobody { get; } = new(null, null, null);

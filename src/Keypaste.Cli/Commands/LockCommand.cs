@@ -11,6 +11,7 @@ namespace Keypaste.Cli.Commands;
 /// printed about a vault that is still being served, and the verb asks nothing more on a connection the
 /// lock is closing. With the vault locked in the app, the verb also ends an unlock of it under way, whose key is
 /// being checked or whose Windows Hello or Touch ID question waits, which would otherwise open it a moment later.
+/// An app the verb cannot reach is a failure, never "nothing to lock", since its vault may be open.
 /// </remarks>
 internal static class LockCommand
 {
@@ -51,7 +52,8 @@ internal static class LockCommand
         using var bound = new CancellationTokenSource(_answerBound);
 
         // Asked before the owner is looked for, so an unlock answered between the two is found open.
-        var ended = await LockedVault.EndUnlockAsync(vault, context, bound.Token);
+        var outOfReach = false;
+        var ended = await LockedVault.EndUnlockAsync(vault, context, () => outOfReach = true, bound.Token);
 
         if (ended == true)
         {
@@ -65,6 +67,12 @@ internal static class LockCommand
             if (attachment.Refusal is { } refusal)
             {
                 context.Refuse($"keypaste lock: {Shown(refusal)}");
+                return ExitCode.InternalError;
+            }
+
+            if (outOfReach || attachment.OutOfReach)
+            {
+                context.Refuse("keypaste lock: can't reach the keypaste app, so the vault may still be open; lock it in the app");
                 return ExitCode.InternalError;
             }
 

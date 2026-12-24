@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -92,6 +93,38 @@ public sealed class LockVerbTests : IDisposable
             await reader.ReadLineAsync(TestContext.Current.CancellationToken);
             app.Disconnect();
         }
+    }
+
+    /// <summary>A socket a crashed app left behind is no app, so there is nothing to lock.</summary>
+    [Fact]
+    public void Lock_WithOnlyACrashedAppsSocket_SaysThereWasNothingToLock()
+    {
+        var approver = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = approver;
+        using var left = new LeftSocket(approver);
+
+        _harness.AssertExit(ExitCode.Success, Lock());
+
+        Assert.True(left.IsThere, "no socket was left behind");
+        Assert.Contains("nothing to lock", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An app that is there and turns this command away may have the vault open, so the command says it failed and what to do.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Lock_TurnedAwayByTheApp_FailsAndSaysTheVaultMayBeOpen(bool unlocked)
+    {
+        var approver = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = approver;
+        var locked = LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath));
+        using var app = new RefusingPipe(unlocked ? approver : locked);
+
+        _harness.AssertExit(ExitCode.InternalError, Lock());
+
+        Assert.Equal("keypaste lock: can't reach the keypaste app, so the vault may still be open; lock it in the app" + Environment.NewLine, _harness.Err);
+        Assert.Empty(_harness.Out);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
     }
 
     /// <summary>

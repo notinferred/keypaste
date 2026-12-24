@@ -30,6 +30,10 @@
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/ServedOwner.cs" Link="ServedOwner.cs" />
+    <!-- A pipe this process may not connect to, for what a command says when the app turns it away. -->
+    <Compile Include="../Keypaste.Core.Tests/RefusingPipe.cs" Link="RefusingPipe.cs" />
+    <!-- The socket a crashed app leaves, for what a command says when only that is there. -->
+    <Compile Include="../Keypaste.Core.Tests/LeftSocket.cs" Link="LeftSocket.cs" />
     <!-- The software YubiKey the core's hardware-key tests prove against KeePassXC's vectors, for a vault that needs one. -->
     <Compile Include="../Keypaste.Core.Tests/HardwareKeys/SoftwareYubiKey.cs" Link="HardwareKeys/SoftwareYubiKey.cs" />
     <!-- A vault's XML holding what another program wrote, as the core's tests make one. -->

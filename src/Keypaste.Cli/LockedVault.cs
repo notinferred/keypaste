@@ -26,10 +26,11 @@ internal static class LockedVault
     /// <summary>Ends an unlock of <paramref name="vaultPath"/> under way in the app, for <c>keypaste lock</c>.</summary>
     /// <param name="vaultPath">The vault.</param>
     /// <param name="context">The terminal.</param>
+    /// <param name="outOfReach">Told when an app is there and this process could not reach it.</param>
     /// <param name="cancellationToken">Ends the exchange.</param>
     /// <returns>As <see cref="LockedAppEndpoint.LockAsync"/> says.</returns>
-    internal static Task<bool?> EndUnlockAsync(string vaultPath, CliContext context, CancellationToken cancellationToken) =>
-        LockedAppEndpoint.LockAsync(NameFor(vaultPath, context), cancellationToken);
+    internal static Task<bool?> EndUnlockAsync(string vaultPath, CliContext context, Action outOfReach, CancellationToken cancellationToken) =>
+        LockedAppEndpoint.LockAsync(NameFor(vaultPath, context), cancellationToken, outOfReach);
 
     /// <summary>
     /// Starts the app installed with this <c>keypaste</c>, when keypaste is closed and a terminal is attached, and returns at once, so the
