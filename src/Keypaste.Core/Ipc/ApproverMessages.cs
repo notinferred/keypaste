@@ -91,6 +91,9 @@ public enum ApproverMessageKind
 
     /// <summary>The owner telling a peer, before its reply, how many cards are ahead of its request in the waiting line; no request has this kind.</summary>
     Waiting = 35,
+
+    /// <summary>A bridge telling an owner which of the items a search sent it are in the answer the agent gets.</summary>
+    Shown = 36,
 }
 
 /// <summary>Who a bridge says its client is, for display and counting only (THREATS.md T-3).</summary>

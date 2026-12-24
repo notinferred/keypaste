@@ -19,6 +19,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(NamesReplyFrame))]
 [JsonSerializable(typeof(FindRequestFrame))]
 [JsonSerializable(typeof(FindReplyFrame))]
+[JsonSerializable(typeof(ShownRequestFrame))]
+[JsonSerializable(typeof(ShownReplyFrame))]
 [JsonSerializable(typeof(AttachRequestFrame))]
 [JsonSerializable(typeof(AttachReplyFrame))]
 [JsonSerializable(typeof(CredentialRequestFrame))]
@@ -133,6 +135,7 @@ internal sealed class FindRequestFrame(FindRequest request)
     public string? After => request.After;
     public int? Limit => request.Limit == AccessIndex.MaximumResults ? null : request.Limit;
     public bool? Waits => request.Waits ? null : false;
+    public bool? Confirms => request.Confirms ? true : null;
 }
 
 internal sealed class FindReplyFrame(FindReply reply)
@@ -144,6 +147,7 @@ internal sealed class FindReplyFrame(FindReply reply)
     public bool Complete => reply.Complete;
     public string? Session => reply.Session;
     public int? Method => (int?)reply.Refusal;
+    public string? Request => reply.Request;
     public bool Recorded => reply.Recorded;
     public int Matched => reply.Matched;
     public int Passed => reply.Passed;

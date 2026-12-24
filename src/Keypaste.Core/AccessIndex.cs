@@ -52,6 +52,9 @@ public sealed record FoundAccess(IndexedEntry Entry, IReadOnlyList<AccessLink> L
 {
     /// <summary>Whether its names alone are larger than one message, so a bridge is sent only its handle.</summary>
     public bool IsTooLarge { get; init; }
+
+    /// <summary>The links a bridge is sent with the item, none for one too large.</summary>
+    internal IReadOnlyList<AccessLink> SentLinks => IsTooLarge ? [] : Links;
 }
 
 /// <summary>One page of a search.</summary>

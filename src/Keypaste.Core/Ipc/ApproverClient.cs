@@ -278,6 +278,20 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<FindReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Tells the owner which of the items a search sent are in the answer the agent gets, before it gets it.</summary>
+    /// <param name="request">The search and the items' handles.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>Whether it was recorded, or null when the owner could not be reached or understood.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<ShownReply?> ShownAsync(ShownRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<ShownReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks for a linked set, released whole or not at all.</summary>
     /// <param name="request">What the agent asked for.</param>
     /// <param name="cancellationToken">Withdraws the request once it was sent; its reply is still returned.</param>

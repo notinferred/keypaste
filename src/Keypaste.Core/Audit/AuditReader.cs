@@ -122,6 +122,9 @@ public sealed record AuditEntry
     /// <summary>On a listing the bridge says it asked for only to find which vault holds an item, the items it was sent, read as <see cref="Shown"/> is; otherwise null.</summary>
     public AuditShown? Located { get; init; }
 
+    /// <summary>On the second line of a search of several vaults, which shares its <see cref="Request"/>, the items the bridge says the agent's answer names; otherwise null.</summary>
+    public AuditShown? Answered { get; init; }
+
     /// <summary>The command a run line names, sanitized, or empty.</summary>
     public string Command { get; init; } = string.Empty;
 
@@ -594,6 +597,7 @@ public static class AuditReader
             Items = Items(root, sanitized),
             Shown = ShownOf(root, "shown", sanitized),
             Located = ShownOf(root, "located", sanitized),
+            Answered = ShownOf(root, "answered", sanitized),
             Command = Text(root, "command"),
             Summary = SummaryOf(root),
             Removal = RemovalOf(root),

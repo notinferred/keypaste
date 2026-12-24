@@ -18,5 +18,8 @@ internal static class AuditRequest
     /// <summary>Begins a request, which the caller's asynchronous flow then answers.</summary>
     internal static void Begin() => _current.Value = NewId();
 
+    /// <summary>Whether a text is shaped like one of these IDs.</summary>
+    internal static bool IsId(string text) => text.Length == 16 && text.All(char.IsAsciiHexDigitLower);
+
     private static string NewId() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
 }

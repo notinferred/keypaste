@@ -31,6 +31,7 @@ public static class ApproverWire
     internal const string EditKind = "edit";
     internal const string ItemExistsKind = "item-exists";
     internal const string FindKind = "find";
+    internal const string ShownKind = "shown";
     internal const string SetKind = "set";
     internal const string SaveKind = "save";
     internal const string ValueKind = "value";

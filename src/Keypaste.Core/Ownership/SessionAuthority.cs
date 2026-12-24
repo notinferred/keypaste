@@ -453,10 +453,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         var client = _attached.TryGetValue(connectionId, out var attachment) && attachment.Client is { } attached
             ? AuditClient.Of(AuditActor.Agent, attached.Name, attached.Version, attached.Label)
             : AuditClient.UnnamedAgent;
+        var searched = AuditRequest.CurrentOrNew;
 
-        FindReply Answer(FindReply reply) => _recorder.Recorded(
-            reply,
-            reply.VaultUnlocked
+        FindReply Answer(FindReply reply)
+        {
+            var record = (reply.VaultUnlocked
                 ? RequestRecords.Found(client, request.Query, reply.Found, request.Exposure, reply.Session, VaultNamed(request.Vault))
                 : RequestRecords.Finding(
                     client,
@@ -466,7 +467,15 @@ public sealed partial class SessionAuthority : IApproverHandler
                     reply.Reason,
                     request.Exposure,
                     reply.Session,
-                    VaultNamed(request.Vault)));
+                    VaultNamed(request.Vault))) with
+            {
+                Request = searched,
+            };
+            var recorded = _recorder.Recorded(reply, record);
+
+            Await(recorded, record);
+            return recorded;
+        }
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -493,7 +502,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             reply = new FindReply(false, [], _lockedReason, true) { Refusal = AuditMethod.VaultLocked };
         }
 
-        return Answer(ApproverProtocol.Fitted(reply with { Session = request.Session, Recorded = true }));
+        return Answer(ApproverProtocol.Fitted(reply with { Session = request.Session, Request = request.Confirms ? searched : null, Recorded = true }));
     }
 
     /// <inheritdoc/>

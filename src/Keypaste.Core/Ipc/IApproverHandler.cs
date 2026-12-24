@@ -50,6 +50,14 @@ public interface IApproverHandler
     ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken) =>
         ValueTask.FromResult(new FindReply(false, [], "this keypaste process does not search items", true) { Refusal = AuditMethod.NoSession });
 
+    /// <summary>Records which of the items a search sent are in the answer the agent gets.</summary>
+    /// <param name="request">The search and the items' handles.</param>
+    /// <param name="connectionId">The connection it came on, which need not be the search's.</param>
+    /// <param name="cancellationToken">Cancelled when the peer goes or the listener stops.</param>
+    /// <returns>Whether it was recorded.</returns>
+    ValueTask<ShownReply> ShownAsync(ShownRequest request, string connectionId, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new ShownReply(false, "this keypaste process does not search items"));
+
     /// <summary>Decides one credential request, asking a human if it has to.</summary>
     /// <param name="request">What the agent asked for.</param>
     /// <param name="connectionId">Who is asking.</param>

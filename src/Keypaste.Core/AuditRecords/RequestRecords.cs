@@ -171,7 +171,7 @@ public static class RequestRecords
         ArgumentNullException.ThrowIfNull(found);
 
         List<EntryName> names = [.. found.Select(item => item.Entry.Listing.Name)];
-        List<EntryName> links = [.. found.SelectMany(item => item.Links).Select(link => link.Name)];
+        List<EntryName> links = [.. found.SelectMany(item => item.SentLinks).Select(link => link.Name)];
         var linked = links.Except(names).Count();
 
         return Finding(client, query, AuditDecision.Granted, AuditMethod.Exposure, Invariant($"found {Count(found.Count, "item")} and linked {linked} more"), exposure, session, vault) with
@@ -179,6 +179,18 @@ public static class RequestRecords
             Shown = AuditShown.Of(names, links),
         };
     }
+
+    /// <summary>The second line of a search of several vaults, saying which of the items one vault's owner sent are in the answer the agent gets.</summary>
+    /// <param name="search">The search's own line, whose request, client and query this one carries.</param>
+    /// <param name="items">The UUID of each item the answer names.</param>
+    /// <returns>The record to append.</returns>
+    internal static AuditRecord Answered(AuditRecord search, IReadOnlyList<string> items) =>
+        search with
+        {
+            Reason = Invariant($"the answer to the agent, the best of several vaults, names {Count(items.Count, "item")} of this search"),
+            Shown = null,
+            Answered = new AuditShown(items.Count) { Items = items },
+        };
 
     /// <summary>A credential line's reason, naming the attachment a request asked for, since the line's field says only <c>attachment</c>.</summary>
     /// <param name="attachment">The attachment's name, or null for a field.</param>

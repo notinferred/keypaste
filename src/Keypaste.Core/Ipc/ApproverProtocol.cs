@@ -454,6 +454,7 @@ public static partial class ApproverProtocol
                 ValueKind => ApproverMessageKind.Value,
                 ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
+                ShownKind => ApproverMessageKind.Shown,
                 SetKind => ApproverMessageKind.Set,
                 ShellLoadKind => ApproverMessageKind.ShellLoad,
                 ShellAliveKind => ApproverMessageKind.ShellAlive,

@@ -292,6 +292,18 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             cancellationToken,
             asked: waits ? "a search" : null);
 
+    /// <summary>Tells the owner which of the items a search sent are in the answer the agent gets.</summary>
+    /// <param name="request">The search and the items' handles. Its vault and session are filled in here.</param>
+    /// <param name="cancellationToken">Cancelled when the client gives up on the call.</param>
+    /// <returns>The reply, and what became of the exchange.</returns>
+    /// <remarks>Never sent twice: the owner hears of a search once, so a lost reply leaves the answer refused.</remarks>
+    internal ValueTask<Exchange<ShownReply>> ShownAsync(ShownRequest request, CancellationToken cancellationToken) =>
+        ExchangeAsync(
+            (client, session, token) => client.ShownAsync(request with { Vault = vaultPath, Session = session }, token),
+            AnswerBound,
+            cancellationToken,
+            retry: false);
+
     private async ValueTask<Exchange<T>> ExchangeAsync<T>(
         Func<ApproverClient, string, CancellationToken, ValueTask<T?>> exchange,
         TimeSpan bound,

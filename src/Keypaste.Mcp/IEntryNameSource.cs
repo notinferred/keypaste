@@ -83,6 +83,9 @@ internal sealed record EntryNameListing(
     /// <summary>The unlocked session that answered, or null when none did.</summary>
     public string? Session { get; init; }
 
+    /// <summary>The ID the owner recorded the search under, by which it is told what the answer names; null when it was not asked for.</summary>
+    public string? Request { get; init; }
+
     /// <summary>Whether the owner recorded this listing, so the bridge writes no line.</summary>
     public bool Recorded { get; init; }
 
@@ -137,8 +140,16 @@ internal interface IEntryNameSource
     /// <summary>Searches the items the vault may show.</summary>
     /// <param name="query">What to search for, already checked to be within its bounds.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <param name="confirms">Whether <see cref="ShownAsync"/> will say which of the items the answer names, because other vaults' items share it.</param>
     /// <returns>The items found, or a refusal.</returns>
-    ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken);
+    ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken, bool confirms = false);
+
+    /// <summary>Has the vault's owner record which of the items a search sent are in the answer the agent gets.</summary>
+    /// <param name="request">The search's <see cref="EntryNameListing.Request"/>.</param>
+    /// <param name="handles">The handle of each item the answer names.</param>
+    /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
+    /// <returns>Whether it was recorded; the answer is given only then.</returns>
+    ValueTask<bool> ShownAsync(string request, IReadOnlyList<string> handles, CancellationToken cancellationToken);
 }
 
 /// <summary>Asks the process holding the vault which names may be shown.</summary>
@@ -184,7 +195,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     }
 
     /// <inheritdoc/>
-    public async ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken)
+    public async ValueTask<EntryNameListing> FindAsync(AccessQuery query, CancellationToken cancellationToken, bool confirms = false)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -198,6 +209,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                     After = query.After,
                     Limit = AccessIndex.MaximumShown,
                     Waits = waits,
+                    Confirms = confirms,
                 },
                 cancellationToken,
                 waits)
@@ -213,8 +225,17 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 Passed = reply.Passed,
                 Projects = reply.Projects,
                 Session = reply.Session,
+                Request = reply.Request,
                 Recorded = true,
             };
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask<bool> ShownAsync(string request, IReadOnlyList<string> handles, CancellationToken cancellationToken)
+    {
+        var (reply, _, _) = await approver.ShownAsync(new ShownRequest(request, handles), cancellationToken).ConfigureAwait(false);
+
+        return reply is { Recorded: true };
     }
 
     /// <summary>Why a listing or a search shows nothing, or null when the owner recorded an answer from an unlocked vault.</summary>

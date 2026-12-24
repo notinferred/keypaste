@@ -511,6 +511,10 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.FindAsync(find, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.Shown when ApproverProtocol.TryDecode(frame, out ShownRequest? shown):
+                return ApproverProtocol.Encode(
+                    await _handler.ShownAsync(shown, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.Set when ApproverProtocol.TryDecode(frame, out SetRequest? set):
                 return ApproverProtocol.Encode(
                     await _handler.RequestSetAsync(set, connectionId, cancellationToken).ConfigureAwait(false));

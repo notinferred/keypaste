@@ -34,6 +34,9 @@ public sealed record FindRequest(IReadOnlyList<string> Exposure, string? Text, s
     /// <summary>The most items the reply names.</summary>
     public int Limit { get; init; } = AccessIndex.MaximumResults;
 
+    /// <summary>Whether the bridge will say which of the items its answer to the agent names (<see cref="ShownRequest"/>), as one that searched several vaults does.</summary>
+    public bool Confirms { get; init; }
+
     /// <summary>What the agent searches for.</summary>
     public AccessQuery Query => new(Text, Host, Kind, RelatedTo, Project) { Skip = Skip, After = After };
 }
@@ -60,6 +63,9 @@ public sealed record FindReply(
 
     /// <summary>The session that answered, or null when none did.</summary>
     public string? Session { get; init; }
+
+    /// <summary>The ID of the search's line, which the bridge names it by in its <see cref="ShownRequest"/>; null unless the request <see cref="FindRequest.Confirms"/>.</summary>
+    public string? Request { get; init; }
 
     /// <summary>Why nothing was searched, when the reason has a word of its own; null reads as the vault being locked.</summary>
     public AuditMethod? Refusal { get; init; }

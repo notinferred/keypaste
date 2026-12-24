@@ -84,6 +84,7 @@ public static partial class ApproverProtocol
             && (after is null || EntryHandle.LooksLikeHandle(after))
             && TryCount(root, "limit", 1, AccessIndex.MaximumResults, out var limit)
             && TryWaits(root, out var waits)
+            && TryOptionalBoolean(root, "confirms", out var confirms)
                 ? new FindRequest(exposure, text, host, kind, relatedTo)
                 {
                     ClientLabel = Optional(root, "client_label"),
@@ -94,6 +95,7 @@ public static partial class ApproverProtocol
                     After = after,
                     Limit = limit ?? AccessIndex.MaximumResults,
                     Waits = waits,
+                    Confirms = confirms,
                 }
                 : null;
 
@@ -147,7 +149,9 @@ public static partial class ApproverProtocol
                 || !TryInteger(root, "matched", out var matched)
                 || !TryInteger(root, "passed", out var passed)
                 || passed < 0
-                || matched - passed < found.Count)
+                || matched - passed < found.Count
+                || !TryOptionalString(root, "request", out var id)
+                || (id is not null && !AuditRequest.IsId(id)))
             {
                 return false;
             }
@@ -162,6 +166,7 @@ public static partial class ApproverProtocol
                 Passed = passed,
                 Projects = projects,
                 Session = Optional(root, "session"),
+                Request = id,
                 Refusal = TryInteger(root, "method", out var method)
                     ? Enum.IsDefined((AuditMethod)method) ? (AuditMethod)method : AuditMethod.Failed
                     : null,

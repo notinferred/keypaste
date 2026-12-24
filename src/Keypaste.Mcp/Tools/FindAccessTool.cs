@@ -88,7 +88,7 @@ internal sealed class FindAccessTool(
         // Each vault goes on from its own place, since a page can take more from one than from another.
         var places = routes.Select((route, at) => (route, at)).ToDictionary(each => each.route, each => from[each.at]);
         var matcher = new AccessMatcher(query);
-        var answers = await vaults.EachAsync(routes, (route, source) => source.FindAsync(query with { Skip = places[route].Position, After = places[route].Handle }, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var answers = await vaults.EachAsync(routes, (route, source) => source.FindAsync(query with { Skip = places[route].Position, After = places[route].Handle }, cancellationToken, confirms: routes.Count > 1), cancellationToken).ConfigureAwait(false);
         List<VaultFinds> finds = [];
 
         foreach (var (route, search) in answers)
@@ -149,6 +149,17 @@ internal sealed class FindAccessTool(
                 .Select(vault => new Shown(vault.Route, vault.Items, Projects(vault.Projects, vault.Items))),
         ];
 
+        // One vault's owner recorded exactly what is shown; of several, each learns here which of its items the best of them all left in.
+        if (routes.Count > 1 && await UnrecordedAsync(answers, shown, cancellationToken).ConfigureAwait(false) is { Count: > 0 } unrecorded)
+        {
+            foreach (var (route, search) in unrecorded)
+            {
+                _ = Recorded(Denial(client, query, AuditMethod.Failed, McpAudit.Unrecorded, route.Key, search.Session));
+            }
+
+            return ToolResults.Refuse(ToolText.AuditUnavailable);
+        }
+
         foreach (var each in shown)
         {
             vaults.Saw(each.Route, each.Found.Select(item => item.Entry.Listing.Name), each.Projects.Select(project => project.Name));
@@ -162,6 +173,23 @@ internal sealed class FindAccessTool(
 
         var next = page.Remaining == 0 ? null : FoundPage.Write(query, names, routes.Select(route => places[route]));
         return Render(page, shown, next, answers, vaults.Several, options.Exposure.Globs);
+    }
+
+    /// <summary>Tells each owner that sent items which of them the answer names, none included, and returns the vaults whose owner did not record it.</summary>
+    private static async Task<List<VaultAnswer>> UnrecordedAsync(IReadOnlyList<VaultAnswer> answers, List<Shown> shown, CancellationToken cancellationToken)
+    {
+        async Task<bool> RecordsAsync(VaultAnswer answer)
+        {
+            var items = shown.Where(vault => vault.Route == answer.Route).SelectMany(vault => vault.Found).ToList();
+            List<string> handles = [.. items.Select(item => item.Entry.Listing.Name).Concat(items.SelectMany(item => item.Links).Select(link => link.Name)).Select(EntryHandle.For).Distinct(StringComparer.Ordinal)];
+
+            return answer.Listing.Request is { } request && await answer.Route.Names.ShownAsync(request, handles, cancellationToken).ConfigureAwait(false);
+        }
+
+        List<VaultAnswer> sent = [.. answers.Where(answer => answer.Listing is { Availability: VaultAvailability.Available, Found.Count: > 0 })];
+        var recorded = await Task.WhenAll(sent.Select(RecordsAsync)).ConfigureAwait(false);
+
+        return [.. sent.Where((_, at) => !recorded[at])];
     }
 
     /// <summary>Reads the query, or says in words what is wrong with it.</summary>

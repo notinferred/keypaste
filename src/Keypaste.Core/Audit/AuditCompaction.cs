@@ -324,6 +324,12 @@ public static class AuditCompaction
         /// <summary>On a lookup's line, how many items it showed, or null when it doesn't say.</summary>
         internal int? Shown { get; init; }
 
+        /// <summary>On the second line of a search of several vaults, how many of its items the agent's answer names; otherwise null.</summary>
+        internal int? Answered { get; init; }
+
+        /// <summary>The ID of the request the line is about, or null when it has none.</summary>
+        internal string? Request { get; init; }
+
         /// <summary>On a removal line, its first removed day.</summary>
         internal DateOnly? RemovedFrom { get; init; }
     }
@@ -518,11 +524,16 @@ public static class AuditCompaction
             digest.Add(line.Inspected.Hash);
         }
 
-        var counts = group
+        // A search's second line is no lookup of its own, and what it names is what that search showed.
+        var answered = group.Where(line => line.Answered is not null && line.Request is not null).GroupBy(line => line.Request!, StringComparer.Ordinal).ToDictionary(same => same.Key, same => same.Last().Answered, StringComparer.Ordinal);
+        int? ShownBy(Line line) => line.Request is { } request && answered.TryGetValue(request, out var named) ? named : line.Shown;
+
+        var lookups = group.Where(line => line.Answered is null).ToList();
+        var counts = lookups
             .GroupBy(line => (line.Tool, line.Decision))
             .OrderBy(kind => kind.Key.Tool, StringComparer.Ordinal)
             .ThenBy(kind => kind.Key.Decision)
-            .Select(kind => new AuditFoldCount(kind.Key.Tool, kind.Key.Decision, kind.Count(), kind.Any(line => line.Shown is not null) ? (int)Math.Min(int.MaxValue, kind.Sum(line => (long)(line.Shown ?? 0))) : null))
+            .Select(kind => new AuditFoldCount(kind.Key.Tool, kind.Key.Decision, kind.Count(), kind.Any(line => ShownBy(line) is not null) ? (int)Math.Min(int.MaxValue, kind.Sum(line => (long)(ShownBy(line) ?? 0))) : null))
             .ToList();
 
         var first = group[0];
@@ -533,7 +544,7 @@ public static class AuditCompaction
             Client = new AuditClient(IsBrowserLookup(first) ? AuditActor.Browser : AuditActor.Agent, first.Name, null, first.Label),
             Decision = group.Any(line => line.Decision == AuditDecision.Granted) ? AuditDecision.Granted : AuditDecision.Denied,
             Method = AuditMethod.Folded,
-            Reason = string.Create(CultureInfo.InvariantCulture, $"the vault's owner folded {group.Count} lookups of one day into this line"),
+            Reason = string.Create(CultureInfo.InvariantCulture, $"the vault's owner folded {lookups.Count} lookups of one day into this line"),
             Vault = first.Vault,
             Summary = new AuditSummary(Day(first.Day!.Value), first.Inspected.Timestamp, group[^1].Inspected.Timestamp, counts, digest.Finish()),
         };
@@ -590,12 +601,12 @@ public static class AuditCompaction
                     AuditTools.Removed => Counted(root, "removed"),
                     AuditTools.Compaction => 0,
                     _ when string.Equals(Text(root, "method"), AuditCheckpoint.Method, StringComparison.Ordinal) => 0,
+                    _ when ListedCount(root, "answered") is not null => 0,
                     _ => 1,
                 },
-                Shown = root.TryGetProperty("shown", out var shown) && shown.ValueKind == JsonValueKind.Object
-                    && shown.TryGetProperty("count", out var items) && items.ValueKind == JsonValueKind.Number && items.TryGetInt32(out var showed) && showed is >= 0 and <= AuditLog.MaximumRecordBytes
-                        ? showed
-                        : null,
+                Shown = ListedCount(root, "shown"),
+                Answered = ListedCount(root, "answered"),
+                Request = Text(root, "request"),
                 RemovedFrom = root.TryGetProperty("removed", out var removed) && removed.ValueKind == JsonValueKind.Object
                     && DateOnly.TryParseExact(Text(removed, "from"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
                         ? from
@@ -607,6 +618,13 @@ public static class AuditCompaction
             return line;
         }
     }
+
+    /// <summary>How many items one of a line's lists holds, or null when the line has no such list.</summary>
+    private static int? ListedCount(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Object
+            && list.TryGetProperty("count", out var items) && items.ValueKind == JsonValueKind.Number && items.TryGetInt32(out var count) && count is >= 0 and <= AuditLog.MaximumRecordBytes
+                ? count
+                : null;
 
     private static int Counted(JsonElement root, string name)
     {

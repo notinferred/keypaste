@@ -913,6 +913,7 @@ public sealed class AuditLog : IDisposable
 
             WriteShown(writer, "shown", record.Shown);
             WriteShown(writer, "located", record.Located);
+            WriteShown(writer, "answered", record.Answered);
             WriteOptional(writer, "command", record.Command);
             WriteOptional(writer, "command_sha256", record.CommandSha256);
             WriteSummary(writer, record.Summary);
