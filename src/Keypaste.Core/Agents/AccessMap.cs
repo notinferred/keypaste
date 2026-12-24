@@ -9,32 +9,42 @@ namespace Keypaste.Core.Agents;
 /// <param name="Folders">The UUIDs of the folders it is in as hex, lower-case, the innermost first; none at the top of the vault.</param>
 internal sealed record MappedItem(string Id, EntryName? Name, IReadOnlyList<string> Tags, IReadOnlyList<string> Folders);
 
+/// <summary>A project of the vault. One made again under the name of one deleted has other IDs.</summary>
+/// <param name="Name">Its name now.</param>
+/// <param name="Ids">Its ID, and any other a second copy of the vault gave it before they synced.</param>
+/// <param name="Stages">Its stages.</param>
+internal sealed record KnownProject(string Name, IReadOnlyList<string> Ids, IReadOnlyList<KnownStage> Stages);
+
+/// <summary>A stage of a project.</summary>
+/// <param name="Name">Its name now.</param>
+/// <param name="Ids">Its ID, and any other a second copy of the vault gave it before they synced.</param>
+internal sealed record KnownStage(string Name, IReadOnlyList<string> Ids);
+
+/// <summary>A stage an item is in, by its name, and the project and stage that is; either is null where the vault gives it no ID.</summary>
+internal sealed record ItemPlace(KeyStage Named, KnownProject? Project, KnownStage? Stage);
+
 /// <summary>
-/// The open vault's projects, stages, folders and items, which sentences are read against. A project is known by its records' IDs and
-/// their last deletion, and compared by its name, since every record of one name is one project.
+/// The open vault's projects, stages, folders and items, which sentences are read against. Projects and stages are told apart by their
+/// IDs alone, which <see cref="KnownProjects"/>, <see cref="PlacesOf"/> and <see cref="Taken"/> read, and nothing else does.
 /// </summary>
 internal sealed class AccessMap
 {
-    private static readonly IReadOnlySet<(string, KeyStage?)> _none = new HashSet<(string, KeyStage?)>();
-
-    private readonly IReadOnlyList<ProjectRecord> _records;
-    private readonly IReadOnlyList<ProjectRecord> _earlier;
+    private readonly IReadOnlyList<KnownProject> _projects;
+    private readonly ILookup<string, RetiredItem> _taken;
+    private readonly HashSet<string> _formerNames;
     private readonly IReadOnlySet<string> _folders;
     private readonly ILookup<string, MappedItem> _items;
-    private readonly ILookup<string, (string Item, string Stage)> _projects;
 
-    internal AccessMap(string vault, IReadOnlyList<ProjectRecord> records, IEnumerable<MappedItem> items, IReadOnlySet<string> folders, IReadOnlyList<ProjectRecord>? earlier = null)
+    internal AccessMap(string vault, IReadOnlyList<ProjectRecord> records, IEnumerable<MappedItem> items, IReadOnlySet<string> folders)
     {
         ArgumentException.ThrowIfNullOrEmpty(vault);
 
         Vault = vault;
-        _records = records;
-        _earlier = earlier ?? [];
+        _projects = KnownProjects(records);
+        _taken = Taken(records);
+        _formerNames = records.SelectMany(record => record.Formerly).ToHashSet(StringComparer.Ordinal);
         _folders = folders;
         _items = items.ToLookup(item => item.Id, StringComparer.Ordinal);
-        _projects = _items.SelectMany(same => same)
-            .SelectMany(item => item.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => (tag.Project, tag.Environment, item.Id)))
-            .ToLookup(member => member.Project!, member => (member.Id, member.Environment!), StringComparer.Ordinal);
     }
 
     internal string Vault { get; }
@@ -42,8 +52,43 @@ internal sealed class AccessMap
     internal static AccessMap Read(Vault vault)
     {
         var (id, items, folders, records) = vault.ReadAccessPlaces();
-        return new AccessMap(id, ProjectRecords.Parse(records), items, folders, ProjectRecords.Earlier(records));
+        return new AccessMap(id, ProjectRecords.Parse(records), items, folders);
     }
+
+    /// <summary>The vault's projects, from their records. A record outlives its project, so its last deletion is part of the ID.</summary>
+    private static List<KnownProject> KnownProjects(IReadOnlyList<ProjectRecord> records) =>
+    [
+        .. records.GroupBy(record => record.Name, StringComparer.Ordinal).Select(same => new KnownProject(
+            same.Key,
+            [.. same.Select(record => IdAfter(record, record.Life))],
+            [.. same.SelectMany(record => record.Stages).GroupBy(stage => stage.Name, StringComparer.Ordinal).Select(stages => new KnownStage(stages.Key, [.. stages.Select(stage => stage.Id)]))])),
+    ];
+
+    /// <summary>Each item a deletion took, by the ID of the project it was taken from.</summary>
+    private static ILookup<string, RetiredItem> Taken(IReadOnlyList<ProjectRecord> records) =>
+        records.SelectMany(record =>
+        {
+            List<string> deletions = [.. record.Retired.Select(row => row.Deletion).Distinct(StringComparer.Ordinal)];
+            return record.Retired.Select(row => (Id: IdAfter(record, deletions.TakeWhile(each => !string.Equals(each, row.Deletion, StringComparison.Ordinal)).LastOrDefault()), Row: row));
+        }).ToLookup(taken => taken.Id, taken => taken.Row, StringComparer.Ordinal);
+
+    private static string IdAfter(ProjectRecord record, string? deletion) => deletion is null ? record.Id : $"{record.Id}:{deletion}";
+
+    /// <summary>The stages an item is in, from its tags; one null for none.</summary>
+    internal IReadOnlyList<ItemPlace?> PlacesOf(MappedItem item)
+    {
+        List<ItemPlace?> places =
+        [
+            .. from tag in item.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new KeyStage(tag.Project!, tag.Environment!)).Distinct()
+               let project = Named(tag.Project)
+               select new ItemPlace(tag, project, StageNamed(project, tag.Stage)),
+        ];
+        return places.Count == 0 ? [null] : places;
+    }
+
+    private KnownProject? Named(string? project) => _projects.FirstOrDefault(known => string.Equals(known.Name, project, StringComparison.Ordinal));
+
+    private static KnownStage? StageNamed(KnownProject? project, string? stage) => project?.Stages.FirstOrDefault(known => string.Equals(known.Name, stage, StringComparison.Ordinal));
 
     /// <summary>Finds what each sentence means in this vault now.</summary>
     internal LinkedAccess Follow(AccessSentences sentences)
@@ -98,7 +143,7 @@ internal sealed class AccessMap
         var isYes = new PlacedSentence(sentence, place, PlaceState.Found).Answer == AccessRule.Allow;
         var last = sentence.Links.FirstOrDefault(link => string.Equals(link.Vault, Vault, StringComparison.Ordinal));
         var placed = last is { IsReplaced: true } || (last is null && sentence.IsNameReplaced) ? new PlacedSentence(sentence, place, PlaceState.Found) { IsReplaced = true }
-            : place.Project is not null ? isYes ? YesInProject(sentence, place, last) : InProject(sentence, place, last)
+            : place.Project is not null ? InProject(sentence, place, last, isYes)
             : place.Folder is { } folder ? InFolder(sentence, place, folder, last, isYes)
             : new PlacedSentence(sentence, place, PlaceState.Found);
 
@@ -117,180 +162,73 @@ internal sealed class AccessMap
         }
 
         last ??= new PlaceLink(Vault, null, null);
-        var link = isThere ? last with { Items = Remembered(last.Items, [.. _items.SelectMany(same => same).Where(item => item.Folders.Contains(folder, StringComparer.Ordinal)).Select(item => item.Id)]) } : last;
+        var link = isThere ? last with { Items = Remembered(last.Items, item => item.Folders.Contains(folder, StringComparer.Ordinal)) } : last;
 
-        return new PlacedSentence(Kept(sentence, link), place, isThere ? PlaceState.Found : link.Items.Count > 0 ? PlaceState.Held : PlaceState.Missing)
+        return new PlacedSentence(Kept(sentence, link), place, isThere ? PlaceState.Found : HeldBy(link))
         {
-            Held = isThere ? _none : link.Items.SelectMany(InEveryStage).ToHashSet(),
+            Held = isThere ? [] : link.Items,
         };
     }
 
     /// <summary>
-    /// A yes is about the project whose ID it got when it was written, until that project is deleted: with no ID to go by, nothing tells it
-    /// from another of its name. A stage of it is the same way.
+    /// A sentence is about the project or stage that had the name when it was written, by its ID, until that is deleted. A yes ends then. An
+    /// ask or never stays on the items that were in it, and isn't about another project that gets the name.
     /// </summary>
-    private PlacedSentence YesInProject(AccessStatement sentence, AccessPlace place, PlaceLink? last)
+    private PlacedSentence InProject(AccessStatement sentence, AccessPlace place, PlaceLink? last, bool isYes)
     {
-        if (place.Vault is null)
+        if (isYes && place.Vault is null)
         {
             return new PlacedSentence(sentence, place, PlaceState.Missing);
         }
 
-        var own = last is null ? ProjectRecords.Find(_records, place.Project!) : Own(last);
-        IReadOnlyList<ProjectRecord> records = own is null ? [] : ProjectRecords.Group(_records, own.Name);
-        var stage = place.Stage is null ? null
-            : last is null ? ProjectRecords.FindStageByName(records, place.Stage)
-            : last.StageId is { } id ? ProjectRecords.FindStageById(records, id) : null;
-        var link = last ?? new PlaceLink(Vault, place.Project, place.Stage) { ProjectId = own?.Id, StageId = stage?.Id, Life = own?.Life };
-        var isLost = link.IsLost || own is null || (place.Stage is not null && stage is null) || !string.Equals(own.Life, link.Life, StringComparison.Ordinal);
+        var project = last is null ? Named(place.Project) : Linked(last);
+        var stage = last is null ? StageNamed(project, place.Stage) : project?.Stages.FirstOrDefault(known => known.Ids.Contains(last.StageId, StringComparer.Ordinal));
+        var isFound = last?.IsLost != true && project is not null && (place.Stage is null || stage is not null);
 
-        link = isLost ? link with { IsLost = true } : link with { Project = own!.Name, Stage = stage?.Name };
-        return new PlacedSentence(Kept(sentence, link), place with { Project = link.Project, Stage = link.Stage }, isLost ? PlaceState.Ended : PlaceState.Found);
-    }
-
-    /// <summary>An ask or never goes on for the project it was about, or for the items that had once it is gone, and for one made again under the name until the person answers for that.</summary>
-    private PlacedSentence InProject(AccessStatement sentence, AccessPlace place, PlaceLink? last)
-    {
-        if (last is null)
+        // One about every vault says nothing of a vault that never had the name.
+        if (last is null && !isFound && !isYes)
         {
-            var called = NowCalled(place.Project!);
+            return new PlacedSentence(sentence, place, place.Vault is not null || _formerNames.Contains(place.Project!) ? PlaceState.Unknown : PlaceState.Found);
+        }
 
-            // One about every vault says nothing of a vault without the project, while one about this vault is about something that isn't found.
-            if (called is not [var only] || (!_projects.Contains(only) && ProjectRecords.Find(_records, only) is null))
+        var link = last ?? new PlaceLink(Vault, place.Project, place.Stage) { ProjectId = project?.Ids[0], StageId = stage?.Ids[0] };
+
+        if (!isFound)
+        {
+            link = link.IsLost ? link : link with
             {
-                return new PlacedSentence(sentence, place, called.Count > 1 || place.Vault is not null ? PlaceState.Unknown : PlaceState.Found);
-            }
-
-            place = place with { Project = only };
-        }
-
-        var own = last?.ProjectId is not null ? Own(last) : ProjectRecords.Find(_records, last?.Project ?? place.Project!);
-        var project = own?.Name ?? last?.Project ?? place.Project!;
-        List<string> whole = [.. _projects[project].Select(member => member.Item).Distinct(StringComparer.Ordinal)];
-        var isDeleted = own?.Life is { } life && (last is null ? whole.Count == 0 : !string.Equals(life, last.Life, StringComparison.Ordinal));
-        var isAnother = last is not null && (own is null || last.ProjectId is null) && (whole.Count == 0 ? own is null : IsElsewhere(last.Items, whole));
-
-        last ??= new PlaceLink(Vault, project, place.Stage);
-        var isLost = last.IsLost || isDeleted || isAnother;
-        var link = last.IsLost ? last
-            : isLost ? last with { IsLost = true, Items = [.. last.Items.Concat(isDeleted ? Retired(own!, last) : []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)] }
-            : Following(last, own, project, whole.Count > 0);
-        var held = isLost ? [.. link.Items.SelectMany(InEveryStage)] : Elsewhere(link, last);
-
-        return new PlacedSentence(Kept(sentence, link), place with { Project = link.Project, Stage = link.Stage }, !isLost ? held.Count > 0 ? PlaceState.Held : PlaceState.Found : own is null && link.Items.Count == 0 ? PlaceState.Unknown : PlaceState.Held)
-        {
-            Held = held,
-            IsLost = isLost,
-        };
-    }
-
-    /// <summary>What an ask or never's place is now, its project found.</summary>
-    private PlaceLink Following(PlaceLink last, ProjectRecord? own, string project, bool isPresent)
-    {
-        var records = ProjectRecords.Group(_records, project);
-        var stage = last.StageId is { } id && ProjectRecords.FindStageById(records, id) is { } known ? known.Name : last.Stage;
-        var link = last with
-        {
-            Project = project,
-            Stage = stage,
-            ProjectId = own?.Id ?? last.ProjectId,
-            StageId = stage is null ? null : ProjectRecords.FindStageByName(records, stage)?.Id ?? last.StageId,
-            Life = own is null ? last.Life : own.Life,
-            FormerProjects = Names(last.FormerProjects.Append(last.Project!).Concat(NamesBefore(records)), project),
-            FormerStages = stage is null ? [] : Names(last.FormerStages.Append(last.Stage!).Concat(NamesBefore(records, stage)), stage),
-        };
-        List<string> now = [.. _projects[project].Where(member => stage is null || string.Equals(member.Stage, stage, StringComparison.Ordinal)).Select(member => member.Item)];
-
-        // A stage without keys may be one that another app gave a new name, so what is known of it stays.
-        if (!isPresent || (stage is not null && now.Count == 0 && last.Items.Count > 0))
-        {
-            return link;
-        }
-
-        return link with
-        {
-            Items = Remembered(last.Items, [.. now, .. Former(link, last.Items).Select(member => member.Item).Where(item => item.Length > 0)]),
-            KnownStages = stage is null ? [] : [.. _projects[project].Select(member => member.Stage).Concat(records.SelectMany(record => record.Stages).Select(each => each.Name)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-        };
-    }
-
-    /// <summary>What an ask or never covers outside its place as it is now called: what is under a former name, and a stage's keys once it was emptied, in a stage that wasn't there before.</summary>
-    private HashSet<(string Item, KeyStage? Stage)> Elsewhere(PlaceLink link, PlaceLink last)
-    {
-        var held = Former(link, last.Items);
-
-        if (link.Stage is not null && link.KnownStages.Count > 0)
-        {
-            held.UnionWith(link.Items.SelectMany(InEveryStage)
-                .Where(member => member.Stage is { } stage && string.Equals(stage.Project, link.Project, StringComparison.Ordinal) && !link.KnownStages.Contains(stage.Stage, StringComparer.Ordinal)));
-        }
-
-        return held;
-    }
-
-    /// <summary>
-    /// The items an ask or never covers under a name its place had before, each with the project and stage it is there in: all of them while
-    /// no record gives the name to another project or stage, and after that those it covered already and those the project's records list.
-    /// An empty item is one to be made.
-    /// </summary>
-    private HashSet<(string Item, KeyStage? Stage)> Former(PlaceLink link, IReadOnlyList<string> items)
-    {
-        HashSet<(string, KeyStage?)> former = [];
-        var records = ProjectRecords.Group(_records, link.Project!);
-        var listed = records.SelectMany(record => record.Variables).Select(variable => variable.Item.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
-
-        foreach (var name in link.FormerProjects.Prepend(link.Project!))
-        {
-            var isFormer = !string.Equals(name, link.Project, StringComparison.Ordinal);
-
-            foreach (var (item, heldIn) in _projects[name])
+                IsLost = true,
+                Items = isYes ? [] : [.. link.Items.Concat(TakenFrom(link)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            };
+            var isKnownGone = project is not null || _taken.Contains(link.ProjectId!) || link.Items.Count > 0;
+            return new PlacedSentence(Kept(sentence, link), place with { Project = link.Project, Stage = link.Stage }, isYes ? PlaceState.Ended : isKnownGone ? HeldBy(link) : PlaceState.Unknown)
             {
-                var isStage = link.Stage is null || string.Equals(heldIn, link.Stage, StringComparison.Ordinal);
-
-                if ((!isFormer && isStage) || (!isStage && !link.FormerStages.Contains(heldIn, StringComparer.Ordinal)))
-                {
-                    continue;
-                }
-
-                var isTaken = isFormer ? ProjectRecords.Find(_records, name) is not null : ProjectRecords.FindStageByName(records, heldIn) is not null;
-
-                if (!isTaken)
-                {
-                    former.Add((string.Empty, new KeyStage(name, heldIn)));
-                }
-
-                if (!isTaken || items.Contains(item, StringComparer.Ordinal) || (isFormer && listed.Contains(item)))
-                {
-                    former.Add((item, new KeyStage(name, heldIn)));
-                }
-            }
+                Held = link.Items,
+                IsLost = true,
+            };
         }
 
-        return former;
+        link = link with
+        {
+            Project = project!.Name,
+            Stage = stage?.Name,
+            Items = isYes ? [] : Remembered(link.Items, item => PlacesOf(item).Any(at => at?.Project == project && (stage is null || at?.Stage == stage))),
+        };
+        return new PlacedSentence(Kept(sentence, link), place with { Project = link.Project, Stage = link.Stage }, PlaceState.Found) { Project = project, Stage = stage };
     }
 
-    /// <summary>The record a sentence was linked to; none where copies of it have several names and none is the one it had.</summary>
-    private ProjectRecord? Own(PlaceLink link)
+    private static PlaceState HeldBy(PlaceLink link) => link.Items.Count > 0 ? PlaceState.Held : PlaceState.Missing;
+
+    /// <summary>The project a sentence was linked to, by its ID; the one of the name it had, where another app copied its record.</summary>
+    private KnownProject? Linked(PlaceLink link)
     {
-        List<ProjectRecord> named = [.. _records.Where(record => string.Equals(record.Id, link.ProjectId, StringComparison.Ordinal))];
-        return ProjectRecords.Find(named, link.Project!) ?? (named.TrueForAll(record => string.Equals(record.Name, named[0].Name, StringComparison.Ordinal)) ? named.FirstOrDefault() : null);
+        List<KnownProject> known = [.. _projects.Where(project => project.Ids.Contains(link.ProjectId, StringComparer.Ordinal))];
+        return known.Find(project => string.Equals(project.Name, link.Project, StringComparison.Ordinal)) ?? known.FirstOrDefault();
     }
 
-    /// <summary>What the first deletion since a sentence was followed took from its place, or the last one for a sentence never followed before.</summary>
-    private static IEnumerable<string> Retired(ProjectRecord own, PlaceLink last)
-    {
-        List<string> deletions = [.. own.Retired.Select(row => row.Deletion).Distinct(StringComparer.Ordinal)];
-        var deletion = last.ProjectId is null ? deletions[^1] : deletions[Math.Min(last.Life is null ? 0 : deletions.IndexOf(last.Life) + 1, deletions.Count - 1)];
-        var stage = last.StageId ?? (last.Stage is { } name ? ProjectRecords.FindStageByName([own], name)?.Id : null);
-
-        return own.Retired
-            .Where(row => row.Item.Length > 0 && string.Equals(row.Deletion, deletion, StringComparison.Ordinal) && (stage is null || string.Equals(row.Stage, stage, StringComparison.Ordinal)))
-            .Select(row => row.Item);
-    }
-
-    /// <summary>An item in each stage it is in now, or in none.</summary>
-    private IEnumerable<(string Item, KeyStage? Stage)> InEveryStage(string item) =>
-        _items[item].SelectMany(AccessRequest.StagesOf).Select(stage => (item, stage));
+    /// <summary>What the deletion of a sentence's place took from it, items added since the sentence was last read included.</summary>
+    private IEnumerable<string> TakenFrom(PlaceLink link) =>
+        _taken[link.ProjectId ?? string.Empty].Where(row => row.Item.Length > 0 && (link.StageId is null || string.Equals(row.Stage, link.StageId, StringComparison.Ordinal))).Select(row => row.Item);
 
     private AccessStatement Kept(AccessStatement sentence, PlaceLink link)
     {
@@ -300,33 +238,7 @@ internal sealed class AccessMap
             : sentence with { Links = [.. sentence.Links.Select((held, index) => index == at ? link : held)] };
     }
 
-    /// <summary>Whether a place's items are live but none is in it, so that another took its name.</summary>
-    private bool IsElsewhere(IReadOnlyList<string> had, List<string> now) =>
-        had.Any(_items.Contains) && !had.Intersect(now, StringComparer.Ordinal).Any();
-
-    /// <summary>What an ask or never covers now and what it covered that is in Trash, in an order that never changes by itself.</summary>
-    private List<string> Remembered(IEnumerable<string> had, IEnumerable<string> now) =>
-        [.. had.Where(item => !_items.Contains(item)).Concat(now).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-
-    private static List<string> Names(IEnumerable<string> before, string now) =>
-        [.. before.Where(name => !string.Equals(name, now, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
-
-    /// <summary>The names a project's records had before, in this copy of the vault or in one merged into it.</summary>
-    private IEnumerable<string> NamesBefore(IReadOnlyList<ProjectRecord> records) =>
-        records.SelectMany(record => record.Formerly).Concat(_earlier.Where(version => records.Any(record => string.Equals(record.Id, version.Id, StringComparison.Ordinal))).SelectMany(version => version.Formerly.Append(version.Name)));
-
-    /// <summary>The names one of its stages had before, by the IDs its records give the stage.</summary>
-    private IEnumerable<string> NamesBefore(IReadOnlyList<ProjectRecord> records, string stage)
-    {
-        var ids = records.SelectMany(record => record.Stages).Where(held => string.Equals(held.Name, stage, StringComparison.Ordinal)).Select(held => held.Id).ToHashSet(StringComparer.Ordinal);
-        return _earlier.SelectMany(version => version.Stages).Where(held => ids.Contains(held.Id)).Select(held => held.Name);
-    }
-
-    /// <summary>The project a name means now: its own while anything uses it, otherwise each project that was called that before.</summary>
-    private List<string> NowCalled(string project)
-    {
-        List<string> renamed = _projects.Contains(project) || ProjectRecords.Find(_records, project) is not null ? []
-            : [.. _records.Where(record => record.Formerly.Contains(project, StringComparer.Ordinal)).Select(record => record.Name).Distinct(StringComparer.Ordinal)];
-        return renamed.Count == 0 ? [project] : renamed;
-    }
+    /// <summary>The items an ask or never covers now and those in Trash it covered, in an order that never changes by itself.</summary>
+    private List<string> Remembered(IReadOnlyList<string> had, Func<MappedItem, bool> isIn) =>
+        [.. had.Where(item => !_items.Contains(item)).Concat(_items.SelectMany(same => same).Where(isIn).Select(item => item.Id)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 }

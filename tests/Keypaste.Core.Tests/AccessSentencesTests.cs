@@ -466,7 +466,7 @@ public sealed class AccessSentencesTests
                     Assert.True(by.Answer == AccessRule.Allow && by.End?.Time != _now && (by.Kind == kind || (by.Kind is null && !kind.NamedOnly)), $"{by} let out {kind.Token} of {item}");
                     Assert.True(by.Who == who || (by.Who == _all && who != Who.Terminals), $"{by} let in {who}");
                     Assert.True((by.Actions & action) != 0 || (action == AccessActions.Make && (by.Actions & AccessActions.Use) != 0), $"{by} allowed {action}");
-                    Assert.True(request.JudgedIn.Any(judged => LiesIn(by.Place, judged.Item, judged.Stage)), $"{by} let out {item} asked for in {asked}");
+                    Assert.True(request.JudgedIn.Any(judged => LiesIn(by.Place, judged.Item, judged.In?.Named)), $"{by} let out {item} asked for in {asked}");
                 }
 
                 var before = Ask(without, who, action, item, kind, asked).Answer;

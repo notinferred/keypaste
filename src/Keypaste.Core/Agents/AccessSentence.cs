@@ -1,5 +1,4 @@
 using System.Numerics;
-using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Agents;
 
@@ -208,28 +207,16 @@ public sealed record AccessPlace
 /// <param name="Stage">The stage's name when last found, or null for the whole project.</param>
 public sealed record PlaceLink(string Vault, string? Project, string? Stage)
 {
-    /// <summary>The project's ID, or null while no record gives it one, which only an ask or never does without.</summary>
+    /// <summary>The project's ID, which one made again under its name doesn't have; null for a yes given for a project without one.</summary>
     public string? ProjectId { get; init; }
 
-    /// <summary>The stage's ID, or null while no record gives it one.</summary>
+    /// <summary>The stage's ID.</summary>
     public string? StageId { get; init; }
-
-    /// <summary>The project's last deletion then (<see cref="ProjectRecord.Life"/>): another one since means that the project is gone.</summary>
-    public string? Life { get; init; }
 
     /// <summary>For an ask or never, the items it covers and those in Trash it covered.</summary>
     public IReadOnlyList<string> Items { get; init; } = [];
 
-    /// <summary>For an ask or never, the project's names before this one, which an item restored from Trash or a copy synced later may still carry.</summary>
-    public IReadOnlyList<string> FormerProjects { get; init; } = [];
-
-    /// <summary>For an ask or never, the stage's names before this one.</summary>
-    public IReadOnlyList<string> FormerStages { get; init; } = [];
-
-    /// <summary>For an ask or never about a stage, the project's stages when the stage last had a key; its keys in any other since are in the stage under a new name.</summary>
-    public IReadOnlyList<string> KnownStages { get; init; } = [];
-
-    /// <summary>Whether the project is gone, which ends a yes for good and leaves an ask or never on the items it had.</summary>
+    /// <summary>Whether the project or stage is gone, which ends a yes for good and leaves an ask or never on the items it had.</summary>
     public bool IsLost { get; init; }
 
     /// <summary>Whether a later sentence took this one's place in this vault alone.</summary>
@@ -238,15 +225,11 @@ public sealed record PlaceLink(string Vault, string? Project, string? Stage)
     /// <inheritdoc/>
     public bool Equals(PlaceLink? other) =>
         other is not null
-        && (Vault, Project, Stage, ProjectId, StageId, Life) == (other.Vault, other.Project, other.Stage, other.ProjectId, other.StageId, other.Life)
-        && (IsLost, IsReplaced) == (other.IsLost, other.IsReplaced)
-        && Items.SequenceEqual(other.Items, StringComparer.Ordinal)
-        && FormerProjects.SequenceEqual(other.FormerProjects, StringComparer.Ordinal)
-        && FormerStages.SequenceEqual(other.FormerStages, StringComparer.Ordinal)
-        && KnownStages.SequenceEqual(other.KnownStages, StringComparer.Ordinal);
+        && (Vault, Project, Stage, ProjectId, StageId, IsLost, IsReplaced) == (other.Vault, other.Project, other.Stage, other.ProjectId, other.StageId, other.IsLost, other.IsReplaced)
+        && Items.SequenceEqual(other.Items, StringComparer.Ordinal);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Vault, Project, Stage, ProjectId, StageId, Life, IsLost, Items.Count);
+    public override int GetHashCode() => HashCode.Combine(Vault, Project, Stage, ProjectId, StageId, IsLost, Items.Count);
 }
 
 /// <summary>What every sentence has: who it is for, where, and an ID that stays its own.</summary>
@@ -314,7 +297,7 @@ public sealed class AccessRequest
 {
     private readonly LinkedAccess _access;
 
-    internal AccessRequest(LinkedAccess access, Who who, AccessActions action, IReadOnlyList<MappedItem> items, RequestSubject field, RuledType kind, KeyStage? askedIn)
+    internal AccessRequest(LinkedAccess access, Who who, AccessActions action, IReadOnlyList<(MappedItem Item, ItemPlace? In)> judgedIn, RequestSubject field, RuledType kind)
     {
         ArgumentNullException.ThrowIfNull(who);
         ArgumentNullException.ThrowIfNull(field);
@@ -324,15 +307,7 @@ public sealed class AccessRequest
             throw new ArgumentException("a request is about one action", nameof(action));
         }
 
-        (_access, Who, Action, Field, Kind) = (access, who, action, field, kind);
-        JudgedIn = [.. items.SelectMany(item => askedIn is not null && StagesOf(item).Contains(askedIn) ? [(item, askedIn)] : StagesOf(item).Select(stage => (item, stage)))];
-    }
-
-    /// <summary>Every stage an item is in, or one null for none.</summary>
-    internal static List<KeyStage?> StagesOf(MappedItem item)
-    {
-        List<KeyStage?> stages = [.. item.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new KeyStage(tag.Project!, tag.Environment!)).Distinct()];
-        return stages.Count == 0 ? [null] : stages;
+        (_access, Who, Action, JudgedIn, Field, Kind) = (access, who, action, judgedIn, field, kind);
     }
 
     internal Who Who { get; }
@@ -347,7 +322,7 @@ public sealed class AccessRequest
     /// What it is judged as: the item, with an empty ID for one not made yet, in the stage asked for, or in every stage it is in when none
     /// was named or it isn't in the one that was, so neither gets more; no stage for a key in no project. Two live items with one ID are both judged.
     /// </summary>
-    internal IReadOnlyList<(MappedItem Item, KeyStage? Stage)> JudgedIn { get; }
+    internal IReadOnlyList<(MappedItem Item, ItemPlace? In)> JudgedIn { get; }
 
     /// <summary>One answer to several requests made together, such as each key of a command or each field of an item to be moved.</summary>
     /// <param name="requests">The requests.</param>

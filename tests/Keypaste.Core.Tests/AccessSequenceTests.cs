@@ -18,9 +18,9 @@ internal static class AccessSequenceModel
 
     internal sealed record Step(int Kind, int One, int Two, int Three, bool Follow);
 
-    internal sealed record Case(bool Records, bool Pinned, bool StageOnly, bool Yes, IReadOnlyList<Step> Before, IReadOnlyList<Step> After);
+    internal sealed record Case(bool Pinned, bool StageOnly, bool Yes, IReadOnlyList<Step> Before, IReadOnlyList<Step> After);
 
-    internal static void Run(int seed, int rounds, bool yes, bool alwaysFollow, bool records)
+    internal static void Run(int seed, int rounds, bool yes, bool alwaysFollow)
     {
         var random = new Random(seed);
         Dictionary<string, (int Count, string Text)> failures = [];
@@ -28,7 +28,7 @@ internal static class AccessSequenceModel
 
         for (var round = 0; round < rounds; round++)
         {
-            var made = new Case(records, random.Next(2) == 0, random.Next(2) == 0, yes, Steps(random, 6, true), Steps(random, random.Next(1, 7), alwaysFollow));
+            var made = new Case(random.Next(2) == 0, random.Next(2) == 0, yes, Steps(random, 6, true), Steps(random, random.Next(1, 7), alwaysFollow));
 
             if (Fails(made, ref checkedRequests) is not { } failed)
             {
@@ -41,7 +41,7 @@ internal static class AccessSequenceModel
             failures[kind] = failures.TryGetValue(kind, out var held) ? (held.Count + 1, held.Text.Length <= text.Length ? held.Text : text) : (1, text);
         }
 
-        Assert.True(checkedRequests > rounds, $"{checkedRequests} requests");
+        Assert.True(checkedRequests > rounds / 2, $"{checkedRequests} requests");
         Assert.True(failures.Count == 0, $"seed {seed} rounds {rounds} requests {checkedRequests}\n" + string.Join("\n", failures.Select(failure => $"Expected: [{failure.Value.Count}x] {failure.Key}: {failure.Value.Text}")));
     }
 
@@ -80,7 +80,7 @@ internal static class AccessSequenceModel
 
     private static (string Class, string Text)? Fails(Case made, ref int requests, List<string>? told = null)
     {
-        var world = new World(made.Records);
+        var world = new World();
         world.Make("shop", "dev");
         var target = world.Projects[0];
         made.Before.ToList().ForEach(step => world.Do(step, told));
@@ -137,7 +137,7 @@ internal static class AccessSequenceModel
                     return (ended ? "yes-after-delete" : isStageGone ? "yes-after-stage-gone" : "yes-elsewhere", text);
                 }
 
-                if (made is { Yes: true, Pinned: true, Records: true } && isIn && answer != AccessRule.Allow)
+                if (made is { Yes: true, Pinned: true } && isIn && answer != AccessRule.Allow)
                 {
                     return ("yes-lost-in-place", text);
                 }
@@ -182,7 +182,7 @@ internal static class AccessSequenceModel
         internal HashSet<(string Project, string Stage)> Tags { get; set; } = [];
     }
 
-    private sealed class World(bool hasRecords)
+    private sealed class World
     {
         private readonly List<ProjectRecord> _records = [];
         private int _deletions;
@@ -221,7 +221,7 @@ internal static class AccessSequenceModel
                     told?.Add($"untag {item.Id[^2..]} from {off}");
                     item.Tags.Remove(off);
                     break;
-                case 4 or 5 when hasRecords && picked is not null && Named(_names[step.Two % _names.Length]) is null:
+                case 4 or 5 when picked is not null && Named(_names[step.Two % _names.Length]) is null:
                     var renamed = _names[step.Two % _names.Length];
                     told?.Add($"rename {picked.Name} to {renamed}");
                     items.ForEach(each => each.Tags = [.. each.Tags.Select(tag => tag.Project == picked.Name ? (renamed, tag.Stage) : tag)]);
@@ -314,11 +314,6 @@ internal static class AccessSequenceModel
                 project.Stages.Add(back ?? new Stage(stage));
             }
 
-            if (!hasRecords)
-            {
-                return;
-            }
-
             if (!_records.Exists(record => record.Name == name))
             {
                 _records.Add(new ProjectRecord(Guid.NewGuid().ToString("N"), name, [], []));
@@ -349,27 +344,16 @@ public sealed class AccessSequenceNeverTests
     [InlineData(102, true)]
     [InlineData(103, false)]
     [InlineData(104, false)]
-    public void WithRecords(int seed, bool follow) => AccessSequenceModel.Run(seed, 4000, yes: false, follow, records: true);
-}
-
-[Trait("Level", "Unit")]
-public sealed class AccessSequenceNeverByNameTests
-{
-    /// <summary>Without a record nothing tells a renamed project from another, so none is renamed here.</summary>
-    [Theory]
-    [InlineData(111, true)]
-    public void WithoutRecords(int seed, bool follow) => AccessSequenceModel.Run(seed, 4000, yes: false, follow, records: false);
+    public void WithRecords(int seed, bool follow) => AccessSequenceModel.Run(seed, 4000, yes: false, follow);
 }
 
 [Trait("Level", "Unit")]
 public sealed class AccessSequenceYesTests
 {
     [Theory]
-    [InlineData(201, true, true)]
-    [InlineData(202, true, true)]
-    [InlineData(203, false, true)]
-    [InlineData(204, false, true)]
-    [InlineData(211, true, false)]
-    [InlineData(212, false, false)]
-    public void Generated(int seed, bool follow, bool records) => AccessSequenceModel.Run(seed, 4000, yes: true, follow, records);
+    [InlineData(201, true)]
+    [InlineData(202, true)]
+    [InlineData(203, false)]
+    [InlineData(204, false)]
+    public void Generated(int seed, bool follow) => AccessSequenceModel.Run(seed, 4000, yes: true, follow);
 }

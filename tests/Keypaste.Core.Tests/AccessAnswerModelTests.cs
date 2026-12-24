@@ -52,7 +52,7 @@ public sealed class AccessAnswerModelTests
         HashSet<AccessRule> given = [];
         var stricterExample = string.Empty;
         string[] projects = ["shop", "Shop", "caf\u00e9", "cafe\u0301"];
-        string[] stages = ["dev", "prod", "prod-eu"];
+        string[] stages = ["dev", "prod", "prod-eu", "Prod", "live"];
         var records = projects.Select((name, at) => new ProjectRecord($"project{at}", name, [.. stages.Select((stage, number) => new ProjectStageId($"stage{at}{number}", stage))], [])).ToList();
         var map = new AccessMap(_vault, records, _held, new HashSet<string> { _outer, _inner });
 
@@ -176,7 +176,7 @@ public sealed class AccessAnswerModelTests
     private static bool Speaks(AccessSentence sentence, Asked request, KeyStage? stage, AccessActions action) =>
         ((sentence.Who == Who.AllAgents && request.Who != Who.Terminals) || sentence.Who == request.Who)
         && sentence.Actions.HasFlag(action)
-        && (sentence.Kind == request.Kind || (sentence.Kind is null && (sentence.Answer == AccessRule.Block || !request.Kind.NamedOnly)))
+        && (sentence.Kind == request.Kind || (sentence.Kind is null && (sentence.Answer != AccessRule.Allow || !request.Kind.NamedOnly)))
         && (sentence.Place.Item is null || sentence.Place.Item == request.In.Id)
         && (sentence.Place.Field is null || sentence.Place.Field.Name == request.Field)
         && (sentence.Place.Folder is null || request.In.Folders.Contains(sentence.Place.Folder))

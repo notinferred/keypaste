@@ -872,19 +872,11 @@ public static class ProjectRecords
         .. stored.Select(Decode).OfType<ProjectRecord>().OrderBy(record => record.Created).ThenBy(record => record.Entry),
     ];
 
-    /// <summary>Each earlier version the vault keeps of its records, which hold the names a project or stage had, one lost to a merge included.</summary>
-    internal static IReadOnlyList<ProjectRecord> Earlier(IReadOnlyList<StoredProjectRecord> stored) =>
-        [.. stored.SelectMany(record => record.History).Select(version => Decode(new StoredProjectRecord(Guid.Empty, default, version))).OfType<ProjectRecord>()];
-
     internal static ProjectRecord? Find(IReadOnlyList<ProjectRecord> records, string project) =>
         records.FirstOrDefault(record => string.Equals(record.Name, project, StringComparison.Ordinal));
 
     internal static ProjectRecord? FindById(IReadOnlyList<ProjectRecord> records, string projectId) =>
         records.FirstOrDefault(record => string.Equals(record.Id, projectId, StringComparison.Ordinal)) is { } named ? Find(records, named.Name) : null;
-
-    /// <summary>The stage an ID names among one project's records.</summary>
-    internal static ProjectStageId? FindStageById(IReadOnlyList<ProjectRecord> project, string stageId) =>
-        project.SelectMany(record => record.Stages).FirstOrDefault(stage => string.Equals(stage.Id, stageId, StringComparison.Ordinal)) is { } named ? FindStageByName(project, named.Name) : null;
 
     /// <summary>The stage of a name among one project's records, the primary's first.</summary>
     internal static ProjectStageId? FindStageByName(IReadOnlyList<ProjectRecord> project, string stage) =>

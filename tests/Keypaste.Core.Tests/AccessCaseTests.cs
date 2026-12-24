@@ -185,7 +185,7 @@ public sealed class AccessCaseTests : IDisposable
     public void TwoItemsWithOneId_AreBothUnderANeverOnEither(bool neverFirst)
     {
         MappedItem[] items = [Item(_a, "env:shop"), Item(_a, "env:blog")];
-        var map = Map([], neverFirst ? items : [items[1], items[0]]);
+        var map = Map([Record("p", "shop"), Record("q", "blog")], neverFirst ? items : [items[1], items[0]]);
         Assert.Equal(AccessRule.Block, Decide(map, Written(Says("never", _all, AccessRule.Block, Shop(null)), Says("yes", _agent, AccessRule.Allow, AccessPlace.Everywhere)), _a));
     }
 
@@ -327,7 +327,7 @@ public sealed class AccessCaseTests : IDisposable
 
     private static AccessRule Converted(AgentRules rules, FieldType type, KeyStage? asked, params string[] tags)
     {
-        var map = Map([], Item(_a, tags));
+        var map = Map([Record("p", "shop"), Record("q", "blog")], Item(_a, tags));
         return map.Follow(AccessConversion.Convert(rules, _key, [new FieldKind(_a, "KEY", new RuledType(type))])).Request(_agent, AccessActions.Read, _a, "KEY", new RuledType(type), asked)!.Decide(default).Answer;
     }
 

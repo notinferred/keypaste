@@ -225,6 +225,9 @@ public sealed class ProjectRename
             return false;
         }
 
+        // An empty project that has the name already is deleted by this, so nothing said of it passes to this one.
+        ProjectRecords.Retire(vault, Renamed);
+
         foreach (var tagged in Retagged)
         {
             var entry = MovesGroup && home.Contains(tagged)
