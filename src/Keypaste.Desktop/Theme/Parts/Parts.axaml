@@ -111,6 +111,8 @@
       <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
       <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
       <Setter Property="MinHeight" Value="{StaticResource KpEyeTarget}" />
+      <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
+      <Setter Property="ctl:BoxMenu.Leads" Value="True" />
     </Style>
 
     <Style Selector="^:pointerover /template/ Border#Frame">
@@ -719,6 +721,7 @@
                                   IsVisible="{TemplateBinding InnerRightContent, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Button Name="PART_Clear"
                         Classes="icon ghost xs"
+                        ctl:BoxMenu.IsAction="True"
                         ToolTip.Tip="{x:Static res:Strings.ClearSearch}"
                         AutomationProperties.Name="{x:Static res:Strings.ClearSearch}">
                   <ctl:KpIcon Icon="x" />

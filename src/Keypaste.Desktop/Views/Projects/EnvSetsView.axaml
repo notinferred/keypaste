@@ -565,7 +565,9 @@
                                                         VerticalAlignment="Center"
                                                         Command="{Binding $parent[ItemsControl].((vm:EnvProjectViewModel)DataContext).OpenGeneratorCommand, FallbackValue={x:Null}}"
                                                         CommandParameter="{Binding ReplacementValue}"
-                                                        ToolTip.Tip="{x:Static res:Strings.GenerateAValue}"
+                                                        ctl:BoxMenu.IsAction="True"
+                                                        ctl:BoxMenu.Leads="True"
+                                                        ctl:BoxMenu.Tip="{x:Static res:Strings.GenerateAValue}"
                                                         AutomationProperties.Name="{x:Static res:Strings.GenerateAValue}">
                                                   <ctl:KpIcon Classes="small" Icon="wand-2" />
                                                 </Button>

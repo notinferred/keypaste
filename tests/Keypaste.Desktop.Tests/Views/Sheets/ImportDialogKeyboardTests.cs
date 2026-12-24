@@ -52,7 +52,7 @@ public sealed class ImportDialogKeyboardTests
         Assert.Equal(["Imported 3 items from foreign.kdbx"], announced);
     });
 
-    // A62: the sheet reads top to bottom, so Tab from the password reaches its eye and Use a key before the footer's Cancel and Unlock.
+    // A62: the sheet reads top to bottom, so Tab from the password reaches Use a key before the footer's Cancel and Unlock; its eye is in its menu.
     [Fact]
     public Task Tab_walks_the_password_then_Use_a_key_then_the_footer() => HeadlessSession.On(() =>
     {
@@ -64,7 +64,7 @@ public sealed class ImportDialogKeyboardTests
         password.Focus();
         List<string> reached = [];
 
-        for (var step = 0; step < 4; step++)
+        for (var step = 0; step < 3; step++)
         {
             window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
@@ -73,7 +73,7 @@ public sealed class ImportDialogKeyboardTests
             reached.Add(focused is null ? string.Empty : Avalonia.Automation.AutomationProperties.GetName(focused) is { Length: > 0 } name ? name : (focused as ContentControl)?.Content as string ?? focused.Name ?? string.Empty);
         }
 
-        Assert.Equal(["Reveal " + Keypaste.Desktop.Resources.Strings.PasswordForThisFile, Keypaste.Desktop.Resources.Strings.UseAKey, Keypaste.Desktop.Resources.Strings.Cancel, Keypaste.Desktop.Resources.Strings.Unlock], reached);
+        Assert.Equal([Keypaste.Desktop.Resources.Strings.UseAKey, Keypaste.Desktop.Resources.Strings.Cancel, Keypaste.Desktop.Resources.Strings.Unlock], reached);
 
         // The walk wraps round the sheet, so its order is held where it starts: the fields come before the footer, as a screen reader reads them.
         var stops = window.GetVisualDescendants().OfType<InputElement>().Where(stop => stop.Focusable && stop.IsEffectivelyVisible && KeyboardNavigation.GetIsTabStop(stop)).ToList();
