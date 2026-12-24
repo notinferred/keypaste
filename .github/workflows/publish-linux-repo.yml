@@ -1,8 +1,8 @@
 name: publish-linux-repo
 
 # Makes a release's apt and dnf metadata the live repository at https://dl.keypaste.com, with the signatures
-# scripts/sign-linux-repo.sh made on the founder's computer and dispatched here as inputs (docs/RELEASE.md). The
-# repository key never reaches this workflow; it holds the bucket's credentials, which the founder's computer does not.
+# made locally by scripts/sign-linux-repo.sh and supplied as dispatch inputs (docs/RELEASE.md).
+# The repository key stays on the signing computer. The bucket credentials stay in CI.
 #
 # scripts/publish-linux-repo.sh holds the decision: an advertised release version, its metadata as release.yml attested
 # it, no earlier than the live repository, and every signature verified by the committed packaging/linux/keypaste.asc

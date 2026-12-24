@@ -25,6 +25,7 @@ die() { echo "::error::$*" >&2; exit 1; }
 # <tool> <runner> <url> <sha256>, one download each; the version is in every URL.
 readonly PINS='
 claude-code    linux    https://downloads.claude.ai/claude-code-releases/2.1.296/linux-x64/claude                24972e3bc859fab2b46ed4c1e51f7d6130f06d3bd550811a114640de3370d0de
+claude-code    linux-arm64  https://downloads.claude.ai/claude-code-releases/2.1.296/linux-arm64/claude          f1f6e96e0d8342b9dbf41d7e88255397a6a52ce3d8736ad6a4c6b59c9b62fefa
 claude-code    macos    https://downloads.claude.ai/claude-code-releases/2.1.296/darwin-arm64/claude             c9b5341637becbd423ddffc5b254afb645682a3868cb708bbc6cc0e7bb419937
 claude-code    macos-intel  https://downloads.claude.ai/claude-code-releases/2.1.296/darwin-x64/claude           a6bf4f30be241053a923f3820ad23c5991d2f5ac2935b3a8dd64da218d9cc603
 claude-code    windows  https://downloads.claude.ai/claude-code-releases/2.1.296/win32-x64/claude.exe            76de74f7694a5bdc03378a5f837c9e132827bf004c98c276bc4e9094ff06769a
@@ -44,20 +45,47 @@ claude-desktop macos    https://downloads.claude.ai/releases/darwin/universal/2.
 claude-desktop windows  https://downloads.claude.ai/releases/win32/x64/2.19675.1/Claude-8613680e2e16d90700c039e084a7883f321ed4e3.msix   07b4935f7a75c5d980b9d63c4d059fdf0aefe68903fe96e65a5c45cd1a106a93
 '
 
+runner_for() {
+  case "$1" in
+    linux-x64) echo linux ;;
+    linux-arm64) echo linux-arm64 ;;
+    osx-arm64) echo macos ;;
+    osx-x64) echo macos-intel ;;
+    win-x64) echo windows ;;
+    win-arm64) echo windows-arm64 ;;
+    *) die "no pinned tools for $1" ;;
+  esac
+}
+
+tool_pin() {
+  awk -v tool="$1" -v runner="$2" '$1 == tool && $2 == runner { print $3, $4 }' <<< "$PINS"
+}
+
+if [ "${1:-}" = --selftest ]; then
+  # Every desktop install runs the Claude Code connection check on its native CPU.
+  while read -r rid artifact; do
+    runner="$(runner_for "$rid")"
+    pin="$(tool_pin claude-code "$runner")"
+    [[ "$pin" != *$'\n'* && "${pin% *}" == */"$artifact" && "${pin#* }" =~ ^[0-9a-f]{64}$ ]] || die "expected one pinned $artifact for $rid"
+  done <<'PLATFORMS'
+linux-x64 linux-x64/claude
+linux-arm64 linux-arm64/claude
+osx-x64 darwin-x64/claude
+osx-arm64 darwin-arm64/claude
+win-x64 win32-x64/claude.exe
+win-arm64 win32-arm64/claude.exe
+PLATFORMS
+  echo "Claude Code is pinned for all six desktop targets"
+  exit 0
+fi
+
 only_claude=false
 if [ "${1:-}" = --claude-code-only ]; then only_claude=true; shift; fi
 [ $# -eq 1 ] || die 'usage: install-real-tools.sh [--claude-code-only] <dest-dir>'
 
 # shellcheck source=scripts/lib/rid.sh
 . "$ROOT/scripts/lib/rid.sh"
-case "$(host_rid)" in
-  linux-x64) runner=linux ;;
-  osx-arm64) runner=macos ;;
-  osx-x64) runner=macos-intel ;;
-  win-x64) runner=windows ;;
-  win-arm64) runner=windows-arm64 ;;
-  *) die "no pinned tools for $(uname -s) $(uname -m)" ;;
-esac
+runner="$(runner_for "$(host_rid)")"
 
 # Prints a directory to put on PATH, in the form this runner's PATH takes.
 on_path() { case "$runner" in windows*) cygpath -w "$1" ;; *) printf '%s\n' "$1" ;; esac; }
@@ -70,7 +98,7 @@ dest="$(cd "$dest" && pwd)"
 # fetch <tool> <file>: the tool's pinned download for this runner, kept only if its digest is the pin.
 fetch() {
   local pin
-  pin="$(awk -v tool="$1" -v runner="$runner" '$1 == tool && $2 == runner { print $3, $4 }' <<< "$PINS")"
+  pin="$(tool_pin "$1" "$runner")"
   [ -n "$pin" ] || die "no pin for $1 on $runner"
   "$ROOT/scripts/fetch-pinned-asset.sh" "${pin% *}" "${pin#* }" "$2" >&2
 }

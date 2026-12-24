@@ -38,10 +38,12 @@ agree_if_asked() {
   fi
 }
 
-# A fresh home's first screen answered, then the vault unlocked with <password> until the shell shows.
+# An older vault asks to be upgraded after the password and before the shell opens.
 agree_and_unlock() {
   agree_if_asked && act password-focus drive focus id:Password \
-    && act unlocked drive type "$1" && act unlocked-enter drive key Return && act unlocked drive find id:LockButton
+    && act password-typed drive type "$1" && act unlocked-enter drive key Return \
+    && { [ "${2:-}" != upgrade ] || act upgrade-vault drive invoke id:UpgradeNow; } \
+    && act unlocked drive find id:LockButton
 }
 
 # Settings links keypaste, once unlocked, as a person does, by turning on its switch: on macOS the link to <bundle>'s

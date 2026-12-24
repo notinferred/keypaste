@@ -37,6 +37,10 @@ readonly SCOOP_COMMIT='e6aa3b366bdee8ed138c1e0f7b85192ebdd35d0f'
 die() { echo "::error::$*" >&2; exit 1; }
 # shellcheck source=scripts/lib/registrations.sh
 . "$ROOT/scripts/lib/registrations.sh"
+# shellcheck source=scripts/lib/rid.sh
+. "$ROOT/scripts/lib/rid.sh"
+# shellcheck source=scripts/lib/installed-cpu.sh
+. "$ROOT/scripts/lib/installed-cpu.sh"
 usage() { die "usage: exercise-package-managers.sh local <version> <origin-dir> | public <version> | --selftest"; }
 
 # The entries for this version, rendered by the writer that pushes them, from a folder laid out as the origin is.
@@ -107,6 +111,8 @@ exercise_homebrew() {
   brew install --cask "$tap/keypaste"
   [ -x /Applications/keypaste.app/Contents/MacOS/keypaste-app ] || die "the cask installed no /Applications/keypaste.app"
   [ "$(command -v keypaste)" = "$prefix/bin/keypaste" ] || die "the cask linked no keypaste onto PATH at $prefix/bin"
+  require_installed_cpu "$rid" /Applications/keypaste.app/Contents/MacOS/keypaste-app
+  require_installed_cpu "$rid" "$prefix/bin/keypaste"
   check keypaste app
   register keypaste
   brew uninstall --cask --zap "$tap/keypaste"
@@ -115,6 +121,7 @@ exercise_homebrew() {
   echo "Homebrew's cask from $tap: installed keypaste.app and the keypaste command at $version, which the app updates; its zap removed keypaste from an AI tool and the browsers, kept ~/.keypaste, and uninstalled both"
 
   brew install --formula "$tap/keypaste"
+  require_installed_cpu "$rid" "$prefix/bin/keypaste"
   check keypaste homebrew
   register keypaste
   keypaste uninstall --yes
@@ -179,9 +186,9 @@ exercise_scoop() {
     [ "$(jq -r .version "$home/buckets/$bucket/bucket/$app.json")" = "$version" ] || die "$bucket's $app does not name $version"
     # --no-update-scoop keeps Scoop at the commit cloned above.
     run_scoop install "$bucket/$app" --no-update-scoop
-    if [ "$app" = keypaste-app ]; then
-      [ -f "$home/apps/$app/current/keypaste-app.exe" ] || die "Scoop's $app installed no keypaste-app.exe"
-    fi
+    # Scoop puts its own shim on PATH. Read the installed files behind it.
+    require_installed_cpu "$rid" "$home/apps/$app/current/keypaste.exe"
+    if [ "$app" = keypaste-app ]; then require_installed_cpu "$rid" "$home/apps/$app/current/keypaste-app.exe"; fi
     check keypaste scoop
     if [ "$app" = keypaste-app ]; then register keypaste "$home/apps/$app/current/keypaste-app.exe"; else register keypaste; fi
     if [ "$app" = keypaste-app ]; then
@@ -190,6 +197,8 @@ exercise_scoop() {
       # A last update this recent keeps scoop update from updating Scoop and its buckets past the pinned commit.
       run_scoop config last_update "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       run_scoop update "$app" --force
+      require_installed_cpu "$rid" "$home/apps/$app/current/keypaste-app.exe"
+      require_installed_cpu "$rid" "$home/apps/$app/current/keypaste.exe"
       registered
       scoop_links "keypaste=$opens | keypaste.Vault=$opens | link | open-with"
     fi
@@ -206,7 +215,7 @@ exercise_scoop() {
 }
 
 selftest() {
-  local failed=0
+  local failed=0 platform cpu other
   mkdir -p "$work/bin"
   # A keypaste that reports FAKE_VERSION and says FAKE_ROUTE installed it.
   cat > "$work/bin/keypaste" <<'FAKE'
@@ -249,6 +258,21 @@ FAKE
   expect accepted 'a home left with the one file keypaste did not write' left_of_home "$work/home-kept"
   expect accepted 'no home left' left_of_home "$work/no-home"
   expect refused 'a home with a folder of keypaste left' left_of_home "$work/home-left"
+  # Only the CPU fields are read. Both PE fixtures put their signature at byte 80.
+  printf 'MZ%58s\x50\0\0\0%16sPE\0\0\x64\x86' '' '' > "$work/win-x64"
+  printf 'MZ%58s\x50\0\0\0%16sPE\0\0\x64\xaa' '' '' > "$work/win-arm64"
+  printf '\xcf\xfa\xed\xfe\x07\0\0\x01' > "$work/osx-x64"
+  printf '\xcf\xfa\xed\xfe\x0c\0\0\x01' > "$work/osx-arm64"
+  printf '\x7fELF\x02\x01%12s\x3e\0' '' > "$work/linux-x64"
+  printf '\x7fELF\x02\x01%12s\xb7\0' '' > "$work/linux-arm64"
+  for platform in win osx linux; do
+    for cpu in x64 arm64; do
+      if [ "$cpu" = x64 ]; then other=arm64; else other=x64; fi
+      expect accepted "$platform-$cpu on $cpu" require_installed_cpu "$platform-$cpu" "$work/$platform-$cpu"
+      expect refused "$platform-$other on $cpu" require_installed_cpu "$platform-$cpu" "$work/$platform-$other"
+    done
+  done
+  expect refused 'a shim in place of the installed executable' require_installed_cpu win-arm64 "$work/bin/keypaste"
   [ "$failed" -eq 0 ] || die "exercise-package-managers.sh does not refuse what it should"
   echo "exercise-package-managers.sh refuses another version, another route and anything an uninstall leaves"
 }
@@ -258,7 +282,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 [ $# -ge 1 ] || usage
-if [ "$1" = --selftest ]; then
+if [ "${1:-}" = --selftest ]; then
   [ $# -eq 1 ] || usage
   selftest
   exit 0
@@ -271,6 +295,7 @@ case "$mode" in
   *) usage ;;
 esac
 
+rid="$(host_rid)"
 case "$(uname -s)" in
   Darwin) exercise_homebrew ;;
   MINGW* | MSYS* | CYGWIN*) exercise_scoop ;;

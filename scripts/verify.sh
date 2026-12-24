@@ -38,9 +38,9 @@ compat         Prepare the backend and the app driver, and verify what the built
                KeePassXC: the fixture vault, write-back, keyfiles and XML attachments, and Core.Tests' KeePassXC
                namespace. Never run without being named.
 compile        Locked restore and Release build of both solutions and the consistency project, and dotnet format;
-               no tests, and the build servers stop when it ends. prepush replaces it before a push. Never run without
+               no tests, and the build servers stop when it ends. prepush replaces it before a push to a release branch. Never run without
                being named.
-prepush        What a development machine runs before each push: only what the change since the merge-base with origin/main,
+prepush        What a development machine runs before each push to a release branch or a branch bound for one: only what the change since the merge-base with origin/main,
                or with the origin/release/* branch it came from, touches, the working tree included. bash -n, and shellcheck where installed or Docker runs, on changed
                scripts; actionlint on changed workflows the same way; the selftests of changed scripts, and
                verify-release-matrix.sh when release-targets.json changed; dotnet format of
@@ -66,7 +66,7 @@ aot            Publish the CLI with NativeAOT for this machine, after the libarg
                hold the publish to the trim baseline, prove the binary is native, and run the shipped binary's own
                gates: run injection and signals, MCP over stdio, the log chain, the demo pages, what KeePassXC reads of
                what it writes, and, with the app driver it builds holding the vault, approval, policy and the shell hook
-               (PowerShell's on Windows).
+               (PowerShell's on Windows); on musl, which has no app, neither the demo pages nor the app driver's gates.
                KEYPASTE_RELEASE_VERSION, which release.yml sets, publishes that version and requires the binary to report it; KEYPASTE_RID, when set, must name this
                machine. --prepare-only publishes and runs every gate but KeePassXC's; --test-only runs KeePassXC's
                on the binary a prepare left in artifacts/release/<rid>, so Linux builds on Ubuntu 22.04 and is read
@@ -1078,6 +1078,11 @@ profile_aot() {
   require_host_rid "$rid"
   out="artifacts/release/$rid"
   export KEYPASTE_BIN="$out/keypaste"
+  # The Alpine floor installs the archive into an empty home. Test that copy even if the build tree is mounted.
+  if [ "$rid" = linux-musl-x64 ] && [ "$phase" = test-only ]; then
+    export KEYPASTE_BIN="$HOME/.local/bin/keypaste"
+    [ -x "$KEYPASTE_BIN" ] || { echo "::error::no installed CLI at $KEYPASTE_BIN"; return 1; }
+  fi
   if [ "$phase" != test-only ]; then publish_and_check_aot "$rid" "$out" "$version"; fi
   if [ "$phase" != prepare-only ]; then check_aot_keepassxc "$version"; fi
 }
@@ -1109,6 +1114,8 @@ publish_and_check_aot() {
   esac
   timed verify-mcp-stdio run bash scripts/verify-mcp-stdio.sh
   timed verify-log-chain run bash scripts/verify-log-chain.sh
+  # musl has no desktop app, and the demo pages and the app gates need the app driver to hold the vault as the app does.
+  case "$rid" in linux-musl-*) return 0 ;; esac
   limited_script 480 scripts/verify-demo.sh
   # Built after prove_aot empties artifacts/bin; it builds the App and Core, never a JIT keypaste a gate could fall back to.
   prepare tests/Keypaste.AppDriver/Keypaste.AppDriver.csproj

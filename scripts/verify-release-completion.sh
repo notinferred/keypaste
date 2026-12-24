@@ -24,7 +24,7 @@ ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 readonly ROOT
 readonly SUBJECT="${KEYPASTE_COMPLETION:-$ROOT/scripts/release-completion.sh}"
 readonly DEFINITION="$ROOT/release-targets.json"
-readonly VERSION="0.2.0"
+readonly VERSION="9.9.9"
 readonly CR=$'\r'
 
 cases=0
@@ -76,7 +76,7 @@ asset_names() {
   # shellcheck disable=SC2016 # the jq program names its own $variables
   archives="$(jqr --arg v "$VERSION" '
     .components.cli as $c
-    | $c.targets[] | . as $t
+    | $c.targets[] | select(.publish != "none") | . as $t
     | $c.archive_pattern
     | split("{version}") | join($v)
     | split("{rid}")     | join($t.rid)
@@ -145,6 +145,22 @@ run_subject record "$VERSION" "v$VERSION" "deadbeef" "$WORK/dist" > "$WORK/recor
 serve_from_dist
 expect_pass "whole-release-verifies" run_subject verify "$VERSION" "$WORK/record.json"
 
+echo "== the current release policy cannot rewrite a recorded inventory"
+jq '
+  (.components.cli.targets[] | select(.rid == "linux-musl-x64")).publish = "release"
+  | .published += [
+      {component:"cli", version:"9.9.8", rids:["linux-x64"]},
+      {component:"cli", version:"9.9.8-rc.1", rids:["linux-x64","linux-musl-x64"]}
+    ]' "$DEFINITION" > "$WORK/recorded.json"
+jq -L scripts/lib -e '
+  include "release-targets";
+  def has_musl: any(.targets[]; .rid == "linux-musl-x64");
+  (release_component("cli"; "9.9.8") | has_musl | not)
+  and (release_component("cli"; "9.9.8-rc.1") | has_musl)
+  and (staged_component("cli"; "9.9.8-rc.1") | has_musl | not)
+  and (staged_component("cli"; "9.9.8") | has_musl)
+' "$WORK/recorded.json" >/dev/null || die "staged and recorded release targets disagree with their inventories"
+
 echo "== fixtures: a published release that is not whole"
 
 # 1. Interrupted upload. Everything recorded, one asset never landed.
@@ -183,6 +199,18 @@ serve_from_dist
 jq '.assets |= .[1:]' "$WORK/record.json" > "$WORK/short.json"
 expect_refusal "omitted-target-in-the-record" "a record of an incomplete release" \
   run_subject verify "$VERSION" "$WORK/short.json"
+
+jq '.assets[0] = .assets[1]' "$WORK/record.json" > "$WORK/duplicate.json"
+expect_refusal "same-count-duplicate-in-the-record" "does not name exactly" \
+  run_subject verify "$VERSION" "$WORK/duplicate.json"
+
+jq '.assets[0] |= (.sha256 = null)' "$WORK/record.json" > "$WORK/no-digest.json"
+expect_refusal "missing-digest-in-the-record" "invalid digest" \
+  run_subject verify "$VERSION" "$WORK/no-digest.json"
+
+jq '.assets[0].url |= sub("fixture.invalid"; "elsewhere.invalid")' "$WORK/record.json" > "$WORK/repointed.json"
+expect_refusal "asset-at-another-origin" "unexpected URL" \
+  run_subject verify "$VERSION" "$WORK/repointed.json"
 
 # ---------------------------------------------------------------------------
 echo "== fixtures: the desktop component's own record, in the same prefix"

@@ -1278,6 +1278,14 @@ act_approve_deny() {
   mcp_finish
 }
 
+# The Mac lists allow several selected rows. The detail pane decides which item the menu acts on.
+scratch_action() {
+  local list="$1" action="$2" target="${3:-$ENTRY_SCRATCH}"
+  if [ "$PLATFORM" = macos ]; then drive "$action-item" "$target" "$list" "$ENTRY_SCRATCH"
+  else drive "$action" "$target"
+  fi
+}
+
 act_restore() {
   local file
   # A revision: the newest the item's history keeps holds the value edit-rerun replaced.
@@ -1292,13 +1300,13 @@ act_restore() {
   fact revision_sha256 "$(field_hash "$ENTRY_FIELD" "$FIELD")"
   attempt hide-history drive invoke id:BackToFields || return 1
   # A deletion: the scratch item deleted, then restored from Trash.
-  attempt choose-scratch drive select "$ENTRY_SCRATCH" || return 1
-  attempt scratch-actions drive invoke id:EntryMenu || return 1
-  saved deleted_ms delete drive click id:DeleteEntry || return 1
+  attempt choose-scratch scratch_action Rows select || return 1
+  attempt scratch-actions scratch_action Rows invoke id:EntryMenu || return 1
+  saved deleted_ms delete scratch_action Rows click id:DeleteEntry || return 1
   fact deleted_listed "$(listed "$ENTRY_SCRATCH")"
   attempt trash go PlaceTrash || return 1
-  attempt choose-trashed drive select "$ENTRY_SCRATCH" || return 1
-  saved untrashed_ms restore-trashed drive invoke id:RestoreButton || return 1
+  attempt choose-trashed scratch_action TrashRows select || return 1
+  saved untrashed_ms restore-trashed scratch_action TrashRows invoke id:RestoreButton || return 1
   fact restored_listed "$(listed "$ENTRY_SCRATCH")"
   # A backup: what each backup and the vault hold, then the first the unlock screen lists restored.
   attempt backups backups || return 1

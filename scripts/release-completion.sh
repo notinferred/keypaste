@@ -22,6 +22,7 @@
 # Usage:
 #   release-completion.sh [--component <c>] record <version> <tag> <commit> <dir>
 #   release-completion.sh [--component <c>] verify <version> <record.json>
+#   release-completion.sh [--component <c>] manifest-assets <version> <record.json>
 #   release-completion.sh [--component <c>] names <version>   # the assets a whole release holds
 #   release-completion.sh [--component <c>] assets <version>  # component, rid and name, tab separated
 #   release-completion.sh [--component <c>] manifest-name <version>
@@ -40,6 +41,8 @@
 set -euo pipefail
 
 readonly DEFINITION="${KEYPASTE_RELEASE_DEFINITION:-release-targets.json}"
+LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
+readonly LIB
 readonly CR=$'\r'
 
 die() { echo "::error::$*" >&2; exit 1; }
@@ -73,14 +76,19 @@ bytes_of() { wc -c < "$1" | tr -d '[:space:]'; }
 # The corresponding source and SHA256SUMS belong to the release rather than to either component and
 # ride with whichever one publishes the archives.
 expected_pairs() {
-  local version="$1" publishes rows
+  local version="$1" mode="${2:-published}" component publishes rows
+  # Staging requires every target offered for this tag. A published version keeps the packages it shipped.
   # shellcheck disable=SC2016 # the jq program names its own $variables
-  publishes="$(jqr --arg c "$COMPONENT" '.components[$c].publishes // empty' "$DEFINITION")"
+  component="$(jqr -L "$LIB" -ce --arg v "$version" --arg c "$COMPONENT" --arg mode "$mode" '
+    include "release-targets";
+    if $mode == "staged" then staged_component($c; $v) else release_component($c; $v) end
+  ' "$DEFINITION")" || die "cannot resolve $COMPONENT $version in $DEFINITION"
+  publishes="$(jqr '.publishes // empty' <<< "$component")"
   case "$publishes" in
     archives)
       # shellcheck disable=SC2016 # the jq program names its own $variables
       rows="$(jqr --arg v "$version" --arg c "$COMPONENT" '
-        .components[$c] as $comp
+        . as $comp
         | $comp.targets[]
         | . as $t
         | $comp.archive_pattern
@@ -88,7 +96,7 @@ expected_pairs() {
         | split("{rid}")     | join($t.rid)
         | split("{ext}")     | join($t.archive)
         | [$c, $t.rid, .] | @tsv
-      ' "$DEFINITION")"
+      ' <<< "$component")" || die "cannot resolve archives for $version"
       [ -n "$rows" ] || die "$DEFINITION named no archives for $version"
       {
         printf '%s\n' "$rows"
@@ -102,7 +110,7 @@ expected_pairs() {
       # when signing does, and until it does this component contributes nothing and the release is the CLI's alone.
       # shellcheck disable=SC2016 # the jq program names its own $variables
       rows="$(jqr --arg v "$version" --arg c "$COMPONENT" '
-        .components[$c].targets[]
+        .targets[]
         | . as $t
         | (.packages // [])[]
         | select(.internal == false)
@@ -110,7 +118,7 @@ expected_pairs() {
         | split("{version}") | join($v)
         | split("{rid}")     | join($t.rid)
         | [$c, $t.rid, .] | @tsv
-      ' "$DEFINITION")"
+      ' <<< "$component")" || die "cannot resolve packages for $version"
       # No offered package is the ordinary state until signing flips internal: false, and it must print
       # nothing at all: an empty line through `sed 's/$/.sha256/'` becomes the asset named ".sha256".
       [ -n "$rows" ] || return 0
@@ -122,7 +130,27 @@ expected_pairs() {
   esac
 }
 
-expected_assets() { expected_pairs "$1" | cut -f3; }
+expected_assets() { expected_pairs "$@" | cut -f3; }
+
+# Only emit entries after the whole manifest matches the expected set, including multiplicity.
+manifest_assets() {
+  local version="$1" record="$2" names
+  names="$(expected_assets "$version")" || die "cannot list $COMPONENT $version"
+  [ -n "$names" ] || die "$DEFINITION names no $COMPONENT assets for $version"
+  # shellcheck disable=SC2016 # the jq program names its own $variables
+  jqr -se --arg c "$COMPONENT" --arg v "$version" --arg names "$names" '
+    ($names | split("\n") | sort) as $expected
+    | if length != 1 or .[0].version != $v or .[0].tag != ("v" + $v) then
+        error("the record describes another version or tag")
+      elif .[0].component != $c or (.[0].assets | type) != "array"
+           or ($expected | unique) != $expected or (.[0].assets | map(.name) | sort) != $expected then
+        error("the record does not name exactly the assets of \($c) \($v). It is a record of an incomplete release")
+      elif any(.[0].assets[];
+               (.sha256 | type) != "string" or (.sha256 | test("^[a-f0-9]{64}$") | not)
+               or (.bytes | type) != "number") then error("the record has an invalid digest or byte count")
+      else .[0].assets[] | [.name, .sha256, (.bytes | tostring), .url] | @tsv end
+  ' "$record"
+}
 
 provenance_name() {
   local field="$1" version="$2" name
@@ -145,18 +173,19 @@ origin_for() {
 
 # ---------------------------------------------------------------------------
 cmd_record() {
-  local version="$1" tag="$2" commit="$3" dir="$4" origin name first=1
+  local version="$1" tag="$2" commit="$3" dir="$4" origin name names first=1
   [ -d "$dir" ] || die "no directory at $dir"
   origin="$(origin_for "$version")"
   [ -n "$origin" ] && [ "$origin" != "null" ] || die "no origin for $version in $DEFINITION"
 
   # A record is written from a COMPLETE directory or not at all. A target that failed to build would
   # otherwise produce a smaller record that then verifies perfectly against a smaller release.
+  names="$(expected_assets "$version" staged)" || die "cannot list staged $COMPONENT assets for $version"
   while IFS= read -r name; do
     [ -n "$name" ] || continue
     [ -f "$dir/$name" ] \
       || die "$dir has no $name, so this is not a whole release and gets no completion record"
-  done < <(expected_assets "$version")
+  done <<< "$names"
 
   printf '{\n'
   printf '  "schema": 1,\n'
@@ -172,14 +201,14 @@ cmd_record() {
     first=0
     printf '    { "name": "%s", "sha256": "%s", "bytes": %s, "url": "%s%s" }' \
       "$name" "$(sha256_of "$dir/$name")" "$(bytes_of "$dir/$name")" "$origin" "$name"
-  done < <(expected_assets "$version")
+  done <<< "$names"
   printf '\n  ]\n}\n'
 }
 
 # ---------------------------------------------------------------------------
-cmd_verify() {
+cmd_verify() (
   local version="$1" record="$2" work name want_sha want_bytes url got_sha got_bytes
-  local problems=0 checked=0 expected_count actual_count
+  local problems=0 checked=0 entries origin
   local attempts="${KEYPASTE_VERIFY_ATTEMPTS:-5}" naptime="${KEYPASTE_VERIFY_SLEEP:-6}"
   case "$attempts" in '' | *[!0-9]*) die "KEYPASTE_VERIFY_ATTEMPTS is not a number: $attempts" ;; esac
   [ "$attempts" -ge 1 ] || die "KEYPASTE_VERIFY_ATTEMPTS must be at least 1"
@@ -187,17 +216,15 @@ cmd_verify() {
   [ -f "$record" ] || die "no completion record at $record"
   command -v curl >/dev/null 2>&1 || die "no curl to ask the public origin with"
 
-  # A record that itself omits a target would verify perfectly against a release that omits it too.
-  expected_count="$(expected_assets "$version" | sed '/^$/d' | wc -l | tr -d '[:space:]')"
-  actual_count="$(jqr '.assets | length' "$record")"
-  [ "$actual_count" = "$expected_count" ] \
-    || die "the record names $actual_count assets and a whole $version is $expected_count; it is a record of an incomplete release"
+  entries="$(manifest_assets "$version" "$record")"
+  origin="$(origin_for "$version")"
 
   work="$(mktemp -d)"
-  trap 'rm -rf "$work"' RETURN
+  trap 'rm -rf "$work"' EXIT
 
   while IFS=$'\t' read -r name want_sha want_bytes url; do
     [ -n "$name" ] || continue
+    [ "$url" = "$origin$name" ] || die "$name has an unexpected URL in $record"
     checked=$((checked + 1))
     local attempt=1 why=""
     # Tried more than once, and this is not superstition. The bytes are ALREADY uploaded by the time
@@ -233,21 +260,22 @@ cmd_verify() {
       continue
     fi
     echo "  ok  $name ($got_bytes bytes)"
-  done < <(jqr '.assets[] | [.name, .sha256, (.bytes|tostring), .url] | @tsv' "$record")
+  done <<< "$entries"
 
   [ "$checked" -gt 0 ] || die "the record named no assets, so nothing was checked"
   [ "$problems" -eq 0 ] \
     || die "$problems of $checked published assets are not what the record says; this version is not complete and must not be advertised - recover with a NEW version, never by rewriting this one"
 
   echo "ok: all $checked assets of $version are served at the public origin exactly as recorded"
-}
+)
 
 case "${1:-}" in
   record) shift; [ $# -eq 4 ] || die "usage: release-completion.sh record <version> <tag> <commit> <dir>"; cmd_record "$@" ;;
   verify) shift; [ $# -eq 2 ] || die "usage: release-completion.sh verify <version> <record.json>";        cmd_verify "$@" ;;
+  manifest-assets) shift; [ $# -eq 2 ] || die "usage: release-completion.sh manifest-assets <version> <record.json>"; manifest_assets "$@" ;;
   names) shift; [ $# -eq 1 ] || die "usage: release-completion.sh names <version>"; expected_assets "$1" ;;
   assets) shift; [ $# -eq 1 ] || die "usage: release-completion.sh assets <version>"; expected_pairs "$1" ;;
   manifest-name) shift; [ $# -eq 1 ] || die "usage: release-completion.sh manifest-name <version>"; provenance_name manifest_pattern "$1" ;;
   bundle-name) shift; [ $# -eq 1 ] || die "usage: release-completion.sh bundle-name <version>"; provenance_name bundle_pattern "$1" ;;
-  *) die "usage: release-completion.sh [--component <c>] record|verify|names|assets|manifest-name|bundle-name ..." ;;
+  *) die "usage: release-completion.sh [--component <c>] record|verify|manifest-assets|names|assets|manifest-name|bundle-name ..." ;;
 esac

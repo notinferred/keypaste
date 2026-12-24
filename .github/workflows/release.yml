@@ -103,14 +103,17 @@ jobs:
       - name: Resolve the targets this release builds
         id: targets
         shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
           set -euo pipefail
-          n="$(jq -r '.components.cli.targets | length' release-targets.json)"
-          case "$n" in
-            ''|*[!0-9]*) echo "::error::release-targets.json did not answer with a target count"; exit 1 ;;
-          esac
-          [ "$n" -ge 1 ] || { echo "::error::release-targets.json advertises no cli targets"; exit 1; }
-          targets="$(jq -c '[.components.cli.targets[] | {rid, os: .runner, archive}]' release-targets.json)"
+          targets="$(jq -L scripts/lib -ce --arg v "$VERSION" '
+            include "published-by";
+            [.components.cli.targets[] | select(built)
+             | {rid, os: .runner, archive, container: (.rid == "linux-musl-x64"), publish: published_by($v)}]
+          ' release-targets.json)"
+          n="$(jq -er 'length | select(. > 0)' <<< "$targets")" \
+            || { echo "::error::release-targets.json has no CLI targets to build"; exit 1; }
           echo "targets=$targets" >> "$GITHUB_OUTPUT"
           echo "$n targets: $targets"
           # An Ubuntu build runner's KeePassXC is below law 14's 2.7 on 22.04, so its gate runs a release later.
@@ -121,6 +124,14 @@ jobs:
           macos="$(jq -c '[.components.app.targets[] | select(.rid | startswith("osx-")) | {rid, os: .runner}]' release-targets.json)"
           echo "macos_targets=$macos" >> "$GITHUB_OUTPUT"
           echo "macOS packages notarized: $macos"
+
+      - name: Require the Alpine archive check before first publication
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: bash scripts/require-musl-candidate.sh "$VERSION"
 
       - name: Check CHANGELOG.md has a section for this version
         if: github.ref_type == 'tag'
@@ -212,7 +223,7 @@ jobs:
           global-json-file: global.json
 
       - name: Install the native toolchain (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && !matrix.container
         run: bash scripts/apt-install.sh --no-install-recommends clang zlib1g-dev
 
       - name: Check the native toolchain (macOS)
@@ -222,7 +233,7 @@ jobs:
       # Every packaged RID must pass the real KeePassXC compatibility gate (SECURITY.md law 14); an ubuntu-22.04 build's
       # passes in the keepassxc job, since that release packages KeePassXC 2.6.
       - name: Install KeePassXC
-        if: ${{ !startsWith(matrix.os, 'ubuntu-22.04') }}
+        if: ${{ !startsWith(matrix.os, 'ubuntu-22.04') && !matrix.container }}
         shell: bash
         timeout-minutes: 10
         run: cli="$(bash scripts/install-keepassxc.sh)"; echo "KPXC_CLI=$cli" >> "$GITHUB_ENV"
@@ -230,12 +241,20 @@ jobs:
       # As ci's aot job, from a fresh restore: the libraries keypaste carries and links, the NativeAOT publish of this
       # version, the trim baseline, the proof it is native and reports the version, its doctor and its gates.
       - name: Publish the CLI with NativeAOT and verify the binary
+        if: ${{ !matrix.container }}
         shell: bash
         env:
           KEYPASTE_RELEASE_VERSION: ${{ needs.guard.outputs.version }}
           KEYPASTE_RID: ${{ matrix.rid }}
           PHASE: ${{ startsWith(matrix.os, 'ubuntu-22.04') && '--prepare-only' || '' }}
         run: bash scripts/verify.sh aot ${PHASE:+"$PHASE"}
+
+      - name: Build the musl CLI in the Alpine SDK image
+        if: matrix.container
+        shell: bash
+        env:
+          KEYPASTE_RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+        run: bash scripts/musl-cli.sh publish
 
       # A release is a tag or a dispatch, so under developer-id it refuses without the identity; notarize.yml notarizes it.
       - name: Take the macOS signing identity as the definition's policy says
@@ -357,9 +376,17 @@ jobs:
         shell: bash
         run: scripts/third-party-notices.sh check cli artifacts/stage/THIRD_PARTY_NOTICES.md
 
+      - name: Install the musl archive on Alpine 3.23 and check it with KeePassXC
+        if: matrix.container
+        shell: bash
+        env:
+          KEYPASTE_RELEASE_VERSION: ${{ needs.guard.outputs.version }}
+        run: bash scripts/musl-cli.sh check "artifacts/dist/keypaste-$VERSION-${{ matrix.rid }}.tar.gz"
+
+      # A target this version only checks is kept apart from dist-*, so stage never takes it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dist-${{ matrix.rid }}
+          name: ${{ matrix.publish && 'dist' || 'checked' }}-${{ matrix.rid }}
           path: artifacts/dist/*
           if-no-files-found: error
           retention-days: 7
@@ -745,6 +772,8 @@ jobs:
             os: windows-11-arm
           - route: apt and dnf
             os: ubuntu-24.04
+          - route: apt and dnf
+            os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     # Unmeasured: two installs and uninstalls per route, or three container installs, until green runs give a time.
     timeout-minutes: 30
@@ -777,8 +806,10 @@ jobs:
           FEDORA_IMAGE: fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5 # 43
         run: |
           set -euo pipefail
+          # This runner's CPU's packages, through the one repository metadata archive, named for linux-x64.
+          rid="$(. scripts/lib/rid.sh && host_rid)"
           for kind in deb rpm repository; do
-            name="$(scripts/verify-desktop-candidate.sh --name "$VERSION" linux-x64 "$kind")"
+            name="$(scripts/verify-desktop-candidate.sh --name "$VERSION" "$([ "$kind" = repository ] && echo linux-x64 || echo "$rid")" "$kind")"
             printf -v "$kind" '/release/%s' "$name"
           done
           container=(--rm --add-host dl.keypaste.com:127.0.0.1 -v "$RUNNER_TEMP/origin/v$VERSION:/release:ro" -v "$PWD/scripts:/scripts:ro")
@@ -908,3 +939,59 @@ jobs:
               *app*) echo "Desktop packages came from ci.yml run ${CI_RUN}, whose attestation was checked before staging." ;;
             esac
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The copy on GitHub starts only once the release is published and verified, so its failure can't stop or change one.
+  mirror:
+    name: mirror on GitHub
+    needs: [guard, stage, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.guard.outputs.suffix == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # creates the release and uploads to it
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      COMPONENTS: ${{ needs.stage.outputs.components }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the release from dl.keypaste.com and check that it is attested
+        timeout-minutes: 12
+        run: scripts/publish-github-release.sh --download "$VERSION" "$RUNNER_TEMP/public"
+
+      - name: Copy it to a draft, check the draft and publish it
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-github-release.sh --publish "$VERSION" "$RUNNER_TEMP/public"
+
+  rehearse-mirror:
+    name: rehearse the GitHub mirror
+    needs: [guard, stage, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.guard.outputs.suffix != '' }}
+    # require-musl-candidate.sh needs the candidate's whole run green, so a failure here must not turn it red.
+    # Each step's own limit is shorter than the job's, since a job over its limit is cancelled, which this may not cover.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      COMPONENTS: ${{ needs.stage.outputs.components }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the candidate from dl.keypaste.com and check that it is attested
+        timeout-minutes: 12
+        run: scripts/publish-github-release.sh --download "$VERSION" "$RUNNER_TEMP/public"
+
+      - name: Rehearse the copy without writing to GitHub
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-github-release.sh --rehearse "$VERSION" "$RUNNER_TEMP/public"
