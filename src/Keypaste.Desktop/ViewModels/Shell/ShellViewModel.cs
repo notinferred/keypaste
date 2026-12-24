@@ -1509,6 +1509,21 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         removal.AskCommand.Press();
     }
 
+    /// <summary>Lets go of an uninstall that has begun, for the screen a lock shows next; null when none has.</summary>
+    internal ComputerRemovalViewModel? HandOverRemoval()
+    {
+        if (Removal is not { HasBegun: true } removal)
+        {
+            return null;
+        }
+
+        Removal = null;
+        return removal;
+    }
+
+    /// <summary>Shows the uninstall the screen before this one handed over.</summary>
+    internal void TakeRemoval(ComputerRemovalViewModel? removal) => Removal = removal;
+
     /// <summary>Asks for the terms of use the first time the person signs in or makes a share link; null asks nothing, as a test without them does.</summary>
     internal TermsGate? Terms { get; init; }
 

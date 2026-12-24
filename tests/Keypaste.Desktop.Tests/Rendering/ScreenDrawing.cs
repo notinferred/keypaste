@@ -368,6 +368,30 @@ internal static partial class ScreenDrawing
             Ask(new RecordedRemoval().App(package: true, everyone: true));
             SaveBoth("04r-uninstall-everything-that-can-apply");
 
+            shell.Shell.Removal!.CancelCommand.Execute(null);
+            link = FakeCliLink.At(CliLinkState.Absent);
+
+            foreach (var (tool, text) in new[] { ("claude-code", """{"mcpServers": {"keypaste": {"command": "k"}}}"""), ("gemini-cli", "{ not json") })
+            {
+                var file = McpClientCatalog.Find(tool)!.Configuration!.PathOn(machine)!;
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, text);
+            }
+
+            Ask(mac);
+            SaveBoth("04s-uninstall-tools-it-will-leave");
+            Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
+            SaveBoth("04t-uninstall-tools-left");
+
+            using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }))
+            {
+                unlock.TakeRemoval(shell.Shell.HandOverRemoval());
+                var window = Show(new UnlockView { DataContext = unlock });
+                Save(window, output, "04u-uninstall-tools-left-after-a-lock");
+                window.Close();
+            }
+
             void Ask(AppRemoval? by)
             {
                 app = by;

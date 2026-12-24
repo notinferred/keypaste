@@ -67,7 +67,7 @@
       </ctl:WholeLines>
       <Grid Grid.Row="1" Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="1">
-          <Button Name="StayAfterRemoval" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" />
+          <Button Name="StayAfterRemoval" Content="{x:Static res:Strings.Close}" Command="{Binding CloseCommand}" IsVisible="{Binding CanStay}" />
           <Button Name="QuitAfterRemoval" Classes="primary" Content="{x:Static res:Strings.QuitKeypaste}" Command="{Binding QuitCommand}" />
         </StackPanel>
       </Grid>

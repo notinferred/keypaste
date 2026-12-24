@@ -323,9 +323,9 @@ public static class McpClientSetup
         return true;
     }
 
-    /// <summary>The plan that removes keypaste from a client <see cref="Detect"/> found and could reach.</summary>
+    /// <summary>The plan that removes keypaste from a client <see cref="Detect"/> or <see cref="Locate"/> found and could reach.</summary>
     /// <param name="client">The client.</param>
-    /// <param name="detection">What <see cref="Detect"/> found, with no problem.</param>
+    /// <param name="detection">What either found, with no problem.</param>
     /// <param name="reading">What <see cref="McpClientConfig.Read"/> found in the client's configuration.</param>
     /// <returns>No steps when the configuration holds no keypaste entry; otherwise the client's removal or the edit of its file.</returns>
     public static McpSetupPlan Remove(McpClient client, McpClientDetection detection, McpEntryReading reading)

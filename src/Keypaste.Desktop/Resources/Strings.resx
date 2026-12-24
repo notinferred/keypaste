@@ -1217,6 +1217,11 @@
   <data name="RemovalStays" xml:space="preserve"><value>Stays</value></data>
   <data name="RemovalStillThere" xml:space="preserve"><value>Still there</value></data>
   <data name="RemovalStillConnected" xml:space="preserve"><value>Still connected</value></data>
+  <data name="DeleteValueInValue" xml:space="preserve"><value>Delete {0} in {1}.</value></data>
+  <data name="IfKeypasteIsThereDeleteValueInValue" xml:space="preserve"><value>If keypaste is there, delete {0} in {1}.</value></data>
+  <data name="ItsSettingsFile" xml:space="preserve"><value>its settings file</value></data>
+  <data name="ThatFile" xml:space="preserve"><value>that file</value></data>
+  <data name="RemovedOnceYouQuit" xml:space="preserve"><value>Removed once you quit</value></data>
   <data name="StaysUntilTheRestIsRemoved" xml:space="preserve"><value>Stays until the rest is removed</value></data>
   <data name="MoveToRecycleBin" xml:space="preserve"><value>Move to Recycle Bin</value></data>
   <data name="RemovalChoiceValue" xml:space="preserve"><value>{0}: {1}</value></data>

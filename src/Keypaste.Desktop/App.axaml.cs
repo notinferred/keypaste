@@ -458,6 +458,9 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Whether this start follows an uninstall that could not remove the app, which it says.</summary>
     internal bool NotRemoved { get; init; }
 
+    /// <summary>Whether a quit the system passes on is the person's, such as the Dock's, and not a logout or a shutdown. Only macOS passes on both.</summary>
+    internal Func<ShutdownRequestedEventArgs, bool> AskedByPerson { get; init; } = asked => OperatingSystem.IsMacOS() && !MacDock.SystemIsEnding(asked);
+
     /// <summary>Whether the app sets up each browser keypaste's extension is installed in, at start and every 30 seconds; only <c>Program</c> or a test turns it on, so no other test writes a browser's manifest.</summary>
     internal bool SetsUpBrowsers { get; init; }
 
@@ -844,6 +847,14 @@ internal sealed partial class App : Application, IDisposable
         // Closing the window quits unless the app stays in the tray, so it asks about a received share, a new item and an edit as Quit does.
         if (_preferences?.StaysInTray != true)
         {
+            // Once this close has ended, since finishing the uninstall closes the window itself.
+            if (RemovalInView is { FinishesAtQuit: true })
+            {
+                e.Cancel = true;
+                Dispatcher.UIThread.Post(Quit);
+                return;
+            }
+
             e.Cancel = AskedBeforeQuitting(QuitNow);
             return;
         }
@@ -953,9 +964,25 @@ internal sealed partial class App : Application, IDisposable
         _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
     }
 
-    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again, or a new item or an edit not saved, is asked about first, in the window.</summary>
+    /// <summary>
+    /// Quit, from a menu, the tray or the Dock: a received share that will not open again, or a new item or an edit not saved, is asked about
+    /// first, in the window. While Uninstall keypaste… says keypaste goes once the person quits, this is its own Quit keypaste.
+    /// </summary>
     private void Quit()
     {
+        if (RemovalInView is { FinishesAtQuit: true } removal)
+        {
+            removal.QuitCommand.Press();
+
+            // The tray's Quit can find the window hidden, and an app that could not be removed says so there.
+            if (removal.IsUnfinished)
+            {
+                OpenWindow();
+            }
+
+            return;
+        }
+
         if (AskedBeforeQuitting(QuitNow))
         {
             return;
@@ -967,6 +994,14 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Update now: what finishes the update starts once quitting is certain, so a quit the person cancels leaves no update waiting on it.</summary>
     private void QuitIntoUpdate(UpdateInstall install)
     {
+        // An update would put back the copy the person is removing.
+        if (RemovalInView is { FinishesAtQuit: true })
+        {
+            _updates?.StayedOpen();
+            Quit();
+            return;
+        }
+
         void Go()
         {
             _updates?.FinishAndReopen(install, Environment.ProcessId);
@@ -978,6 +1013,11 @@ internal sealed partial class App : Application, IDisposable
             Go();
         }
     }
+
+    // The unlock screen a shell replaced is still held, and its removal went with the shell.
+    private ComputerRemovalViewModel? RemovalInView => _shell is { } shell ? shell.Removal : _unlock?.Removal;
+
+    private ComputerRemovalViewModel? HandOverRemoval() => _shell is { } shell ? shell.HandOverRemoval() : _unlock?.HandOverRemoval();
 
     private ComputerRemovalViewModel Removal()
     {
@@ -997,8 +1037,7 @@ internal sealed partial class App : Application, IDisposable
             KnownVaults(home))
         {
             App = app,
-            SignOut = () => SignOutAsync(home),
-            QuitThenRemove = stayed => QuitThenRemove(app!, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
+            QuitThenRemove = stayed => QuitThenRemove(app, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
         };
 
         return removal;
@@ -1013,15 +1052,15 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>
     /// The removal starts once quitting is certain, so a quit the person cancels leaves none waiting on it, and the sign-in ends once it has
-    /// started, so one that can't start leaves the person signed in.
+    /// started, so one that can't start leaves the person signed in. With nothing to remove the app, it only signs out and quits.
     /// </summary>
-    private void QuitThenRemove(AppRemoval app, Func<HomeContents> taken, Func<Task> signOut, Action stayed, Action failed)
+    private void QuitThenRemove(AppRemoval? app, Func<HomeContents> taken, Func<Task> signOut, Action stayed, Action failed)
     {
         async void Go()
         {
             try
             {
-                app.Start(Environment.ProcessId, taken(), TimeProvider.System.GetUtcNow());
+                app?.Start(Environment.ProcessId, taken(), TimeProvider.System.GetUtcNow());
             }
             catch (System.ComponentModel.Win32Exception)
             {
@@ -1065,7 +1104,7 @@ internal sealed partial class App : Application, IDisposable
         var tools = ClientConnector.ForThisProcess();
         var (browsers, unreadable) = BrowserHostsFor().Hosts is { } hosts ? (hosts, null) : BrowserHostSetup.ForRemoval();
 
-        return new ComputerRemoval(tools.Machine, tools.Runner)
+        return new ComputerRemoval(tools.Machine.ForARemoval(), tools.Runner)
         {
             Browsers = browsers,
             BrowsersUnreadable = unreadable,
@@ -1346,6 +1385,14 @@ internal sealed partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(e);
 
+        // The Dock's Quit finishes an uninstall that waits for it, as Quit does; a logout or a shutdown never does.
+        if (!_quitting && !_shuttingDown && RemovalInView is { FinishesAtQuit: true } && AskedByPerson(e))
+        {
+            e.Cancel = true;
+            Dispatcher.UIThread.Post(Quit);
+            return;
+        }
+
         // A quit the system asked for, such as the Dock's, asks about a received share, a new item and an edit as Quit does; the person's Quit already asked.
         if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow))
         {
@@ -1578,6 +1625,7 @@ internal sealed partial class App : Application, IDisposable
         _agreeing?.Close();
         message = SayDroppedShare(message);
         _shell?.RememberDroppedEdit();
+        var removal = HandOverRemoval();
         _shell?.Dispose();
         _shell = null;
 
@@ -1600,6 +1648,7 @@ internal sealed partial class App : Application, IDisposable
             CaptureWarning = _captureWarning,
             ComputerRemoval = Removal,
         };
+        _unlock.TakeRemoval(removal);
 
         if (next is { } file)
         {
@@ -1726,6 +1775,7 @@ internal sealed partial class App : Application, IDisposable
 
         notice = SayDroppedShare(notice);
         notice = anchor.Session.TakeUsesNotSaved() ? (notice is null ? Keypaste.Desktop.Resources.Strings.UsesNotSaved : notice + " " + Keypaste.Desktop.Resources.Strings.UsesNotSaved) : notice;
+        var removal = HandOverRemoval();
         _shell?.Dispose();
         _lockedAll = false;
         _shell = new ShellViewModel(
@@ -1763,6 +1813,7 @@ internal sealed partial class App : Application, IDisposable
             HiddenSuggestions = _hiddenSuggestions!,
             Vaults = _vaults,
         };
+        _shell.TakeRemoval(removal);
 
         _window.FindControl<ContentControl>("Root")!.Content =
             new ShellView { DataContext = _shell, Commands = _commands };

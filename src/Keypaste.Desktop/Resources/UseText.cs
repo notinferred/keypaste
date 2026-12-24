@@ -209,6 +209,13 @@ internal static class UseText
     /// <summary>Something a removal could not read, so it leaves it, and why.</summary>
     internal static string CouldNotCheck(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteCouldNotCheckValueSoItLeavesItValue, what, reason);
 
+    /// <summary>What the person deletes to take keypaste out of an AI tool, and in which file.</summary>
+    /// <param name="entry">keypaste's entry, as it stands in the file.</param>
+    /// <param name="file">The tool's settings file, or null when keypaste can't tell which it is.</param>
+    /// <param name="known">Whether keypaste read the entry there.</param>
+    internal static string DeleteByHand(string entry, string? file, bool known) =>
+        string.Format(CultureInfo.CurrentCulture, known ? Strings.DeleteValueInValue : Strings.IfKeypasteIsThereDeleteValueInValue, entry, file ?? Strings.ItsSettingsFile);
+
     /// <summary>Something at a place keypaste writes that keypaste did not write, or a quick unlock key it could not check, which a removal leaves, and why.</summary>
     internal static string Leaves(string what, string reason) => string.Format(CultureInfo.CurrentCulture, Strings.KeypasteLeavesValueValue, what, reason);
 
