@@ -253,7 +253,7 @@
   <Style Selector="ctl|FieldRow.boxed.in-cell ctl|FoldedLines">
     <Setter Property="Margin" Value="{StaticResource KpNoteLinesMargin}" />
   </Style>
-  <Style Selector="ctl|FieldRow.boxed > ctl|RevealedValue">
+  <Style Selector="ctl|FieldRow.boxed > :is(ctl|RevealedValue)">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="VerticalAlignment" Value="Center" />

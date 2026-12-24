@@ -296,6 +296,8 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Assert.True(ShareLink.TryParse(link, out var id, out var key));
         var drawn = Visible<Control>(window, "SharedLink");
         Unsaid();
+        var frame = DrawnFrame.Capture(window);
+        Assert.True(frame.Shows("https://share.keypaste.com/", TextStyle.Of(Assert.IsAssignableFrom<RevealedValue>(drawn)), frame.Of(drawn, window)), "the link is not drawn");
         Assert.Equal("Share link", ControlAutomationPeer.CreatePeerForElement(drawn).GetName());
 
         Press(window, Visible<RevealButton>(window, "RevealSharedPassphrase"));
