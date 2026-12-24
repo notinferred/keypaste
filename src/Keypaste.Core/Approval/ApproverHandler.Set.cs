@@ -8,6 +8,8 @@ namespace Keypaste.Core.Approval;
 // A linked set: fields of one item and of the items find_access links to it, asked about whole and released whole or not at all.
 public sealed partial class ApproverHandler
 {
+    private const string _outside = "the item is outside what this agent can see through this bridge";
+
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
     /// <param name="connectionId">Who is asking.</param>
@@ -46,9 +48,24 @@ public sealed partial class ApproverHandler
         {
             if (!_source.TryResolve(item.Entry, out var name, out var failure))
             {
-                return failure == CredentialFailure.Ambiguous
-                    ? SetRefused(AuditMethod.OutOfScope, "more than one item answers to a name in the set; a set names each item by its handle", shown)
-                    : ForSet(Unresolved(failure), shown);
+                if (failure != CredentialFailure.Ambiguous)
+                {
+                    return ForSet(Unresolved(failure), shown);
+                }
+
+                switch (_source.Seen(item.Entry, exposure))
+                {
+                    case [var only]:
+                        name = only;
+                        break;
+                    case []:
+                        return SetRefused(AuditMethod.OutOfScope, _outside, shown);
+                    default:
+                        return SetRefused(
+                            AuditMethod.InvalidRequest,
+                            "more than one item answers to a path in the set; search with find_access and name each item by the handle it gives",
+                            shown);
+                }
             }
 
             shown.Add(EntryName.Shown(name));
@@ -61,7 +78,7 @@ public sealed partial class ApproverHandler
             asked.Add((name, item.Field));
         }
 
-        if (asked.Distinct().Count() != asked.Count)
+        if (asked.DistinctBy(field => (EntryHandle.For(field.Entry), field.Field)).Count() != asked.Count)
         {
             return SetRefused(AuditMethod.InvalidRequest, "the request's items must name each field once", shown);
         }
@@ -93,7 +110,7 @@ public sealed partial class ApproverHandler
             decisions.Add(decided);
         }
 
-        List<string> cooldownKeys = [.. asked.Select(field => ApprovalGate.FieldKey(EntryHandle.For(field.Entry), field.Field)).Distinct(StringComparer.Ordinal)];
+        List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
@@ -124,7 +141,7 @@ public sealed partial class ApproverHandler
     {
         var reach = exposure.Reach(name, _source.Tags(name));
 
-        return reach == ExposureReach.None ? "the item is outside what this agent can see through this bridge"
+        return reach == ExposureReach.None ? _outside
             : !EntryExposure.Permits(reach, field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
             : null;
     }
@@ -145,16 +162,16 @@ public sealed partial class ApproverHandler
         var anchor = asked[0].Entry;
         var admitted = AccessIndex.Admitted(index, exposure);
 
-        if (admitted.FirstOrDefault(entry => entry.Listing.Name.Equals(anchor)) is not { } indexed)
+        if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {
-            return SetRefused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge", shown);
+            return SetRefused(AuditMethod.OutOfScope, _outside, shown);
         }
 
         var links = AccessIndex.LinksOf(indexed, admitted);
 
         foreach (var (entry, _) in asked)
         {
-            if (!entry.Equals(anchor) && !links.Any(link => link.Name.Equals(entry)))
+            if (!entry.IsSameItem(anchor) && !links.Any(link => link.Name.IsSameItem(entry)))
             {
                 var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find_access links items";
                 _narrate?.Invoke($"refused a set: {reason}");
@@ -177,7 +194,7 @@ public sealed partial class ApproverHandler
             for (var index = 0; index < asked.Count; index++)
             {
                 var (entry, field) = asked[index];
-                var key = ApprovalGate.FieldKey(EntryHandle.For(entry), field);
+                var key = CooldownKey(entry, field);
 
                 if (Retyped(entry, field, decisions[index], shown[index]) is { } retyped)
                 {

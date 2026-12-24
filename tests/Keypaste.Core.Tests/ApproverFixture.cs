@@ -59,13 +59,12 @@ internal sealed class ApproverFixture : IDisposable
 internal sealed class FakeSource : ICredentialSource, IEntryNameLister
 {
     /// <inheritdoc/>
-    public string? ItemId(EntryName name) =>
-        Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name.GroupPath + "/" + name.Title)))[..32];
+    public string? ItemId(EntryName name) => name.WithId().Uuid;
 
     private static readonly EntryName[] _entries =
     [
-        new EntryName("env/dev", "STRIPE_KEY"),
-        new EntryName("personal", "bank"),
+        new EntryName("env/dev", "STRIPE_KEY").WithId(),
+        new EntryName("personal", "bank").WithId(),
     ];
 
     internal bool Locked { get; set; }
@@ -128,7 +127,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
             return false;
         }
 
-        foreach (var candidate in _entries.Concat(Added.Select(added => added.Listing.Name)))
+        foreach (var candidate in _entries.Concat(Added.Select(added => added.Listing.Name.WithId())))
         {
             var path = candidate.GroupPath.Length == 0
                 ? candidate.Title
@@ -222,7 +221,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
                 Indexed(_entries[1], ItemKind.Login, "https://stripe.com", "me@bank.test"),
                 .. Added.Select(added => added with
                 {
-                    Listing = added.Listing with { Tags = [.. added.Listing.Tags, .. Tags(added.Listing.Name)] },
+                    Listing = added.Listing with { Name = added.Listing.Name.WithId(), Tags = [.. added.Listing.Tags, .. Tags(added.Listing.Name)] },
                     Username = showsUsername ? added.Username : null,
                     References = showsLinkedHosts ? added.References : [],
                 }),

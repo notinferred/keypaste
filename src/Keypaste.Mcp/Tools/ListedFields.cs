@@ -30,6 +30,16 @@ internal sealed record ListedField(string Name, FieldType Type, bool Altered)
             ? $"{field.Name} ({FieldTypes.Word(field.Type)})"
             : $"{field.Name} ({FieldTypes.Word(field.Type)}: {FieldTypes.Gives(field.Release)})"));
 
+    /// <summary>The names of an entry's fields that hold nothing, each sanitized.</summary>
+    /// <param name="entry">The entry as its owner listed it.</param>
+    /// <returns>The names in listing order, and whether sanitizing changed one.</returns>
+    public static (IReadOnlyList<string> Names, bool Altered) WithoutValue(ListedEntry entry)
+    {
+        List<SanitizedName> shown = [.. entry.WithoutValue.Select(field => EntryNameSanitizer.Sanitize(field))];
+
+        return ([.. shown.Select(name => name.Text)], shown.Any(name => name.WasAltered));
+    }
+
     /// <summary>Writes the fields as an array of <c>{name, type, release}</c>.</summary>
     /// <param name="writer">Where.</param>
     /// <param name="fields">The fields.</param>

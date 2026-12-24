@@ -519,7 +519,7 @@ public sealed class SessionAuthorityTests : IDisposable
         await using var client = await ConnectAsync(owner.PipeName);
         await client.AttachAsync(new AttachRequest(VaultPath), Token);
 
-        var entry = byHandle ? EntryHandle.For(new EntryName("personal", "bank")) : "personal/bank";
+        var entry = byHandle ? TestItems.HandleOf(new EntryName("personal", "bank")) : "personal/bank";
         var reply = await client.RequestAsync(Request("session-one") with { Entry = entry }, Token);
 
         Assert.NotNull(reply);

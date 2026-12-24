@@ -326,7 +326,7 @@ public sealed partial class ApproverHandler
     /// <param name="request">What to search for, the exposure the bridge is configured with, and its label.</param>
     /// <param name="connectionId">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
-    /// <returns>The best <see cref="AccessIndex.MaximumResults"/> items, complete only when no other matched, or the reason there are none.</returns>
+    /// <returns>The best items after those passed over, at most <see cref="FindRequest.Limit"/>, with how many matched, or the reason there are none.</returns>
     public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -360,12 +360,14 @@ public sealed partial class ApproverHandler
         }
 
         var admitted = AccessIndex.Admitted(index, exposure);
-        var found = AccessIndex.Find(admitted, query, AccessIndex.MaximumResults + 1);
-        List<FoundAccess> kept = [.. found.Take(AccessIndex.MaximumResults)];
 
-        return ValueTask.FromResult(new FindReply(true, kept, string.Empty, found.Count <= AccessIndex.MaximumResults)
+        var page = AccessIndex.Find(admitted, query, request.Limit);
+
+        return ValueTask.FromResult(new FindReply(true, page.Found, string.Empty, page.Passed + page.Found.Count >= page.Matched)
         {
-            Projects = AccessIndex.Projects(kept, admitted),
+            Matched = page.Matched,
+            Passed = page.Passed,
+            Projects = AccessIndex.Projects(page.Found, admitted),
         });
     }
 
@@ -484,7 +486,7 @@ public sealed partial class ApproverHandler
             name,
             item,
             display,
-            ApprovalGate.FieldKey(EntryHandle.For(name), Subject(request)),
+            CooldownKey(name, Subject(request)),
             client,
             ApprovalAnswer.ApprovedOnce,
             string.Empty,
@@ -505,6 +507,13 @@ public sealed partial class ApproverHandler
         _ when IsStale(failure) => Refused(AuditMethod.VaultChanged, Stale(failure, "a request")),
         _ => Refused(AuditMethod.OutOfScope, Explain(failure)),
     };
+
+    /// <summary>The cooldown key for one field of one item, the same whether it was named by a handle, by its path or by a run.</summary>
+    internal string CooldownKey(EntryName name, RequestSubject subject) =>
+        ApprovalGate.FieldKey(EntryHandle.OfItem(name.Uuid is null && _source.ItemId(name) is { } item ? name with { Uuid = item } : name) ?? PathKey(name), subject);
+
+    /// <summary>What a cooldown holds back for a name whose item could not be read: its path, less the mark that ends a key's item.</summary>
+    private static string PathKey(EntryName name) => TerminalEdit.PathOf(name).Replace('|', '/');
 
     /// <summary>Whether the bridge lets the agent name this field of this item.</summary>
     private bool Reaches(EntryExposure exposure, EntryName name, string field) =>
@@ -627,7 +636,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId };
         }
 
-        var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(name), subject);
+        var cooldownKey = CooldownKey(name, subject);
 
         // A refusal answered a question about the field's type then; a field typed otherwise since is a new question.
         if (_askedAs.TryGetValue(cooldownKey, out var askedAs) && askedAs != decided.Type)
@@ -760,8 +769,8 @@ public sealed partial class ApproverHandler
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
-    /// there; when that leaves one, the request is decided as one naming it. Of those, the ones that hold the field are put to the person. Exactly the picked item's field is read, by its
-    /// UUID, once the person allows it.
+    /// there; when that leaves one, the request is decided as one naming it. Of those,
+    /// the ones that hold the field are put to the person. Exactly the picked item's field is read, by its UUID, once the person allows it.
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
         CredentialRequest request,
@@ -773,6 +782,7 @@ public sealed partial class ApproverHandler
     {
         var agent = Named(request);
         var subject = Subject(request);
+
         List<AnsweringItem> seen = [.. items.Where(item => Reaches(exposure, item.Name, request.Field))];
 
         List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, subject).Rule != AccessRule.Block)];
@@ -806,9 +816,9 @@ public sealed partial class ApproverHandler
 
         var shared = offered[0].Name;
         var display = EntryName.Shown(shared);
-        var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(shared), subject);
+        List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item.Name, subject)).Distinct(StringComparer.Ordinal)];
 
-        if (_gate.IsInCooldown(cooldownKey))
+        if (cooldownKeys.Any(_gate.IsInCooldown))
         {
             _narrate?.Invoke($"refused {display}: {Explain(ApprovalAnswer.Cooldown)}");
             return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display);
@@ -828,7 +838,7 @@ public sealed partial class ApproverHandler
                 always.Name,
                 always.Name.Uuid,
                 display,
-                cooldownKey,
+                CooldownKey(always.Name, subject),
                 "released without asking: the person always picks this item for that name for this agent",
                 "this pick always allowed",
                 pickedRule,
@@ -848,7 +858,7 @@ public sealed partial class ApproverHandler
                 chosen.Name,
                 chosen.Name.Uuid,
                 display,
-                cooldownKey,
+                CooldownKey(chosen.Name, subject),
                 "released without asking: the person picks this item for that name for this agent until the vault locks",
                 "this pick allowed until the vault locks",
                 chosenRule,
@@ -866,7 +876,7 @@ public sealed partial class ApproverHandler
             AlwaysLasts = lasts,
             Typed = string.Join(", ", offered.Select(item => Decide(rules, agent, item.Name, subject).Named).Distinct(StringComparer.Ordinal)),
         };
-        var pick = await _gate.AskPickingAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var pick = await _gate.AskPickingAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
         var picked = pick.Picked is { } index ? candidates[index] : null;
         var unremembered = (pick.Answer, picked, lasts) switch
         {
@@ -887,7 +897,7 @@ public sealed partial class ApproverHandler
             picked?.Name ?? shared,
             picked?.Item,
             display,
-            cooldownKey,
+            CooldownKey(picked?.Name ?? shared, subject),
             prompt.Client,
             pick.Answer,
             Lasting(pick.Answer, lasts, unremembered),

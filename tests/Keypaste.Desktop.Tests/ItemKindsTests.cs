@@ -117,7 +117,7 @@ public sealed class ItemKindsTests : IDisposable
             Assert.Equal((written.Title, written.Expected), (written.Title, entry.Kind));
             Assert.Equal((written.Title, SmartGroups.KindName(written.Expected)), (written.Title, EntryKinds.Of(entry).ToString()));
             Assert.Equal((written.Title, written.Expected), (written.Title, indexed.Kind));
-            Assert.Contains(AccessIndex.Find(index!, new AccessQuery(Kind: written.Expected), limit: _table.Length), found => found.Entry.Listing.Name.Title == written.Title);
+            Assert.Contains(AccessIndex.Find(index!, new AccessQuery(Kind: written.Expected), limit: _table.Length).Found, found => found.Entry.Listing.Name.Title == written.Title);
             Assert.Equal((written.Title, written.Expected == ItemKind.Card || source.IsProtected(name, "Number") || source.StoredType(name, "Number") is null), (written.Title, FieldTypes.OfRequest("Number", source.Kind(name), source.StoredType(name, "Number"), source.IsProtected(name, "Number")) == FieldType.Secret));
             Assert.Equal((written.Title, SmartGroups.KindName(written.Expected)), (written.Title, smartItem.Kind));
             Assert.True(SmartGroups.Matches(SmartGroups.New("kind", [new SmartCondition(SmartRule.KindIs, SmartGroups.KindName(written.Expected))]), smartItem, AppClock.Start, TimeZoneInfo.Utc), written.Title);

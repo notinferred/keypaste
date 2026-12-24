@@ -5,7 +5,7 @@ namespace Keypaste.Core.Recommendations;
 /// <param name="Field">The env-named field a moved token is written to.</param>
 public sealed record TokenKind(string Name, string Field);
 
-/// <summary>The short list of token prefixes the notes check recognises.</summary>
+/// <summary>The short list of token prefixes the notes check recognises, from <see cref="KnownServices"/>.</summary>
 /// <remarks>
 /// Each prefix is one its service documents as its own, so a line that is exactly such a token is a
 /// secret rather than a guess. A token counts only as a whole line: the prefix, then at least
@@ -17,32 +17,17 @@ public static class TokenPrefixes
     private const int _minimumBody = 16;
     private const int _awsBody = 16;
 
-    private static readonly TokenKind _gitHub = new("GitHub token", "GITHUB_TOKEN");
-    private static readonly TokenKind _gitLab = new("GitLab token", "GITLAB_TOKEN");
-    private static readonly TokenKind _stripe = new("Stripe key", "STRIPE_SECRET_KEY");
-    private static readonly TokenKind _anthropic = new("Anthropic key", "ANTHROPIC_API_KEY");
-    private static readonly TokenKind _openAi = new("OpenAI key", "OPENAI_API_KEY");
-    private static readonly TokenKind _aws = new("AWS access key ID", "AWS_ACCESS_KEY_ID");
-    private static readonly TokenKind _slack = new("Slack token", "SLACK_TOKEN");
-    private static readonly TokenKind _npm = new("npm token", "NPM_TOKEN");
-
-    private static readonly (string Prefix, TokenKind Kind)[] _prefixes =
+    private static readonly (string Prefix, TokenKind Kind, bool IsAwsKeyId)[] _prefixes =
     [
-        .. new (string Prefix, TokenKind Kind)[]
-        {
-            ("github_pat_", _gitHub), ("ghp_", _gitHub), ("gho_", _gitHub), ("ghu_", _gitHub), ("ghs_", _gitHub), ("ghr_", _gitHub),
-            ("glpat-", _gitLab),
-            ("sk_live_", _stripe), ("sk_test_", _stripe), ("rk_live_", _stripe), ("rk_test_", _stripe),
-            ("sk-ant-", _anthropic),
-            ("sk-proj-", _openAi), ("sk-svcacct-", _openAi), ("sk-", _openAi),
-            ("AKIA", _aws), ("ASIA", _aws),
-            ("xoxb-", _slack), ("xoxp-", _slack), ("xoxa-", _slack), ("xoxr-", _slack), ("xoxs-", _slack),
-            ("npm_", _npm),
-        }.OrderByDescending(pair => pair.Prefix.Length),
+        .. KnownServices.All
+            .SelectMany(service => service.Tokens)
+            .Select(token => (token.Prefixes, Kind: new TokenKind(token.Name, token.Variable), token.IsAwsKeyId))
+            .SelectMany(token => token.Prefixes.Select(prefix => (prefix, token.Kind, token.IsAwsKeyId)))
+            .OrderByDescending(token => token.prefix.Length),
     ];
 
     /// <summary>Every recognised prefix and the kind it names, longest first.</summary>
-    public static IReadOnlyList<(string Prefix, TokenKind Kind)> Known => _prefixes;
+    public static IReadOnlyList<(string Prefix, TokenKind Kind)> Known { get; } = [.. _prefixes.Select(token => (token.Prefix, token.Kind))];
 
     /// <summary>The kind of token a whole trimmed line is, or null.</summary>
     /// <param name="line">One line of notes, already trimmed.</param>
@@ -51,7 +36,7 @@ public static class TokenPrefixes
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        foreach (var (prefix, kind) in _prefixes)
+        foreach (var (prefix, kind, isAwsKeyId) in _prefixes)
         {
             if (!line.StartsWith(prefix, StringComparison.Ordinal))
             {
@@ -59,7 +44,7 @@ public static class TokenPrefixes
             }
 
             var body = line.AsSpan(prefix.Length);
-            var whole = ReferenceEquals(kind, _aws) ? IsAwsBody(body) : IsBody(body);
+            var whole = isAwsKeyId ? IsAwsBody(body) : IsBody(body);
             return whole ? kind : null;
         }
 

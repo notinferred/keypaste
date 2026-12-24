@@ -188,27 +188,27 @@ public sealed class ApprovalGate : IDisposable
     }
 
     /// <summary>Asks a human to pick one of the items a credential request names and answer it, under the same window, slot and cooldown.</summary>
-    /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
+    /// <param name="cooldownKeys">What counts as "the same request" after a refusal, one for each item offered.</param>
     /// <param name="prompt">What the human is shown, its candidates the items.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <param name="asker">The agent asking, from <see cref="Asker"/>, whose request waits its turn; null takes the turn now or is busy.</param>
     /// <returns>
     /// The answer and the candidate picked, an allow with no pick, or with a pick that is not a candidate, read as a refusal.
     /// </returns>
-    /// <exception cref="ArgumentNullException"><paramref name="cooldownKey"/> or <paramref name="prompt"/> is null.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="cooldownKeys"/> or <paramref name="prompt"/> is null.</exception>
     public async ValueTask<ItemPick> AskPickingAsync(
-        string cooldownKey,
+        IReadOnlyList<string> cooldownKeys,
         ApprovalPrompt prompt,
         CancellationToken cancellationToken,
         string? asker = null)
     {
-        ArgumentNullException.ThrowIfNull(cooldownKey);
+        ArgumentNullException.ThrowIfNull(cooldownKeys);
         ArgumentNullException.ThrowIfNull(prompt);
 
         int? picked = null;
 
         var answer = await AskThroughAsync(
-            [cooldownKey],
+            cooldownKeys,
             new Asked(prompt, null, null, null),
             async token =>
             {

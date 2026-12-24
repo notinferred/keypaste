@@ -71,6 +71,12 @@ internal sealed record EntryNameListing(
     /// <summary>The items a search found with their links, unsanitized and unfiltered, best first. Empty unless available.</summary>
     public IReadOnlyList<FoundAccess> Found { get; init; } = [];
 
+    /// <summary>How many items matched the search in all, those an earlier page gave included.</summary>
+    public int Matched { get; init; }
+
+    /// <summary>How many of those come before <see cref="Found"/>.</summary>
+    public int Passed { get; init; }
+
     /// <summary>The projects the owner says the items found belong to, unsanitized and unfiltered. Empty unless available.</summary>
     public IReadOnlyList<AccessProject> Projects { get; init; } = [];
 
@@ -187,6 +193,9 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 {
                     ClientLabel = options.ClientLabel,
                     Project = query.Project,
+                    Skip = query.Skip,
+                    After = query.After,
+                    Limit = AccessIndex.MaximumShown,
                     Waits = waits,
                 },
                 cancellationToken,
@@ -199,6 +208,8 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
             ?? new EntryNameListing(VaultAvailability.Available, [], string.Empty, reply!.Complete)
             {
                 Found = reply.Found,
+                Matched = reply.Matched,
+                Passed = reply.Passed,
                 Projects = reply.Projects,
                 Session = reply.Session,
                 Recorded = true,

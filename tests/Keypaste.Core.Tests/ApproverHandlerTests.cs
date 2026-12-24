@@ -110,7 +110,7 @@ public sealed class ApproverHandlerTests
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var handle = EntryHandle.For(new EntryName("personal", "bank"));
+        var handle = TestItems.HandleOf(new EntryName("personal", "bank"));
 
         var reply = await fixture.Handler.RequestAsync(Request(handle), "conn-1", Token);
 
@@ -377,7 +377,7 @@ public sealed class ApproverHandlerTests
 
         var stripe = await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
         var bank = await fixture.Handler.FindAsync(Search("bank"), "conn-1", Token);
-        var related = await fixture.Handler.FindAsync(Search(relatedTo: EntryHandle.For(new EntryName("personal", "bank"))), "conn-1", Token);
+        var related = await fixture.Handler.FindAsync(Search(relatedTo: TestItems.HandleOf(new EntryName("personal", "bank"))), "conn-1", Token);
 
         var found = Assert.Single(stripe.Found);
         Assert.Equal(new EntryName("env/dev", "STRIPE_KEY"), found.Entry.Listing.Name);

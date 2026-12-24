@@ -2,6 +2,7 @@ using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -16,7 +17,7 @@ public sealed class RequestLinkedSetToolTests
     private const string _first = "SET_SENTINEL_FIRST_7d21";
     private const string _second = "SET_SENTINEL_SECOND_7d21";
 
-    private static readonly string _stripe = EntryHandle.For(new EntryName("env/dev", "STRIPE_KEY"));
+    private static readonly string _stripe = TestItems.HandleOf(new EntryName("env/dev", "STRIPE_KEY"));
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 

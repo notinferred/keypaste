@@ -565,7 +565,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
             var byHandle = await client.CallToolAsync(
                 ToolText.CredentialToolName,
-                Ask(entry: EntryHandle.For(new EntryName("personal", "bank"))),
+                Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
             Assert.True(byPath.IsError);
@@ -656,7 +656,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
 
             var byHandle = await client.CallToolAsync(
                 ToolText.CredentialToolName,
-                Ask(entry: EntryHandle.For(new EntryName("personal", "bank"))),
+                Ask(entry: TestItems.HandleIn(_vault!, new EntryName("personal", "bank"))),
                 cancellationToken: Token);
 
             Assert.True(byPath.IsError);

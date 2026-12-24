@@ -25,21 +25,36 @@ public sealed record FindRequest(IReadOnlyList<string> Exposure, string? Text, s
     /// <summary>Whether it waits while another program's save to the vault waits to be reloaded; a bridge serving several vaults asks each without waiting first.</summary>
     public bool Waits { get; init; } = true;
 
+    /// <summary>How many of the best matches earlier pages of the same search gave.</summary>
+    public int Skip { get; init; }
+
+    /// <summary>The handle of the last item those pages gave (<see cref="AccessQuery.After"/>).</summary>
+    public string? After { get; init; }
+
+    /// <summary>The most items the reply names.</summary>
+    public int Limit { get; init; } = AccessIndex.MaximumResults;
+
     /// <summary>What the agent searches for.</summary>
-    public AccessQuery Query => new(Text, Host, Kind, RelatedTo, Project);
+    public AccessQuery Query => new(Text, Host, Kind, RelatedTo, Project) { Skip = Skip, After = After };
 }
 
 /// <summary>The items a search found inside the exposure, each with its links, or why there are none.</summary>
 /// <param name="VaultUnlocked">Whether a vault was open and the search was made.</param>
-/// <param name="Found">The raw, unsanitized items, best first, at most <see cref="AccessIndex.MaximumResults"/>. Sanitizing is the bridge's job.</param>
+/// <param name="Found">The raw, unsanitized items, best first, at most <see cref="FindRequest.Limit"/>. Sanitizing is the bridge's job.</param>
 /// <param name="Reason">Why nothing was searched, when nothing was. keypaste's own words, not an agent's.</param>
-/// <param name="Complete">Whether these are all the items that matched; as with <see cref="NamesReply.Complete"/>, it has no default.</param>
+/// <param name="Complete">Whether these, with those passed over, are all the items that matched; as with <see cref="NamesReply.Complete"/>, it has no default.</param>
 public sealed record FindReply(
     bool VaultUnlocked,
     IReadOnlyList<FoundAccess> Found,
     string Reason,
     bool Complete)
 {
+    /// <summary>How many items matched in all.</summary>
+    public int Matched { get; init; }
+
+    /// <summary>How many of those come before <see cref="Found"/>, which is not always <see cref="FindRequest.Skip"/> once the vault has changed.</summary>
+    public int Passed { get; init; }
+
     /// <summary>The projects the items found are members of, raw, at most <see cref="AccessIndex.MaximumProjects"/>; empty when nothing was found.</summary>
     public IReadOnlyList<AccessProject> Projects { get; init; } = [];
 

@@ -1711,7 +1711,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             string[] cooldownKeys =
             [
                 "run\0" + connectionId,
-                .. entries.Select(entry => ApprovalGate.FieldKey(EntryHandle.For(entry.Name), RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
+                .. entries.Select((entry, i) => _inner.CooldownKey(HeldBy(preview, preview.Keys[i]) ?? entry.Name, RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
             ];
 
             // Every run is asked, whatever any rule says of its values: a rule approves nothing about what a command does (T-35).
@@ -2008,6 +2008,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             ? (source.Entry, source.Field)
             : (new EntryName(string.Empty, key), key)),
     ];
+
+    /// <summary>The item a variable comes from, by its UUID, or null when the preview names none.</summary>
+    private static EntryName? HeldBy(EnvPreview preview, string key) =>
+        preview.Sources.FirstOrDefault(source => string.Equals(source.Key, key, StringComparison.Ordinal))?.HeldBy;
 
     private static int AuditedLength(IReadOnlyList<string> entries)
     {

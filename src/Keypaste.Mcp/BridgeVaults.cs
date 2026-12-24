@@ -131,7 +131,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <returns>Each vault's answer, in the order of <paramref name="routes"/>; one whose source threw is answered as failed, and still recorded as asked.</returns>
     internal async Task<IReadOnlyList<VaultAnswer>> EachAsync(
         IReadOnlyList<VaultRoute> routes,
-        Func<IEntryNameSource, ValueTask<EntryNameListing>> ask,
+        Func<VaultRoute, IEntryNameSource, ValueTask<EntryNameListing>> ask,
         CancellationToken cancellationToken,
         bool waits = true)
     {
@@ -170,11 +170,11 @@ internal sealed class BridgeVaults : IAsyncDisposable
         return [.. answers.Select(answer => again.FirstOrDefault(waited => waited.Route == answer.Route) ?? answer)];
     }
 
-    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<IEntryNameSource, ValueTask<EntryNameListing>> ask)
+    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<VaultRoute, IEntryNameSource, ValueTask<EntryNameListing>> ask)
     {
         try
         {
-            return new VaultAnswer(route, await ask(names).ConfigureAwait(false));
+            return new VaultAnswer(route, await ask(route, names).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -286,7 +286,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole.</summary>
     private async Task<List<VaultRoute>> LookAsync(CancellationToken cancellationToken)
     {
-        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
+        var listings = await EachAsync(Routes, (_, names) => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
 
         foreach (var (route, listing) in listings.Where(each => each.Listing.Availability == VaultAvailability.Available))
         {
@@ -323,8 +323,9 @@ internal sealed class BridgeVaults : IAsyncDisposable
         "more than one vault this bridge serves could hold the item",
         ToolText.VaultAmbiguous(routes.Select(route => route.Vault?.Name).OfType<string>()));
 
-    /// <summary>How a request may name an item: by its handle or by its path.</summary>
-    private static IEnumerable<string> Keys(EntryName name) => [EntryHandle.For(name), PathOf(name)];
+    /// <summary>How a request may name an item: by its handle, or by its path unless that is shaped like a handle and could pose as another item's.</summary>
+    private static IEnumerable<string> Keys(EntryName name) =>
+        PathOf(name) is var path && EntryHandle.Classify(path) == EntryAddressKind.Path ? [EntryHandle.For(name), path] : [EntryHandle.For(name)];
 
     /// <summary>An item's path as a request gives it: its group and title, or its title alone in the root group.</summary>
     internal static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}";

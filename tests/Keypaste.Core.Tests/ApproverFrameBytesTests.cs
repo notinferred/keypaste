@@ -27,7 +27,7 @@ public sealed class ApproverFrameBytesTests
     private const string _pairing = "cGFpcmluZy0wMDAx";
     private const string _identificationKey = "MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW+uaR7kk1c=";
 
-    private static readonly EntryName _github = new("Work/Cloud", "GitHub");
+    private static readonly EntryName _github = new("Work/Cloud", "GitHub") { Uuid = new string('A', 32) };
     private static readonly EntryName _api = new("Work/Projects", "api");
     private static readonly EntryName _shared = new("Work/Projects", "shared");
     private static readonly DateTimeOffset _created = new(2026, 12, 1, 9, 30, 0, TimeSpan.Zero);
@@ -53,9 +53,15 @@ public sealed class ApproverFrameBytesTests
                 Vault = _vault,
                 Session = _session,
                 Project = "api",
+                Skip = 5,
+                After = "k2_0123456789abcdef",
+                Limit = 5,
+                Waits = false,
             })),
         new("FindReplyFrame", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
-            new FindReply(true, [Found()], string.Empty, true) { Projects = [new AccessProject("api", ["dev", "prod"], 2)], Session = _session, Recorded = true })),
+            new FindReply(true, [Found()], string.Empty, true) { Projects = [new AccessProject("api", ["dev", "prod"], 2)], Matched = 7, Passed = 5, Session = _session, Recorded = true })),
+        new("FindReplyFrame.tooLarge", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
+            new FindReply(true, [Found() with { IsTooLarge = true }], string.Empty, true) { Matched = 1, Session = _session, Recorded = true })),
         new("FindReplyFrame.refused", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
             new FindReply(false, [], "the vault is locked", false) { Session = _session, Refusal = AuditMethod.VaultLocked, Recorded = true })),
 
@@ -508,14 +514,14 @@ public sealed class ApproverFrameBytesTests
 
     // A typed one-time code lists as its type with its current code as what it gives, so every listing field shape is pinned.
     private static ListedEntry Listed() =>
-        new(_github, ["password", "username", "GITHUB_2FA"], ["deploy"]) { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["GITHUB_2FA"] = FieldType.OneTimeCode } };
+        new(_github, ["password", "username", "GITHUB_2FA"], ["deploy"]) { Types = new Dictionary<string, FieldType>(StringComparer.Ordinal) { ["GITHUB_2FA"] = FieldType.OneTimeCode }, WithoutValue = ["GITHUB_TOKEN"] };
 
     private static FoundAccess Found()
     {
         Assert.True(WebOrigin.TryReadItem("https://github.com", out var origin));
 
         var entry = new IndexedEntry(Listed(), ItemKind.Login, origin, "octocat");
-        var link = new AccessLink(new EntryName("Work/Cloud", "GitHub token"), "github.com", ["api"]) { SameAccount = true, References = true, ReferencedBy = true };
+        var link = new AccessLink(new EntryName("Work/Cloud", "GitHub token") { Uuid = new string('B', 32) }, "github.com", ["api"]) { SameAccount = true, References = true, ReferencedBy = true };
 
         return new FoundAccess(entry, [link]);
     }

@@ -116,19 +116,17 @@ public sealed class ListingSizeTests
     }
 
     /// <summary>
-    /// A vault of exactly a thousand in-scope names is not truncated, and does not say it was.
+    /// A listing that nearly fills one message is not truncated, and does not say it was.
     /// </summary>
     /// <remarks>
-    /// The bridge used to decide this by comparing its own count against its own cap, so the one
-    /// number that made the claim true also made it false: a vault holding exactly the cap was
-    /// reported as cut off having lost nothing. A thousand short names is about thirty-nine
-    /// kilobytes, comfortably inside one frame.
+    /// Whether a listing is complete is the owner's claim, never a count the bridge compares with a
+    /// cap. Seven hundred short names with their handles are most of the 711 that fit one frame.
     /// </remarks>
     [Fact]
-    public async Task ExactlyAThousandNamesInScope_IsNotReportedAsTruncated()
+    public async Task AListingThatNearlyFillsAMessage_IsNotReportedAsTruncated()
     {
         var (approver, harness, client) = await ConnectedAsync(
-            [.. Enumerable.Range(0, 1000).Select(i => new ListedEntry(new EntryName("env/dev", $"KEY_{i:D4}"), [], []))]);
+            [.. Enumerable.Range(0, 700).Select(i => new ListedEntry(new EntryName("env/dev", $"KEY_{i:D4}"), [], []))]);
 
         await using var _ = approver;
         await using var __ = harness;
@@ -136,7 +134,7 @@ public sealed class ListingSizeTests
         var call = await ListingCall.ReadAsync(client, harness, Token);
 
         Assert.False(call.Structured.GetProperty("truncated").GetBoolean(), call.Report());
-        Assert.Equal(1000, call.Structured.GetProperty("count").GetInt32());
+        Assert.Equal(700, call.Structured.GetProperty("count").GetInt32());
         Assert.DoesNotContain(ToolText.ListingIncomplete, call.Text, StringComparison.Ordinal);
     }
 

@@ -337,7 +337,7 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
 
         var attachment = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, CredentialFields.Attachment)), "conn-1", Token);
-        var twice = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(EntryHandle.For(new EntryName("env/dev", "STRIPE_KEY")), "password")), "conn-1", Token);
+        var twice = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(TestItems.HandleOf(new EntryName("env/dev", "STRIPE_KEY")), "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.InvalidRequest, attachment.Method);
         Assert.Equal(AuditMethod.InvalidRequest, twice.Method);
@@ -353,7 +353,7 @@ public sealed class ApproverHandlerSetTests
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new("work/github", "password")), "conn-1", Token);
 
         Assert.Equal(AuditMethod.OutOfScope, reply.Method);
-        Assert.Contains("handle", reply.Reason, StringComparison.Ordinal);
+        Assert.Contains("outside what this agent can see", reply.Reason, StringComparison.Ordinal);
         Assert.Equal(0, fixture.Channel.Asked);
     }
 

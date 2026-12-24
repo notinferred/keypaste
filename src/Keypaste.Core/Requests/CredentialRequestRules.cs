@@ -16,6 +16,10 @@ public static class CredentialRequestRules
     /// <summary>The longest <c>reason</c> accepted.</summary>
     public const int MaximumReasonLength = 2000;
 
+    /// <summary>What is said of a handle an earlier version made, completing a sentence that begins with the argument.</summary>
+    public const string EarlierHandle =
+        "is a handle from an earlier version of keypaste, which names no item now; search again with find_access and use the handle it gives, and if that one starts with k1_ too, ask the user to restart the AI tool";
+
     /// <summary>Finds the first argument a request breaks the rules with.</summary>
     /// <param name="entry">The entry, handle or path.</param>
     /// <param name="field">The field asked for.</param>
@@ -38,6 +42,11 @@ public static class CredentialRequestRules
         if (entry.Length is 0 or > MaximumEntryLength)
         {
             return new("entry", Length(MaximumEntryLength));
+        }
+
+        if (EntryHandle.IsFromEarlierVersion(entry))
+        {
+            return new("entry", EarlierHandle);
         }
 
         if (!CredentialFields.IsRequestable(field))
