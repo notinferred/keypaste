@@ -23,8 +23,8 @@ internal readonly record struct TextStyle(Typeface Typeface, double Size, double
     /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
     internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing);
 
-    /// <summary>The style <see cref="SecretEditor"/> draws what is typed in: its value, or its dots the mask's spacing apart.</summary>
-    internal static TextStyle Of(SecretEditor editor) => new(new Typeface(editor.FontFamily), editor.FontSize, MaskSpacing: editor.MaskSpacing);
+    /// <summary>The style <see cref="SecretEditor"/> draws what is typed in: its value with how far each of its runs stands off the ground under it, or its dots the mask's spacing apart.</summary>
+    internal static TextStyle Of(SecretEditor editor) => new(new Typeface(editor.FontFamily), editor.FontSize, Shades: RunShades.Of(editor), MaskSpacing: editor.MaskSpacing);
 
     internal static TextStyle Of(TextBlock block) =>
         new(new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize, block.LetterSpacing);
@@ -37,14 +37,19 @@ internal readonly record struct TextStyle(Typeface Typeface, double Size, double
 internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
 {
     /// <summary>The shades <paramref name="cell"/> draws a shown value in, or null where its digits and symbols take the letters' colour.</summary>
-    internal static RunShades? Of(RevealedValue cell)
+    internal static RunShades? Of(RevealedValue cell) => Of(cell.Foreground, cell.DigitBrush, cell.SymbolBrush, Ground(cell, cell.RevealBackground));
+
+    /// <summary>The shades <paramref name="editor"/> draws the value being edited in, or null where its digits and symbols take the letters' colour.</summary>
+    internal static RunShades? Of(SecretEditor editor) => Of(editor.Foreground, editor.DigitBrush, editor.SymbolBrush, Ground(editor, face: null));
+
+    private static RunShades? Of(IBrush? foreground, IBrush? digits, IBrush? symbols, Color? under)
     {
-        if (cell.Foreground is not ISolidColorBrush letters || (cell.DigitBrush is null && cell.SymbolBrush is null) || Ground(cell) is not { } ground)
+        if (foreground is not ISolidColorBrush letters || (digits is null && symbols is null) || under is not { } ground)
         {
             return null;
         }
 
-        var contrasts = new[] { letters, cell.DigitBrush as ISolidColorBrush ?? letters, cell.SymbolBrush as ISolidColorBrush ?? letters }
+        var contrasts = new[] { letters, digits as ISolidColorBrush ?? letters, symbols as ISolidColorBrush ?? letters }
             .Select(brush => Math.Abs(Level(brush.Color) - Level(ground)))
             .ToArray();
         var strongest = contrasts.Max();
@@ -66,15 +71,15 @@ internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
     /// <summary>What the frame measures a colour as: the mean of its channels, as <see cref="DrawnFrame"/> reads a pixel.</summary>
     private static double Level(Color color) => (color.R + color.G + color.B) / (3 * 255d);
 
-    /// <summary>The colour the cell is drawn on: its own face while it has one, else the nearest opaque ground under it.</summary>
-    private static Color? Ground(RevealedValue cell)
+    /// <summary>The colour a value is drawn on: the control's own face while it has an opaque one, else the nearest opaque ground under it.</summary>
+    private static Color? Ground(Visual drawing, IBrush? face)
     {
-        if (cell.RevealBackground is ISolidColorBrush { Color.A: 255 } face)
+        if (face is ISolidColorBrush { Color.A: 255 } own)
         {
-            return face.Color;
+            return own.Color;
         }
 
-        foreach (var visual in cell.GetVisualAncestors())
+        foreach (var visual in drawing.GetVisualAncestors())
         {
             var background = visual switch
             {
@@ -108,8 +113,8 @@ internal sealed record RunShades(IBrush Letters, IBrush Digits, IBrush Symbols)
 /// <para>
 /// The reference is cropped to its ink, so what is matched is the glyphs and their spacing. A
 /// score of 1 is the same picture; <see cref="Threshold"/> was set from measured scores: a drawn
-/// value scores near 1, and dots, or another value of the same length drawn in
-/// the same cell, score far below it.
+/// value scores near 1, and dots, or another value of the same length sharing no
+/// character with it, drawn in the same cell, score far below it.
 /// </para>
 /// </remarks>
 internal sealed class DrawnFrame

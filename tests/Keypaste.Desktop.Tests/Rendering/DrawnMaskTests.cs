@@ -30,6 +30,9 @@ public sealed class DrawnMaskTests
 {
     // The first character is the whole one-character value, so no path or label may hold it.
     private const string _pool = "¤ZXJ#%&@WVKq";
+
+    // Shares no character with the pool and has a letter or a symbol wherever it has one, so the two are drawn in the same colours.
+    private const string _unlike = "+HMT$*!?LNRy";
     private const string _alpha = "QZXJ#%&@WVKq";
     private const string _beta = "0123456789ab";
 
@@ -157,7 +160,7 @@ public sealed class DrawnMaskTests
             var value = Secret(length);
             WindowInput.Type(shell.Window, value);
 
-            var frame = shell.Frame();
+            var frame = WithoutCaret(shell, editor);
             Assert.True(frame.Shows(value, style, frame.Of(editor, shell.Window)), $"{name} does not draw the {length}-character value being edited");
             AutomationSurface.AssertNothingExposes(shell.Window, value);
 
@@ -165,6 +168,57 @@ public sealed class DrawnMaskTests
             var masked = shell.Frame();
             Assert.False(masked.Shows(value, style, masked.Everywhere), $"{name} draws a {length}-character value once the window lost the front");
             Assert.Equal(new string('•', length), editor.Drawn);
+        }
+    });
+
+    /// <summary>
+    /// The search that finds a value in its editor finds none there while the editor is empty, draws dots or draws another value of the same
+    /// length and kinds of character, nor while the value itself is drawn a line away.
+    /// </summary>
+    /// <remarks>A picture can't tell apart two values that differ in one similar character, which can score above the threshold; which value it is, is checked by the text the editor holds.</remarks>
+    [Theory]
+    [MemberData(nameof(SecretEditors))]
+    public Task A_secret_editor_is_not_read_as_drawing_a_value_it_does_not_draw_in_its_cell(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell();
+        shell.Window.Width = 1400;
+        var editor = shell.OpenEditor(name);
+        var style = TextStyle.Of(editor);
+        var page = (Visual)shell.Window.Content!;
+
+        foreach (var length in new[] { 5, 24 })
+        {
+            var value = Secret(length);
+            var cell = shell.Frame().Of(editor, shell.Window);
+
+            editor.Sink!.Clear();
+            NotFound("nothing typed", WithoutCaret(shell, editor));
+
+            var other = Repeated(_unlike, length);
+            WindowInput.Type(shell.Window, other);
+            var another = WithoutCaret(shell, editor);
+            Assert.True(another.Shows(other, style, cell), $"{name} does not draw the other {length}-character value");
+            NotFound("another value drawn", another);
+
+            editor.Sink.Clear();
+            WindowInput.Type(shell.Window, value);
+            page.RenderTransform = new TranslateTransform(0, editor.Bounds.Height);
+            var moved = WithoutCaret(shell, editor);
+            Assert.True(moved.Shows(value, style, moved.Of(editor, shell.Window)), $"{name} does not draw the {length}-character value a line away");
+            NotFound("the value drawn a line away", moved);
+            page.RenderTransform = null;
+
+            WindowInput.Deactivate(shell.Window);
+            Assert.Equal(new string('•', length), editor.Drawn);
+            NotFound("dots drawn", shell.Frame());
+            shell.Window.Activate();
+            WindowInput.Drain();
+
+            void NotFound(string drawn, DrawnFrame frame)
+            {
+                var score = frame.Score(value, style, cell);
+                Assert.True(score < DrawnFrame.Threshold, $"{name} is read as drawing a {length}-character value with {drawn}: {score:F3}");
+            }
         }
     });
 
@@ -179,7 +233,7 @@ public sealed class DrawnMaskTests
 
         editor.Sink!.Clear();
         WindowInput.Type(shell.Window, value);
-        var typed = shell.Frame();
+        var typed = WithoutCaret(shell, editor);
         Assert.True(typed.Shows(value, style, typed.Of(editor, shell.Window)), "the value is not drawn before the lock");
 
         shell.PressLock();
@@ -367,6 +421,17 @@ public sealed class DrawnMaskTests
         return new string('•', Math.Min(editor.Drawn.Length, Math.Max(fits, 1)));
     }
 
-    private static string Secret(int length) =>
-        string.Concat(Enumerable.Range(0, length).Select(i => _pool[i % _pool.Length]));
+    /// <summary>The next frame with the editor's caret left out: it stands against the last character, and the text searched for is drawn without one.</summary>
+    private static DrawnFrame WithoutCaret(RenderedShell shell, SecretEditor editor)
+    {
+        editor.CaretBrush = Brushes.Transparent;
+        var frame = shell.Frame();
+        editor.ClearValue(SecretEditor.CaretBrushProperty);
+        return frame;
+    }
+
+    private static string Secret(int length) => Repeated(_pool, length);
+
+    private static string Repeated(string characters, int length) =>
+        string.Concat(Enumerable.Range(0, length).Select(i => characters[i % characters.Length]));
 }
