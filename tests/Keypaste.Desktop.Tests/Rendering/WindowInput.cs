@@ -18,6 +18,7 @@ internal static class WindowInput
     /// <summary>Runs the window's queued work, and waits for any save the window started, as a person waits for Saved.</summary>
     internal static void Drain()
     {
+        HeadlessSession.AssertOnUIThread();
         Eventually.Holds(
             () =>
             {
