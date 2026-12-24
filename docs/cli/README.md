@@ -77,7 +77,7 @@ Help names these three beneath its flags, since none of them is part of the ever
 |---|---|---|
 | `version` | Prints the version. | |
 | `update` | Says how to update this copy: the installed and latest versions, how it was installed and the command that updates it. It asks dl.keypaste.com only when you run it, and installs nothing. | [keypaste update](update.md) |
-| `uninstall` | Shows what happens to each part, as the app's window does, and once you agree removes what keypaste added to this computer, then keypaste itself and what it wrote in `~/.keypaste`, your settings, agents' rules and activity log to the Trash; `--keep-settings` and `--keep-log` leave that part there. This computer is signed out of keypaste.com. Where keypaste can't remove itself, it and `~/.keypaste` stay, without the sign-in once you agree, and the last line says what removes it. With `--yes` it asks nothing, lists each thing and removes only what keypaste added outside its folder. Your vaults, their backups and anything keypaste didn't write stay. Quit the app first. Exits 2 when anything is left, naming each file, or couldn't be checked; a Windows Hello or Touch ID key it couldn't check is listed as left, since it opens nothing alone. | [Removing keypaste](../desktop.md#removing-keypaste) |
+| `uninstall` | Shows what happens to each part, as the app's window does, and once you agree removes what keypaste added to this computer, then keypaste itself and what it wrote in `~/.keypaste`, your settings, agents' rules and activity log to the Trash; `--keep-settings` and `--keep-log` leave that part there. This computer is signed out of keypaste.com. Where keypaste can't remove itself, it and `~/.keypaste` stay, without the sign-in once you agree, and the last line says what removes it. With `--yes` it asks nothing, lists each thing and removes only what keypaste added outside its folder. Your vaults, their backups and anything keypaste didn't write stay. Quit the app first. Exits 9 when all that is left is keypaste in AI tools it can't be taken out of, naming each one's settings file and what to delete there, and 2 when anything else is left, naming each file, or couldn't be checked; a Windows Hello or Touch ID key it couldn't check is listed as left, since it opens nothing alone. | [Removing keypaste](../desktop.md#removing-keypaste) |
 
 ## Removed commands
 
@@ -129,6 +129,7 @@ While the desktop app has the vault open, commands that edit it send their chang
 | 6 | `setup` found AI tools and every one refused, or could not be started or reached |
 | 7 | `doctor` found something that needs fixing |
 | 8 | Refused: you said no, in the keypaste app's prompt or to a terminal's `[y/N]`, or a rule you set refused it, so nothing was done. A prompt nobody answered, or a busy one, exits 2 |
+| 9 | `uninstall` removed everything but keypaste in the AI tools it names, which you take out by hand |
 | 126 | The command `keypaste run` was given is not executable |
 | 127 | The command `keypaste run` was given does not exist |
 | 130 | Ctrl+C stopped the command |

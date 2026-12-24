@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Avalonia.Controls.ApplicationLifetimes;
 
 namespace Keypaste.Desktop.Platform;
 
@@ -55,6 +57,10 @@ internal static class MacDock
 
     /// <summary>Shows every app's hidden windows again, as Show all does.</summary>
     internal static void ShowAll() => Tell("unhideAllApplications:\0"u8.ToArray());
+
+    /// <summary>Whether macOS asks the app to quit for a logout, a restart or a shutdown, which Avalonia reads from the request and keeps to itself.</summary>
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_IsOSShutdown")]
+    internal static extern bool SystemIsEnding(ShutdownRequestedEventArgs asked);
 
     // Each takes a sender, which AppKit lets be nil.
     private static void Tell(byte[] selector)

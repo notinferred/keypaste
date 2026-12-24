@@ -353,6 +353,7 @@ public static class Strings
     public static string DeleteSourceWarningValue => Manager.GetString("DeleteSourceWarningValue", CultureInfo.CurrentUICulture)!;
     public static string DeleteThisReportItWontBeSent => Manager.GetString("DeleteThisReportItWontBeSent", CultureInfo.CurrentUICulture)!;
     public static string DeleteValue => Manager.GetString("DeleteValue", CultureInfo.CurrentUICulture)!;
+    public static string DeleteValueInValue => Manager.GetString("DeleteValueInValue", CultureInfo.CurrentUICulture)!;
     public static string Deleted => Manager.GetString("Deleted", CultureInfo.CurrentUICulture)!;
     public static string DeletedFolder => Manager.GetString("DeletedFolder", CultureInfo.CurrentUICulture)!;
     public static string DeletedFrom => Manager.GetString("DeletedFrom", CultureInfo.CurrentUICulture)!;
@@ -579,6 +580,7 @@ public static class Strings
     public static string Host => Manager.GetString("Host", CultureInfo.CurrentUICulture)!;
     public static string HowLongANewAlwaysAllowLasts => Manager.GetString("HowLongANewAlwaysAllowLasts", CultureInfo.CurrentUICulture)!;
     public static string HowToFixIt => Manager.GetString("HowToFixIt", CultureInfo.CurrentUICulture)!;
+    public static string IfKeypasteIsThereDeleteValueInValue => Manager.GetString("IfKeypasteIsThereDeleteValueInValue", CultureInfo.CurrentUICulture)!;
     public static string Ignore => Manager.GetString("Ignore", CultureInfo.CurrentUICulture)!;
     public static string Import => Manager.GetString("Import", CultureInfo.CurrentUICulture)!;
     public static string ImportADotEnvFile => Manager.GetString("ImportADotEnvFile", CultureInfo.CurrentUICulture)!;
@@ -643,6 +645,7 @@ public static class Strings
     public static string ItsItemIsInTrash => Manager.GetString("ItsItemIsInTrash", CultureInfo.CurrentUICulture)!;
     public static string ItsItemsAreInTrash => Manager.GetString("ItsItemsAreInTrash", CultureInfo.CurrentUICulture)!;
     public static string ItsItemsGoToTrash => Manager.GetString("ItsItemsGoToTrash", CultureInfo.CurrentUICulture)!;
+    public static string ItsSettingsFile => Manager.GetString("ItsSettingsFile", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceField => Manager.GetString("ItsSourceField", CultureInfo.CurrentUICulture)!;
     public static string ItsSourceIsGone => Manager.GetString("ItsSourceIsGone", CultureInfo.CurrentUICulture)!;
     public static string ItsTypeDecidesWhetherItStartsHidden => Manager.GetString("ItsTypeDecidesWhetherItStartsHidden", CultureInfo.CurrentUICulture)!;
@@ -1069,6 +1072,7 @@ public static class Strings
     public static string RemoveTheRestByHand => Manager.GetString("RemoveTheRestByHand", CultureInfo.CurrentUICulture)!;
     public static string RemoveTrustValue => Manager.GetString("RemoveTrustValue", CultureInfo.CurrentUICulture)!;
     public static string RemoveValue => Manager.GetString("RemoveValue", CultureInfo.CurrentUICulture)!;
+    public static string RemovedOnceYouQuit => Manager.GetString("RemovedOnceYouQuit", CultureInfo.CurrentUICulture)!;
     public static string RemovingKeypasteFromThisComputer => Manager.GetString("RemovingKeypasteFromThisComputer", CultureInfo.CurrentUICulture)!;
     public static string Rename => Manager.GetString("Rename", CultureInfo.CurrentUICulture)!;
     public static string RenameFolderLabel => Manager.GetString("RenameFolderLabel", CultureInfo.CurrentUICulture)!;
@@ -1343,6 +1347,7 @@ public static class Strings
     public static string TextSizeDefault => Manager.GetString("TextSizeDefault", CultureInfo.CurrentUICulture)!;
     public static string ThatCouldntBeCopiedTryAgain => Manager.GetString("ThatCouldntBeCopiedTryAgain", CultureInfo.CurrentUICulture)!;
     public static string ThatCouldntBeSavedTryAgain => Manager.GetString("ThatCouldntBeSavedTryAgain", CultureInfo.CurrentUICulture)!;
+    public static string ThatFile => Manager.GetString("ThatFile", CultureInfo.CurrentUICulture)!;
     public static string ThatIsNotAShareLink => Manager.GetString("ThatIsNotAShareLink", CultureInfo.CurrentUICulture)!;
     public static string TheApp => Manager.GetString("TheApp", CultureInfo.CurrentUICulture)!;
     public static string TheAppAndItsCommand => Manager.GetString("TheAppAndItsCommand", CultureInfo.CurrentUICulture)!;

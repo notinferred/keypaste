@@ -50,6 +50,8 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
 
     internal IReadOnlyList<HostBrowser> SharesWith { get; init; } = [];
 
+    internal McpClient? Tool { get; init; }
+
     internal McpSetupPlan? ToolPlan { get; init; }
 
     internal HostBrowser? Browser { get; init; }
@@ -60,6 +62,14 @@ public sealed record RemovalStep(RemovalKind Kind, string Name)
 /// <param name="Reason">Why keypaste leaves it.</param>
 public sealed record RemovalNote(string Name, string Reason);
 
+/// <summary>An AI tool keypaste can't be taken out of, which the person does by hand; it never holds the rest of the removal back.</summary>
+/// <param name="Tool">The tool's name.</param>
+/// <param name="Reason">Why keypaste can't, or why it cannot tell whether it is there.</param>
+/// <param name="Holds">Whether the tool's settings were read and hold keypaste; false when they could not be read.</param>
+/// <param name="Entry">What to delete in the file, as the person finds it there.</param>
+/// <param name="Path">The tool's settings file, or null when keypaste cannot tell which one it reads.</param>
+public sealed record ToolLeft(string Tool, string Reason, bool Holds, string Entry, string? Path);
+
 /// <summary>The copy of an AI tool's settings file as it was before keypaste.</summary>
 /// <param name="Tool">The AI tool's name.</param>
 /// <param name="Path">Where the copy is.</param>
@@ -67,12 +77,15 @@ public sealed record ToolOriginal(string Tool, string Path);
 
 /// <summary>What a removal would take out, read when asked.</summary>
 /// <param name="Steps">What it removes, AI tools first, then browsers, the terminal link, Open at login, <c>keypaste:</c> links, the applications menu's entry, the Windows Hello key and Touch ID keys.</param>
-/// <param name="Unchecked">What keypaste could not read, so it cannot tell whether keypaste is there, and leaves.</param>
+/// <param name="Unchecked">What keypaste could not read, but for an AI tool, so it cannot tell whether keypaste is there, and leaves; the removal is then unfinished.</param>
 /// <param name="LeftAlone">What sits where keypaste writes but is not what keypaste wrote, such as the person's own login entry, and a quick unlock key keypaste could not check, which opens nothing by itself; each stays without leaving the removal unfinished.</param>
 public sealed record RemovalPlan(IReadOnlyList<RemovalStep> Steps, IReadOnlyList<RemovalNote> Unchecked, IReadOnlyList<RemovalNote> LeftAlone)
 {
-    /// <summary>Gets whether there is nothing to remove.</summary>
-    public bool IsEmpty => Steps.Count == 0;
+    /// <summary>Gets the AI tools already known to be left for the person, none of them a step.</summary>
+    public IReadOnlyList<ToolLeft> ToolsLeft { get; init; } = [];
+
+    /// <summary>Gets whether there is nothing to remove, by keypaste or by hand from an AI tool.</summary>
+    public bool IsEmpty => Steps.Count == 0 && ToolsLeft.Count == 0;
 
     /// <summary>Gets the AI tools whose settings file keypaste copied before its first change, each with where that copy is, which stays.</summary>
     public IReadOnlyList<ToolOriginal> Originals { get; init; } = [];
@@ -91,6 +104,9 @@ public sealed record RemovalResult(RemovalStep Step, string? Reason)
 {
     /// <summary>Gets whether it is gone.</summary>
     public bool Removed => Reason is null;
+
+    /// <summary>Gets the AI tool the person takes keypaste out of by hand, when the step was one and keypaste is still there; otherwise null.</summary>
+    public ToolLeft? ToolLeft { get; init; }
 
     /// <summary>Gets whether the terminal link's removal put back what was at its path before keypaste.</summary>
     public bool Restored { get; init; }
@@ -118,7 +134,7 @@ public sealed class ComputerRemoval
 
     /// <summary>Initializes a removal from one user's computer.</summary>
     /// <param name="machine">Where the AI tools and their files are.</param>
-    /// <param name="runner">Runs each AI tool's own command.</param>
+    /// <param name="runner">Runs the own command of each AI tool keypaste is taken out of, as it is removed.</param>
     public ComputerRemoval(McpClientMachine machine, IProcessRunner runner)
     {
         ArgumentNullException.ThrowIfNull(machine);
@@ -152,39 +168,41 @@ public sealed class ComputerRemoval
     /// <summary>Gets Touch ID's keys in the keychain, or null where this program cannot reach them.</summary>
     public ITouchIdKeys? TouchIdKeys { get; init; }
 
-    /// <summary>Finds what keypaste added, starting each AI tool's own command to ask whether it holds keypaste.</summary>
-    /// <returns>What a removal would take out, and the tools it could not read.</returns>
+    /// <summary>Finds what keypaste added, starting no AI tool: each one's own settings file says whether it holds keypaste.</summary>
+    /// <returns>What a removal would take out, and the tools it can't take keypaste out of. A tool whose command turns out not to start is among the steps, and <see cref="Remove"/> says so.</returns>
     public RemovalPlan Plan()
     {
         var steps = new List<RemovalStep>();
         var unread = new List<RemovalNote>();
         var leftAlone = new List<RemovalNote>();
+        var toolsLeft = new List<ToolLeft>();
 
         foreach (var client in McpClientCatalog.For(_machine.Platform))
         {
-            var detection = McpClientSetup.Detect(client, _machine, _runner);
-
-            if (!detection.Found)
-            {
-                continue;
-            }
-
-            if (detection.Problem is { } problem)
-            {
-                unread.Add(new RemovalNote(client.DisplayName, problem));
-                continue;
-            }
-
+            // The settings first: a tool that holds nothing is no one's concern, and one that holds keypaste is, found or not.
             var reading = McpClientConfig.Read(client, _machine);
 
-            // A tool keypaste cannot read is left, since its own removal command refuses an entry that is not there.
+            if (reading.Presence == McpEntryPresence.Absent)
+            {
+                continue;
+            }
+
+            var detection = McpClientSetup.Locate(client, _machine);
+
             if (reading.Presence == McpEntryPresence.Unknown)
             {
-                unread.Add(new RemovalNote(client.DisplayName, reading.Reason ?? $"keypaste could not read {client.DisplayName}'s configuration"));
+                if (reading.Path is not null || detection.Found)
+                {
+                    toolsLeft.Add(LeftIn(client, reading, reading.Reason!));
+                }
             }
-            else if (reading.Presence == McpEntryPresence.Present)
+            else if (detection is { Found: true, Problem: null })
             {
-                steps.Add(new RemovalStep(RemovalKind.AiTool, client.DisplayName) { ToolPlan = McpClientSetup.Remove(client, detection, reading) });
+                steps.Add(new RemovalStep(RemovalKind.AiTool, client.DisplayName) { Tool = client, ToolPlan = McpClientSetup.Remove(client, detection, reading) });
+            }
+            else
+            {
+                toolsLeft.Add(LeftIn(client, reading, detection.Problem ?? $"its command, {client.Executable}, was not found"));
             }
         }
 
@@ -248,7 +266,7 @@ public sealed class ComputerRemoval
             }
         }
 
-        return new RemovalPlan(steps, unread, leftAlone) { Originals = Originals() };
+        return new RemovalPlan(steps, unread, leftAlone) { Originals = Originals(), ToolsLeft = toolsLeft };
 
         // A key left behind opens nothing without the copy it unseals, which ends with the app that kept it, so not checking it finishes the removal.
         static RemovalNote Unchecked(string name, string why) => new(name, $"not checked ({why}); a key left there opens nothing");
@@ -275,12 +293,28 @@ public sealed class ComputerRemoval
             .DistinctBy(original => original.Path, StringComparer.Ordinal),
     ];
 
-    private static string? ToolOutcome(RemovalStep step, McpSetupResult result) => result.Status switch
+    private static ToolLeft LeftIn(McpClient client, McpEntryReading reading, string reason) =>
+        new(client.DisplayName, reason, reading.Presence == McpEntryPresence.Present, client.Configuration!.KeypasteEntry, reading.Path);
+
+    // The tool's own settings decide, whatever its command answered.
+    private RemovalResult ToolOutcome(RemovalStep step, McpSetupResult result)
     {
-        McpSetupStatus.Done or McpSetupStatus.NotConnected => null,
-        McpSetupStatus.NotInstalled => $"{step.Name} could not be started",
-        _ => result.Said is { } said ? $"{step.Name} refused: {said}" : $"{step.Name} refused",
-    };
+        var reading = McpClientConfig.Read(step.Tool!, _machine);
+
+        if (reading.Presence == McpEntryPresence.Absent)
+        {
+            return new RemovalResult(step, Reason: null);
+        }
+
+        var reason = result.Status switch
+        {
+            McpSetupStatus.NotInstalled => $"{step.Name} could not be started",
+            McpSetupStatus.Done or McpSetupStatus.NotConnected => reading.Reason ?? $"{step.Name} said it was removed, but it is still there",
+            _ => result.Said is { } said ? $"{step.Name} refused: {said}" : $"{step.Name} refused",
+        };
+
+        return new RemovalResult(step, reason) { ToolLeft = LeftIn(step.Tool!, reading, reason) };
+    }
 
     private static string? BrowserOutcome(HostChange change) => change.Outcome switch
     {
@@ -310,10 +344,10 @@ public sealed class ComputerRemoval
 
     private RemovalResult Removing(RemovalStep step) => step.Kind switch
     {
+        RemovalKind.AiTool => ToolOutcome(step, McpClientSetup.Apply(step.ToolPlan!, _runner)),
         RemovalKind.TerminalLink when TerminalLink is not null => LinkOutcome(step, TerminalLink.Unlink()),
         _ => new RemovalResult(step, step.Kind switch
         {
-            RemovalKind.AiTool => ToolOutcome(step, McpClientSetup.Apply(step.ToolPlan!, _runner)),
             RemovalKind.Browser when Browsers is not null => BrowserOutcome(Browsers.TakeOut(step.Browser!.Value)),
             RemovalKind.OpenAtLogin when Login is not null => EntryOutcome(Login.Entry, Login.Disable),
             RemovalKind.LinkHandler when LinkHandler is not null => EntryOutcome(LinkHandler.Entry, LinkHandler.Remove),

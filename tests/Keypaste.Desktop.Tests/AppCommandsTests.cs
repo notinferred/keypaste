@@ -490,6 +490,31 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal(0, login.Disables);
     }
 
+    /// <summary>A lock hands an uninstall that has begun to the next screen, so the check that would set the browsers up again doesn't start.</summary>
+    [Fact]
+    public async Task An_uninstall_that_has_begun_outlives_the_window_without_setting_up_browsers_again()
+    {
+        var tools = new ViewModels.Agents.FakeTools(_vault.Home).ClaudeCode(connected: true);
+        tools.Runner.DoesNotStart = "claude";
+        var resumed = 0;
+        var shell = new ShellViewModel(_session, _vault.Home, null, clipboard: _clipboard, clock: new ManualClock(AppClock.Start))
+        {
+            ComputerRemoval = () => new ComputerRemovalViewModel(() => new ComputerRemoval(tools.Machine, tools.Runner), _vault.Home, new InstallRoute(InstalledBy.Unknown, null, null), TimeProvider.System, () => { }, () => resumed++, () => { }),
+        };
+        shell.AskRemoval();
+        var removal = shell.Removal!;
+        await Session.ClosingTheMainWindowTests.Until(() => removal.IsConfirming);
+        Assert.Null(shell.HandOverRemoval());
+        await removal.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Same(removal, shell.HandOverRemoval());
+        shell.Dispose();
+
+        Assert.Equal((0, true), (resumed, removal.FinishesAtQuit));
+        removal.Dispose();
+        Assert.Equal(1, resumed);
+    }
+
     [Fact]
     public void Uninstall_keypaste_opens_over_the_unlock_screen_with_every_vault_locked()
     {

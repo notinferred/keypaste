@@ -66,7 +66,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
         Assert.Equal((1, 1), (_link.Unlinks, _login.Disables));
         Assert.True(UninstalledMark.IsLeft(Kept), "a finished removal left no mark, so a request could start keypaste again");
         Assert.Equal("2026-03-04T05:06:07.0000000+00:00", File.ReadAllText(Path.Combine(Kept, KeypasteHome.UninstalledFileName)));
@@ -111,6 +111,93 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(["stopped setting up browsers", "started setting up browsers"], _happened);
     }
 
+    /// <summary>Opening starts no AI tool; one that doesn't start is named with its file once the person removes, and the app goes all the same as they quit, keeping what they unticked.</summary>
+    [Fact]
+    public async Task An_AI_tool_that_does_not_start_is_named_with_its_file_and_the_app_still_goes()
+    {
+        var tools = new Agents.FakeTools(_home).ClaudeCode(connected: true);
+        tools.Runner.DoesNotStart = "claude";
+        using var screen = Whole(link: null, tools: tools);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Contains(new RemovalRow("Claude Code", "Disconnected"), screen.Rows);
+        Assert.Empty(tools.Runner.Calls);
+        screen.Rows[^2].Choice!.Goes = false;
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal((RemovalStage.ToolsLeft, true, false), (screen.Stage, screen.IsUnfinished, screen.CanStay));
+        Assert.Equal([ClaudeLeft(tools, "Claude Code could not be started."), new RemovalRow("The app", "Removed once you quit")], screen.NotRemoved);
+        Assert.Equal(["claude mcp remove --scope user keypaste"], tools.Runner.Calls);
+        Assert.Equal(["stopped setting up browsers"], _happened);
+        Assert.False(screen.CloseCommand.CanExecute(null));
+
+        // A second quit, such as ⌘Q while the first signs out, starts no second removal.
+        screen.QuitCommand.Execute(null);
+        Assert.False(screen.FinishesAtQuit);
+
+        Assert.Equal(["stopped setting up browsers", "quit to be removed"], _happened);
+        Assert.True(UninstalledMark.IsLeft(Kept), "without the mark the removal would find keypaste opened again");
+        Assert.DoesNotContain(KeypasteHome.SettingsFileName, screen.Taken(HomeContents.Read(Kept)).Entries.Select(entry => entry.Path));
+    }
+
+    /// <summary>A tool whose command is gone is said to stay before the person agrees, and where they remove the app themselves, the sign-in ends and keypaste quits.</summary>
+    [Fact]
+    public async Task An_AI_tool_whose_command_is_gone_is_said_to_stay_before_and_after()
+    {
+        var tools = new Agents.FakeTools(_home).ClaudeCode(connected: true);
+        File.Delete(Path.Combine(tools.Bin, OperatingSystem.IsWindows() ? "claude.exe" : "claude"));
+        _login.Entry = LoginEntry.None;
+        using var screen = Screen(link: null, tools: tools);
+        var left = ClaudeLeft(tools, "Its command, claude, was not found.");
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal(RemovalStage.Confirming, screen.Stage);
+        Assert.Equal([new RemovalRow("The app", "You delete the files you unpacked"), left, .. _folderStays], screen.Rows);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(RemovalStage.ToolsLeft, screen.Stage);
+        Assert.Equal([left, new RemovalRow("The app", "You delete the files you unpacked"), .. _folderStays], screen.NotRemoved);
+        Assert.Empty(tools.Runner.Calls);
+
+        screen.QuitCommand.Execute(null);
+
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
+        Assert.True(UninstalledMark.IsLeft(Kept));
+    }
+
+    [Fact]
+    public async Task An_AI_tool_left_is_named_beside_what_keeps_the_removal_unfinished()
+    {
+        var tools = new Agents.FakeTools(_home).ClaudeCode(connected: true);
+        tools.Runner.DoesNotStart = "claude";
+        using var screen = Whole(FakeCliLink.At(CliLinkState.ThisCopy, answer: new CliLinkResult(CliLinkOutcome.Cancelled)), tools: tools);
+        await screen.AskCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal((RemovalStage.Unfinished, true), (screen.Stage, screen.CanStay));
+        Assert.Equal(ClaudeLeft(tools, "Claude Code could not be started."), screen.NotRemoved[0]);
+        Assert.Contains(new RemovalRow("The app", "Stays until the rest is removed"), screen.NotRemoved);
+        Assert.False(UninstalledMark.IsLeft(Kept));
+    }
+
+    [Fact]
+    public async Task Browser_fill_it_could_not_check_leaves_the_removal_unfinished()
+    {
+        using var screen = Screen(_link, browsersUnreadable: "no home folder");
+        await screen.AskCommand.ExecuteAsync(null);
+
+        await screen.RemoveCommand.ExecuteAsync(null);
+
+        Assert.Equal(RemovalStage.Unfinished, screen.Stage);
+        Assert.Equal(["keypaste couldn't check browser fill, so it leaves it. No home folder."], screen.NotChecked.Select(line => line.Text));
+        Assert.Equal(["stopped setting up browsers"], _happened);
+    }
+
     [Fact]
     public async Task Leaving_an_unfinished_removal_unread_starts_the_browser_check_again()
     {
@@ -124,7 +211,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Something_it_could_not_check_leaves_the_removal_unfinished_even_when_the_rest_is_gone()
+    public async Task An_AI_tool_it_could_not_check_is_named_with_its_file_and_holds_nothing_back()
     {
         var vsCode = McpClientCatalog.Find("vscode")!.Configuration!.PathOn(Machine)!;
         Directory.CreateDirectory(Path.GetDirectoryName(vsCode)!);
@@ -132,13 +219,17 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         using var screen = Screen(_link);
         await screen.AskCommand.ExecuteAsync(null);
         var left = screen.Lines[^1];
-        Assert.StartsWith("keypaste couldn't check VS Code, so it leaves it. ", left.Text, StringComparison.Ordinal);
+        Assert.StartsWith($"keypaste couldn't check VS Code, so it leaves it. {HomeFolder.Shorten(vsCode)} ", left.Text, StringComparison.Ordinal);
+        Assert.EndsWith(" If keypaste is there, delete \"keypaste\" under \"servers\" in that file.", left.Text, StringComparison.Ordinal);
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.Equal(RemovalStage.Unfinished, screen.Stage);
+        Assert.Equal(RemovalStage.ToolsLeft, screen.Stage);
         Assert.Equal([left], screen.NotChecked);
-        Assert.Equal(["stopped setting up browsers"], _happened);
+
+        screen.QuitCommand.Execute(null);
+
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
     }
 
     [Fact]
@@ -166,7 +257,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         await screen.RemoveCommand.ExecuteAsync(null);
 
         Assert.Equal((1, 1), (_login.Disables, key.Deletes));
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
     }
 
     [Fact]
@@ -181,7 +272,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
         Assert.True(UninstalledMark.IsLeft(Kept), "a key keypaste couldn't check left the removal unfinished");
     }
 
@@ -207,7 +298,10 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
             _clock,
             () => _happened.Add("stopped setting up browsers"),
             () => _happened.Add("started setting up browsers"),
-            () => _happened.Add("quit"));
+            () => _happened.Add("quit"))
+        {
+            QuitThenRemove = _ => _happened.Add("signed out and quit"),
+        };
 
         await screen.AskCommand.ExecuteAsync(null);
 
@@ -217,7 +311,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         Assert.False(File.Exists(menu.EntryPath));
         Assert.Equal(1, keys.Deletes);
-        Assert.Equal(["stopped setting up browsers", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
     }
 
     [Fact]
@@ -443,8 +537,13 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(package ? "The app and its command" : "The app", screen.Rows[0].Text);
     }
 
-    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null) => new(
-        () => new ComputerRemoval(Machine, new NothingRuns()) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
+    private static RemovalRow ClaudeLeft(Agents.FakeTools tools, string reason) => new(
+        "Claude Code",
+        "Still connected",
+        Reason: $"{reason} Delete \"keypaste\" under \"mcpServers\" in {HomeFolder.Shorten(Path.Combine(tools.Home, ".claude.json"))}.");
+
+    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null, Agents.FakeTools? tools = null) => new(
+        () => new ComputerRemoval(tools?.Machine ?? Machine, tools is null ? new NothingRuns() : tools.Runner) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
         Kept,
         _route,
         _clock,
@@ -453,11 +552,6 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => _happened.Add("quit"))
     {
         App = app ?? _launcher.App(),
-        SignOut = () =>
-        {
-            _happened.Add("signed out");
-            return Task.CompletedTask;
-        },
         QuitThenRemove = stayed =>
         {
             _happened.Add("quit to be removed");
@@ -473,8 +567,8 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
     private string Kept => Path.Combine(_home, ".keypaste");
 
-    private ComputerRemovalViewModel Screen(ICliLink? link, IWindowsHelloKey? helloKey = null, IReadOnlyList<string>? vaults = null) => new(
-        () => new ComputerRemoval(Machine, new NothingRuns()) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
+    private ComputerRemovalViewModel Screen(ICliLink? link, IWindowsHelloKey? helloKey = null, IReadOnlyList<string>? vaults = null, Agents.FakeTools? tools = null, string? browsersUnreadable = null) => new(
+        () => new ComputerRemoval(tools?.Machine ?? Machine, tools is null ? new NothingRuns() : tools.Runner) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey, BrowsersUnreadable = browsersUnreadable },
         Kept,
         _route,
         _clock,
@@ -483,11 +577,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => _happened.Add("quit"),
         vaults)
     {
-        SignOut = () =>
-        {
-            _happened.Add("signed out");
-            return Task.CompletedTask;
-        },
+        QuitThenRemove = _ => _happened.Add("signed out and quit"),
     };
 
     /// <summary>A Windows Hello key Windows never answers for, which is never to be deleted.</summary>

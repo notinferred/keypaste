@@ -37,7 +37,9 @@ internal static class UninstallCommand
             + "sets it up again. then it removes keypaste itself and moves ~/.keypaste, with your settings, agent rules and activity log, to the Trash; where it can't, "
             + "~/.keypaste stays and the last line says how to remove keypaste. --keep-settings and --keep-log leave that part in ~/.keypaste, where it works again if you install keypaste later. "
             + "your vaults and their backups stay. quit the keypaste app first. with --yes it "
-            + "asks nothing, and keypaste itself and ~/.keypaste stay.",
+            + "asks nothing, and keypaste itself and ~/.keypaste stay. an AI tool keypaste can't be taken out of holds nothing back: "
+            + "it is named last, with its settings file and what to delete there.\n\n"
+            + $"exits {ExitCode.Success} when nothing is left, {ExitCode.ToolsLeft} when only such AI tools are, and {ExitCode.InternalError} when anything else is.",
         Execute)
     {
         CliOptions.Yes,
@@ -88,6 +90,8 @@ internal static class UninstallCommand
             Rows(context, plan, route, app, HomeContents.Read(home), kept);
         }
 
+        List<ToolLeft> toolsLeft = [.. plan.ToolsLeft];
+
         foreach (var unread in plan.Unchecked)
         {
             context.Stderr.WriteLine($"{_verb}: could not check {unread.Name}: {DoctorCommand.Shown(unread.Reason)}");
@@ -116,6 +120,12 @@ internal static class UninstallCommand
                 continue;
             }
 
+            if (result.ToolLeft is { } tool)
+            {
+                toolsLeft.Add(tool);
+                continue;
+            }
+
             context.Stderr.WriteLine($"{_verb}: {Described(result.Step)}: {DoctorCommand.Shown(result.Reason!)}; remove it by hand as keypaste's docs say, or run {_verb} again");
             failed++;
         }
@@ -127,10 +137,34 @@ internal static class UninstallCommand
             AccountCommand.SignOutToUninstall(context, AccountCommand.SignedIn(context));
         }
 
-        return app is null || failed > 0 || plan.Unchecked.Count > 0
+        var code = app is null || failed > 0 || plan.Unchecked.Count > 0
             ? Finished(context, route, plan, failed, nothingAdded: false)
             : RemoveItself(context, route, app, home, kept);
+
+        foreach (var tool in toolsLeft)
+        {
+            ByHand(context, tool);
+        }
+
+        return code == ExitCode.Success && toolsLeft.Count > 0 ? ExitCode.ToolsLeft : code;
     }
+
+    private static void ByHand(CliContext context, ToolLeft tool)
+    {
+        // Why a file didn't read names it already.
+        var file = tool switch
+        {
+            { Path: null } => "its settings file",
+            { Holds: false } => "that file",
+            { Path: var path } => DoctorCommand.Shown(path),
+        };
+        var reason = DoctorCommand.Shown(tool.Reason).TrimEnd('.');
+        context.Stderr.WriteLine(tool.Holds
+            ? $"{_verb}: {tool.Tool} still holds keypaste: {reason}. Delete {tool.Entry} in {file}."
+            : $"{_verb}: could not check {tool.Tool}: {reason}. If keypaste is there, delete {tool.Entry} in {file}.");
+    }
+
+    private static string Becomes(ToolLeft tool) => tool.Holds ? "still connected" : "couldn't be checked";
 
     // Everything keypaste added, a line each, for the installer whose log this is.
     private static void Each(CliContext context, RemovalPlan plan, string home)
@@ -138,6 +172,11 @@ internal static class UninstallCommand
         foreach (var step in plan.Steps)
         {
             Line(context, Label(step.Kind), Described(step));
+        }
+
+        foreach (var tool in plan.ToolsLeft)
+        {
+            Line(context, Label(RemovalKind.AiTool), $"{tool.Tool}: {Becomes(tool)}");
         }
 
         foreach (var note in plan.LeftAlone)
@@ -165,6 +204,8 @@ internal static class UninstallCommand
         {
             rows.Add((Listed(plan.Connected), "disconnected"));
         }
+
+        rows.AddRange(plan.ToolsLeft.Select(tool => (tool.Tool, Becomes(tool))));
 
         if (contents.HasSettings)
         {
@@ -310,7 +351,7 @@ internal static class UninstallCommand
             unreadable = ex.Message;
         }
 
-        return new ComputerRemoval(McpClientMachine.From(context.Environment.Get, McpClientMachine.CurrentPlatform), context.ProcessRunner)
+        return new ComputerRemoval(McpClientMachine.From(context.Environment.Get, McpClientMachine.CurrentPlatform).ForARemoval(), context.ProcessRunner)
         {
             Browsers = browsers,
             BrowsersUnreadable = unreadable,

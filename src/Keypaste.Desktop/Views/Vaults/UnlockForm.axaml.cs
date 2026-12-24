@@ -99,7 +99,16 @@ internal sealed partial class UnlockForm : UserControl
             { IsRestoring: true } => Field("BackupPassword"),
             _ => Field("Password"),
         };
-        Dispatcher.UIThread.Post(() => target.Focus(), DispatcherPriority.Background);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                // An uninstall a lock left open covers this form and holds the keyboard.
+                if (Model is not { Removal.IsOpen: true })
+                {
+                    target.Focus();
+                }
+            },
+            DispatcherPriority.Background);
     }
 
     private MaskedInput Field(string name) => this.FindControl<MaskedInput>(name)!;
