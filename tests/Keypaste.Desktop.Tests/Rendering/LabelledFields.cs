@@ -55,7 +55,7 @@ internal static class LabelledFields
         && !control.Classes.Contains("title")
         && !control.Classes.Contains("item-title")
         && control.TemplatedParent is not (AutoCompleteBox or NumericUpDown or CalendarDatePicker or ComboBox)
-        && !control.GetVisualAncestors().OfType<Border>().Any(row => row.Classes.Contains("map-row"))
+        && !control.GetVisualAncestors().OfType<FieldRow>().Any(row => row.Classes.Contains("map-row"))
         && control.FindAncestorOfType<FieldRow>()?.LabelContent is not Control { IsVisible: true };
 
     // A grouped row's label over its content labels all of it, as a narrow tag row's does its box under its chips.
@@ -80,14 +80,11 @@ internal static class LabelledFields
     // A label in the field's own row that is the field's name, as a boxed table's row names the choice at its end past a description: the
     // field is labelled by it (LabeledBy) or takes its words as its accessible name, so what is read for the field is what is shown beside it.
     private static bool IsLinked(TextBlock label, Control field) =>
-        TableRow(label) is { } row
-        && ReferenceEquals(row, TableRow(field))
+        label.FindAncestorOfType<FieldRow>() is { } row
+        && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>())
         && (ReferenceEquals(Avalonia.Automation.AutomationProperties.GetLabeledBy(field), label)
             || (label.Text is { Length: > 0 } words && string.Equals(Avalonia.Automation.AutomationProperties.GetName(field), words, StringComparison.Ordinal)));
 
-    // A boxed table's row is a field row, or a sheet's boxed row, which holds its label and its choice itself.
-    private static Control? TableRow(Control control) =>
-        control.GetVisualAncestors().OfType<Control>().FirstOrDefault(part => part is FieldRow || (part is Border && part.Classes.Contains("boxed-row")));
 
     // A row of grouped rows puts its label before its field on the same line: left of it, or right of it under right to left.
     // An item's row may put the field's own buttons between them, as it reads label, actions, field, and an Edit row the room it keeps for them.

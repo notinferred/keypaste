@@ -15,16 +15,8 @@
 
   <!-- A row action keeps its word as its content, for the accessibility name, and draws its icon. -->
   <UserControl.Resources>
-    <!-- A type chip: "guessed Secret" until the person chooses one from the shared type menu, which opens to the chip's left. -->
     <DataTemplate x:Key="TypeChip" x:DataType="itemsvm:FieldTypeChip">
-      <Button Classes="sm type-chip" items:FieldTypeFlyout.Menu="{Binding Menu}" AutomationProperties.Name="{Binding Spoken}">
-        <DockPanel>
-          <ctl:KpIcon Classes="muted small chip-lead" DockPanel.Dock="Left" Icon="eye-off" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
-          <ctl:KpIcon Classes="small chip-trail" DockPanel.Dock="Right" Icon="chevron-down" VerticalAlignment="Center" />
-          <ctl:TagChip DockPanel.Dock="Left" Classes="guessed chip-lead" IsVisible="{Binding IsGuessed}" />
-          <TextBlock Classes="chip-type" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </DockPanel>
-      </Button>
+      <items:FieldTypeChip />
     </DataTemplate>
 
     <!-- One line of a review: its tick, its whole name, what saving does to it and the other stages it changes, Link to, its type and, under them, what
@@ -946,35 +938,29 @@
         <TextBlock Name="MoveTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Folder.ReviewTitle, FallbackValue={x:Null}}" />
         <TextBlock Grid.Row="1" Name="MoveSub" Classes="sheets-sub" Text="{Binding Folder.ReviewSub, FallbackValue={x:Null}}" ctl:MachineRuns.Words="{Binding Folder.ReviewSubWords, FallbackValue={x:Null}}" />
         <!-- Which of a folder's files, and the stage it goes to: what its name says, or the one in view; the lines below follow. -->
-        <ctl:BoxedTable Grid.Row="2" Classes="sheets-spaced">
-          <StackPanel Classes.one-file="{Binding !Folder.OffersFiles, FallbackValue=False}">
-            <Border Classes="boxed-row" IsVisible="{Binding Folder.OffersFiles, FallbackValue=False}">
-              <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.File}" />
-                <ComboBox Name="ReviewFile" Grid.Column="1" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.File}"
-                          ItemsSource="{Binding Folder.ReviewFiles, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <TextBlock Classes="mono" Text="{Binding}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-            </Border>
-            <Border Classes="boxed-row">
-              <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
-                <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Stage}" />
-                <ComboBox Name="ReviewStage" Grid.Column="1" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.Stage}"
-                          ItemsSource="{Binding Folder.ReviewStages, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewStage, FallbackValue={x:Null}}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                      <TextBlock Classes.mono="{Binding Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static res:Strings.NewStageLabel}}" Text="{Binding}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </Grid>
-            </Border>
-          </StackPanel>
+        <ctl:BoxedTable Grid.Row="2" Classes="sheets-spaced in-sheet">
+          <ctl:GroupedRows>
+            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.File}" IsVisible="{Binding Folder.OffersFiles, FallbackValue=False}">
+              <ComboBox Name="ReviewFile" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.File}"
+                        ItemsSource="{Binding Folder.ReviewFiles, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="mono" Text="{Binding}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </ctl:FieldRow>
+            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Stage}">
+              <ComboBox Name="ReviewStage" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.Stage}"
+                        ItemsSource="{Binding Folder.ReviewStages, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewStage, FallbackValue={x:Null}}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes.mono="{Binding Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static res:Strings.NewStageLabel}}" Text="{Binding}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </ctl:FieldRow>
+          </ctl:GroupedRows>
         </ctl:BoxedTable>
         <!-- A new stage's name and what the import does beside its lines scroll with them, so the two choices stay in reach. -->
         <Panel Grid.Row="3" Classes="review-rows from-table">

@@ -117,7 +117,7 @@
                       <StackPanel Classes="finding-line">
                         <TextBlock Name="RecommendationTokenKind" Classes="size-13" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center"
                                    Text="{Binding Keys[0].TokenKind}" IsVisible="{Binding HasOneKey}" />
-                        <TextBlock Name="RecommendationKey" Classes="size-13" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Name="RecommendationKey" Classes.mono="{Binding HasOneKey}" Text="{Binding Heading}" Foreground="{DynamicResource KpInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                         <ctl:TagChip Classes="outline state" VerticalAlignment="Center" IsVisible="{Binding IsDismissed}">
                           <TextBlock Text="{x:Static res:Strings.Dismissed}" />
                         </ctl:TagChip>
@@ -139,7 +139,7 @@
                       <DataTemplate x:DataType="securityvm:NoteKeyRow">
                         <CheckBox IsChecked="{Binding IsIncluded}" IsEnabled="{Binding $parent[ItemsControl].((securityvm:RecommendationRow)DataContext).NeedsReview}" AutomationProperties.Name="{Binding Key}">
                           <StackPanel Classes="finding-line">
-                            <TextBlock Classes="mono size-13" Text="{Binding Key}" VerticalAlignment="Center" />
+                            <TextBlock Classes="mono" Text="{Binding Key}" VerticalAlignment="Center" />
                             <TextBlock Classes="caption" Text="{Binding TokenKind}" IsVisible="{Binding IsToken}" VerticalAlignment="Center" />
                           </StackPanel>
                         </CheckBox>
@@ -171,7 +171,7 @@
                     <StackPanel Grid.Column="0" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
                       <StackPanel Classes="finding-line">
                         <TextBlock Name="LostTag"
-                                   Classes="mono size-13"
+                                   Classes="mono"
                                    Text="{Binding Tag}"
                                    Foreground="{DynamicResource KpInk}"
                                    VerticalAlignment="Center" />
@@ -247,7 +247,7 @@
                   <StackPanel Grid.Column="1" Classes="finding-lines" ToolTip.Tip="{Binding EntryPath}">
                     <StackPanel Classes="finding-line">
                       <TextBlock Name="GuessedItem" Classes="row-title" TextTrimming="CharacterEllipsis" Text="{Binding Entry}" VerticalAlignment="Center" />
-                      <TextBlock Name="GuessedField" Classes="size-13 mono" TextTrimming="CharacterEllipsis" Text="{Binding Field}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
+                      <TextBlock Name="GuessedField" Classes="mono" TextTrimming="CharacterEllipsis" Text="{Binding Field}" Foreground="{DynamicResource KpText2}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
                   </StackPanel>

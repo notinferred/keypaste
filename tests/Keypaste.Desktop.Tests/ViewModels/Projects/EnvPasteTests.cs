@@ -89,15 +89,15 @@ public sealed class EnvPasteTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
         EnvPasting.Fill(project, "MAINTENANCE=true");
-        Choose(project.Paste.NewType.Menu, FieldType.Checkbox);
-        Assert.Equal((FieldType.Checkbox, false), (project.Paste.NewType.Type, project.Paste.NewType.IsGuessed));
+        Choose(project.Paste.NewType.TypeChooser, FieldType.Checkbox);
+        Assert.Equal((FieldType.Checkbox, false), (project.Paste.NewType.Type, project.Paste.NewType.IsTypeGuessed));
 
         project.Paste.SaveNewCommand.Press();
 
         Assert.Null(screen.Error);
         var field = Assert.Single(_session.Unlocked!.Fields(EnvStore.VariableItem("acme-api", "MAINTENANCE"))!);
         Assert.Equal((FieldType.Checkbox, false), (field.Type, field.IsTypeGuessed));
-        Assert.True(project.Paste.NewType.IsGuessed);
+        Assert.True(project.Paste.NewType.IsTypeGuessed);
     }
 
     /// <summary>
@@ -119,15 +119,15 @@ public sealed class EnvPasteTests : IDisposable
 
         var smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
         Assert.Equal(("Link to Mail · password", true, FieldType.Reference), (smtp.LinkLabel, smtp.IsLinked, smtp.Type));
-        Assert.Equal("Reference", smtp.Chip!.Text);
+        Assert.Equal(("Reference", false), (smtp.Chip!.TypeName, smtp.Chip.IsTypeGuessed));
         var debug = project.Paste.Rows.Single(row => row.Key == "DEBUG");
-        Assert.Equal(("guessed Checkbox", false), (debug.Chip!.Text, debug.HasLink));
+        Assert.Equal(("Checkbox", true, false), (debug.Chip!.TypeName, debug.Chip.IsTypeGuessed, debug.HasLink));
         Assert.DoesNotContain(debug.TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered);
         Assert.Contains(smtp.TypeMenu!.Options, option => option.Type == FieldType.Reference && option.IsOffered && option.IsChosen);
 
         smtp.ToggleLink!.Execute(null);
         smtp = project.Paste.Rows.Single(row => row.Key == "SMTP_PASSWORD");
-        Assert.Equal(("guessed Secret", false), (smtp.Chip!.Text, smtp.IsLinked));
+        Assert.Equal(("Secret", true, false), (smtp.Chip!.TypeName, smtp.Chip.IsTypeGuessed, smtp.IsLinked));
 
         smtp.ToggleLink!.Execute(null);
         await project.Paste.ConfirmCommand.ExecuteAsync(null);
@@ -155,7 +155,7 @@ public sealed class EnvPasteTests : IDisposable
 
         list.TypeMenu!.Options.Single(option => option.Type == FieldType.Text).Command.Execute(list.TypeMenu.Options.Single(option => option.Type == FieldType.Text));
         list = project.Paste.Rows.Single(row => row.Key == "NEWSLETTER_LIST_ID");
-        Assert.Equal((FieldType.Text, false, "Text"), (list.Type, list.TypeGuessed, list.Chip!.Text));
+        Assert.Equal((FieldType.Text, false, "Text", false), (list.Type, list.TypeGuessed, list.Chip!.TypeName, list.Chip.IsTypeGuessed));
         Assert.Contains(list.TypeMenu!.Options, option => option.Type == FieldType.Text && option.IsChosen && !option.IsGuessed);
 
         // Secret on a linked line copies it as a Secret; Reference from the menu links it again.
@@ -197,7 +197,7 @@ public sealed class EnvPasteTests : IDisposable
 
         row = project.Paste.Rows.Single();
         Assert.True(row.IsRefused);
-        Assert.Equal("Checkbox", row.Chip!.Text);
+        Assert.Equal(("Checkbox", false), (row.Chip!.TypeName, row.Chip.IsTypeGuessed));
         var text = row.TypeMenu!.Options.Single(option => option.Type == FieldType.Text);
         text.Command.Execute(text);
         Assert.False(project.Paste.Rows.Single().IsRefused);
@@ -341,10 +341,10 @@ public sealed class EnvPasteTests : IDisposable
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
         project.Paste.NewName = "API_TOKEN";
-        Assert.Equal((FieldType.Secret, true), (project.Paste.NewType.Type, project.Paste.NewType.IsGuessed));
+        Assert.Equal((FieldType.Secret, true), (project.Paste.NewType.Type, project.Paste.NewType.IsTypeGuessed));
         EnvPasting.Fill(project, "API_TOKEN=true");
         Assert.Equal("Starts hidden once you leave the row.", project.Paste.NewHelp);
-        Choose(project.Paste.NewType.Menu, FieldType.Text);
+        Choose(project.Paste.NewType.TypeChooser, FieldType.Text);
         Assert.Equal("Paste NAME=value lines to add several.", project.Paste.NewHelp);
         project.Paste.CloseAddRowCommand.Execute(null);
         EnvPasting.Fill(project, "API_TOKEN=true");

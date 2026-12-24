@@ -186,6 +186,30 @@
       </Style>
     </ControlTheme>
 
+    <!-- A boxed table's row that can be chosen: its hairline over it, inside its height, and none over the first. -->
+    <ControlTheme x:Key="BoxedListRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
+      <Setter Property="Height" Value="{StaticResource KpHistoryRowHeight}" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="ctl:ListRow.HasDivider" Value="True" />
+      <Style Selector="^:nth-child(1)">
+        <Setter Property="ctl:ListRow.HasDivider" Value="False" />
+      </Style>
+      <Style Selector="^ /template/ Separator#PART_GroupRule">
+        <Setter Property="DockPanel.Dock" Value="Top" />
+      </Style>
+    </ControlTheme>
+
+    <!-- A suggestion under a field, as a menu's row. -->
+    <ControlTheme x:Key="SuggestionRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+      <Setter Property="MinHeight" Value="{StaticResource KpMenuHeight}" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Padding" Value="{StaticResource KpMenuRowPadding}" />
+      <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </ControlTheme>
+
     <ControlTheme x:Key="OptionRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Spoken}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -219,7 +243,10 @@
       <Style Selector="^.line-rows">
         <Setter Property="ItemContainerTheme" Value="{StaticResource LineRow}" />
       </Style>
-      <Style Selector="^.history, ^.log-rows">
+      <Style Selector="^.history">
+        <Setter Property="ItemContainerTheme" Value="{StaticResource BoxedListRow}" />
+      </Style>
+      <Style Selector="^.log-rows">
         <Setter Property="ItemContainerTheme" Value="{StaticResource TrailingRuleRow}" />
       </Style>
       <Style Selector="^.items">
@@ -275,6 +302,10 @@
   <!-- A menu's rule is inset equally from both ends, including in submenus and context menus. -->
   <Style Selector="Separator.menu, MenuFlyoutPresenter > Separator, MenuItem > Separator, ContextMenu > Separator">
     <Setter Property="Margin" Value="{StaticResource KpMenuSeparatorMargin}" />
+  </Style>
+
+  <Style Selector="AutoCompleteBox /template/ ListBox#PART_SelectingItemsControl, ctl|UsernameBox /template/ ListBox#PART_SelectingItemsControl">
+    <Setter Property="ItemContainerTheme" Value="{StaticResource SuggestionRow}" />
   </Style>
 
   <Style Selector="Grid.list-row, Grid.item-row">

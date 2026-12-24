@@ -1073,8 +1073,8 @@
                                  SelectedItem="{Binding History.Selected}">
                           <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="itemsvm:EntryRevisionRow">
-                              <Grid Classes="revision-row" ColumnDefinitions="Auto,*,Auto" MinHeight="{DynamicResource KpFieldHeight}">
-                                <TextBlock Grid.Column="0" Classes="size-12-5 revision-when" Foreground="{DynamicResource KpDim}" Text="{Binding When}" VerticalAlignment="Center" />
+                              <Grid Classes="revision-row" ColumnDefinitions="Auto,*,Auto">
+                                <TextBlock Grid.Column="0" Classes="size-13 revision-when" Foreground="{DynamicResource KpMuted}" Text="{Binding When}" VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="1"
                                            x:Name="RevisionChanges"
                                            Text="{Binding Changes}"

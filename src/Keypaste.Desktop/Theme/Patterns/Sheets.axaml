@@ -9,7 +9,6 @@
     Classes:
       Grid.sheets-title                 a title of two parts, Share and the item's name, 5 apart; sheets-title-name the name, at the body's weight
       TextBlock.sheets-sub              the line under the title, meta size in muted, 6 under it
-      Grid.sheets-row                   a boxed table's row: its label 120 wide in muted, its value in the monospace and the ink, 8 apart
       :is(Control).sheets-spaced        a group of a sheet's form, 14 under the one before it
       Panel.sheets-file-frame           the file card's place, 16 under what precedes it; Rectangle.sheets-dashed its dashed hairline once
                                         the file is done with, and ctl:BoxedTable.sheets-file.done the card on no fill inside it
@@ -30,8 +29,7 @@
       TextBlock.sheets-shared-title     a received item's title: 15 in the monospace at the body's weight, 20 under the sub line
       TextBlock.sheets-ask              a question the footer asks before its buttons, meta size in the ink at the body's weight
       ScrollViewer.sheets-rows          a list of rows in a boxed table, 200 high at most
-      Grid.sheets-counts                what an import brings: a kind in muted, its count at the end in the ink, 20 apart;
-                                        ctl:FieldRow.sheets-held the same with a choice after the count, which the row's label names
+      TextBlock.sheets-amount           a boxed row's count of what an import brings, at the value's end
       Grid.sheets-lands                 an item and where it lands, as a group's row; StackPanel.sheets-loss an item left out and why
       TextBlock.sheets-warning-head     a warning's first words, in the ink at the body's weight
       StackPanel.sheets-options         Import's kinds of file, 2 apart, 16 under the sub line: each 40 high, a RadioButton.radio-row
@@ -57,25 +55,6 @@
   <Style Selector="TextBlock.sheets-title-name">
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
-  <Style Selector="Grid.sheets-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsRowGap}" />
-  </Style>
-  <Style Selector="Grid.sheets-row > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.sheets-row > TextBlock.sheets-row-label">
-    <Setter Property="Width" Value="{StaticResource KpSheetsRowLabelWidth}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="Grid.sheets-row > SelectableTextBlock.sheets-row-value">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-  <Style Selector="Grid.sheets-row > ctl|RevealedValue.sheets-row-value">
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
   </Style>
 
   <Style Selector="Grid.sheets-option > TextBlock.count">
@@ -236,7 +215,6 @@
 
   <Style Selector="Grid.sheets-group">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpSheetsGroupHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsGroupPad}" />
   </Style>
   <Style Selector="Grid.sheets-group > CheckBox">
@@ -276,7 +254,6 @@
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsGroupProblemPad}" />
   </Style>
-
   <Style Selector="Grid.sheets-group > TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
@@ -314,33 +291,8 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpSheetsRowsMaxHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
-  <Style Selector="Grid.sheets-counts">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsCountsGap}" />
-  </Style>
-  <Style Selector="Grid.sheets-counts > :is(Control)">
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Grid.sheets-counts > TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ctl|FieldRow.sheets-held">
-    <Setter Property="Margin" Value="0" />
-    <Setter Property="MinHeight" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow.sheets-held /template/ Grid#Columns">
-    <Setter Property="Margin" Value="0" />
-  </Style>
-  <Style Selector="ctl|FieldRow.sheets-held /template/ TextBlock#Label">
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ctl|FieldRow.sheets-held /template/ ContentPresenter#Actions">
-    <Setter Property="Margin" Value="{StaticResource KpSheetsHeldChoiceMargin}" />
-  </Style>
-  <Style Selector="ctl|FieldRow.sheets-held > TextBlock.amount">
+  <Style Selector="TextBlock.cell.sheets-amount">
     <Setter Property="HorizontalAlignment" Value="Right" />
-  </Style>
-  <Style Selector="Grid.sheets-counts > TextBlock.amount, ctl|FieldRow.sheets-held > TextBlock.amount">
-    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="FontFeatures" Value="+tnum" />
   </Style>
   <Style Selector="Run.sheets-folder">
@@ -349,8 +301,7 @@
   </Style>
   <Style Selector="Grid.sheets-lands">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSheetsGroupGap}" />
-    <Setter Property="MinHeight" Value="{StaticResource KpSheetsGroupHeight}" />
-    <Setter Property="Margin" Value="{StaticResource KpSheetsGroupPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpBoxedRowInset}" />
   </Style>
   <Style Selector="Grid.sheets-lands > TextBlock, StackPanel.sheets-loss > TextBlock">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
@@ -370,7 +321,7 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
     <Setter Property="TextWrapping" Value="Wrap" />
-    <Setter Property="Margin" Value="{StaticResource KpSheetsGroupProblemPad}" />
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLossNotePad}" />
   </Style>
   <Style Selector="Grid.sheets-lands > TextBlock.amount">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
@@ -383,6 +334,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="StackPanel.sheets-loss">
+    <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Spacing" Value="{StaticResource KpSheetsLossGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsLossPad}" />
   </Style>

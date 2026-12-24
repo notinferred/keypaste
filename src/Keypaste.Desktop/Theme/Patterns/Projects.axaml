@@ -30,7 +30,6 @@
       ContentControl.item-field-problem.page-end  the line under the row that adds a variable, 8 clear of a notice floating over the page's end
       Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
       ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
-      StackPanel.one-file               the file's table without its File row, so no hairline over Stage
       Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, a hairline over
                                         each and under the last, which ItemsControl.review-lines draws; from-table one that starts under a table,
                                         where StackPanel.review-under-table puts the lines 10 under it or a new stage's name
@@ -255,9 +254,6 @@
     <Setter Property="Width" Value="NaN" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="MaxWidth" Value="{StaticResource KpEnvReviewWidth}" />
-  </Style>
-  <Style Selector="StackPanel.one-file > Border.boxed-row">
-    <Setter Property="BorderThickness" Value="0" />
   </Style>
   <Style Selector="Panel.review-rows">
     <Setter Property="Margin" Value="{StaticResource KpReviewRowsMargin}" />

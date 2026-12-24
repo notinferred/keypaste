@@ -38,7 +38,7 @@
       Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 10 apart and 40 high
       ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
-      Grid.login-row              a login a finding names: its icon, its name and line, 10 apart
+      Grid.login-row              a login a finding names: its icon, its name and line, 9 apart
       StackPanel.fix-steps        how to fix it, 10 apart; Grid.fix-step its number 12 before its words; Border.step-number the
                                   number in a 20 circle on the control fill, in the label size and muted
       Border.table-expander       a table row that opens more rows under it, Per type
@@ -55,7 +55,7 @@
     Suggestions:
       ctl:FieldRow.suggestion     a thing to set up, 58 high; StackPanel.suggestion-actions its button and ×, 16 apart, the × 4 from the table's edge
     Shared links (202):
-      Border.share-row            a link: 52 high at least, 14 in, under a hairline; its Remove shows while pointed at or holding the keyboard
+      Border.share-row            a link: 54 high at least, 14 in; its Remove shows while pointed at or holding the keyboard
       Grid.share-cells            what was shared, its state and its action, 12 apart; confirming for the revoke question's, 8 apart
       StackPanel.share-lines      what was shared, to whom and its receipt, 2 apart
       TextBlock.status            a link's state, muted, in the success or info tone
@@ -304,7 +304,7 @@
     <Setter Property="Spacing" Value="{StaticResource KpFindingPageGap}" />
   </Style>
   <Style Selector="Grid.login-row">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpLoginRowGap}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpIconNameGap}" />
   </Style>
   <Style Selector="Grid.login-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -421,8 +421,6 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Padding" Value="{StaticResource KpShareRowPad}" />
     <Setter Property="MinHeight" Value="{StaticResource KpShareRowHeight}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
   </Style>
   <Style Selector="Grid.share-cells">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpSectionHeadGap}" />

@@ -520,8 +520,6 @@
   </Style>
   <!-- The eye ends flush with the field while its full target stays inside. -->
   <Style Selector="ctl|MaskedInput.field /template/ Button#PART_Eye">
-    <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
-    <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
     <Setter Property="Margin" Value="{StaticResource KpEyeGap}" />
     <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>

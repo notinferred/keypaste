@@ -37,7 +37,7 @@
             <ItemsControl ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="securityvm:SharingRow">
-                  <Border Classes="share-row action-row">
+                  <Border Classes="boxed-row share-row action-row">
                     <Panel VerticalAlignment="Center">
                       <Grid Classes="share-cells confirming" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding $parent[ItemsControl].((securityvm:SharingViewModel)DataContext).CancelRevokeCommand}">
                         <TextBlock Name="RevokeQuestion" Text="{Binding ConfirmText}" Classes="form-text" VerticalAlignment="Center" />
@@ -49,7 +49,7 @@
                       </Grid>
                       <Grid Classes="share-cells" ColumnDefinitions="*,Auto,Auto" IsVisible="{Binding !IsConfirming}">
                         <StackPanel Classes="share-lines">
-                          <TextBlock Classes="mono size-13" Text="{Binding What}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
+                          <TextBlock Classes="mono" Text="{Binding What}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding What}" />
                           <TextBlock Classes="caption" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
                           <TextBlock Name="ShareReceipt" Classes="caption" Text="{Binding Receipt}" TextWrapping="Wrap"
                                      IsVisible="{Binding Receipt, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
