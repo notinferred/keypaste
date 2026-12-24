@@ -593,7 +593,7 @@ public sealed class LongValueTests
     [InlineData(720)]
     public Task A_shown_secret_keeps_its_lines_and_size_as_the_keyboard_comes_to_its_row(int width) => HeadlessSession.On(() =>
     {
-        foreach (var length in new[] { 20, 23, 24, 28, 29, 32, 36, 60 })
+        foreach (var length in new[] { 20, 25, 26, 28, 31, 32, 36, 60 })
         {
             using var shell = new RenderedShell("keypaste-secret-keys-", vault => Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Password = new string('m', length) }).Outcome));
             shell.Window.Width = width;

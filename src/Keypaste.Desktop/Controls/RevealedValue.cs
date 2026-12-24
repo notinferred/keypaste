@@ -80,9 +80,6 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<bool> FillsLinesProperty =
         AvaloniaProperty.Register<RevealedValue, bool>(nameof(FillsLines));
 
-    internal static readonly StyledProperty<double?> LinesFontSizeProperty =
-        AvaloniaProperty.Register<RevealedValue, double?>(nameof(LinesFontSize));
-
     /// <summary>The most lines a value read as lines lays out, or 0 for all of them.</summary>
     internal static readonly StyledProperty<int> MaxLinesProperty =
         AvaloniaProperty.Register<RevealedValue, int>(nameof(MaxLines));
@@ -151,7 +148,7 @@ internal class RevealedValue : Control
     static RevealedValue()
     {
         AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontSizeProperty, FillsLinesProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, FillsLinesProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -215,21 +212,12 @@ internal class RevealedValue : Control
         set => SetValue(MaxLinesProperty, value);
     }
 
-    /// <summary>The size of a shown value that needs more than one line, so it reads as it does while edited; the size of a shorter one when unset.</summary>
-    internal double? LinesFontSize
-    {
-        get => GetValue(LinesFontSizeProperty);
-        set => SetValue(LinesFontSizeProperty, value);
-    }
-
     /// <summary>Whether a shown value's lines end only where the row does or at its own line breaks, as a key's do; words wrap between words.</summary>
     internal bool FillsLines
     {
         get => GetValue(FillsLinesProperty);
         set => SetValue(FillsLinesProperty, value);
     }
-
-    private bool _takesLines;
 
     private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush, FillsLines);
 
@@ -249,7 +237,7 @@ internal class RevealedValue : Control
         set => SetValue(LineHeightProperty, value);
     }
 
-    internal double RenderedFontSize => !IsRevealed ? FontSize : (_takesLines ? LinesFontSize : ShownFontSize) ?? FontSize;
+    internal double RenderedFontSize => !IsRevealed ? FontSize : ShownFontSize ?? FontSize;
 
     internal IBrush? Foreground
     {
@@ -336,14 +324,14 @@ internal class RevealedValue : Control
     /// How many characters of a long secret the cell keeps room for beside its buttons, so a revealed one is seldom cut: as many as fit beside
     /// the hover buttons' words in the item pane of a window at the design's 1280, past its 220 name column.
     /// </summary>
-    internal const int SecretRoom = 28;
+    internal const int SecretRoom = 31;
 
     /// <summary><see cref="SecretRoom"/> while the buttons show their keys too, on Windows and Linux Ctrl R, the widest.</summary>
-    internal const int SecretRoomBesideKeys = 23;
+    internal const int SecretRoomBesideKeys = 25;
 
-    /// <summary>The width a long secret is given in a shown value's face, the same whatever the value holds.</summary>
+    /// <summary>The width a long secret is given in a shown value's face and size, the same whatever the value holds.</summary>
     internal double RoomForASecret(bool besideKeys) =>
-        Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom), isValue: false, ShownFontFamily ?? FontFamily).WidthIncludingTrailingWhitespace;
+        Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom), isValue: false, ShownFontFamily ?? FontFamily, ShownFontSize ?? FontSize).WidthIncludingTrailingWhitespace;
 
     /// <summary>Whether a shown value needs more than the room kept for it beside its row's buttons and their keys.</summary>
     internal bool PassesItsRoom => _shown is not null && WrapsShownValue && !FitsOneLine(RoomForASecret(besideKeys: true));
@@ -454,10 +442,7 @@ internal class RevealedValue : Control
         if (ReadsAsLines)
         {
             var width = Math.Max(1, availableSize.Width - ShownEndInset);
-            _takesLines = false;
-            var beside = FieldCell.GetBesideFirstLine(this);
-            _takesLines = LinesFontSize is not null && !FitsOneLine(width - beside);
-            _lines.Measure(_shown, LinesStyle, width, MaxLines, beside);
+            _lines.Measure(_shown, LinesStyle, width, MaxLines, FieldCell.GetBesideFirstLine(this));
             // The lines wrap in the room the row gives. Asking for their own width would show a value's length in the measures of what holds it.
             return new Size(mask, _lines.Height);
         }
@@ -471,7 +456,7 @@ internal class RevealedValue : Control
             text.MaxTextWidth = wraps;
         }
 
-        return new Size(text.Width, text.Height);
+        return new Size(text.Width, Math.Max(dot.Height, dot.Baseline - text.Baseline + text.Height));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -499,7 +484,7 @@ internal class RevealedValue : Control
         // A shown value in another face stays on the baseline of its row's, so it is level with its label.
         if (ReadsAsLines)
         {
-            _lines.Draw(context, _shown!, LinesStyle, _inView ?? bounds, _takesLines ? 0 : FirstBaseline(LinesStyle with { Face = FontFamily }) - FirstBaseline(LinesStyle));
+            _lines.Draw(context, _shown!, LinesStyle, _inView ?? bounds, FirstBaseline(LinesStyle with { Face = FontFamily }) - FirstBaseline(LinesStyle));
             return;
         }
 
@@ -567,7 +552,7 @@ internal class RevealedValue : Control
                 context.DrawRectangle(background, null, new RoundedRect(face, Token.Of<CornerRadius>("KpRevealRadius")));
             }
 
-            context.DrawText(text, new Point(start, KeepsMaskRoom ? Dot().Dot.Baseline - text.Baseline : 0));
+            context.DrawText(text, new Point(start, Dot().Dot.Baseline - text.Baseline));
         }
     }
 
@@ -588,7 +573,6 @@ internal class RevealedValue : Control
     private void StopShowing()
     {
         _shown = null;
-        _takesLines = false;
         _lines.Forget();
         EffectiveViewportChanged -= OnInViewChanged;
         _inView = null;
@@ -773,16 +757,16 @@ internal class RevealedValue : Control
 
     private double MaskWidth(int dots, double step) => dots == 0 ? 0 : (dots * step) - MaskSpacing;
 
-    private FormattedText Layout(string? drawn = null) => Layout(drawn ?? Rendered, drawn is null, drawn is null ? RenderedFontFamily : FontFamily);
+    private FormattedText Layout(string? drawn = null) => Layout(drawn ?? Rendered, drawn is null, drawn is null ? RenderedFontFamily : FontFamily, drawn is null ? RenderedFontSize : FontSize);
 
-    private FormattedText Layout(string drawn, bool isValue, FontFamily face)
+    private FormattedText Layout(string drawn, bool isValue, FontFamily face, double size)
     {
         var text = new FormattedText(
             drawn,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
             new Typeface(face),
-            isValue ? RenderedFontSize : FontSize,
+            size,
             _shown is null ? MaskBrush ?? Foreground : Foreground);
 
         if (!double.IsNaN(LineHeight))

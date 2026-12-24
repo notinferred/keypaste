@@ -6,6 +6,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
 
@@ -13,7 +14,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// A shown secret is read character by character, so it is in the monospace wherever it is, where 0 and O, and 1, l and I, differ. Its dots
-/// keep their row's face, and a shown note reads as words.
+/// keep their row's face, and a shown note reads as words. Every secret is one size, however long it is and whatever has the keyboard.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class RevealedSecretFaceTests
@@ -47,7 +48,7 @@ public sealed class RevealedSecretFaceTests
 
         detail.EditCommand.Execute(null);
         shell.Settle();
-        Assert.All(shell.Window.GetVisualDescendants().OfType<SecretEditor>().Where(editor => editor.IsEffectivelyVisible && !editor.Classes.Contains("notes-editor")), editor => Assert.Equal(Face("KpMono"), editor.FontFamily));
+        Assert.All(shell.Window.GetVisualDescendants().OfType<SecretEditor>().Where(editor => editor.IsEffectivelyVisible && !editor.Classes.Contains("notes-editor")), editor => Assert.Equal((Face("KpMono"), Token.Of<double>("KpFontSizeMono")), (editor.FontFamily, editor.FontSize)));
         detail.CancelCommand.Execute(null);
         shell.Settle();
 
@@ -85,6 +86,7 @@ public sealed class RevealedSecretFaceTests
                 shell.Settle();
                 Assert.True(cell.IsRevealed, $"{where} did not show a value");
                 shown.Add((cell.Classes.Contains("note"), FaceOf(cell)));
+                Assert.True(cell.RenderedFontSize == (cell.Classes.Contains("note") ? Token.Of<double>("KpFontSizeBody") : cell is SelectableReveal ? Token.Of<double>("KpGeneratorValueFontSize") : Token.Of<double>("KpFontSizeMono")), $"{where} showed {(cell.Classes.Contains("note") ? "a note" : "a secret")} at {cell.RenderedFontSize}");
                 RevealedValue.HideShown();
                 shell.Settle();
                 Assert.Equal(dots, FaceOf(cell));
@@ -118,7 +120,7 @@ public sealed class RevealedSecretFaceTests
                 window.Content = cell;
                 RenderedShell.Drain();
                 cell.BeginReveal();
-                Assert.True(FaceOf(cell) == "KpMono", $"{file} shows a secret with classes \"{classes}\" in {FaceOf(cell)}");
+                Assert.True((FaceOf(cell), cell.RenderedFontSize) == ("KpMono", Token.Of<double>("KpFontSizeMono")), $"{file} shows a secret with classes \"{classes}\" in {FaceOf(cell)} at {cell.RenderedFontSize}");
             }
         }
         finally
