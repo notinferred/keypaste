@@ -55,6 +55,8 @@
   </ControlTheme>
 
   <ControlTheme x:Key="{x:Type ctl:MaskedInput}" TargetType="ctl:MaskedInput">
+    <!-- The eye's highlight reaches past the field's line; the value keeps its own clip. -->
+    <Setter Property="ClipToBounds" Value="False" />
     <Setter Property="MinHeight" Value="{StaticResource KpInputHeight}" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMask}" />
@@ -91,8 +93,8 @@
                                    KeepsMaskRoom="True"
                                    IsHitTestVisible="False" />
               </Panel>
-              <!-- The eye is drawn bare at the field's end: its icon ends where the value's room does, its 24 target reaching into the padding,
-                   never past the field's edge. -->
+              <!-- The eye is drawn bare at the field's end: its icon ends where the value's room does, its 24 target centred on it and
+                   reaching 5 past, into the padding of a field that has some. -->
               <ctl:RevealButton Name="PART_Eye"
                                 Grid.Column="1"
                                 Classes="icon ghost sm"
