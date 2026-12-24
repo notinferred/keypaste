@@ -1370,6 +1370,7 @@
   <data name="AgentRules" xml:space="preserve"><value>agent rules</value></data>
   <data name="AllowedFolders" xml:space="preserve"><value>allowed folders</value></data>
   <data name="BrowserPairings" xml:space="preserve"><value>paired browsers</value></data>
+  <data name="SharedLinksChanged" xml:space="preserve"><value>shared links</value></data>
   <data name="MergeNotSavedAtLock" xml:space="preserve"><value>The merge of {0} wasn’t saved: the vault locked.</value></data>
   <data name="ImportNotSavedAtLock" xml:space="preserve"><value>The import of {0} wasn’t saved: the vault locked.</value></data>
   <data name="NewItemNotSavedAtLock" xml:space="preserve"><value>Your new item wasn’t saved: the vault locked.</value></data>

@@ -4,11 +4,13 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.HardwareKeys;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -17,6 +19,8 @@ namespace Keypaste.Desktop.Tests.Session;
 /// A lock closes the vault for everyone at once, and the change already being saved then still reaches the file: its save finishes on the
 /// copy nobody can reach any more, for at most ten seconds, and the key goes with it. A change still waiting for its turn is refused.
 /// </summary>
+/// <remarks>Alone, because the save gate is the whole process's and a lock refuses a save that finds another test's save holding it.</remarks>
+[Collection(nameof(SaveGateHeld))]
 [Trait("Level", "Integration")]
 public sealed class LockDuringASaveTests
 {
@@ -612,6 +616,93 @@ public sealed class LockDuringASaveTests
         Assert.Single(lost);
     }
 
+    /// <summary>A share link's record is saved as any other change is: the lock waits for it, past the second it gives reads.</summary>
+    [Theory]
+    [InlineData("making")]
+    [InlineData("writing")]
+    public async Task A_share_links_save_finishes_after_the_lock(string at)
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = Opened(fixture, clock);
+        using var server = new FakeShareServer { Now = clock.GetUtcNow() };
+        using var shell = Sharing(session, fixture, clock, server);
+        var sheet = shell.Share!;
+        using var held = Held.At(session.Unlocked!, at);
+        var sharing = Task.Run(() => sheet.CreateCommand.ExecuteAsync(null), Token);
+        held.WaitUntilReached();
+
+        var locking = session.LockAsync(VaultLockReason.Manual);
+        await Eventually.HoldsAsync(() => !session.IsUnlocked, _wait, "the vault stayed open while the link was being saved");
+        await locking.WaitAsync(_wait, Token);
+        clock.Advance(VaultReads.FinishWithin);
+        Assert.False(session.LockFinished.IsCompleted, "the lock did not wait for the link's save");
+        held.Release();
+
+        await sharing.WaitAsync(_wait, Token);
+        await session.LockFinished.WaitAsync(_wait, Token);
+        Assert.Null(sheet.Link);
+        using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        Assert.Equal(Assert.Single(server.Shares).Key, Assert.Single(new ShareStore(file).List()).Id);
+    }
+
+    /// <summary>With one vault open nothing can hold up the change being saved: a share link waits for it, and the lock refuses the link.</summary>
+    [Fact]
+    public async Task A_share_link_made_meanwhile_never_costs_the_change_being_saved()
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = Opened(fixture, clock);
+        using var server = new FakeShareServer { Now = clock.GetUtcNow() };
+        using var shell = Sharing(session, fixture, clock, server);
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+        var vault = session.Unlocked!;
+
+        // Asked for before the change, since a link is not made from a vault that holds unsaved changes.
+        var answered = new TaskCompletionSource();
+        server.Held = answered.Task;
+        var sharing = shell.Share!.CreateCommand.ExecuteAsync(null);
+        using var held = Held.At(vault, "making");
+        var saving = Change(session, "tag");
+        held.WaitUntilReached();
+        vault.AfterSerializing = null;
+        using var linkSaves = Held.At(vault, "writing", only: () => !held.IsThisThread);
+
+        // The answer's continuation, the link's save, runs on the thread that gives it.
+        var sharer = new Thread(answered.SetResult) { IsBackground = true };
+        sharer.Start();
+        var waits = 0;
+        await Eventually.HoldsAsync(
+            () => (waits = server.Shares.Count == 1 && (sharer.ThreadState & ThreadState.WaitSleepJoin) != 0 ? waits + 1 : 0) > 5,
+            _wait,
+            "the link neither saved nor waited for its turn");
+
+        var locking = session.LockAsync(VaultLockReason.Manual);
+        await Eventually.HoldsAsync(() => !session.IsUnlocked, _wait, "the vault stayed open while the change was being saved");
+        held.Release();
+        Assert.Equal(WriteOutcome.Saved, await saving.WaitAsync(_wait, Token));
+        linkSaves.Release();
+
+        await locking.WaitAsync(_wait, Token);
+        await sharing.WaitAsync(_wait, Token);
+        await session.LockFinished.WaitAsync(_wait, Token);
+        Assert.Equal("shared links", Assert.Single(lost).Item);
+        Assert.Empty(server.Shares);
+        using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+        Assert.True(Holds(file, "tag"), "the file does not hold the change");
+        Assert.Empty(new ShareStore(file).List());
+    }
+
+    /// <summary>The window with its share sheet open on the example item.</summary>
+    private static ShellViewModel Sharing(AppVaultSession session, TempVault fixture, ManualClock clock, FakeShareServer server)
+    {
+        TestAccount.SignIn(fixture.Home);
+        var shell = new ShellViewModel(session, fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: clock) { ShareTransport = server };
+        shell.OpenShare(_example);
+        return shell;
+    }
+
     private const string _newPassword = "another long master password";
 
     private static byte[] RandomSecret() => System.Security.Cryptography.RandomNumberGenerator.GetBytes(20);
@@ -662,8 +753,13 @@ public sealed class LockDuringASaveTests
     {
         private readonly ManualResetEventSlim _reached = new();
         private readonly ManualResetEventSlim _release = new();
+        private int _thread;
 
-        internal static Held At(Vault vault, string at, Exception? then = null)
+        /// <summary>Whether the save it holds runs on this thread.</summary>
+        internal bool IsThisThread => Volatile.Read(ref _thread) == Environment.CurrentManagedThreadId;
+
+        /// <summary>Holds the vault's saves there, or only those <paramref name="only"/> picks when asked on a save's own thread.</summary>
+        internal static Held At(Vault vault, string at, Exception? then = null, Func<bool>? only = null)
         {
             var held = new Held();
 
@@ -677,7 +773,13 @@ public sealed class LockDuringASaveTests
             }
             else
             {
-                vault.WhileWriting = _ => held.Hold(then);
+                vault.WhileWriting = _ =>
+                {
+                    if (only is null || only())
+                    {
+                        held.Hold(then);
+                    }
+                };
             }
 
             return held;
@@ -691,6 +793,7 @@ public sealed class LockDuringASaveTests
 
         private void Hold(Exception? then)
         {
+            Volatile.Write(ref _thread, Environment.CurrentManagedThreadId);
             _reached.Set();
             _release.Wait(_wait);
 

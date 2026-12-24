@@ -397,6 +397,23 @@ public sealed class RoutedShareTests : IDisposable
         Assert.DoesNotContain(key, Kept(owner), StringComparison.Ordinal);
     }
 
+    /// <summary>A vault reloaded while the service makes the link records it in the copy open then, not the one it was asked from.</summary>
+    [Fact]
+    public async Task Share_answered_after_the_app_reloaded_the_vault_is_recorded_in_the_open_copy()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        _server.OnRequest = _ =>
+        {
+            _server.OnRequest = null;
+            owner.Reload();
+        };
+
+        _harness.AssertExit(ExitCode.Success, Held("Work/github", "--no-passphrase"));
+
+        Assert.Equal(Assert.Single(_server.Shares).Key, Assert.Single(Recorded()).Id);
+        owner.Edit(vault => Assert.Single(new ShareStore(vault).List()));
+    }
+
     [Fact]
     public async Task Share_whose_copy_fails_ends_the_link_the_app_made_as_a_link_made_here_is()
     {
@@ -443,8 +460,10 @@ public sealed class RoutedShareTests : IDisposable
     /// whether it sees the terminal go before the link is made, at the connection's end, or only when the wait for the receipt
     /// runs out, as on a Windows pipe that reports the terminal gone late (#73).
     /// </summary>
-    [Fact]
-    public async Task Share_whose_terminal_stops_waiting_while_the_link_is_made_is_ended_and_recorded()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Share_whose_terminal_stops_waiting_while_the_link_is_made_is_ended_and_recorded(bool reloads)
     {
         var clock = new ManualClock();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -471,6 +490,12 @@ public sealed class RoutedShareTests : IDisposable
         // The terminal goes away while the service is making the link, as a person's Ctrl+C would.
         await client.DisposeAsync();
         await Task.WhenAny(asking).WaitAsync(_ownerWait, TestContext.Current.CancellationToken);
+
+        if (reloads)
+        {
+            owner.Reload();
+        }
+
         _server.Held = null;
         release.SetResult();
 
@@ -479,6 +504,7 @@ public sealed class RoutedShareTests : IDisposable
         clock.Advance(SessionAuthority.ReceiptWait);
 
         Eventually.Holds(() => Ended() && _server.Shares.Count == 0, _ownerWait, () => $"the link the app made for a terminal that went away was not ended; the service holds {_server.Shares.Count}");
+        Eventually.Holds(() => Recorded().Count == 0, _ownerWait, "the ended link is still recorded");
         Eventually.Holds(
             () => owner.AuditLines().Any(line => line.Contains("keypaste share makes a share link", StringComparison.Ordinal)
                 && (line.Contains("\"undeliverable\"", StringComparison.Ordinal) || line.Contains("\"cancelled\"", StringComparison.Ordinal))),

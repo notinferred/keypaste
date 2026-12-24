@@ -19,7 +19,7 @@ namespace Keypaste.Cli.Tests;
 /// </summary>
 internal sealed class UnlockedOwner : IAsyncDisposable
 {
-    private readonly Vault _vault;
+    private Vault _vault;
     private readonly LaunchPasses _launches;
     private readonly ApprovalGate _gate;
     private readonly AuditLog? _audit;
@@ -158,6 +158,13 @@ internal sealed class UnlockedOwner : IAsyncDisposable
     {
         edit(_vault);
         _vault.Save();
+    }
+
+    /// <summary>Puts a fresh copy of the file in the open vault's place and closes the one before, as the app's reload does.</summary>
+    internal void Reload()
+    {
+        using var before = _vault;
+        _vault = before.Reload();
     }
 
     /// <summary>The owner's log as it holds it open for writing, which File.ReadAllLines cannot share on Windows.</summary>

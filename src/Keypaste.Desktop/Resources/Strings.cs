@@ -1266,6 +1266,7 @@ public static class Strings
     public static string ShareThisItem => Manager.GetString("ShareThisItem", CultureInfo.CurrentUICulture)!;
     public static string Shared => Manager.GetString("Shared", CultureInfo.CurrentUICulture)!;
     public static string SharedLinks => Manager.GetString("SharedLinks", CultureInfo.CurrentUICulture)!;
+    public static string SharedLinksChanged => Manager.GetString("SharedLinksChanged", CultureInfo.CurrentUICulture)!;
     public static string SharedNameActivity => Manager.GetString("SharedNameActivity", CultureInfo.CurrentUICulture)!;
     public static string SharedNameNothingTells => Manager.GetString("SharedNameNothingTells", CultureInfo.CurrentUICulture)!;
     public static string SharedWithMe => Manager.GetString("SharedWithMe", CultureInfo.CurrentUICulture)!;
