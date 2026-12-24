@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -194,6 +195,54 @@ public sealed class PopoverTests
         }
         finally
         {
+            window.Close();
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    [Fact]
+    public Task Nothing_cuts_a_menus_shadow() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shadow-", vault => vault.AddEntry(new VaultEntry { Title = "service", Password = "sample" }));
+        shell.OpenPane();
+        var button = shell.Named<Button>("EntryMenu");
+        var (menu, _) = Menus.Open(button);
+        var card = Menus.Presenter(menu).GetVisualDescendants().OfType<Border>().Single(part => part.Name == "LayoutRoot");
+        var reach = new Rect(card.Bounds.Size).Inflate((Thickness)button.FindResource("KpMenuShadowRoom")!);
+
+        Assert.NotEqual(default, card.BoxShadow);
+        Assert.All(
+            card.GetVisualAncestors().TakeWhile(ancestor => ancestor is not TopLevel).Where(ancestor => ancestor.ClipToBounds),
+            ancestor => Assert.True(
+                new Rect(ancestor.Bounds.Size).Contains(reach.TransformToAABB(card.TransformToVisual(ancestor)!.Value)),
+                $"{ancestor.GetType().Name} cuts the shadow"));
+    });
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    public Task A_secondary_clicks_menu_opens_at_the_pointer_at_the_windows_zoom(int percent) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(percent);
+        var box = new Border { Background = Brushes.Black, Width = 200, Height = 40, Margin = new Thickness(20, 50, 0, 0), ContextFlyout = new PointerMenu { Items = { new MenuItem { Header = "Copy" } } } };
+        var window = new Window { Width = 1150, Height = 800, Content = new ZoomFrame(new Canvas { Children = { box } }) };
+        try
+        {
+            window.Show();
+            WindowInput.Drain();
+            var at = box.TranslatePoint(new Point(50, 20), window)!.Value;
+            window.MouseDown(at, MouseButton.Right);
+            window.MouseUp(at, MouseButton.Right);
+            WindowInput.Drain();
+            var card = Menus.Presenter((MenuFlyout)box.ContextFlyout).GetVisualDescendants().OfType<Border>().Single(part => part.Name == "LayoutRoot");
+            var corner = card.PointToScreen(default);
+            var pressed = window.PointToScreen(at);
+            Assert.InRange(corner.X, pressed.X - 2, pressed.X + 2);
+            Assert.InRange(corner.Y, pressed.Y - 2, pressed.Y + 2);
+        }
+        finally
+        {
+            box.ContextFlyout.Hide();
             window.Close();
             InterfaceZoom.Set(100);
         }

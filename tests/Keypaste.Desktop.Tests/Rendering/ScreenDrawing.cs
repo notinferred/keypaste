@@ -3615,7 +3615,7 @@ internal static partial class ScreenDrawing
         var (menu, drawn) = Menus.Open(window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == button && control.IsEffectivelyVisible));
 
         // A menu that grows in runs on the render clock's real time, which forced ticks barely move, so its frame waits it out.
-        if (menu.FlyoutPresenterClasses.Contains("raised"))
+        if (menu.FlyoutPresenterClasses.Contains("new-item"))
         {
             Menus.WaitOutTheEntrance();
         }

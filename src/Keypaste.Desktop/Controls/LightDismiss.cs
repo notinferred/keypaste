@@ -44,6 +44,7 @@ internal static class LightDismiss
                 }
             });
             InputElement.GotFocusEvent.AddClassHandler<TopLevel>(OnWindowFocused, handledEventsToo: true);
+            InputElement.PointerPressedEvent.AddClassHandler<PopupRoot>(OnShadowPressed);
         }
     }
 
@@ -117,6 +118,15 @@ internal static class LightDismiss
             {
                 box.IsDropDownOpen = false;
             }
+        }
+    }
+
+    // The room round a menu for its shadow belongs to the menu's window, so a press there would otherwise reach nothing and leave it open.
+    private static void OnShadowPressed(PopupRoot root, PointerPressedEventArgs e)
+    {
+        if (root.Parent is Popup { IsLightDismissEnabled: true, Child: { } box } popup && !new Rect(box.Bounds.Size).Contains(e.GetPosition(box)))
+        {
+            popup.Close();
         }
     }
 

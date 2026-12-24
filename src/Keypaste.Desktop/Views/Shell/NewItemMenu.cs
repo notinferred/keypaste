@@ -20,10 +20,10 @@ namespace Keypaste.Desktop.Views.Shell;
 internal static class NewItemMenu
 {
     public static readonly AttachedProperty<bool> OffersTemplatesProperty =
-        AvaloniaProperty.RegisterAttached<MenuFlyout, bool>("OffersTemplates", typeof(NewItemMenu));
+        AvaloniaProperty.RegisterAttached<ButtonMenu, bool>("OffersTemplates", typeof(NewItemMenu));
 
     static NewItemMenu() =>
-        OffersTemplatesProperty.Changed.AddClassHandler<MenuFlyout>((menu, change) =>
+        OffersTemplatesProperty.Changed.AddClassHandler<ButtonMenu>((menu, change) =>
         {
             if (change.NewValue is true)
             {
@@ -32,18 +32,18 @@ internal static class NewItemMenu
 
                 // Never moved sideways to fit: the shadow's room reaches past the window's edge beside New once zoomed, and fitting it would move the menu off New.
                 menu.PlacementConstraintAdjustment &= ~(PopupPositionerConstraintAdjustment.FlipX | PopupPositionerConstraintAdjustment.SlideX | PopupPositionerConstraintAdjustment.ResizeX);
-                menu.FlyoutPresenterClasses.Add("raised");
+                menu.FlyoutPresenterClasses.Add("new-item");
                 menu.Opening += (_, _) => Point(menu);
                 MenuMotion.Attach(menu);
             }
         });
 
-    public static bool GetOffersTemplates(MenuFlyout menu) => menu.GetValue(OffersTemplatesProperty);
+    public static bool GetOffersTemplates(ButtonMenu menu) => menu.GetValue(OffersTemplatesProperty);
 
-    public static void SetOffersTemplates(MenuFlyout menu, bool value) => menu.SetValue(OffersTemplatesProperty, value);
+    public static void SetOffersTemplates(ButtonMenu menu, bool value) => menu.SetValue(OffersTemplatesProperty, value);
 
     // Made before the menu first opens, as the app's other menus are.
-    private static void Build(MenuFlyout menu)
+    private static void Build(ButtonMenu menu)
     {
         menu.Items.Clear();
 
@@ -87,14 +87,14 @@ internal static class NewItemMenu
     }
 
     /// <summary>Points the rows at the shell the menu opens over: its vault's heading and the commands.</summary>
-    private static void Point(MenuFlyout menu)
+    private static void Point(ButtonMenu menu)
     {
         if (menu.Target?.DataContext is not ShellViewModel shell)
         {
             return;
         }
 
-        Popover.Place(menu, (double)menu.Target.FindResource("KpNewMenuGap")!);
+        menu.Gap = (double)menu.Target.FindResource("KpNewMenuGap")!;
 
         foreach (var item in menu.Items.OfType<MenuItem>())
         {
