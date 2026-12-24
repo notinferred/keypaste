@@ -39,6 +39,6 @@ public sealed class EnvProfileCellTests
 
     private static EnvProfileCell Cell(params EnvProblem[] problems) => new("dev", EnvCellState.Unusable, problems, null, new RelayCommand(() => { }))
     {
-        Holders = [new EnvPickChoice("one", string.Empty, new AsyncRelayCommand(() => Task.CompletedTask)), new EnvPickChoice("two", string.Empty, new AsyncRelayCommand(() => Task.CompletedTask))],
+        Holders = [new EnvPickChoice("one", string.Empty, false, new AsyncRelayCommand(() => Task.CompletedTask)), new EnvPickChoice("two", string.Empty, false, new AsyncRelayCommand(() => Task.CompletedTask))],
     };
 }

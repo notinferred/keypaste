@@ -4,7 +4,11 @@ namespace Keypaste.Core;
 /// <param name="Name">The environment's name.</param>
 /// <param name="IsProtected">Whether every release through a session is asked about live (<see cref="EnvProfileNames.IsProtected"/>).</param>
 /// <param name="Members">The entries whose own tag puts them in it, in ordinal order of path.</param>
-public sealed record ProjectEnvironment(string Name, bool IsProtected, IReadOnlyList<EntryName> Members);
+public sealed record ProjectEnvironment(string Name, bool IsProtected, IReadOnlyList<EntryName> Members)
+{
+    /// <summary>Each item of <see cref="Members"/> with its UUID, for a person's screen, so two of one name are both listed and each is reached as itself.</summary>
+    public IReadOnlyList<EntryName> Items { get; init; } = Members;
+}
 
 /// <summary>One project: the entries tagged for it.</summary>
 /// <param name="Name">The project's name.</param>
@@ -49,7 +53,7 @@ public sealed record ProjectMembership(string Project, string Environment)
 /// </remarks>
 public sealed class ProjectCatalog
 {
-    private readonly Dictionary<EntryName, List<ProjectMembership>> _memberships = [];
+    private readonly Dictionary<EntryName, List<(ProjectMembership Membership, string? Item)>> _memberships = [];
 
     private ProjectCatalog(IReadOnlyList<ProjectListing> projects, IReadOnlyList<ProjectTagProblem> problems)
     {
@@ -60,9 +64,9 @@ public sealed class ProjectCatalog
         {
             foreach (var environment in project.Environments)
             {
-                foreach (var member in environment.Members)
+                foreach (var member in environment.Items)
                 {
-                    (_memberships.TryGetValue(member, out var found) ? found : _memberships[member] = []).Add(new ProjectMembership(project.Name, environment.Name));
+                    (_memberships.TryGetValue(member, out var found) ? found : _memberships[member] = []).Add((new ProjectMembership(project.Name, environment.Name), member.Uuid));
                 }
             }
         }
@@ -103,13 +107,15 @@ public sealed class ProjectCatalog
     public IReadOnlyList<ProjectTagProblem> Problems { get; }
 
     /// <summary>Every environment an entry's own tags put it in, in the order <see cref="Projects"/> lists them.</summary>
-    /// <param name="entry">The entry.</param>
+    /// <param name="entry">The entry; with its UUID, that item's own alone when another shares its name.</param>
     /// <returns>Its environments; empty for an entry in none.</returns>
     public IReadOnlyList<ProjectMembership> EnvironmentsOf(EntryName entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
 
-        return _memberships.TryGetValue(entry, out var found) ? found : [];
+        return _memberships.TryGetValue(entry, out var found)
+            ? [.. found.Where(held => entry.Uuid is null || string.Equals(held.Item, entry.Uuid, StringComparison.Ordinal)).Select(held => held.Membership).Distinct()]
+            : [];
     }
 
     /// <summary>The environments an entry serves besides one, in the order <see cref="EnvironmentsOf"/> gives: what else a write to it changes.</summary>
@@ -172,7 +178,7 @@ public sealed class ProjectCatalog
 
         foreach (var entry in snapshot.Entries)
         {
-            var name = entry.Name;
+            var name = entry.Name with { Uuid = entry.Uuid };
 
             if (ReservedGroups.IsReserved(name.GroupPath))
             {
@@ -202,7 +208,10 @@ public sealed class ProjectCatalog
                         .Select(environment => new ProjectEnvironment(
                             environment.Key,
                             EnvProfileNames.IsProtected(environment.Key),
-                            [.. environment.Value.Distinct().OrderBy(entry => Path(entry), StringComparer.Ordinal)])),
+                            [.. environment.Value.Distinct().Select(entry => entry with { Uuid = null }).OrderBy(entry => Path(entry), StringComparer.Ordinal)])
+                        {
+                            Items = [.. environment.Value.DistinctBy(entry => (entry, entry.Uuid)).OrderBy(entry => Path(entry), StringComparer.Ordinal)],
+                        }),
                 ]));
 
         return new ProjectCatalog(

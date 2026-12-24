@@ -1,8 +1,8 @@
 namespace Keypaste.Core;
 
 /// <summary>
-/// What adding or removing project tags on one entry does, shown to the person before it is written
-///: the environment it reaches, the fields that join or leave it and, for each field that joins
+/// What adding or removing project tags on one entry does, shown to the person before it is written:
+/// the environment it reaches, the fields that join or leave it and, for each field that joins
 /// holding a KeePass placeholder, what the placeholder fills in, never a value.
 /// </summary>
 /// <param name="Entry">The entry.</param>
@@ -18,16 +18,7 @@ public sealed record ProjectTagChange(EntryName Entry, IReadOnlyList<string> Tag
 {
     private ProjectTag Read { get; } = Read;
 
-    private IReadOnlyList<string> Fields { get; } = Fields;
-
-    /// <summary>The stage the tags name, sanitized for display; null for a malformed tag.</summary>
-    public string? ShownStage => Read.Environment is { } stage ? EntryNameSanitizer.Sanitize(stage).Text : null;
-
-    /// <summary>Whether the first tag makes every agent request for the entry ask live, as <see cref="ProjectTag.Protects"/> says.</summary>
-    public bool Protects => Read.Protects;
-
-    /// <summary>The fields that join or leave, sanitized and joined by commas; null when none does.</summary>
-    public string? FieldNames => Fields.Count == 0 ? null : string.Join(", ", Fields.Select(name => EntryNameSanitizer.Sanitize(name).Text));
+    private string? FieldNames => Fields.Count == 0 ? null : string.Join(", ", Fields.Select(name => EntryNameSanitizer.Sanitize(name).Text));
 
     /// <summary>
     /// For each of <see cref="Fields"/> whose value holds a KeePass placeholder, what it fills in from the entry

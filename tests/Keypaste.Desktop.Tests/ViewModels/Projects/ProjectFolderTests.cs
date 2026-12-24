@@ -55,14 +55,12 @@ public sealed class ProjectFolderTests : IDisposable
         {
             var unlinked = Open(before);
             Assert.Null(unlinked.Folder.Folder);
-            Assert.Null(unlinked.Folder.ReferencePath);
         }
 
         using var screen = MappedScreen();
         var folder = screen.OpenProject!.Folder;
 
         Assert.Equal(_folder, folder.Folder);
-        Assert.Equal(Path.Combine(_folder, EnvReferenceFile.FileName), folder.ReferencePath);
         Assert.False(File.Exists(Path.Combine(_fixture.Home, "projects.json")));
     }
 
@@ -627,8 +625,8 @@ public sealed class ProjectFolderTests : IDisposable
     }
 
     /// <summary>
-    /// Renaming a stage in place moves its tags and home and, when asked, the folder's references,
-    /// says when protection changes, and tells the approver so a terminal allowed the old stage asks again.
+    /// Renaming a stage in place moves its tags and home and the folder's references,
+    /// asks first when protection drops, and tells the approver so a terminal allowed the old stage asks again.
     /// </summary>
     [Fact]
     public void Renaming_a_stage_moves_the_folders_references_and_ends_its_terminal_grants()
@@ -637,8 +635,8 @@ public sealed class ProjectFolderTests : IDisposable
         _session.Unlocked!.Save();
         AllowFolder();
         File.WriteAllText(Path.Combine(_folder, EnvReferenceFile.FileName), "API_KEY=kp://acme-api/prod/API_KEY\n");
-        List<(string Project, string Stage)> ended = [];
-        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { StageRenamed = (project, stage) => ended.Add((project, stage)) });
+        List<(string Project, string? Stage)> ended = [];
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new() { TerminalGrantsOf = (project, stage) => () => ended.Add((project, stage)) });
         screen.OpenCommand.Press("acme-api");
         var project = screen.OpenProject!;
         var prod = project.Columns.Single(column => column.Name == "prod");
@@ -648,13 +646,14 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.True(project.Columns.Single(column => column.Name == "prod").IsRenaming);
         project.StageRenameTo = "Q A";
         Assert.Equal("q-a", project.StageRenameTo);
-        Assert.Contains("q-a is not a protected name: prod's values stop being asked about every time.", project.StageRenameLines);
-        Assert.Equal("Update the reference in " + ProjectFolderViewModel.ShownPath(Path.Combine(_folder, EnvReferenceFile.FileName)), project.StageReferenceUpdate);
         project.StageRenameTo = "dev";
         Assert.Equal("dev is already a stage of acme-api.", project.StageRenameProblem);
         Assert.False(project.ConfirmRenameStageCommand.CanExecute(null));
         project.StageRenameTo = "q-a";
 
+        project.ConfirmRenameStageCommand.Press();
+        Assert.Equal("q-a isn't protected: agents stop being asked.", project.Loosening?.Warning);
+        Assert.Empty(ended);
         project.ConfirmRenameStageCommand.Press();
 
         Assert.Null(screen.Error);
@@ -662,6 +661,33 @@ public sealed class ProjectFolderTests : IDisposable
         Assert.Equal(["dev", "q-a"], project.Columns.Select(column => column.Name));
         Assert.Equal("API_KEY=kp://acme-api/q-a/API_KEY\n", File.ReadAllText(Path.Combine(_folder, EnvReferenceFile.FileName)));
         Assert.Equal([("acme-api", "prod")], ended);
+    }
+
+    /// <summary>Renaming the project ends what its old name was allowed: found while it still has that name, ended once the new one is saved.</summary>
+    [Fact]
+    public void Renaming_a_project_ends_its_terminal_grants()
+    {
+        List<(string Project, string? Stage, string Then)> found = [];
+        List<string> ended = [];
+        string Named() => string.Join(", ", ProjectCatalog.Read(_session.Unlocked!).Names);
+        using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
+        {
+            TerminalGrantsOf = (project, stage) =>
+            {
+                found.Add((project, stage, Named()));
+                return () => ended.Add(Named());
+            },
+        });
+        screen.OpenCommand.Press("acme-api");
+        var project = screen.OpenProject!;
+
+        project.BeginRenameCommand.Press();
+        project.RenameTo = "billing";
+        project.ConfirmRenameCommand.Press();
+
+        Assert.Equal("billing", screen.OpenProject?.Name);
+        Assert.Equal([("acme-api", null, "acme-api")], found);
+        Assert.Equal(["billing"], ended);
     }
 
     /// <summary>Allows the project's folder on this computer, as its sealed file's first use or Move into keypaste does.</summary>

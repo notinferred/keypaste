@@ -460,6 +460,54 @@ public sealed class WriteThroughSessionTests
         Assert.DoesNotContain("MINE", TitlesOnDisk(fixture));
     }
 
+    /// <summary>An edit refused halfway leaves nothing of itself for the next save, a reload or a lock to carry, on an item that was there before it too.</summary>
+    [Fact]
+    public void An_edit_refused_halfway_is_carried_by_no_save_reload_or_lock()
+    {
+        using var fixture = new TempVault();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        Unlock(session, fixture);
+        var kept = EntryName.Of(session.Unlocked!.ReadEntries()[0]);
+
+        Refuse();
+        Assert.Equal(WriteOutcome.Saved, session.Write(vault => Add(vault, "NEXT"), added => added).Outcome);
+        AssertNothingLeft();
+
+        Refuse();
+        Assert.Equal(ReloadOutcome.Reloaded, session.Reload().Outcome);
+        AssertNothingLeft();
+
+        Refuse();
+        session.Lock(VaultLockReason.Manual);
+        Unlock(session, fixture);
+        AssertNothingLeft();
+
+        void Refuse()
+        {
+            Assert.Equal(WriteOutcome.Failed, session.Write(Halfway, added => added).Outcome);
+            AssertNothingLeft();
+            Assert.False(session.HasUnsaved);
+        }
+
+        bool Halfway(Vault vault)
+        {
+            Add(vault, "HALF");
+            Assert.True(vault.AddTag(kept, "half"));
+            throw new VaultException("refused halfway");
+        }
+
+        void AssertNothingLeft()
+        {
+            using var onDisk = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+
+            foreach (var vault in (Vault[])[session.Unlocked!, onDisk])
+            {
+                Assert.Null(vault.Find("HALF"));
+                Assert.DoesNotContain("half", vault.Tags(kept)!);
+            }
+        }
+    }
+
     /// <summary>An edit whose own save another program's save refused, but which the merge then wrote, is saved and stays.</summary>
     [Fact]
     public async Task An_edit_a_merge_wrote_is_not_taken_back()

@@ -683,10 +683,15 @@ internal class RevealedValue : Control
         InvalidateMeasure();
     }
 
-    /// <summary>How wide a shown value may be drawn: the control's own width, or with a face, up to the clipping ancestor's edge.</summary>
+    /// <summary>How wide a shown value may be drawn: the control's own width, inside the insets of a face that hugs it, or with another face, up to the clipping ancestor's edge.</summary>
     private double Room(double own)
     {
-        if (RevealBackground is null || HugsShownValue)
+        if (HugsShownValue)
+        {
+            return Math.Max(0, own - (2 * RevealInset));
+        }
+
+        if (RevealBackground is null)
         {
             return Math.Max(0, own);
         }

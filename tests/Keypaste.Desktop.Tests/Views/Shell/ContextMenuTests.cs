@@ -324,7 +324,7 @@ public sealed class ContextMenuTests
 
         var (menu, _) = shell.OpenMenu("ProjectMore");
         Assert.Equal(
-            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "Rotate seal key…", "-", "Rename project…", "Delete project…"],
+            ["Add an item to dev…", "Items in each stage…", "Rename stage…", "Export .env.keypaste…", "Rotate seal key…", "-", "Rename project…", "-", "Remove stage…", "Delete project…"],
             menu.Items.Where(item => item is not MenuItem { IsVisible: false }).Select(item => item is MenuItem { Header: string header } ? header : "-"));
         var rows = menu.Items.OfType<MenuItem>().Where(row => row.Command is not null).ToList();
         Assert.All(rows, row =>
@@ -332,7 +332,7 @@ public sealed class ContextMenuTests
             var icon = Assert.IsType<KpIcon>(row.Icon);
             Assert.True(icon.TryFindResource("Icon." + icon.Icon, out _), $"{row.Header} has no icon");
         });
-        Assert.Equal(["trash"], rows.Select(Appearance).Where(command => command.Danger).Select(command => command.Icon));
+        Assert.Equal(["trash", "trash"], rows.Select(Appearance).Where(command => command.Danger).Select(command => command.Icon));
         string[] shared = ["Export .env.keypaste…", "Rename project…", "Delete project…"];
         var commands = AppMenu.Context(
         [
@@ -350,8 +350,8 @@ public sealed class ContextMenuTests
 
         var (again, _) = shell.OpenMenu("ProjectMore");
         Choose(again, "Delete project…");
-        Assert.True(screen.OpenProject.IsConfirmingDelete);
-        Assert.Equal("braces", screen.OpenProject.DeleteRows[0].Icon);
+        Assert.True(screen.OpenProject.IsConfirmingRemoval);
+        Assert.Equal("braces", screen.OpenProject.Removal!.Rows[0].Icon);
     });
 
     /// <summary>With nothing to warn about, the agents list's title sits in the first 44 px under the title bar, as the items list's does, with no empty notice band above it.</summary>
@@ -453,8 +453,6 @@ public sealed class ContextMenuTests
         Assert.True(project.IsRenaming);
         var name = shell.Named<TextBox>("RenameTo");
         Assert.True(name.IsFocused);
-        Assert.Contains("field", name.Classes);
-        Assert.Equal(34, name.Bounds.Height);
         WindowInput.Escape(shell.Window);
         Assert.False(project.IsRenaming);
         Assert.Equal("billing", project.Name);

@@ -18,7 +18,7 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, FolderI
     // Before the first seal a project may have no ID. Bind the choice to its actual members through each save.
     private IReadOnlyList<(string Stage, string? Item)> MembersIn(Vault vault) =>
         ProjectCatalog.Read(vault).Find(Project) is { } listing
-            ? [.. listing.Environments.SelectMany(stage => stage.Members.Select(item => (stage.Name, vault.EntryUuid(item))))]
+            ? [.. listing.Environments.SelectMany(stage => stage.Items.Select(item => (stage.Name, item.Uuid)))]
             : [];
 
     internal bool Matches(Vault vault) =>

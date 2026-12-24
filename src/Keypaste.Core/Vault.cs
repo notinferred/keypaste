@@ -2718,6 +2718,16 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The items each live item references, by UUID, by name or by a text that could find them, by the referencing item's own UUID; no value leaves the read.</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<string>> ReadReferences()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _interop.ReadReferences();
+        }
+    }
+
     /// <summary>Every live entry outside keypaste's own groups as a search names it, but only while this vault holds exactly what its file holds.</summary>
     /// <param name="showsUsername">Whether the rules let the agent see text values, which a username is, without asking (<see cref="Agents.AgentRules.Shows"/>); when not, no username is read.</param>
     /// <param name="showsLinkedHosts">Whether Settings shows agents hosts and references (<see cref="Agents.AgentRules.ShowsLinkedHosts"/>); when not, no host field or reference is read.</param>

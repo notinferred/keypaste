@@ -32,6 +32,9 @@ internal sealed record EnvProfileColumn(string Name, bool IsProtected, bool IsSe
 
     internal bool CanRename => Rename is not null;
 
+    /// <summary>Remove stage…, from its menu; none for dev, or for a stage no item is in yet.</summary>
+    internal RelayCommand? Remove { get; init; }
+
     internal bool HasMissing => MissingCount > 0;
 
     /// <summary>What a screen reader hears for the row, including the count of missing values.</summary>

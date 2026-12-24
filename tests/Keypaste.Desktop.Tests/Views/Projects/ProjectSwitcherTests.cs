@@ -199,6 +199,21 @@ public sealed class ProjectSwitcherTests
         Assert.True(shell.Named<TextBox>("NewProjectName").IsFocused, "New project's name did not take the keyboard");
     });
 
+    [Theory]
+    [InlineData(859)]
+    [InlineData(1000)]
+    public Task Widening_the_window_hands_the_keyboard_to_the_projects_row(int narrow) => HeadlessSession.On(() =>
+    {
+        using var shell = At(narrow);
+        Assert.True(Name(shell).Focus());
+
+        shell.Window.Width = 1400;
+        shell.Frame();
+        shell.Settle();
+        var row = shell.Named<ListBox>("Nav").ContainerFromItem(shell.Shell.SelectedSidebarRow!);
+        Assert.True(row?.IsFocused, $"the name became text and left the keyboard on {shell.Window.FocusManager!.GetFocusedElement()?.GetType().Name ?? "nothing"}");
+    });
+
     [Fact]
     public Task A_screen_reader_hears_the_project_and_its_menu_and_presses_it_open() => HeadlessSession.On(() =>
     {

@@ -74,6 +74,10 @@ internal sealed class CopyableValue : FieldCell
     internal static readonly StyledProperty<string?> CopyWordProperty =
         AvaloniaProperty.Register<CopyableValue, string?>(nameof(CopyWord));
 
+    /// <summary>A control after its own actions, such as the field's ⋯ menu.</summary>
+    internal static readonly StyledProperty<Control?> MoreProperty =
+        AvaloniaProperty.Register<CopyableValue, Control?>(nameof(More));
+
     /// <summary>The clock <see cref="CheckShownFor"/> and a revealed value's time run on, inherited so a test can set it on a window.</summary>
     internal static readonly AttachedProperty<TimeProvider> ClockProperty =
         AvaloniaProperty.RegisterAttached<CopyableValue, Control, TimeProvider>("Clock", TimeProvider.System, inherits: true);
@@ -153,6 +157,12 @@ internal sealed class CopyableValue : FieldCell
     {
         get => GetValue(WordsProperty);
         set => SetValue(WordsProperty, value);
+    }
+
+    internal Control? More
+    {
+        get => GetValue(MoreProperty);
+        set => SetValue(MoreProperty, value);
     }
 
     internal string? CopyWord
@@ -257,6 +267,20 @@ internal sealed class CopyableValue : FieldCell
         else if (change.Property == KeyHintsProperty)
         {
             _reveal.KeyHint = KeyHints ? Platform.ShortcutText.Chord("R") : null;
+        }
+        else if (change.Property == MoreProperty)
+        {
+            var buttons = (StackPanel)Actions!;
+
+            if (change.OldValue is Control before)
+            {
+                buttons.Children.Remove(before);
+            }
+
+            if (change.NewValue is Control more)
+            {
+                buttons.Children.Add(more);
+            }
         }
         else if (change.Property == ClickIconProperty)
         {

@@ -3088,7 +3088,7 @@ internal static partial class ScreenDrawing
         project.CancelRenameCommand.Execute(null);
         project.BeginDeleteCommand.Execute(null);
         Save(window, output, "49b-env-delete");
-        project.CancelDeleteCommand.Execute(null);
+        project.CancelRemovalCommand.Execute(null);
 
         // A .env from anywhere, with its two choices.
         var downloads = Directory.CreateDirectory(Path.Combine(demo.Home, "downloads")).FullName;
@@ -3102,10 +3102,13 @@ internal static partial class ScreenDrawing
         Save(window, output, "49e-env-import-new-stage");
         project.Folder.CancelMoveCommand.Execute(null);
 
-        // A stage renamed in place, from a double-click on its tab: prod to release stops it being protected, and says so.
+        // A stage renamed in its row: prod to release stops it being protected, which its sheet asks about first.
         project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
         project.StageRenameTo = "release";
         Save(window, output, "49f-env-stage-rename");
+        project.ConfirmRenameStageCommand.Execute(null);
+        Save(window, output, "49h-env-stage-rename-unprotected");
+        project.CancelLooseningCommand.Execute(null);
         project.StageRenameTo = "staging";
         Save(window, output, "49g-env-stage-rename-taken");
         project.CancelRenameStageCommand.Execute(null);
@@ -3129,17 +3132,12 @@ internal static partial class ScreenDrawing
         project.Folder.CancelMoveCommand.Press();
 
         project.Environments[0].AddEntry.Press();
-        project.ChosenEntry = project.EntryCandidates[0];
         Save(window, output, "46-env-add-entry");
         project.CancelAddEntryCommand.Press();
 
         project.BeginReplace(project.Variables.First(row => row.Key == "DATABASE_URL"));
         Save(window, output, "46b-env-replace");
         project.CancelReplaceCommand.Press();
-
-        project.Environments.Single(environment => environment.Name == "staging").Members[^1].Remove.Press();
-        Save(window, output, "47-env-remove-entry");
-        project.CancelTagChangeCommand.Press();
 
         // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
         project.SelectedProfile = "qa";

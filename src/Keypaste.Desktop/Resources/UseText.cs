@@ -395,16 +395,11 @@ internal static class UseText
 
     internal static string MovedIntoStage(string keys, string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.MovedValueIntoValue, keys, item, stage);
 
-    /// <summary>"From .env.staging", the From column's heading naming the item most variables come from.</summary>
-    internal static string FromItem(string item) => string.Format(CultureInfo.CurrentCulture, Strings.FromValue, item);
+    /// <summary>A project tag whose stage is cased wrong: "Resend's tag env:acme-api:Prod isn't a stage name, so no stage reads it".</summary>
+    internal static string TagIsNotAStage(string item, string tag) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesTagValueIsntAStageName, item, tag);
 
-    /// <summary>What adding an item with no variables to a stage does.</summary>
-    internal static string NoVariablesToAdd(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueHasNoVariablesToAddToValue, item, stage);
-
-    internal static string AddsVariables(string item, string variables, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAddsValueToValue, item, variables, stage);
-
-    /// <summary>A project tag whose stage is cased wrong: ".env's tag Prod isn't a stage name."</summary>
-    internal static string TagIsNotAStage(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ValuesTagValueIsntAStageName, item, stage);
+    /// <summary>"Resend is in prod now.", once its tag names a stage.</summary>
+    internal static string ItemIsInStage(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ItemIsInStageValue, item, stage);
 
     internal static string ChangeTo(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.ChangeToValue, stage);
 
@@ -624,8 +619,8 @@ internal static class UseText
     /// <summary>"replaces the current value, also changes prod": a line's status and the other stages it changes.</summary>
     internal static string StatusAnd(string change, string also) => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndAlso, change, also);
 
-    /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing.</summary>
-    internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Select(note => note switch
+    /// <summary>What reading a file changed or kept in one value, a sentence for each and never the value; empty when nothing, as for a comment after a quoted value, which is whole.</summary>
+    internal static string Reading(IReadOnlyList<DotEnvNoteKind> notes) => string.Join(' ', notes.Where(note => note != DotEnvNoteKind.CommentAfterQuotes).Select(note => note switch
     {
         DotEnvNoteKind.InlineCommentRemoved => Strings.ReadingLeftOutComment,
         DotEnvNoteKind.LiteralInterpolation => string.Format(CultureInfo.CurrentCulture, Strings.ReadingKeptLiteral, "$NAME", "${NAME}"),
@@ -737,13 +732,85 @@ internal static class UseText
     /// <summary>"Deleted acme-api."</summary>
     internal static string DeletedEnvironment(string name) => string.Format(CultureInfo.CurrentCulture, Strings.DeletedProjectValue, name);
 
+    /// <summary>"More actions for RESEND_API_KEY", a variable's ⋯ menu to a screen reader.</summary>
+    internal static string MoreActionsFor(string name) => string.Format(CultureInfo.CurrentCulture, Strings.MoreActionsForValue, name);
+
+    /// <summary>"Open Resend".</summary>
+    internal static string OpenNamed(string item) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, item);
+
+    /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
+    internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
+
+    /// <summary>"Took Resend out of dev. The item and its fields stay."</summary>
+    internal static string TookOut(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutValue, item, stage);
+
+    /// <summary>The same once no protected stage holds the item: whether an agent still has to ask is then its rules' to say, an answer kept with Always allow included.</summary>
+    internal static string TookOutOfProtection(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutOfProtectionValue, item, stage);
+
+    /// <summary>"Tag an item from your vault into dev", over the search that adds one.</summary>
+    internal static string TagAnItemInto(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TagAnItemIntoValue, stage);
+
+    /// <summary>"in staging, prod", the stages that hold an item already; empty for none.</summary>
+    internal static string InStages(IReadOnlyList<string> stages) => stages.Count == 0 ? string.Empty : string.Format(CultureInfo.CurrentCulture, Strings.InStagesValue, string.Join(", ", stages));
+
+    /// <summary>"Added Resend to dev: RESEND_API_KEY.", or that it has no variables.</summary>
+    internal static string AddedItem(string item, string stage, IReadOnlyList<string> variables) => variables.Count == 0
+        ? string.Format(CultureInfo.CurrentCulture, Strings.AddedItemWithoutVariables, item, stage)
+        : string.Format(CultureInfo.CurrentCulture, Strings.AddedItemWithVariables, item, stage, FirstNames(variables));
+
+    /// <summary>"Rename prod to release?"</summary>
+    internal static string RenameStageQuestion(string stage, string renamed) => string.Format(CultureInfo.CurrentCulture, Strings.RenameStageQuestion, stage, renamed);
+
+    /// <summary>"release isn't protected: agents stop being asked."</summary>
+    internal static string StageIsntProtected(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.StageIsntProtected, stage);
+
+    /// <summary>"Postgres and Resend get the new tag."</summary>
+    internal static string GetTheNewTag(IReadOnlyList<string> items) =>
+        string.Format(CultureInfo.CurrentCulture, items.Count == 1 ? Strings.GetsTheNewTag : Strings.GetTheNewTag, FirstNames(items));
+
+    /// <summary>"Rename to release".</summary>
+    internal static string RenameToName(string name) => string.Format(CultureInfo.CurrentCulture, Strings.RenameToName, name);
+
+    /// <summary>"Postgres and Resend", or three names and how many more, so what is said of many stays one sentence.</summary>
+    internal static string FirstNames(IReadOnlyList<string> names) => names.Count <= 4
+        ? Listed(names)
+        : $"{string.Join(", ", names.Take(3))} {AndMore(names.Count - 3)}";
+
+    /// <summary>What Undo of a tag change says when the item is no longer as it was.</summary>
+    internal static string CouldNotUndoTags(string item) => string.Format(CultureInfo.CurrentCulture, Strings.CouldNotUndoTagsValue, item);
+
+    /// <summary>"Remove the prod stage?"</summary>
+    internal static string RemoveStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveStageValue, stage);
+
+    /// <summary>What removing a stage no value was typed in does.</summary>
+    internal static string RemovesStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageValue, stage);
+
+    /// <summary>What removing a stage does to the values typed in it.</summary>
+    internal static string RemovesStageToTrash(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageToTrashValue, stage);
+
+    /// <summary>The same in a vault that keeps no Trash.</summary>
+    internal static string RemovesStageErasing(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovesStageErasingValue, stage);
+
+    /// <summary>A value typed in the stage: "typed in prod · to Trash".</summary>
+    internal static string TypedInToTrash(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TypedInToTrashValue, stage);
+
+    /// <summary>The same in a vault that keeps no Trash: "typed in prod · erased".</summary>
+    internal static string TypedInErased(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TypedInErasedValue, stage);
+
+    /// <summary>"Remove prod", the button.</summary>
+    internal static string RemoveNamed(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveValue, stage);
+
+    /// <summary>"Removed prod."</summary>
+    internal static string RemovedStage(string stage) => string.Format(CultureInfo.CurrentCulture, Strings.RemovedStageValue, stage);
+
+    /// <summary>What a list's last line counts: <c>and 2 more</c>.</summary>
+    internal static string AndMore(int count) => string.Format(CultureInfo.CurrentCulture, Strings.AndValueMore, Count(count));
+
+    /// <summary>"1 linked value", "4 linked values".</summary>
+    internal static string LinkedValues(int count) => Plural(count, Strings.LinkedValuesOne, Strings.LinkedValues);
+
     /// <summary>"Renamed acme-api to billing."</summary>
     internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedProjectValue, from, to);
-
-    /// <summary>"Update 3 references in ~/code/acme-api/.env.keypaste".</summary>
-    internal static string UpdateReferences(int count, string path) => count == 1
-        ? string.Format(CultureInfo.CurrentCulture, Strings.UpdateOneReferenceValue, path)
-        : string.Format(CultureInfo.CurrentCulture, Strings.UpdateReferencesValue, count, path);
 
     /// <summary>"Line 3", for a line of a paste that names no variable.</summary>
     internal static string Line(int line) => string.Format(CultureInfo.CurrentCulture, Strings.LineValue, line);

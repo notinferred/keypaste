@@ -5,6 +5,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Xunit;
 
@@ -399,6 +400,51 @@ public sealed class SessionAuthorityShellTests : IDisposable
 
         Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(Load(), Token))?.Set.Outcome);
         Assert.Equal(2, _fixture.Channel.Asked);
+    }
+
+    /// <summary>A project made under a name another project had is not the one the person allowed, even when nothing told the owner of the rename, as a change made by another program does not.</summary>
+    [Fact]
+    public async Task A_new_project_under_a_renamed_projects_name_is_asked_about()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+
+        await using (var client = await AttachedAsync(owner))
+        {
+            Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(Load(), Token))?.Set.Outcome);
+        }
+
+        Assert.True(ProjectRename.Preview(_vault, "billing", "payments").TryApply(_vault, out var problem), problem);
+        ProjectVariables.Set(_vault, "billing", "TOKEN", "another-project");
+        ProjectVariables.Set(_vault, "billing", "DATABASE_URL", "another-project");
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.Denied;
+
+        await using (var again = await AttachedAsync(owner))
+        {
+            Assert.Equal(EnvOutcome.Declined, (await again.LoadShellAsync(Load(), Token))?.Set.Outcome);
+        }
+
+        Assert.Equal(2, _fixture.Channel.Asked);
+    }
+
+    /// <summary>What a project's grants are held under is read before a rename, so its old name still finds them after.</summary>
+    [Fact]
+    public async Task A_projects_grants_read_before_its_rename_end_after_it()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+
+        await using (var client = await AttachedAsync(owner))
+        {
+            Assert.Equal(EnvOutcome.Resolved, (await client.LoadShellAsync(Load(), Token))?.Set.Outcome);
+        }
+
+        var gone = ShellGrantScope.Of(_vault, VaultIdentity.Of(_directory, VaultPath), "billing", stage: null);
+        Assert.True(ProjectRename.Preview(_vault, "billing", "payments").TryApply(_vault, out var problem), problem);
+
+        Assert.Equal(1, owner.Authority.EndShellGrants(gone));
+        Assert.Equal(0, owner.Authority.ShellGrantCount);
     }
 
     /// <summary>Each refusal carries its code beside its words, so a terminal tells a person's Deny from a busy approver.</summary>

@@ -78,18 +78,21 @@ public sealed class EnvProfilesTests : IDisposable
         var row = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
 
         Assert.True(row.HasPicker);
-        Assert.Equal("2 items hold it with different values; pick the one dev uses", row.PickNote);
+        Assert.True(row.NeedsPick);
+        Assert.Equal("2 items hold it with different values", row.Source);
+        Assert.DoesNotContain(row.Holders, holder => holder.IsChosen);
         Assert.Equal("Payments · supplied by claude-code; a model has seen it", row.Holders.Single(holder => holder.Title == "Payments").Shown);
         Assert.All(row.Holders.Where(holder => holder.Title != "Payments"), holder => Assert.Equal(holder.Title, holder.Shown));
         ((IAsyncRelayCommand)row.Holders.Single(holder => holder.Title == "Payments").Pick).Press();
 
         var picked = project.Rows.Single(candidate => candidate.Key == "DATABASE_URL");
         Assert.True(picked.Selected.Picked);
-        Assert.Equal("You picked Payments of 2 items holding it", picked.PickNote);
+        Assert.Equal("Payments", picked.Source);
+        Assert.Equal(["Payments"], picked.Holders.Where(holder => holder.IsChosen).Select(holder => holder.Title));
         Assert.Equal(EnvCellState.Set, picked.Selected.State);
 
         ((IAsyncRelayCommand)picked.Holders.Single(holder => holder.Title != "Payments").Pick).Press();
-        Assert.StartsWith("You picked ", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").PickNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("Payments", project.Rows.Single(candidate => candidate.Key == "DATABASE_URL").Holders.Where(holder => holder.IsChosen).Select(holder => holder.Title));
         Assert.Single(ProjectRecords.Find(_session.Unlocked!, "acme-api")!.Picks);
 
         var picks = File.ReadAllLines(KeypasteHome.AuditPath(_fixture.Home)).Where(line => line.Contains("\"tool\":\"pick_variable_item\"", StringComparison.Ordinal)).ToList();
@@ -303,8 +306,7 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.True(database.HasValue);
         Assert.Equal(Mask.Stored, database.Selected.Label);
         Assert.DoesNotContain("same as", database.Selected.Tip, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(database.From);
-        Assert.Empty(database.FromNote);
+        Assert.Empty(database.Source);
         Assert.Equal("Missing in dev and staging", project.Rows.Single(row => row.Key == "SENTRY_DSN").MissingNote);
     }
 
@@ -328,8 +330,7 @@ public sealed class EnvProfilesTests : IDisposable
         var database = project.Rows.Single(row => row.Key == "DATABASE_URL");
         Assert.Equal("DATABASE_URL", database.Variable?.Key);
         Assert.False(database.IsFlagged);
-        Assert.Empty(database.From);
-        Assert.Empty(database.FromNote);
+        Assert.Empty(database.Source);
 
         // Set value puts the name in the add row and gives its Value the keyboard; the value is typed or pasted there.
         var asked = project.Paste.ValueFocusRequests;
@@ -399,14 +400,12 @@ public sealed class EnvProfilesTests : IDisposable
         var cells = project.Rows.Single(row => row.Key == "STRIPE_KEY").Cells;
         Assert.Equal(["services/Stripe · also staging, billing/dev", "services/Stripe · also dev, billing/dev", ""], cells.Select(cell => cell.FullSourceNote));
         var stripeRow = project.Rows.Single(row => row.Key == "STRIPE_KEY");
-        Assert.Equal("Stripe", stripeRow.From);
-        Assert.Equal("From Stripe", stripeRow.FromNote);
+        Assert.Equal("Stripe", stripeRow.Source);
         Assert.Equal("services/Stripe · also staging, billing/dev", stripeRow.FromTip);
         Assert.Equal("Missing in prod", stripeRow.MissingNote);
 
         var named = project.Rows.Single(row => row.Key == "DATABASE_URL");
-        Assert.Empty(named.From);
-        Assert.Empty(named.FromNote);
+        Assert.Empty(named.Source);
         Assert.Equal("env/acme-api/variables", named.FromTip);
         Assert.Equal(Mask.Stored + ", from env/acme-api/variables", named.Spoken);
         Assert.Contains("env/acme-api/variables", named.Selected.Tip, StringComparison.Ordinal);
@@ -439,15 +438,15 @@ public sealed class EnvProfilesTests : IDisposable
         project.Environments[0].AddEntry.Press();
         Assert.True(project.IsAddingEntry);
         Assert.False(project.IsReplacing);
-        Assert.True(project.ShowingItems);
+        Assert.True(project.ShowingKeys, "the search opens over the page in view");
 
-        project.ShowKeysCommand.Press();
+        project.ShowItemsCommand.Press();
         Assert.False(project.IsAddingEntry);
-        Assert.True(project.ShowingKeys);
+        Assert.True(project.ShowingItems);
     }
 
     [Fact]
-    public void Add_entry_says_what_it_reaches_and_writes_the_tag_only_when_confirmed()
+    public void Add_entry_offers_only_items_the_stage_lacks_and_tags_the_one_chosen()
     {
         var stripe = TaggedStripe();
         var queue = Tagged("services", "Queue", "QUEUE_KEY");
@@ -460,7 +459,7 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.Environments[0].AddEntry.Press();
         Assert.True(project.IsAddingEntry);
-        Assert.Equal("Add an item to dev", project.AddEntryTitle);
+        Assert.Equal("Tag an item from your vault into dev", project.AddEntryTitle);
         var offered = project.EntryCandidates.Select(candidate => candidate.Entry).ToList();
         Assert.Contains(queue, offered);
         Assert.Contains(ProjectVariables.Home("acme-api", "prod"), offered);
@@ -469,22 +468,18 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.DoesNotContain(offered, entry => entry.Title is "planted" or "Deleted");
 
         project.EntryFilter = "QUEUE";
-        project.ChosenEntry = Assert.Single(project.EntryCandidates);
-        Assert.Equal("Queue", project.ChosenEntry!.Display);
-        Assert.Equal(["Queue adds QUEUE_KEY to dev."], project.TagChangeLines);
-        Assert.Equal("Add to dev", project.TagChangeAction);
-
+        Assert.Equal("Queue", Assert.Single(project.EntryCandidates).Display);
         var before = File.ReadAllBytes(_fixture.Path_);
-        project.CancelTagChangeCommand.Press();
-        Assert.False(project.IsConfirmingTagChange);
+        project.CancelAddEntryCommand.Press();
+        Assert.False(project.IsAddingEntry);
         Assert.Empty(_session.Unlocked.Tags(queue)!);
         Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
 
-        project.ChosenEntry = Assert.Single(project.EntryCandidates);
-        project.ConfirmTagChangeCommand.Press();
+        project.Environments[0].AddEntry.Press();
+        project.EntryFilter = "QUEUE";
+        project.AddFirstMatchCommand.Press();
 
         Assert.Null(screen.Error);
-        Assert.Equal("Added services/Queue to acme-api/dev.", screen.Notice);
         Assert.False(project.IsAddingEntry);
         Assert.Contains(queue, project.Environments[0].Members.Select(member => member.Entry));
         Assert.Contains("QUEUE_KEY", project.Variables.Select(row => row.Key));
@@ -500,20 +495,9 @@ public sealed class EnvProfilesTests : IDisposable
         var project = Open(screen);
 
         project.Environments[0].Members.Single(member => member.Entry == mail).Remove.Press();
-        Assert.Equal(
-            ["Removing env:acme-api, env:acme-api:dev takes services/Mail out of acme-api/dev.", "Leaving acme-api/dev: MAIL_KEY."],
-            project.TagChangeLines);
-        Assert.Equal("Remove from dev", project.TagChangeAction);
-
-        var before = File.ReadAllBytes(_fixture.Path_);
-        project.CancelTagChangeCommand.Press();
-        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
-
-        project.Environments[0].Members.Single(member => member.Entry == mail).Remove.Press();
-        project.ConfirmTagChangeCommand.Press();
 
         Assert.Null(screen.Error);
-        Assert.Equal("Removed services/Mail from acme-api/dev. The item and its fields are kept.", screen.Notice);
+        Assert.Equal("Took Mail out of dev. The item and its fields stay.", screen.Notice);
         Assert.DoesNotContain(mail, project.Environments[0].Members.Select(member => member.Entry));
         Assert.DoesNotContain("MAIL_KEY", project.Variables.Select(row => row.Key));
         using var saved = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
@@ -530,28 +514,20 @@ public sealed class EnvProfilesTests : IDisposable
 
         Assert.Equal(2, screen.MalformedTags.Count);
         var cased = screen.MalformedTags.Single(problem => problem.HasFix);
-        Assert.Equal("Odd's tag Prod isn't a stage name.", cased.Sentence);
-        Assert.Equal("Change to prod", cased.FixLabel);
+        Assert.Equal("Odd's tag env:acme-api:Prod isn't a stage name, so no stage reads it", cased.Sentence);
+        Assert.Equal("Change to prod", cased.ActLabel);
         var broken = screen.MalformedTags.Single(problem => !problem.HasFix);
         Assert.StartsWith("Odd has the tag env:acme-api:Bad_Stage, which puts it in no project: ", broken.Sentence, StringComparison.Ordinal);
         Assert.DoesNotContain("Odd", Open(screen).Environments.SelectMany(environment => environment.Members).Select(member => member.Display));
     }
 
     [Fact]
-    public void A_tag_cased_wrong_changes_to_its_stage_only_once_what_it_reaches_is_confirmed()
+    public void A_tag_cased_wrong_changes_to_its_stage_at_once()
     {
         var odd = Tagged("services", "Odd", "ODD_KEY", "env:acme-api:Prod");
         using var screen = new EnvSetsViewModel(_session, _countdown);
-        var before = File.ReadAllBytes(_fixture.Path_);
 
         screen.MalformedTags[0].Change.Press();
-        Assert.True(screen.IsConfirmingFix);
-        Assert.Contains(screen.FixLines, line => line.Contains("acme-api/prod", StringComparison.Ordinal));
-        screen.CancelFixCommand.Press();
-        Assert.Equal(before, File.ReadAllBytes(_fixture.Path_));
-
-        screen.MalformedTags[0].Change.Press();
-        screen.ConfirmFixCommand.Press();
 
         Assert.Null(screen.Error);
         Assert.Empty(screen.MalformedTags);

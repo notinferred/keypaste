@@ -25,15 +25,11 @@ internal static partial class ScreenDrawing
     private static readonly Dictionary<string, string> _beyondProjectsSample = new(StringComparer.Ordinal)
     {
         ["421-stage-unset-missing"] = "its values are links to other items' fields, one to a deleted item with Link and Restore, which the seeder doesn't write and the stage's page doesn't offer",
-        ["422b-remove-stage"] = "Remove stage… and its ask are none the stage's ⋯ menu offers",
-        ["422c-rename-project"] = "the project's name is being renamed in place in the sidebar, which the sidebar doesn't offer; Rename project… asks in the stage's page",
         ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
-        ["A73-stage-rename--renaming"] = "the name being typed isn't in the sample",
-        ["A73-stage-rename--taken"] = "the name being typed isn't in the sample",
-        ["A73-stage-rename--drops-protection"] = "the rename's ask comes from a typed name, which the sample doesn't record",
+        ["A73-stage-rename--taken"] = "it renames dev, the stage every project starts with, whose name the app keeps",
         ["A74-items-in-stage--add-item"] = "the item search typed in the add menu isn't in the sample",
-        ["A74-items-in-stage--item-menu"] = "a variable's row in the stage's page has no ⋯ menu; Take out of this stage is only in Items in each stage",
-        ["A74-items-in-stage--taken-out"] = "its toast follows taking an item out of the stage from its row, an action the stage's page doesn't offer",
+        ["A74-items-in-stage--item-menu"] = "the vault items its variables come from, which its row's menu names, are written by the seeder as the stage's own",
+        ["A74-items-in-stage--taken-out"] = "the item its toast names, already out of the stage, isn't in the sample",
         ["A74-items-in-stage--ignored-tag"] = "the stage tag no stage reads isn't in the sample",
     };
 
@@ -42,6 +38,14 @@ internal static partial class ScreenDrawing
 
     // The states whose last variable is the one being added, which the sample lists as a stored one.
     private static readonly HashSet<string> _addingAVariable = new(StringComparer.Ordinal) { "A71-add-paste-variables--add-row", "A71-add-paste-variables--add-value" };
+
+    // The states drawn while a name is typed over the project's or a stage's, which the sample gives in the old one's place.
+    private static readonly Dictionary<string, string> _typedNames = new(StringComparer.Ordinal)
+    {
+        ["422c-rename-project"] = "newsletter-services",
+        ["A73-stage-rename--renaming"] = "staging-eu",
+        ["A73-stage-rename--drops-protection"] = "release",
+    };
 
     // The lines the paste's review draws, whose names, changes and types the sample doesn't record.
     private const string _pastedLines = "STRIPE_WEBHOOK_SECRET=demo-whsec\nSENTRY_DSN=demo-dsn\nNEWSLETTER_LIST_ID=demo-list\nNEWSLETTER_FROM=team@acme.dev\nNODE_ENV=development\nKPXC_NOTE=demo\n";
@@ -86,6 +90,15 @@ internal static partial class ScreenDrawing
     /// <summary>Whether a sample's sidebar has a project chosen, whose list is its stages rather than items.</summary>
     private static bool ChoosesProject(DrawnSample? sample) => sample?.Sidebar?.FirstOrDefault(place => place.Selected) is { Section: "Projects" };
 
+    /// <summary>The sample as it was before the name being typed: the project under the list's title, or the open stage under its own.</summary>
+    private static DrawnSample BeforeTyping(string id, DrawnSample sample) => !_typedNames.TryGetValue(id, out var typed)
+        ? sample
+        : sample with
+        {
+            Sidebar = [.. sample.Sidebar!.Select(place => place.Place == typed ? place with { Place = sample.List!.Title! } : place)],
+            List = sample.List! with { Rows = [.. sample.List.Rows!.Select(row => row.Name == typed ? row with { Name = sample.Item!.Title, Selected = true } : row)] },
+        };
+
     /// <summary>Why the seeder can't show a project's state from its sample, or null when it can.</summary>
     private static string? ProjectsUnseeded(string id, DrawnSample sample)
     {
@@ -93,6 +106,8 @@ internal static partial class ScreenDrawing
         {
             return beyond;
         }
+
+        sample = BeforeTyping(id, sample);
 
         if (sample.Toast is not null && FolderOfferCount(sample) is null)
         {
@@ -105,7 +120,7 @@ internal static partial class ScreenDrawing
         }
 
         // Copy as .env's ask, which the stage's own button opens, Delete project's, which its ⋯ menu does, a paste's review and a file's are the sheets the seeder opens.
-        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample) && !IsPaste(sample) && !IsFile(sample))
+        if (sample.Sheet is { Title: { } title } && !title.StartsWith("Copy ", StringComparison.Ordinal) && !IsDeleteProject(sample) && !IsRemoveStage(sample) && !IsPaste(sample) && !IsFile(sample) && !_typedNames.ContainsKey(id))
         {
             return $"its sheet \"{title}\" isn't one the seeder opens";
         }
@@ -122,6 +137,10 @@ internal static partial class ScreenDrawing
     private static bool IsDeleteProject(DrawnSample sample) =>
         sample.Sheet?.Title is { } title && sample.Sidebar?.FirstOrDefault(place => place.Selected) is { } project
         && title == Keypaste.Desktop.Resources.UseText.DeleteEnvironment(project.Place);
+
+    /// <summary>Whether the sheet a project's sample draws is Remove stage's ask, by its title naming the chosen stage.</summary>
+    private static bool IsRemoveStage(DrawnSample sample) =>
+        sample is { Sheet.Title: { } title, Item: { } stage } && title == Keypaste.Desktop.Resources.UseText.RemoveStage(stage.Title);
 
     /// <summary>Whether the sheet a project's sample draws is a paste's review, by its title naming the chosen stage.</summary>
     private static bool IsPaste(DrawnSample sample) =>
@@ -278,6 +297,8 @@ internal static partial class ScreenDrawing
             sample = sample with { Fields = [.. sample.Fields!.Take(sample.Fields!.Count - 1)] };
         }
 
+        sample = BeforeTyping(id, sample);
+
         try
         {
             var project = sample.Sidebar!.First(place => place.Selected).Place;
@@ -367,6 +388,35 @@ internal static partial class ScreenDrawing
             if (IsDeleteProject(sample))
             {
                 opened.BeginDeleteCommand.Execute(null);
+                WindowInput.Drain();
+            }
+
+            if (IsRemoveStage(sample))
+            {
+                opened.BeginRemoveSelectedStageCommand.Execute(null);
+                WindowInput.Drain();
+            }
+
+            // The name typed over the old one, and Return where the drawing shows what it asks.
+            if (_typedNames.TryGetValue(id, out var name))
+            {
+                if (id == "422c-rename-project")
+                {
+                    opened.BeginRenameCommand.Execute(null);
+                }
+                else
+                {
+                    opened.BeginRenameSelectedStageCommand.Execute(null);
+                }
+
+                WindowInput.Drain();
+                WindowInput.Type(window, name);
+
+                if (sample.Sheet is not null)
+                {
+                    WindowInput.Enter(window);
+                }
+
                 WindowInput.Drain();
             }
 

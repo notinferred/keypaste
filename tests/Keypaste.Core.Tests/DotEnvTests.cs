@@ -285,8 +285,13 @@ public sealed class DotEnvTests
     }
 
     [Fact]
-    public void AQuotedValueMayHaveATrailingComment() =>
-        Assert.Equal("v", Only("A=\"v\"   # why"));
+    public void AQuotedValueMayHaveATrailingComment_WhichIsNoted()
+    {
+        var document = Parse("A=\"v\"   # why\nB='w'\n");
+
+        Assert.Equal(["v", "w"], document.Variables.Select(variable => variable.Value));
+        Assert.Equal(new DotEnvNote(1, "A", DotEnvNoteKind.CommentAfterQuotes), Assert.Single(document.Notes));
+    }
 
     [Fact]
     public void AQuotedValue_KeepsAHashItContains()

@@ -1177,8 +1177,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     GeneratorPreferences = Preferences,
                     RunCommandCopied = OfferCliLink,
                     ShellHookNeedsLink = () => CliLink?.Read() is { NeedsLink: true },
-                    StageRenamed = (project, stage) => EndShellGrants(itemsVault, project, stage),
+                    TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
+                    OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
+                    UndoneElsewhere = ShowChangeInView,
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
@@ -1473,7 +1475,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnProjectsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(EnvSetsViewModel.OpenProject) or nameof(EnvSetsViewModel.IsAdding) && sender is EnvSetsViewModel projects)
+        if (e.PropertyName is nameof(EnvSetsViewModel.OpenProject) or nameof(EnvSetsViewModel.IsAdding) or nameof(EnvSetsViewModel.RenamingProject) && sender is EnvSetsViewModel projects)
         {
             FollowOpenProject(projects);
         }
@@ -2674,7 +2676,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         ShowDone($"Saved keypaste {TerminalEdit.VerbOf(done.Action)} for {EntryNameSanitizer.SanitizePath(done.Item).Text}");
+        ShowChangeInView();
+    });
 
+    /// <summary>Shows a change made outside the screen in view on it: a terminal's edit, or an Undo pressed after its project was left.</summary>
+    private void ShowChangeInView()
+    {
         switch (Content)
         {
             case EntriesViewModel entries:
@@ -2688,7 +2695,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 env.Reload();
                 break;
         }
-    });
+    }
 
     private void OnEdited(object? sender, VaultEdit edit) => Post(() =>
     {
