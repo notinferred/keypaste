@@ -46,12 +46,15 @@ internal static class ShadowRoom
 
     private static void OnAttached(object? sender, VisualTreeAttachmentEventArgs e) => Keep((Control)sender!);
 
+    // A box shown anywhere but in a popup, as in a sheet of samples, keeps its own margin.
     private static void Keep(Control box)
     {
-        var room = GetOf(box);
-        var host = box.GetVisualAncestors().OfType<ContentControl>().FirstOrDefault(ancestor => ancestor is PopupRoot or OverlayPopupHost);
-        var zoom = host?.GetValue(PopupRoot.TransformProperty)?.Value.M11 ?? 1;
-        box.SetCurrentValue(Layoutable.MarginProperty, room * zoom);
-        host?.SetCurrentValue(Decorator.PaddingProperty, room * (1 - zoom));
+        if (box.GetVisualAncestors().OfType<ContentControl>().FirstOrDefault(ancestor => ancestor is PopupRoot or OverlayPopupHost) is { } host)
+        {
+            var room = GetOf(box);
+            var zoom = host.GetValue(PopupRoot.TransformProperty)?.Value.M11 ?? 1;
+            box.SetCurrentValue(Layoutable.MarginProperty, room * zoom);
+            host.SetCurrentValue(Decorator.PaddingProperty, room * (1 - zoom));
+        }
     }
 }

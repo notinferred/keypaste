@@ -66,7 +66,10 @@ internal sealed class WindowSheet : Control
         set => SetValue(TakesKeyboardProperty, value);
     }
 
-    /// <summary>The sheet's buttons, whose first that can takes the keyboard when the control holding it goes or turns off; null to leave it with none.</summary>
+    /// <summary>
+    /// The sheet's buttons, whose first that can takes the keyboard when the control holding it goes or turns off, or the sheet's first
+    /// control once the buttons are gone; null to leave it with none.
+    /// </summary>
     internal Panel? Foot
     {
         get => GetValue(FootProperty);
@@ -142,8 +145,7 @@ internal sealed class WindowSheet : Control
             {
                 if (IsOpen && !scrim.IsKeyboardFocusWithin)
                 {
-                    var takes = scrim.GetVisualDescendants().OfType<Control>().Where(TakesFocus).ToList();
-                    (takes.Find(GetStartsKeyboard) ?? takes.FirstOrDefault())?.Focus(_how);
+                    Start(scrim)?.Focus(_how);
                 }
                 else if (!IsOpen && _before is { IsEffectivelyVisible: true, IsFocused: false } before && TopLevel.GetTopLevel(before) is not null)
                 {
@@ -158,6 +160,12 @@ internal sealed class WindowSheet : Control
                 }
             },
             DispatcherPriority.Loaded);
+    }
+
+    private static Control? Start(Border scrim)
+    {
+        var takes = scrim.GetVisualDescendants().OfType<Control>().Where(TakesFocus).ToList();
+        return takes.Find(GetStartsKeyboard) ?? takes.FirstOrDefault();
     }
 
     private static bool TakesFocus(Control control) => control.Focusable && control.IsEffectivelyVisible && control.IsEffectivelyEnabled;
@@ -183,7 +191,8 @@ internal sealed class WindowSheet : Control
             {
                 if (IsOpen && _held is { } how && _scrim is { } scrim && TopLevel.GetTopLevel(scrim)?.FocusManager is { } focus && focus.GetFocusedElement() is null)
                 {
-                    Foot?.Children.FirstOrDefault(TakesFocus)?.Focus(how);
+                    // A foot gone as a whole left its place to a part of the sheet with buttons of its own.
+                    (Foot is { IsEffectivelyVisible: true } foot ? foot.Children.FirstOrDefault(TakesFocus) : Start(scrim))?.Focus(how);
                 }
             },
             DispatcherPriority.Loaded);

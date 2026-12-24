@@ -433,7 +433,7 @@ internal static class ComponentSheet
     private static MenuFlyoutPresenter Menu(params (string? Header, string? Look)[] rows)
     {
         // Alone in its cell, it needs none of the room a popup leaves for its shadow.
-        var menu = new MenuFlyoutPresenter { Margin = default };
+        var menu = new MenuFlyoutPresenter();
         foreach (var (header, look) in rows)
         {
             if (header is null)
