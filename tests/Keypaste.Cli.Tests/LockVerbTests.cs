@@ -1,5 +1,7 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Cryptography;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -120,6 +122,130 @@ public sealed class LockVerbTests : IDisposable
         var locked = LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath));
         using var app = new RefusingPipe(unlocked ? approver : locked);
 
+        _harness.AssertExit(ExitCode.InternalError, Lock());
+
+        Assert.Equal("keypaste lock: can't reach the keypaste app, so the vault may still be open; lock it in the app" + Environment.NewLine, _harness.Err);
+        Assert.Empty(_harness.Out);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+    }
+
+    /// <summary>An app that has the vault and isn't listening where the command looks may have it open, so its claim on the vault decides.</summary>
+    [Fact]
+    public void Lock_WithTheVaultHeldByAnAppThatIsNotListening_FailsAndSaysTheVaultMayBeOpen()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        using var held = Claimed(OwnerKind.DesktopApp);
+
+        AssertMayBeOpen();
+        Assert.True(held.IsHeld);
+    }
+
+    /// <summary>A listener whose queue is full refuses as a socket a crash left does, so only the claim tells the two apart.</summary>
+    [Fact]
+    public void Lock_WithTheVaultHeldByAnAppWhoseQueueIsFull_FailsAndSaysTheVaultMayBeOpen()
+    {
+        Assert.SkipUnless(OperatingSystem.IsMacOS(), "only macOS refuses a connection to a full queue");
+        var approver = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = approver;
+        var endpoint = new UnixDomainSocketEndPoint(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + approver));
+        using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        listener.Bind(endpoint);
+        listener.Listen(1);
+        var waiting = new List<Socket>();
+
+        try
+        {
+            Assert.Throws<SocketException>(() =>
+            {
+                while (waiting.Count < 1000)
+                {
+                    waiting.Add(new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified));
+                    waiting[^1].Connect(endpoint);
+                }
+            });
+
+            using var held = Claimed(OwnerKind.DesktopApp);
+            AssertMayBeOpen();
+        }
+        finally
+        {
+            waiting.ForEach(socket => socket.Dispose());
+        }
+    }
+
+    /// <summary>A crashed app leaves its name beside a claim the system let go of, so there is nothing to lock.</summary>
+    [Fact]
+    public void Lock_WithOnlyACrashedAppsName_SaysThereWasNothingToLock()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        var held = Claimed(OwnerKind.DesktopApp);
+        var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
+        var name = Path.Combine(home, VaultClaim.DirectoryName, held.Vault.Key + ".owner");
+        var left = File.ReadAllText(name);
+        held.Dispose();
+        File.WriteAllText(name, left);
+
+        _harness.AssertExit(ExitCode.Success, Lock());
+
+        Assert.Equal(OwnerKind.DesktopApp, VaultClaim.HolderOf(home, _harness.VaultPath)?.Kind);
+        Assert.Contains("nothing to lock", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>Another keypaste command holds the claim while it writes, and has nothing <c>keypaste lock</c> could lock.</summary>
+    [Fact]
+    public void Lock_WithTheVaultHeldByAnotherCommand_SaysThereWasNothingToLock()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        using var held = Claimed(OwnerKind.CommandLine);
+
+        _harness.AssertExit(ExitCode.Success, Lock());
+
+        Assert.Contains("nothing to lock", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An app that has just locked gives the claim back before the command looks, or a moment after, and either way the vault is locked.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(500)]
+    public async Task Lock_WhenTheAppLetsGoOfTheVaultMeanwhile_SaysThereWasNothingToLock(int afterItsAnswer)
+    {
+        var pipe = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        var held = Claimed(OwnerKind.DesktopApp);
+        var app = LockedOwnerAsync();
+
+        _harness.AssertExit(ExitCode.Success, Lock());
+
+        await app;
+        Assert.Contains("nothing to lock", _harness.Err, StringComparison.Ordinal);
+
+        async Task LockedOwnerAsync()
+        {
+            var token = TestContext.Current.CancellationToken;
+            using var _ = held;
+            await using var server = new NamedPipeServerStream(pipe, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await server.WaitForConnectionAsync(token);
+            using var framer = new MessageFramer(server, ownsStream: false);
+            Assert.True(ApproverProtocol.TryDecode(await framer.ReadAsync(token), out AttachRequest? _));
+
+            if (afterItsAnswer == 0)
+            {
+                held.Dispose();
+            }
+
+            await framer.WriteAsync(ApproverProtocol.Encode(AttachReply.Refused(AuditMethod.VaultLocked, "the vault is locked")), token);
+            await Task.Delay(afterItsAnswer, token);
+        }
+    }
+
+    private VaultClaim Claimed(OwnerKind kind)
+    {
+        Assert.True(VaultClaim.TryAcquire(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath, kind, out var claim, out var refusal), refusal);
+        return claim;
+    }
+
+    private void AssertMayBeOpen()
+    {
         _harness.AssertExit(ExitCode.InternalError, Lock());
 
         Assert.Equal("keypaste lock: can't reach the keypaste app, so the vault may still be open; lock it in the app" + Environment.NewLine, _harness.Err);
