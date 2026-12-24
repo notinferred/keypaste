@@ -73,6 +73,9 @@ public enum EnvProblemKind
 
     /// <summary>Several items hold it with different values and the person picked none.</summary>
     OnSeveralItems = 3,
+
+    /// <summary>It is a reference that leads to no value keypaste gives.</summary>
+    Reference = 4,
 }
 
 /// <summary>A variable a set names that its stage does not hold, which the person may be asked to type. Holds no value.</summary>
@@ -870,7 +873,12 @@ public static class EnvResolution
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>
     private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) =>
-        new(member.Key, $"{fill.Refusal} ({Where([member])})") { Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder : EnvProblemKind.Other };
+        new(member.Key, $"{fill.Refusal} ({Where([member])})")
+        {
+            Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder
+                : !member.IsFile && member.Entry.References.ContainsKey(member.Field) ? EnvProblemKind.Reference
+                : EnvProblemKind.Other,
+        };
 
     /// <summary>That a member's entry expired at or before now, naming it, or null when it has not.</summary>
     private static EnvProblem? Expired(EnvMember member, DateTimeOffset now) =>

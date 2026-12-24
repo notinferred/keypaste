@@ -67,7 +67,7 @@ internal sealed partial class KeePassInterop
         {
             if (!FieldReferences.TryTarget(value, out var target))
             {
-                return FollowedReference.Refused(_referenceRefused);
+                return FollowedReference.Refused(ReferenceProblem.NotFollowed, _referenceRefused);
             }
 
             (PwGroup Group, PwEntry Entry)? found;
@@ -86,7 +86,7 @@ internal sealed partial class KeePassInterop
 
                 if (named.Count > 1)
                 {
-                    return FollowedReference.Refused("is a reference to a name more than one item has");
+                    return FollowedReference.Refused(ReferenceProblem.SeveralItems, "is a reference to a name more than one item has");
                 }
 
                 found = named.Count == 1 ? named[0] : null;
@@ -94,17 +94,17 @@ internal sealed partial class KeePassInterop
 
             if (found is not { } source)
             {
-                return FollowedReference.Refused("is a reference to an item the vault no longer has");
+                return FollowedReference.Refused(ReferenceProblem.ItemGone, "is a reference to an item the vault no longer has", target);
             }
 
             if (ValueOf(source.Entry, target.Field) is not { } held)
             {
-                return FollowedReference.Refused("is a reference to a field its item doesn't have");
+                return FollowedReference.Refused(ReferenceProblem.FieldGone, "is a reference to a field its item doesn't have", target, NameOf(source));
             }
 
             if (!visited.Add(Visit(source.Entry, target.Field)))
             {
-                return FollowedReference.Refused("is a reference that leads back to itself");
+                return FollowedReference.Refused(ReferenceProblem.Loop, "is a reference that leads back to itself");
             }
 
             if (!FieldReferences.IsReference(held))
@@ -129,7 +129,13 @@ internal sealed partial class KeePassInterop
             value = held;
         }
 
-        return FollowedReference.Refused($"is a reference that passes through more than {FieldReferences.MaximumDepth} references");
+        return FollowedReference.Refused(ReferenceProblem.TooLong, $"is a reference that passes through more than {FieldReferences.MaximumDepth} references");
+    }
+
+    private EntryName NameOf((PwGroup Group, PwEntry Entry) found)
+    {
+        var groupPath = PathOf(found.Group)!;
+        return new EntryName(groupPath, Read(found.Entry, groupPath).Title) { Uuid = found.Entry.Uuid.ToHexString() };
     }
 
     /// <summary>A field's value as a request names it; empty for a standard field the entry does not hold, null for a custom field it does not hold.</summary>

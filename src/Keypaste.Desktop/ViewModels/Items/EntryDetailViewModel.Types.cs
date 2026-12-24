@@ -202,13 +202,7 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>How many fields the <c>@</c> picker lists at most.</summary>
-    private const int _mostPicks = 8;
-
-    /// <summary>
-    /// Other items' fields whose item title or field name holds <paramref name="query"/>, for the picker typing <c>@</c> opens: each item's
-    /// username, password and website, then its custom fields, each with its type; never a value.
-    /// </summary>
+    /// <summary>The fields <see cref="FieldPick.Find"/> offers for <paramref name="query"/> in the picker typing <c>@</c> opens.</summary>
     internal IReadOnlyList<FieldPick> PickFields(string query)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -217,38 +211,7 @@ internal sealed partial class EntryDetailViewModel
         {
             using var read = _session.Read();
 
-            if (read.Vault is not { } vault)
-            {
-                return [];
-            }
-
-            List<FieldPick> picks = [];
-
-            foreach (var entry in vault.ReadEntries().Where(entry => entry.Uuid is not null && entry.Uuid != _uuid).OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase))
-            {
-                var item = EntryName.Of(entry) with { Uuid = entry.Uuid };
-                var title = EntryNameSanitizer.Sanitize(entry.Title).Text;
-                var titleMatches = title.Contains(query, StringComparison.CurrentCultureIgnoreCase);
-                IEnumerable<(string Field, string Label, FieldType Type)> fields =
-                [
-                    .. entry.Username.Length > 0 ? [("username", Strings.Username, FieldType.Text)] : Array.Empty<(string, string, FieldType)>(),
-                    .. entry.Password.Length > 0 ? [("password", Strings.Password, FieldType.Secret)] : Array.Empty<(string, string, FieldType)>(),
-                    .. entry.Url.Length > 0 ? [("url", Strings.URL, FieldType.Url)] : Array.Empty<(string, string, FieldType)>(),
-                    .. (vault.Fields(item) ?? []).Where(field => !field.IsReadOnly).Select(field => (field.Name, EntryNameSanitizer.Sanitize(field.Name).Text, FieldTypes.ShownAs(field, entry.Kind))),
-                ];
-
-                foreach (var (field, label, type) in fields.Where(field => titleMatches || field.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
-                {
-                    picks.Add(new FieldPick(item, field, $"{EntryName.Shown(item)} › {label}", type));
-
-                    if (picks.Count == _mostPicks)
-                    {
-                        return picks;
-                    }
-                }
-            }
-
-            return picks;
+            return read.Vault is { } vault ? FieldPick.Find(vault, query, _uuid) : [];
         }
         catch (VaultException e)
         {

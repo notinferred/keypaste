@@ -10,11 +10,27 @@ namespace Keypaste.Desktop.Tests.ViewModels.Projects;
 public sealed class EnvProfileCellTests
 {
     [Theory]
-    [InlineData(EnvProblemKind.Expired, "expired")]
-    [InlineData(EnvProblemKind.Placeholder, "placeholder")]
-    [InlineData(EnvProblemKind.OnSeveralItems, "on two items")]
-    public void The_kind_decides_the_short_words(EnvProblemKind kind, string said) =>
-        Assert.Equal(said, Cell(new EnvProblem("KEY", "said some other way") { Kind = kind }).Note);
+    [InlineData(EnvProblemKind.Expired, "expired", "Expired")]
+    [InlineData(EnvProblemKind.Placeholder, "placeholder", "Said some other way")]
+    [InlineData(EnvProblemKind.OnSeveralItems, "on two items", "")]
+    [InlineData(EnvProblemKind.Reference, "said some other way", "Said some other way")]
+    public void The_kind_decides_the_words(EnvProblemKind kind, string inAList, string inTheRow)
+    {
+        var problem = new EnvProblem("KEY", "said some other way") { Kind = kind };
+
+        Assert.Equal(inAList, EnvProfileCell.Shorten(problem));
+        Assert.Equal(inTheRow, Cell(problem).Note);
+    }
+
+    /// <summary>A run asks which item to use, so only what it would refuse anyway stops it.</summary>
+    [Fact]
+    public void A_pick_a_run_asks_for_is_no_refusal()
+    {
+        var pick = new EnvProblem("KEY", "a") { Kind = EnvProblemKind.OnSeveralItems };
+
+        Assert.Null(Cell(pick).Refusal);
+        Assert.Equal(EnvProblemKind.Expired, Cell(pick, new EnvProblem("KEY", "b") { Kind = EnvProblemKind.Expired }).Refusal?.Kind);
+    }
 
     [Theory]
     [InlineData("expired, as this sentence starts")]
@@ -24,7 +40,7 @@ public sealed class EnvProfileCellTests
     {
         var cell = Cell(new EnvProblem("KEY", reason));
 
-        Assert.Equal(reason, cell.Note);
+        Assert.Equal(reason[1..], cell.Note[1..]);
         Assert.False(cell.Clashes);
     }
 

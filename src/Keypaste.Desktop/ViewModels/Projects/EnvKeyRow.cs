@@ -44,9 +44,9 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
 
     /// <summary>
     /// Where the value comes from, after its dots: the item and field a reference leads to, the item it lives on, or that several items
-    /// hold it with different values; empty for a value typed in the project.
+    /// hold it with different values; in its place, why a run refuses it. Empty for a value typed in the project.
     /// </summary>
-    internal string Source => Follows ?? Selected switch
+    internal string Source => IsRefused ? Selected.Note : Follows ?? Selected switch
     {
         { Clashes: true } => UseText.HeldWithDifferentValues(Selected.Holders.Count),
         { IsOwn: true } => string.Empty,
@@ -59,6 +59,17 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
 
     /// <summary>Whether no run can use the value until the person says which item answers.</summary>
     internal bool NeedsPick => Selected.Clashes;
+
+    /// <summary>Whether a run that includes the value stops before it starts, whatever the person would pick.</summary>
+    internal bool IsRefused => Selected.Refusal is not null;
+
+    /// <summary>Whether what stands after the dots is a warning rather than a source.</summary>
+    internal bool Warns => NeedsPick || IsRefused;
+
+    /// <summary>The link that gives the variable no value, drawn in place of its dots with what puts it right; null where it holds a value.</summary>
+    internal BrokenLink? Broken { get; init; }
+
+    internal bool IsBroken => Broken is not null;
 
     /// <summary>Whether several items hold it with different values, so its menu changes which one answers.</summary>
     internal bool HasPicker => Selected.Picked || Selected.Clashes;
@@ -85,8 +96,8 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
     /// <summary>The items the person may pick from.</summary>
     internal IReadOnlyList<EnvPickChoice> Holders => Selected.Holders;
 
-    /// <summary>The items by path, and the other stages one item serves, for the tooltip and the screen reader.</summary>
-    internal string FromTip => Selected.FullSourceNote;
+    /// <summary>The items by path, and the other stages one item serves, for the tooltip and the screen reader; everything wrong with a refused value.</summary>
+    internal string? FromTip => IsRefused ? Selected.Tip : Selected.FullSourceNote;
 
     /// <summary>What a screen reader calls its ⋯ menu.</summary>
     internal string MenuName => UseText.MoreActionsFor(DisplayKey);

@@ -1698,6 +1698,22 @@
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
+  <data name="ValueMissingOne" xml:space="preserve"><value>{0} value is missing.</value></data>
+  <data name="ValuesMissing" xml:space="preserve"><value>{0} values are missing.</value></data>
+  <data name="ValueUnusableOne" xml:space="preserve"><value>{0} value can't be used.</value></data>
+  <data name="ValuesUnusable" xml:space="preserve"><value>{0} values can't be used.</value></data>
+  <data name="KeypasteRunStopsBeforeItStarts" xml:space="preserve"><value>keypaste run stops before it starts.</value></data>
+  <data name="MissingWasDeleted" xml:space="preserve"><value>Missing: {0} was deleted</value></data>
+  <data name="MissingNotInThisVault" xml:space="preserve"><value>Missing: {0} isn't in this vault</value></data>
+  <data name="MissingItsItem" xml:space="preserve"><value>Missing: its item isn't in this vault</value></data>
+  <data name="MissingField" xml:space="preserve"><value>Missing: {0} has no {1}</value></data>
+  <data name="LinkNamesSeveral" xml:space="preserve"><value>Its link names more than one item</value></data>
+  <data name="LinkLoops" xml:space="preserve"><value>Its link leads back to itself</value></data>
+  <data name="LinkTooLong" xml:space="preserve"><value>Its link passes through more than {0} others</value></data>
+  <data name="LinkNotFollowed" xml:space="preserve"><value>keypaste doesn't follow this kind of link</value></data>
+  <data name="LinkValueToAField" xml:space="preserve"><value>Link {0} to a field</value></data>
+  <data name="FindAField" xml:space="preserve"><value>Find a field</value></data>
+  <data name="ChangedSinceSoNotLinked" xml:space="preserve"><value>{0} changed since, so it wasn't linked. Check the list, then try again.</value></data>
   <data name="TookOutValue" xml:space="preserve"><value>Took {0} out of {1}. The item and its fields stay.</value></data>
   <data name="TookOutOfProtectionValue" xml:space="preserve"><value>Took {0} out of {1}. Agents may no longer have to ask for it.</value></data>
   <data name="CouldNotUndoTagsValue" xml:space="preserve"><value>{0} changed since, so nothing was undone.</value></data>

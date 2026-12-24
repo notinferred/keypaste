@@ -45,6 +45,14 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>The variables' label: Variables, or "Nothing set in qa yet." while the stage holds none of them.</summary>
     internal string VariablesLabel => NothingSet ? UseText.NothingSetIn(StageTitle) : Strings.ProjectVariables;
 
+    /// <summary>How many of the stage's values stop a run before it starts; one whose item is only to be picked isn't counted, since a run asks.</summary>
+    private int RefusedCount => Rows.Count(row => row.IsRefused);
+
+    internal bool HasRefused => RefusedCount > 0;
+
+    /// <summary>"1 value is missing.", in place of the variables' label; "can't be used" once any of them is refused for another reason.</summary>
+    internal string RefusedLabel => UseText.ValuesRefused(RefusedCount, Rows.All(row => !row.IsRefused || row.IsBroken));
+
     /// <summary>Add an item to the chosen stage…, from the stage's menu, as Items in each stage's Add item does.</summary>
     internal RelayCommand BeginAddEntryToStageCommand => _beginAddEntryToStage ??= new RelayCommand(() => BeginAddEntry(SelectedProfile));
 
@@ -67,6 +75,8 @@ internal sealed partial class EnvProjectViewModel
         {
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(NothingSet)));
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(VariablesLabel)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(HasRefused)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(RefusedLabel)));
         }
         else if (e.PropertyName == nameof(Columns))
         {

@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -52,17 +53,18 @@ internal sealed record EnvProfileCell(
     /// <summary>The cell in words: a stored value's mask, or that the variable is missing.</summary>
     internal string Label => IsMissing ? "missing" : Presentation.Mask.Stored;
 
-    /// <summary>What run refuses in the value, or empty.</summary>
-    internal string Note => State switch
+    /// <summary>The first thing that stops a run using the value; null for a usable one, and where the person only has to pick an item, which a run asks.</summary>
+    internal EnvProblem? Refusal => State == EnvCellState.Unusable ? Problems.FirstOrDefault(problem => problem.Kind != EnvProblemKind.OnSeveralItems) : null;
+
+    /// <summary>Why a run refuses the value, as its row says it; the tip has the rest. Empty for a value no run refuses.</summary>
+    internal string Note => Refusal switch
     {
-        EnvCellState.Unusable => ShortProblem,
-        _ => string.Empty,
+        null => string.Empty,
+        { Kind: EnvProblemKind.Expired } => Strings.Expired,
+        var refused => UseText.Capitalized(DisplayTextSanitizer.Sanitize(refused.Reason).Text),
     };
 
-    /// <summary>The first thing wrong with an unusable value, short enough for a cell; the tip has the rest.</summary>
-    private string ShortProblem => Shorten(Problems.Count > 0 ? Problems[0] : null);
-
-    /// <summary>One of <see cref="EnvResolution"/>'s problems, short enough for a cell or a line.</summary>
+    /// <summary>One of <see cref="EnvResolution"/>'s problems, short enough for a line that lists several.</summary>
     /// <param name="problem">The problem, or null when none was given.</param>
     /// <returns>A word or two for the common kinds, the sanitized reason otherwise.</returns>
     internal static string Shorten(EnvProblem? problem) => problem switch
