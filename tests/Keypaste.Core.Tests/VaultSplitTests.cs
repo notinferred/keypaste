@@ -426,13 +426,14 @@ public sealed class VaultSplitTests : IDisposable
     }
 
     [Fact]
-    public void A_later_value_keeps_its_protection_and_a_note_stays_hidden()
+    public void A_later_value_keeps_its_protection_and_a_note_the_person_hid_stays_hidden()
     {
         ForeignEdit.InFile(A, _password, database =>
         {
             var home = Home(database);
             home.Strings.Set("MEMO", new ProtectedString(true, "one\ntwo"));
             home.CustomData.Set("keypaste.fields", """[{"name":"MEMO","type":"multiline"}]""");
+            home.CustomData.Set("keypaste.hidden-notes", """["MEMO"]""");
         });
         Upgrade(A, 2);
         BringBack(A, 4, "MEMO", "three\nfour");
