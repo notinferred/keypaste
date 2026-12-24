@@ -1053,7 +1053,7 @@ public sealed class TrashTests : IDisposable
         // The other program's copy still holds both.
         using (var open = ClaimedVault.Open(_vaultPath, _master))
         {
-            Assert.NotEqual(VaultMergeSaveOutcome.KeyRefused, open.MergeConflictedCopy(copy, save: true, TestContext.Current.CancellationToken).Outcome);
+            Assert.NotEqual(VaultMergeSaveOutcome.KeyRefused, open.MergeConflictedCopy(copy, save: true).Outcome);
         }
 
         using var later = ClaimedVault.Open(_vaultPath, _master);

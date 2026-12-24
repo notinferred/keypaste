@@ -691,7 +691,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await Eventually.HoldsAsync(() => owner.Authority.Line.WaitingForReload.Count == 1, _wait, "the run never waited for the reload");
         Assert.Equal(1, _fixture.Channel.Asked);
 
-        var reloaded = _vault.Reload(Token);
+        var reloaded = _vault.Reload();
         _vault.Dispose();
         _vault = reloaded;
         _fixture.Clock.Advance(TimeSpan.FromSeconds(1));

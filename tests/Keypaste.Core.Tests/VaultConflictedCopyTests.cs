@@ -102,7 +102,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
         var before = File.ReadAllBytes(VaultPath);
         using var open = ClaimedVault.Open(VaultPath, _password);
 
-        var review = open.MergeConflictedCopy(CopyPath, save: false, TestContext.Current.CancellationToken);
+        var review = open.MergeConflictedCopy(CopyPath, save: false);
 
         Assert.Equal(new EntryName(_work, "stripe"), Assert.Single(review.Report!.Taken));
         Assert.Equal(before, File.ReadAllBytes(VaultPath));
@@ -116,7 +116,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Edit(VaultPath, "github", "pc");
         using (var open = ClaimedVault.Open(VaultPath, _password))
         {
-            Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(CopyPath, save: true, TestContext.Current.CancellationToken).Outcome);
+            Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(CopyPath, save: true).Outcome);
         }
 
         using var merged = ClaimedVault.Open(VaultPath, _password);
@@ -139,7 +139,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
 
         using (var open = ClaimedVault.Open(VaultPath, _password))
         {
-            Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(CopyPath, save: true, TestContext.Current.CancellationToken).Outcome);
+            Assert.Equal(VaultMergeSaveOutcome.Saved, open.MergeConflictedCopy(CopyPath, save: true).Outcome);
         }
 
         using var merged = ClaimedVault.Open(VaultPath, _password);
@@ -158,7 +158,7 @@ public sealed class VaultConflictedCopyTests : IDisposable
         var before = File.ReadAllBytes(VaultPath);
         using var open = ClaimedVault.Open(VaultPath, _password);
 
-        Assert.Equal(VaultMergeSaveOutcome.KeyRefused, open.MergeConflictedCopy(CopyPath, save: true, TestContext.Current.CancellationToken).Outcome);
+        Assert.Equal(VaultMergeSaveOutcome.KeyRefused, open.MergeConflictedCopy(CopyPath, save: true).Outcome);
         Assert.Equal(before, File.ReadAllBytes(VaultPath));
         Assert.True(File.Exists(CopyPath));
     }

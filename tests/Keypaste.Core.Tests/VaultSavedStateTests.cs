@@ -131,7 +131,7 @@ public sealed class VaultSavedStateTests : IDisposable
         using var vault = Seeded();
         ExternalSave(_token, "external");
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.Equal(SavedRead.ChangedOnDisk, vault.ReadSaved(out _));
         Assert.Equal(SavedRead.Current, reloaded.ReadSaved(out var entries));
@@ -154,7 +154,7 @@ public sealed class VaultSavedStateTests : IDisposable
         vault.UpdateEntry(new VaultEntry { GroupPath = _token.GroupPath, Title = _token.Title, Password = "unwritten" });
         Assert.Throws<VaultChangedOnDiskException>(vault.Save);
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.Equal(SavedRead.Current, reloaded.ReadSaved(out var entries));
         Assert.Equal("v1", Password(entries!, _token), StringComparer.Ordinal);
@@ -175,7 +175,7 @@ public sealed class VaultSavedStateTests : IDisposable
 
         var bytes = File.ReadAllBytes(_path);
 
-        Assert.Throws<InvalidMasterPasswordException>(() => vault.Reload(TestContext.Current.CancellationToken).Dispose());
+        Assert.Throws<InvalidMasterPasswordException>(() => vault.Reload().Dispose());
         Assert.Equal(SavedRead.ChangedOnDisk, vault.ReadSaved(out _));
         Assert.Equal(bytes, File.ReadAllBytes(_path));
     }
@@ -200,7 +200,7 @@ public sealed class VaultSavedStateTests : IDisposable
 
         File.WriteAllBytes(keyfile, [.. Enumerable.Range(101, 32).Select(i => (byte)i)]);
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.Equal(SavedRead.Current, reloaded.ReadSaved(out var entries));
         Assert.Equal("external", Password(entries!, _token), StringComparer.Ordinal);
@@ -212,7 +212,7 @@ public sealed class VaultSavedStateTests : IDisposable
         using var vault = Seeded();
         File.Delete(_path);
 
-        Assert.Throws<VaultException>(() => vault.Reload(TestContext.Current.CancellationToken).Dispose());
+        Assert.Throws<VaultException>(() => vault.Reload().Dispose());
         Assert.Equal(SavedRead.Unreadable, vault.ReadSaved(out _));
     }
 

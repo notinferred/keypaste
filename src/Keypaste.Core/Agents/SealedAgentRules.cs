@@ -204,11 +204,10 @@ public sealed class SealedAgentRules(
     /// </summary>
     /// <param name="file">The vault's rules in this home.</param>
     /// <param name="vault">The detached vault, which no one else saves.</param>
-    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
     /// <param name="problem">Why nothing was written, otherwise empty.</param>
     /// <returns>Whether every type seen is recorded.</returns>
-    /// <remarks>A save that is refused, fails or is cancelled leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
-    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, CancellationToken cancellationToken, out string problem)
+    /// <remarks>A save that is refused, fails or is ended by the close leaves them unrecorded; the next unlock sees the types the vault stores then.</remarks>
+    public static bool TryRecordSeenAtClose(AgentRulesFile file, Vault vault, out string problem)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(vault);
@@ -216,7 +215,7 @@ public sealed class SealedAgentRules(
         var rules = new SealedAgentRules(
             file,
             () => vault,
-            edit => vault.SaveOnly(edit, cancellationToken) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
+            edit => vault.SaveOnly(edit) ? AgentSave.Saved : new AgentSave(AgentSaveOutcome.Refused, "the vault holds other unsaved changes"));
 
         return rules.TryRecordSeen(out problem);
     }

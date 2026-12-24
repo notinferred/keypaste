@@ -335,7 +335,7 @@ public sealed partial class SessionAuthorityMergeTests
         }
         else
         {
-            var reloaded = _vault.Reload(Token);
+            var reloaded = _vault.Reload();
             _lifetime.Withdraw();
             Swap(reloaded);
         }
@@ -433,7 +433,7 @@ public sealed partial class SessionAuthorityMergeTests
         await using var client = await owner.AttachAsync();
         InFile(database => Edit(database, _github, "github-first"));
         owner.Authority.Merge(_vault, Swap, _surface, _ => new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "two items share an identity"));
-        Swap(_vault.Reload(Token));
+        Swap(_vault.Reload());
         InFile(database => Edit(database, _github, _theirs, _theirEdit.AddMinutes(1)));
 
         var pending = client.RequestAsync(Request(_github), Token).AsTask();
