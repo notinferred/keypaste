@@ -564,11 +564,6 @@
                           DismissCommand="{Binding DismissNoticeCommand}" />
           </DataTemplate>
 
-          <!-- A locked vault has no notices of its own; without this the shell's own template would draw its form a second time here. -->
-          <DataTemplate DataType="vaultvm:LockedVaultViewModel">
-            <Panel />
-          </DataTemplate>
-
           <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. A screen is a
                view model, never a string, so a button's words inside a notice still draw as words. -->
           <DataTemplate DataType="mvvm:ObservableObject">

@@ -1014,17 +1014,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Whether the shell draws the title above a screen that does not draw its own.</summary>
     internal bool ShowsHeader => !_current.OwnsHeader;
 
-    /// <summary>Whatever the current destination shows.</summary>
+    /// <summary>Whatever the current destination shows, of the type the window's strip and notices match to draw nothing for a screen that has none there.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes), nameof(ShowsVaultActions))]
-    internal partial object? Content { get; private set; }
+    internal partial ObservableObject? Content { get; private set; }
 
     /// <summary>Raised before <see cref="Content"/> changes, since a page that goes takes the keyboard with it.</summary>
     internal event Action? PageChanging;
 
-    partial void OnContentChanging(object? value) => PageChanging?.Invoke();
+    partial void OnContentChanging(ObservableObject? value) => PageChanging?.Invoke();
 
-    partial void OnContentChanged(object? value)
+    partial void OnContentChanged(ObservableObject? value)
     {
         if (FootPlaces is not null)
         {
@@ -1426,7 +1426,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Items' list: the place in view, or a locked vault's form.</summary>
-    private IDisposable ItemsScreen() => _itemsVault.IsLocked && !_allAccounts ? LockedVault() : Entries();
+    private ObservableObject ItemsScreen() => _itemsVault.IsLocked && !_allAccounts ? LockedVault() : Entries();
 
     private EntriesViewModel Entries()
     {
