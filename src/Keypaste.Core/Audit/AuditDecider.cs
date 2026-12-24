@@ -65,12 +65,13 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
     };
 
     /// <summary>What settled a request whose method alone says so.</summary>
+    /// <param name="tool">The line's tool, since a browser's lookup goes by the page it is on and no bridge's exposure.</param>
     /// <param name="method">The line's method.</param>
     /// <returns>The decider, or null when the method doesn't say or nothing settled it, such as a request nobody answered.</returns>
-    internal static AuditDecider? Of(AuditMethod method) => method switch
+    internal static AuditDecider? Of(string tool, AuditMethod method) => method switch
     {
         AuditMethod.Prompt or AuditMethod.Pressed => Person,
-        AuditMethod.Exposure => Exposure,
+        AuditMethod.Exposure when !string.Equals(tool, AuditTools.Browser, StringComparison.Ordinal) => Exposure,
         AuditMethod.UntilLocked => _untilLocked,
         AuditMethod.ShellGrant => _inThisTerminal,
         _ => null,

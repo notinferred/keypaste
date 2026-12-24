@@ -522,7 +522,7 @@ public static class AuditCompaction
             .GroupBy(line => (line.Tool, line.Decision))
             .OrderBy(kind => kind.Key.Tool, StringComparer.Ordinal)
             .ThenBy(kind => kind.Key.Decision)
-            .Select(kind => new AuditFoldCount(kind.Key.Tool, kind.Key.Decision, kind.Count(), kind.Any(line => line.Shown is not null) ? kind.Sum(line => line.Shown ?? 0) : null))
+            .Select(kind => new AuditFoldCount(kind.Key.Tool, kind.Key.Decision, kind.Count(), kind.Any(line => line.Shown is not null) ? (int)Math.Min(int.MaxValue, kind.Sum(line => (long)(line.Shown ?? 0))) : null))
             .ToList();
 
         var first = group[0];
