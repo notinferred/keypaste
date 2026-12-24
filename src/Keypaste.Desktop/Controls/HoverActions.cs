@@ -86,8 +86,8 @@ internal sealed class HoverActions : ContentControl
         SetRoom(Room.All);
     }
 
-    // Decide from the width actually arranged. Remember each width as it was measured, so hiding a part cannot make it fit again.
-    internal void Fit(double available, double required)
+    // Decide from the width actually arranged. Remember each width as it was measured, so hiding a part cannot make it fit again. Says whether what shows changed.
+    internal bool Fit(double available, double required)
     {
         if (_room == Room.All)
         {
@@ -95,17 +95,20 @@ internal sealed class HoverActions : ContentControl
             _withButtons = required - (_editHint is { IsVisible: true } hint ? hint.DesiredSize.Width : 0);
         }
 
-        SetRoom(_withAll <= available + 0.5 ? Room.All : _withButtons <= available + 0.5 ? Room.Buttons : Room.Icons);
+        return SetRoom(_withAll <= available + 0.5 ? Room.All : _withButtons <= available + 0.5 ? Room.Buttons : Room.Icons);
     }
 
-    private void SetRoom(Room room)
+    private bool SetRoom(Room room)
     {
-        if (room != _room)
+        if (room == _room)
         {
-            _room = room;
-            PseudoClasses.Set(":buttons-only", room != Room.All);
-            PseudoClasses.Set(":tight", room == Room.Icons);
+            return false;
         }
+
+        _room = room;
+        PseudoClasses.Set(":buttons-only", room != Room.All);
+        PseudoClasses.Set(":tight", room == Room.Icons);
+        return true;
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

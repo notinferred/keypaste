@@ -407,8 +407,241 @@ public sealed class LongValueTests
         AutomationSurface.AssertNothingExposes(shell.Window, "SENTINELKEYLINE");
     });
 
+    /// <summary>Only the first line stops before the buttons; what is selected, clicked and drawn agrees on both widths.</summary>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task Lines_run_to_the_rows_end_under_the_buttons_beside_the_first(int width, int height) => HeadlessSession.On(() =>
+    {
+        using var shell = Long(vault => Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Notes = _long }).Outcome));
+        (shell.Window.Width, shell.Window.Height) = (width, height);
+        shell.OpenPane();
+
+        foreach (var name in new[] { "UsernameRow", "UrlRow", "Job", "NotesRow" })
+        {
+            var folded = Fold(shell, name);
+            WindowInput.Reveal(shell.Window, folded);
+            var text = folded.GetVisualDescendants().OfType<SelectableValueText>().Single(part => part.IsVisible);
+            var buttons = folded.FindAncestorOfType<CopyableValue>()!.CopyButton.FindAncestorOfType<HoverActions>()!;
+            var row = folded.FindAncestorOfType<FieldRow>()!;
+            var stop = buttons.TranslatePoint(default, text)!.Value.X;
+            var lines = text.TextLayout.TextLines;
+            Assert.Equal(row.Bounds.Width, folded.TranslatePoint(new Point(folded.Bounds.Width, 0), row)!.Value.X, 1.0);
+            Assert.True(lines[0].Width <= stop - 16, "the first line runs into the buttons");
+            Assert.Equal(stop - 16, folded.Bounds.Width - FieldCell.GetBesideFirstLine(text), 1.0);
+            Assert.True(lines[1].Width > stop, "the second line stops before the row's end");
+
+            var (first, second) = (lines[0].Length, lines[1].Length);
+            Drag(shell, text, new Point(1, _line / 2), new Point(stop + 8, 1.5 * _line));
+            Assert.Equal(text.Text![..text.SelectionEnd], text.SelectedText);
+            Assert.InRange(text.SelectionEnd, first + 1, first + second);
+            Assert.Equal(stop + 8, text.TextLayout.HitTestTextPosition(text.SelectionEnd).X, 10.0);
+            var plain = Pixels(shell, text, new Point(stop - 3, 1), new Point(stop + 4, _line + 1), new Point(stop + 40, _line + 1));
+            text.ClearSelection();
+            shell.Settle();
+            var bare = Pixels(shell, text, new Point(stop - 3, 1), new Point(stop + 4, _line + 1), new Point(stop + 40, _line + 1));
+            Assert.Equal((true, false, true), (plain[0] == bare[0], plain[1] == bare[1], plain[2] == bare[2]));
+
+            folded.IsOpen = true;
+            shell.Settle();
+            lines = text.TextLayout.TextLines;
+            Assert.True(lines[^1].FirstTextSourceIndex + lines[^1].Length >= text.Text!.Length, "the end of the value is missing");
+            Assert.Equal(lines.Count * _line, Shown(folded), 1);
+            folded.IsOpen = false;
+            shell.Settle();
+        }
+    });
+
+    /// <summary>A value that reaches the buttons but not the row's end takes a second line, and one that ends before them stays on its own.</summary>
+    [Theory]
+    [InlineData("short", 1)]
+    [InlineData("deploy-robot-for-the-billing-service-europe@accounts.example.com", 2)]
+    [InlineData("deploy-robot-for-the-billing-service+production-europe-west@accounts.northwind.example.com", 2)]
+    [InlineData("https://accounts.example.com/oauth/v2/clients/europe/authorize?client_id=8841&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=projects", 4)]
+    [InlineData("a first line that reaches the buttons and ends oauth-authorize?client_id=8841&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback", 3)]
+    public Task Every_character_of_a_value_is_drawn(string value, int lines) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-every-character-", vault => Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Username = value }).Outcome));
+        shell.OpenPane();
+        var folded = Fold(shell, "UsernameRow");
+        var text = folded.GetVisualDescendants().OfType<SelectableValueText>().Single();
+        Assert.Equal((lines, lines * _line), (text.TextLayout.TextLines.Count, Math.Round(Shown(folded))));
+        Assert.True(shell.Frame() is var frame && text.TextLayout.TextLines.All(line => frame.Shows(value.Substring(line.FirstTextSourceIndex, Math.Min(line.Length, value.Length - line.FirstTextSourceIndex)), TextStyle.Of(text), frame.Everywhere)), "a line is not drawn");
+
+        // Each line's start changes fill once it is selected, near its top, in its middle left of the first character, and near its foot.
+        var starts = Enumerable.Range(0, lines).SelectMany(line => new[] { 2, 9, 16 }.Select(down => new Point(0.5, (line * _line) + down))).ToArray();
+        var bare = Pixels(shell, text, starts);
+        text.SelectAll();
+        shell.Settle();
+        Assert.All(Pixels(shell, text, starts).Zip(bare), line => Assert.NotEqual(line.First, line.Second));
+    });
+
+    /// <summary>A break after a slash or a hyphen reads as the end of a key's own line, so a secret breaks only where the row ends or its own lines do.</summary>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task A_secret_fills_each_line_whatever_it_holds(int width, int height) => HeadlessSession.On(() =>
+    {
+        var first = string.Concat(Enumerable.Range(10, 5).Select(at => $"{Run(at)}/+{Run(at + 1)}-/{Run(at + 2)}+="));
+        var second = string.Concat(Enumerable.Range(20, 2).Select(at => $"{at}={Run(at)}-/ {Run(at + 1)}"));
+        using var shell = new RenderedShell("keypaste-secret-fills-", vault => Assert.True(vault.AddField(_item, new FieldWrite("Signing key", first + "\n" + second, Type: FieldType.Secret))));
+        (shell.Window.Width, shell.Window.Height) = (width, height);
+        var detail = shell.OpenPane();
+        var key = Fold(shell, "Signing key");
+        WindowInput.Reveal(shell.Window, key);
+        Reveal(shell, key);
+
+        if (Link(key).IsEffectivelyVisible)
+        {
+            shell.Tap(Link(key));
+        }
+
+        var read = Drawn(key);
+        Fills(TextStyle.Of(read) with { Typeface = new Typeface(read.RenderedFontFamily), Size = read.RenderedFontSize }, read.Bounds.Width, FieldCell.GetBesideFirstLine(read), Shown(key));
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        var editor = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
+        WindowInput.Reveal(shell.Window, editor);
+        shell.Tap(editor);
+        Assert.True(editor.ShowsValue);
+        var line = Fills(TextStyle.Of(editor), editor.Bounds.Width - editor.BarRoom, 0, null);
+
+        // Clicks and selection read the same lines as the drawing.
+        Drag(shell, editor, new Point(0, _line / 2), new Point(0, _line * 1.5));
+        Assert.Equal((0, line), (editor.SelectionStart, editor.SelectionLength));
+
+        // Marks that touch, far apart, as in a key: a line that broke between two would stand half empty.
+        static string Run(int from) => string.Concat(Enumerable.Range(0, 26).Select(at => (char)('a' + (((at * 7) + from) % 26))));
+
+        int Fills(TextStyle style, double room, double beside, double? shown)
+        {
+            using var one = new Avalonia.Media.TextFormatting.TextLayout(new string('0', 100), style.Typeface, style.Size, null);
+            var step = one.WidthIncludingTrailingWhitespace / 100;
+            var (whole, start) = ((int)((room + 0.01) / step), (int)((room - beside + 0.01) / step));
+            List<string> lines = [first[..start], .. first[start..].Chunk(whole).Select(part => new string(part)), .. second.Chunk(whole).Select(part => new string(part))];
+            Assert.True(lines.Count > 4);
+            Assert.True(shown is null || Math.Abs(shown.Value - (lines.Count * _line)) < 1, $"{shown / _line} lines, not {lines.Count}");
+            var frame = shell.Frame();
+            Assert.All(lines.Take(4), text => Assert.True(frame.Shows(text, style, frame.Everywhere), $"{text} is not one line"));
+            return start;
+        }
+    });
+
+    /// <summary>The lines hold every character once, in order and within the row, and never split one drawn from several.</summary>
+    [Theory]
+    [InlineData("ab/+cd", 1, 1)]
+    [InlineData("a👩‍👩‍👧b🇪🇸ce\u0301d/+漢字-/x", 9, 0)]
+    [InlineData("line/+one\r\n\r\nline-/two\n", 30, 0)]
+    [InlineData("abc/+שלום-/123 مرحبا/+def", 60, 0)]
+    [InlineData("a\rlong/+line\fand/+another\u0085then/+more\u2028last/+one", 30, 0)]
+    [InlineData("aB3/+", 200, 1000)]
+    public Task A_filled_secrets_lines_hold_it_whole(string part, int room, int times) => HeadlessSession.On(() =>
+    {
+        var value = string.Concat(Enumerable.Repeat(part, Math.Max(1, times)));
+        using var text = new LineStyle(Token.Of<FontFamily>("KpMono"), 13, _line, Brushes.White, Brushes.Blue, Brushes.Red, Fills: true).Layout(value, room, 0);
+        var starts = System.Globalization.StringInfo.ParseCombiningCharacters(value).Append(value.Length).ToHashSet();
+        var at = 0;
+
+        foreach (var line in text.TextLines)
+        {
+            Assert.Equal(at, line.FirstTextSourceIndex);
+            Assert.Contains(at, starts);
+            Assert.True(line.Width <= room + 0.1 || new System.Globalization.StringInfo(value.Substring(at, line.Length)).LengthInTextElements == 1, $"the line at {at} is {line.Width} wide in {room}");
+            at += line.Length;
+        }
+
+        Assert.Equal(value.Length, at);
+    });
+
+    /// <summary>Nothing about a row's buttons, the pointer, the keyboard or a copy, moves a line of its value.</summary>
+    [Fact]
+    public Task A_shown_values_lines_stay_put_while_its_buttons_come_and_go() => HeadlessSession.On(() =>
+    {
+        using var shell = Long();
+        shell.OpenPane();
+        var key = Fold(shell, "Signing key");
+        Reveal(shell, key);
+        var (cell, row) = (key.FindAncestorOfType<CopyableValue>()!, key.FindAncestorOfType<FieldRow>()!);
+        var username = Fold(shell, "UsernameRow").GetVisualDescendants().OfType<SelectableValueText>().Single();
+        WindowInput.Leave(shell.Window);
+        shell.Settle();
+        var before = Lines();
+        Assert.True(before.Room > 0);
+
+        WindowInput.Hover(shell.Window, cell);
+        shell.Settle();
+        Assert.Equal(before, Lines());
+
+        row.Focus(NavigationMethod.Tab);
+        shell.Settle();
+        Assert.True(cell.KeyHints);
+        Assert.Equal(before, Lines());
+
+        shell.Tap(cell.CopyButton);
+        shell.Settle();
+        Assert.True(cell.ShowsCheck);
+        Assert.Equal(before, Lines());
+
+        (double Room, double Height, string Starts) Lines() =>
+            (FieldCell.GetBesideFirstLine(Drawn(key)), Shown(key), string.Join(' ', username.TextLayout.TextLines.Select(line => line.FirstTextSourceIndex)));
+    });
+
+    /// <summary>The keys a row's buttons say take room, so a secret near the room kept for one shows no part of itself elsewhere for them.</summary>
+    [Theory]
+    [InlineData(1280)]
+    [InlineData(720)]
+    public Task A_shown_secret_keeps_its_lines_and_size_as_the_keyboard_comes_to_its_row(int width) => HeadlessSession.On(() =>
+    {
+        foreach (var length in new[] { 20, 23, 24, 28, 29, 32, 36, 60 })
+        {
+            using var shell = new RenderedShell("keypaste-secret-keys-", vault => Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Password = new string('m', length) }).Outcome));
+            shell.Window.Width = width;
+            shell.OpenPane();
+            var password = Fold(shell, "PasswordRow");
+            Reveal(shell, password);
+            var (cell, row, drawn) = (password.FindAncestorOfType<CopyableValue>()!, password.FindAncestorOfType<FieldRow>()!, Drawn(password));
+            shell.Window.FocusManager!.Focus(null);
+            WindowInput.Hover(shell.Window, cell);
+            shell.Settle();
+            Assert.False(cell.KeyHints);
+            var before = (Shown(password), drawn.RenderedFontSize);
+
+            row.Focus(NavigationMethod.Tab);
+            shell.Settle();
+            Assert.True(cell.KeyHints);
+            Assert.True(before == (Shown(password), drawn.RenderedFontSize), $"{length} characters: {before} became {(Shown(password), drawn.RenderedFontSize)}");
+        }
+    });
+
     private static void Finish(Task task) =>
         Eventually.Holds(() => { RenderedShell.Drain(); return task.IsCompletedSuccessfully; }, TimeSpan.FromSeconds(30), "the share did not open");
+
+    private static void Drag(RenderedShell shell, Control text, Point from, Point to)
+    {
+        shell.Window.MouseDown(text.TranslatePoint(from, shell.Window)!.Value, MouseButton.Left);
+        shell.Window.MouseMove(text.TranslatePoint(to, shell.Window)!.Value, RawInputModifiers.LeftMouseButton);
+        shell.Window.MouseUp(text.TranslatePoint(to, shell.Window)!.Value, MouseButton.Left);
+        shell.Settle();
+    }
+
+    private static uint[] Pixels(RenderedShell shell, Control text, params Point[] at)
+    {
+        using var frame = shell.Window.CaptureRenderedFrame()!;
+        var scale = shell.Window.RenderScaling;
+        var places = at.Select(point => text.TranslatePoint(point, shell.Window)!.Value * scale).ToList();
+        return FramePixels.Read(frame, pixels =>
+        {
+            var read = new uint[places.Count];
+
+            for (var i = 0; i < read.Length; i++)
+            {
+                read[i] = System.Runtime.InteropServices.MemoryMarshal.Read<uint>(pixels.Row((int)places[i].Y).Slice(4 * (int)places[i].X, 4));
+            }
+
+            return read;
+        });
+    }
 
     private static async Task Paste(RenderedShell shell, string text)
     {

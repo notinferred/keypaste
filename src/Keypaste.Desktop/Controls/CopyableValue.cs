@@ -206,6 +206,8 @@ internal sealed class CopyableValue : FieldCell
     /// <summary>Whether the copy icon shows its check.</summary>
     internal bool ShowsCheck => _copiedGlyph.IsVisible;
 
+    protected override bool SaysCopied => ShowsCheck;
+
     private SelectableTextBlock? TextCell =>
         Content is SelectableTextBlock cell ? cell : (Content as ILogical)?.GetLogicalDescendants().OfType<SelectableTextBlock>().FirstOrDefault();
 

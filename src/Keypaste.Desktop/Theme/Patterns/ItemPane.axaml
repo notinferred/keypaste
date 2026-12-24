@@ -179,6 +179,7 @@
   <!-- A secret of more than one line, such as a key, reads at the size it is edited in, so it takes the same lines in both. -->
   <Style Selector="ctl|RevealedValue.lines:not(.note)">
     <Setter Property="LinesFontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="FillsLines" Value="True" />
   </Style>
   <!-- Its icons stay level with its first line, so Hide is still beside the start of a note that is open to its end, and in Edit so are its type and its menu. -->
   <Style Selector="ctl|FieldRow.item-field.top-label :is(ctl|FieldCell) /template/ ctl|HoverActions#Slot">

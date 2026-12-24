@@ -119,7 +119,7 @@ public sealed class FieldKitTests
         Settle(shell);
 
         Assert.True(cell.IsRevealed);
-        Assert.Equal(before.WithHeight(3 * 18), At(shell, cell));
+        Assert.Equal(before.WithHeight(2 * 18), At(shell, cell));
         Assert.False(cell.IsCut);
         Assert.Null(ToolTip.GetTip(cell));
     });

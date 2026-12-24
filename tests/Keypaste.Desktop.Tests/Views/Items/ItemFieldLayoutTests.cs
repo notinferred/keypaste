@@ -61,7 +61,7 @@ public sealed class ItemFieldLayoutTests
 
     private static CopyableValue ValueOf(FieldRow row) => row.GetVisualDescendants().OfType<CopyableValue>().Single();
 
-    /// <summary>The cell a value is drawn in, short of its icons' slot.</summary>
+    /// <summary>The cell a value is drawn in, whose first line stops short of its icons' slot.</summary>
     private static Rect RoomOf(RenderedShell shell, FieldRow row) =>
         At(shell, ValueOf(row).GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Cell"));
 
@@ -129,7 +129,9 @@ public sealed class ItemFieldLayoutTests
         var slot = SlotOf(shell, row);
 
         Assert.True(label.Right <= cell.Left + 0.5, $"{field}'s value at {cell} starts before its label ends at {label.Right}");
-        Assert.True(cell.Right <= slot.Left + 0.5, $"{field}'s icons at {slot} lie over its value at {cell}");
+        var beside = FieldCell.GetBesideFirstLine(ValueOf(row));
+        Assert.True(beside > 0);
+        Assert.True(cell.Right - beside <= slot.Left + 0.5, $"{field}'s icons at {slot} lie over its first line in {cell}");
         Assert.Equal(At(shell, ColumnsOf(row)).Right, slot.Right, 0.5);
         Assert.Equal(RoomOf(shell, RowOf(shell, "Username")).Left, cell.Left, 0.5);
         var drawn = DrawnOf(shell, row);
@@ -152,7 +154,9 @@ public sealed class ItemFieldLayoutTests
         var slot = SlotOf(shell, row);
 
         Assert.True(cell.Right <= label.Left + 0.5, $"{field}'s value at {cell} runs into its label at {label}");
-        Assert.True(slot.Right <= cell.Left + 0.5, $"{field}'s icons at {slot} lie over its value at {cell}");
+        var beside = FieldCell.GetBesideFirstLine(ValueOf(row));
+        Assert.True(beside > 0);
+        Assert.True(slot.Right <= cell.Left + beside + 0.5, $"{field}'s icons at {slot} lie over its first line in {cell}");
         Assert.Equal(At(shell, ColumnsOf(row)).Left, slot.Left, 0.5);
     });
 
