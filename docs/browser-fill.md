@@ -81,7 +81,7 @@ These come with extension 1.0.3 (Chrome and Firefox; Edge has 1.0.1); keypaste a
 - One from another site inside an `https` page, such as Apple's sign-in on iCloud, is offered only that site's logins, never the page's; in an `http` page it fills nothing. keypaste knows Apple's on `www.icloud.com` and `icloud.com`, and asks once, in its own window, about any other: "Allow sign-in from idmsa.apple.com on www.icloud.com?". It asks only when one of your logins is for the frame's site. The page around the frame can draw over it, so allow a frame only on a page you trust. The answer is kept for that browser's pairing; Settings › Browser lists the frames you allowed under Allowed sign-in frames, and Stop allowing makes keypaste ask again.
 - The fill shortcut reaches into a frame only when keypaste already fills it there, and never asks you to allow one.
 
-A browser may ask for 20 passwords and propose 5 saves, updates or drafts on one site in 10 minutes, and 30 in an hour across sites; past that keypaste refuses until the window passes.
+A browser may ask for 20 passwords in 10 minutes. Next extension: passwords you only try in its popup don't count, up to 300 in 10 minutes, and each one you apply or copy counts toward the 20. A browser may also propose 5 saves, updates or drafts on one site in 10 minutes, and 30 in an hour across sites; past that keypaste refuses until the window passes.
 
 ## What is logged
 

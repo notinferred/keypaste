@@ -167,8 +167,9 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         lock (_gate)
         {
             _continued.Remove(pairing);
-            LetGo(held => held.Pairing == pairing);
         }
+
+        LetGoOfPairing(pairing);
     }
 
     /// <summary>What the last fill for a pairing may still be continued by, or null.</summary>
@@ -392,6 +393,15 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         lock (_gate)
         {
             LetGo(held => held.Vault == vault);
+        }
+    }
+
+    /// <summary>Clears every password held for a pairing, as it is removed.</summary>
+    internal void LetGoOfPairing(string pairing)
+    {
+        lock (_gate)
+        {
+            LetGo(held => held.Pairing == pairing);
         }
     }
 
@@ -1214,7 +1224,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (request.Settings is not null)
         {
-            return Hold(request, pairing.Id, lookup.Page.Host, origin);
+            return Hold(request, browser, pairing.Id, lookup.Page.Host, origin);
         }
 
         if (!_pairings.TryGenerate(pairing.Id, _clock.GetUtcNow()))
@@ -1224,7 +1234,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (request.Used is { } used)
         {
-            return Use(used, browser, pairing.Id, origin);
+            return Use(used, request, browser, pairing.Id, origin);
         }
 
         if (!PagePasswordRules.TryRecipe(lookup.Page.Host, request.PasswordRules, request.MinLength, request.MaxLength, request.Pattern, out var recipe, out var source, out var error))
@@ -1240,7 +1250,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     }
 
     /// <summary>Makes a password from the person's choices and the site's rules, and holds it unwritten and unrecorded until <see cref="Use"/>.</summary>
-    private BrowserGenerateReply Hold(BrowserGenerateRequest request, string pairing, string host, string origin)
+    private BrowserGenerateReply Hold(BrowserGenerateRequest request, BrowserIdentity browser, string pairing, string host, string origin)
     {
         var now = _clock.GetUtcNow();
 
@@ -1273,23 +1283,29 @@ public sealed class SessionBrowsers : IBrowserRequests
         };
         _pairings.Hold(held, _clock);
 
-        return LetGoOnceLocked(this) ? new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked") : reply;
+        return LetGoOnceOver(this, request, browser) ?? reply;
     }
 
-    // A lock lets go of what is held then, so one that came just before the hold is answered here.
-    private bool LetGoOnceLocked(SessionBrowsers owner)
+    // A lock or a pairing's removal lets go of what is held then, so one that came just before the hold is answered here.
+    private BrowserGenerateReply? LetGoOnceOver(SessionBrowsers owner, BrowserGenerateRequest request, BrowserIdentity browser)
     {
-        if (owner._lifetime.IsLive)
+        if (!owner._lifetime.IsLive)
         {
-            return false;
+            _pairings.LetGoOf(owner._vault.Key);
+            return new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked");
         }
 
-        _pairings.LetGoOf(owner._vault.Key);
-        return true;
+        if (!_pairings.File.Lists(request.Pairing, browser, request.IdentificationKey))
+        {
+            _pairings.LetGoOfPairing(request.Pairing);
+            return new BrowserGenerateReply(BrowserOutcome.NotPaired, "this browser isn't paired");
+        }
+
+        return null;
     }
 
     /// <summary>Keeps a held password the person applied or copied, in the vault it was made with, before the page gets it.</summary>
-    private BrowserGenerateReply Use(string id, BrowserIdentity browser, string pairing, string origin)
+    private BrowserGenerateReply Use(string id, BrowserGenerateRequest request, BrowserIdentity browser, string pairing, string origin)
     {
         var held = _pairings.TakeHeld(pairing, origin, id, _clock.GetUtcNow());
 
@@ -1323,8 +1339,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         {
             // Still the password on the person's screen, so pressing again can keep it.
             _pairings.Hold(held, _clock);
-            LetGoOnceLocked(owner);
-            return refusal!;
+            return LetGoOnceOver(owner, request, browser) ?? refusal!;
         }
 
         held.Value.Dispose();

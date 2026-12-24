@@ -346,6 +346,37 @@ public sealed partial class SessionBrowsersTests
         Assert.Empty(_vault.ReadGeneratorHistory());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_password_that_could_not_be_kept_is_not_held_again_once_its_vault_locked_or_its_pairing_went_meanwhile(bool locks)
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var made = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
+        var held = owner.Pairings.TakeHeld("laptop", "https://shop.example:443", made.Generated, _fixture.Clock.GetUtcNow())!;
+        owner.Pairings.Hold(held, _fixture.Clock);
+        var removed = false;
+        _duringWrite = () =>
+        {
+            if (locks)
+            {
+                _lifetime.End();
+            }
+            else
+            {
+                removed = owner.Browsers.Remove("laptop").Removed;
+            }
+
+            _writeRefusal = new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
+        };
+
+        await link.GenerateAsync(Used("https://shop.example/", made.Generated), Token);
+
+        Assert.NotEqual(locks, removed);
+        Assert.True(held.Value.IsZeroed);
+    }
+
     [Fact]
     public void Held_passwords_are_cleared_as_their_vault_locks_as_newer_ones_come_as_their_pairing_goes_and_by_themselves_in_time()
     {
