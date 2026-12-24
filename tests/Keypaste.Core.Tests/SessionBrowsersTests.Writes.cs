@@ -326,7 +326,24 @@ public sealed partial class SessionBrowsersTests
 
         _lifetime.End();
 
-        Assert.Null(owner.Pairings.TakeHeld("laptop", "https://shop.example", other.Generated, _fixture.Clock.GetUtcNow()));
+        Assert.Null(owner.Pairings.TakeHeld("laptop", "https://shop.example:443", other.Generated, _fixture.Clock.GetUtcNow()));
+    }
+
+    [Fact]
+    public async Task A_failure_nobody_foresaw_while_a_held_password_is_kept_clears_it()
+    {
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var made = (await link.GenerateAsync(Choose("https://shop.example/"), Token))!;
+        var held = owner.Pairings.TakeHeld("laptop", "https://shop.example:443", made.Generated, _fixture.Clock.GetUtcNow())!;
+        owner.Pairings.Hold(held, _fixture.Clock);
+        _writeFailure = new IOException("the disk went away");
+
+        var reply = await link.GenerateAsync(Used("https://shop.example/", made.Generated), Token);
+
+        Assert.NotEqual(BrowserOutcome.Done, reply?.Outcome);
+        Assert.True(held.Value.IsZeroed);
+        Assert.Empty(_vault.ReadGeneratorHistory());
     }
 
     [Fact]
