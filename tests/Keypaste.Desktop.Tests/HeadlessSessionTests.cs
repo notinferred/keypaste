@@ -1,3 +1,5 @@
+using Avalonia.Threading;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -108,6 +110,23 @@ public sealed class HeadlessSessionTests
 
         Assert.True(finished, "On returned before the asynchronous body had finished");
     }
+
+    [Fact]
+    public Task A_drain_from_another_thread_is_refused_and_leaves_the_queued_work() => HeadlessSession.On(() =>
+    {
+        var ran = false;
+        Exception? refused = null;
+        Dispatcher.UIThread.Post(() => ran = true);
+
+        var other = new Thread(() => refused = Record.Exception(WindowInput.Drain));
+        other.Start();
+        other.Join();
+
+        Assert.NotNull(refused);
+        Assert.False(ran);
+        WindowInput.Drain();
+        Assert.True(ran, "the other thread took the queued work and lost it");
+    });
 
     [Fact]
     public async Task A_synchronous_body_still_runs()
