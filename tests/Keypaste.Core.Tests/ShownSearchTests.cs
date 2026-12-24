@@ -272,7 +272,7 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Empty(vault.Search(query));
 
         Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(true, true, out var index));
-        var agent = AccessIndex.Find(index!, new AccessQuery { Text = query });
+        var agent = AccessIndex.Find(index!, new AccessQuery { Text = query }).Found;
 
         // An agent sees which fields it may ask for, so a field's name finds the item for it, as before.
         Assert.Equal(query == "Region" ? 1 : 0, agent.Count);

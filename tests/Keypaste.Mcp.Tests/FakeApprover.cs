@@ -103,6 +103,9 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>What the approver says a search found.</summary>
     internal FindReply Found { get; set; } = new(false, [], "no vault is unlocked", true);
 
+    /// <summary>When set, what a search is answered with instead of <see cref="Found"/>, by what it asked for.</summary>
+    internal Func<FindRequest, FindReply>? FindAnswer { get; set; }
+
     /// <summary>Every search that reached the approver, in the order it arrived.</summary>
     internal ConcurrentQueue<FindRequest> SearchesReceived { get; } = [];
 
@@ -304,7 +307,7 @@ internal sealed class FakeApprover : IAsyncDisposable
         public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken)
         {
             approver.SearchesReceived.Enqueue(request);
-            return ValueTask.FromResult(approver.Found with { Session = approver.Session, Recorded = approver.Records });
+            return ValueTask.FromResult((approver.FindAnswer?.Invoke(request) ?? approver.Found) with { Session = approver.Session, Recorded = approver.Records });
         }
 
         public async ValueTask<CredentialReply> RequestAsync(

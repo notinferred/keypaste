@@ -271,15 +271,114 @@ public sealed class AccessIndexTests : IDisposable
         Assert.Throws<ArgumentException>(() => AccessIndex.Find(Everything(), new AccessQuery(Text: "  ")));
     }
 
+    [Fact]
+    public void An_exact_field_name_comes_before_a_title_and_a_host_that_hold_it()
+    {
+        IndexedEntry[] entries =
+        [
+            Item("Work", "STRIPE_SECRET_KEY"),
+            Item("Work", "Payments", fields: ["password", "STRIPE_SECRET_KEY"]),
+            Item("Work", "Old payments", fields: ["STRIPE_SECRET_KEY_OLD"]),
+            Item("Work", "Lower case", fields: ["stripe_secret_key"]),
+        ];
+
+        Assert.Equal(["Payments", "STRIPE_SECRET_KEY", "Lower case", "Old payments"], Titles(entries, "STRIPE_SECRET_KEY"));
+        Assert.Equal(AccessMatchReason.Variable, Why(entries[1], "STRIPE_SECRET_KEY"));
+        Assert.Equal(AccessMatchReason.Title, Why(entries[0], "STRIPE_SECRET_KEY"));
+        Assert.Equal(AccessMatchReason.Names, Why(entries[3], "STRIPE_SECRET_KEY"));
+    }
+
+    /// <summary>Every item has a password, so the word a request uses for one names no field an item stands out by.</summary>
+    [Theory]
+    [InlineData("password")]
+    [InlineData("totp")]
+    public void A_standard_fields_word_is_not_an_exact_field_name(string word)
+    {
+        IndexedEntry[] entries = [Item("Work", "Mail", fields: [word]), Item("Work", word)];
+
+        Assert.Equal([word, "Mail"], Titles(entries, word));
+    }
+
+    [Fact]
+    public void Each_match_says_why_it_matched()
+    {
+        var entries = Everything();
+        AccessMatchReason? Of(EntryName name, AccessQuery query) => new AccessMatcher(query).Match(entries.Single(entry => entry.Listing.Name == name))?.Reason;
+
+        Assert.Equal(AccessMatchReason.Host, Of(_github, new AccessQuery(Host: "github.com")));
+        Assert.Equal(AccessMatchReason.Host, Of(_github, new AccessQuery(Text: "github.com")));
+        Assert.Equal(AccessMatchReason.Site, Of(_gist, new AccessQuery(Host: "github.com")));
+        Assert.Equal(AccessMatchReason.Title, Of(_token, new AccessQuery(Text: "github")));
+        Assert.Equal(AccessMatchReason.Names, Of(_gist, new AccessQuery(Text: "github")));
+        Assert.Equal(AccessMatchReason.Listed, Of(_database, new AccessQuery(Kind: ItemKind.Database)));
+        Assert.Equal(AccessMatchReason.Related, Of(_database, new AccessQuery(RelatedTo: EntryHandle.For(_github))));
+        Assert.Null(Of(_bank, new AccessQuery(Text: "github")));
+    }
+
+    [Fact]
+    public void A_search_counts_every_match_and_goes_on_from_where_a_page_ended()
+    {
+        IndexedEntry[] entries = [.. Enumerable.Range(0, 12).Select(n => Item("Work", $"Key {n:00}")).Reverse(), Item("Work", "Other")];
+        var query = new AccessQuery(Text: "key");
+
+        var pages = new[] { 0, 5, 10, 15 }.Select(skip => AccessIndex.Find(entries, query with { Skip = skip }, AccessIndex.MaximumShown)).ToList();
+
+        Assert.All(pages, page => Assert.Equal(12, page.Matched));
+        Assert.Equal([5, 5, 2, 0], pages.Select(page => page.Found.Count));
+        Assert.Equal(Enumerable.Range(0, 12).Select(n => $"Key {n:00}"), pages.SelectMany(page => page.Found).Select(found => found.Entry.Listing.Name.Title));
+    }
+
+    [Fact]
+    public void Two_items_of_one_name_keep_one_order_and_an_earlier_handle_relates_to_neither()
+    {
+        var first = Item("Work", "Mail", new string('A', 32), "alex");
+        var second = Item("Work", "Mail", new string('B', 32), "alex");
+        IndexedEntry[] entries = [second, first, Item("Work", "Forum", username: "alex")];
+        var earlier = new AccessQuery(RelatedTo: EntryHandle.OfName(first.Listing.Name));
+
+        Assert.Equal([first.Listing.Name.Uuid, second.Listing.Name.Uuid], Find(entries, new AccessQuery(Text: "mail")).Select(found => found.Entry.Listing.Name.Uuid));
+        Assert.True(AccessIndex.IsAmbiguous(entries, earlier));
+        Assert.Empty(Find(entries, earlier));
+        Assert.False(AccessIndex.IsAmbiguous(entries, new AccessQuery(RelatedTo: EntryHandle.For(first.Listing.Name))));
+        Assert.Equal(2, Find(entries, new AccessQuery(RelatedTo: EntryHandle.For(first.Listing.Name))).Count);
+    }
+
+    /// <summary>What a vault holds is compared and never read as anything else.</summary>
+    [Theory]
+    [InlineData("\"}],\"after\":\"0\",\"x\":[{\"y\":\"")]
+    [InlineData("exact field name\r\nmatched by: exact field name")]
+    [InlineData("k2_0123456789abcdef")]
+    [InlineData("https://github.com/")]
+    [InlineData("\u202e\u0000\ud800")]
+    public void A_hostile_name_changes_no_other_items_place_and_no_words_of_the_answer(string hostile)
+    {
+        var planted = Item(hostile, hostile + new string('x', 100_000), username: hostile, fields: [hostile]);
+        IndexedEntry[] entries = [planted, Item("Work", "Payments", fields: ["STRIPE_SECRET_KEY"])];
+
+        Assert.Equal(["Payments"], Titles(entries, "STRIPE_SECRET_KEY"));
+        Assert.True(EntryHandle.LooksLikeHandle(EntryHandle.For(planted.Listing.Name)));
+        Assert.Null(KnownServices.Of(planted));
+
+        if (new AccessMatcher(new AccessQuery(Text: "xxx")).Match(planted) is { } match)
+        {
+            Assert.Equal("title", match.Why);
+        }
+    }
+
+    private static string[] Titles(IReadOnlyList<IndexedEntry> entries, string text) =>
+        [.. Find(entries, new AccessQuery(Text: text)).Select(found => found.Entry.Listing.Name.Title)];
+
+    private static AccessMatchReason? Why(IndexedEntry entry, string text) => new AccessMatcher(new AccessQuery(Text: text)).Match(entry)?.Reason;
+
     private static IReadOnlyList<FoundAccess> Find(IReadOnlyList<IndexedEntry> entries, AccessQuery query, int limit = AccessIndex.MaximumResults) =>
-        AccessIndex.Find(entries, query, limit);
+        AccessIndex.Find(entries, query, limit).Found;
 
     private static EntryName[] Names(IEnumerable<FoundAccess> found) => [.. found.Select(one => one.Entry.Listing.Name)];
 
     private static (string, string, int) Shown(AccessProject project) => (project.Name, string.Join(", ", project.Environments), project.Items);
 
-    private static IndexedEntry Item(string group, string title, string? uuid = null, string? username = null, string[]? references = null) =>
-        new(new ListedEntry(new EntryName(group, title) { Uuid = uuid ?? Guid.NewGuid().ToString("N").ToUpperInvariant() }, ["password"], []), ItemKind.Login, null, username)
+    private static IndexedEntry Item(string group, string title, string? uuid = null, string? username = null, string[]? references = null, string[]? fields = null) =>
+        new(new ListedEntry(new EntryName(group, title) { Uuid = uuid ?? Guid.NewGuid().ToString("N").ToUpperInvariant() }, fields ?? ["password"], []), ItemKind.Login, null, username)
         {
             References = references ?? [],
         };

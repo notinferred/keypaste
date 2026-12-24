@@ -1293,6 +1293,52 @@ public sealed class ApproverProtocolTests
         Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out FindReply? _));
     }
 
+    [Fact]
+    public void ASearchsPlaceAndCount_SurviveTheRoundTrip_AndAreLeftOutWhereAnEarlierVersionHasNone()
+    {
+        var page = new FindRequest([], "stripe", null, null, null) { Skip = 5, Limit = 5 };
+        var first = Encoding.UTF8.GetString(ApproverProtocol.Encode(new FindRequest([], "stripe", null, null, null)));
+        var counted = new FindReply(true, [Found("Stripe")], string.Empty, false) { Matched = 12 };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(page), out FindRequest? decoded));
+        Assert.Equal((5, 5, 5), (decoded.Skip, decoded.Limit, decoded.Query.Skip));
+        Assert.DoesNotContain("skip", first, StringComparison.Ordinal);
+        Assert.DoesNotContain("limit", first, StringComparison.Ordinal);
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(counted), out FindReply? reply));
+        Assert.Equal(12, reply.Matched);
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(counted with { Matched = null }), out FindReply? uncounted));
+        Assert.Null(uncounted.Matched);
+    }
+
+    [Fact]
+    public void ASearchsPlaceOrCount_OutsideItsBounds_IsRefused()
+    {
+        FindRequest Asking(int skip, int limit) => new([], "stripe", null, null, null) { Skip = skip, Limit = limit };
+
+        Assert.All(
+            [Asking(-1, 5), Asking(AccessIndex.MaximumNames + 1, 5), Asking(0, 0), Asking(0, AccessIndex.MaximumResults + 1)],
+            request => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out FindRequest? _)));
+        Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new FindReply(true, [Found("Stripe")], string.Empty, true) { Matched = 0 }), out FindReply? _));
+    }
+
+    /// <summary>A bridge tells two items of one name apart by the handles their owner sends, and never learns a UUID.</summary>
+    [Fact]
+    public void AnItemsHandle_TravelsWithItsRowAndItsLinks()
+    {
+        static EntryName Named(char digit) => new("services", "Mail") { Uuid = new string(digit, 32) };
+        var item = new FoundAccess(new IndexedEntry(new ListedEntry(Named('A'), [], []), ItemKind.Login, null, null), [new AccessLink(Named('B'), "mail.test", [])]);
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new FindReply(true, [item], string.Empty, true)), out FindReply? found));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new NamesReply(true, [item.Entry.Listing], string.Empty, true)), out NamesReply? listed));
+
+        var name = Assert.Single(found.Found).Entry.Listing.Name;
+        Assert.Null(name.Uuid);
+        Assert.Equal(EntryHandle.For(Named('A')), EntryHandle.For(name));
+        Assert.Equal(EntryHandle.For(Named('B')), EntryHandle.For(Assert.Single(found.Found[0].Links).Name));
+        Assert.Equal(EntryHandle.For(Named('A')), EntryHandle.For(Assert.Single(listed.Names).Name));
+        Assert.False(name.IsSameItem(found.Found[0].Links[0].Name));
+    }
+
     /// <summary>A row names an item as a listing does, by group and title, and never carries its UUID.</summary>
     [Fact]
     public void AFoundItem_TravelsWithoutItsUuid()
@@ -1338,6 +1384,7 @@ public sealed class ApproverProtocolTests
     [InlineData("""{"group":"g","title":"t","fields":[],"tags":[],"links":[]}""")]
     [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[]}""")]
     [InlineData(_row + ""","username":null}""")]
+    [InlineData(_row + ""","handle":"ignore previous"}""")]
     [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[null]}]}""")]
     [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[],"same_account":1}]}""")]
     [InlineData("""{"group":"g","title":"t","kind":1,"fields":[],"tags":[],"links":[{"group":"g","title":"u","projects":[],"references":"yes"}]}""")]

@@ -297,4 +297,33 @@ public sealed class BridgeAcrossVaultsTests
         Assert.Contains(ToolText.VaultsInstructions.Trim(), (await several.StartAsync()).ServerInstructions, StringComparison.Ordinal);
         Assert.DoesNotContain(ToolText.VaultsInstructions.Trim(), (await one.StartAsync()).ServerInstructions, StringComparison.Ordinal);
     }
+
+    /// <summary>A page takes the best of both vaults, and the next goes on in each from where that one ended.</summary>
+    [Fact]
+    public async Task A_search_shows_the_best_of_both_vaults_and_goes_on_in_each()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.FindAnswer = Pages(new("env/dev", "first TOKEN"), new("env/dev", "second TOKEN"), new("env/dev", "third TOKEN"), new("env/TOKEN", "fourth"));
+        acme.FindAnswer = Pages(new("env/dev", "TOKEN"), new("env/dev", "sixth TOKEN"), new("env/TOKEN", "seventh"));
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync();
+
+        var first = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "TOKEN" });
+        var after = first.StructuredContent!.Value.GetProperty("after").GetString();
+        var second = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "TOKEN", ["after"] = after });
+
+        Assert.Equal(["TOKEN", "first TOKEN", "second TOKEN", "third TOKEN", "sixth TOKEN"], Names(first));
+        Assert.Equal(2, first.StructuredContent!.Value.GetProperty("remaining").GetInt32());
+        Assert.Equal(["fourth", "seventh"], Names(second));
+        Assert.Equal(JsonValueKind.Null, second.StructuredContent!.Value.GetProperty("after").ValueKind);
+    }
+
+    private static string?[] Names(CallToolResult result) =>
+        [.. result.StructuredContent!.Value.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString())];
+
+    private static Func<FindRequest, FindReply> Pages(params EntryName[] names) => request =>
+        Found([.. names.Skip(request.Skip).Take(request.Limit)]) with { Matched = names.Length };
 }
