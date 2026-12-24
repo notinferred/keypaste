@@ -73,8 +73,8 @@ public sealed class ItemFieldTemplateTests
                 }
                 else if (type == FieldType.Secret)
                 {
-                    var hidden = Assert.IsType<RevealedValue>(cell.Content);
-                    Assert.False(hidden.WrapsShownValue);
+                    var hidden = Folded<RevealedValue>(cell);
+                    Assert.True(hidden.WrapsShownValue);
                     Assert.Equal(new string('•', 12), hidden.Rendered);
                     Assert.Empty(cell.GetVisualDescendants().OfType<SelectableTextBlock>());
                     Assert.Same(hidden, cell.RevealToggle.Target);
@@ -82,7 +82,7 @@ public sealed class ItemFieldTemplateTests
                 }
                 else
                 {
-                    Assert.IsType<SelectableValueText>(cell.Content);
+                    Folded<SelectableValueText>(cell);
                     Assert.Empty(cell.GetVisualDescendants().OfType<RevealedValue>());
                 }
             }
@@ -90,7 +90,7 @@ public sealed class ItemFieldTemplateTests
 
         var protectedText = Copy(ItemEditTests.FieldRowOf(shell, "Protected text"));
         Assert.True(protectedText.Masked);
-        Assert.IsType<RevealedValue>(protectedText.Content);
+        Folded<RevealedValue>(protectedText);
         Assert.Empty(protectedText.GetVisualDescendants().OfType<SelectableTextBlock>());
         Assert.Same(detail.CopyUsernameCommand, shell.Named<CopyableValue>("CopyUsername").Command);
         Assert.Same(detail.CopyPasswordCommand, shell.Named<CopyableValue>("CopyPasswordValue").Command);
@@ -101,7 +101,7 @@ public sealed class ItemFieldTemplateTests
         Assert.Same(detail, shell.Named<RevealedValue>("CurrentPassword").Source);
         var date = Copy(ItemEditTests.FieldRowOf(shell, "Review date"));
         Assert.Equal(FieldType.Date, Assert.IsType<EntryFieldRow>(date.DataContext).Type);
-        Assert.Equal(AppClock.Start.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture), Assert.IsType<SelectableValueText>(date.Content).Text);
+        Assert.Equal(AppClock.Start.ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture), Folded<SelectableValueText>(date).Text);
         Assert.Null(date.CommandClick);
         Assert.False(date.RevealToggle.IsVisible);
         AssertPrivate(shell);
@@ -118,7 +118,7 @@ public sealed class ItemFieldTemplateTests
         Assert.True(first.IsRevealed);
         AssertPrivate(shell);
 
-        var custom = Assert.IsType<RevealedValue>(Copy(ItemEditTests.FieldRowOf(shell, "Token")).Content);
+        var custom = Folded<RevealedValue>(Copy(ItemEditTests.FieldRowOf(shell, "Token")));
         shell.Toggle(shell.ToggleOf(custom));
         Assert.False(first.IsRevealed);
         Assert.True(custom.IsRevealed);
@@ -134,7 +134,7 @@ public sealed class ItemFieldTemplateTests
         Assert.False(second.IsRevealed);
         Assert.Same(entries.Detail!.CopyPasswordCommand, shell.Named<CopyableValue>("CopyPasswordValue").Command);
         var text = Copy(ItemEditTests.FieldRowOf(shell, "Token"));
-        Assert.Equal("ordinary text", Assert.IsType<SelectableValueText>(text.Content).Text);
+        Assert.Equal("ordinary text", Folded<SelectableValueText>(text).Text);
         Assert.False(text.RevealToggle.IsVisible);
         Assert.False(text.OpenButton.IsVisible);
         AssertPrivate(shell);
@@ -230,7 +230,7 @@ public sealed class ItemFieldTemplateTests
         Assert.Empty(detail.Attachments.Rows);
         Assert.Null(field.Value);
         var cell = Copy(row);
-        var hidden = Assert.IsType<RevealedValue>(cell.Content);
+        var hidden = Folded<RevealedValue>(cell);
         Assert.Equal(new string('•', 12), hidden.Rendered);
         Assert.True(cell.RevealToggle.IsVisible);
         shell.Toggle(shell.ToggleOf(hidden));
@@ -402,6 +402,10 @@ public sealed class ItemFieldTemplateTests
         shell.Settle();
         return entries;
     }
+
+    /// <summary>The value drawn inside the part that folds a long one.</summary>
+    private static T Folded<T>(CopyableValue cell) where T : Control =>
+        Assert.Single(Assert.IsType<FoldedLines>(cell.Content).GetVisualDescendants().OfType<T>());
 
     private static CopyableValue Copy(FieldRow row) => Assert.Single(row.GetVisualDescendants().OfType<CopyableValue>());
 

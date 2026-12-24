@@ -19,7 +19,10 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal virtual bool IsMachineName => false;
 
-    internal virtual bool HasLinesUnder => HasAgentsGet || HasCodeProblem || IsMultiline;
+    internal virtual bool HasLinesUnder => HasAgentsGet || HasCodeProblem || Folds;
+
+    /// <summary>Whether its value shows its first lines and folds the rest, so its label sits level with the first.</summary>
+    private bool Folds => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Date or FieldType.Note or FieldType.Secret;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AgentMarkWords))]

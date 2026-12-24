@@ -34,6 +34,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         Type = isProtected ? FieldType.Secret : FieldTypeGuesser.Guess(presetName, string.Empty, isProtected: false);
         _typeChosen = isProtected;
         Secret = new SecretField(clipboard);
+        NamePaste = new OneLinePaste(clipboard);
         Paste = new FieldPaste(this, Secret, clipboard, secrets, lines => addPasted(this, lines));
         TakeLinesOf(Type);
         Name = presetName;
@@ -112,7 +113,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     /// <summary>A named field's type, which its type chip shows and changes; a template's own field keeps its template's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden))]
+    [NotifyPropertyChangedFor(nameof(IsProtected), nameof(TakesText), nameof(TakesSecret), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(Kind), nameof(Spoken), nameof(TypeChoice), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden))]
     internal partial FieldType Type { get; private set; }
 
     /// <inheritdoc/>
@@ -194,6 +195,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     /// <summary>Whether its input is masked: a protected field other than a Note, whose value is typed.</summary>
     internal bool TakesSecret => TypesMasked && !IsBuilt;
+
+    /// <summary>Whether its value wraps to its lines, so its name sits level with the first.</summary>
+    internal bool HasLines => TakesText || TakesSecret;
 
     private bool TypesMasked => IsPreset ? _presetProtected : MasksWhileTyped(Type);
 
@@ -280,6 +284,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     partial void OnNameChanged(string value)
     {
         Problem = null;
+        NamePaste.Forget();
 
         GuessType();
     }
@@ -325,6 +330,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     /// <summary>What a paste into the field does, and its review while several lines wait.</summary>
     internal FieldPaste Paste { get; }
+
+    /// <summary>What a paste into its name does.</summary>
+    internal OneLinePaste NamePaste { get; }
 
     /// <inheritdoc/>
     public bool TakesEnvLines => !IsPreset && Name.Trim().Length == 0;
@@ -421,6 +429,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         // Clearing the name and the value is no typing, so neither guesses a type.
         _moving = true;
         Paste.Dispose();
+        NamePaste.Dispose();
         Secret.Dispose();
         Name = string.Empty;
         Value = string.Empty;

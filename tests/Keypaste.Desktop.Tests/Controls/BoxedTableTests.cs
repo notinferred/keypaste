@@ -68,7 +68,7 @@ public sealed class BoxedTableTests
         {
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(132, ValueStart(reach));
-            Assert.Equal(120, received.TranslatePoint(default, field)!.Value.X);
+            Assert.Equal(14 + 120, received.TranslatePoint(default, field)!.Value.X);
         }
         finally
         {

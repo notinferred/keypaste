@@ -291,9 +291,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Whether a paste takes a secret of several lines, such as a private key, whole; a line alone still loses the line end it was copied with.</summary>
     internal bool TakesSecretLines { get; set; }
 
-    /// <summary>Whether the value holds more than one line.</summary>
-    internal bool HoldsLines => !_disposed && HasLines(_buffer.Value);
-
     internal static bool HasLines(ReadOnlySpan<char> value) => SecretInput.HasLines(value);
 
     /// <summary>Says <paramref name="note"/> under the field, or nothing when it is empty.</summary>
@@ -467,7 +464,6 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
-        OnPropertyChanged(nameof(HoldsLines));
         OnPropertyChanged(nameof(Note));
     }
 
@@ -508,6 +504,5 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         _changedSinceLoad = loaded ? false : null;
         OnPropertyChanged(nameof(MaskedLength));
         OnPropertyChanged(nameof(HasValue));
-        OnPropertyChanged(nameof(HoldsLines));
     }
 }

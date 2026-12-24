@@ -124,7 +124,8 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
     {
         var copy = (CopyableValue)Copy.Build(field)!;
         var value = content.Build(field)!;
-        (copy.Name, value.Name) = part switch
+        var drawn = value is FoldedLines { Content: Control folded } ? folded : value;
+        (copy.Name, drawn.Name) = part switch
         {
             NewItemField.Username => ("CopyUsername", "UsernameText"),
             NewItemField.Password => ("CopyPasswordValue", "CurrentPassword"),
@@ -139,7 +140,7 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
         }
 
         // A note's cell holds its text beside the drawn value that takes its place once it is hidden.
-        if (value is FoldedLines { Content: Panel cells })
+        if (drawn is Panel cells)
         {
             cells.Children[0].Name = part is null ? "PlainFieldValue" : "PlainNotesText";
             cells.Children[1].Name = part is null ? "FieldValue" : "NotesText";
