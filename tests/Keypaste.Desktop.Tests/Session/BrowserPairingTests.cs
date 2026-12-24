@@ -207,6 +207,43 @@ public sealed partial class BrowserPairingTests
         Assert.Equal(BrowserIdentity.ChromeWebStore.Described, current.Identity);
     });
 
+    /// <summary>A paired browser's row keeps room for the buttons it can show itself, not for another row's, and pointing at it moves nothing.</summary>
+    [Fact]
+    public Task A_paired_browser_keeps_room_for_its_own_buttons_alone() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "behind");
+        await PairAsync(app, "current");
+        await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
+        var older = new Version(ExtensionVersions.Expected.Major, ExtensionVersions.Expected.Minor, ExtensionVersions.Expected.Build - 1).ToString(3);
+        await link.CheckAsync(Check(app, "behind") with { ExtensionVersion = older }, Token);
+        await link.CheckAsync(Check(app, "current") with { ExtensionVersion = ExtensionVersions.Shown(ExtensionVersions.Expected) }, Token);
+        using var browserFill = new BrowserFillViewModel(app.Authority);
+        using var settings = new SettingsViewModel(app.Authority.Session, app.Home, new DesktopPreferences(app.Home)) { BrowserFill = browserFill, Section = SettingsSectionChoice.Browser };
+        var window = new Window { Width = 720, Height = 700, Content = new SettingsView { DataContext = settings } };
+        window.Show();
+        WindowInput.Drain();
+
+        try
+        {
+            FieldRow Row(string name) => window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.DataContext is PairingItem item && item.Name == name);
+            double Room(string name) => Assert.IsType<Panel>(Row(name).Content).Bounds.Width;
+            var update = Row("behind").GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible && Equals(button.Content, Strings.UpdateEllipsis));
+            var atRest = Room("current");
+
+            Assert.True(atRest >= Room("behind") + update.Bounds.Width, $"{atRest} of room beside a row with Update… has {Room("behind")}");
+
+            WindowInput.Hover(window, Row("current"));
+
+            Assert.True(HoverActions.GetActive(Row("current")));
+            Assert.Equal(atRest, Room("current"));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     /// <summary>
     /// A confirmation on screen when the desktop merges another program's save is withdrawn with what else waited on the person: its
     /// window closes, the browser is refused, and no pairing is saved.

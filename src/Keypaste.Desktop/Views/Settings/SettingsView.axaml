@@ -601,7 +601,8 @@
                   <ctl:BoxedTable Classes="padded" IsVisible="{Binding HasNoRows}">
                     <ctl:EmptyState Name="PairInTheExtension" Classes="table" Text="{x:Static res:Strings.PairInTheExtension}" />
                   </ctl:BoxedTable>
-                  <ctl:BoxedTable IsVisible="{Binding HasRows}">
+                  <!-- Each row keeps room for its own buttons alone, so its use wraps only when it must. -->
+                  <ctl:BoxedTable Grid.IsSharedSizeScope="False" IsVisible="{Binding HasRows}">
                     <ItemsControl Name="PairingsList" ItemsSource="{Binding Rows}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
@@ -707,7 +708,7 @@
                     <StackPanel Classes="section">
                       <TextBlock ctl:MachineRuns.InText="True" Name="BrowserHostsUnavailable" Classes="table-note" TextWrapping="Wrap" Text="{Binding UnavailableText}" IsVisible="{Binding !IsAvailable}" />
                       <TextBlock Name="NoBrowserHere" Classes="table-note" Text="{x:Static res:Strings.NoBrowserHere}" IsVisible="{Binding HasNoneInstalled}" />
-                      <ctl:BoxedTable IsVisible="{Binding HasInstalled}">
+                      <ctl:BoxedTable Grid.IsSharedSizeScope="False" IsVisible="{Binding HasInstalled}">
                         <ItemsControl Name="BrowserHostsList" ItemsSource="{Binding Installed}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>

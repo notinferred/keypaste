@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
@@ -58,7 +59,24 @@ internal static partial class ScreenDrawing
         WindowInput.Tap(drawing.Window, drawing.Named<ToggleSwitch>("ReduceTransparency"));
         // The app passes the setting on to its window, which here has no app.
         Assert.IsType<MainWindow>(drawing.Window).AskForVibrancy(reduceTransparency: true);
-        WindowInput.Drain();
+        WaitOutTheKnob(drawing.Named<ToggleSwitch>("ReduceTransparency"));
+    }
+
+    // A pressed switch's knob slides across, so it is drawn once it has arrived.
+    private static void WaitOutTheKnob(ToggleSwitch toggle)
+    {
+        var travel = toggle.GetVisualDescendants().OfType<Canvas>().Single(part => part.Name == "PART_SwitchKnob");
+        var knob = travel.Children.Single();
+        bool Arrived() => Math.Abs(Canvas.GetLeft(knob) - (toggle.IsChecked == true ? travel.Width : 0)) < 0.01;
+
+        for (var tick = 0; tick < 40 && !Arrived(); tick++)
+        {
+            Thread.Sleep(25);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            WindowInput.Drain();
+        }
+
+        Assert.True(Arrived(), $"the switch's knob stopped at {Canvas.GetLeft(knob)} of {travel.Width}");
     }
 
     private static void TypeCurrentPassword(Drawing drawing)
