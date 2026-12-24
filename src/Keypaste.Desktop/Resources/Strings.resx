@@ -943,7 +943,6 @@
   <data name="ItemsGoneForeverOne" xml:space="preserve"><value>{0} item and its history are gone.</value></data>
   <data name="ItemsSelected" xml:space="preserve"><value>{0} items selected</value></data>
   <data name="ItemsSelectedOne" xml:space="preserve"><value>{0} item selected</value></data>
-  <data name="EscCancels" xml:space="preserve"><value>Esc cancels</value></data>
   <data name="CopyName" xml:space="preserve"><value>Copy name</value></data>
   <data name="ItemsAreBack" xml:space="preserve"><value>{0} items are back.</value></data>
   <data name="ItemsAreBackOne" xml:space="preserve"><value>{0} item is back.</value></data>

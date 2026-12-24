@@ -416,7 +416,6 @@ public static class Strings
     public static string EnvExtensions => Manager.GetString("EnvExtensions", CultureInfo.CurrentUICulture)!;
     public static string ErasedForever => Manager.GetString("ErasedForever", CultureInfo.CurrentUICulture)!;
     public static string ErasedForeverOne => Manager.GetString("ErasedForeverOne", CultureInfo.CurrentUICulture)!;
-    public static string EscCancels => Manager.GetString("EscCancels", CultureInfo.CurrentUICulture)!;
     public static string EveryAgent => Manager.GetString("EveryAgent", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentFollowsTheseRules => Manager.GetString("EveryAgentFollowsTheseRules", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentInASentence => Manager.GetString("EveryAgentInASentence", CultureInfo.CurrentUICulture)!;

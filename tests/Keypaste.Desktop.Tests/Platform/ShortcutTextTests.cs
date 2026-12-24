@@ -18,7 +18,7 @@ namespace Keypaste.Desktop.Tests.Platform;
 public sealed class ShortcutTextTests
 {
     [Theory]
-    [InlineData("MacOS", "⌘K", "⌘F", "⇧⌘C", "↵", "⌃⌘K")]
+    [InlineData("MacOS", "⌘K", "⌘F", "⇧⌘C", "↩", "⌃⌘K")]
     [InlineData("Windows", "Ctrl K", "Ctrl F", "Ctrl Shift C", "Enter", "Alt Shift K")]
     [InlineData("Linux", "Ctrl K", "Ctrl F", "Ctrl Shift C", "Enter", "Alt Shift K")]
     public Task Every_written_shortcut_follows_the_drawn_system(string drawnAs, string search, string find, string username, string enter, string global) => HeadlessSession.On(() => As(drawnAs, () =>

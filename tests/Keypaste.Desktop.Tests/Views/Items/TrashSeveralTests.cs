@@ -63,7 +63,7 @@ public sealed class TrashSeveralTests
 
         var form = shell.Named<SheetBox>("TrashConfirmationForm");
         Assert.True(form.IsEffectivelyVisible);
-        Assert.Equal(["Delete 3 items forever?", "These items and their history are erased from vault. This can't be undone.", .. asked.SelectMany(row => new[] { row.DisplayTitle, row.Age }), "Esc cancels", "Cancel", "Delete 3 items forever"], Shown<TextBlock>(form).Select(text => text.Text));
+        Assert.Equal(["Delete 3 items forever?", "These items and their history are erased from vault. This can't be undone.", .. asked.SelectMany(row => new[] { row.DisplayTitle, row.Age }), "Cancel", "Delete 3 items forever"], Shown<TextBlock>(form).Select(text => text.Text));
         Assert.Equal(asked.Select(row => row.KindIcon), Shown<ItemsControl>(form).Single().GetVisualDescendants().OfType<KpIcon>().Select(icon => icon.Icon));
         Assert.True(shell.Named<Button>("CancelTrashConfirmation").IsFocused, "Cancel does not hold the keyboard");
 

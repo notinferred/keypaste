@@ -292,7 +292,7 @@ internal sealed partial class SearchBarView : UserControl
 
     /// <summary>
     /// ↑ and ↓ move through the suggestions, or with the dropdown closed over a search's results, through the list; Return opens or
-    /// searches and ⌘↵ copies; Escape clears, then leaves; handing back, ⇧⌘C and ⌘T copy the username and code.
+    /// searches and ⌘↩ copies; Escape clears, then leaves; handing back, ⇧⌘C and ⌘T copy the username and code.
     /// </summary>
     private async void OnFieldKeyDown(object? sender, KeyEventArgs e)
     {
