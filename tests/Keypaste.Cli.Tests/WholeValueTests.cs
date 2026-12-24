@@ -345,6 +345,9 @@ public sealed class WholeValueTests : IDisposable
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows shells give no pipe as a path");
         await using var writer = new AnonymousPipeServerStream(PipeDirection.Out);
+
+        // Named before the writer can finish: disposing a pipe nobody named closes the end to read, and another file could take its number.
+        var path = $"/dev/fd/{writer.GetClientHandleAsString()}";
         var writing = Task.Run(
             async () =>
             {
@@ -353,8 +356,9 @@ public sealed class WholeValueTests : IDisposable
             },
             TestContext.Current.CancellationToken);
 
-        var (exit, _) = await RunAsync(appOpen, string.Empty, "set", "Work/server", "--value-file", $"/dev/fd/{writer.GetClientHandleAsString()}");
+        var (exit, _) = await RunAsync(appOpen, string.Empty, "set", "Work/server", "--value-file", path);
         await writing;
+        writer.DisposeLocalCopyOfClientHandle();
 
         _harness.AssertExit(ExitCode.Success, exit);
         Assert.Equal(Key(), Saved("set"));
