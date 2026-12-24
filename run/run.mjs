@@ -36,6 +36,7 @@ async function phase(name, extra = [], bashrc) {
   if (win) { env.APPDATA_REAL = env.APPDATA; } else {
     Object.assign(env, { HOME: at('h'), TMPDIR: at('t'), NUGET_PACKAGES: path.join(process.env.HOME, '.nuget', 'packages') });
     for (const k of Object.keys(env)) if (k.startsWith('XDG_CONFIG') || k.startsWith('XDG_CACHE') || k.startsWith('XDG_DATA_HOME')) delete env[k];
+    if (process.platform === 'darwin') env.SHELL = '/bin/zsh';
     if (process.platform === 'linux') { env.SHELL = '/bin/bash'; fs.writeFileSync(at('h', '.bashrc'), bashrc ?? fs.readFileSync('/etc/skel/.bashrc')); }
   }
   const roots = win ? [at('u'), at('ws'), process.env.TEMP, process.env.APPDATA] : [at('u'), at('h'), at('t'), at('ws')];
@@ -48,14 +49,22 @@ async function phase(name, extra = [], bashrc) {
   console.log('editor exit:', code);
   for (const r of lines(at('out', 'results.jsonl'))) console.log(JSON.stringify(r));
   console.log('-- add-on calls');
-  const calls = {}; for (const c of lines(at('out', 'addon.jsonl'))) { const k = `${c.what} ${c.name ?? ''} ${c.type ?? ''} ${c.request ?? ''} child=${c.child ?? ''}`; calls[k] = (calls[k] ?? 0) + 1; } console.log(calls);
-  console.log('-- what the second add-on sees'); const obs = {}; for (const o of lines(at('out', 'observer.jsonl'))) { const k = `${o.where} | ${o.name} | sees=${o.sees}`; obs[k] = (obs[k] ?? 0) + 1; } console.log(obs);
-  console.log('-- files holding the value after the editor closed'); console.log(JSON.stringify(scan.files([...roots, at('e')]), null, 1));
+  const calls = {}; for (const c of lines(at('out', 'addon.jsonl'))) { if (c.name) c.name = c.name.replace(/\d{3,}/, 'N'); const k = `${c.what} ${c.name ?? ''} ${c.type ?? ''} ${c.request ?? ''} child=${c.child ?? ''}`; calls[k] = (calls[k] ?? 0) + 1; } console.log(calls);
+  console.log('-- what the second add-on sees'); const obs = {}; for (const o of lines(at('out', 'observer.jsonl'))) { o.name = o.name.replace(/\d{3,}/, 'N'); const k = `${o.where} | ${o.name} | sees=${o.sees}`; obs[k] = (obs[k] ?? 0) + 1; } console.log(obs);
+  const after = scan.files([...roots, at('e')]);
+  console.log('-- files holding the value after the editor closed'); console.log(JSON.stringify(after, null, 1));
+  const { DatabaseSync } = await import('node:sqlite');
+  for (const f of after.hits.map(h => h.replace(/ \(.*/, '')).filter(h => h.endsWith('.vscdb'))) {
+    const db = new DatabaseSync(f, { readOnly: true });
+    for (const row of db.prepare('select key, value from ItemTable').all()) {
+      const text = typeof row.value === 'string' ? row.value : Buffer.from(row.value).toString('utf8'), i = text.indexOf(scan.value);
+      if (i >= 0) console.log(`stored in ${path.relative(root, f)} key ${row.key}: ...${text.slice(Math.max(0, i - 60), i + 30)}...`);
+    }
+    db.close();
+  }
 }
-await phase('without');
-install(at('addon.vsix'));
-await phase('with');
-if (process.platform === 'linux') await phase('with, trace log, no history filter', ['--log', 'trace'], 'HISTFILESIZE=1000\n');
-install('ms-dotnettools.csdevkit');
-await phase('devkit');
+const which = process.argv[2];
+if (which !== 'without') install(at('addon.vsix'));
+if (which === 'devkit') install('ms-dotnettools.csdevkit');
+await phase(which);
 step('end');

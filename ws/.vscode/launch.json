@@ -31,7 +31,7 @@
    ],
    "console": "internalConsole",
    "env": {
-    "FAKE_SECRET": "from-launch-json"
+    "FAKE_SETTING": "from-launch-json"
    }
   },
   {
@@ -132,6 +132,38 @@
    "type": "dotnet",
    "request": "launch",
    "projectPath": "${workspaceFolder}/cs-settings/cs-settings.csproj"
+  },
+  {
+   "name": "node-waits",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-waits"
+   ],
+   "console": "internalConsole"
+  },
+  {
+   "name": "node-pretask-returns-undefined",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-pretask-returns-undefined"
+   ],
+   "console": "internalConsole",
+   "preLaunchTask": "task-pre"
+  },
+  {
+   "name": "node-js-trace",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-js-trace"
+   ],
+   "console": "internalConsole",
+   "trace": true
   }
  ]
 }

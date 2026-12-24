@@ -34,6 +34,18 @@ async function all() {
   }
   note({ phase, vscode: vscode.version, extensions: vscode.extensions.all.filter(e => !e.packageJSON.isBuiltin).map(e => e.id + ' ' + e.packageJSON.version).join(', ') });
   await sleep(3000);
+  if (phase === 'isolate') {
+    await debug('node'); await debug('node', { noDebug: true, label: 'node noDebug' });
+    clear('task-pre'); await debug('node-pretask-returns-undefined', { ms: 5000 }); note({ phase, case: 'task-pre (before node-pretask-returns-undefined)', got: (await result('task-pre', 1000))?.got });
+    await debug('node-waits', { ms: 60000 });
+    await limit(vscode.extensions.getExtension('ms-python.python')?.activate(), 30000);
+    await debug('py', { ms: 30000 }); await debug('py', { noDebug: true, label: 'py noDebug' });
+    await limit(vscode.extensions.getExtension('ms-dotnettools.csharp')?.activate(), 90000);
+    await debug('cs', { ms: 45000 }); await debug('cs-terminal', { ms: 45000 });
+    await sleep(2000); note({ phase, case: 'before js trace', files: scan.files(roots) });
+    await debug('node-js-trace');
+    return;
+  }
   for (let i = 0; i < 6; i++) await debug('node');
   await debug('node', { label: 'node Ctrl+F5 (noDebug)', noDebug: true });
   await command('node by the F5 command', 'node', 'workbench.action.debug.start');

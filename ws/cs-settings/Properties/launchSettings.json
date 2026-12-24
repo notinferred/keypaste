@@ -1,1 +1,1 @@
-{"profiles":{"cs-settings":{"commandName":"Project","commandLineArgs":"cs-profile","environmentVariables":{"FAKE_SECRET":"from-launchSettings"}}}}
+{"profiles":{"cs-settings":{"commandName":"Project","commandLineArgs":"cs-profile","environmentVariables":{"FAKE_SETTING":"from-launchSettings"}}}}

@@ -8,7 +8,7 @@ public class Tests
     [Fact]
     public void Sample()
     {
-        var got = Environment.GetEnvironmentVariable("FAKE_SECRET") ?? "missing";
+        var got = Environment.GetEnvironmentVariable("FAKE_SETTING") ?? "missing";
         File.WriteAllText(Out(), $"{{\"tp\":{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()},\"got\":\"{got}\"}}");
     }
 }
