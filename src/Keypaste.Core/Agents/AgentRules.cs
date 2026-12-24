@@ -212,18 +212,47 @@ public sealed record AgentRules
     /// then the most specific rule covering it, then the type's default; a one-time code's setup key first, which gives the stored value
     /// only when something other than Block decides it, and otherwise the current code as its own target decides.
     /// </returns>
+    /// <remarks>A request's word, such as <c>totp</c>, has a fixed type, so the record of a custom field called the same never decides it.</remarks>
     public DecidedRule Decide(string? agent, string? item, string field, FieldType type, IReadOnlyList<string> projects)
     {
         ArgumentNullException.ThrowIfNull(field);
+
+        var confirmed = item is null ? null
+            : CredentialFields.IsRequestWord(field) ? RecordsFull ? FieldType.Secret : null
+            : ConfirmedFor(item, field);
+        return Decide(agent, item, field, type, confirmed, projects);
+    }
+
+    /// <summary>
+    /// The rule one custom field an item holds is decided by, whatever its name, as <see cref="Decide(string?, string?, string, FieldType, IReadOnlyList{string})"/>
+    /// decides a request: by its own record, and never by an answer remembered for a request's word, such as an Always allow for the current
+    /// code when the field is called <c>totp</c>.
+    /// </summary>
+    /// <param name="agent">The bridge's raw label, or null.</param>
+    /// <param name="item">The item's UUID as hex, or null when it cannot be read.</param>
+    /// <param name="field">The custom field's name.</param>
+    /// <param name="type">The type that decides the field, from <see cref="FieldTypes.OfCustom"/>.</param>
+    /// <param name="projects">The projects the item's tags put it in.</param>
+    /// <returns>The decision.</returns>
+    public DecidedRule DecideHeld(string? agent, string? item, string field, FieldType type, IReadOnlyList<string> projects)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
+        return Decide(agent, item, CredentialFields.IsRequestWord(field) ? null : field, type, item is null ? null : ConfirmedFor(item, field), projects);
+    }
+
+    /// <summary>Decides under the answers remembered for <paramref name="answered"/>, none when null, and the type recorded for the field.</summary>
+    private DecidedRule Decide(string? agent, string? item, string? answered, FieldType type, FieldType? recorded, IReadOnlyList<string> projects)
+    {
         ArgumentNullException.ThrowIfNull(projects);
 
         var named = AgentNames.IsNamed(agent) ? agent : null;
-        var decided = DecideType(named, item, field, type, projects);
+        var decided = DecideType(named, item, answered, type, projects);
 
-        if (item is not null && ConfirmedFor(item, field) is { } confirmed && confirmed != type)
+        if (recorded is { } confirmed && confirmed != type)
         {
             // The stricter answer and the stricter release form are taken apart, so neither type's looser half decides.
-            var held = DecideType(named, item, field, confirmed, projects);
+            var held = DecideType(named, item, answered, confirmed, projects);
             var rule = DecidedRule.Strictness(held.Rule) > DecidedRule.Strictness(decided.Rule) ? held : decided;
             var release = FieldTypes.Strictness(held.Release) > FieldTypes.Strictness(decided.Release) ? held.Release : decided.Release;
 
@@ -294,7 +323,7 @@ public sealed record AgentRules
     /// <returns>Whether it is allowed.</returns>
     public bool Shows(string? agent, FieldType type) => Decide(agent, null, string.Empty, type, []).Rule == AccessRule.Allow;
 
-    private DecidedRule DecideType(string? agent, string? item, string field, FieldType type, IReadOnlyList<string> projects)
+    private DecidedRule DecideType(string? agent, string? item, string? field, FieldType type, IReadOnlyList<string> projects)
     {
         if (type == FieldType.OneTimeCode)
         {
@@ -309,9 +338,9 @@ public sealed record AgentRules
         return DecideTarget(agent, item, field, new RuledType(type), projects);
     }
 
-    private DecidedRule DecideTarget(string? agent, string? item, string field, RuledType target, IReadOnlyList<string> projects)
+    private DecidedRule DecideTarget(string? agent, string? item, string? field, RuledType target, IReadOnlyList<string> projects)
     {
-        if (agent is not null && item is not null
+        if (agent is not null && item is not null && field is not null
             && Answers.FirstOrDefault(answer => Same(answer.Agent, agent) && SameItem(answer.Item, item) && Same(answer.Field, field)) is { } remembered
             && (remembered.Rule == AccessRule.Block || !target.NamedOnly))
         {

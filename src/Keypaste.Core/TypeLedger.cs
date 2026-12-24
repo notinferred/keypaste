@@ -60,8 +60,7 @@ internal sealed class TypeLedger
     {
         ArgumentNullException.ThrowIfNull(field);
 
-        // A record is kept by name, so one of a custom field called username would decide the item's own username.
-        if (item is null || CredentialFields.IsStandard(field))
+        if (item is null)
         {
             return type;
         }

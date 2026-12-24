@@ -519,6 +519,27 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(FieldType.PrivateKey, _vault.TypeOfCustom(name, "DEPLOY_KEY"));
     }
 
+    /// <summary>An Always allow for the current code is saved under the word <c>totp</c>, which stays the code's own, so one saved earlier goes on working; a text field of that name is decided by its record.</summary>
+    [Fact]
+    public void An_answer_saved_for_the_code_under_its_word_goes_on_deciding_it_alone()
+    {
+        const string item = "00112233445566778899aabbccddeeff";
+        Assert.True(
+            _rules.TryChange(
+                rules => rules
+                    .Remembering(new RememberedAnswer(_agent, item, "totp", AccessRule.Allow), confirmed: true)
+                    .Confirming(new ConfirmedType(item, "totp", FieldType.PrivateKey)),
+                out var problem),
+            problem);
+        Assert.Contains($"item = \"{item}\"\nfield = \"totp\"\nrule = \"allow\"", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+
+        Assert.True(_rules.TryRead(out var read, out problem), problem);
+
+        var code = read.Decide(_agent, item, "totp", FieldType.OneTimeCode, []);
+        Assert.Equal((AccessRule.Allow, RuleLevel.Item, ReleaseForm.CurrentCode), (code.Rule, code.Level, code.Release));
+        Assert.Equal(AccessRule.Block, read.DecideHeld(_agent, item, "totp", FieldType.Text, []).Rule);
+    }
+
     /// <summary>A text field an earlier build recorded as a File here is read back as a Secret, so a looser type written later is still asked.</summary>
     [Fact]
     public void A_field_recorded_as_a_file_is_read_as_a_Secret()

@@ -34,6 +34,11 @@ public static class CredentialFields
         return subject.StartsWith(Attachment + ":", StringComparison.Ordinal) ? subject[(Attachment.Length + 1)..] : null;
     }
 
+    /// <summary>Whether a request's word means something other than a custom field called the same: a standard field, the current code or an attachment.</summary>
+    /// <param name="field">What a request names.</param>
+    /// <returns><see langword="true"/> for one of <see cref="All"/>, <see cref="Totp"/> and <see cref="Attachment"/>.</returns>
+    internal static bool IsRequestWord(string field) => IsStandard(field) || field is Totp or Attachment;
+
     /// <summary>The standard releasable field names, lower-case, in the order the schema lists them.</summary>
     public static IReadOnlyList<string> All { get; } = ["password", "username", "url", "notes"];
 
