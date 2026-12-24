@@ -79,7 +79,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         CopyLinkCommand = new AsyncRelayCommand(() => Link is { } link ? CopyLinkAsync(link) : Task.CompletedTask);
         CopyPassphraseCommand = new AsyncRelayCommand(() => MadePassphrase.HasValue ? CopyPassphraseAsync(MadePassphrase.Compose()) : Task.CompletedTask);
 
-        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount && (_item is null || Field.Length > 0));
+        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount && (_item is null || Contents is not null));
         RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => Selected is not null);
         RevokeRowCommand = new RelayCommand<SharingRow>(row =>
         {
@@ -181,32 +181,32 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// What the link carries, as <see cref="ShareRequest.Field"/> says it: the whole item, one field or several. Setting it
+    /// What the link carries: the whole item, one field or several, or null while no field is checked. Setting it
     /// checks those fields; Settings' list, with no item, keeps what was set.
     /// </summary>
-    internal string Field
+    internal ShareContents? Contents
     {
         get => FieldChoices.Count == 0 ? _unpicked
-            : IsWholeItem ? ShareService.WholeItem
-            : ShareService.Pick(FieldChoices.Where(choice => choice.IsChecked).Select(choice => choice.Name));
+            : IsWholeItem ? ShareContents.Whole
+            : FieldChoices.Where(choice => choice.IsChecked).Select(choice => choice.Name).ToList() is { Count: > 0 } named ? ShareContents.Of(named)
+            : null;
         set
         {
-            _unpicked = value ?? ShareService.WholeItem;
-            IReadOnlyList<string> named = _unpicked switch
+            if (value is null)
             {
-                ShareService.WholeItem => [.. FieldChoices.Select(choice => choice.Name)],
-                "login" => ["username", "password", "url"],
-                _ => ShareService.Picked(_unpicked) ?? [_unpicked],
-            };
+                return;
+            }
+
+            _unpicked = value;
 
             foreach (var choice in FieldChoices)
             {
-                choice.IsChecked = named.Contains(choice.Name, StringComparer.Ordinal);
+                choice.IsChecked = value.IsWhole || value.Fields.Contains(choice.Name, StringComparer.Ordinal);
             }
         }
     }
 
-    private string _unpicked = ShareService.WholeItem;
+    private ShareContents _unpicked = ShareContents.Whole;
 
     /// <summary>Whether the link carries one field rather than the whole item (201): the field <see cref="OneField"/> names, the password first.</summary>
     internal bool IsOneField
@@ -216,7 +216,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         {
             if (value)
             {
-                Field = (OneField ?? FieldChoices.FirstOrDefault(choice => choice.Name == "password") ?? (FieldChoices.Count > 0 ? FieldChoices[0] : null))?.Name ?? Field;
+                Contents = (OneField ?? FieldChoices.FirstOrDefault(choice => choice.Name == "password") ?? (FieldChoices.Count > 0 ? FieldChoices[0] : null)) is { } one ? ShareContents.Of(one.Name) : Contents;
             }
             else
             {
@@ -235,7 +235,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
             if (value is not null)
             {
-                Field = value.Name;
+                Contents = ShareContents.Of(value.Name);
             }
         }
     }
@@ -247,7 +247,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     private void OnChoiceChanged()
     {
-        OnPropertyChanged(nameof(Field));
+        OnPropertyChanged(nameof(Contents));
         OnPropertyChanged(nameof(IsWholeItem));
         OnPropertyChanged(nameof(IsOneField));
         OnPropertyChanged(nameof(OneField));
@@ -298,7 +298,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         FieldChoices = choices;
         var kept = _unpicked;
-        Field = kept;
+        Contents = kept;
         OnChoiceChanged();
     }
 
@@ -431,7 +431,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (_item is not { } entry && (SelectedWhat is null || !_entries.TryGetValue(SelectedWhat, out entry)))
+        if ((_item is not { } entry && (SelectedWhat is null || !_entries.TryGetValue(SelectedWhat, out entry))) || Contents is not { } contents)
         {
             Error = "Choose what to share.";
             return;
@@ -453,7 +453,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         using var passphrase = Buffer(Passphrase);
-        var request = new ShareRequest(entry, Field, TtlOf(_ttl), Views, passphrase, null);
+        var request = new ShareRequest(entry, contents, TtlOf(_ttl), Views, passphrase, null);
         var outcome = await _service.CreateAsync(vault, request, CancellationToken.None).ConfigureAwait(true);
 
         if (!outcome.Ok)

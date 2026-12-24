@@ -17,7 +17,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>`. `<item>` can be a
 
 | Option | Verbs | Effect |
 |---|---|---|
-| `--field <name>` | `share` | Which field: `item` for the whole item, `password`, `username`, `url`, `notes`, `login`, or a custom field named like an environment variable. The password by default. |
+| `--field <name>` | `share` | Which field: `item` for the whole item, `password`, `username`, `url`, `notes`, `login`, or a custom field named like an environment variable. The password by default. `login` is the username, password and URL. An item that holds a custom field called `item` or `login` is refused under that word: share it from the app. |
 | `--ttl <5m-7d>` | `share` | How long the link works, `24h` by default. |
 | `--views <1-10>` | `share` | How many times it opens, `1` by default. |
 | `--passphrase` | `share` | Asks for a passphrase of at least 20 characters that the recipient must also type. `keypaste generate --words 6` makes one. |

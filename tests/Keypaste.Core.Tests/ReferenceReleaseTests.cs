@@ -4,6 +4,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.AutoType;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Online;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Xunit;
@@ -368,9 +369,9 @@ public sealed class ReferenceReleaseTests : IDisposable
     [Fact]
     public void A_share_seals_a_references_source_and_refuses_one_that_never_leaves_as_stored()
     {
-        Assert.Null(Keypaste.Core.Online.ShareService.Unshareable(_vault, _variables, "STRIPE_KEY"));
-        Assert.Contains("reference to work/Stripe › GITHUB_2FA, which is a one-time code", Keypaste.Core.Online.ShareService.Unshareable(_vault, _variables, "STRIPE_CODE"), StringComparison.Ordinal);
-        Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", Keypaste.Core.Online.ShareService.Unshareable(_vault, _variables, "SIGNING_KEY"), StringComparison.Ordinal);
+        Assert.Null(ShareService.Unshareable(_vault, _variables, ShareContents.OfWord("STRIPE_KEY")));
+        Assert.Contains("reference to work/Stripe › GITHUB_2FA, which is a one-time code", ShareService.Unshareable(_vault, _variables, ShareContents.OfWord("STRIPE_CODE")), StringComparison.Ordinal);
+        Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", ShareService.Unshareable(_vault, _variables, ShareContents.OfWord("SIGNING_KEY")), StringComparison.Ordinal);
     }
 
     private EnvResolved Resolve(string text)

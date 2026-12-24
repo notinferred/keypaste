@@ -7,15 +7,12 @@ namespace Keypaste.Core.Online;
 
 /// <summary>What to share, for how long and how many times.</summary>
 /// <param name="Entry">The entry.</param>
-/// <param name="Field">
-/// What of it: <see cref="ShareService.WholeItem"/>, a field <see cref="ShareService.IsShareable"/> accepts, or several of the
-/// item's fields joined by <see cref="ShareService.FieldSeparator"/>, as the app's picker names them.
-/// </param>
+/// <param name="Contents">What of it.</param>
 /// <param name="Ttl">How long the link opens for, <see cref="ShareService.MinimumTtl"/> to <see cref="ShareService.MaximumTtl"/>.</param>
 /// <param name="Views">How many times it opens, 1 to <see cref="ShareService.MaximumViews"/>.</param>
 /// <param name="Passphrase">A passphrase the recipient must also type, or null.</param>
 /// <param name="Recipient">The person's own label for who it goes to, never sent to the server.</param>
-public sealed record ShareRequest(EntryName Entry, string Field, TimeSpan Ttl, int Views, SecretBuffer? Passphrase, string? Recipient);
+public sealed record ShareRequest(EntryName Entry, ShareContents Contents, TimeSpan Ttl, int Views, SecretBuffer? Passphrase, string? Recipient);
 
 /// <summary>What sharing or revoking did.</summary>
 /// <param name="Ok">Whether it did what was asked.</param>
@@ -82,23 +79,14 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     /// <summary>The longest recipient label kept.</summary>
     public const int MaximumRecipientLength = 128;
 
-    /// <summary>
-    /// What <see cref="ShareRequest.Field"/> says for the whole item: its username, password, website, notes and every custom
-    /// field, under its title. Its one-time code's setup and the fields KeePassXC keeps for itself stay behind, and so do attachments.
-    /// </summary>
-    public const string WholeItem = "item";
+    /// <summary>The words a terminal shares by beside a custom field's name: the whole item, the standard fields and <c>login</c>, which is username, password and URL together.</summary>
+    public static readonly IReadOnlyList<string> Fields = [ShareContents.WholeWord, "password", "username", "url", "notes", ShareContents.LoginWord];
 
-    /// <summary>What joins several of an item's fields in <see cref="ShareRequest.Field"/>; no field's name holds it.</summary>
-    public const string FieldSeparator = "\n";
-
-    /// <summary>The fields a person picks from: the whole item, the standard ones and <c>login</c>, which is username, password and URL together.</summary>
-    public static readonly IReadOnlyList<string> Fields = [WholeItem, "password", "username", "url", "notes", "login"];
-
-    /// <summary>What <see cref="ShareRequest.Field"/> may name, as the CLI's refusal says it.</summary>
+    /// <summary>What a terminal may name, as the CLI's refusal says it.</summary>
     public const string FieldRule = "item, password, username, url, notes, login or a custom field named like an environment variable";
 
-    /// <summary>Whether <see cref="ShareRequest.Field"/> may name this field: one of <see cref="Fields"/> or a custom field <see cref="CredentialFields.IsCustom"/> accepts.</summary>
-    /// <param name="field">The field name.</param>
+    /// <summary>Whether a terminal may name this: one of <see cref="Fields"/> or a custom field <see cref="CredentialFields.IsCustom"/> accepts.</summary>
+    /// <param name="field">The word or the field's name.</param>
     /// <returns><see langword="true"/> when a share may seal it.</returns>
     public static bool IsShareable(string field)
     {
@@ -108,7 +96,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     }
 
     /// <summary>
-    /// Whether one of several picked fields may be shared: a standard field's share name, or any custom field an item can
+    /// Whether a link may name this field: a standard field's share name, or any custom field an item can
     /// hold except a one-time code's setup and KeePassXC's own.
     /// </summary>
     /// <param name="field">The field name, as <see cref="ShareField.Standard"/> or the item names it.</param>
@@ -117,23 +105,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         ArgumentNullException.ThrowIfNull(field);
 
         return ShareField.Standard.Contains(field, StringComparer.Ordinal)
-            || (CredentialFields.IsHeldCustom(field) && !FieldNameRules.IsKeePassXcAttribute(field) && !field.Contains(FieldSeparator, StringComparison.Ordinal));
-    }
-
-    /// <summary>The fields of a picked share's <see cref="ShareRequest.Field"/>, or null when it names one field or the whole item.</summary>
-    public static IReadOnlyList<string>? Picked(string field)
-    {
-        ArgumentNullException.ThrowIfNull(field);
-
-        return field.Contains(FieldSeparator, StringComparison.Ordinal) ? field.Split(FieldSeparator) : null;
-    }
-
-    /// <summary>The <see cref="ShareRequest.Field"/> for several of an item's fields, or the one field where only one is picked.</summary>
-    public static string Pick(IEnumerable<string> fields)
-    {
-        ArgumentNullException.ThrowIfNull(fields);
-
-        return string.Join(FieldSeparator, fields);
+            || (CredentialFields.IsHeldCustom(field) && !FieldNameRules.IsKeePassXcAttribute(field));
     }
 
     private const string _tool = "share";
@@ -200,7 +172,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return Refused(matches.Count == 0 ? $"no item '{what}'" : $"more than one item is called '{what}'");
         }
 
-        var fields = Select(vault, request.Entry, matches[0], request.Field, out var unfilled);
+        var fields = Select(vault, request.Entry, matches[0], request.Contents, out var unfilled);
         if (unfilled is { } refusal)
         {
             return Refused($"the {refusal.Field} of '{what}' {refusal.Reason}");
@@ -213,9 +185,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
         if (fields.Count == 0)
         {
-            return Refused(request.Field == WholeItem || Picked(request.Field) is not null
-                ? $"'{what}' holds nothing to share"
-                : $"'{what}' has no {request.Field} to share");
+            return Refused(NothingToShare(what, request.Contents));
         }
 
         var created = _clock.GetUtcNow();
@@ -255,7 +225,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         var info = new ShareInfo(
             accepted.Id,
             what,
-            Picked(request.Field) is { } picked ? string.Join(", ", picked) : request.Field,
+            request.Contents.Text,
             recipient,
             accepted.ExpiresAt - request.Ttl,
             accepted.ExpiresAt,
@@ -439,11 +409,11 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (Picked(request.Field) is { } picked
-                ? picked.Count != picked.Distinct(StringComparer.Ordinal).Count() || !picked.All(IsPickable)
-                : !IsShareable(request.Field) && !IsPickable(request.Field))
+        var named = request.Contents.Fields;
+
+        if (named.Count != named.Distinct(StringComparer.Ordinal).Count() || !named.All(IsPickable))
         {
-            return $"'{EntryNameSanitizer.SanitizeProse(request.Field, 64).Text}' is not a field that can be shared";
+            return $"'{EntryNameSanitizer.SanitizeProse(string.Join(", ", named), 64).Text}' is not a field that can be shared";
         }
 
         if (!IsValidViews(request.Views))
@@ -466,13 +436,13 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             : $"a recipient label has at most {MaximumRecipientLength} characters";
     }
 
-    /// <summary>Why an item has nothing of <paramref name="field"/> to share, in the words a made link's refusal uses, or null when it has.</summary>
+    /// <summary>Why an item has nothing of <paramref name="contents"/> to share, in the words a made link's refusal uses, or null when it has.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="name">The item, found already.</param>
-    /// <param name="field">What is shared, as <see cref="ShareRequest.Field"/> names it.</param>
+    /// <param name="contents">What is shared.</param>
     /// <returns>The reason, or null.</returns>
     /// <remarks>Asked before a person is, so nobody allows a link that can't be made.</remarks>
-    internal static string? Unshareable(Vault vault, EntryName name, string field)
+    internal static string? Unshareable(Vault vault, EntryName name, ShareContents contents)
     {
         if (vault.Find(name) is not { } entry)
         {
@@ -480,29 +450,50 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         }
 
         var what = EntryNameSanitizer.SanitizePath(Path(name)).Text;
-        var fields = Select(vault, name, entry, field, out var unfilled);
+        var fields = Select(vault, name, entry, contents, out var unfilled);
 
         return unfilled is { } refusal ? $"the {refusal.Field} of '{what}' {refusal.Reason}"
             : fields is null ? "the vault changed on disk since it was opened; open it again first"
-            : fields.Count == 0 ? field == WholeItem || Picked(field) is not null ? $"'{what}' holds nothing to share" : $"'{what}' has no {field} to share"
+            : fields.Count == 0 ? NothingToShare(what, contents)
             : null;
     }
+
+    /// <summary>
+    /// Why a terminal's word is refused for this item: it holds a custom field of that very name, and the word shares more than that
+    /// field. Null when the word can only mean one thing.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="name">The item, found already.</param>
+    /// <param name="word">What the terminal typed.</param>
+    /// <returns>The reason, or null.</returns>
+    public static string? Ambiguous(Vault vault, EntryName name, string word)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(word);
+
+        return word is ShareContents.WholeWord or ShareContents.LoginWord && (vault.Fields(name) ?? []).Any(held => string.Equals(held.Name, word, StringComparison.Ordinal))
+            ? $"'{EntryNameSanitizer.SanitizePath(Path(name)).Text}' has a field called {word}, and here {word} means {(word == ShareContents.WholeWord ? "the whole item" : "the username, password and URL")}; share either from the item in the app"
+            : null;
+    }
+
+    private static string NothingToShare(string what, ShareContents contents) =>
+        contents.Fields is [var one] ? $"'{what}' has no {one} to share"
+        : contents.Equals(ShareContents.Login) ? $"'{what}' has no {contents.Text} to share"
+        : $"'{what}' holds nothing to share";
 
     /// <summary>
     /// The fields to seal, each under its name with its own entry's placeholders filled in, or null
     /// when a saved read found the vault changed or a field could not be filled in, which <paramref name="unfilled"/> then names.
     /// </summary>
-    private static List<ShareField>? Select(Vault vault, EntryName name, VaultEntry entry, string field, out (string Field, string Reason)? unfilled)
+    private static List<ShareField>? Select(Vault vault, EntryName name, VaultEntry entry, ShareContents contents, out (string Field, string Reason)? unfilled)
     {
         unfilled = null;
         List<(string Name, string Value, FieldType Type)> chosen = [];
         var custom = vault.Fields(name) ?? [];
-        IEnumerable<string> names = field switch
-        {
-            WholeItem => [.. ShareField.Standard, .. custom.Select(held => held.Name).Where(IsPickable)],
-            "login" => ["username", "password", "url"],
-            _ => Picked(field) ?? [field],
-        };
+        IEnumerable<string> names = contents.IsWhole
+            ? [.. ShareField.Standard, .. custom.Select(held => held.Name).Where(IsPickable)]
+            : contents.Fields;
 
         foreach (var named in names)
         {
@@ -526,7 +517,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
                     // A link outlives a current code, so only a value shared as stored is ever sealed; the whole item leaves the rest out.
                     if (type != FieldType.Reference && (!FieldRelease.Reaches(type) || FieldTypes.Of(type).Release != ReleaseForm.Value))
                     {
-                        if (field == WholeItem)
+                        if (contents.IsWhole)
                         {
                             continue;
                         }

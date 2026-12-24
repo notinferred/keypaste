@@ -99,12 +99,12 @@ public sealed class FieldNamedAttachmentTests : IDisposable
         var export = EnvResolution.ListFilled(vault, "acme", "dev", _fixture.Clock, out _);
 
         Assert.DoesNotContain(run.Variables.Concat(export.Variables), variable => variable.Value.Contains(_setupKey, StringComparison.Ordinal));
-        Assert.Contains(word, ShareService.Unshareable(vault, _item, _name), StringComparison.Ordinal);
+        Assert.Contains(word, ShareService.Unshareable(vault, _item, ShareContents.OfWord(_name)), StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData(_name)]
-    [InlineData(ShareService.WholeItem)]
+    [InlineData(ShareContents.WholeWord)]
     public async Task A_share_seals_the_text_and_never_the_attachment(string field)
     {
         using var vault = Open(FieldType.Secret, _text, _name);

@@ -92,6 +92,42 @@ public sealed class RoutedShareTests : IDisposable
 
     private int Opens(string id) => _server.Opened.GetValueOrDefault(id);
 
+    /// <summary>
+    /// At a terminal <c>item</c> and <c>login</c> are words for more than one field, so an item holding a field of that name is refused
+    /// before anyone is asked or a link is made, whichever process holds the vault, and the refusal says what the word means.
+    /// </summary>
+    [Theory]
+    [InlineData("item", "the whole item", true)]
+    [InlineData("item", "the whole item", false)]
+    [InlineData("login", "the username, password and URL", true)]
+    [InlineData("login", "the username, password and URL", false)]
+    public async Task A_word_the_item_holds_a_field_by_is_refused(string word, string means, bool held)
+    {
+        using (var vault = ClaimedVault.Open(_harness.VaultPath, _master))
+        {
+            Assert.True(vault.SetFields(new EntryName("Work", "github"), [new FieldWrite(word, "SENTINEL-NAMED-FIELD")]));
+            vault.Save();
+        }
+
+        string[] args = ["Work/github", "--field", word, "--reveal", "--no-passphrase"];
+
+        if (held)
+        {
+            await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+            _harness.AssertExit(ExitCode.UsageError, Held(args));
+            Assert.Null(owner.Channel.LastEdit);
+        }
+        else
+        {
+            _harness.Prompt.Enqueue(_master);
+            _harness.AssertExit(ExitCode.UsageError, CliApp.Run(["share", .. args, "--vault", _harness.VaultPath], _harness.NewContext(shareTransport: _server)));
+        }
+
+        Assert.Contains($"'Work/github' has a field called {word}, and here {word} means {means}", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_server.Shares);
+        Assert.Empty(Recorded());
+    }
+
     [Fact]
     public async Task Open_add_sends_the_item_to_the_app_which_names_it_and_its_sender_and_never_a_value()
     {

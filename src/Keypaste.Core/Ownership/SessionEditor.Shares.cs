@@ -153,7 +153,7 @@ public sealed partial class SessionEditor
             _ => null,
         };
 
-        var outcome = await service.CreateAsync(vault, new ShareRequest(item, create.Field, create.Ttl, create.Views, passphrase, create.Recipient), CancellationToken.None)
+        var outcome = await service.CreateAsync(vault, new ShareRequest(item, ShareContents.OfWord(create.Field), create.Ttl, create.Views, passphrase, create.Recipient), CancellationToken.None)
             .ConfigureAwait(false);
 
         if (!outcome.Ok)
