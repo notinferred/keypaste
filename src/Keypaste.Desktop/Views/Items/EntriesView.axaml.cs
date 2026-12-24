@@ -701,8 +701,18 @@ internal sealed partial class EntriesView : UserControl
             () => this.GetVisualDescendants().OfType<FieldTypeChip>().FirstOrDefault(chip => ReferenceEquals(chip.DataContext, row))?.OpenMenu(),
             DispatcherPriority.Background);
 
-    // The row moved under the keyboard, so the keyboard follows it to its new place on the menu that moved it.
-    private void FocusMovedField(EditedFieldRow moved) => FocusInRow(moved, "EditedFieldMenu");
+    // The row moved under the keyboard, so the keyboard follows it to its new place, in the box it was in.
+    private void FocusMovedField(EditedFieldRow moved) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.GetVisualDescendants().OfType<Button>().FirstOrDefault(found => found.Name == "EditedFieldMenu" && ReferenceEquals(found.DataContext, moved)) is { } menu)
+                {
+                    menu.BringIntoView();
+                    BoxMenu.ReturnFrom(menu);
+                }
+            },
+            DispatcherPriority.Background);
 
     private void FocusInRow(EditedFieldRow row, string control) =>
         Dispatcher.UIThread.Post(

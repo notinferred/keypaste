@@ -1725,6 +1725,7 @@ public static class Strings
     public static string WindowMenu => Manager.GetString("WindowMenu", CultureInfo.CurrentUICulture)!;
     public static string WithFoldersInside => Manager.GetString("WithFoldersInside", CultureInfo.CurrentUICulture)!;
     public static string WithFoldersInsideOne => Manager.GetString("WithFoldersInsideOne", CultureInfo.CurrentUICulture)!;
+    public static string WithMenuKey => Manager.GetString("WithMenuKey", CultureInfo.CurrentUICulture)!;
     public static string WithinNinetyDays => Manager.GetString("WithinNinetyDays", CultureInfo.CurrentUICulture)!;
     public static string WithinSevenDays => Manager.GetString("WithinSevenDays", CultureInfo.CurrentUICulture)!;
     public static string WithinThirtyDays => Manager.GetString("WithinThirtyDays", CultureInfo.CurrentUICulture)!;

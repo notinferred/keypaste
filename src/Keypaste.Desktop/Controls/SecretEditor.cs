@@ -186,7 +186,7 @@ internal sealed class SecretEditor : Control
         paste.Click += (_, _) => Paste();
         var select = new MenuItem { Header = Strings.SelectAll };
         select.Click += (_, _) => SelectAll();
-        var menu = new PointerMenu
+        var menu = new BoxMenu
         {
             Items =
             {

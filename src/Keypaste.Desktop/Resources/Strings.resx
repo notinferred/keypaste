@@ -1201,6 +1201,7 @@
   <data name="PastYear" xml:space="preserve"><value>Past year</value></data>
   <data name="WithinSevenDays" xml:space="preserve"><value>7 days</value></data>
   <data name="WithinThirtyDays" xml:space="preserve"><value>30 days</value></data>
+  <data name="WithMenuKey" xml:space="preserve"><value>{0} · {1} opens the menu</value></data>
   <data name="WithinNinetyDays" xml:space="preserve"><value>90 days</value></data>
   <data name="TermWithCountValue" xml:space="preserve"><value>{1} · {0} items</value></data>
   <data name="TermWithOneValue" xml:space="preserve"><value>{1} · {0} item</value></data>
