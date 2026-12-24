@@ -420,10 +420,11 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
-  <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words. -->
+  <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words, and the words 16 from the next button, clear of its focus ring. -->
   <Style Selector="StackPanel.item-save-state">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemSaveStateSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpItemSaveStateGap}" />
     <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
   </Style>
   <!-- A read-only vault's note across the pane, above the column: its lock 10 from its words. -->

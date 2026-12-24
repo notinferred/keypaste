@@ -110,7 +110,7 @@ public sealed class LongValueTests
     [Fact]
     public Task Edit_shows_six_lines_of_every_long_field_and_scrolls_the_rest() => HeadlessSession.On(() =>
     {
-        using var shell = Long();
+        using var shell = Long(vault => Assert.True(vault.AddField(_item, new FieldWrite("Kept key", _key, Type: FieldType.Note)) && vault.SetNoteHidden(_item, "Kept key", true)));
         shell.OpenPane().EditCommand.Press();
         shell.Settle();
 
@@ -129,6 +129,7 @@ public sealed class LongValueTests
         Assert.Equal(6 * _line, key.Bounds.Height, 1);
         Assert.True(key.GetVisualChildren().OfType<ScrollBar>().Single().IsVisible);
         Assert.Equal(6 * _line, shell.Named<SecretEditor>("ReplacementPassword").Bounds.Height, 1);
+        Assert.Equal(6 * _line, EditedRow(shell, "Kept key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible).Bounds.Height, 1);
         var (keyRow, region) = (EditedRow(shell, "Signing key"), EditedRow(shell, "Region"));
         foreach (var row in new[] { keyRow, region })
         {
@@ -149,6 +150,27 @@ public sealed class LongValueTests
         }
 
         static TextBox Boxes(FieldRow row) => row.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible && !box.Classes.Contains("field-name"));
+    });
+
+    /// <summary>A long value laid out as one line of dots while the window was behind another takes its lines again as it shows, not its first line alone.</summary>
+    [Fact]
+    public Task A_long_secret_laid_out_behind_another_window_takes_its_lines_as_it_shows() => HeadlessSession.On(() =>
+    {
+        using var shell = Long();
+        shell.OpenPane().EditCommand.Press();
+        shell.Settle();
+        var key = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
+        key.Masked = false;
+
+        WindowInput.Deactivate(shell.Window);
+        key.InvalidateMeasure();
+        shell.Settle();
+        Assert.Equal(_line, key.Bounds.Height, 1);
+
+        WindowInput.ActivateFromAnotherApp(shell.Window);
+        shell.Settle();
+        Assert.True(key.ShowsValue);
+        Assert.Equal(6 * _line, key.Bounds.Height, 1);
     });
 
     [Fact]

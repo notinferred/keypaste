@@ -157,6 +157,7 @@ internal sealed class SecretEditor : Control
     private Window? _window;
     private IRevealSource? _source;
     private RevealedValue? _eye;
+    private bool _measuredShown;
 
     static SecretEditor()
     {
@@ -639,6 +640,13 @@ internal sealed class SecretEditor : Control
         _blinkOff = false;
         InvalidateVisual();
         _caretLayer.InvalidateVisual();
+
+        // Measured while hidden, as in a window that was not in front, it has one line's height.
+        if (InLines && ShowsValue && !_measuredShown)
+        {
+            InvalidateMeasure();
+        }
+
         if (!HasCaret)
         {
             _drag?.Capture(null);
@@ -1103,6 +1111,7 @@ internal sealed class SecretEditor : Control
 
         // Whatever changed the value or how it wraps asks to be measured again.
         _lines.Forget();
+        _measuredShown = ShowsValue;
         var line = InLines ? LineStep : Layout("•").Height;
 
         // Lines shown take their wrapped height; masked or empty, they take one line.

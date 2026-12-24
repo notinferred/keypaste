@@ -387,8 +387,8 @@ internal static partial class ScreenDrawing
             Tables = [.. sample.Tables ?? [], "Location | " + sample.Item!.Sub!.Split(" · ")[^1]],
             Fields = [.. sample.Fields!.Select(field => field.Name switch
             {
-                "Signing key" when field.Hidden => field with { Type = nameof(FieldType.Note) },
-                "Signing key" => field with { Value = KeyLines(Whole(field.Value!)), Type = nameof(FieldType.Note) },
+                "Signing key" when field.Hidden => field with { Type = nameof(FieldType.Secret) },
+                "Signing key" => field with { Value = KeyLines(Whole(field.Value!)), Type = nameof(FieldType.Secret) },
                 "Notes" => field with { Value = NoteLines(Whole(field.Value!)) + (folded ? "\n4. Call the provider.\nThe number is on the bill." : string.Empty) },
                 _ => field,
             })],
