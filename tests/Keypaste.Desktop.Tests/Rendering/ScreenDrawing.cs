@@ -3310,6 +3310,7 @@ internal static partial class ScreenDrawing
     /// <summary>
     /// Four links as the vault would remember them, one per status, and a share server that knows
     /// the two still open: one untouched, one opened once, whose receipt names who opened it.
+    /// The expired one's words are short enough to stay on one line each.
     /// </summary>
     private static FakeShareServer DemoShares(Vault vault, ManualClock clock)
     {
@@ -3336,7 +3337,7 @@ internal static partial class ScreenDrawing
         Add("env/acme-api/.env", "STRIPE_SECRET_KEY", "maya@acme.dev", TimeSpan.FromHours(24), TimeSpan.FromHours(2), 1, true, viewsLeft: null);
         Add("Work/aws-console", "login", null, TimeSpan.FromDays(7), TimeSpan.FromDays(1), 3, true, viewsLeft: 2);
         Add("Personal/home wifi", "password", "sam", TimeSpan.FromHours(24), TimeSpan.FromMinutes(20), 1, false, viewsLeft: 1);
-        Add("Work/github", "password", "jordan@acme.dev", TimeSpan.FromHours(1), TimeSpan.FromHours(3), 1, false, viewsLeft: null);
+        Add("Work/github", "password", null, TimeSpan.FromHours(1), TimeSpan.FromHours(3), 1, true, viewsLeft: null);
         vault.Save();
 
         return server;
