@@ -37,6 +37,9 @@
   <data name="CantRead" xml:space="preserve"><value>Can't read</value></data>
   <data name="Change" xml:space="preserve"><value>Change</value></data>
   <data name="ChangeAccess" xml:space="preserve"><value>Change access</value></data>
+  <data name="AddAMasterPassword" xml:space="preserve"><value>Add a master password</value></data>
+  <data name="AddAKeyFile" xml:space="preserve"><value>Add a key file</value></data>
+  <data name="AddAYubiKey" xml:space="preserve"><value>Add a YubiKey</value></data>
   <data name="AddMasterPassword" xml:space="preserve"><value>Add master password</value></data>
   <data name="ChangeMasterPassword" xml:space="preserve"><value>Change master password</value></data>
   <data name="AddKeyFile" xml:space="preserve"><value>Add key file</value></data>
