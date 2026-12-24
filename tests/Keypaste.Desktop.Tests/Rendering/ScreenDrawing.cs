@@ -1285,9 +1285,9 @@ internal static partial class ScreenDrawing
         settingsScreen.Section = SettingsSectionChoice.Browser;
         var browserFill = settingsScreen.BrowserFill!;
         // A pairing's extension as new as keypaste expects, one older, and one too old to say its version (S-0007g).
-        var pairing = new PairingItem("work laptop", Core.Browser.BrowserIdentity.ChromeWebStore, "last used 2 days ago", "extension 1.0.3", string.Empty, canUpdate: false);
-        var behind = new PairingItem("studio", Core.Browser.BrowserIdentity.EdgeAddOns, "last used today", "extension 1.0.2", "keypaste expects extension 1.0.3 or later.", canUpdate: true);
-        var older = new PairingItem("home", Core.Browser.BrowserIdentity.FirefoxAddOns, "last used 5 days ago", "old extension", "Its extension is older than 1.0.3, which first says its version. keypaste expects extension 1.0.3 or later.", canUpdate: true);
+        var pairing = new PairingItem("work laptop", Core.Browser.BrowserIdentity.ChromeWebStore, "used 2 days ago", "extension 1.0.3", string.Empty, canUpdate: false);
+        var behind = new PairingItem("studio", Core.Browser.BrowserIdentity.EdgeAddOns, "used 3 hours ago", "extension 1.0.2", "keypaste expects extension 1.0.3 or later.", canUpdate: true);
+        var older = new PairingItem("home", Core.Browser.BrowserIdentity.FirefoxAddOns, "used 5 days ago", "old extension", "Its extension is older than 1.0.3, which first says its version. keypaste expects extension 1.0.3 or later.", canUpdate: true);
         SetDrawnState(browserFill, nameof(browserFill.Rows), new[] { pairing, behind, older });
         WindowInput.Drain();
         foreach (var toast in shell.Toasts.Shown.ToList())

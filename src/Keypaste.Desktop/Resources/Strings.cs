@@ -910,6 +910,7 @@ public static class Strings
     public static string NoAIToolIsConnectedYet => Manager.GetString("NoAIToolIsConnectedYet", CultureInfo.CurrentUICulture)!;
     public static string NoActivityYet => Manager.GetString("NoActivityYet", CultureInfo.CurrentUICulture)!;
     public static string NoAdministratorPassword => Manager.GetString("NoAdministratorPassword", CultureInfo.CurrentUICulture)!;
+    public static string NoBrowserHere => Manager.GetString("NoBrowserHere", CultureInfo.CurrentUICulture)!;
     public static string NoFavoritesYet => Manager.GetString("NoFavoritesYet", CultureInfo.CurrentUICulture)!;
     public static string NoFileChosen => Manager.GetString("NoFileChosen", CultureInfo.CurrentUICulture)!;
     public static string NoFolder => Manager.GetString("NoFolder", CultureInfo.CurrentUICulture)!;
@@ -1553,6 +1554,8 @@ public static class Strings
     public static string UseTouchId => Manager.GetString("UseTouchId", CultureInfo.CurrentUICulture)!;
     public static string UseWindowsHello => Manager.GetString("UseWindowsHello", CultureInfo.CurrentUICulture)!;
     public static string UsedLower => Manager.GetString("UsedLower", CultureInfo.CurrentUICulture)!;
+    public static string UsedValue => Manager.GetString("UsedValue", CultureInfo.CurrentUICulture)!;
+    public static string UsedYesterday => Manager.GetString("UsedYesterday", CultureInfo.CurrentUICulture)!;
     public static string User => Manager.GetString("User", CultureInfo.CurrentUICulture)!;
     public static string Username => Manager.GetString("Username", CultureInfo.CurrentUICulture)!;
     public static string UsernameContains => Manager.GetString("UsernameContains", CultureInfo.CurrentUICulture)!;
@@ -1638,6 +1641,7 @@ public static class Strings
     public static string WhatComesIn => Manager.GetString("WhatComesIn", CultureInfo.CurrentUICulture)!;
     public static string WhatFailedNeverAnythingFromYourVault => Manager.GetString("WhatFailedNeverAnythingFromYourVault", CultureInfo.CurrentUICulture)!;
     public static string WhatKeypasteChanges => Manager.GetString("WhatKeypasteChanges", CultureInfo.CurrentUICulture)!;
+    public static string WhatKeypasteSends => Manager.GetString("WhatKeypasteSends", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedHasNotBeenSaved => Manager.GetString("WhatYouTypedHasNotBeenSaved", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedInItems => Manager.GetString("WhatYouTypedInItems", CultureInfo.CurrentUICulture)!;

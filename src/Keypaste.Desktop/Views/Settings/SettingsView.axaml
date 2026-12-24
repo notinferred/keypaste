@@ -624,17 +624,17 @@
                             <ctl:FieldRow.Actions>
                               <Panel>
                                 <StackPanel Classes="cell-actions" IsVisible="{Binding !IsConfirmingRemove}">
-                                  <Button Classes="row" Content="{x:Static res:Strings.UpdateEllipsis}"
-                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.UpdateTheExtensionOfValue}}"
-                                          IsVisible="{Binding CanUpdate}"
-                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).UpdateCommand}"
-                                          CommandParameter="{Binding}" />
                                   <ctl:HoverActions>
                                     <Button Classes="row" Content="{x:Static res:Strings.UnpairEllipsis}"
                                             AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.RemoveThePairingValue}}"
                                             Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).AskRemoveCommand}"
                                             CommandParameter="{Binding}" />
                                   </ctl:HoverActions>
+                                  <Button Classes="row" Content="{x:Static res:Strings.UpdateEllipsis}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.UpdateTheExtensionOfValue}}"
+                                          IsVisible="{Binding CanUpdate}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:BrowserFillViewModel)DataContext).UpdateCommand}"
+                                          CommandParameter="{Binding}" />
                                 </StackPanel>
                                 <StackPanel Classes="cell-actions" IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True">
                                   <Button Classes="ghost row" Content="{x:Static res:Strings.Cancel}"
@@ -702,21 +702,27 @@
                             IsVisible="{Binding $parent[settings:SettingsView].((settingsvm:SettingsViewModel)DataContext).HasBrowserHosts}"
                             DataContext="{Binding $parent[settings:SettingsView].((settingsvm:SettingsViewModel)DataContext).BrowserHosts}"
                             x:DataType="settingsvm:BrowserHostsViewModel">
-                  <Expander Name="BrowserHostsDisclosure" Header="{x:Static res:Strings.BrowsersOnThisComputer}" IsExpanded="{Binding IsOpen}"
+                  <Expander Name="BrowserHostsDisclosure" Classes="in-sheet as-heading" Header="{x:Static res:Strings.BrowsersOnThisComputer}" IsExpanded="{Binding IsOpen}"
                             AutomationProperties.Name="{x:Static res:Strings.BrowsersOnThisComputer}">
                     <StackPanel Classes="section">
                       <TextBlock ctl:MachineRuns.InText="True" Name="BrowserHostsUnavailable" Classes="table-note" TextWrapping="Wrap" Text="{Binding UnavailableText}" IsVisible="{Binding !IsAvailable}" />
-                      <ctl:BoxedTable IsVisible="{Binding IsAvailable}">
-                        <ItemsControl Name="BrowserHostsList" ItemsSource="{Binding Rows}">
+                      <TextBlock Name="NoBrowserHere" Classes="table-note" Text="{x:Static res:Strings.NoBrowserHere}" IsVisible="{Binding HasNoneInstalled}" />
+                      <ctl:BoxedTable IsVisible="{Binding HasInstalled}">
+                        <ItemsControl Name="BrowserHostsList" ItemsSource="{Binding Installed}">
                           <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="settingsvm:BrowserHostRow">
-                              <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
+                              <ctl:FieldRow Classes="boxed" Classes.tall="{Binding IsTall}" AutomationProperties.Name="{Binding Name}">
+                                <ctl:FieldRow.LabelContent>
+                                  <StackPanel Classes="icon-name">
+                                    <ctl:KpIcon Classes="muted" Icon="globe" />
+                                    <TextBlock Classes="cell" Text="{Binding Name}" />
+                                  </StackPanel>
+                                </ctl:FieldRow.LabelContent>
                                 <StackPanel Classes="cell-lines" ToolTip.Tip="{Binding Program}">
-                                  <TextBlock Classes="cell" Text="{Binding Status}" TextTrimming="CharacterEllipsis"
-                                             Classes.secondary="{Binding !IsInstalled}" />
+                                  <TextBlock Classes="cell" Text="{Binding Status}" />
                                   <TextBlock Classes="caption" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding HasHint}" />
                                   <TextBlock ctl:MachineRuns.InText="True" Classes="caption" Text="{Binding ReplacePrompt}" TextWrapping="Wrap" IsVisible="{Binding IsConfirmingReplace}" />
                                 </StackPanel>
@@ -727,12 +733,12 @@
                                                   IsChecked="{Binding SwitchedOn, Mode=OneWay}"
                                                   Command="{Binding $parent[ItemsControl].((settingsvm:BrowserHostsViewModel)DataContext).ChangeCommand}"
                                                   CommandParameter="{Binding}" />
-                                    <StackPanel Classes="form-buttons"
+                                    <StackPanel Classes="cell-actions"
                                                 IsVisible="{Binding IsConfirmingReplace}" ctl:ShowInView.OnShow="True">
-                                      <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}"
+                                      <Button Classes="ghost row" Content="{x:Static res:Strings.Cancel}"
                                               Command="{Binding $parent[ItemsControl].((settingsvm:BrowserHostsViewModel)DataContext).CancelReplaceCommand}"
                                               CommandParameter="{Binding}" />
-                                      <Button Classes="danger" Content="{x:Static res:Strings.Replace}" AutomationProperties.Name="{Binding ReplaceName}"
+                                      <Button Classes="danger row" Content="{x:Static res:Strings.Replace}" AutomationProperties.Name="{Binding ReplaceName}"
                                               Command="{Binding $parent[ItemsControl].((settingsvm:BrowserHostsViewModel)DataContext).ReplaceCommand}"
                                               CommandParameter="{Binding}" />
                                     </StackPanel>

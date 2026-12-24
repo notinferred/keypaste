@@ -40,18 +40,26 @@ internal sealed partial class BrowserHostsViewModel : ObservableObject
     internal RelayCommand<BrowserHostRow> ReplaceCommand { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SharedText), nameof(HasSharedText))]
+    [NotifyPropertyChangedFor(nameof(Installed), nameof(HasInstalled), nameof(HasNoneInstalled), nameof(SharedText), nameof(HasSharedText))]
     internal partial IReadOnlyList<BrowserHostRow> Rows { get; private set; } = [];
+
+    /// <summary>The browsers on this computer, the only ones listed, since one that isn't here has nothing to switch.</summary>
+    internal IReadOnlyList<BrowserHostRow> Installed => [.. Rows.Where(row => row.IsInstalled)];
+
+    internal bool HasInstalled => Rows.Any(row => row.IsInstalled);
+
+    internal bool HasNoneInstalled => IsAvailable && !HasInstalled;
 
     internal bool IsAvailable => _hosts is not null;
 
     internal string UnavailableText { get; }
 
-    /// <summary>Each group of browsers that read one manifest, said once: LibreWolf with Firefox, and Brave with Chrome on Windows and macOS.</summary>
+    /// <summary>Each group of browsers here that read one manifest, said once: LibreWolf with Firefox, and Brave with Chrome on Windows and macOS.</summary>
     internal string SharedText => string.Join(
         " ",
-        Rows.Where(row => row.SharesWith.Count > 0)
-            .Select(row => Names(row.SharesWith.Append(row.Browser).Order()))
+        Installed.Select(row => Installed.Select(other => other.Browser).Where(other => other == row.Browser || row.SharesWith.Contains(other)).Order().ToList())
+            .Where(together => together.Count > 1)
+            .Select(together => Names(together))
             .Distinct(StringComparer.Ordinal)
             .Select(names => $"{names} read one setting, so they turn on and off together."));
 

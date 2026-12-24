@@ -627,7 +627,7 @@
   <!-- Trash: the note over both columns, the open item's page, its heading's lines and its actions. -->
   <Thickness x:Key="KpTrashNoteMargin">24,12,24,0</Thickness>
   <!-- A crash report's sheet: its title over the report, its foot under it. -->
-  <Thickness x:Key="KpReportTitleMargin">0,0,0,12</Thickness>
+  <Thickness x:Key="KpReportSubMargin">0,6,0,14</Thickness>
   <Thickness x:Key="KpReportFootMargin">0,16,0,0</Thickness>
   <!-- Uninstalling's table: what becomes of a row leaves the row's name at least half of it. -->
   <x:Double x:Key="KpRemovalValueMaxWidth">220</x:Double>
@@ -1134,6 +1134,7 @@
   <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
   <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
+  <Thickness x:Key="KpHeadingDisclosureMargin">0,-6</Thickness>
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->

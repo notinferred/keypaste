@@ -34,7 +34,7 @@
                                   their words in mono at 1.6 lines, in the success tone where added, plain in the secondary text
       :is(TextBlock).in-row       a tool's lines or a note opened under its row, 14 in and 10 up from the next row
       StackPanel.found-heading    the sheet's title and what was found, 16 over the tools; Panel.sheet-reach the Reaches row of several, 14 over the foot
-      Expander.in-sheet           Set it up by hand, its chevron 12 and on the sheet's edge
+      Expander.in-sheet           Set it up by hand, its chevron 12 and on the sheet's edge; as-heading reads as a table's heading, as Browsers on this computer
       Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 10 apart and 40 high
       ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
@@ -299,6 +299,18 @@
   <Style Selector="Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader:pointerover /template/ ContentPresenter#PART_ContentPresenter,
                    Expander.in-sheet /template/ ToggleButton#PART_ExpanderHeader:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <!-- A section's own heading that opens it: the heading's size and place, 28 high to press. -->
+  <Style Selector="Expander.as-heading /template/ StackPanel">
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="Expander.as-heading /template/ ToggleButton#PART_ExpanderHeader">
+    <Setter Property="Margin" Value="{StaticResource KpHeadingDisclosureMargin}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+  </Style>
+  <Style Selector="Expander.as-heading /template/ ToggleButton#PART_ExpanderHeader:not(:pointerover) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="StackPanel.finding-page">
     <Setter Property="Spacing" Value="{StaticResource KpFindingPageGap}" />

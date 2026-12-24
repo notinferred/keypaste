@@ -556,6 +556,9 @@
   <data name="UpdateEllipsis" xml:space="preserve"><value>Update…</value></data>
   <data name="UpdateTheExtensionOfValue" xml:space="preserve"><value>Update the extension of {0}</value></data>
   <data name="ExtensionValue" xml:space="preserve"><value>extension {0}</value></data>
+  <data name="UsedValue" xml:space="preserve"><value>used {0}</value></data>
+  <data name="UsedYesterday" xml:space="preserve"><value>used yesterday</value></data>
+  <data name="NoBrowserHere" xml:space="preserve"><value>keypaste found no Chrome, Chromium, Edge, Brave, Firefox or LibreWolf on this computer.</value></data>
   <data name="OldExtension" xml:space="preserve"><value>old extension</value></data>
   <data name="ExtensionOlderThanValue" xml:space="preserve"><value>Its extension is older than {0}, which first says its version.</value></data>
   <data name="KeypasteExpectsExtensionValue" xml:space="preserve"><value>keypaste expects extension {0} or later.</value></data>
@@ -574,6 +577,7 @@
   <data name="CopyDiagnostics" xml:space="preserve"><value>Copy diagnostics</value></data>
   <data name="View" xml:space="preserve"><value>View</value></data>
   <data name="SendsWhatFailedNeverAnythingFromYourVault" xml:space="preserve"><value>Sends what failed in keypaste&apos;s code, never anything from your vault, a path or who you are</value></data>
+  <data name="WhatKeypasteSends" xml:space="preserve"><value>What keypaste sends.</value></data>
   <data name="ViewTheReportValue" xml:space="preserve"><value>View the report {0}</value></data>
   <data name="RevokeEllipsis" xml:space="preserve"><value>Revoke…</value></data>
   <data name="NotCheckedYet" xml:space="preserve"><value>Not checked yet</value></data>

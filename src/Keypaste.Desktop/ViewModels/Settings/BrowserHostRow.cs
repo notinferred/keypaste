@@ -32,6 +32,9 @@ internal sealed partial class BrowserHostRow(HostStatus status) : ObservableObje
 
     internal bool HasHint => Hint.Length > 0;
 
+    /// <summary>Whether the row has a second line, so it keeps room around both.</summary>
+    internal bool IsTall => HasHint || IsConfirmingReplace;
+
     /// <summary>The program the browser starts for keypaste's extension, for the row's tooltip.</summary>
     internal string? Program => status.Program;
 
@@ -55,10 +58,10 @@ internal sealed partial class BrowserHostRow(HostStatus status) : ObservableObje
 
     internal string ReplaceName => $"Replace the other program for {Name}";
 
-    internal string ReplacePrompt => $"Turning on replaces {status.Program} for {Name}, and keypaste can't put it back.";
+    internal string ReplacePrompt => $"Replaces {status.Program} for {Name}, and keypaste can't put it back.";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OffersSwitch), nameof(SwitchedOn))]
+    [NotifyPropertyChangedFor(nameof(OffersSwitch), nameof(SwitchedOn), nameof(IsTall))]
     internal partial bool IsConfirmingReplace { get; set; }
 
     private string Store => status.Browser switch

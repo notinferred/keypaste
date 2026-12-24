@@ -1,13 +1,18 @@
 using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Keypaste.Core.CrashReports;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Settings;
 
-/// <summary>A crash report waiting to be sent: a row naming when and what failed, whose View shows the exact bytes that would be sent.</summary>
+/// <summary>A crash report waiting to be sent: a row naming when and what failed, whose View shows all of what would be sent.</summary>
 internal sealed partial class CrashReportRow : ObservableObject
 {
+    // The report's own encoder, so every value reads as it is sent.
+    private static readonly JsonWriterOptions _setOut = new() { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     internal CrashReportRow(CrashReport report, Action<CrashReportRow> delete)
     {
         ArgumentNullException.ThrowIfNull(report);
@@ -15,6 +20,7 @@ internal sealed partial class CrashReportRow : ObservableObject
 
         Report = report;
         (Day, Kind) = Parts(report);
+        Json = SetOut(report);
         Title = $"Crash on {Day} · {Kind}";
         AskDeleteCommand = new RelayCommand(() => IsConfirming = true);
         CancelDeleteCommand = new RelayCommand(() => IsConfirming = false);
@@ -25,14 +31,17 @@ internal sealed partial class CrashReportRow : ObservableObject
 
     internal CrashReport Report { get; }
 
-    /// <summary>The report's JSON, byte for byte what the request carries.</summary>
-    internal string Json => Report.Text;
+    /// <summary>What the request carries, whole, set out one value a line.</summary>
+    internal string Json { get; }
 
-    /// <summary>When and what failed: Crash on 2026-11-19 · InvalidOperationException.</summary>
+    /// <summary>What a reader hears a report's View named by, two reports of one day apart: Crash on 15 Dec 2026 · InvalidOperationException.</summary>
     internal string Title { get; }
 
     /// <summary>The row's name: Crash on 15 Dec 2026, or the question its delete asks.</summary>
-    internal string Named => IsConfirming ? Strings.DeleteThisReportItWontBeSent : $"Crash on {Day}";
+    internal string Named => IsConfirming ? Strings.DeleteThisReportItWontBeSent : Heading;
+
+    /// <summary>The name of the sheet View opens: Crash on 15 Dec 2026.</summary>
+    internal string Heading => $"Crash on {Day}";
 
     /// <summary>What failed, the row's value: InvalidOperationException.</summary>
     internal string Kind { get; }
@@ -63,6 +72,19 @@ internal sealed partial class CrashReportRow : ObservableObject
 
     /// <summary>Deletes the report without sending it.</summary>
     internal RelayCommand DeleteCommand { get; }
+
+    private static string SetOut(CrashReport report)
+    {
+        using var json = JsonDocument.Parse(report.Json);
+        using var lines = new MemoryStream();
+
+        using (var writer = new Utf8JsonWriter(lines, _setOut))
+        {
+            json.WriteTo(writer);
+        }
+
+        return Encoding.UTF8.GetString(lines.ToArray());
+    }
 
     // The day as the design writes it, 15 Dec 2026, and the exception's type without its namespace.
     private static (string Day, string Kind) Parts(CrashReport report)

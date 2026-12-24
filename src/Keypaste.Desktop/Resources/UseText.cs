@@ -118,6 +118,16 @@ internal static class UseText
     /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
     internal static string Extension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionValue, version);
 
+    /// <summary>When a pairing was last used, as its row says it: "used just now", "used 3 hours ago", "used yesterday" or "used 5 days ago".</summary>
+    internal static string UsedAgo(DateTimeOffset at, DateTimeOffset now)
+    {
+        var days = (now.ToLocalTime().Date - at.ToLocalTime().Date).Days;
+
+        return now - at < TimeSpan.FromDays(1) ? string.Format(CultureInfo.CurrentCulture, Strings.UsedValue, AgoInWords(at, now))
+            : days <= 1 ? Strings.UsedYesterday
+            : string.Format(CultureInfo.CurrentCulture, Strings.UsedValue, string.Format(CultureInfo.CurrentCulture, Strings.DaysAgo, days));
+    }
+
     /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>
     internal static string ExtensionOlderThan(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionOlderThanValue, version);
 

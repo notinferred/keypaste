@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -141,7 +142,7 @@ internal static partial class ScreenDrawing
     {
         // A browser another program answers opens the list of its own accord.
         Assert.True(drawing.Named<Expander>("BrowserHostsDisclosure").IsExpanded);
-        WindowInput.Tap(drawing.Window, Browsers(drawing, "BrowserHostsList").First(row => row.Label == "Chrome").GetVisualDescendants().OfType<ToggleSwitch>().First());
+        WindowInput.Tap(drawing.Window, Browsers(drawing, "BrowserHostsList").First(row => AutomationProperties.GetName(row) == "Chrome").GetVisualDescendants().OfType<ToggleSwitch>().First());
         WindowInput.Drain();
     }
 

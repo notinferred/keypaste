@@ -43,11 +43,26 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         Assert.All(screen.Rows, row => Assert.Equal(("Not installed", false, false), (row.Status, row.HasHint, row.OffersSwitch)));
         Assert.All(screen.Rows, row => Assert.Equal($"Turn on for {row.Name}", row.ActionName));
         Assert.False(screen.IsOpen);
-        Assert.Equal(
-            (OperatingSystem.IsLinux() ? string.Empty : "Chrome and Brave read one setting, so they turn on and off together. ")
-                + "Firefox and LibreWolf read one setting, so they turn on and off together.",
-            screen.SharedText);
+        Assert.Empty(screen.Installed);
+        Assert.True(screen.HasNoneInstalled);
+        Assert.False(screen.HasSharedText);
         Assert.Empty(_said.All);
+    }
+
+    [Fact]
+    public void Only_the_browsers_here_are_listed_and_one_setting_is_named_where_two_of_them_read_it()
+    {
+        TempBrowserHosts.Made(Path.Combine(_browsers.Places.ProfileFolders(HostBrowser.Firefox)[0], "zixesjok.default-release", "prefs.js"));
+        _browsers.Profile(HostBrowser.Edge, withExtension: true);
+        var alone = Screen();
+
+        Assert.Equal(["Edge", "Firefox"], alone.Installed.Select(row => row.Name));
+        Assert.False(alone.HasNoneInstalled);
+        Assert.False(alone.HasSharedText);
+
+        TempBrowserHosts.Made(Path.Combine(_browsers.Places.ProfileFolders(HostBrowser.LibreWolf)[0], "zixesjok.default-release", "prefs.js"));
+
+        Assert.Equal("Firefox and LibreWolf read one setting, so they turn on and off together.", Screen().SharedText);
     }
 
     [Fact]
@@ -96,7 +111,7 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
         screen.ChangeCommand.Press(edge);
         Assert.True(edge.IsConfirmingReplace);
         Assert.True(edge.SwitchedOn);
-        Assert.Equal($"Turning on replaces {_other} for Edge, and keypaste can't put it back.", edge.ReplacePrompt);
+        Assert.Equal($"Replaces {_other} for Edge, and keypaste can't put it back.", edge.ReplacePrompt);
         Assert.Equal(HostState.Other, _browsers.Hosts().Read(HostBrowser.Edge).State);
 
         screen.CancelReplaceCommand.Press(edge);

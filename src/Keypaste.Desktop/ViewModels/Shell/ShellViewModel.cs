@@ -1262,7 +1262,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             SearchShortcut = GlobalSearch,
             Away = Away,
             ShowFile = _web is { } web ? web.ShowFileAsync : null,
-            BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post) { Toast = ShowToast },
+            BrowserFill = Authority is null ? null : new BrowserFillViewModel(Authority, _post, _clock) { Toast = ShowToast },
             BrowserHosts = Authority is null || BrowserHosts is not { } hosts ? null : new BrowserHostsViewModel(hosts.Hosts, hosts.Unavailable) { Toast = ShowToast },
             Account = new AccountViewModel(AccountSignIn(), _clock, Terms) { Toast = ShowToast },
             Updates = Updates,
