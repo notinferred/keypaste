@@ -46,6 +46,31 @@ async function all() {
     await debug('node-js-trace');
     return;
   }
+  if (phase === 'standins' || phase === 'served') {
+    const cwd = path.join(folder.uri.fsPath, 'node'), log = path.join(process.env.EE_HOME, 'asks.jsonl');
+    const who = label => { const a = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; fs.rmSync(log, { force: true }); note({ phase, case: 'asked during: ' + label, got: a.map(q => q.who.split(' < ').slice(0, 5).join(' < ') + (q.readers > 1 ? ' [several]' : '')) }); };
+    await sleep(5000); who('opening the folder');
+    for (const n of ['node', 'node-terminal']) { await debug(n); who(n); }
+    await debug('node', { label: 'node noDebug', noDebug: true }); who('node noDebug');
+    await press('npm script button', 'node-npm', async () => { const t = (await vscode.tasks.fetchTasks({ type: 'npm' })).find(x => x.name.startsWith('app')); return !!await vscode.tasks.executeTask(t); }); who('npm script button');
+    await press('npm script debug button', 'node-npm', () => vscode.debug.startDebugging(folder, { type: 'node-terminal', request: 'launch', name: 'npm-debug', command: 'npm run app', cwd })); who('npm script debug button');
+    const term = vscode.window.createTerminal({ name: 'typed', cwd }); term.show(); await sleep(2500);
+    await press('typed in the terminal', 'node-npm', async () => term.sendText('npm run app')); who('typed in the terminal');
+    await task('task-shell'); await task('task-process'); who('tasks');
+    await limit(vscode.extensions.getExtension('ms-python.python')?.activate(), 30000); await sleep(4000); who('the Python add-on starting');
+    await debug('py', { ms: 30000 }); await debug('py', { label: 'py noDebug', noDebug: true }); await command('py play button', 'py-play-button', 'python.execInTerminal', [vscode.Uri.joinPath(folder.uri, 'py', 'app.py')]); who('python');
+    await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'vt/sample.test.js')); await sleep(4000); who('the test add-on starting');
+    for (const k of ['run', 'debug']) await command(k + ' test vitest', 'vitest', 'testing.' + k + 'CurrentFile', [], { ms: 20000 }); who('vitest');
+    if (phase === 'standins') { await limit(vscode.extensions.getExtension('ms-dotnettools.csharp')?.activate(), 90000); who('the C# add-on starting'); await debug('cs', { ms: 30000 }); await debug('cs', { label: 'cs noDebug', noDebug: true, ms: 30000 }); who('cs');
+      const e = await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'cs-tests', 'Tests.cs')); e.selection = new vscode.Selection(10, 8, 10, 8); await sleep(8000); for (const k of ['run', 'debug']) await command(`${k} test C#`, 'cstest', `dotnet.test.${k}TestsInContext`, [], { ms: 40000 }); who('C# tests'); }
+    else {
+      const uri = vscode.Uri.joinPath(folder.uri, '.env'); const doc = await limit(vscode.workspace.openTextDocument(uri).then(async d => { await vscode.window.showTextDocument(d); return d.getText(); }), 8000); note({ phase, case: 'opening .env in the editor', got: String(doc).slice(0, 80) }); await sleep(1000); who('opening .env in the editor');
+      await limit(vscode.commands.executeCommand('workbench.action.findInFiles', { query: 'FAKE_VALUE', triggerSearch: true }), 5000); await sleep(4000); who('searching the folder');
+      term.sendText('cat ../.env > /dev/null'); await sleep(1500); who('cat typed in the terminal');
+      require('child_process').exec('cat .env', { cwd: folder.uri.fsPath }, () => { }); await sleep(1500); who('cat run by an add-on');
+    }
+    return;
+  }
   if (phase.startsWith('node-')) {
     for (const n of phase === 'node-project' ? ['node', 'node-args', 'node-npm', 'node-terminal'] : ['node', 'node-terminal']) await debug(n);
     await debug('node', { label: 'node noDebug', noDebug: true });

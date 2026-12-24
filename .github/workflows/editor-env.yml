@@ -4,19 +4,15 @@ on:
     branches: ['probe/run-s-0024-editors']
 permissions:
   contents: read
-concurrency:
-  group: editor-env-node-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   system:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, phases: node-shell node-project }
-          - { os: windows-2025, phases: node-project }
+          - { os: ubuntu-24.04, phases: standins served }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -28,14 +24,15 @@ jobs:
         with:
           node-version: 22
       - name: Tools
-        shell: bash
-        run: |
-          $(command -v python || command -v python3) -m pip install --quiet --target "$RUNNER_TEMP/pytest" pytest
-          echo "PYTHONPATH=$RUNNER_TEMP/pytest" >> "$GITHUB_ENV"
-          npm install --prefix run --no-save --ignore-scripts --no-audit --no-fund @vscode/test-electron@2.5.2 @vscode/vsce@3.6.0
-      - name: Node and Python
-        if: runner.os == 'Windows'
-        run: node run/start.mjs
+        run: npm install --prefix run --no-save --ignore-scripts --no-audit --no-fund @vscode/test-electron@2.5.2 @vscode/vsce@3.6.0
+      - name: Served file
+        if: runner.os != 'Windows'
+        timeout-minutes: 12
+        run: node run/serve.mjs
+      - name: Stand-ins
+        if: always()
+        timeout-minutes: 10
+        run: node run/standin.mjs
       - name: VS Code
         if: always() && matrix.phases != ''
         shell: bash

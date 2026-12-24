@@ -41,7 +41,7 @@ async function phase(name, extra = [], bashrc) {
     if (process.platform === 'darwin') env.SHELL = '/bin/zsh';
     if (process.platform === 'linux') { env.SHELL = '/bin/bash'; fs.writeFileSync(at('h', '.bashrc'), bashrc ?? fs.readFileSync('/etc/skel/.bashrc')); }
   }
-  if (!win && profile) fs.writeFileSync(at('h', '.profile'), profile);
+  if (!win && profile) fs.writeFileSync(at('h', process.platform === 'darwin' ? '.zprofile' : '.profile'), profile);
   const roots = win ? [at('u'), at('ws'), process.env.TEMP, process.env.APPDATA] : [at('u'), at('h'), at('t'), at('ws')];
   env.EE_ROOTS = JSON.stringify(roots);
   const args = [at('ws'), `--user-data-dir=${at('u')}`, `--extensions-dir=${at('e')}`, '--no-sandbox', '--disable-gpu', '--password-store=basic', '--use-inmemory-secretstorage', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ...extra];
@@ -80,6 +80,12 @@ for (const which of process.argv.slice(2)) {
     const f = at('ws', '.vscode', 'settings.json'), j = JSON.parse(fs.readFileSync(f)); j['python.defaultInterpreterPath'] = py; fs.writeFileSync(f, JSON.stringify(j));
     Object.assign(process.env, { NODE_OPTIONS: `--require ${at('start', 'hook.cjs').replaceAll('\\', '/')}`, EE_HOOK_MODE: 'set', EE_HOOK_LOG: at('hooklog') });
   }
+  let helper;
+  if (which === 'standins' || which === 'served') {
+    fs.rmSync(at('kh'), { recursive: true, force: true }); fs.mkdirSync(at('kh')); fs.writeFileSync(at('kh', 'linked.txt'), at('ws') + '\n'); const kp = at(win ? 'kp.exe' : 'kp'); sh(`go build -o "${kp}" .`, path.join(here, 'kp')); Object.assign(process.env, { EE_HOME: at('kh'), EE_POLICY: 'all' });
+    helper = cp.spawn(kp, which === 'served' ? ['serve', at('ws', '.env'), 'swap'] : ['vault'], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => helper.stdout.once('data', r));
+    if (which === 'standins') { fs.mkdirSync(at('standins'), { recursive: true }); for (const n of ['node', 'npm', 'npx', 'python', 'python3', 'dotnet']) win ? fs.linkSync(kp, at('standins', n + '.exe')) : fs.symlinkSync(kp, at('standins', n)); profile = `export PATH="${at('standins')}:$PATH"\n`; if (win) { const k = Object.keys(process.env).find(k => k.toUpperCase() === 'PATH'); process.env[k] = at('standins') + ';' + process.env[k]; } }
+  }
   if (which.startsWith('node-')) {
     fs.cpSync(path.join(here, 'start'), at('start'), { recursive: true }); fs.rmSync(at('hooklog'), { recursive: true, force: true }); fs.mkdirSync(at('hooklog')); Object.assign(process.env, { EE_HOOK_MODE: 'set', EE_HOOK_LOG: at('hooklog') });
     const h = at('start', 'hook.cjs').replaceAll('\\', '/'), v = `--require ${h}`; profile = which === 'node-shell' ? `export NODE_OPTIONS="${v}"\n` : '';
@@ -91,6 +97,7 @@ for (const which of process.argv.slice(2)) {
   }
   await phase(which);
   if (which === 'start' || which.startsWith('node-')) { const n = {}; for (const f of fs.readdirSync(at('hooklog'))) { const k = fs.readFileSync(at('hooklog', f), 'utf8'); n[k] = (n[k] ?? 0) + 1; } console.log('-- processes the hooks ran in', n); }
+  if (helper) { helper.kill('SIGKILL'); fs.rmSync(at('ws', '.env'), { force: true }); profile = ''; }
   delete process.env.NODE_OPTIONS; delete process.env.EE_HOOK_LOG;
   delete process.env.DOTNET_STARTUP_HOOKS;
 }
