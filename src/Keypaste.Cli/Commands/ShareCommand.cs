@@ -472,7 +472,7 @@ internal static class ShareCommand
         if (!ShareService.IsValidPassphrase(first.Value))
         {
             first.Dispose();
-            context.Stderr.WriteLine($"keypaste share: {ShareService.PassphraseLengthRule}, of Latin letters, digits, spaces and punctuation");
+            context.Stderr.WriteLine($"keypaste share: {ShareService.PassphraseLengthRule}, of Latin letters, digits, spaces and punctuation, with no hidden characters");
             return null;
         }
 

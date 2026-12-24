@@ -709,7 +709,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 BeginAddCommand.NotifyCanExecuteChanged();
                 BeginAddOfKindCommand.NotifyCanExecuteChanged();
                 CancelAddCommand.NotifyCanExecuteChanged();
-                ConfirmAddCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
                 DuplicateCommand.NotifyCanExecuteChanged();
 
@@ -799,11 +798,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void OnNewItemChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(NewItemViewModel.Title))
-        {
-            ConfirmAddCommand.NotifyCanExecuteChanged();
-        }
-
         if (e.PropertyName == nameof(NewItemViewModel.IsSaving))
         {
             CancelAddCommand.NotifyCanExecuteChanged();
@@ -1475,9 +1469,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         ShowHeldChange();
     }
 
-    private bool CanCreate => _newItem is { HasTitle: true };
-
-    [RelayCommand(CanExecute = nameof(CanCreate))]
+    [RelayCommand]
     private async Task ConfirmAddAsync()
     {
         if (_newItem is { } form && await form.CreateAsync().ConfigureAwait(true) is { } name)

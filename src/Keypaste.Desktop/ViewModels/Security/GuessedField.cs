@@ -10,7 +10,8 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// <param name="Field">The field's name.</param>
 /// <param name="Type">The guessed type.</param>
 /// <param name="Agents">Who gets it without asking: null for Every agent, else each agent's name.</param>
-internal sealed record GuessedField(EntryName Entry, string EntryUuid, string Field, FieldType Type, IReadOnlyList<string?> Agents)
+/// <param name="Projects">The projects its item is in.</param>
+internal sealed record GuessedField(EntryName Entry, string EntryUuid, string Field, FieldType Type, IReadOnlyList<string?> Agents, IReadOnlyList<string> Projects)
 {
     /// <summary>Every guessed field of the vault's items that its rules now release to an agent without asking, by item and then field.</summary>
     /// <param name="vault">The open vault, read under its lock.</param>
@@ -47,7 +48,7 @@ internal sealed record GuessedField(EntryName Entry, string EntryUuid, string Fi
 
                 if (allowed.Count > 0)
                 {
-                    found.Add(new GuessedField(name, entry.Uuid!, field.Name, field.Type!.Value, allowed.Contains(null) ? [null] : allowed));
+                    found.Add(new GuessedField(name, entry.Uuid!, field.Name, field.Type!.Value, allowed.Contains(null) ? [null] : allowed, projects));
                 }
             }
         }

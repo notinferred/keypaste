@@ -21,6 +21,9 @@ namespace Keypaste.Desktop.Tests.Views.Generator;
 [Trait("Level", "UI")]
 public sealed class GeneratorSelectionTests
 {
+    // A line may end at a symbol long before it is full: this value's first ends after two characters.
+    private const string _breaksEarly = """,|(?h<HGoCVMwLrrm}RnT)>hcWSc^U}AYT/gXIK*ga.vcKIwYe^vF!D-HtoLv,OUGV?dcLTe<oH_RTERNxDpbd{zPBZ+w)K!MppHW,TNLq.tsKq>oW((%#^*aQNb<p/=di.&+~{id[d<vcHFmmSZAM7mx:.Gt^by""";
+
     [Theory]
     [InlineData(RawInputModifiers.Control)]
     [InlineData(RawInputModifiers.Meta)]
@@ -167,6 +170,8 @@ public sealed class GeneratorSelectionTests
     [InlineData(200, """&/=TqU[K|wxLZM|c;~$z/:~c%R{$TgpKx~!_cEB<P&jw[?ALmsG&YNq(.*;$Zr)[g,o!.r~N@&/h*&j[pMSA#M,/?_}xR#Ax.spfZ%Z{s{f[$hmiX<Nm$UsYaC:ew^<~ERwQRewP:Yi-F{k%Y.$UopXu~Uev,U!Q>fQm/!VT#~yeLNrfsmKKbE/q]cQ>~b@w>W=zH|)>uk[o(S+QC~c%jqPVvyt+kYU@Bbh(^)@uvMq)N!zDt~Ya|>n=hp7i*h,!""")]
     [InlineData(100, """x%;qUou}BEP/%cg[j:_MrVPg~LQTDPxtPe%)QH:@/T,YNJCPJY_f?h?^q+qi#^V:guyZBpE%~h##-)WThai_*sKGv|%*s-~i||Rsk&nusef^Jj<zp!a@W/i;/[CCP@MtiU%_CCHD::R$m->kbESV-AQn(#GsC?_VV.X;Jq<.rZ/-xJ^f{sBij[P=eR)%}qadh<hAki%.H^CiR_(J<BykL!K$A./]yv)bZ=!ABE{.RQ$GTFtx!L*X[;VLPG7zx+Rn""")]
     [InlineData(200, """x%;qUou}BEP/%cg[j:_MrVPg~LQTDPxtPe%)QH:@/T,YNJCPJY_f?h?^q+qi#^V:guyZBpE%~h##-)WThai_*sKGv|%*s-~i||Rsk&nusef^Jj<zp!a@W/i;/[CCP@MtiU%_CCHD::R$m->kbESV-AQn(#GsC?_VV.X;Jq<.rZ/-xJ^f{sBij[P=eR)%}qadh<hAki%.H^CiR_(J<BykL!K$A./]yv)bZ=!ABE{.RQ$GTFtx!L*X[;VLPG7zx+Rn""")]
+    [InlineData(100, _breaksEarly)]
+    [InlineData(200, _breaksEarly)]
     public Task The_keyboard_and_the_pointer_select_the_character_drawn_where_the_highlight_is(int zoom, string value) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(zoom);
@@ -234,13 +239,11 @@ public sealed class GeneratorSelectionTests
             shell.Window.Width = 720;
             shell.Shell.OpenGeneratorCommand.Execute(null);
             var generator = shell.Shell.GeneratorPopover!.Generator;
-            generator.Length = GeneratorViewModel.MaximumLength;
-            generator.Symbols = false;
             shell.Settle();
             var preview = shell.Named<SelectableReveal>("GeneratedValue");
             Assert.True(preview.Focus(NavigationMethod.Tab));
             Assert.Null(preview.BreaksAfter);
-            var full = Lines(shell, preview)[0].Length;
+            var full = FullLine(preview);
 
             generator.WordCount = 12;
             generator.AddNumber = true;
@@ -290,11 +293,17 @@ public sealed class GeneratorSelectionTests
         shell.Window.MinWidth = 720;
         shell.Window.Width = 720;
         shell.Shell.OpenGeneratorCommand.Execute(null);
-        shell.Shell.GeneratorPopover!.Generator.Length = GeneratorViewModel.MaximumLength;
         shell.Settle();
         var preview = shell.Named<SelectableReveal>("GeneratedValue");
         Assert.True(preview.Focus(NavigationMethod.Tab));
-        var full = Lines(shell, preview)[0].Length;
+        var full = FullLine(preview);
+
+        preview.Source = new FixedValue(_breaksEarly);
+        preview.BeginReveal();
+        shell.Settle();
+        var early = Lines(shell, preview);
+        Assert.Equal(2, early[0].Length);
+        Assert.Equal(_breaksEarly, string.Concat(early));
 
         var first = new string('a', full - "word.".Length - 1) + ".";
         preview.BreaksAfter = '.';
@@ -625,6 +634,14 @@ public sealed class GeneratorSelectionTests
             var next = ends < 0 ? lines[i + 1].Length : ends + separator.Length;
             Assert.True(lines[i].Length + next > full, $"Line {i} had room for the next word.");
         }
+    }
+
+    // How many characters a line holds, from text with nowhere to break before it is full.
+    private static int FullLine(SelectableReveal preview)
+    {
+        using var layout = new LineStyle(preview.FontFamily, preview.RenderedFontSize, preview.LineHeight, preview.Foreground, null, null)
+            .Layout(new string('a', GeneratorViewModel.MaximumLength), preview.Bounds.Width, 0);
+        return layout.TextLines[0].Length;
     }
 
     // Each line as the keyboard selects it, from its start to its end.

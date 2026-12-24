@@ -73,6 +73,9 @@ public enum EnvProblemKind
 
     /// <summary>Several items hold it with different values and the person picked none.</summary>
     OnSeveralItems = 3,
+
+    /// <summary>It is a reference that leads to no value keypaste gives.</summary>
+    Reference = 4,
 }
 
 /// <summary>A variable a set names that its stage does not hold, which the person may be asked to type. Holds no value.</summary>
@@ -121,6 +124,16 @@ public sealed record EnvSource(string Key, EntryName Entry, string Field)
 
     /// <summary><see cref="Entry"/> with its UUID, for a person's screen, which reaches that item alone when another shares its name.</summary>
     public EntryName HeldBy => Entry with { Uuid = Item };
+
+    /// <summary>Whether the two are one field of one item, which two items of one name are not.</summary>
+    /// <param name="other">The other source.</param>
+    /// <returns>Whether their items and fields are the same.</returns>
+    public bool IsSameField(EnvSource other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return string.Equals(Item, other.Item, StringComparison.OrdinalIgnoreCase) && string.Equals(Field, other.Field, StringComparison.Ordinal);
+    }
 
     /// <summary>Whether the two read alike: one variable, from one field of an entry of one name.</summary>
     /// <param name="other">The other source.</param>
@@ -247,11 +260,16 @@ public sealed class EnvResolved
     /// <summary>Each variable on more than one item that resolved to one item, by equal values or a pick.</summary>
     public IReadOnlyList<EnvSettled> Settled { get; private init; } = [];
 
+    /// <summary>Whether a run asks which item gives the variable <paramref name="name"/>, so what is wrong with one of them stops nothing by itself.</summary>
+    /// <param name="name">The name the set gives the variable.</param>
+    /// <returns><see langword="true"/> when it is one of <see cref="Clashes"/>.</returns>
+    public bool AsksWhichItem(string name) => Clashes.Any(clash => string.Equals(clash.Name, name, StringComparison.Ordinal));
+
     /// <summary>Whether nothing but clashes and missing variables refused the set, so the person's picks, and then typing, are all it lacks.</summary>
     public bool LacksOnlyPicks =>
         Clashes.Count > 0
         && Outcome == EnvOutcome.Unusable
-        && Problems.All(problem => Clashes.Any(clash => string.Equals(clash.Name, problem.Key, StringComparison.Ordinal))
+        && Problems.All(problem => AsksWhichItem(problem.Key)
             || Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)));
 
     /// <summary>Whether nothing but clashes refused the set, so the person's picks are all it lacks, with nothing to type.</summary>
@@ -588,6 +606,24 @@ public static class EnvResolution
         return Listing(Listed(vault.ReadEnvSnapshot(), project, profile, out var outcome), outcome);
     }
 
+    /// <summary>Where a run takes each variable of a stage from: where several items hold one, the item that answers for it, as <see cref="Settle"/> finds it.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="profile">The environment's name.</param>
+    /// <returns>One source for each variable, in the vault's order; none for one whose items differ and nobody picked, or one an attached file gives.</returns>
+    public static IReadOnlyList<EnvSource> Answering(Vault vault, string project, string profile)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        List<EnvClash> clashes = [];
+        var members = Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), clashes, []);
+
+        return [.. members.Where(member => !member.IsFile && !clashes.Any(clash => string.Equals(clash.Key, member.Key, StringComparison.Ordinal))).Select(member => member.Source)];
+    }
+
     /// <summary>
     /// <see cref="List"/> with each value as it leaves keypaste, its own entry's placeholders filled in
     ///: what a plaintext export writes, which refuses an expired entry as a run does.
@@ -657,6 +693,43 @@ public static class EnvResolution
                 ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64 ?? string.Empty, entry, RequestSubject.OfAttachment(file.Name).Key) { IsFile = true, Size = file.Size })
                 : []))];
     }
+
+    /// <summary>
+    /// Every stage of any project a change to one variable's value can change: each its item is in, and each with a variable whose
+    /// reference passes through it, however many references that takes and whether or not it leads anywhere now.
+    /// </summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="item">The item holding the value; with its UUID, that item alone when another shares its name.</param>
+    /// <param name="field">The field holding it.</param>
+    /// <returns>The stages, in the order <see cref="ProjectCatalog.Stages"/> gives.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public static IReadOnlyList<ProjectMembership> StagesReading(Vault vault, EntryName item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        var catalog = ProjectCatalog.Read(snapshot);
+        var held = snapshot.Entries
+            .Where(entry => entry.Name == item && (item.Uuid is null || string.Equals(entry.Uuid, item.Uuid, StringComparison.Ordinal)))
+            .Select(entry => entry.Uuid)
+            .ToHashSet(StringComparer.Ordinal);
+        var own = catalog.EnvironmentsOf(item).ToHashSet();
+
+        return
+        [
+            .. catalog.Stages.Where(stage => own.Contains(stage)
+                || Members(snapshot, stage.Project, stage.Environment, out _).Exists(member =>
+                    member.Entry.References.GetValueOrDefault(member.Field) is { } followed && PassesThrough(followed, held, field))),
+        ];
+    }
+
+    /// <summary>Whether a reference reads this field on its way, or fills in from it where its source's value holds a placeholder.</summary>
+    private static bool PassesThrough(FollowedReference followed, HashSet<string?> items, string field) =>
+        followed.Steps.Any(step => items.Contains(step.Item) && string.Equals(step.Field, field, StringComparison.Ordinal))
+        || (followed.Source is { } source && items.Contains(source.Uuid)
+            && KeePassPlaceholders.Reads(followed.Value, () => followed.Fields!).Contains(field));
 
     /// <summary>
     /// Each key once where the items holding it agree: one item when their values are equal as stored, or the item the project's record
@@ -870,7 +943,12 @@ public static class EnvResolution
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>
     private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) =>
-        new(member.Key, $"{fill.Refusal} ({Where([member])})") { Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder : EnvProblemKind.Other };
+        new(member.Key, $"{fill.Refusal} ({Where([member])})")
+        {
+            Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder
+                : !member.IsFile && member.Entry.References.ContainsKey(member.Field) ? EnvProblemKind.Reference
+                : EnvProblemKind.Other,
+        };
 
     /// <summary>That a member's entry expired at or before now, naming it, or null when it has not.</summary>
     private static EnvProblem? Expired(EnvMember member, DateTimeOffset now) =>

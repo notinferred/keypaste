@@ -18,7 +18,7 @@
                                    off, a hairline in dim; words, in the sans
       RadioButton.generator-chip   one of several: on, the selection's fill in ink; off, the control fill in muted
       NumericUpDown.generator-input  the slider's number, typed or shown: no box, a hairline under it, 26 high and 34 wide, mono in ink
-      CheckBox.generator-check     a yes or no setting on its own row
+      CheckBox.generator-check     a yes or no setting on its own row, its words wrapping where a language needs more
       TextBlock.generator-note     what applying the settings also changes: quiet, at the label size
       TextBlock.generator-error    why the settings make no value: the danger colour at the label size
       Grid.generator-foot          a link at the start, level with the rows, then Close and Apply or Copy at the end, 6 apart, 10 under the rows
@@ -94,6 +94,9 @@
     <Setter Property="Margin" Value="{StaticResource KpGeneratorRowMargin}" />
     <Setter Property="MinHeight" Value="{StaticResource KpGeneratorCheckHeight}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
+  </Style>
+  <Style Selector="CheckBox.generator-check /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="StackPanel.generator-mode">

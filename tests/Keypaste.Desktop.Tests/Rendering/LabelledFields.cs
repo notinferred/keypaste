@@ -6,8 +6,8 @@ using Keypaste.Desktop.Controls;
 namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
-/// Over a drawn frame: a field someone types in or chooses from has a visible label above it, or before it in its row, or in its own row
-/// as the field's linked name.
+/// Over a drawn frame: a field someone types in or chooses from has a visible label above it, or before it in its row, or in its own row,
+/// a field row's or a grid's, as the field's linked name.
 /// </summary>
 internal static class LabelledFields
 {
@@ -83,14 +83,20 @@ internal static class LabelledFields
             && field.Left < bounds.Right;
     }
 
-    // A label in the field's own row that is the field's name, as a boxed table's row names the choice at its end past a description: the
+    // A label in the field's own row, a field row's or a grid's, that is the field's name, as a boxed table's row names the choice at its end past a description: the
     // field is labelled by it (LabeledBy) or takes its words as its accessible name, so what is read for the field is what is shown beside it.
     private static bool IsLinked(TextBlock label, Control field) =>
-        label.FindAncestorOfType<FieldRow>() is { } row
-        && ReferenceEquals(row, field.FindAncestorOfType<FieldRow>())
+        SharesARow(label, field)
         && (ReferenceEquals(Avalonia.Automation.AutomationProperties.GetLabeledBy(field), label)
             || (label.Text is { Length: > 0 } words && string.Equals(Avalonia.Automation.AutomationProperties.GetName(field), words, StringComparison.Ordinal)));
 
+    // One field row, or one row of a grid that holds both, as a slider's label, the slider and its number.
+    private static bool SharesARow(TextBlock label, Control field) =>
+        label.FindAncestorOfType<FieldRow>() is { } row
+            ? ReferenceEquals(row, field.FindAncestorOfType<FieldRow>())
+            : label.GetVisualParent() is Grid grid
+                && ReferenceEquals(grid, field.GetVisualParent())
+                && Grid.GetRow(label) == Grid.GetRow(field);
 
     // A row of grouped rows puts its label before its field on the same line: left of it, or right of it under right to left.
     // An item's row may put the field's own buttons between them, as it reads label, actions, field, and an Edit row the room it keeps for them.

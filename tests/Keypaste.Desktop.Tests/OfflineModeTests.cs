@@ -152,7 +152,7 @@ public sealed class OfflineModeTests
         using var app = new Opened(signedIn: true);
         TestAccount.AgreeToTerms(app.Home);
         await app.OpenShare().CreateCommand.ExecuteAsync(null);
-        app.Shell.Share!.DoneCommand.Execute(null);
+        app.Shell.Share!.CancelCommand.Execute(null);
         var made = app.Server.Requests.Count;
 
         app.TurnOffline(true);

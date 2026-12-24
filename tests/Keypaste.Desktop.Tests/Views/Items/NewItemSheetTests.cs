@@ -138,11 +138,7 @@ public sealed class NewItemSheetTests
         Assert.True(Left(sheet, shell) + sheet.Bounds.Width - (Left(save, shell) + save.Bounds.Width) < 40, "Save is not at the sheet's right");
         Assert.True(shell.Named<Border>("NewItemHeader").IsVisualAncestorOf(save), "Save is not in the header");
         Assert.True(Top(save, shell) < Top(shell.Named<ScrollViewer>("NewItemRows"), shell), "Save is not above the rows");
-        Assert.False(save.IsEffectivelyEnabled, "Save does not wait for a title");
-
-        title.Text = "github";
-        RenderedShell.Drain();
-        Assert.True(save.IsEffectivelyEnabled);
+        Assert.True(save.IsEffectivelyEnabled, "Save is off without saying what is missing");
     });
 
     [Fact]

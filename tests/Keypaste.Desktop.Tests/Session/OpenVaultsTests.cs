@@ -1154,11 +1154,10 @@ public sealed class OpenVaultsTests : IDisposable
         await shell.Share!.CreateCommand.PressAsync();
 
         Assert.True(shell.Share.IsMade, shell.Share.Error);
-        var passphrase = shell.Share.MadePassphrase.Compose();
-        shell.Share.DoneCommand.Execute(null);
+        shell.Share.CancelCommand.Execute(null);
         Assert.False(shell.HasShare);
         Assert.True(ShareLink.TryParse(clipboard.Content!, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, passphrase, out var payload, out var error), error);
+        Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, [], out var payload, out var error), error);
         Assert.Equal("acme-secret-5Rt8Lw2", Assert.Single(payload.Fields).Value);
         Assert.Single(new ShareStore(_acme.Session.Unlocked!).List());
         Assert.Empty(new ShareStore(_personal.Session.Unlocked!).List());
@@ -1182,11 +1181,14 @@ public sealed class OpenVaultsTests : IDisposable
         items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.Selected = items.Rows.Single(row => row.Title == "example");
         shell.ShareCommand.Press(items.Detail!.Name);
-        Assert.True(shell.HasShare);
+        var share = shell.Share!;
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+        Assert.True(share.Passphrase.HasValue);
 
         _vaults.LockAlone(_acme);
         _clock.Advance(TimeSpan.FromSeconds(1));
         Assert.False(shell.HasShare);
+        Assert.True(share.Passphrase.IsZeroed, "the passphrase outlived its vault's lock");
 
         Unlock(_acme.Session, AcmePath);
         _clock.Advance(TimeSpan.FromSeconds(1));

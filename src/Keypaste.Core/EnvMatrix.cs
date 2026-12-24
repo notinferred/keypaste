@@ -34,6 +34,9 @@ public sealed record EnvCell(string Profile, EnvCellState State, IReadOnlyList<s
     /// <summary>Whether the person picked which of <see cref="Holders"/> answers, rather than their values being equal.</summary>
     public bool Picked { get; init; }
 
+    /// <summary>Whether a run asks which of <see cref="Holders"/> answers (<see cref="EnvResolved.AsksWhichItem"/>), rather than refuse the key for its <see cref="Problems"/>.</summary>
+    public bool AsksWhichItem { get; init; }
+
     /// <summary>For each of <see cref="Holders"/>, in its order, where its value came from, such as <c>supplied by claude-code; a model has seen it</c>, or empty.</summary>
     public IReadOnlyList<string> HolderOrigins { get; init; } = [];
 }
@@ -96,7 +99,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
         var held = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var holders = new Dictionary<(string Profile, string Key), List<EntryName>>();
         var problems = new Dictionary<(string Profile, string Key), IReadOnlyList<EnvProblem>>();
-        var several = new Dictionary<(string Profile, string Key), (IReadOnlyList<EnvHolder> Holders, bool Picked)>();
+        var several = new Dictionary<(string Profile, string Key), (IReadOnlyList<EnvHolder> Holders, bool Picked, bool Asks)>();
 
         foreach (var profile in profiles)
         {
@@ -118,12 +121,12 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
 
             foreach (var settled in resolved.Settled)
             {
-                several[(profile.Name, settled.Key)] = ([settled.Chosen, .. settled.Others], settled.Picked);
+                several[(profile.Name, settled.Key)] = ([settled.Chosen, .. settled.Others], settled.Picked, false);
             }
 
             foreach (var clash in resolved.Clashes)
             {
-                several[(profile.Name, clash.Key)] = (clash.Holders, false);
+                several[(profile.Name, clash.Key)] = (clash.Holders, false, resolved.AsksWhichItem(clash.Name));
             }
 
             foreach (var problem in resolved.Problems.GroupBy(problem => problem.Key, StringComparer.Ordinal))
@@ -151,11 +154,11 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
             }
 
             var sources = holders[(profile, key)];
-            var (holding, picked) = several.GetValueOrDefault((profile, key), ([], false));
+            var (holding, picked, asks) = several.GetValueOrDefault((profile, key), ([], false, false));
 
             if (problems.TryGetValue((profile, key), out var problem))
             {
-                return new EnvCell(profile, EnvCellState.Unusable, []) { Problems = problem, Sources = sources, Holders = holding };
+                return new EnvCell(profile, EnvCellState.Unusable, []) { Problems = problem, Sources = sources, Holders = holding, Picked = picked, AsksWhichItem = asks };
             }
 
             var same = profiles

@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Items"
+             x:Class="Keypaste.Desktop.Views.Items.FieldPicks"
+             x:DataType="vm:IPicksFields">
+  <StackPanel>
+    <ItemsControl Name="Picks" ItemsSource="{Binding PickOptions}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:FieldPick">
+          <Button Classes="menu-row"
+                  Command="{Binding $parent[ItemsControl].((vm:IPicksFields)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
+                  ToolTip.Tip="{Binding Shown}"
+                  AutomationProperties.Name="{Binding Shown}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <ctl:KpIcon Icon="{Binding Icon}" />
+              <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <StackPanel Classes="mark-words picker-note">
+      <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
+      <TextBlock Classes="caption" Text="{x:Static res:Strings.AgentsGetWhatItsFieldGives}" VerticalAlignment="Center" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

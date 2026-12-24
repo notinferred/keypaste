@@ -131,6 +131,10 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<double> MaskSpacingProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(MaskSpacing));
 
+    /// <summary>Whether the value shows for as long as the control is on screen, as a link just made does: it takes no turn, no time runs and leaving the window keeps it.</summary>
+    internal static readonly StyledProperty<bool> StaysShownProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(StaysShown));
+
     /// <summary>How many dots every mask draws, whatever the value's length, so the mask tells nothing of it (DESIGN Type, Mono).</summary>
     internal const int MaskDots = Presentation.Mask.StoredDots;
 
@@ -243,6 +247,12 @@ internal class RevealedValue : Control
     {
         get => GetValue(ForegroundProperty);
         set => SetValue(ForegroundProperty, value);
+    }
+
+    internal bool StaysShown
+    {
+        get => GetValue(StaysShownProperty);
+        set => SetValue(StaysShownProperty, value);
     }
 
     internal double KeepsClear
@@ -369,7 +379,11 @@ internal class RevealedValue : Control
             return;
         }
 
-        Shown?.EndReveal();
+        if (!StaysShown)
+        {
+            Shown?.EndReveal();
+        }
+
         _shown = source.Reveal();
 
         if (_shown is null)
@@ -380,10 +394,15 @@ internal class RevealedValue : Control
 
         TimedOut = false;
         Read(source);
-        WatchForLeaving();
-        StartTime();
-        Shown = this;
-        ShownChanged?.Invoke();
+
+        if (!StaysShown)
+        {
+            WatchForLeaving();
+            StartTime();
+            Shown = this;
+            ShownChanged?.Invoke();
+        }
+
         InvalidateVisual();
         MeasureAgain();
     }
@@ -420,6 +439,21 @@ internal class RevealedValue : Control
         (change.OldValue as IRevealSource)?.Conceal();
         InvalidateVisual();
         MeasureAgain();
+        ShowIfItStays();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ShowIfItStays();
+    }
+
+    private void ShowIfItStays()
+    {
+        if (StaysShown && this.IsAttachedToVisualTree())
+        {
+            BeginReveal();
+        }
     }
 
     // Its cell measures too, since what the row's buttons may show depends on what is shown beside them.

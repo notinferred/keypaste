@@ -110,7 +110,7 @@ public sealed class LongValueTests
     [Fact]
     public Task Edit_shows_six_lines_of_every_long_field_and_scrolls_the_rest() => HeadlessSession.On(() =>
     {
-        using var shell = Long();
+        using var shell = Long(vault => Assert.True(vault.AddField(_item, new FieldWrite("Kept key", _key, Type: FieldType.Note)) && vault.SetNoteHidden(_item, "Kept key", true)));
         shell.OpenPane().EditCommand.Press();
         shell.Settle();
 
@@ -128,11 +128,19 @@ public sealed class LongValueTests
         var key = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
         Assert.Equal(6 * _line, key.Bounds.Height, 1);
         Assert.True(key.GetVisualChildren().OfType<ScrollBar>().Single().IsVisible);
+        Assert.Equal(6 * _line, shell.Named<SecretEditor>("ReplacementPassword").Bounds.Height, 1);
+        Assert.Equal(6 * _line, EditedRow(shell, "Kept key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible).Bounds.Height, 1);
         var (keyRow, region) = (EditedRow(shell, "Signing key"), EditedRow(shell, "Region"));
+        foreach (var row in new[] { keyRow, region })
+        {
+            Assert.IsType<EditedFieldRow>(row.DataContext).ChangeTypeCommand.Press();
+            shell.Settle();
+            row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "EditedFieldType").Flyout!.Hide();
+            shell.Settle();
+        }
+
         Assert.Equal(Level<FieldTypeChip>(region), Level<FieldTypeChip>(keyRow));
         Assert.Equal(Level<HoverActions>(region), Level<HoverActions>(keyRow));
-        var password = shell.Named<SecretEditor>("ReplacementPassword");
-        Assert.Equal(6 * _line, password.Bounds.Height, 1);
         AutomationSurface.AssertNothingExposes(shell.Window, "SENTINELKEYLINE");
 
         static double Level<T>(FieldRow row) where T : Control
@@ -142,6 +150,30 @@ public sealed class LongValueTests
         }
 
         static TextBox Boxes(FieldRow row) => row.GetVisualDescendants().OfType<TextBox>().Single(box => box.IsEffectivelyVisible && !box.Classes.Contains("field-name"));
+    });
+
+    /// <summary>Edit that opens while the window is behind another draws a long value as one line of dots, and gives it its lines as the window comes to the front.</summary>
+    [Fact]
+    public Task A_long_secret_laid_out_behind_another_window_takes_its_lines_as_it_shows() => HeadlessSession.On(() =>
+    {
+        using var shell = Long();
+        var detail = shell.OpenPane();
+        WindowInput.Deactivate(shell.Window);
+        shell.Settle();
+        detail.EditCommand.Press();
+        shell.Settle();
+        var key = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
+
+        // Edit's own dots go as the window comes to the front, which alone would lay the value out again.
+        key.SetCurrentValue(SecretEditor.MaskedProperty, false);
+        shell.Settle();
+        Assert.False(key.ShowsValue);
+        Assert.Equal(_line, key.Bounds.Height, 1);
+
+        WindowInput.ActivateFromAnotherApp(shell.Window);
+        shell.Settle();
+        Assert.True(key.ShowsValue);
+        Assert.Equal(6 * _line, key.Bounds.Height, 1);
     });
 
     [Fact]

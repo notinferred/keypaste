@@ -48,6 +48,10 @@ internal sealed partial class EntriesView : UserControl
         // The title an edit starts with is taken whole when the keyboard reaches it, so typing replaces it.
         AddHandler(GotFocusEvent, OnFieldGotFocus, RoutingStrategies.Bubble);
 
+        AddHandler(GotFocusEvent, (_, e) => KeyboardMoved(e.Source), RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(LostFocusEvent, (_, e) => KeyboardMoved(e.NewFocusedElement), RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPressStarted, RoutingStrategies.Tunnel, handledEventsToo: true);
+
         // Edit's keys in the item pane: ⌘E or Return opens it, ⌘S saves and Esc cancels, once an editor has not taken the key itself.
         AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Bubble);
 
@@ -573,7 +577,10 @@ internal sealed partial class EntriesView : UserControl
             _detail.EmptyFieldClicked -= ShowEmptyEdit;
             _detail.FieldRebuilt -= FocusField;
             _detail.EditedFieldAdded -= FocusEditedFieldName;
+            _detail.EditedFieldRefused -= FocusEditedFieldName;
+            _detail.EditRowAsked -= FocusAskedRow;
             _detail.EditedFieldMoved -= FocusMovedField;
+            _detail.EditedFieldAsksType -= OpenTypes;
             _detail.PropertyChanged -= OnDetailChanged;
             _detail.Redrawing -= HoldKeyboard;
         }
@@ -581,6 +588,7 @@ internal sealed partial class EntriesView : UserControl
         if (!ReferenceEquals(_detail, _entries?.Detail))
         {
             _held = null;
+            _keyboardRow = null;
         }
 
         _detail = _entries?.Detail;
@@ -590,7 +598,10 @@ internal sealed partial class EntriesView : UserControl
             _detail.EmptyFieldClicked += ShowEmptyEdit;
             _detail.FieldRebuilt += FocusField;
             _detail.EditedFieldAdded += FocusEditedFieldName;
+            _detail.EditedFieldRefused += FocusEditedFieldName;
+            _detail.EditRowAsked += FocusAskedRow;
             _detail.EditedFieldMoved += FocusMovedField;
+            _detail.EditedFieldAsksType += OpenTypes;
             _detail.PropertyChanged += OnDetailChanged;
             _detail.Redrawing += HoldKeyboard;
         }
@@ -598,6 +609,70 @@ internal sealed partial class EntriesView : UserControl
 
     // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
     private void FocusEditedFieldName(EditedFieldRow added) => FocusInRow(added, "EditedFieldName");
+
+    private void FocusAskedRow()
+    {
+        if (_detail is { } detail)
+        {
+            FocusEditFrom(detail, null);
+        }
+    }
+
+    // The new field's row the keyboard is in, whose lines come and go with it.
+    private EditedFieldRow? _keyboardRow;
+
+    private TopLevel? _pressedIn;
+
+    // The lines under a row wait for the button to come up, so nothing moves away from a press before it lands.
+    private void OnPressStarted(object? sender, PointerPressedEventArgs e)
+    {
+        if (_pressedIn is null && TopLevel.GetTopLevel(this) is { } window)
+        {
+            _pressedIn = window;
+            window.AddHandler(PointerReleasedEvent, OnPressEnded, RoutingStrategies.Bubble, handledEventsToo: true);
+            window.PointerCaptureLost += OnPressEnded;
+        }
+    }
+
+    // A press the system takes over, such as for a drag, loses the pointer and never comes up.
+    private void OnPressEnded(object? sender, RoutedEventArgs e)
+    {
+        if (_pressedIn is not { } window)
+        {
+            return;
+        }
+
+        _pressedIn = null;
+        window.RemoveHandler(PointerReleasedEvent, OnPressEnded);
+        window.PointerCaptureLost -= OnPressEnded;
+        KeyboardMoved(window.FocusManager?.GetFocusedElement());
+    }
+
+    // A menu the row opened, or the window behind another, is still the row's.
+    private void KeyboardMoved(object? to)
+    {
+        if (_pressedIn is not null || to is not Visual next || next.FindAncestorOfType<Popup>() is not null
+            || next.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is not null || next.FindAncestorOfType<MenuFlyoutPresenter>(includeSelf: true) is not null)
+        {
+            return;
+        }
+
+        var row = next.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext).OfType<EditedFieldRow>().FirstOrDefault();
+
+        if (ReferenceEquals(row, _keyboardRow))
+        {
+            return;
+        }
+
+        _keyboardRow?.Leave();
+        _keyboardRow = row;
+        row?.Enter();
+    }
+
+    private void OpenTypes(EditedFieldRow row) =>
+        Dispatcher.UIThread.Post(
+            () => this.GetVisualDescendants().OfType<FieldTypeChip>().FirstOrDefault(chip => ReferenceEquals(chip.DataContext, row))?.OpenMenu(),
+            DispatcherPriority.Background);
 
     // The row moved under the keyboard, so the keyboard follows it to its new place on the menu that moved it.
     private void FocusMovedField(EditedFieldRow moved) => FocusInRow(moved, "EditedFieldMenu");
