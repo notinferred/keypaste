@@ -3150,7 +3150,21 @@ public sealed class Vault : IDisposable
     /// </para>
     /// </remarks>
     /// <param name="includeReserved">Whether entries in <see cref="ReservedGroups"/> are found too.</param>
-    public IReadOnlyList<EntryMatch> Search(string query, bool includeReserved = false)
+    public IReadOnlyList<EntryMatch> Search(string query, bool includeReserved = false) => Found(query, includeReserved, shown: false);
+
+    /// <summary>
+    /// What the app's search finds: every entry <see cref="Search(string, bool)"/> finds, with the same score, then those whose remaining words
+    /// are in what else their page shows unmasked: their fields' and attachments' names, and the values and notes <see cref="FieldTypes.ShowsValue"/> says are shown.
+    /// </summary>
+    /// <param name="query">What to look for, as <see cref="Search(string, bool)"/> reads it.</param>
+    /// <returns>Each entry found in the vault's order; a field's value is named by its field, never returned.</returns>
+    /// <remarks>
+    /// Apart from <see cref="Search(string, bool)"/> so the terminal, which reads the vault for whoever runs it, finds no more than names. A value that
+    /// starts hidden is never read here either: that a query found one would confirm it.
+    /// </remarks>
+    public IReadOnlyList<EntryMatch> SearchShown(string query) => Found(query, includeReserved: false, shown: true);
+
+    private IReadOnlyList<EntryMatch> Found(string query, bool includeReserved, bool shown)
     {
         ArgumentNullException.ThrowIfNull(query);
 
@@ -3158,7 +3172,7 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetLocalNow(), Clock.LocalTimeZone);
+            var matches = _interop.Search(SearchQuery.Parse(query), SearchQuery.Filters(query), Clock.GetLocalNow(), Clock.LocalTimeZone, shown ? _changes : null);
 
             return includeReserved ? matches : [.. matches.Where(match => !ReservedGroups.IsReserved(match.Name.GroupPath))];
         }
@@ -3214,14 +3228,14 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Every item outside the recycle bin and keypaste's own groups as a smart group's conditions read it, in the order <see cref="ReadEntries"/> lists them; no value is read.</summary>
-    internal IReadOnlyList<SmartItem> ReadSmartItems()
+    /// <summary>Every item outside the recycle bin and keypaste's own groups as a smart group's conditions read it, in the order <see cref="ReadEntries"/> lists them; no value is read but, when <paramref name="shown"/>, what its page shows unmasked.</summary>
+    internal IReadOnlyList<SmartItem> ReadSmartItems(bool shown = false)
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return _interop.ReadSmartItems();
+            return _interop.ReadSmartItems(shown ? _changes : null);
         }
     }
 

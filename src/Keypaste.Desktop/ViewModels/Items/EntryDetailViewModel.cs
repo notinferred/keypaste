@@ -2116,6 +2116,13 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(SaveCommand), nameof(CancelCommand))]
     internal partial bool IsSaving { get; private set; }
 
+    /// <summary>Raised before a save turns the pane off and before its fields are drawn again, either of which would leave the keyboard on nothing.</summary>
+    internal event Action? Redrawing;
+
+    partial void OnIsSavingChanging(bool value) => Redrawing?.Invoke();
+
+    partial void OnFieldsChanging(IReadOnlyList<EntryFieldRow> value) => Redrawing?.Invoke();
+
     /// <summary>What renaming a field breaks, in sentences, or nothing when it needs no question: the project variable it is, the <c>kp://</c> references that name it and the item's fields whose <c>{S:…}</c> names it.</summary>
     private List<string> Breaks(Vault vault, string field, string newName)
     {

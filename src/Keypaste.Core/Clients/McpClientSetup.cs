@@ -112,7 +112,7 @@ public sealed record McpSetupPlan(McpClient Client, McpSetupAction Action, IRead
 /// <summary>What looking for a client on a machine found.</summary>
 /// <param name="Platform">The machine's platform.</param>
 /// <param name="Found">Whether the client is installed.</param>
-/// <param name="Program">How to start its own command, for a client that has one and can be started.</param>
+/// <param name="Program">How to start its own command, for a client that has one; with <paramref name="Found"/> false, the command that is there but did not start.</param>
 /// <param name="ConfigPath">The file keypaste edits, for a client configured by file.</param>
 /// <param name="Problem">Why a client that is installed cannot be connected or removed, naming what stands in the way.</param>
 public sealed record McpClientDetection(
@@ -222,15 +222,29 @@ public static class McpClientSetup
     /// <remarks>
     /// A client with a command of its own is installed when <see cref="McpClientProgram.TryLocate"/> finds it and its
     /// <c>--version</c> starts: <c>--version</c> rather than <c>mcp list</c>, because listing makes a client check every
-    /// server it already has, which takes long enough to look hung. A client configured by file is installed when the
-    /// folder of its file exists, its launcher is on <c>PATH</c>, or, for the macOS app, its bundle is in
-    /// <c>Applications</c>; nothing of it is started.
+    /// server it already has, which takes long enough to look hung. Nothing of a client configured by file is started.
     /// </remarks>
     public static McpClientDetection Detect(McpClient client, McpClientMachine machine, IProcessRunner runner)
     {
+        ArgumentNullException.ThrowIfNull(runner);
+
+        var located = Locate(client, machine);
+
+        return located.Program is { } program && !program.Run(runner, ["--version"], ProbeTimeout).ToolFound
+            ? located with { Found = false }
+            : located;
+    }
+
+    /// <summary>Whether <paramref name="client"/> looks installed on <paramref name="machine"/>, starting nothing, so its command may turn out not to start.</summary>
+    /// <remarks>
+    /// A client with a command of its own is there when <see cref="McpClientProgram.TryLocate"/> finds it, whether or not
+    /// keypaste can start it. One configured by file is there when the folder of its file exists, its launcher is on
+    /// <c>PATH</c>, or, for the macOS app, its bundle is in <c>Applications</c>.
+    /// </remarks>
+    public static McpClientDetection Locate(McpClient client, McpClientMachine machine)
+    {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(machine);
-        ArgumentNullException.ThrowIfNull(runner);
 
         var absent = new McpClientDetection(machine.Platform, Found: false, Program: null, ConfigPath: null, Problem: null);
 
@@ -241,7 +255,7 @@ public static class McpClientSetup
                 return problem is null ? absent : absent with { Found = true, Problem = problem };
             }
 
-            return program.Run(runner, ["--version"], ProbeTimeout).ToolFound ? absent with { Found = true, Program = program } : absent;
+            return absent with { Found = true, Program = program };
         }
 
         if (client.Configuration is not { } location || !IsInstalled(client, location, machine))
@@ -256,21 +270,6 @@ public static class McpClientSetup
             : path is null ? $"keypaste cannot tell where {client.DisplayName} keeps its configuration" : null;
 
         return cannot is null ? absent with { Found = true, ConfigPath = path } : absent with { Found = true, Problem = cannot };
-    }
-
-    /// <summary>Whether <paramref name="client"/> looks installed on <paramref name="machine"/>, starting nothing.</summary>
-    /// <remarks>
-    /// <see cref="Detect"/>'s rule without its <c>--version</c>: the tool's own command is found, whether or not keypaste
-    /// can start it, or the folder of its file, its launcher or its macOS app is there.
-    /// </remarks>
-    internal static bool LooksInstalled(McpClient client, McpClientMachine machine)
-    {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(machine);
-
-        return client.Wiring == McpWiring.OwnCli
-            ? McpClientProgram.TryLocate(client, machine, out _, out var problem) || problem is not null
-            : client.Configuration is { } location && IsInstalled(client, location, machine);
     }
 
     /// <summary>The plan that registers <paramref name="registration"/> with a client <see cref="Detect"/> found.</summary>

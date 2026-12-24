@@ -181,8 +181,8 @@ internal sealed class AppCommands : IShellMenus
         var importEnv = new AppCommand(Strings.ImportEnvLabel, [], () => Unmodal() is not null, () => Unmodal()?.ImportEnvCommand.Press());
         var file = new AppMenuGroup(Strings.FileMenu,
         [
-            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is not null, NewHere),
-            Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => OnItems(items => items.BeginAddOfKindCommand.Press(kind.Template))))]),
+            new AppCommand(Strings.NewItemLabel, Chord(Key.N), () => Unmodal() is { ShowsVaultActions: true }, OpenNewMenu),
+            Folder(Strings.NewItemByKind, [.. TemplateChoice.All.Select(kind => new AppCommand(kind.MenuLabel, [], () => Unmodal() is not null, () => Unmodal()?.NewItemOfKindCommand.Press(kind.Template)))]),
             newProject,
             Routed(Strings.NewFolderLabel, Unmodal, shell => shell.NewFolderCommand),
             // ⌥⌘G on macOS, as New's menu and the tray name it; elsewhere none, since Windows reports AltGr as Ctrl+Alt.
@@ -542,7 +542,6 @@ internal sealed class AppCommands : IShellMenus
 
     private TextBox? TextToCopy() => SearchHoldsNoSelection() ? null : Text();
 
-    // The import, share, discard, handed-file and YubiKey-touch dialogs are modal: nothing may move focus or the page out from under them.
     // Starts a save on the unmodal shell that the menu does not wait for, the shell saying if it fails.
     private void ForgetIn(Func<ShellViewModel, Task> save)
     {
@@ -552,8 +551,9 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
+    // A dialog over the window is modal: nothing may move focus or the page out from under it.
     private ShellViewModel? Unmodal() =>
-        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, IsWaitingForTouch: false, CanAskRemoval: true } shell ? shell : null;
+        _host.Shell() is { HasImport: false, HasShare: false, HasReceived: false, HasDiscardPrompt: false, HasGeneratorPopover: false, HasGeneratorHistory: false, HasSheet: false, HasHandedPrompt: false, HasFolderPrompt: false, HasSmartGroupEditor: false, IsWaitingForTouch: false, CanAskRemoval: true } shell ? shell : null;
 
     private EntriesViewModel? Items() => Unmodal()?.Content as EntriesViewModel;
 
@@ -573,26 +573,15 @@ internal sealed class AppCommands : IShellMenus
         }
     }
 
-    private void OnItems(Action<EntriesViewModel> act)
+    // ⌘N opens New's menu, so a window that is closed or minimized comes forward first.
+    private void OpenNewMenu()
     {
-        Go(DestinationKind.Entries);
-
-        if (Items() is { } items)
+        if (_host.Window() is not { IsVisible: true, WindowState: not WindowState.Minimized })
         {
-            act(items);
-        }
-    }
-
-    // ⌘N does what New's face does: a project on Environments, else an item in Items.
-    private void NewHere()
-    {
-        if (Unmodal() is { NewStartsProject: true } shell)
-        {
-            shell.NewProjectCommand.Press();
-            return;
+            _host.OpenWindow?.Invoke();
         }
 
-        OnItems(items => items.BeginAddCommand.Press());
+        Unmodal()?.OpenNewMenu();
     }
 
     private bool CanAskRemoval() => OpeningScreen() is { } unlock ? unlock.CanAskRemoval : Unmodal() is not null;

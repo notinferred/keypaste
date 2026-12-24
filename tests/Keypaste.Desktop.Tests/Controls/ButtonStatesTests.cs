@@ -19,7 +19,7 @@ public sealed class ButtonStatesTests
 {
     [Theory]
     [InlineData("", "KpFillControl", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "KpText2", "KpText2", "KpText2")]
-    [InlineData("primary", "KpAccent", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "KpOnAccent", "KpOnAccent", "KpOnAccent")]
+    [InlineData("primary", "AccentButtonBackground", "AccentButtonBackgroundPointerOver", "AccentButtonBackgroundPressed", "KpOnAccent", "KpOnAccent", "KpOnAccent")]
     [InlineData("danger", "KpDangerTint", "KpDangerTintHover", "KpDangerTintPressed", "KpDanger", "KpDanger", "KpDanger")]
     [InlineData("answer danger secondary", "KpFillControl", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "KpDanger", "KpDanger", "KpDanger")]
     [InlineData("ghost", null, "KpFillHover", "KpSel", "KpMuted", "KpInk", "KpInk")]
@@ -112,7 +112,7 @@ public sealed class ButtonStatesTests
             Assert.NotNull(frame);
             var origin = button.TranslatePoint(default, window)!.Value;
             var edge = PixelRect.FromRect(new Rect(origin, bounds.Size), window.RenderScaling);
-            var expected = new[] { surface, accent, accent, gap, gap, accent };
+            var expected = new[] { surface, accent, accent, gap, gap, ColorOf("AccentButtonBackground") };
             var left = FramePixels.Read(frame, pixels =>
             {
                 var row = pixels.Row(edge.Y + (edge.Height / 2));
@@ -135,7 +135,7 @@ public sealed class ButtonStatesTests
         Show(toggle, window =>
         {
             var face = Face(toggle);
-            AssertFace(face, "KpAccent", "KpOnAccent");
+            AssertFace(face, "AccentButtonBackground", "KpOnAccent");
             var bounds = toggle.Bounds;
             toggle.IsEnabled = false;
             WindowInput.Drain();
@@ -150,7 +150,7 @@ public sealed class ButtonStatesTests
 
     [Theory]
     [InlineData("", "KpFillControl", "KpText2")]
-    [InlineData("primary", "KpAccent", "KpOnAccent")]
+    [InlineData("primary", "AccentButtonBackground", "KpOnAccent")]
     [InlineData("danger", "KpDangerTint", "KpDanger")]
     [InlineData("link", null, "KpAccentText")]
     [InlineData("ghost", null, "KpMuted")]

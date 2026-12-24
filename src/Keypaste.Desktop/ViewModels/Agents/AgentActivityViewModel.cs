@@ -25,8 +25,8 @@ namespace Keypaste.Desktop.ViewModels.Agents;
 /// meet. Nothing here answers a request: Show prompt brings its window forward.
 /// </para>
 /// <para>
-/// <b>The AI tools are looked for in the background</b> each time the screen opens, as
-/// <c>keypaste setup</c> finds them, and again once a Connect or Disconnect has run. Each
+/// <b>The AI tools are looked for in the background</b> each time the screen opens, starting none of
+/// them, and again once a Connect or Disconnect has run. Each
 /// row is kept by its key, updated in place and left where it is listed, so its open settings,
 /// their unsaved edits and the focus in them survive the refresh; so do a waiting request's buttons.
 /// One Connect sheet is open at a time, and while its plan or check runs it stays open.
@@ -247,7 +247,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>The Connect sheet over the screen, or null.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(ListsFound))]
+    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(ListsFound), nameof(AwaitsTick), nameof(ShowsConnect), nameof(ShowsDone))]
     internal partial ConnectSheetViewModel? Sheet { get; private set; }
 
     internal bool HasSheet => Sheet is not null || Tools is not null;
@@ -270,7 +270,6 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     {
         CloseSheet();
         Sheet = new ConnectSheetViewModel([.. _rows.Where(row => row.Tool is not null && row.Presence is not null)], ShowTicked, () => CanConnect, _clipboard, _toast, name);
-        Sheet.ChooseFirst();
     }
 
     /// <summary>Whether the sheet lists the tools found over the part of each one ticked, rather than one tool's part alone.</summary>
@@ -307,7 +306,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
     /// <summary>What the sheet works on, a part for each tool, or null while none is ticked.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(Connection), nameof(HasConnection), nameof(ConnectsSeveral), nameof(ShowsDone), nameof(ShowsFoot))]
+    [NotifyPropertyChangedFor(nameof(HasSheet), nameof(Connection), nameof(HasConnection), nameof(ConnectsSeveral), nameof(ShowsConnect), nameof(ShowsDone), nameof(ShowsFoot))]
     internal partial ConnectToolsViewModel? Tools { get; private set; }
 
     /// <summary>The one tool's part of the Connect sheet, connecting or disconnecting it or changing its vaults; null with none or several.</summary>
@@ -319,7 +318,13 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     internal bool ConnectsSeveral => Tools is { IsSeveral: true };
 
     /// <summary>Whether the sheet ends with Done; a change of a tool's vaults ends with its own Cancel and Save.</summary>
-    internal bool ShowsDone => Connection is { Removes: true } || (Connection is not { ChangesReach: true } && Tools is not { IsReady: true });
+    internal bool ShowsDone => Connection is { Removes: true } || (Connection is not { ChangesReach: true } && !ShowsConnect);
+
+    /// <summary>Whether the sheet's foot has Cancel and Connect: a tool ticked waits on Connect, or none is ticked yet or can start and Connect is off.</summary>
+    internal bool ShowsConnect => Tools is { IsReady: true } or { CannotStart: true, Reaching.Connects: true } || AwaitsTick;
+
+    /// <summary>Whether Connect waits for a tool to be ticked.</summary>
+    internal bool AwaitsTick => Sheet is { AwaitsTick: true };
 
     /// <summary>Whether the sheet's own foot shows; a change of a tool's vaults and a confirmation end with their own buttons.</summary>
     internal bool ShowsFoot => Connection is not ({ ChangesReach: true } or { ConfirmsRemoval: true });
@@ -860,7 +865,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
         try
         {
-            found = await McpToolSurvey.LookAsync(connector.Machine, connector.Runner, cancellationToken).ConfigureAwait(false);
+            found = await McpToolSurvey.LookAsync(connector.Machine, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -912,7 +917,11 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         if (ticked is not null)
         {
             sheet.Leave(sheet.Chosen.Where(row => shown.Any(part => part.Client == row.Tool && !part.ShowsReach)));
+
+            // Beside the list but not opened over it, which in a narrow window would take the keyboard from the sheet.
+            _choosing = true;
             Choose(ticked);
+            _choosing = false;
         }
 
         List<Task> composing = [];
@@ -967,6 +976,35 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
         _toast(said, ToastTone.Success);
     }
 
+    partial void OnSheetChanged(ConnectSheetViewModel? oldValue, ConnectSheetViewModel? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= OnSheetPropertyChanged;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += OnSheetPropertyChanged;
+        }
+    }
+
+    private void OnSheetPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ConnectSheetViewModel.AwaitsTick))
+        {
+            RaiseFoot();
+        }
+    }
+
+    private void RaiseFoot()
+    {
+        OnPropertyChanged(nameof(AwaitsTick));
+        OnPropertyChanged(nameof(ShowsConnect));
+        OnPropertyChanged(nameof(ShowsDone));
+        OnPropertyChanged(nameof(ShowsFoot));
+    }
+
     private void CloseSheet()
     {
         Sheet = null;
@@ -1010,8 +1048,7 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
     private void OnToolsChanged(object? sender, PropertyChangedEventArgs e)
     {
         RaiseConnectCommands();
-        OnPropertyChanged(nameof(ShowsDone));
-        OnPropertyChanged(nameof(ShowsFoot));
+        RaiseFoot();
     }
 
     private void RaiseConnectCommands()

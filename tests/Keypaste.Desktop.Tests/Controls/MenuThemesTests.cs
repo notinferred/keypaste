@@ -94,7 +94,7 @@ public sealed class MenuThemesTests
         var (menu, _) = shell.OpenMenu("KindMenu");
         var chosen = Menus.Rows(menu).Single(row => row.IsChecked);
         var other = Menus.Rows(menu).First(row => row.Focusable && !row.IsChecked);
-        var ring = Assert.IsType<BoxShadows>(chosen.FindResource(chosen.ActualThemeVariant, "KpFocusInset"));
+        var ring = Assert.IsType<BoxShadows>(chosen.FindResource(chosen.ActualThemeVariant, "KpFocusRow"));
 
         Assert.True(other.Focus(NavigationMethod.Tab));
         RenderedShell.Drain();

@@ -6,17 +6,16 @@ namespace Keypaste.Core;
 /// <remarks>
 /// <para>
 /// <b>A field name, never a value.</b> This is the whole of what a search tells a caller about the
-/// inside of an entry, and it is a fixed vocabulary of five: nothing that came out of the vault can
+/// inside of an entry, and it is a fixed vocabulary: nothing that came out of the vault can
 /// travel in it. A front end can say why a row is in a result without becoming a surface that
 /// displays a username, which is the line <see cref="VaultEntry"/> draws for a listing and
 /// <c>keypaste ls</c> draws for a terminal. A tag is a label rather than a value, so
 /// <see cref="EntryMatch.Tags"/> names the tags a query was in.
 /// </para>
 /// <para>
-/// <b>There is no member for a password or a note, and that is not an omission.</b>
-/// <see cref="Vault.Search"/> does not read those fields at all — a match on them is not suppressed
-/// on the way out, it never happens. Secret values are never indexed or matched, and a flag
-/// for one would be the first step to indexing it.
+/// <b>There is no member for a hidden value, and that is not an omission.</b> No search reads a password or a field that starts
+/// hidden: a match on one is not suppressed on the way out, it never happens. <see cref="FieldName"/> and those after it come only from
+/// <see cref="Vault.SearchShown"/>, the app's own search; <see cref="Vault.Search"/>, which the terminal uses, never reports them.
 /// </para>
 /// </remarks>
 [Flags]
@@ -39,6 +38,18 @@ public enum MatchedFields
 
     /// <summary>One of the entry's own tags, never its group's; <see cref="EntryMatch.Tags"/> names which.</summary>
     Tag = 16,
+
+    /// <summary>The name of one of the entry's fields.</summary>
+    FieldName = 32,
+
+    /// <summary>What a field says that the item's page shows unmasked; <see cref="MatchMarks.Label"/> names the field, and nothing says what it holds.</summary>
+    FieldValue = 64,
+
+    /// <summary>The entry's own notes, where its page shows them unmasked.</summary>
+    Notes = 128,
+
+    /// <summary>The name of one of the entry's attachments.</summary>
+    Attachment = 256,
 }
 
 /// <summary>One entry a query found, which of its fields the query was in, and how well it matched.</summary>
@@ -76,7 +87,7 @@ public sealed record EntryMatch(EntryName Name, MatchedFields Fields)
         }
 
         var marks = new List<MatchMarks>(hit.Names.Count);
-        Dictionary<(MatchedFields Field, string? Tag), int>? positions = hit.Names.Count > 1 ? new(hit.Names.Count) : null;
+        Dictionary<(MatchedFields Field, string? Label), int>? positions = hit.Names.Count > 1 ? new(hit.Names.Count) : null;
         var fields = MatchedFields.None;
         List<string>? tags = null;
 
@@ -84,21 +95,24 @@ public sealed record EntryMatch(EntryName Name, MatchedFields Fields)
         {
             var field = FieldOf(found.Name.Field);
             var tag = field == MatchedFields.Tag ? found.Name.Text : null;
-            IEnumerable<TextSpan> spans = found.Spans;
+            var label = field is MatchedFields.FieldName or MatchedFields.Attachment ? found.Name.Text : found.Name.Label;
+
+            // Where a word lies in a value or a note is not told, so a caller learns only which field it was in.
+            IEnumerable<TextSpan> spans = field is MatchedFields.FieldValue or MatchedFields.Notes ? [] : found.Spans;
             if (found.Name.Field == SearchField.Host)
             {
                 var host = SearchMatcher.HostIn(url)?.Start ?? 0;
                 spans = found.Spans.Select(span => span with { Start = span.Start + host });
             }
 
-            if (positions is not null && positions.TryGetValue((field, tag), out var at))
+            if (positions is not null && positions.TryGetValue((field, tag ?? label), out var at))
             {
                 marks[at] = marks[at] with { Spans = SearchMatcher.Merged(marks[at].Spans.Concat(spans)) };
             }
             else
             {
-                positions?.Add((field, tag), marks.Count);
-                marks.Add(new MatchMarks(field, [.. spans]) { Tag = tag });
+                positions?.Add((field, tag ?? label), marks.Count);
+                marks.Add(new MatchMarks(field, [.. spans]) { Tag = tag, Label = label });
                 fields |= field;
                 if (tag is not null)
                 {
@@ -123,15 +137,22 @@ public sealed record EntryMatch(EntryName Name, MatchedFields Fields)
         SearchField.Username => MatchedFields.Username,
         SearchField.Host or SearchField.Url => MatchedFields.Url,
         SearchField.Tag => MatchedFields.Tag,
-        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "people's search compares no field name"),
+        SearchField.FieldName => MatchedFields.FieldName,
+        SearchField.FieldValue => MatchedFields.FieldValue,
+        SearchField.Notes => MatchedFields.Notes,
+        SearchField.Attachment => MatchedFields.Attachment,
+        _ => throw new ArgumentOutOfRangeException(nameof(field), field, "not a kind of name search compares"),
     };
 }
 
 /// <summary>Where a query's words lie in one field of an entry it found.</summary>
-/// <param name="Field">The field: its title, group path, username, website address or one of its tags.</param>
-/// <param name="Spans">The positions in the field as the vault holds it, in order; for the website, in the whole address.</param>
+/// <param name="Field">What the words were found in.</param>
+/// <param name="Spans">The positions in it as the vault holds it, in order; for the website, in the whole address; none for a field's value or the notes.</param>
 public sealed record MatchMarks(MatchedFields Field, IReadOnlyList<TextSpan> Spans)
 {
     /// <summary>The tag, when <see cref="Field"/> is <see cref="MatchedFields.Tag"/>: a label, never a value.</summary>
     public string? Tag { get; init; }
+
+    /// <summary>The name of the field or attachment found, or of the field whose value was; null for the rest.</summary>
+    public string? Label { get; init; }
 }

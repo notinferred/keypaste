@@ -91,6 +91,7 @@ public sealed partial class DesignScaleTests
     private static readonly Dictionary<string, string> _negativeMargins = new()
     {
         ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
+        ["KpFieldRowReach"] = "A field row on the pane fills and outlines 12px past each side, in the pane's margin, so its words keep the pane's edge.",
         ["KpFormLineOutset"] = "A form field's content keeps its room and place while its line rises a pixel.",
         ["KpInlineLinkOutset"] = "A link keeps its 20px target in a 16px line without making the line taller.",
         ["KpLogEditedMargin"] = "The log's rows reach 12px past the page each side, so an edited row's tint can.",

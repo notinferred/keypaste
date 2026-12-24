@@ -88,6 +88,31 @@ public sealed class PasteReviewTests
         unchanged();
     });
 
+    /// <summary>A review closed gives the keyboard back to the box it came from with its caret and selection where they were, not with all its text selected.</summary>
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(1, 4)]
+    [InlineData(4, 1)]
+    public Task A_review_closed_leaves_the_box_as_it_was(int start, int end) => WithReview(async (shell, project, _) =>
+    {
+        WindowInput.Escape(shell.Window);
+        var box = shell.Window.GetVisualDescendants().OfType<TextBox>().First(each => each is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true });
+        Assert.True(box.Focus(NavigationMethod.Tab));
+        box.Text = "stripe";
+        (box.SelectionStart, box.SelectionEnd) = (start, end);
+        var caret = box.CaretIndex;
+
+        await project.Paste.PasteCommand.ExecuteAsync(null);
+        shell.Settle();
+        Assert.True(project.Paste.IsPreviewing);
+        Assert.False(box.IsFocused);
+        WindowInput.Escape(shell.Window);
+        shell.Settle();
+
+        Assert.True(box.IsFocused);
+        Assert.Equal((start, end, caret), (box.SelectionStart, box.SelectionEnd, box.CaretIndex));
+    });
+
     [Fact]
     public Task Locking_with_the_review_open_forgets_the_paste() => WithReview((shell, project, _) =>
     {
@@ -125,7 +150,13 @@ public sealed class PasteReviewTests
         Assert.True(rows.Viewport.Height >= 100, $"the lines have {rows.Viewport.Height} to show in");
     });
 
-    private static Task WithReview(Action<RenderedShell, EnvProjectViewModel, Action> check) => HeadlessSession.On(async () =>
+    private static Task WithReview(Action<RenderedShell, EnvProjectViewModel, Action> check) => WithReview((shell, project, unchanged) =>
+    {
+        check(shell, project, unchanged);
+        return Task.CompletedTask;
+    });
+
+    private static Task WithReview(Func<RenderedShell, EnvProjectViewModel, Action, Task> check) => HeadlessSession.On(async () =>
     {
         using var shell = new RenderedShell("keypaste-paste-review-");
         var project = shell.OpenProject();
@@ -135,7 +166,7 @@ public sealed class PasteReviewTests
         await project.Paste.PasteCommand.ExecuteAsync(null);
         shell.Settle();
         Assert.True(project.Paste.IsPreviewing);
-        check(shell, project, () => Assert.Equal(before, File.ReadAllBytes(path)));
+        await check(shell, project, () => Assert.Equal(before, File.ReadAllBytes(path)));
     });
 
     private static CheckBox Tick(RenderedShell shell, string key) =>

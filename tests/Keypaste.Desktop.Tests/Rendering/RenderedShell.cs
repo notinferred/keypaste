@@ -66,7 +66,7 @@ internal sealed class RenderedShell : IDisposable
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Action<Vault>? seedSecond = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -85,7 +85,7 @@ internal sealed class RenderedShell : IDisposable
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
         Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory);
-        var second = secondVault is null ? null : OpenSecond(secondVault);
+        var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))
         {
@@ -121,13 +121,14 @@ internal sealed class RenderedShell : IDisposable
     }
 
     /// <summary>Opens a second vault, with one login, into the local account beside <see cref="Session"/>, which the open vaults then own.</summary>
-    private (AppVaultSession Session, string Path)? OpenSecond(string title)
+    private (AppVaultSession Session, string Path)? OpenSecond(string title, Action<Vault>? seed)
     {
         var path = Path.Combine(_directory, title + ".kdbx");
 
         using (var vault = ClaimedVault.Create(path, Master))
         {
             vault.AddEntry(new VaultEntry { Title = "example", Username = "ops", Password = "example-password" });
+            seed?.Invoke(vault);
             vault.Save();
         }
 

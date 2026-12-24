@@ -52,6 +52,24 @@ public sealed class FieldTypesTests
             FieldTypes.All.Where(descriptor => descriptor.IsFingerprinted).Select(descriptor => descriptor.Type));
     }
 
+    /// <summary>Protection in the file and the item's own mark each hide a field whatever its type says, so a type that starts shown can't open a protected note.</summary>
+    [Fact]
+    public void A_protected_or_marked_field_starts_hidden_and_shows_no_value_whatever_its_type()
+    {
+        foreach (var type in Enum.GetValues<FieldType>())
+        {
+            var plain = new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = type };
+
+            Assert.All([plain with { IsProtected = true }, plain with { IsMarkedHidden = true }], field =>
+            {
+                Assert.True(FieldTypes.StartsHidden(field, ItemKind.None), $"{field} starts shown");
+                Assert.False(FieldTypes.ShowsValue(field, ItemKind.None), $"{field} shows its value");
+            });
+        }
+
+        Assert.False(FieldTypes.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
+    }
+
     [Fact]
     public void A_type_that_is_not_defined_has_no_descriptor() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => FieldTypes.Of((FieldType)99));

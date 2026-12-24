@@ -173,7 +173,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         var now = _session.Clock.GetLocalNow();
-        _smartMatches.UnionWith(SmartGroups.ItemsOf(vault).Where(item => SmartGroups.Matches(group, item, now, _session.Clock.LocalTimeZone)).Select(item => item.Name.Uuid!));
+        _smartMatches.UnionWith(SmartGroups.ItemsOf(vault, SmartGroups.Searches(group)).Where(item => SmartGroups.Matches(group, item, now, _session.Clock.LocalTimeZone)).Select(item => item.Name.Uuid!));
     }
 
     /// <summary>The vault's title, which the item's kind line and the list's header name.</summary>
@@ -731,7 +731,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     internal Action<string, AppVaultSession>? SavedCopy { get; init; }
 
-    /// <summary>⌘N: the form of the kind the place holds, or a login's where it holds every kind.</summary>
+    /// <summary>An empty list's New item: the form of the kind the list is narrowed to, or a login's where it holds every kind.</summary>
     internal RelayCommand BeginAddCommand { get; }
 
     /// <summary>Opens the form of the template it is given.</summary>
@@ -1101,6 +1101,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         Match(query);
 
         List<EntryRow> rows = [];
+        List<EntryRow> foundInside = [];
 
         foreach (var row in Sorted().Where(row => InScope(row) && OfKind(row)))
         {
@@ -1110,9 +1111,13 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
             else if (_matches.TryGetValue((SessionOf(row), row.Uuid, row.Name), out var match))
             {
-                rows.Add(row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks });
+                var found = row with { Fields = match.Fields, Tags = match.Tags, SearchScore = match.Score, Marks = match.Marks };
+                (found.IsFoundInside ? foundInside : rows).Add(found);
             }
         }
+
+        // What an item is called, where it is or whose it is comes before a word inside it, each in the list's order.
+        rows.AddRange(foundInside);
 
         // An entry just renamed out of its own result stays where the person is looking at it. It is
         // held only until the query changes, which is when they asked a different question.
@@ -1196,7 +1201,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _matches = [];
 
         // A damaged file can hold one UUID under two names, or both under one, where the later match stands for both rows.
-        foreach (var match in vault.Search(query))
+        foreach (var match in vault.SearchShown(query))
         {
             _matches[(_session, match.Uuid, match.Name)] = match;
         }
@@ -1207,7 +1212,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             {
                 using var otherRead = other.Read();
 
-                foreach (var match in otherRead.Vault?.Search(query) ?? [])
+                foreach (var match in otherRead.Vault?.SearchShown(query) ?? [])
                 {
                     _matches[(other, match.Uuid, match.Name)] = match;
                 }
