@@ -70,7 +70,7 @@ public sealed class AgentRulesFileTests : IDisposable
             .Ruling(FieldType.Secret, AccessRule.Block, "claude-code")
             .Allowing(FieldType.Note, "claude-code")
             .Remembering(new RememberedAnswer("claude-code", item, "password", AccessRule.Allow), confirmed: true)
-            .Remembering(new RememberedAnswer("cursor", item, "attachment:deploy key.pem", AccessRule.Block), confirmed: true)
+            .Remembering(new RememberedAnswer("cursor", item, RequestSubject.OfAttachment("deploy key.pem"), AccessRule.Block), confirmed: true)
             .Remembering(new RememberedPick("claude-code", "services/Mail", "password", item.ToUpperInvariant()), confirmed: true);
 
         Assert.True(File.TryWrite(written, seal: null, out var problem), problem);

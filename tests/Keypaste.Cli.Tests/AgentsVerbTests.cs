@@ -345,6 +345,27 @@ public sealed class AgentsVerbTests : IDisposable
         Assert.Contains($"\"key\":\"{AgentRules.KeyOf(pick)}\"", _harness.Out, StringComparison.Ordinal);
     }
 
+    /// <summary>An answer for an attachment and one for a text field spelled like it say which they are, in words and in JSON.</summary>
+    [Fact]
+    public void The_list_says_whether_an_answer_is_for_an_attachment_or_a_field_spelled_like_it()
+    {
+        const string item = "0123456789abcdef0123456789abcdef";
+        Directory.CreateDirectory(Home);
+        var rules = AgentRules.Defaults
+            .Remembering(new RememberedAnswer("claude-code", item, RequestSubject.OfAttachment("notes.txt"), AccessRule.Allow), confirmed: true)
+            .Remembering(new RememberedAnswer("claude-code", item, "attachment:notes.txt", AccessRule.Allow), confirmed: true);
+        Assert.True(Rules.TryWrite(rules, seal: null, out var problem), problem);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
+        var text = _harness.Out;
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "--json"));
+
+        Assert.Contains($"always allows attachment notes.txt of item {item}", text, StringComparison.Ordinal);
+        Assert.Contains($"always allows field attachment:notes.txt of item {item}", text, StringComparison.Ordinal);
+        Assert.Contains("\"field\":\"attachment:notes.txt\",\"attachment\":true", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("\"field\":\"attachment:notes.txt\",\"attachment\":false", _harness.Out, StringComparison.Ordinal);
+    }
+
     /// <summary>With the vault held, a set and a forget are made by the owner; one that would give more is refused.</summary>
     [Fact]
     public async Task Set_and_forget_go_to_the_process_holding_the_vault_and_give_less_only()

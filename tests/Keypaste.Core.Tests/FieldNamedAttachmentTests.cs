@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Online;
 using Xunit;
 
@@ -84,7 +85,7 @@ public sealed class FieldNamedAttachmentTests : IDisposable
 
         Assert.NotEqual(EnvOutcome.Resolved, run.Outcome);
         Assert.Empty(run.Variables);
-        Assert.Equal([_name, CredentialFields.AttachmentSubject(_name)], Assert.Single(run.Clashes).Holders.Select(holder => holder.Source.Field).Order(StringComparer.Ordinal));
+        Assert.Equal([_name, RequestSubject.OfAttachment(_name).Key], Assert.Single(run.Clashes).Holders.Select(holder => holder.Source.Field).Order(StringComparer.Ordinal));
     }
 
     [Theory]

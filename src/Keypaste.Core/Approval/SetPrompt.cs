@@ -1,3 +1,5 @@
+using Keypaste.Core.Agents;
+
 namespace Keypaste.Core.Approval;
 
 /// <summary>One field of a linked set as the person is shown it.</summary>
@@ -96,6 +98,6 @@ public sealed record SetPrompt
     private static SetPromptField Shown(EntryName entry, string field)
     {
         var shown = EntryName.Display(entry);
-        return new SetPromptField(shown.Text, EntryNameSanitizer.Sanitize(field).Text, shown.WasAltered) { ItemTitle = EntryNameSanitizer.Sanitize(entry.Title).Text };
+        return new SetPromptField(shown.Text, RequestSubject.OfField(field).Shown, shown.WasAltered) { ItemTitle = EntryNameSanitizer.Sanitize(entry.Title).Text };
     }
 }

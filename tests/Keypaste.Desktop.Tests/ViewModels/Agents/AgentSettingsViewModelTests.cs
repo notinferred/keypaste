@@ -38,6 +38,21 @@ public sealed class AgentSettingsViewModelTests
         Assert.Empty(page.SavedRules);
     });
 
+    [Fact]
+    public Task An_answer_kept_for_an_attachment_and_one_for_a_field_spelled_like_it_say_which_they_are() => HeadlessSession.On(async () =>
+    {
+        const string item = "0123456789abcdef0123456789abcdef";
+        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
+        Assert.True(agents.Authority.ChangeRules("claude-code", rules => rules
+            .Remembering(new RememberedAnswer("claude-code", item, RequestSubject.OfAttachment("notes.txt"), AccessRule.Allow), confirmed: true)
+            .Remembering(new RememberedAnswer("claude-code", item, "attachment:notes.txt", AccessRule.Allow), confirmed: true)).Changed);
+        using var page = new AgentSettingsViewModel(agents.Authority, "claude-code");
+
+        Assert.Equal(
+            ["Always allowed: an item no longer in this vault, attachment notes.txt", "Always allowed: an item no longer in this vault, field attachment:notes.txt"],
+            page.Remembered.Select(row => row.Text));
+    });
+
     // The rule saved for Claude Code in keypaste-services, or null.
     private static TypeRule? Saved(AgentsFirstLevelTests.Agents agents)
     {

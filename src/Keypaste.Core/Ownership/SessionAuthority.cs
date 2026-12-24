@@ -190,10 +190,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         foreach (var end in ending.Ended)
         {
             var because = end.Answer.Name is { } name ? $"{ending.Because}; it answered the name {name}" : ending.Because;
+            var (field, attachment) = end.Answer.Field is { IsAttachment: true } file ? (CredentialFields.Attachment, file.Name) : (end.Answer.Field.Name, null);
 
             try
             {
-                _recorder.Recorded(RequestRecords.UntilLockedEnded(ending.ByPerson, end.Answer.Agent, end.Shown, end.Answer.Field, end.Answer.Item, because, _untilLockedSession, _vault.Key));
+                _recorder.Recorded(RequestRecords.UntilLockedEnded(ending.ByPerson, end.Answer.Agent, end.Shown, field, end.Answer.Item, RequestRecords.Naming(attachment, because), _untilLockedSession, _vault.Key));
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -1636,7 +1637,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // What the agent can see first, so a set outside it is refused as out of scope whatever its size (T-4).
             // A File variable is reached as its project's variable is, by its own name.
-            if (entries.Any(entry => !EntryExposure.Permits(exposure.Reach(entry.Name, _inner.Tags(entry.Name)), CredentialFields.AttachmentOf(entry.Field) ?? entry.Field)))
+            if (entries.Any(entry => !EntryExposure.Permits(exposure.Reach(entry.Name, _inner.Tags(entry.Name)), RequestSubject.Parse(entry.Field).Name)))
             {
                 (refused, refusedMethod) = ("a variable's item or field is outside what this agent can see through this bridge", AuditMethod.OutOfScope);
                 return false;
@@ -1662,10 +1663,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             foreach (var (name, field) in entries)
             {
                 // A File variable is an attachment, which no reference names.
-                if (CredentialFields.AttachmentOf(field) is not null)
+                if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
                     referred.Add(null);
-                    decisions.Add((field, _inner.Decide(rules, request.ClientLabel, name, CredentialFields.Attachment, field)));
+                    decisions.Add((field, _inner.Decide(rules, request.ClientLabel, name, file)));
                     continue;
                 }
 
@@ -1710,7 +1711,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             string[] cooldownKeys =
             [
                 "run\0" + connectionId,
-                .. entries.Select(entry => ApprovalGate.FieldKey(EntryHandle.For(entry.Name), entry.Field)).Distinct(StringComparer.Ordinal),
+                .. entries.Select(entry => ApprovalGate.FieldKey(EntryHandle.For(entry.Name), RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
             ];
 
             // Every run is asked, whatever any rule says of its values: a rule approves nothing about what a command does (T-35).

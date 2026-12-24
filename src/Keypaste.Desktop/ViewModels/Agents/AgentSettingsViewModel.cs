@@ -247,15 +247,15 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
         Remembered =
         [
             .. rules.AnswersOf(Agent).Select(answer => new RememberedRow(
-                $"{(answer.Rule == AccessRule.Allow ? "Always allowed" : "Always blocked")}: {Item(answer.Item)}, {Field(answer.Field)}",
+                $"{(answer.Rule == AccessRule.Allow ? "Always allowed" : "Always blocked")}: {Item(answer.Item)}, {answer.Field.Shown}",
                 held => held.Forgetting(answer))),
             .. rules.PicksOf(Agent).Select(pick => new RememberedRow(
-                $"Always picked: {Item(pick.Item)}, {Field(pick.Field)}, when it asks for {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
+                $"Always picked: {Item(pick.Item)}, {pick.Field.Shown}, when it asks for {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
                 held => held.Forgetting(pick))),
             .. _authority.UntilLockedOf(Agent).Select(held => new RememberedRow(
                 held.Name is { } name
-                    ? $"Picked until the vault locks: {Item(held.Item)}, {Field(held.Field)}, when it asks for {DisplayTextSanitizer.Sanitize(name).Text}"
-                    : $"Allowed until the vault locks: {Item(held.Item)}, {Field(held.Field)}",
+                    ? $"Picked until the vault locks: {Item(held.Item)}, {held.Field.Shown}, when it asks for {DisplayTextSanitizer.Sanitize(name).Text}"
+                    : $"Allowed until the vault locks: {Item(held.Item)}, {held.Field.Shown}",
                 null,
                 held)),
         ];
@@ -351,10 +351,6 @@ internal sealed partial class AgentSettingsViewModel : ObservableObject, IDispos
     }
 
     private string Item(string item) => _authority.ItemShown(item) ?? "an item no longer in this vault";
-
-    private static string Field(string field) => field.StartsWith(CredentialFields.Attachment + ":", StringComparison.Ordinal)
-        ? $"attachment {EntryNameSanitizer.Sanitize(field[(CredentialFields.Attachment.Length + 1)..]).Text}"
-        : EntryNameSanitizer.Sanitize(field).Text;
 
     private static string Capitalized(string shown) => char.ToUpperInvariant(shown[0]) + shown[1..];
 

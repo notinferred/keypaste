@@ -10,16 +10,16 @@ public sealed record KnownAgent(string Name, bool? Run);
 /// <summary>A person's Always allow or Always block for one agent and one item's field, kept once they chose it.</summary>
 /// <param name="Agent">The agent's name.</param>
 /// <param name="Item">The item's UUID as hex.</param>
-/// <param name="Field">What a request names within the item: the field, or <c>attachment:</c> and the attachment's name.</param>
+/// <param name="Field">What a request names within the item: a field, or an attachment.</param>
 /// <param name="Rule">Allow or Block.</param>
-public sealed record RememberedAnswer(string Agent, string Item, string Field, AccessRule Rule);
+public sealed record RememberedAnswer(string Agent, string Item, RequestSubject Field, AccessRule Rule);
 
 /// <summary>The item a person picked with Always allow when more than one answered to a name, released to that agent for that name and field without asking.</summary>
 /// <param name="Agent">The agent's name.</param>
 /// <param name="Name">The name exactly as the agent's request gave it.</param>
 /// <param name="Field">What the request named within the item, as <see cref="RememberedAnswer.Field"/>.</param>
 /// <param name="Item">The picked item's UUID as hex.</param>
-public sealed record RememberedPick(string Agent, string Name, string Field, string Item);
+public sealed record RememberedPick(string Agent, string Name, RequestSubject Field, string Item);
 
 /// <summary>How long a new Always allow lasts, one setting for every agent of a vault.</summary>
 public enum AlwaysAllowLasts
@@ -212,19 +212,19 @@ public sealed record AgentRules
     /// then the most specific rule covering it, then the type's default; a one-time code's setup key first, which gives the stored value
     /// only when something other than Block decides it, and otherwise the current code as its own target decides.
     /// </returns>
-    /// <remarks>A request's word, such as <c>totp</c>, has a fixed type, so the record of a custom field called the same never decides it.</remarks>
-    public DecidedRule Decide(string? agent, string? item, string field, FieldType type, IReadOnlyList<string> projects)
+    /// <remarks>An attachment and a request's word, such as <c>totp</c>, have a fixed type, so the record of a custom field called the same never decides it.</remarks>
+    public DecidedRule Decide(string? agent, string? item, RequestSubject field, FieldType type, IReadOnlyList<string> projects)
     {
         ArgumentNullException.ThrowIfNull(field);
 
         var confirmed = item is null ? null
-            : CredentialFields.IsRequestWord(field) ? RecordsFull ? FieldType.Secret : null
-            : ConfirmedFor(item, field);
+            : field.IsAttachment || CredentialFields.IsRequestWord(field.Name) ? RecordsFull ? FieldType.Secret : null
+            : ConfirmedFor(item, field.Name);
         return Decide(agent, item, field, type, confirmed, projects);
     }
 
     /// <summary>
-    /// The rule one custom field an item holds is decided by, whatever its name, as <see cref="Decide(string?, string?, string, FieldType, IReadOnlyList{string})"/>
+    /// The rule one custom field an item holds is decided by, whatever its name, as <see cref="Decide(string?, string?, RequestSubject, FieldType, IReadOnlyList{string})"/>
     /// decides a request: by its own record, and never by an answer remembered for a request's word, such as an Always allow for the current
     /// code when the field is called <c>totp</c>.
     /// </summary>
@@ -238,11 +238,11 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(field);
 
-        return Decide(agent, item, CredentialFields.IsRequestWord(field) ? null : field, type, item is null ? null : ConfirmedFor(item, field), projects);
+        return Decide(agent, item, CredentialFields.IsRequestWord(field) ? null : RequestSubject.OfField(field), type, item is null ? null : ConfirmedFor(item, field), projects);
     }
 
     /// <summary>Decides under the answers remembered for <paramref name="answered"/>, none when null, and the type recorded for the field.</summary>
-    private DecidedRule Decide(string? agent, string? item, string? answered, FieldType type, FieldType? recorded, IReadOnlyList<string> projects)
+    private DecidedRule Decide(string? agent, string? item, RequestSubject? answered, FieldType type, FieldType? recorded, IReadOnlyList<string> projects)
     {
         ArgumentNullException.ThrowIfNull(projects);
 
@@ -275,7 +275,7 @@ public sealed record AgentRules
     /// <param name="type">The field's type now.</param>
     /// <param name="projects">The projects the item's tags put it in.</param>
     /// <returns>Block when the field is blocked now, the item's remembered answer, otherwise Allow.</returns>
-    public AccessRule DecidePicked(string agent, string item, string field, FieldType type, IReadOnlyList<string> projects) =>
+    public AccessRule DecidePicked(string agent, string item, RequestSubject field, FieldType type, IReadOnlyList<string> projects) =>
         Decide(agent, item, field, type, projects) switch
         {
             { Rule: AccessRule.Block } => AccessRule.Block,
@@ -323,7 +323,7 @@ public sealed record AgentRules
     /// <returns>Whether it is allowed.</returns>
     public bool Shows(string? agent, FieldType type) => Decide(agent, null, string.Empty, type, []).Rule == AccessRule.Allow;
 
-    private DecidedRule DecideType(string? agent, string? item, string? field, FieldType type, IReadOnlyList<string> projects)
+    private DecidedRule DecideType(string? agent, string? item, RequestSubject? field, FieldType type, IReadOnlyList<string> projects)
     {
         if (type == FieldType.OneTimeCode)
         {
@@ -338,10 +338,10 @@ public sealed record AgentRules
         return DecideTarget(agent, item, field, new RuledType(type), projects);
     }
 
-    private DecidedRule DecideTarget(string? agent, string? item, string? field, RuledType target, IReadOnlyList<string> projects)
+    private DecidedRule DecideTarget(string? agent, string? item, RequestSubject? field, RuledType target, IReadOnlyList<string> projects)
     {
         if (agent is not null && item is not null && field is not null
-            && Answers.FirstOrDefault(answer => Same(answer.Agent, agent) && SameItem(answer.Item, item) && Same(answer.Field, field)) is { } remembered
+            && Answers.Where(answer => Same(answer.Agent, agent) && IsFor(answer, item, field)).OrderByDescending(answer => answer.Rule == AccessRule.Block).FirstOrDefault() is { } remembered
             && (remembered.Rule == AccessRule.Block || !target.NamedOnly))
         {
             return new DecidedRule(remembered.Rule, RuleLevel.Item, target, target.Release);
@@ -357,6 +357,10 @@ public sealed record AgentRules
             : new DecidedRule(rule.Rule, RuleLevel.Rule, target, target.Release) { By = rule };
     }
 
+    /// <summary>Whether a remembered answer is for this item's subject; a block may be for more than one (<see cref="RequestSubject.IsUnderBlockOf"/>).</summary>
+    private static bool IsFor(RememberedAnswer answer, string item, RequestSubject field) =>
+        SameItem(answer.Item, item) && (answer.Rule == AccessRule.Block ? field.IsUnderBlockOf(answer.Field) : answer.Field == field);
+
     /// <summary>Whether a rule covers a request: its type or every type, which never loosens a target only a named rule loosens; its agent or every agent; its project or every item.</summary>
     private static bool Covers(TypeRule rule, string? agent, RuledType target, IReadOnlyList<string> projects) =>
         (rule.Type is { } type ? type == target : !target.NamedOnly || rule.Rule == AccessRule.Block)
@@ -368,12 +372,12 @@ public sealed record AgentRules
     /// <param name="field">What a request names within the item.</param>
     /// <param name="type">The field's type, whose rules and rules for every type weigh; null weighs every rule.</param>
     /// <returns>A text equal for two rules exactly when they decide the field alike.</returns>
-    internal string Governing(string? item, string field, FieldType? type) => string.Join(
+    internal string Governing(string? item, RequestSubject field, FieldType? type) => string.Join(
         '\n',
         string.Join(',', Rules.Where(rule => type is null || rule.Type is null || rule.Type.Value.Type == type).Select(Written).Order(StringComparer.Ordinal)),
-        string.Join(',', Answers.Where(answer => item is not null && SameItem(answer.Item, item) && Same(answer.Field, field)).Select(answer => $"{answer.Agent}={answer.Rule}")),
-        string.Join(',', Picks.Where(pick => Same(pick.Field, field)).Select(pick => $"{pick.Agent}:{pick.Name}={pick.Item}")),
-        item is not null && ConfirmedFor(item, field) is { } confirmed ? FieldTypes.Token(confirmed) : string.Empty);
+        string.Join(',', Answers.Where(answer => item is not null && IsFor(answer, item, field)).Select(answer => $"{answer.Agent}={answer.Rule}")),
+        string.Join(',', Picks.Where(pick => pick.Field == field).Select(pick => $"{pick.Agent}:{pick.Name}={pick.Item}")),
+        item is not null && !field.IsAttachment && ConfirmedFor(item, field.Name) is { } confirmed ? FieldTypes.Token(confirmed) : string.Empty);
 
     /// <summary>Every rule that can decide a request of one agent, every agent's included, so a change to any of them can be told.</summary>
     /// <param name="agent">The agent's name.</param>
@@ -384,8 +388,8 @@ public sealed record AgentRules
         _agents.Any(known => Same(known.Name, agent)).ToString(),
         string.Join(',', Rules.Where(rule => rule.Agent is null || Same(rule.Agent, agent)).Select(Written).Order(StringComparer.Ordinal)),
         Runs(agent).ToString(),
-        string.Join(',', Answers.Where(answer => Same(answer.Agent, agent)).Select(answer => $"{answer.Item}:{answer.Field}={answer.Rule}")),
-        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field}={pick.Item}")));
+        string.Join(',', Answers.Where(answer => Same(answer.Agent, agent)).Select(answer => $"{answer.Item}:{answer.Field.Key}={answer.Rule}")),
+        string.Join(',', Picks.Where(pick => Same(pick.Agent, agent)).Select(pick => $"{pick.Name}:{pick.Field.Key}={pick.Item}")));
 
     private static string Written(TypeRule rule) => $"{rule.Type?.Token}|{rule.Agent}|{rule.ThisVault}|{rule.Project}={rule.Rule}";
 
@@ -394,9 +398,9 @@ public sealed record AgentRules
     /// <param name="name">The name as the request gave it.</param>
     /// <param name="field">What the request names within the item.</param>
     /// <returns>The picked item's UUID as hex, or null.</returns>
-    public string? PickFor(string? agent, string name, string field) =>
+    public string? PickFor(string? agent, string name, RequestSubject field) =>
         AgentNames.IsNamed(agent)
-            ? Picks.FirstOrDefault(pick => Same(pick.Agent, agent) && Same(pick.Name, name) && Same(pick.Field, field))?.Item
+            ? Picks.FirstOrDefault(pick => Same(pick.Agent, agent) && Same(pick.Name, name) && pick.Field == field)?.Item
             : null;
 
     /// <summary>
@@ -505,7 +509,7 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(answer);
 
-        if (!AgentNames.IsNamed(answer.Agent) || !IsItem(answer.Item) || answer.Field.Length == 0 || answer.Rule == AccessRule.Ask)
+        if (!AgentNames.IsNamed(answer.Agent) || !IsItem(answer.Item) || answer.Field.Name.Length == 0 || answer.Rule == AccessRule.Ask)
         {
             throw new ArgumentException("a remembered answer names an agent, an item and a field, and allows or blocks", nameof(answer));
         }
@@ -515,7 +519,7 @@ public sealed record AgentRules
             return this;
         }
 
-        List<RememberedAnswer> kept = [.. Answers.Where(held => !(Same(held.Agent, answer.Agent) && SameItem(held.Item, answer.Item) && Same(held.Field, answer.Field)))];
+        List<RememberedAnswer> kept = [.. Answers.Where(held => !(Same(held.Agent, answer.Agent) && SameItem(held.Item, answer.Item) && held.Field == answer.Field))];
         Room(kept.Count + Picks.Count);
 
         return this with { Answers = [.. kept, answer with { Item = answer.Item.ToLowerInvariant() }] };
@@ -531,7 +535,7 @@ public sealed record AgentRules
     {
         ArgumentNullException.ThrowIfNull(pick);
 
-        if (!AgentNames.IsNamed(pick.Agent) || pick.Name.Length == 0 || pick.Field.Length == 0 || !IsItem(pick.Item))
+        if (!AgentNames.IsNamed(pick.Agent) || pick.Name.Length == 0 || pick.Field.Name.Length == 0 || !IsItem(pick.Item))
         {
             throw new ArgumentException("a remembered pick names an agent, the name it asked for, a field and an item", nameof(pick));
         }
@@ -541,7 +545,7 @@ public sealed record AgentRules
             return this;
         }
 
-        List<RememberedPick> kept = [.. Picks.Where(held => !(Same(held.Agent, pick.Agent) && Same(held.Name, pick.Name) && Same(held.Field, pick.Field)))];
+        List<RememberedPick> kept = [.. Picks.Where(held => !(Same(held.Agent, pick.Agent) && Same(held.Name, pick.Name) && held.Field == pick.Field))];
         Room(Answers.Count + kept.Count);
 
         return this with { Picks = [.. kept, pick with { Item = pick.Item.ToLowerInvariant() }] };
@@ -602,7 +606,7 @@ public sealed record AgentRules
     public AgentRules Forgetting(RememberedAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        return this with { Answers = [.. Answers.Where(held => !(Same(held.Agent, answer.Agent) && SameItem(held.Item, answer.Item) && Same(held.Field, answer.Field)))] };
+        return this with { Answers = [.. Answers.Where(held => !(Same(held.Agent, answer.Agent) && SameItem(held.Item, answer.Item) && held.Field == answer.Field))] };
     }
 
     /// <summary>These rules without the remembered pick for an agent, name and field, so the next request naming more than one item is asked again.</summary>
@@ -611,7 +615,7 @@ public sealed record AgentRules
     public AgentRules Forgetting(RememberedPick pick)
     {
         ArgumentNullException.ThrowIfNull(pick);
-        return this with { Picks = [.. Picks.Where(held => !(Same(held.Agent, pick.Agent) && Same(held.Name, pick.Name) && Same(held.Field, pick.Field)))] };
+        return this with { Picks = [.. Picks.Where(held => !(Same(held.Agent, pick.Agent) && Same(held.Name, pick.Name) && held.Field == pick.Field))] };
     }
 
     /// <summary>The short key a terminal names a remembered answer by, the same however the answers are ordered.</summary>
@@ -620,7 +624,7 @@ public sealed record AgentRules
     public static string KeyOf(RememberedAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        return Key($"answer\n{answer.Agent}\n{answer.Item.ToLowerInvariant()}\n{answer.Field}");
+        return Key($"answer\n{answer.Agent}\n{answer.Item.ToLowerInvariant()}\n{answer.Field.Key}");
     }
 
     /// <summary>The short key a terminal names a remembered pick by, the same however the picks are ordered.</summary>
@@ -629,7 +633,7 @@ public sealed record AgentRules
     public static string KeyOf(RememberedPick pick)
     {
         ArgumentNullException.ThrowIfNull(pick);
-        return Key($"pick\n{pick.Agent}\n{pick.Name}\n{pick.Field}");
+        return Key($"pick\n{pick.Agent}\n{pick.Name}\n{pick.Field.Key}");
     }
 
     /// <summary>
@@ -713,7 +717,7 @@ public sealed record AgentRules
             .Select(pair => $"{pair.Before.Target.Shown}: its own {Word(pair.Before.Rule)} becomes {Word(pair.After.Rule)}");
         var blocks = Answers
             .Where(answer => Same(answer.Agent, name) && answer.Rule == AccessRule.Block)
-            .Select(answer => $"its Always block on {EntryNameSanitizer.Sanitize(answer.Field).Text} of item {answer.Item} is forgotten");
+            .Select(answer => $"its Always block on {answer.Field.Shown} of item {answer.Item} is forgotten");
         var run = RunFor(name) == false && EveryAgentRuns ? ["run commands: its own off becomes Every agent's on, each run still asked"] : Array.Empty<string>();
 
         return [.. types, .. blocks, .. run];
