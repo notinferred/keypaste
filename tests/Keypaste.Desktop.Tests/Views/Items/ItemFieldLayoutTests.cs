@@ -175,7 +175,7 @@ public sealed class ItemFieldLayoutTests
         Assert.True(TabsOutTo(shell, RowOf(shell, "Password"), RowOf(shell, "Website")), "Tab out of the password does not reach the website");
     });
 
-    /// <summary>A row edited in place puts its input in the value's cell and its quiet controls after it, in the row's slot, in Tab order.</summary>
+    /// <summary>A row edited in place puts its input in the value's cell and its quiet controls after it, in the row's slot. Tab goes from box to box past them (BoxTabTests).</summary>
     [Fact]
     public Task Edit_puts_each_inputs_quiet_controls_after_it_in_the_rows_slot() => HeadlessSession.On(() =>
     {
@@ -187,7 +187,6 @@ public sealed class ItemFieldLayoutTests
         void After(Control input, Control action)
         {
             Assert.True(At(shell, input).Right <= At(shell, action).Left, $"{action.Name} at {At(shell, action)} is not after {input.Name} at {At(shell, input)}");
-            Assert.True(TabsFrom(shell, input, action), $"Tab from {AutomationProperties.GetName(input)} does not reach {AutomationProperties.GetName(action)}");
         }
 
         // The password being edited shows its value, so its slot holds Generate alone.

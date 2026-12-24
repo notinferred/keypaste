@@ -160,6 +160,17 @@ internal sealed class BoxMenu : PointerMenu
         base.OnOpening(args);
     }
 
+    protected override void OnOpened()
+    {
+        base.OnOpened();
+
+        // A key down since before the menu opened chooses nothing in it.
+        if (Popup.Child is { } presenter)
+        {
+            RowKeys.WaitForHeld(presenter);
+        }
+    }
+
     protected override void OnClosed()
     {
         var box = Target;
@@ -189,6 +200,9 @@ internal sealed class BoxMenu : PointerMenu
                 if (chosen is not null || window.FocusManager?.GetFocusedElement() is null)
                 {
                     Return(box, selection);
+
+                    // Return held on a row of the menu is no press on the box, which would save the item.
+                    RowKeys.WaitForHeld(box);
                 }
 
                 if (chosen is not null)
@@ -212,7 +226,11 @@ internal sealed class BoxMenu : PointerMenu
     {
         if (next is { } place && window.FocusManager?.GetFocusedElement() is null)
         {
-            window.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => place.Is(part) && IsStop(part))?.Focus();
+            if (window.GetVisualDescendants().OfType<Control>().FirstOrDefault(part => place.Is(part) && IsStop(part)) is { } stop)
+            {
+                stop.Focus();
+                RowKeys.WaitForHeld(stop);
+            }
         }
     }
 
@@ -264,8 +282,8 @@ internal sealed class BoxMenu : PointerMenu
         var hides = button is RevealButton { IsShowing: true };
         return Chooses(words, AutomationProperties.GetName(button), (button.Content as Visual)?.GetSelfAndVisualDescendants().OfType<KpIcon>().FirstOrDefault()?.Icon, button.IsEffectivelyEnabled, button, () =>
         {
-            // Opening the menu already hid it.
-            if (hides)
+            // Opening the menu already hid it, and a button can turn off while the menu is open.
+            if (hides || !button.IsEffectivelyEnabled)
             {
                 return;
             }
@@ -282,7 +300,13 @@ internal sealed class BoxMenu : PointerMenu
     private MenuItem Copy(MenuItem item, Button button)
     {
         var (command, parameter) = (item.Command, item.CommandParameter);
-        var row = Chooses(item.Header as string, AutomationProperties.GetName(item), (item.Icon as KpIcon)?.Icon, button.IsEffectivelyEnabled && command?.CanExecute(parameter) == true, item, () => command?.Press(parameter));
+        var row = Chooses(item.Header as string, AutomationProperties.GetName(item), (item.Icon as KpIcon)?.Icon, button.IsEffectivelyEnabled && command?.CanExecute(parameter) == true, item, () =>
+        {
+            if (button.IsEffectivelyEnabled && command?.CanExecute(parameter) == true)
+            {
+                command.Press(parameter);
+            }
+        });
         row.Classes.AddRange(item.Classes.Where(name => !name.StartsWith(':', StringComparison.Ordinal)));
         return row;
     }
@@ -290,12 +314,10 @@ internal sealed class BoxMenu : PointerMenu
     // What it does waits until the menu has closed and the box has the keyboard, since a menu opening or closing hides a shown value.
     private MenuItem Chooses(string? words, string? spoken, string? icon, bool enabled, Control source, Action run)
     {
-        var row = new MenuItem { Header = words, IsEnabled = enabled, Tag = source, Icon = icon is null ? null : new KpIcon { Icon = icon } };
+        // A menu row takes one underscore as the mark of its access key, so a name keeps its own by doubling them.
+        var row = new MenuItem { Header = words?.Replace("_", "__", StringComparison.Ordinal), IsEnabled = enabled, Tag = source, Icon = icon is null ? null : new KpIcon { Icon = icon } };
 
-        if (spoken is { Length: > 0 })
-        {
-            AutomationProperties.SetName(row, spoken);
-        }
+        AutomationProperties.SetName(row, spoken is { Length: > 0 } ? spoken : words);
 
         row.Click += (_, _) => _chosen = run;
         return row;
@@ -354,6 +376,12 @@ internal sealed class BoxMenu : PointerMenu
 
         e.Handled = true;
         box.RaiseEvent(new ContextRequestedEventArgs());
+
+        // Noted as down only once the box hears it, which is after the menu opened.
+        if (box.ContextFlyout is BoxMenu { IsOpen: true, Popup.Child: { } presenter })
+        {
+            RowKeys.WaitForRelease(presenter, e.Key);
+        }
     }
 
     /// <summary>A box or button by its name and what it is about, since its row may be built again as it moves or changes type. It keeps no closed form.</summary>
