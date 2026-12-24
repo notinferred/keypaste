@@ -24,6 +24,9 @@ internal sealed partial class MainWindow : Window
 
     internal void ShowUpdates(AppUpdates updates) => SetValue(UpdatesProperty, updates);
 
+    /// <summary>Every open window of keypaste's, this one and any prompt or card among them.</summary>
+    internal Func<IReadOnlyList<Window>> AppWindows { get; init; } = () => [];
+
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);

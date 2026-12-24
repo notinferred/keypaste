@@ -277,6 +277,33 @@ public sealed class UnlockFocusTests
         Assert.Equal(1, model.MaskedLength);
     });
 
+    /// <summary>A sheet over the lock keeps the keyboard however often the form asks for it, and the password has it once the sheet closes.</summary>
+    [Fact]
+    public Task A_sheet_over_the_lock_keeps_the_keyboard_until_it_closes() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var inSheet = new TextBox();
+        var sheet = new Border { Classes = { "backdrop" }, Child = inSheet };
+        var window = new Window { Content = new Panel { Children = { new UnlockView { DataContext = model }, sheet } } };
+        window.Show();
+        inSheet.Focus();
+        WindowInput.Drain();
+        window.GetVisualDescendants().OfType<UnlockForm>().Single().FocusForm();
+        WindowInput.Drain();
+
+        WindowInput.Type(window, "ab");
+        Assert.Equal(("ab", 0), (inSheet.Text, model.MaskedLength));
+
+        sheet.IsVisible = false;
+        WindowInput.Drain();
+        WindowInput.Type(window, "a");
+        Assert.Equal(1, model.MaskedLength);
+        window.Close();
+    });
+
     private static MaskedInput Field(Window window, string name) =>
         window.GetVisualDescendants().OfType<MaskedInput>().Single(input => input.Name == name);
 

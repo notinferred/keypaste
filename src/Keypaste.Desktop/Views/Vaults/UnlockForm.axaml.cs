@@ -1,13 +1,16 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
 
 namespace Keypaste.Desktop.Views.Vaults;
 
@@ -19,6 +22,10 @@ internal sealed partial class UnlockForm : UserControl
 
     private UnlockViewModel? _watched;
     private int _shakes;
+
+    // Whether the form has yet to take the keyboard it asked for, and what ends its wait for what is over it.
+    private bool _asked;
+    private Action? _stopWaiting;
 
     public UnlockForm()
     {
@@ -39,6 +46,7 @@ internal sealed partial class UnlockForm : UserControl
 
         // Posted rather than set inline: a list bound to the selection gives its row focus after Loaded runs, which took the first keystrokes.
         Loaded += (_, _) => FocusForm();
+        Unloaded += (_, _) => StopWaiting();
 
         PropertyChanged += (_, change) =>
         {
@@ -85,31 +93,81 @@ internal sealed partial class UnlockForm : UserControl
     /// <summary>Asks for the next frame of a window: the window's own, which a test replaces with frames it hands out itself.</summary>
     internal static Action<TopLevel, Action<TimeSpan>> RequestFrame { get; set; } = (window, frame) => window.RequestAnimationFrame(frame);
 
-    /// <summary>Puts the keyboard in the field the form shows now, unless the field sleeps until the person presses Unlock (THREATS.md T-7).</summary>
+    /// <summary>
+    /// Puts the keyboard in the field the form shows now, unless the field sleeps until the person presses Unlock (THREATS.md T-7). While another
+    /// of keypaste's windows, or a sheet, is over the form it waits until that closes: one element has the focus in all of keypaste's windows, so
+    /// what is typed there would land in the password.
+    /// </summary>
     internal void FocusForm()
     {
-        if (Model is { IsAsleep: true })
+        StopWaiting();
+        _asked = true;
+        Dispatcher.UIThread.Post(TakeKeyboard, DispatcherPriority.Background);
+    }
+
+    private void TakeKeyboard()
+    {
+        if (!_asked || TopLevel.GetTopLevel(this) is not { } window)
         {
             return;
         }
 
-        Control target = Model switch
+        StopWaiting();
+
+        if (Model is { IsAsleep: true })
         {
-            { IsCreating: true } => Field("NewPassword"),
-            { IsRestoring: true } => Field("BackupPassword"),
-            _ => Field("Password"),
-        };
-        Dispatcher.UIThread.Post(
-            () =>
+            _asked = false;
+            return;
+        }
+
+        if (WindowOver(window) is { } over)
+        {
+            over.Deactivated += OnUncovered;
+            over.Closed += OnUncovered;
+            _stopWaiting = () =>
             {
-                // An uninstall a lock left open covers this form and holds the keyboard.
-                if (Model is not { Removal.IsOpen: true })
-                {
-                    target.Focus();
-                }
-            },
-            DispatcherPriority.Background);
+                over.Deactivated -= OnUncovered;
+                over.Closed -= OnUncovered;
+            };
+        }
+        else if (window.GetVisualDescendants().Any(IsSheetOver))
+        {
+            // A sheet that closes is a new layout.
+            window.LayoutUpdated += OnUncovered;
+            _stopWaiting = () => window.LayoutUpdated -= OnUncovered;
+        }
+        else
+        {
+            _asked = false;
+            Field(Model switch
+            {
+                { IsCreating: true } => "NewPassword",
+                { IsRestoring: true } => "BackupPassword",
+                _ => "Password",
+            }).Focus();
+        }
     }
+
+    private void OnUncovered(object? sender, EventArgs e)
+    {
+        StopWaiting();
+        Dispatcher.UIThread.Post(TakeKeyboard, DispatcherPriority.Background);
+    }
+
+    private void StopWaiting()
+    {
+        _stopWaiting?.Invoke();
+        _stopWaiting = null;
+    }
+
+    // A dialog this window owns, whichever app is in front, or any other window of keypaste's the person is typing in.
+    private static Window? WindowOver(TopLevel window) =>
+        (window as Window)?.OwnedWindows.FirstOrDefault(owned => owned.IsVisible)
+        ?? (window as MainWindow)?.AppWindows().FirstOrDefault(other => other != window && other is { IsVisible: true, IsActive: true });
+
+    // Every sheet, wherever it is declared, sits on a backdrop.
+    private bool IsSheetOver(Visual visual) =>
+        visual is Control { IsEffectivelyVisible: true } control && control.Classes.Contains("backdrop") && !control.IsVisualAncestorOf(this);
 
     private MaskedInput Field(string name) => this.FindControl<MaskedInput>(name)!;
 
