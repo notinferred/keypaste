@@ -1024,6 +1024,7 @@
   <data name="NewFolderLabel" xml:space="preserve"><value>New folder…</value></data>
   <data name="RenameFolderLabel" xml:space="preserve"><value>Rename folder…</value></data>
   <data name="DeleteFolder" xml:space="preserve"><value>Delete folder</value></data>
+  <data name="ThisFolderHoldsTheTrash" xml:space="preserve"><value>This folder holds the vault's Trash, so it can't be deleted.</value></data>
   <data name="DeletedFolder" xml:space="preserve"><value>a deleted folder</value></data>
   <data name="DeletedTheFolder" xml:space="preserve"><value>Deleted the folder.</value></data>
   <data name="TheFolderIsDeleted" xml:space="preserve"><value>The folder is deleted.</value></data>

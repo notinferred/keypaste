@@ -284,6 +284,33 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
         Assert.DoesNotContain(shell.SidebarRows.OfType<FolderRow>(), row => row.Name.StartsWith("Work", StringComparison.Ordinal));
     }
 
+    /// <summary>Another KeePass program can keep the recycle bin inside a folder, which is no name keypaste keeps for itself.</summary>
+    [Fact]
+    public void A_folder_that_holds_the_vaults_Trash_says_so_instead_of_being_deleted()
+    {
+        _session.Lock(VaultLockReason.Manual);
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            vault.RemoveEntry(new EntryName(string.Empty, "gmail"), out _);
+            vault.Save();
+        }
+
+        ForeignEdit.MoveRecycleBinInto(_fixture.Path_, TempVault.Password, "Work");
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, _session.TryUnlock(_fixture.Path_, master.Value));
+        }
+
+        using var shell = Shell();
+
+        shell.DeleteFolder(Folder(shell, "Work"));
+        shell.FolderPrompt!.ConfirmCommand.Press();
+
+        Assert.Equal("This folder holds the vault's Trash, so it can't be deleted.", shell.FolderPrompt?.Problem);
+        Assert.NotNull(_session.Unlocked!.Find(new EntryName("Work", "github")));
+        Assert.Contains(_session.Unlocked.ReadRecycled(), row => row.Title == "gmail");
+    }
+
     [Fact]
     public void A_smart_group_is_saved_in_the_vault_lists_what_meets_every_condition_and_counts_it()
     {

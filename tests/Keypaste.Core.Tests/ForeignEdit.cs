@@ -37,6 +37,15 @@ internal static class ForeignEdit
             original.ParentGroup.AddEntry(twin, true);
         });
 
+    /// <summary>Moves the recycle bin into a top-level group, where another KeePass program can put it.</summary>
+    internal static void MoveRecycleBinInto(string path, string masterPassword, string group) =>
+        InFile(path, masterPassword, database =>
+        {
+            var bin = database.RootGroup.FindGroup(database.RecycleBinUuid, true);
+            bin.ParentGroup.Groups.Remove(bin);
+            database.RootGroup.Groups.Single(candidate => candidate.Name == group).AddGroup(bin, true);
+        });
+
     private static PwEntry Single(PwDatabase database, string title) =>
         database.RootGroup.GetEntries(true).Single(candidate => candidate.Strings.ReadSafe(PwDefs.TitleField) == title);
 

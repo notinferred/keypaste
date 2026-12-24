@@ -191,9 +191,14 @@ internal sealed partial class KeePassInterop
             return GroupOutcome.NothingMatched;
         }
 
-        if (!VaultFolders.IsFolder(groupPath) || (Bin() is { } held && held.IsContainedIn(located.Group)))
+        if (!VaultFolders.IsFolder(groupPath))
         {
             return GroupOutcome.NameReserved;
+        }
+
+        if (Bin() is { } held && held.IsContainedIn(located.Group))
+        {
+            return GroupOutcome.HoldsRecycleBin;
         }
 
         if (!_database.RecycleBinEnabled && (located.Group.Entries.UCount > 0 || located.Group.Groups.UCount > 0))

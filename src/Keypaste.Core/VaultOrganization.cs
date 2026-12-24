@@ -77,7 +77,7 @@ public enum GroupOutcome
 
     /// <summary>
     /// The name means something keypaste assigns, and is not an ordinary group's to take; or the group is
-    /// one keypaste assigns meaning to and is not moved or deleted, or holds the recycle bin and is not deleted.
+    /// one keypaste assigns meaning to and is not moved or deleted.
     /// </summary>
     NameReserved = 4,
 
@@ -107,6 +107,9 @@ public enum GroupOutcome
 
     /// <summary>The group is back where it was deleted from, with everything under it.</summary>
     Restored = 13,
+
+    /// <summary>The group holds the vault's recycle bin, so it is not deleted.</summary>
+    HoldsRecycleBin = 14,
 }
 
 /// <summary>What <see cref="Vault.DeleteGroup(string, out DeletedGroup?)"/> removed, for <see cref="Vault.RestoreDeletedGroup"/> to put back; it holds no value.</summary>

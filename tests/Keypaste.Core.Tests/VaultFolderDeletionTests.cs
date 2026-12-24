@@ -219,6 +219,30 @@ public sealed class VaultFolderDeletionTests : IDisposable
         Assert.Equal(tombstones, vault.TombstoneCount);
     }
 
+    /// <summary>Another KeePass program can keep the recycle bin inside a folder; deleting that folder would take Trash with it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_folder_that_holds_the_recycle_bin_is_refused_as_that_and_nothing_changes(bool recycles)
+    {
+        using (var made = Servers())
+        {
+            made.RemoveEntry(_b, out _);
+            made.SetRecyclesDeletedEntries(recycles);
+            made.Save();
+        }
+
+        ForeignEdit.MoveRecycleBinInto(VaultPath, _password, "zoo");
+        using var vault = Open(VaultPath);
+        var (live, trash, groups) = (Live(vault), Trash(vault), vault.ReadGroupPaths());
+
+        Assert.Equal(GroupOutcome.HoldsRecycleBin, vault.DeleteGroup("zoo", out var deleted));
+
+        Assert.Null(deleted);
+        Assert.Equal((live, trash, groups), (Live(vault), Trash(vault), vault.ReadGroupPaths()), (a, b) => a.Item1.SequenceEqual(b.Item1) && a.Item2.SequenceEqual(b.Item2) && a.Item3.SequenceEqual(b.Item3));
+        Assert.Single(trash);
+    }
+
     /// <summary>A project's variables are deleted in Projects, never as a folder, so no route here can take a project's items from it.</summary>
     [Theory]
     [InlineData("env")]
