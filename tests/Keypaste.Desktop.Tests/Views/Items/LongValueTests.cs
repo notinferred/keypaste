@@ -402,6 +402,7 @@ public sealed class LongValueTests
         Assert.True(Shown(folded) > 12 * _line);
         Assert.Equal(_line, Shown(key), 1);
         Reveal(shell, key);
+        Assert.Equal(Token.Of<FontFamily>("KpMono"), Drawn(key).RenderedFontFamily);
         Assert.Equal(42 * _line, Shown(key), 1);
         AutomationSurface.AssertNothingExposes(shell.Window, "SENTINELKEYLINE");
     });

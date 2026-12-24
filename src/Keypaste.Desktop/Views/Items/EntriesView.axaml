@@ -266,7 +266,7 @@
       <items:ItemFieldTemplate.Masked>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
-            <ctl:RevealedValue Classes="lines secret" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" AutomationProperties.Name="{Binding ValueName}" />
+            <ctl:RevealedValue Classes="lines" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" AutomationProperties.Name="{Binding ValueName}" />
           </ctl:FoldedLines>
         </DataTemplate>
       </items:ItemFieldTemplate.Masked>
@@ -276,7 +276,7 @@
           <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
           <Panel>
             <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" IsVisible="{Binding !IsMasked}" VerticalAlignment="Center" />
-            <ctl:RevealedValue Classes="lines" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" IsVisible="{Binding IsMasked}"
+            <ctl:RevealedValue Classes="lines note" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" IsVisible="{Binding IsMasked}"
                                AutomationProperties.Name="{Binding ValueName}" />
           </Panel>
           </ctl:FoldedLines>
@@ -1125,7 +1125,7 @@
                                 <!-- Not a TextBlock: its automation peer would publish its text as the element's name. -->
                                 <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
                                   <ctl:RevealedValue x:Name="RevisionPassword"
-                                                     Classes="lines secret"
+                                                     Classes="lines"
                                                      Source="{Binding}"
                                                      MaskedLength="{Binding MaskedLength}"
                                                      AutomationProperties.Name="{Binding Subject}" />
@@ -1159,7 +1159,7 @@
                                                  Command="{Binding CopyNotesCommand}" Subject="{x:Static res:Strings.Notes}"
                                                  CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                                 <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
-                                  <ctl:RevealedValue x:Name="RevisionHiddenNotes" Classes="lines" Source="{Binding NotesShown}" MaskedLength="{Binding NotesShown.MaskedLength}"
+                                  <ctl:RevealedValue x:Name="RevisionHiddenNotes" Classes="lines note" Source="{Binding NotesShown}" MaskedLength="{Binding NotesShown.MaskedLength}"
                                                      AutomationProperties.Name="{x:Static res:Strings.Notes}" />
                                 </ctl:FoldedLines>
                               </ctl:CopyableValue>

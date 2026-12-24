@@ -143,7 +143,7 @@
                                 </ctl:CopyableValue>
                                 <ctl:CopyableValue Words="True" Masked="True" IsVisible="{Binding IsRevealable}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
                                   <ctl:FoldedLines IsOpen="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.ShowsAllLines, FallbackValue=False}" VerticalAlignment="Center">
-                                    <ctl:RevealedValue Classes="lines" Classes.secret="{Binding !IsMultiline}" Source="{Binding}" MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
+                                    <ctl:RevealedValue Classes="lines" Classes.note="{Binding IsMultiline}" Source="{Binding}" MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding DisplayName}" />
                                   </ctl:FoldedLines>
                                 </ctl:CopyableValue>
                                 <!-- What identifies a value that never shows, such as a key's fingerprint, or its dots alone. -->

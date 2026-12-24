@@ -262,7 +262,7 @@ internal sealed class SelectableReveal : RevealedValue
 
     // The value is drawn, measured and pointed at through this one layout: its coloured runs can wrap where one colour would not.
     private TextLayout Lines(double width) =>
-        new LineStyle(FontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush).Layout(Rendered, Math.Max(1, width), 0);
+        LinesStyle.Layout(Rendered, Math.Max(1, width), 0);
 
     // A keyboard stop needs a name. A control peer has no text, value or selection provider.
     protected override AutomationPeer OnCreateAutomationPeer() => new ControlAutomationPeer(this);

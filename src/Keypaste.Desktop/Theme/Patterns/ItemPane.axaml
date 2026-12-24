@@ -173,12 +173,11 @@
     <Setter Property="WrapsShownValue" Value="True" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
   </Style>
-  <Style Selector="ctl|RevealedValue.lines:not(.secret)">
+  <Style Selector="ctl|RevealedValue.lines.note">
     <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
-  <!-- A secret of more than one line, such as a key, reads in the monospace it is edited in, so it takes the same lines in both. -->
-  <Style Selector="ctl|RevealedValue.lines.secret">
-    <Setter Property="LinesFontFamily" Value="{DynamicResource KpMono}" />
+  <!-- A secret of more than one line, such as a key, reads at the size it is edited in, so it takes the same lines in both. -->
+  <Style Selector="ctl|RevealedValue.lines:not(.note)">
     <Setter Property="LinesFontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <!-- Its icons stay level with its first line, so Hide is still beside the start of a note that is open to its end, and in Edit so are its type and its menu. -->
