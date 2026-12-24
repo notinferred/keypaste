@@ -8,11 +8,13 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// <summary>One weak, reused or expired password, as Security lists it: the item and the problem, never the value.</summary>
 internal sealed class PasswordRow : IRecommendationRow
 {
-    private const int _namedSharers = 3;
+    private readonly SharerNames? _sharers;
 
-    private readonly RecommendationsViewModel _owner;
-
-    internal PasswordRow(RecommendationsViewModel owner, PasswordFinding finding, bool isDismissed)
+    /// <param name="owner">The check that lists it.</param>
+    /// <param name="finding">What was found.</param>
+    /// <param name="isDismissed">Whether the person dismissed it.</param>
+    /// <param name="sharers">The names of the items sharing a reused password, one for all of them; null for another problem.</param>
+    internal PasswordRow(RecommendationsViewModel owner, PasswordFinding finding, bool isDismissed, SharerNames? sharers)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(finding);
@@ -22,7 +24,7 @@ internal sealed class PasswordRow : IRecommendationRow
         Entry = owner.Named(finding.Entry);
         Icon = owner.IconOf(finding.EntryUuid);
 
-        _owner = owner;
+        _sharers = sharers;
         OpenCommand = new RelayCommand(() => owner.Open(this));
         ChangePasswordCommand = new RelayCommand(() => owner.ChangePassword(this));
         DismissCommand = new AsyncRelayCommand(() => owner.DismissAsync(this));
@@ -46,7 +48,7 @@ internal sealed class PasswordRow : IRecommendationRow
     internal string Where => Finding.Problem switch
     {
         PasswordProblem.Weak => $"on {Entry}, short or predictable enough to be guessed",
-        PasswordProblem.Reused => $"on {Entry}, also on {Sharers()}",
+        PasswordProblem.Reused => $"on {Entry}, also on {_sharers?.Beside(Finding)}",
         _ => string.Create(
             CultureInfo.InvariantCulture,
             $"on {Entry}, whose expiry date {(Finding.ExpiredUtc is { } expired ? PersonTime.Moment(expired.ToLocalTime()) : string.Empty)} has passed"),
@@ -56,7 +58,7 @@ internal sealed class PasswordRow : IRecommendationRow
     internal string Detail => Finding.Problem switch
     {
         PasswordProblem.Weak => "Short or predictable enough to be guessed",
-        PasswordProblem.Reused => UseText.AlsoOn(Sharers()),
+        PasswordProblem.Reused => UseText.AlsoOn(_sharers?.Beside(Finding) ?? string.Empty),
         _ => Finding.ExpiredUtc is { } expired ? UseText.Expired(expired) : string.Empty,
     };
 
@@ -100,17 +102,4 @@ internal sealed class PasswordRow : IRecommendationRow
     IRelayCommand IRecommendationRow.DismissCommand => DismissCommand;
 
     public RelayCommand ReviewAgainCommand { get; }
-
-    /// <summary>The other items holding the password: every one up to three, or two and how many more.</summary>
-    private string Sharers()
-    {
-        List<string> names = [.. Finding.SharedWith.Select(_owner.Named).Order(StringComparer.Ordinal)];
-
-        if (names.Count > _namedSharers)
-        {
-            return $"{names[0]}, {names[1]} and {UseText.OtherItems(names.Count - 2)}";
-        }
-
-        return names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
-    }
 }
