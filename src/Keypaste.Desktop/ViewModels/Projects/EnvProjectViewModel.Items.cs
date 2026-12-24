@@ -27,6 +27,48 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>Whether an item is the project's own, made for a value typed in it.</summary>
     private bool IsOwn(EntryName item) => string.Equals(item.GroupPath, EnvConvention.GroupPath(Name), StringComparison.Ordinal);
 
+    /// <summary>Whether several items hold a variable with one value, so nobody has to pick.</summary>
+    private static bool Agree(EnvCell cell) =>
+        cell is { Holders.Count: > 1, Picked: false, AsksWhichItem: false };
+
+    /// <summary>The item of the vault a variable comes from: the one that answers, or, where that is the project's own, another holding the same value; null for one only typed in the project.</summary>
+    private EntryName? VaultItem(EnvSource answer, IEnumerable<EnvSource> holders, EnvMatrix matrix) =>
+        !IsOwn(answer.HeldBy) ? answer.HeldBy
+        : matrix.Row(answer.Key)?.Cells.FirstOrDefault(cell => string.Equals(cell.Profile, SelectedProfile, StringComparison.Ordinal)) is { } cell && Agree(cell)
+            ? holders.Select(holder => holder.HeldBy).FirstOrDefault(holder => !IsOwn(holder))
+        : null;
+
+    /// <summary>Whether a value is shown whose item a run no longer takes it from.</summary>
+    internal bool ShowsAnItemThatNoLongerAnswers => Revealed is { } shown && !Answers(shown);
+
+    private bool Answers(EnvVariableRow row)
+    {
+        using var read = _session.Read();
+
+        return read.Vault is not { } vault
+            || EnvResolution.Answering(vault, Name, row.Stage).Any(answer => string.Equals(answer.Key, row.Key, StringComparison.Ordinal) && answer.IsSameField(row.Source));
+    }
+
+    /// <summary>Whether a run still takes the variable from the item its row reads; says so, and gives nothing, when it doesn't.</summary>
+    /// <remarks>A pick made in a run's prompt or a terminal, or another item given the variable, changes it while a form left open keeps this list from being read again.</remarks>
+    private bool StillAnswers(EnvVariableRow row)
+    {
+        if (Answers(row))
+        {
+            return true;
+        }
+
+        var typing = UnsavedDraft is not null;
+
+        if (!typing)
+        {
+            Reload();
+        }
+
+        _report(UseText.NoLongerGives(TitleOf(row.Source.Entry), row.DisplayKey, typing));
+        return false;
+    }
+
     private static string IconOf(Vault vault, EntryName item) => EntryKinds.Icon(vault.Find(item) is { } entry ? EntryKinds.Of(entry) : default);
 
     private static FollowedReference? Followed(Vault vault, EnvSource source)
@@ -81,13 +123,18 @@ internal sealed partial class EnvProjectViewModel
         Mended(variable);
     }
 
-    /// <summary>The variable whose row was made again as its Link or Restore was used, which the keyboard goes back to.</summary>
+    /// <summary>The variable whose row was made again as its Link, its Restore or another item was chosen, which the keyboard goes back to.</summary>
     internal string? MendedKey { get; private set; }
 
     private void Mended(EnvVariableRow variable)
     {
         ReloadWithProjects();
-        MendedKey = variable.Key;
+        ReturnTo(variable.Key);
+    }
+
+    private void ReturnTo(string key)
+    {
+        MendedKey = key;
         OnPropertyChanged(nameof(MendedKey));
     }
 
@@ -95,7 +142,7 @@ internal sealed partial class EnvProjectViewModel
     private EnvKeyRow Sourced(EnvKeyRow row)
     {
         var follows = row.Variable?.Followed?.Reached;
-        var held = row.Selected.IsOwn ? null : row.Variable?.Source.HeldBy;
+        var held = row.Variable?.Item;
         var opens = follows?.Item ?? held;
 
         return row with

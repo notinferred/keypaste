@@ -44,7 +44,7 @@ internal sealed record EnvKeyRow(string Key, IReadOnlyList<EnvProfileCell> Cells
 
     /// <summary>
     /// Where the value comes from, after its dots: the item and field a reference leads to, the item it lives on, or that several items
-    /// hold it with different values; in its place, why a run refuses it. Empty for a value typed in the project.
+    /// hold it, with one value or with different ones; in its place, why a run refuses it. Empty for a value typed in the project.
     /// </summary>
     internal string Source => IsRefused ? Selected.Note : Follows ?? Selected switch
     {
