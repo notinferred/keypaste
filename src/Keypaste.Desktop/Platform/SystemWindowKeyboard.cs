@@ -10,29 +10,29 @@ namespace Keypaste.Desktop.Platform;
 /// </summary>
 internal sealed class SystemWindowKeyboard : IWindowKeyboard
 {
-    // Sent to a window a mouse, a touch or a pen is about to make active, while the window it leaves is still in front.
-    private const uint _mouseActivate = 0x0021;
-    private const uint _pointerActivate = 0x024B;
+    private const uint _foregroundChanged = 0x0003;
+    private const uint _notKeypastes = 0x0002;
+
+    private delegate void ForegroundChanged(nint hook, uint happened, nint window, int part, int child, uint thread, uint time);
 
     // Windows can hand over a key it queued before another window came in front, but says at once which one that is; a Linux desktop may never say.
     public bool KeysProveIt => OperatingSystem.IsLinux();
 
-    public void Show(Window card, Action beforeClickTakesIt)
+    public void Show(Window card, Action inUseChanged)
     {
         ArgumentNullException.ThrowIfNull(card);
-        ArgumentNullException.ThrowIfNull(beforeClickTakesIt);
+        ArgumentNullException.ThrowIfNull(inUseChanged);
 
         if (OperatingSystem.IsWindows())
         {
-            Win32Properties.AddWndProcHookCallback(card, (nint _, uint message, nint _, nint _, ref bool _) =>
+            // A click tells a card Windows refused the keyboard nothing beforehand, since it counts as active already, so each app is noted as it comes in front.
+            ForegroundChanged changed = (_, _, _, _, _, _, _) => inUseChanged();
+            var hook = SetWinEventHook(_foregroundChanged, _foregroundChanged, 0, changed, 0, 0, _notKeypastes);
+            card.Closed += (_, _) =>
             {
-                if (message is _mouseActivate or _pointerActivate)
-                {
-                    beforeClickTakesIt();
-                }
-
-                return 0;
-            });
+                _ = UnhookWinEvent(hook);
+                GC.KeepAlive(changed);
+            };
         }
 
         card.Show();
@@ -73,6 +73,14 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
             _ = SetForegroundWindow(earlier);
         }
     }
+
+    // Calls back on the thread that asked, through its message queue.
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint SetWinEventHook(uint first, uint last, nint module, ForegroundChanged changed, uint process, uint thread, uint flags);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWinEvent(nint hook);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint GetForegroundWindow();

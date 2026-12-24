@@ -35,7 +35,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     private int _waits;
     private nint _earlier;
     private bool _asksSystem;
-    private long? _shownAt;
+    private bool _isPastFirstSecond;
     private long? _rowPressedAt;
     private ITimer? _firstSecond;
     private PixelPoint? _placed;
@@ -61,8 +61,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         Opened += (_, _) =>
         {
             Place();
-            _shownAt = _clock.GetTimestamp();
-            _firstSecond = _clock.CreateTimer(_ => UiThread.Post(ShowPrompt), null, ArmingDelay, Timeout.InfiniteTimeSpan);
+            _firstSecond = _clock.CreateTimer(_ => UiThread.Post(EndFirstSecond), null, ArmingDelay, Timeout.InfiniteTimeSpan);
         };
         Resized += (_, _) => Place();
         // Read again, as a Mac can still name the app left before while the card loses the keyboard.
@@ -155,7 +154,12 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         }
     }
 
-    private bool IsPastFirstSecond => _shownAt is { } shown && _clock.GetElapsedTime(shown) >= ArmingDelay;
+    // Not measured again by the clock, since Windows can fire a timer a few milliseconds before its time.
+    private void EndFirstSecond()
+    {
+        _isPastFirstSecond = true;
+        ShowPrompt();
+    }
 
     private void OnKeyboard()
     {
@@ -182,7 +186,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         var row = this.FindControl<Control>("CardPasswordRow")!;
 
-        if (IsArmed || !IsPastFirstSecond || !row.IsEffectivelyVisible || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+        if (IsArmed || !_isPastFirstSecond || !row.IsEffectivelyVisible || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             || !new Rect(row.Bounds.Size).Contains(e.GetPosition(row)))
         {
             return;
@@ -206,7 +210,13 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     {
         if (_form is { } form)
         {
-            form.CardAwaitsClick = IsPastFirstSecond && !_hold.IsHeld && !_asksSystem;
+            form.CardAwaitsClick = _isPastFirstSecond && !_hold.IsHeld && !_asksSystem;
+
+            // The line a screen reader was told goes with it, or it would still read it after the click.
+            if (!form.CardAwaitsClick)
+            {
+                Announcer.ClearReport(this.FindControl<Control>("CardPasswordPrompt")!);
+            }
         }
     }
 

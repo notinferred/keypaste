@@ -659,7 +659,7 @@ public sealed class WaitingListTests
             WindowInput.Drain();
 
             string[] words = [.. card.GetVisualDescendants().OfType<TextBlock>()
-                .Where(text => text is { IsEffectivelyVisible: true } && text.Bounds.Height > 0 && text.TextLayout.TextLines.Sum(line => line.Length) > 0)
+                .Where(text => text is { IsEffectivelyVisible: true } && !text.Classes.Contains("live") && text.Bounds.Height > 0 && text.TextLayout.TextLines.Sum(line => line.Length) > 0)
                 .Select(text => text.Inlines is { Count: > 0 } runs ? string.Concat(runs.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)) : text.Text!)];
             Assert.Equal(["Unlock waiting", screen.WaitingAnywhere[0].CardSentence, Strings.TypeTheVaultPassword, Strings.Unlock], words);
 

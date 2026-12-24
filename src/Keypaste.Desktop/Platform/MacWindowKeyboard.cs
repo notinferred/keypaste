@@ -40,8 +40,8 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
     // Its own answer is always current.
     public bool KeysProveIt => false;
 
-    // A click on the panel leaves the app in use as it is, so there is nothing to read before it.
-    public void Show(Window card, Action beforeClickTakesIt)
+    // A click on the panel leaves the app in use as it is, so it can still be read then.
+    public void Show(Window card, Action inUseChanged)
     {
         ArgumentNullException.ThrowIfNull(card);
 
