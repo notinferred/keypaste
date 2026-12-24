@@ -451,7 +451,6 @@ public static class Strings
     public static string EmailExample => Manager.GetString("EmailExample", CultureInfo.CurrentUICulture)!;
     public static string Empty => Manager.GetString("Empty", CultureInfo.CurrentUICulture)!;
     public static string EmptyTrash => Manager.GetString("EmptyTrash", CultureInfo.CurrentUICulture)!;
-    public static string EncryptedWithThisVaultsMasterPassword => Manager.GetString("EncryptedWithThisVaultsMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string End => Manager.GetString("End", CultureInfo.CurrentUICulture)!;
     public static string EndValuesAccess => Manager.GetString("EndValuesAccess", CultureInfo.CurrentUICulture)!;
     public static string Engine => Manager.GetString("Engine", CultureInfo.CurrentUICulture)!;
@@ -497,6 +496,7 @@ public static class Strings
     public static string ExportHoldsYourPasswords => Manager.GetString("ExportHoldsYourPasswords", CultureInfo.CurrentUICulture)!;
     public static string ExportLabel => Manager.GetString("ExportLabel", CultureInfo.CurrentUICulture)!;
     public static string ExportVaultValue => Manager.GetString("ExportVaultValue", CultureInfo.CurrentUICulture)!;
+    public static string ExportedToValueOpensWithValue => Manager.GetString("ExportedToValueOpensWithValue", CultureInfo.CurrentUICulture)!;
     public static string ExtensionNotInstalled => Manager.GetString("ExtensionNotInstalled", CultureInfo.CurrentUICulture)!;
     public static string ExtensionOlderThanValue => Manager.GetString("ExtensionOlderThanValue", CultureInfo.CurrentUICulture)!;
     public static string ExtensionValue => Manager.GetString("ExtensionValue", CultureInfo.CurrentUICulture)!;
@@ -612,6 +612,7 @@ public static class Strings
     public static string GuessedTypes => Manager.GetString("GuessedTypes", CultureInfo.CurrentUICulture)!;
     public static string GuessedTypesAgentsGetWithoutAskingHelp => Manager.GetString("GuessedTypesAgentsGetWithoutAskingHelp", CultureInfo.CurrentUICulture)!;
     public static string HardwareKey => Manager.GetString("HardwareKey", CultureInfo.CurrentUICulture)!;
+    public static string HardwareKeyFactor => Manager.GetString("HardwareKeyFactor", CultureInfo.CurrentUICulture)!;
     public static string HasAOneTimeCode => Manager.GetString("HasAOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string HasAccessUntilLockValue => Manager.GetString("HasAccessUntilLockValue", CultureInfo.CurrentUICulture)!;
     public static string HasAnAttachment => Manager.GetString("HasAnAttachment", CultureInfo.CurrentUICulture)!;
@@ -876,6 +877,7 @@ public static class Strings
     public static string MapGroupsIntoThisVault => Manager.GetString("MapGroupsIntoThisVault", CultureInfo.CurrentUICulture)!;
     public static string MarkedValue => Manager.GetString("MarkedValue", CultureInfo.CurrentUICulture)!;
     public static string MasterPassword => Manager.GetString("MasterPassword", CultureInfo.CurrentUICulture)!;
+    public static string MasterPasswordFactor => Manager.GetString("MasterPasswordFactor", CultureInfo.CurrentUICulture)!;
     public static string MatchedAttachmentValue => Manager.GetString("MatchedAttachmentValue", CultureInfo.CurrentUICulture)!;
     public static string MatchedAttachmentsValue => Manager.GetString("MatchedAttachmentsValue", CultureInfo.CurrentUICulture)!;
     public static string MatchedFieldValue => Manager.GetString("MatchedFieldValue", CultureInfo.CurrentUICulture)!;
@@ -1055,6 +1057,7 @@ public static class Strings
     public static string OpenVault => Manager.GetString("OpenVault", CultureInfo.CurrentUICulture)!;
     public static string OpenedItOnAnotherComputer => Manager.GetString("OpenedItOnAnotherComputer", CultureInfo.CurrentUICulture)!;
     public static string OpeningTheLink => Manager.GetString("OpeningTheLink", CultureInfo.CurrentUICulture)!;
+    public static string OpensWithValue => Manager.GetString("OpensWithValue", CultureInfo.CurrentUICulture)!;
     public static string OptionalTheSetupKeyOrOtpauthLink => Manager.GetString("OptionalTheSetupKeyOrOtpauthLink", CultureInfo.CurrentUICulture)!;
     public static string OrClickHereThenTypeTheVaultPassword => Manager.GetString("OrClickHereThenTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string OrTypeTheVaultPassword => Manager.GetString("OrTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
@@ -1529,6 +1532,7 @@ public static class Strings
     public static string ThisRemovesKeypasteForEveryone => Manager.GetString("ThisRemovesKeypasteForEveryone", CultureInfo.CurrentUICulture)!;
     public static string ThisVault => Manager.GetString("ThisVault", CultureInfo.CurrentUICulture)!;
     public static string ThisVaultProtectsItsPasswordWithOlderSettings => Manager.GetString("ThisVaultProtectsItsPasswordWithOlderSettings", CultureInfo.CurrentUICulture)!;
+    public static string ThisVaultsValue => Manager.GetString("ThisVaultsValue", CultureInfo.CurrentUICulture)!;
     public static string TimeDaysAgoShort => Manager.GetString("TimeDaysAgoShort", CultureInfo.CurrentUICulture)!;
     public static string TimeHourAgo => Manager.GetString("TimeHourAgo", CultureInfo.CurrentUICulture)!;
     public static string TimeHoursAgo => Manager.GetString("TimeHoursAgo", CultureInfo.CurrentUICulture)!;

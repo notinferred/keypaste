@@ -316,14 +316,45 @@ internal static class UseText
             (false, true) => Strings.BackupsStillOpenWithValueAlone,
             (true, true) => Strings.BackupsStillOpenWithValuesAlone,
         };
-        var named = factors switch
-        {
-            [var one] => one,
-            [var one, var two] => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, one, two),
-            _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueValueAndValue, factors[0], factors[1], factors[2]),
-        };
-        return string.Format(CultureInfo.CurrentCulture, format, named);
+        return string.Format(CultureInfo.CurrentCulture, format, Together(factors));
     }
+
+    private static string Together(IReadOnlyList<string> factors) => factors switch
+    {
+        [var one] => one,
+        [var one, var two] => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, one, two),
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueValueAndValue, factors[0], factors[1], factors[2]),
+    };
+
+    /// <summary>Everything a vault needs to open, which a copy of its file needs too: "this vault's master password and key file".</summary>
+    internal static string FactorsOf(Core.Vault vault)
+    {
+        List<string> factors = [];
+
+        if (vault.HasPassword)
+        {
+            factors.Add(Strings.MasterPasswordFactor);
+        }
+
+        if (vault.KeyfilePath is not null)
+        {
+            factors.Add(Strings.KeyFileFactor);
+        }
+
+        if (vault.HardwareKey is not null)
+        {
+            factors.Add(Strings.HardwareKeyFactor);
+        }
+
+        return string.Format(CultureInfo.CurrentCulture, Strings.ThisVaultsValue, Together(factors));
+    }
+
+    /// <summary>What an exported copy will open with, on the export sheet.</summary>
+    internal static string OpensWith(string factors) => string.Format(CultureInfo.CurrentCulture, Strings.OpensWithValue, factors);
+
+    /// <summary>Where the copy went and what opens it.</summary>
+    internal static string ExportedTo(string path, string factors) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ExportedToValueOpensWithValue, path, factors);
 
     /// <summary>Who sent a share, as keypaste's server attests it: "From alice@example.com".</summary>
     internal static string ShareFrom(string sender) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, sender);

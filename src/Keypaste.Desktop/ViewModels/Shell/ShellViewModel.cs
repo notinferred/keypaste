@@ -524,7 +524,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         ExportSheet = UntilLocked(
             vault,
-            close => new ExportSheetViewModel(vault.Title, open.ReadEntries().Count, () => ExportCopyOf(vault), close),
+            close => new ExportSheetViewModel(vault.Title, open.ReadEntries().Count, UseText.FactorsOf(open), () => ExportCopyOf(vault), close),
             sheet =>
             {
                 if (ReferenceEquals(ExportSheet, sheet))

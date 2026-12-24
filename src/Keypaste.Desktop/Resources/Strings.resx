@@ -1573,7 +1573,11 @@
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
   <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>
-  <data name="EncryptedWithThisVaultsMasterPassword" xml:space="preserve"><value>Encrypted with this vault's master password.</value></data>
+  <data name="OpensWithValue" xml:space="preserve"><value>Opens with {0}.</value></data>
+  <data name="ExportedToValueOpensWithValue" xml:space="preserve"><value>An encrypted copy is at {0}. It opens with {1}.</value></data>
+  <data name="ThisVaultsValue" xml:space="preserve"><value>this vault's {0}</value></data>
+  <data name="MasterPasswordFactor" xml:space="preserve"><value>master password</value></data>
+  <data name="HardwareKeyFactor" xml:space="preserve"><value>hardware key</value></data>
   <data name="KdbxExtension" xml:space="preserve"><value>.kdbx</value></data>
   <data name="ExportExtensions" xml:space="preserve"><value>.1pux .json .csv</value></data>
   <data name="PlaintextEnvOrCsv" xml:space="preserve"><value>Plaintext .env (into a project) or CSV</value></data>
