@@ -37,6 +37,7 @@
   "A70-project-variables--copy-protected",
   "A71-add-paste-variables--replace",
   "A74-items-in-stage--stage-menu",
+  "A74-items-in-stage--taken-out",
   "111-lock",
   "112-lock-keys",
   "113-lock-waiting",
@@ -99,7 +100,8 @@
   "A82-search-field--filled-1280",
   "410-narrow-1100",
   "A82-search-field--filled-1100",
-  "A82-search-field--filled-860"
+  "A82-search-field--filled-860",
+  "405-save-failed"
  ],
  "states": [
   {

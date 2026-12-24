@@ -753,7 +753,7 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>What the title bar says of the vault, the banners under it and the two countdowns.</summary>
-    private static void DrawVaultStates(Window window, ShellViewModel shell, string output)
+    private static void DrawVaultStates(Window window, ShellViewModel shell, string vault, string output)
     {
         shell.Current = Destinations.Of(DestinationKind.Entries);
         var entries = (EntriesViewModel)shell.Content!;
@@ -779,7 +779,6 @@ internal static partial class ScreenDrawing
         Words("changed on disk", StatusTone.Danger);
         SetDrawnState(shell, nameof(shell.VaultChanged), UseText.ChangedElsewhere("acme.kdbx"));
         Save(window, output, "61-title-changed-on-disk");
-
 
         var width = window.Width;
         window.Width = 720;
@@ -813,6 +812,28 @@ internal static partial class ScreenDrawing
         LetTheToastFadeIn();
         Save(window, output, "61-clipboard-countdown");
         shell.Clipboard.ClearNowCommand.Press();
+        WindowInput.Drain();
+
+        // An item's save refused while it is edited: what was typed stays, with the reason (213, 405).
+        entries.Detail!.EditCommand.Press();
+        entries.Detail.DraftUsername = "maya.ortiz@acme.dev";
+        var letSavesThrough = RefuseSaves(vault);
+
+        try
+        {
+            Wait(entries.Detail.SaveCommand.PressAsync());
+        }
+        finally
+        {
+            letSavesThrough();
+        }
+
+        WindowInput.Drain();
+        Assert.NotNull(entries.Error);
+        Assert.True(entries.Detail.IsEditing);
+        Save(window, output, "61-save-refused");
+        entries.Detail.CancelCommand.Press();
+        SetDrawnState(entries, nameof(EntriesViewModel.Error), null);
         WindowInput.Drain();
     }
 
@@ -1870,6 +1891,13 @@ internal static partial class ScreenDrawing
         popover.Generator.UseWords = false;
         popover.Generator.AvoidsLookalikes = true;
         Save(window, output, "20f-generator-more");
+
+        // Settings nothing meets: the reason, and no value to use.
+        var (uppercase, lowercase, digits, symbols) = (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols);
+        popover.Generator.Uppercase = popover.Generator.Lowercase = popover.Generator.Digits = popover.Generator.Symbols = false;
+        Assert.NotNull(popover.Generator.Error);
+        Save(window, output, "20g-generator-nothing-chosen");
+        (popover.Generator.Uppercase, popover.Generator.Lowercase, popover.Generator.Digits, popover.Generator.Symbols) = (uppercase, lowercase, digits, symbols);
         popover.UseCommand.Press();
         LetThePopoverSettle();
         entries.Detail.SaveCommand.Press();
@@ -2950,7 +2978,7 @@ internal static partial class ScreenDrawing
         window.Width = _width;
         window.Height = _height;
 
-        DrawVaultStates(window, shell, output);
+        DrawVaultStates(window, shell, demo.Path, output);
         DrawActivityStates(shell, window, demo.Home, output);
 
         shell.Current = Destinations.Of(DestinationKind.Entries);
@@ -3186,6 +3214,30 @@ internal static partial class ScreenDrawing
         Save(window, output, "46b-env-replace");
         project.CancelReplaceCommand.Press();
 
+        // The item chosen joins the stage at once; then one taken out. Each says so with Undo.
+        project.Environments[0].AddEntry.Press();
+        Wait(project.AddItemCommand.ExecuteAsync(project.EntryCandidates[0]));
+        SaveOffer("46c-env-entry-added");
+        project.SelectedProfile = "staging";
+        Wait(project.Rows.First(row => row.CanTakeOut).TakeOut!.ExecuteAsync(null));
+        SaveOffer("47-env-remove-entry");
+
+        void SaveOffer(string name)
+        {
+            WindowInput.Drain();
+            var offer = Assert.Single(shell.Toasts.Shown, toast => toast.HasOffer);
+            Save(window, output, name);
+            offer.ActCommand.Press();
+            WindowInput.Drain();
+
+            foreach (var toast in shell.Toasts.Shown.ToList())
+            {
+                toast.CloseCommand.Press();
+            }
+
+            WindowInput.Drain();
+        }
+
         // A stage with no variable yet, and a new project with none at all: the paste row is the next step.
         project.SelectedProfile = "qa";
         Save(window, output, "41h-env-empty-stage");
@@ -3318,6 +3370,11 @@ internal static partial class ScreenDrawing
         shell.ShareCommand.Press(new EntryName("Work", "aws-console"));
         var dialog = shell.Share!;
         Save(window, output, "12-items-share");
+
+        // A passphrase of the person's own, which its field asks for.
+        dialog.PassphraseChoice = SharePassphraseChoice.Typed;
+        Save(window, output, "12-items-share-passphrase");
+        dialog.PassphraseChoice = SharePassphraseChoice.None;
 
         shares.Answer = _ => FakeShareServer.Json(System.Net.HttpStatusCode.NotFound, "{\"error\":\"not found\"}");
         var creating = new TaskCompletionSource();
