@@ -66,8 +66,10 @@ public sealed class AboutCommandTests
     });
 
     /// <summary>A prompt beside the lock is no dialog of its window, and what is typed there still never lands in the password.</summary>
-    [Fact]
-    public Task Typing_in_another_window_of_keypaste_never_reaches_the_password() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Typing_in_another_window_of_keypaste_never_reaches_the_password(bool leavesForAnotherApp) => HeadlessSession.On(() =>
     {
         using var fixture = new TempVault();
         fixture.RememberSelf();
@@ -86,11 +88,23 @@ public sealed class AboutCommandTests
         var prompt = new Window { Content = typed };
         prompt.Show();
         prompt.Activate();
-        typed.Focus();
-        WindowInput.Drain();
+        WindowInput.Deactivate(main);
+        prompt.FocusManager!.Focus(null);
 
         view.FindControl<UnlockForm>("Form")!.FocusForm();
         WindowInput.Drain();
+
+        if (leavesForAnotherApp)
+        {
+            WindowInput.Deactivate(prompt);
+            WindowInput.Type(prompt, "ab");
+            Assert.Equal(0, unlock.MaskedLength);
+            prompt.Activate();
+        }
+
+        WindowInput.Type(prompt, "ab");
+        Assert.Equal(0, unlock.MaskedLength);
+        typed.Focus();
         WindowInput.Type(prompt, "ab");
         Assert.Equal(("ab", 0), (typed.Text, unlock.MaskedLength));
 

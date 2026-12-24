@@ -95,7 +95,7 @@ internal sealed partial class UnlockForm : UserControl
 
     /// <summary>
     /// Puts the keyboard in the field the form shows now, unless the field sleeps until the person presses Unlock (THREATS.md T-7). While another
-    /// of keypaste's windows, or a sheet, is over the form it waits until that closes: one element has the focus in all of keypaste's windows, so
+    /// of keypaste's windows, or a sheet, is over the form it waits until that closes or the person comes to the form's own window: one element has the focus in all of keypaste's windows, so
     /// what is typed there would land in the password.
     /// </summary>
     internal void FocusForm()
@@ -120,12 +120,14 @@ internal sealed partial class UnlockForm : UserControl
             return;
         }
 
-        if (WindowOver(window) is { } over)
+        if (window is Window own && WindowOver(own) is { } over)
         {
+            own.Activated += OnUncovered;
             over.Deactivated += OnUncovered;
             over.Closed += OnUncovered;
             _stopWaiting = () =>
             {
+                own.Activated -= OnUncovered;
                 over.Deactivated -= OnUncovered;
                 over.Closed -= OnUncovered;
             };
@@ -160,10 +162,10 @@ internal sealed partial class UnlockForm : UserControl
         _stopWaiting = null;
     }
 
-    // A dialog this window owns, whichever app is in front, or any other window of keypaste's the person is typing in.
-    private static Window? WindowOver(TopLevel window) =>
-        (window as Window)?.OwnedWindows.FirstOrDefault(owned => owned.IsVisible)
-        ?? (window as MainWindow)?.AppWindows().FirstOrDefault(other => other != window && other is { IsVisible: true, IsActive: true });
+    // A dialog this window owns, or any other open window of keypaste's until this one is the active one, so a prompt left for another app keeps the keyboard it comes back to.
+    private static Window? WindowOver(Window own) =>
+        own.OwnedWindows.FirstOrDefault(owned => owned.IsVisible)
+        ?? (own as MainWindow)?.AppWindows().FirstOrDefault(other => other != own && other.IsVisible && (other.IsActive || !own.IsActive));
 
     // Every sheet, wherever it is declared, sits on a backdrop.
     private bool IsSheetOver(Visual visual) =>
