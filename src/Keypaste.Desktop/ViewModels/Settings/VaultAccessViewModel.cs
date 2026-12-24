@@ -49,7 +49,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         _paste = paste;
 
         ConfirmCommand = new AsyncRelayCommand(ChangeAsync, () => IsConfirming && !Busy);
-        CancelCommand = new RelayCommand(Forget, () => IsConfirming && !Busy);
+        CancelCommand = new RelayCommand(BackToForm, () => IsConfirming && !Busy);
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => IsEditing && _picker is not null);
         CreateKeyfileCommand = new AsyncRelayCommand(CreateKeyfileAsync, () => IsEditing && _picker is not null);
     }
@@ -140,6 +140,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     /// <summary>Whether the form that changes what unlocks the vault is open.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsForm))]
     internal partial bool IsFormOpen { get; private set; }
 
     /// <summary>The method whose form is open in place under Unlock methods, or null while none is.</summary>
@@ -155,6 +156,9 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
     /// <summary>The master password's state in its row: needed at every unlock, or not used.</summary>
     internal string PasswordState => Now?.Password == true ? Strings.Always : Strings.Off;
+
+    /// <summary>The master password row's button: Add… while the vault has none, Change… once it has one.</summary>
+    internal string PasswordAction => Now is { Password: false } ? Strings.AddEllipsis : Strings.ChangeEllipsis;
 
     /// <summary>The key file's state in its row: off, or the file's name.</summary>
     internal string KeyfileState => Now?.Keyfile is { } keyfile ? Path.GetFileName(keyfile) : Strings.Off;
@@ -228,8 +232,19 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         Forget();
         FormMethod = method;
         IsFormOpen = true;
+        StartChange();
+    }
 
-        switch (method)
+    /// <summary>Leaves the confirmation for the form, its passwords forgotten and the change it starts chosen again.</summary>
+    private void BackToForm()
+    {
+        Forget();
+        StartChange();
+    }
+
+    private void StartChange()
+    {
+        switch (FormMethod)
         {
             case UnlockMethod.Password:
                 SetPassword = true;
@@ -254,14 +269,21 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         }
     }
 
+    /// <summary>Whether the change is being made, when one line stands in place of the form and its confirmation.</summary>
+    internal bool IsChanging => IsConfirming && Busy;
+
+    /// <summary>Whether the form's box shows, for its fields or its confirmation.</summary>
+    internal bool ShowsForm => IsFormOpen && !IsChanging;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsChanging), nameof(ShowsForm))]
+    [NotifyPropertyChangedFor(nameof(BackupCost), nameof(SaysWhatOpens), nameof(ConfirmLabel), nameof(Summary))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand), nameof(CancelCommand), nameof(ReviewCommand), nameof(ChooseKeyfileCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateKeyfileCommand))]
     internal partial bool IsConfirming { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsChanging), nameof(ShowsForm))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand), nameof(CancelCommand), nameof(ReviewCommand), nameof(ChooseKeyfileCommand))]
     [NotifyCanExecuteChangedFor(nameof(CreateKeyfileCommand))]
     internal partial bool Busy { get; private set; }
@@ -390,12 +412,51 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         }
     }
 
-    /// <summary>What the change costs the copies already taken.</summary>
-    internal string BackupCost => _session.VaultPath is { } path
-        ? $"The vault as it is now is kept in {VaultBackups.DirectoryFor(path)} before it changes. That copy, and every " +
-          $"copy already there{string.Concat(VaultBackups.Directories(path).Skip(1).Select(folder => $" and in {folder}"))}, still opens with the current password, key file and YubiKey, not the new ones. If those " +
-          "may have leaked, delete the copies."
-        : string.Empty;
+    /// <summary>What the copies already taken still open with: everything the vault opens with now, whichever part of it changes.</summary>
+    internal string BackupCost
+    {
+        get
+        {
+            if (Now is not { } now)
+            {
+                return string.Empty;
+            }
+
+            List<string> factors = [];
+
+            if (now.Password)
+            {
+                factors.Add(Strings.PasswordFactor);
+            }
+
+            if (now.Keyfile is not null)
+            {
+                factors.Add(Strings.KeyFileFactor);
+            }
+
+            if (now.Slot is not null)
+            {
+                factors.Add(Strings.YubiKey);
+            }
+
+            var replaces = (now.Password && _setPassword) || (now.Keyfile is not null && Keyfile != KeyfileChoice.Keep) || (now.Slot is not null && HardwareKey != KeyfileChoice.Keep);
+            return UseText.BackupsStillOpen(factors, alone: !replaces);
+        }
+    }
+
+    /// <summary>Whether <see cref="Summary"/> shows: a new password alone changes nothing about what the vault asks for.</summary>
+    internal bool SaysWhatOpens => Now is not { Password: true } || !SetPassword || Keyfile != KeyfileChoice.Keep || HardwareKey != KeyfileChoice.Keep;
+
+    /// <summary>The button that makes the change, named by it.</summary>
+    internal string ConfirmLabel => (_setPassword, Keyfile, HardwareKey) switch
+    {
+        (true, KeyfileChoice.Keep, KeyfileChoice.Keep) => Now is { Password: false } ? Strings.AddMasterPassword : Strings.ChangeMasterPassword,
+        (false, KeyfileChoice.Attach, KeyfileChoice.Keep) => HasKeyfile ? Strings.ChangeKeyFile : Strings.AddKeyFile,
+        (false, KeyfileChoice.Remove, KeyfileChoice.Keep) => Strings.RemoveKeyFile,
+        (false, KeyfileChoice.Keep, KeyfileChoice.Attach) => HasHardwareKey ? Strings.ChangeYubiKey : Strings.AddYubiKey,
+        (false, KeyfileChoice.Keep, KeyfileChoice.Remove) => Strings.RemoveYubiKey,
+        _ => Strings.ChangeAccess,
+    };
 
     /// <summary>Shown when a keyfile is being attached.</summary>
     internal string KeyfileWarning => Keyfile == KeyfileChoice.Attach && NewKeyfilePath is { } keyfile
@@ -604,10 +665,15 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         };
     }
 
+    /// <summary>Where a vault opened through a link keeps copies besides its own folder, which a person deleting them has to find too.</summary>
+    private string OlderCopies => _session.VaultPath is { } path && VaultBackups.Directories(path).Skip(1).ToList() is { Count: > 0 } folders
+        ? $" Older copies are also in {string.Join(" and in ", folders)}."
+        : string.Empty;
+
     private string Explain(AccessChangeResult result) => result.Outcome switch
     {
         AccessChangeOutcome.Changed =>
-            $"Changed. {Factors} The previous version is kept at {result.Result?.Kept?.Path}, and opens with the old password, key file and YubiKey.",
+            $"Changed. {Factors} The previous version is kept at {result.Result?.Kept?.Path}, and opens with the old password, key file and YubiKey.{OlderCopies}",
         AccessChangeOutcome.WrongCurrentSecret => "That isn't the vault's current password. Nothing was changed. Type it again.",
         AccessChangeOutcome.Locked => "The vault locked before the change was made. Nothing was changed. Unlock it, then try again.",
         AccessChangeOutcome.ChangedAndLocked => string.Empty,
@@ -791,6 +857,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(Now));
         OnPropertyChanged(nameof(Factors));
         OnPropertyChanged(nameof(PasswordState));
+        OnPropertyChanged(nameof(PasswordAction));
         OnPropertyChanged(nameof(KeyfileState));
         OnPropertyChanged(nameof(KeyfileIsOn));
         OnPropertyChanged(nameof(KeyfileAction));

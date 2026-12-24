@@ -152,10 +152,7 @@ public sealed class BrowserHostTests
             Assert.Equal("on=false other=false status=Not installed program=none", status[browser]);
         }
 
-        Assert.Contains(
-            "browser-shared " + (OperatingSystem.IsLinux() ? string.Empty : "Chrome and Brave read one setting, so they turn on and off together. ")
-                + "Firefox and LibreWolf read one setting, so they turn on and off together.",
-            app.Driver.Output);
+        Assert.DoesNotContain(app.Driver.Output, line => line.StartsWith("browser-shared ", StringComparison.Ordinal));
 
         // The extension is found in a profile of the browser's own folder; a profile without it is a browser it isn't installed in.
         Directory.CreateDirectory(Path.Combine(roots.ProfileFolder("chrome"), "Default", "Extensions", _chrome));
@@ -215,7 +212,7 @@ public sealed class BrowserHostTests
 
         Assert.Equal($"on=false other=true status=Not installed program={other}", Status(app, ref statuses)["chromium"]);
         Assert.StartsWith("browser-off chromium not offered:", app.Act("browser-off chromium"), StringComparison.Ordinal);
-        Assert.Equal($"browser-on chromium confirm: Turning on replaces {other} for Chromium, and keypaste can't put it back.", app.Act("browser-on chromium"));
+        Assert.Equal($"browser-on chromium confirm: Replaces {other} for Chromium, and keypaste can't put it back.", app.Act("browser-on chromium"));
         Assert.Equal(otherBytes, File.ReadAllBytes(otherManifest));
         Assert.Equal(OperatingSystem.IsWindows() ? otherManifest : null, roots.ReadChromiumKey());
 

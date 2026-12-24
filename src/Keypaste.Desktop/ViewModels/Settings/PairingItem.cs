@@ -18,10 +18,13 @@ internal sealed partial class PairingItem(string name, BrowserIdentity browser, 
     /// <summary>The build that paired, with its extension ID.</summary>
     internal string Identity { get; } = browser.Described;
 
-    /// <summary>The pairing's name, the build, and what the row leaves out of its version so the last use stays whole: shown on pointing at the row.</summary>
-    internal string Tip { get; } = note.Length == 0 ? $"{name}\n{browser.Described}" : $"{name}\n{browser.Described}\n{note}";
+    /// <summary>The moment of its last use, or empty when it has none.</summary>
+    internal string Seen { get; init; } = string.Empty;
 
-    /// <summary>The browser, its extension's version and its last use: Chrome · extension 1.0.3 · last used 2026-11-17 14:02.</summary>
+    /// <summary>The pairing's name, the build, the moment of its last use and what the row leaves out of its version: shown on pointing at the row.</summary>
+    internal string Tip => string.Join('\n', new[] { Name, Identity, Seen, note }.Where(line => line.Length > 0));
+
+    /// <summary>The browser, its extension's version and its last use: Chrome · extension 1.0.3 · used yesterday.</summary>
     internal string Summary { get; } = extension.Length == 0 ? $"{browser.Browser} · {used}" : $"{browser.Browser} · {extension} · {used}";
 
     /// <summary>The browser that paired, the row's name: Chrome.</summary>

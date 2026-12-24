@@ -112,7 +112,7 @@ public sealed class CrashReportScreensTests : IDisposable
         var diagnostics = new DiagnosticsViewModel(_session, _fixture.Home, _crashes);
 
         Assert.True(diagnostics.HasCrashReports);
-        Assert.Equal(waiting.Select(report => report.Text), diagnostics.Reports.Select(row => row.Json));
+        Assert.Equal(waiting.Select(report => report.Text), diagnostics.Reports.Select(row => AsSent(row.Json)));
         Assert.Equal(
             "2 crash reports are waiting to be sent. This copy of keypaste was not built as one of its packages, so it sends none of them.",
             diagnostics.ReportsSummary);
@@ -126,7 +126,7 @@ public sealed class CrashReportScreensTests : IDisposable
 
         diagnostics.Reports[0].DeleteCommand.Press();
 
-        Assert.Equal([waiting[1].Text], diagnostics.Reports.Select(row => row.Json));
+        Assert.Equal([waiting[1].Text], diagnostics.Reports.Select(row => AsSent(row.Json)));
         Assert.Equal([waiting[1].Text], _crashes.Waiting().Select(report => report.Text));
         Assert.StartsWith("1 crash report is waiting to be sent.", diagnostics.ReportsSummary, StringComparison.Ordinal);
 
@@ -135,6 +135,9 @@ public sealed class CrashReportScreensTests : IDisposable
         Assert.Empty(diagnostics.Reports);
         Assert.Equal("No crash reports are waiting to be sent.", diagnostics.ReportsSummary);
     }
+
+    // The sheet's lines without what sets them out, which is what the request carries.
+    private static string AsSent(string lines) => string.Concat(lines.Split('\n').Select(line => line.TrimStart(' '))).Replace("\": ", "\":", StringComparison.Ordinal);
 
     [Fact]
     public void A_waiting_report_reads_as_its_day_and_exception_and_View_opens_and_closes_its_json()
@@ -149,6 +152,7 @@ public sealed class CrashReportScreensTests : IDisposable
         Assert.Equal($"Crash on {day}", row.Named);
         Assert.Equal("InvalidOperationException", row.Kind);
         Assert.Equal($"Crash on {day} · InvalidOperationException", row.Title);
+        Assert.Equal(($"Crash on {day}", "{\n  \"schema\": "), (row.Heading, row.Json[..14]));
         Assert.False(row.IsViewing);
         row.ViewCommand.Press();
         Assert.True(row.IsViewing);

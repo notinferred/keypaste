@@ -37,7 +37,7 @@
                 <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Vault}">
                   <SelectableTextBlock Classes="cell mono" Text="{Binding VaultPath}" ToolTip.Tip="{Binding VaultPath}" />
                 </ctl:FieldRow>
-                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.KeypasteHome}">
+                <ctl:FieldRow Classes="boxed" Classes.tall="{Binding HomeIsOverridden}" Label="{x:Static res:Strings.KeypasteHome}">
                   <StackPanel Classes="cell-lines">
                     <SelectableTextBlock Name="HomePath" Classes="cell mono" Text="{Binding HomePath}" ToolTip.Tip="{Binding HomePath}" />
                     <TextBlock Name="HomeOverride" Classes="cell-note" Text="{x:Static res:Strings.SetByKeypasteHome}" IsVisible="{Binding HomeIsOverridden}" />
@@ -107,18 +107,21 @@
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="settingsvm:CrashReportRow">
           <ctl:WindowSheet Name="CrashReportSheet" TakesKeyboard="True" IsOpen="{Binding IsViewing}">
-            <!-- Undrawn, built from DESIGN's sheet. -->
+            <!-- A35: what the report holds, set out in the box of lines to read. -->
             <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding CloseViewCommand}">
               <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="{StaticResource KpReportTitleMargin}" Text="{Binding Title}" />
+                <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Text="{Binding Heading}" />
+                <TextBlock DockPanel.Dock="Top" Classes="sheet-sub" Margin="{StaticResource KpReportSubMargin}" Text="{x:Static res:Strings.WhatKeypasteSends}" />
                 <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="{StaticResource KpReportFootMargin}">
                   <StackPanel Grid.Column="1">
                     <Button Classes="primary" Content="{x:Static res:Strings.Done}" Command="{Binding CloseViewCommand}" />
                   </StackPanel>
                 </Grid>
-                <ScrollViewer Classes="sheet-scroll">
-                  <SelectableTextBlock Name="CrashReportJson" Classes="mono secondary size-12" TextWrapping="Wrap" Text="{Binding Json}" />
-                </ScrollViewer>
+                <ctl:BoxedTable Classes="diff">
+                  <ScrollViewer Classes="sheet-scroll">
+                    <SelectableTextBlock Name="CrashReportJson" Classes="diff-lines plain" Text="{Binding Json}" />
+                  </ScrollViewer>
+                </ctl:BoxedTable>
               </DockPanel>
             </ctl:SheetBox>
           </ctl:WindowSheet>

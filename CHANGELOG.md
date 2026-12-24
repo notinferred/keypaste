@@ -55,6 +55,10 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Changing how a vault opens:** The form in Settings opens under Unlock methods with one field over the other. Before it changes anything, it names everything older backups still open with and says to delete them if that may have leaked, and its button names the change. Cancel there gives the form back, ready to type in again.
+- **Reduce transparency takes the picture away:** On a Mac, Settings › General › Reduce transparency now also draws the window on a plain ground, without the picture behind it.
+- **Paired browsers in Settings:** Settings › Browser says how long ago each paired browser was last used, "used yesterday", with the moment in its tooltip, and lists only the browsers on this computer.
+- **A crash report reads line by line:** Diagnostics › View sets out what keypaste would send one value a line, where it was one unbroken block.
 - **A refused update says why once:** When keypaste refuses a download, the notice says why in one line and Settings › About says the version is available, where both gave the same long reason. Update now is gone for a file that was refused; Check for updates stays in reach and downloads it afresh. Once you close the notice, Settings gives the reason and Open keypaste.com.
 - **A share whose link is used up says so.** Once a share link's last view is spent, its sheet warns above Close that closing without saving loses the login or item, instead of only asking after you press Close.
 - **Sidebar order.** Trash moves up under All items and Favorites. A line sets Projects and Folders apart from them, and another line sets apart Security, Agents and Settings, which stay in view as a long list of folders scrolls. The strip of icons keeps the same order and lines.

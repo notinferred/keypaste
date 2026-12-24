@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Avalonia.Automation.Peers;
@@ -11,6 +12,7 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Cards;
@@ -43,7 +45,7 @@ public sealed partial class BrowserPairingTests
     public Task A_request_to_pair_shows_the_code_at_once_pairs_under_the_name_typed_and_Settings_lists_it() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        using var browserFill = new BrowserFillViewModel(app.Authority, clock: app.Clock);
         Assert.True(browserFill.HasNoRows);
 
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
@@ -69,8 +71,20 @@ public sealed partial class BrowserPairingTests
 
         var row = Assert.Single(browserFill.Rows);
         Assert.Equal(("work laptop", "keypaste's extension from the Chrome Web Store (kabnajpeogcbndlfgibmhiichfkgpdla)"), (row.Name, row.Identity));
-        Assert.StartsWith("Chrome · last used", row.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Chrome · used just now", row.Summary, StringComparison.Ordinal);
     });
+
+    [Theory]
+    [InlineData("2026-12-13 14:00", "used just now")]
+    [InlineData("2026-12-13 11:00", "used 3 hours ago")]
+    [InlineData("2026-12-12 23:00", "used 15 hours ago")]
+    [InlineData("2026-12-12 09:00", "used yesterday")]
+    [InlineData("2026-12-11 18:00", "used 2 days ago")]
+    [InlineData("2026-12-08 14:00", "used 5 days ago")]
+    public void A_last_use_reads_as_how_long_ago_it_was(string at, string said) =>
+        Assert.Equal(said, UseText.UsedAgo(Local(at), Local("2026-12-13 14:00")));
+
+    private static DateTimeOffset Local(string at) => new(DateTime.SpecifyKind(DateTime.Parse(at, CultureInfo.InvariantCulture), DateTimeKind.Local));
 
     [Fact]
     public Task Pair_stays_disarmed_for_a_name_another_pairing_has_and_Deny_pairs_nothing() => HeadlessSession.On(async () =>
@@ -178,19 +192,56 @@ public sealed partial class BrowserPairingTests
         Assert.False(unseen.CanUpdate);
         Assert.DoesNotContain("extension", unseen.Summary, StringComparison.Ordinal);
         Assert.DoesNotContain("extension", throughOldRelay.Summary, StringComparison.Ordinal);
-        Assert.StartsWith("Chrome · old extension · last used ", tooOld.Summary, StringComparison.Ordinal);
+        Assert.StartsWith("Chrome · old extension · used ", tooOld.Summary, StringComparison.Ordinal);
         Assert.Contains($"\nIts extension is older than {first}, which first says its version.", tooOld.Tip, StringComparison.Ordinal);
         Assert.Equal(BrowserIdentity.ChromeWebStore.Described, tooOld.Identity);
         Assert.Equal(ExtensionVersions.FirstReporting <= ExtensionVersions.Expected, tooOld.CanUpdate);
         Assert.True(behind.CanUpdate);
-        Assert.StartsWith($"Chrome · extension {older} · last used ", behind.Summary, StringComparison.Ordinal);
+        Assert.StartsWith($"Chrome · extension {older} · used ", behind.Summary, StringComparison.Ordinal);
         Assert.EndsWith($"\nkeypaste expects extension {expected} or later.", behind.Tip, StringComparison.Ordinal);
         Assert.Equal(
             "The browser updates the extension from its store within a few hours. To update now, open chrome://extensions (brave://extensions in Brave), turn on Developer mode and press Update.",
             browserFill.Message);
         Assert.False(current.CanUpdate);
-        Assert.StartsWith($"Chrome · extension {expected} · last used ", current.Summary, StringComparison.Ordinal);
+        Assert.StartsWith($"Chrome · extension {expected} · used ", current.Summary, StringComparison.Ordinal);
         Assert.Equal(BrowserIdentity.ChromeWebStore.Described, current.Identity);
+    });
+
+    /// <summary>A paired browser's row keeps room for the buttons it can show itself, not for another row's, and pointing at it moves nothing.</summary>
+    [Fact]
+    public Task A_paired_browser_keeps_room_for_its_own_buttons_alone() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "behind");
+        await PairAsync(app, "current");
+        await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
+        var older = new Version(ExtensionVersions.Expected.Major, ExtensionVersions.Expected.Minor, ExtensionVersions.Expected.Build - 1).ToString(3);
+        await link.CheckAsync(Check(app, "behind") with { ExtensionVersion = older }, Token);
+        await link.CheckAsync(Check(app, "current") with { ExtensionVersion = ExtensionVersions.Shown(ExtensionVersions.Expected) }, Token);
+        using var browserFill = new BrowserFillViewModel(app.Authority);
+        using var settings = new SettingsViewModel(app.Authority.Session, app.Home, new DesktopPreferences(app.Home)) { BrowserFill = browserFill, Section = SettingsSectionChoice.Browser };
+        var window = new Window { Width = 720, Height = 700, Content = new SettingsView { DataContext = settings } };
+        window.Show();
+        WindowInput.Drain();
+
+        try
+        {
+            FieldRow Row(string name) => window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.DataContext is PairingItem item && item.Name == name);
+            double Room(string name) => Assert.IsType<Panel>(Row(name).Content).Bounds.Width;
+            var update = Row("behind").GetVisualDescendants().OfType<Button>().Single(button => button.IsVisible && Equals(button.Content, Strings.UpdateEllipsis));
+            var atRest = Room("current");
+
+            Assert.True(atRest >= Room("behind") + update.Bounds.Width, $"{atRest} of room beside a row with Update… has {Room("behind")}");
+
+            WindowInput.Hover(window, Row("current"));
+
+            Assert.True(HoverActions.GetActive(Row("current")));
+            Assert.Equal(atRest, Room("current"));
+        }
+        finally
+        {
+            window.Close();
+        }
     });
 
     /// <summary>

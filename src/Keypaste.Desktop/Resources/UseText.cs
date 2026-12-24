@@ -118,6 +118,16 @@ internal static class UseText
     /// <summary>A pairing's extension version, as its row in Settings › Browser says it: <c>extension 1.0.3</c>.</summary>
     internal static string Extension(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionValue, version);
 
+    /// <summary>When a pairing was last used, as its row says it: "used just now", "used 3 hours ago", "used yesterday" or "used 5 days ago".</summary>
+    internal static string UsedAgo(DateTimeOffset at, DateTimeOffset now)
+    {
+        var days = (now.ToLocalTime().Date - at.ToLocalTime().Date).Days;
+
+        return now - at < TimeSpan.FromDays(1) ? string.Format(CultureInfo.CurrentCulture, Strings.UsedValue, AgoInWords(at, now))
+            : days <= 1 ? Strings.UsedYesterday
+            : string.Format(CultureInfo.CurrentCulture, Strings.UsedValue, string.Format(CultureInfo.CurrentCulture, Strings.DaysAgo, days));
+    }
+
     /// <summary>Why a pairing's row says old extension, in its tooltip.</summary>
     internal static string ExtensionOlderThan(string version) => string.Format(CultureInfo.CurrentCulture, Strings.ExtensionOlderThanValue, version);
 
@@ -287,6 +297,25 @@ internal static class UseText
 
     /// <summary>What closing loses once a share's last view is spent.</summary>
     internal static string ShareUsedUp(bool isLogin) => isLogin ? Strings.ShareUsedUpLogin : Strings.ShareUsedUpItem;
+
+    /// <summary>What copies of a vault still open with after a change: all the vault had, and that alone where the change only adds to it.</summary>
+    internal static string BackupsStillOpen(IReadOnlyList<string> factors, bool alone)
+    {
+        var format = (factors.Count > 1, alone) switch
+        {
+            (false, false) => Strings.BackupsStillOpenWithValue,
+            (true, false) => Strings.BackupsStillOpenWithValues,
+            (false, true) => Strings.BackupsStillOpenWithValueAlone,
+            (true, true) => Strings.BackupsStillOpenWithValuesAlone,
+        };
+        var named = factors switch
+        {
+            [var one] => one,
+            [var one, var two] => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, one, two),
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueValueAndValue, factors[0], factors[1], factors[2]),
+        };
+        return string.Format(CultureInfo.CurrentCulture, format, named);
+    }
 
     /// <summary>Who sent a share, as keypaste's server attests it: "From alice@example.com".</summary>
     internal static string ShareFrom(string sender) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, sender);

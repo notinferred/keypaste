@@ -305,6 +305,40 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpChoiceGap}" />
   </Style>
+  <!-- In a boxed table a field's label is small and quiet, 4 over its input of 34, one field 14 under the other, and the buttons 16 under the last. -->
+  <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack">
+    <Setter Property="Spacing" Value="{StaticResource KpFormLabelGap}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack > TextBlock.label">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack > ctl|MaskedInput">
+    <Setter Property="MinHeight" Value="{StaticResource KpFormFieldHeight}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-body.fields">
+    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.form-fields > StackPanel.form-buttons.end">
+    <Setter Property="Margin" Value="{StaticResource KpFormEndMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable.padded StackPanel.form-body > StackPanel.form-buttons.end">
+    <Setter Property="Margin" Value="{StaticResource KpFormAnswerMargin}" />
+  </Style>
+  <!-- The form 10 under the table it belongs to, and the line that stands in its place 12 under. -->
+  <Style Selector="ctl|BoxedTable.padded.under-table">
+    <Setter Property="Margin" Value="{StaticResource KpFormUnderTableMargin}" />
+  </Style>
+  <Style Selector="StackPanel.section > StackPanel.busy-line">
+    <Setter Property="Margin" Value="{StaticResource KpBusyUnderTableMargin}" />
+  </Style>
+  <!-- A warning at the head of a form's question: its sign, 9 on its words. -->
+  <Style Selector="Grid.warn-line > ctl|KpIcon">
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
+    <Setter Property="Margin" Value="{StaticResource KpNoteIconGap}" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
   <!-- What a sheet shows that may run long, a crash report's JSON, scrolling past 420. -->
   <Style Selector="ScrollViewer.sheet-scroll">
     <Setter Property="MaxHeight" Value="{StaticResource KpSheetScrollHeight}" />

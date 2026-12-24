@@ -19,15 +19,18 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
 {
     private readonly AppAuthority _authority;
     private readonly Action<Action> _post;
+    private readonly TimeProvider _clock;
 
     /// <param name="authority">The app's authority, which pairs browsers for each unlock.</param>
     /// <param name="post">Runs an action on the UI thread, or null to run it where a pairing lands.</param>
-    internal BrowserFillViewModel(AppAuthority authority, Action<Action>? post = null)
+    /// <param name="clock">What a last use is measured from, or null for the system's.</param>
+    internal BrowserFillViewModel(AppAuthority authority, Action<Action>? post = null, TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(authority);
 
         _authority = authority;
         _post = post ?? (run => run());
+        _clock = clock ?? TimeProvider.System;
 
         AskRemoveCommand = new RelayCommand<PairingItem>(row => SetConfirming(row, true), row => row is not null);
         CancelRemoveCommand = new RelayCommand<PairingItem>(row => SetConfirming(row, false), row => row is not null);
@@ -156,7 +159,7 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
     private IReadOnlyList<PairingItem> Read() =>
         [.. _authority.Pairings().Select(row => Item(row, row.ExtensionVersion is { } version && ExtensionVersions.IsBehind(version)))];
 
-    private static PairingItem Item(PairingRow row, bool behind)
+    private PairingItem Item(PairingRow row, bool behind)
     {
         var (extension, note) = row.ExtensionVersion switch
         {
@@ -170,10 +173,13 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
             note = (note + " " + UseText.KeypasteExpectsExtension(ExtensionVersions.Shown(ExtensionVersions.Expected))).TrimStart();
         }
 
-        return new PairingItem(row.Pairing.Id, row.Pairing.Identity, Used(row), extension, note, behind);
+        return new PairingItem(row.Pairing.Id, row.Pairing.Identity, Used(row), extension, note, behind) { Seen = Seen(row) };
     }
 
-    private static string Used(PairingRow row) => row.LastUsed is { } at
-        ? "last used " + PersonTime.Moment(at.ToLocalTime())
+    private string Used(PairingRow row) => row.LastUsed is { } at
+        ? UseText.UsedAgo(at, _clock.GetUtcNow())
         : "paired " + PersonTime.Date(row.Pairing.Created.ToLocalTime());
+
+    // The row rounds a last use to a day, so its tooltip keeps the moment.
+    private static string Seen(PairingRow row) => row.LastUsed is { } at ? "last used " + PersonTime.Moment(at.ToLocalTime()) : string.Empty;
 }

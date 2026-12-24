@@ -180,7 +180,7 @@ public sealed class VaultAccessTests : IDisposable
     }
 
     [Fact]
-    public void A_change_through_a_link_names_the_folder_beside_the_link_that_still_holds_copies()
+    public async Task A_change_through_a_link_names_the_folder_beside_the_link_that_still_holds_copies()
     {
         var link = Path.Combine(_directory, "linked.kdbx");
         try
@@ -203,10 +203,54 @@ public sealed class VaultAccessTests : IDisposable
         using var settings = Settings(session);
         var access = settings.Access;
         Enter(access, _master, _later);
-        access.ReviewCommand.Press();
+        await Confirm(access);
 
-        Assert.Contains($"kept in {VaultBackups.DirectoryFor(link)} before", access.BackupCost, StringComparison.Ordinal);
-        Assert.Contains($"and in {beside},", access.BackupCost, StringComparison.Ordinal);
+        Assert.Contains($"kept at {VaultBackups.DirectoryFor(link)}", _said.Last, StringComparison.Ordinal);
+        Assert.EndsWith($"Older copies are also in {beside}.", _said.Last, StringComparison.Ordinal);
+    }
+
+    /// <summary>The confirmation names what older copies still open with, only what this vault has, and its button names the change.</summary>
+    [Fact]
+    public async Task The_confirmation_says_what_older_copies_open_with_and_names_the_change()
+    {
+        using var session = Unlocked(_master);
+
+        using (var adding = Settings(session))
+        {
+            var access = adding.Access;
+            _picker.KeyfilePath = _keyA;
+            Enter(access, _master);
+            await access.ChooseKeyfileCommand.PressAsync();
+            Says(access, "Backups still open with the current password alone. If it may have leaked, delete them.", "Add key file", saysWhatOpens: true);
+            await access.ChangeAsync();
+        }
+
+        using (var replacing = Settings(session))
+        {
+            var access = replacing.Access;
+            _picker.KeyfilePath = _keyB;
+            Enter(access, _master);
+            await access.ChooseKeyfileCommand.PressAsync();
+            Says(access, "Backups still open with the current password and key file. If they may have leaked, delete them.", "Change key file", saysWhatOpens: true);
+        }
+
+        using (var both = Settings(session))
+        {
+            var access = both.Access;
+            Enter(access, _master, _later);
+            Says(access, "Backups still open with the current password and key file. If they may have leaked, delete them.", "Change master password", saysWhatOpens: false);
+            access.CancelCommand.Press();
+            Enter(access, _master, _later);
+            access.RemoveKeyfile = true;
+            Says(access, "Backups still open with the current password and key file. If they may have leaked, delete them.", "Change access", saysWhatOpens: true);
+        }
+
+        static void Says(VaultAccessViewModel access, string cost, string label, bool saysWhatOpens)
+        {
+            access.ReviewCommand.Press();
+            Assert.True(access.IsConfirming);
+            Assert.Equal((cost, label, saysWhatOpens), (access.BackupCost, access.ConfirmLabel, access.SaysWhatOpens));
+        }
     }
 
     [Fact]
@@ -220,8 +264,9 @@ public sealed class VaultAccessTests : IDisposable
         access.ReviewCommand.Press();
 
         Assert.True(access.IsConfirming);
-        Assert.Contains(VaultBackups.DirectoryFor(_vaultPath), access.BackupCost, StringComparison.Ordinal);
-        Assert.Contains("still opens with the current password", access.BackupCost, StringComparison.Ordinal);
+        Assert.Equal("Backups still open with the current password. If it may have leaked, delete them.", access.BackupCost);
+        Assert.Equal("Change master password", access.ConfirmLabel);
+        Assert.False(access.SaysWhatOpens);
 
         await access.ChangeAsync();
 
@@ -452,6 +497,61 @@ public sealed class VaultAccessTests : IDisposable
         Assert.Equal(0, access.NewMaskedLength);
         Assert.Equal(0, access.ConfirmMaskedLength);
         Assert.Equal(before, Snapshot());
+    }
+
+    /// <summary>A vault that opens with its key file alone adds its first master password: nothing there is called a change of one, and its backups open with the key file.</summary>
+    [Fact]
+    public void A_first_master_password_is_added_not_changed()
+    {
+        ForeignEdit.InFile(_vaultPath, _master, database =>
+        {
+            database.MasterKey = new KeePassLib.Keys.CompositeKey();
+            database.MasterKey.AddUserKey(new KeePassLib.Keys.KcpKeyFile(_keyA));
+        });
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, [], _keyA));
+        using var settings = Settings(session);
+        var access = settings.Access;
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        Enter(access, string.Empty, _later);
+        access.ReviewCommand.Press();
+
+        Assert.Equal("Add master password", access.ConfirmLabel);
+        Assert.Equal("Backups still open with the current key file alone. If it may have leaked, delete them.", access.BackupCost);
+    }
+
+    /// <summary>Cancel on the confirmation gives the form back as it opened: the passwords gone, and the new one can be typed again and reviewed.</summary>
+    [Fact]
+    public void A_cancelled_confirmation_gives_the_form_back_ready_for_another_password()
+    {
+        using var session = Unlocked(_master);
+        using var settings = Settings(session);
+        var access = settings.Access;
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        TypeAll();
+        access.ReviewCommand.Press();
+        access.CancelCommand.Press();
+
+        Assert.True(access is { ShowsForm: true, IsEditing: true, ChangesPassword: true });
+        Assert.Equal((0, 0, 0), (access.CurrentMaskedLength, access.NewMaskedLength, access.ConfirmMaskedLength));
+        Assert.False(access.ReviewCommand.CanExecute(null));
+
+        TypeAll();
+        Assert.True(access.ReviewCommand.CanExecute(null));
+
+        void TypeAll()
+        {
+            foreach (var c in _master)
+            {
+                access.TypeCurrent(c);
+            }
+
+            foreach (var c in _later)
+            {
+                access.TypeNew(c);
+                access.TypeConfirm(c);
+            }
+        }
     }
 
     [Fact]
