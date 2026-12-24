@@ -9,8 +9,8 @@
 # sign-macos.sh signs the bundle under the hardened runtime with KEYPASTE_MACOS_IDENTITY, ad hoc by default, and the
 # notarize.yml notarizes the zip. ditto zips the bundle, keeping its modes in a format notarytool also accepts, and the bundle is then
 # checked as unzipped from that archive: its seal holds and refuses a changed byte, and a --selftest started through
-# LaunchServices, like the keypaste's doctor, must derive with the libargon2.1.dylib beside it. A --selftest-card started
-# the same way must find the unlock card a panel, which needs a session with a display.
+# LaunchServices, like the keypaste's doctor, must derive with the libargon2.1.dylib beside it. check-macos-card.sh then holds
+# its unlock card to being a panel.
 #
 # Build logs go to stderr; the path of the archive is the only line on stdout.
 #
@@ -117,14 +117,6 @@ grep -q '^keypaste-app: notifications allowed$' "$work/launched" \
   || die "the bundle's add to the notification center was never answered: $(cat "$work/launched")"
 cat "$work/launched" >&2
 
-# The card is made, never shown. The app's own words decide, so one that never started, hung or had no display fails here.
-: > "$work/card"
-: > "$work/card.err"
-perl -e 'alarm shift; exec @ARGV' 60 open -W -n -g --stdout "$work/card" --stderr "$work/card.err" "$unzipped/keypaste.app" --args --selftest-card 2> "$work/open.err" || true
-grep -qx 'keypaste-app: the unlock card is a panel' "$work/card" || {
-  pkill -f "$unzipped/keypaste.app/Contents/MacOS/" || true
-  die "the bundle's unlock card was not shown to be a panel that can take the keyboard: $(cat "$work/card" "$work/card.err" "$work/open.err")"
-}
-cat "$work/card" >&2
+"$ROOT/scripts/check-macos-card.sh" "$unzipped/keypaste.app" >&2
 
 echo "$out/$NAME"

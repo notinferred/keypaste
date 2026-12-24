@@ -91,6 +91,9 @@ jobs:
       # fails neither ci ok nor the run; 'true' makes it block like every other job, once ci-verdict.sh counts 10 green
       # runs in a row on main.
       install_acts_blocks: 'false'
+      # The same switch for macos-card, which a tag's run has too: with 'true', take it out of require-green-gates.sh's
+      # advisory jobs as well.
+      macos_card_blocks: 'false'
       # The one condition for signing and attesting packages: a push of a v* tag, and main's weekly schedule, which
       # proves signing still works between releases. A push to main, a dispatch and every other event package unsigned;
       # adding an event here signs its packages too.
@@ -817,6 +820,37 @@ jobs:
       KEYPASTE_CRASH_URL: none
     steps: *package-steps
 
+  # The bundle this run packaged, on the first macOS whose AppKit puts a class of its own on the windows of an app that names
+  # its SDK. The package jobs run on macOS 15, where a card that this keeps from becoming a panel still becomes one.
+  # plan's macos_card_blocks decides whether a failure here fails ci ok and the run.
+  macos-card:
+    name: macos-card (macos-26)
+    needs: [plan, package, package-signed]
+    if: ${{ !cancelled() && (needs.package.result == 'success' || needs.package-signed.result == 'success') }}
+    continue-on-error: ${{ needs.plan.outputs.macos_card_blocks != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-macos-card.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: macos-bundle-osx-arm64
+          path: ${{ runner.temp }}/bundle
+
+      - name: Make the bundle's unlock card and hold it to being a panel
+        shell: bash
+        run: |
+          set -euo pipefail
+          ditto -x -k "$RUNNER_TEMP/bundle/keypaste.app.zip" "$RUNNER_TEMP/app"
+          scripts/check-macos-card.sh "$RUNNER_TEMP/app/keypaste.app"
+
   # This run's Linux package installed on a fresh runner, then the install exercise and the desktop acts through
   # install-desktop.yml. A tag's packages carry no -dryrun suffix and are installed by install-desktop.yml's own dispatch.
   # plan's install_acts_blocks decides whether a failure here fails ci ok and the run.
@@ -1021,7 +1055,7 @@ jobs:
   ok:
     name: ci ok
     if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') && !startsWith(github.head_ref, 'release/')) && needs.push-run.outputs.found != 'false' }}
-    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, targets, desktop, extension, desktop-macos, package, package-signed, macos-card, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) && 3 || 120 }}
     # Reading the run's jobs and their annotations, to label each failure.
@@ -1030,7 +1064,7 @@ jobs:
       actions: read
       checks: read
     env:
-      KEYPASTE_ADVISORY_JOBS: ${{ needs.plan.outputs.install_acts_blocks == 'true' && 'branded-browsers cultures-full scaled-tests' || 'branded-browsers cultures-full scaled-tests install-acts' }}
+      KEYPASTE_ADVISORY_JOBS: branded-browsers cultures-full scaled-tests${{ needs.plan.outputs.install_acts_blocks != 'true' && ' install-acts' || '' }}${{ needs.plan.outputs.macos_card_blocks != 'true' && ' macos-card' || '' }}
     steps:
       - name: Report the push run's ci ok for the same commit
         if: ${{ !(github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/')) }}
@@ -1097,12 +1131,13 @@ jobs:
         shell: bash
         env:
           INSTALL_ACTS: ${{ needs.install-acts.result }}
+          MACOS_CARD: ${{ needs.macos-card.result }}
           BRANDED_BROWSERS: ${{ needs.branded-browsers.result }}
           CULTURES_FULL: ${{ needs.cultures-full.result }}
           SCALED_TESTS: ${{ needs.scaled-tests.result }}
         run: |
           ran=false
-          for result in "$INSTALL_ACTS" "$BRANDED_BROWSERS" "$CULTURES_FULL" "$SCALED_TESTS"; do
+          for result in "$INSTALL_ACTS" "$MACOS_CARD" "$BRANDED_BROWSERS" "$CULTURES_FULL" "$SCALED_TESTS"; do
             case "$result" in ''|skipped) ;; *) ran=true ;; esac
           done
           echo "ran=$ran" >> "$GITHUB_OUTPUT"
@@ -1117,7 +1152,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # Labels only; the verdict above is already decided. On a rerun it also names each flake, a job that failed before
-      # and passed now; for install-acts while advisory, it counts its green runs in a row.
+      # and passed now; for install-acts and macos-card while advisory, it counts their green runs in a row.
       - name: Label each failed job, with its rerun or reproduce command
         if: always() && (steps.verdict.outcome == 'failure' || steps.advisory.outputs.ran == 'true' || github.run_attempt != '1')
         continue-on-error: true
@@ -1133,7 +1168,7 @@ jobs:
   # On main's schedule only, so a branch's failure opens no issue: one open issue per advisory job, labelled
   # ci-advisory, commented with each failed run and closed when the job passes again. Only it may write issues.
   advisory-report:
-    needs: [ok, install-acts, branded-browsers, cultures-full, scaled-tests]
+    needs: [ok, macos-card, install-acts, branded-browsers, cultures-full, scaled-tests]
     if: ${{ always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -1152,4 +1187,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" install-acts branded-browsers cultures-full scaled-tests
+        run: bash scripts/ci-advisory.sh "$GITHUB_RUN_ID" macos-card install-acts branded-browsers cultures-full scaled-tests
