@@ -6,6 +6,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Shell;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -14,8 +15,8 @@ namespace Keypaste.Cli.Tests;
 /// <summary>
 /// A plain <c>keypaste run</c> from a terminal asks the app while its claim holds the vault and
 /// it answers unlocked, exactly as <c>--session</c> does, and that owner records it; with nothing answering it opens the
-/// vault with the master password as before, and <c>--no-session</c> always does. With its standard input piped, as a
-/// script's is, it opens the vault with the password it reads there, so that line never reaches the child.
+/// vault with the master password as before, and <c>--no-session</c> always does. Piped standard input, as a script's is, changes
+/// nothing while the app holds the vault. What the shell hook loaded for another stage never reaches the child.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class RunAsksTheHolderTests : IDisposable
@@ -217,6 +218,23 @@ public sealed class RunAsksTheHolderTests : IDisposable
     }
 
     [Fact]
+    public void A_piped_run_whose_input_stays_quiet_says_what_it_waits_for_and_one_given_the_password_says_nothing()
+    {
+        var clock = new ManualClock();
+        _harness.Clock.Timers = clock;
+        _harness.Prompt.Interactive = false;
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(0, Run());
+        Assert.DoesNotContain("waiting", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(0, clock.PendingTimers);
+
+        _harness.Prompt.OnPrompt = _ => clock.Advance(VaultSession.QuietInput);
+        _harness.Prompt.Enqueue(_master);
+        _harness.AssertExit(0, Run());
+        Assert.Contains("keypaste: waiting for the master password on standard input", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void No_session_with_the_vault_locked_in_the_app_still_opens_it_here_and_puts_up_no_row()
     {
         var waiting = new WaitingToUnlock(TimeProvider.System);
@@ -251,24 +269,113 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.Contains("\"entries\":[\"env/dev/variables\"", Assert.Single(owner.AuditLines()), StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(OwnerKind.DesktopApp)]
-    public async Task A_plain_run_with_its_input_piped_reads_the_password_there_and_asks_no_holder(OwnerKind holder)
+    [Fact]
+    public async Task A_run_with_its_input_piped_asks_the_open_app_too_and_reads_no_password_there()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         _harness.Prompt.Interactive = false;
-        _harness.Prompt.Enqueue(_master);
 
-        using (Hold(holder))
+        using (Hold(OwnerKind.DesktopApp))
         {
             _harness.AssertExit(0, Run());
         }
 
-        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
-        Assert.DoesNotContain("answer in its prompt", _harness.Err, StringComparison.Ordinal);
+        Assert.IsType<EnvReleasePrompt>(owner.Channel.Last);
+        Assert.Single(owner.AuditLines());
+    }
+
+    /// <summary>A terminal whose hook loaded another stage passes that stage's values to nothing <c>keypaste run</c> starts, and what the terminal had before the hook comes back.</summary>
+    [Fact]
+    public async Task A_run_gets_its_own_stage_on_top_of_what_the_terminal_had_before_the_hook_loaded_another()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        _harness.Environment["ONLY_DEV"] = "from-the-hook";
+        _harness.Environment["REPLACED"] = "from-the-hook";
+        _harness.Environment[HookState.EarlierPrefix + "REPLACED"] = "the-persons-own";
+        _harness.Environment["MINE"] = "untouched";
+        _harness.Environment[HookState.EnvironmentVariable] = new HookState { Shell = "zsh:1", Project = "p4qz9kab", Stage = "dev", Loaded = ["ONLY_DEV", "REPLACED", "TOKEN"] }.Encode();
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(0, Run());
+        }
+
+        var given = _harness.ProcessLauncher.Environment;
+        Assert.Equal((_value, "the-persons-own", "untouched"), (given["TOKEN"], given["REPLACED"], given["MINE"]));
+        Assert.DoesNotContain(given.Keys, name => name == "ONLY_DEV" || name.StartsWith("KEYPASTE_EARLIER_", StringComparison.Ordinal) || name == HookState.EnvironmentVariable);
+    }
+
+    [Fact]
+    public async Task The_project_verbs_that_read_names_open_the_vault_here_when_the_app_cannot_tell_whose_terminal_asks()
+    {
+        await using var owner = Owner(ApprovalAnswer.Denied);
+        owner.Peer = () => null;
+        _harness.Prompt.Enqueue(_master);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(0, _harness.Run("project", "ls", "--vault", _harness.VaultPath));
+        }
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Contains("a terminal it can tell is yours", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("dev", _harness.Out, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("project ls", "dev")]
+    [InlineData("project show dev", "TOKEN")]
+    [InlineData("project diff dev", "has only the dev stage")]
+    public async Task With_the_app_open_the_project_verbs_that_read_names_ask_it_and_need_no_password(string verb, string shown)
+    {
+        await using var owner = Owner(ApprovalAnswer.Denied);
+        owner.Peer = () => PeerLineage.Read(500, "/usr/local/bin/keypaste", new Terminal(), _ => true);
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(0, _harness.Run([.. verb.Split(' '), "--vault", _harness.VaultPath]));
+        }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Null(owner.Channel.Last);
-        Assert.Empty(owner.AuditLines());
+        Assert.Contains(shown, _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain(_value, _harness.Out + _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary><c>dotnet run</c> takes a launch profile's variables over the ones it was started with, which nothing else would say.</summary>
+    [Theory]
+    [InlineData("dotnet run", true)]
+    [InlineData("dotnet run --no-launch-profile", false)]
+    [InlineData("dotnet build", false)]
+    public async Task A_run_names_what_a_dotnet_launch_profile_sets_over_it(string command, bool warned)
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        var folder = Directory.CreateDirectory(Path.Combine(_harness.Directory, "web", "Properties")).Parent!.FullName;
+        File.WriteAllText(
+            Path.Combine(folder, "Properties", "launchSettings.json"),
+            """{"profiles":{"http":{"commandName":"Project","environmentVariables":{"TOKEN":"local","ASPNETCORE_ENVIRONMENT":"Development"}}}}""");
+        _harness.WorkingDirectory = folder;
+
+        using (Hold(OwnerKind.DesktopApp))
+        {
+            _harness.AssertExit(0, _harness.Run(["run", "--vault", _harness.VaultPath, "dev", "--", .. command.Split(' ')]));
+        }
+
+        Assert.Equal(warned, _harness.Err.Contains("dotnet run takes TOKEN from Properties/launchSettings.json", StringComparison.Ordinal));
+    }
+
+    /// <summary>keypaste, in a zsh, in iTerm.</summary>
+    private sealed class Terminal : IProcessTree
+    {
+        public ProcessFacts? Of(int pid) => pid switch
+        {
+            500 => new(500, "/usr/local/bin/keypaste", 400, 300),
+            400 => new(400, "/bin/zsh", 200, 200),
+            200 => new(200, "/Applications/iTerm.app/Contents/MacOS/iTerm2", 1, 100),
+            _ => null,
+        };
     }
 
     [Fact]

@@ -37,7 +37,7 @@ internal static class ProjectImportCommand
             + "a variable the stage has is updated where it lives; a new one becomes its own item env/<project>/<KEY>, "
             + "created tagged, or a field of --entry, with a guessed type. --link stores a value one other item's field "
             + "holds as a reference to it. if any line is malformed, every problem is reported and nothing is imported. "
-            + "values are stored exactly as written: ${VAR} is not expanded.",
+            + "values are stored and passed exactly as written: ${VAR} is not expanded, and the import names each variable that uses it.",
         Execute)
     {
         _project, _file, CliOptions.Stages, CliOptions.Entry, _link, _fromItem, CliOptions.Yes, _deleteSource, _keep, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
@@ -253,7 +253,8 @@ internal static class ProjectImportCommand
         var literal = NamesOf(document, DotEnvNoteKind.LiteralInterpolation);
         if (literal.Length > 0)
         {
-            yield return $"note: values are stored exactly as written; ${{...}} is not expanded in: {literal}";
+            yield return $"warning: {literal} {(literal.Contains(',', StringComparison.Ordinal) ? "use" : "uses")} another variable, as in ${{NAME}}. keypaste keeps it as written, so your command gets " +
+                "that text and not the other variable's value, even where your .env loader filled it in; write the whole value to keep it working.";
         }
     }
 

@@ -18,6 +18,8 @@ public static class Strings
     public static string ARecordDoesntMatch => Manager.GetString("ARecordDoesntMatch", CultureInfo.CurrentUICulture)!;
     public static string AReferenceFollowsTheRuleOfItsSource => Manager.GetString("AReferenceFollowsTheRuleOfItsSource", CultureInfo.CurrentUICulture)!;
     public static string AReleaseGivesX => Manager.GetString("AReleaseGivesX", CultureInfo.CurrentUICulture)!;
+    public static string AskBeforeEveryRun => Manager.GetString("AskBeforeEveryRun", CultureInfo.CurrentUICulture)!;
+    public static string AskBeforeEveryRunNote => Manager.GetString("AskBeforeEveryRunNote", CultureInfo.CurrentUICulture)!;
     public static string ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce => Manager.GetString("ASyncToolKeptThisCopyBecauseTwoDevicesSavedAtOnce", CultureInfo.CurrentUICulture)!;
     public static string AToolAlreadyRunningKeepsItsVault => Manager.GetString("AToolAlreadyRunningKeepsItsVault", CultureInfo.CurrentUICulture)!;
     public static string About => Manager.GetString("About", CultureInfo.CurrentUICulture)!;
@@ -439,6 +441,7 @@ public static class Strings
     public static string EveryAgentInASentence => Manager.GetString("EveryAgentInASentence", CultureInfo.CurrentUICulture)!;
     public static string EveryAgentsSearchesWillShowHostsAndReferences => Manager.GetString("EveryAgentsSearchesWillShowHostsAndReferences", CultureInfo.CurrentUICulture)!;
     public static string Everyone => Manager.GetString("Everyone", CultureInfo.CurrentUICulture)!;
+    public static string EveryRunAsksNotChanged => Manager.GetString("EveryRunAsksNotChanged", CultureInfo.CurrentUICulture)!;
     public static string ExitFullScreen => Manager.GetString("ExitFullScreen", CultureInfo.CurrentUICulture)!;
     public static string Expired => Manager.GetString("Expired", CultureInfo.CurrentUICulture)!;
     public static string ExpiredDaysAgo => Manager.GetString("ExpiredDaysAgo", CultureInfo.CurrentUICulture)!;
@@ -1397,6 +1400,8 @@ public static class Strings
     public static string StaysUntilTheRestIsRemoved => Manager.GetString("StaysUntilTheRestIsRemoved", CultureInfo.CurrentUICulture)!;
     public static string StopAllowing => Manager.GetString("StopAllowing", CultureInfo.CurrentUICulture)!;
     public static string StopAllowingEllipsis => Manager.GetString("StopAllowingEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string StopAllowingRunsOfValue => Manager.GetString("StopAllowingRunsOfValue", CultureInfo.CurrentUICulture)!;
+    public static string StopAllowingRunsValue => Manager.GetString("StopAllowingRunsValue", CultureInfo.CurrentUICulture)!;
     public static string StopTrustingValue => Manager.GetString("StopTrustingValue", CultureInfo.CurrentUICulture)!;
     public static string StopUsingAKeyFile => Manager.GetString("StopUsingAKeyFile", CultureInfo.CurrentUICulture)!;
     public static string StopUsingTheYubiKey => Manager.GetString("StopUsingTheYubiKey", CultureInfo.CurrentUICulture)!;
@@ -1717,6 +1722,7 @@ public static class Strings
     public static string YouDeleteTheFilesYouUnpacked => Manager.GetString("YouDeleteTheFilesYouUnpacked", CultureInfo.CurrentUICulture)!;
     public static string YouDragItToTheTrash => Manager.GetString("YouDragItToTheTrash", CultureInfo.CurrentUICulture)!;
     public static string YouRemoveItInSettingsApps => Manager.GetString("YouRemoveItInSettingsApps", CultureInfo.CurrentUICulture)!;
+    public static string YourOwnRuns => Manager.GetString("YourOwnRuns", CultureInfo.CurrentUICulture)!;
     public static string YouRunValue => Manager.GetString("YouRunValue", CultureInfo.CurrentUICulture)!;
     public static string YourAccountMakesShareLinks => Manager.GetString("YourAccountMakesShareLinks", CultureInfo.CurrentUICulture)!;
     public static string YourBrowser => Manager.GetString("YourBrowser", CultureInfo.CurrentUICulture)!;

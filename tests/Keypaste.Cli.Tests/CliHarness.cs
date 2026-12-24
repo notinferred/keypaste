@@ -471,9 +471,15 @@ internal sealed class FakeClock : TimeProvider
     /// <summary>The time zone of the computer this clock is on: the runner's, unless a test names one.</summary>
     internal TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Local;
 
+    /// <summary>The clock whose timers fire only as a test moves it, or null for real ones.</summary>
+    internal TimeProvider? Timers { get; set; }
+
     public override DateTimeOffset GetUtcNow() => Now;
 
     public override TimeZoneInfo LocalTimeZone => Zone;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+        Timers?.CreateTimer(callback, state, dueTime, period) ?? base.CreateTimer(callback, state, dueTime, period);
 }
 
 internal sealed class FakeEnvironment(Dictionary<string, string> values) : IEnvironmentProbe

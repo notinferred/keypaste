@@ -16,7 +16,11 @@ public sealed partial class SessionAuthority
     /// What admitting a folder's file came to: the verified file and the vault it resolves in, or how it was refused, and the vault it is
     /// released from when that is not the vault the request named.
     /// </summary>
-    private sealed record FolderAdmission(VerifiedEnvFile? File, Func<SessionLifetime, Vault?>? Source, string Project, AuditMethod Method, EnvOutcome Outcome, string Refusal, ReleasingVault? ReleasedFrom = null, SealedEnvFile? Frame = null);
+    private sealed record FolderAdmission(VerifiedEnvFile? File, Func<SessionLifetime, Vault?>? Source, string Project, AuditMethod Method, EnvOutcome Outcome, string Refusal, ReleasingVault? ReleasedFrom = null, SealedEnvFile? Frame = null)
+    {
+        /// <summary>The Yeses of the vault the set is released from.</summary>
+        internal FolderAllowances? Folders { get; init; }
+    }
 
     /// <summary>A vault unlocked here that holds a folder's project ID: its name, its identity key as an audit line names a vault, and what reads it, keeps its folders' allows and saves it.</summary>
     private sealed record FolderVault(string Name, string Key, string UnlockId, Func<Vault?> Read, FolderAllowances Folders, Func<Func<Vault, bool>, Agents.AgentSave>? Save);
@@ -53,7 +57,7 @@ public sealed partial class SessionAuthority
                 return Refuse(
                     AuditMethod.InvalidRequest,
                     EnvOutcome.Invalid,
-                    $"{EnvReferenceFile.FileName} in {ShownLine(folder)} names no project, so nothing in it was used; run `keypaste lock`, then `keypaste project use <project>` there to give it its project line and seal it");
+                    $"{EnvReferenceFile.FileName} in {ShownLine(folder)} names no project, so nothing in it was used; run `keypaste project use <project>` there to give it its project line and seal it");
 
             case SealedEnvFileRead.Refused:
                 return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, $"{EnvReferenceFile.FileName} in {ShownLine(folder)} cannot be used: {problem}");
@@ -142,12 +146,12 @@ public sealed partial class SessionAuthority
             holder.Folders.TryKeepCopy(folder, verified.ShownText, environments.Clock.GetUtcNow(), out _);
         }
 
-        if (hook && holder.Folders.ForProject(folder, verified.ProjectId) is not { AutomaticLoading: true })
+        if (hook && holder.Folders.ForProject(folder, verified.ProjectId) is not { LoadsInTerminal: true })
         {
             return Refuse(AuditMethod.OutOfScope, EnvOutcome.Unauthorized, _manualFolder);
         }
 
-        return new FolderAdmission(verified, _ => holder.Read(), project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, releasedFrom, file);
+        return new FolderAdmission(verified, _ => holder.Read(), project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, releasedFrom, file) { Folders = holder.Folders };
     }
 
     private List<FolderVault> Holders(SessionEnvironments environments, SessionLifetime admitted, Vault asked, FolderAllowances folders, string projectId)
@@ -209,15 +213,9 @@ public sealed partial class SessionAuthority
             return Refuse(AuditMethod.VaultLocked, EnvOutcome.Locked, "the vault was locked before the file was sealed");
         }
 
-        // A project's first seal makes its key, saved through the owner before any file names it.
-        if (ProjectRecords.FindById(vault, file.ProjectId) is { } record && ProjectSealKey.Current(vault, record) is null)
+        if (ProjectRecords.FindById(vault, file.ProjectId) is { } record && !TrySaveSealKey(holder.Save, record.Name, out var unsaved))
         {
-            var saved = holder.Save?.Invoke(edited => ProjectSealKey.Ensure(edited, record.Name).Changed);
-
-            if (saved is not { Holds: true })
-            {
-                return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, $"the project's seal key could not be saved: {saved?.Reason ?? "this keypaste cannot save the vault"}");
-            }
+            return Refuse(AuditMethod.InvalidRequest, EnvOutcome.Invalid, unsaved);
         }
 
         var sealedText = FolderSeal.Reseal(vault, bytes, project: null);
@@ -239,6 +237,14 @@ public sealed partial class SessionAuthority
         }
 
         return new FolderAdmission(verified, null, project, AuditMethod.Prompt, EnvOutcome.Resolved, string.Empty, Frame: resealed);
+    }
+
+    /// <summary>Saves the project's seal key and whatever its record lacks, before any file names the key: sealing itself writes nothing the owner would be left holding unsaved.</summary>
+    private static bool TrySaveSealKey(Func<Func<Vault, bool>, Agents.AgentSave>? save, string project, out string problem)
+    {
+        var saved = save?.Invoke(edited => ProjectSealKey.Ensure(edited, project).Changed);
+        problem = saved is { Holds: true } ? string.Empty : $"the project's seal key could not be saved: {saved?.Reason ?? "this keypaste cannot save the vault"}";
+        return problem.Length == 0;
     }
 
     private static FolderAdmission Refuse(AuditMethod method, EnvOutcome outcome, string refusal) => new(null, null, string.Empty, method, outcome, refusal);

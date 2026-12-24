@@ -565,6 +565,46 @@ public sealed class SessionAuthorityShellTests : IDisposable
         Assert.Equal("a-word-from-a-later-version", entries[^1].Method);
     }
 
+    [Fact]
+    public async Task A_standing_grant_says_when_a_value_changed_and_the_next_load_gives_it_without_asking()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        await client.LoadShellAsync(Load(), Token);
+        Assert.False((await client.IsShellGrantAliveAsync(Load(), Token))!.Changed);
+
+        ProjectVariables.Set(_vault, "billing", "TOKEN", "rotated");
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.Denied;
+
+        var alive = await client.IsShellGrantAliveAsync(Load(), Token);
+        Assert.Equal((true, true), (alive!.Alive, alive.Changed));
+
+        var again = await client.LoadShellAsync(Load(), Token);
+        Assert.Equal(EnvOutcome.Resolved, again!.Set.Outcome);
+        Assert.Contains(new EnvVariable("TOKEN", "rotated"), again.Set.Variables);
+        Assert.Equal(1, _fixture.Channel.Asked);
+        Assert.False((await client.IsShellGrantAliveAsync(Load(), Token))!.Changed);
+        Assert.Equal(["prompt", "shell-grant"], AuditLines().Select(line => line.GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public async Task A_name_added_since_the_person_answered_is_asked_about()
+    {
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell());
+        await using var client = await AttachedAsync(owner);
+        await client.LoadShellAsync(Load(), Token);
+        ProjectVariables.Set(_vault, "billing", "NEW_KEY", "added");
+        _vault.Save();
+
+        await client.LoadShellAsync(Load(), Token);
+
+        Assert.Equal(2, _fixture.Channel.Asked);
+        Assert.Contains("NEW_KEY", _fixture.Channel.LastShellPrompt!.Keys);
+    }
+
     private string AuditText()
     {
         using var stream = new FileStream(AuditPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);

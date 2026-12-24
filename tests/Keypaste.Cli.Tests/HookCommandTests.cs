@@ -51,8 +51,8 @@ public sealed class HookCommandTests : IAsyncLifetime
     /// <summary>The state the last export left the shell holding.</summary>
     private string StateAfter()
     {
-        var line = _harness.Out.Split('\n').Last(text => text.StartsWith("_KEYPASTE_HOOK=", StringComparison.Ordinal));
-        return line["_KEYPASTE_HOOK=".Length..].Trim('\'');
+        const string Kept = $"export {HookState.EnvironmentVariable}=";
+        return _harness.Out.Split('\n').Last(text => text.StartsWith(Kept, StringComparison.Ordinal))[Kept.Length..].Trim('\'');
     }
 
     /// <summary>The app open and locked on the vault, its requests held in <paramref name="waiting"/>.</summary>
@@ -207,7 +207,7 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         _harness.AssertExit(0, Export());
 
-        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("API_TOKEN", _harness.Out, StringComparison.Ordinal);
         var line = Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("not loaded", line, StringComparison.Ordinal);
     }
@@ -226,7 +226,7 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         _harness.AssertExit(0, Export());
 
-        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("API_TOKEN", _harness.Out, StringComparison.Ordinal);
         var line = Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("not loaded: can't reach the keypaste app; `keypaste doctor` says what to do", line, StringComparison.Ordinal);
         Assert.Equal(0, starter.Starts);
@@ -286,7 +286,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.AssertExit(0, Export());
 
         Assert.Equal(1, app.Starts);
-        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("API_TOKEN", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("keypaste is opening; unlock it in the keypaste app and the next prompt here loads it", _harness.Err, StringComparison.Ordinal);
 
         // The next prompt in the folder starts nothing again.
@@ -326,10 +326,15 @@ public sealed class HookCommandTests : IAsyncLifetime
     public void Leaving_the_folder_unloads_and_restores_earlier_values()
     {
         _harness.WorkingDirectory = _harness.Directory;
+        _harness.Environment[HookState.EarlierPrefix + "API_TOKEN"] = "the-persons-own";
 
         _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
 
-        Assert.Contains("if [ -n \"${__kp_had_API_TOKEN-}\" ]; then export API_TOKEN=\"$__kp_prev_API_TOKEN\"; else unset API_TOKEN; fi", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains(
+            "unset API_TOKEN; if [ -n \"${KEYPASTE_EARLIER_API_TOKEN+x}\" ]; then export API_TOKEN=\"$KEYPASTE_EARLIER_API_TOKEN\"; unset KEYPASTE_EARLIER_API_TOKEN; fi",
+            _harness.Out,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("the-persons-own", _harness.Out + _harness.Err, StringComparison.Ordinal);
         Assert.Equal(0, _owner.Attaches);
     }
 
@@ -370,6 +375,38 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
         Assert.Contains("unloaded API_TOKEN", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_owner.Loads);
+    }
+
+    [Fact]
+    public void A_value_changed_in_the_vault_is_loaded_again_under_a_standing_grant()
+    {
+        _owner.Releases(("API_TOKEN", "before"));
+        _harness.AssertExit(0, Export());
+        var loaded = StateAfter();
+        (_owner.Alive, _owner.Changed) = (true, true);
+        _owner.Releases(("API_TOKEN", "after"));
+        Clear();
+
+        _harness.AssertExit(0, Export(loaded));
+
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Contains("export API_TOKEN='after'", _harness.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>The check a shell makes before a command clears a locked vault's values first, and says the command starts without them.</summary>
+    [Fact]
+    public void A_command_typed_after_the_vault_locked_starts_without_its_values_and_says_so()
+    {
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.AssertExit(0, Export());
+        var loaded = StateAfter();
+        _owner.Locked = true;
+        Clear();
+
+        _harness.AssertExit(0, Export(loaded, "--before=npm start"));
+
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("unloaded API_TOKEN", _harness.Err, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -639,7 +676,7 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         Assert.Contains("skipped", _harness.Err, StringComparison.Ordinal);
         Assert.True(HookState.Parse(StateAfter()).Declined);
-        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("API_TOKEN", _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -653,6 +690,17 @@ public sealed class HookCommandTests : IAsyncLifetime
         _harness.ProcessPath = Path.Combine(_harness.Directory, "it's here", "keypaste");
         _harness.AssertExit(0, _harness.Run("hook", "init", "bash"));
         Assert.Contains($"out=$({ShellExport.PosixQuoted(_harness.ProcessPath)} hook export bash", _harness.Out, StringComparison.Ordinal);
+    }
+
+    /// <summary>A PowerShell function named keypaste would take the <c>--</c> of <c>keypaste run dev -- npm start</c> for itself.</summary>
+    [Fact]
+    public void The_PowerShell_hook_puts_no_function_in_front_of_keypaste()
+    {
+        _harness.AssertExit(0, _harness.Run("hook", "init", "pwsh"));
+
+        Assert.Contains("function global:prompt", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("function global:keypaste ", _harness.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("function keypaste", _harness.Out, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -701,6 +749,8 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         internal bool Alive { get; set; }
 
+        internal bool Changed { get; set; }
+
         internal bool Held { get; set; }
 
         internal bool Holds { get; set; }
@@ -747,7 +797,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         }
 
         public ValueTask<ShellAliveReply> IsShellGrantAliveAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since") { Held = Held });
+            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since") { Held = Held, Changed = Changed });
 
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

@@ -586,6 +586,14 @@ public sealed class ApproverListener : IDisposable
                 return ApproverProtocol.Encode(
                     await _handler.ItemExistsAsync(lookup, connectionId, cancellationToken).ConfigureAwait(false));
 
+            case ApproverMessageKind.ProjectNames when ApproverProtocol.TryDecode(frame, out ProjectNamesRequest? names):
+                return ApproverProtocol.Encode(
+                    await _handler.ReadProjectsAsync(names, connectionId, cancellationToken).ConfigureAwait(false));
+
+            case ApproverMessageKind.LinkFolder when ApproverProtocol.TryDecode(frame, out LinkFolderRequest? link):
+                return ApproverProtocol.Encode(
+                    await _handler.LinkFolderAsync(link, connectionId, cancellationToken).ConfigureAwait(false));
+
             case ApproverMessageKind.BrowserPair when ApproverProtocol.TryDecode(frame, out BrowserPairRequest? pair):
                 return ApproverProtocol.Encode(
                     await _handler.PairBrowserAsync(pair, connectionId, cancellationToken).ConfigureAwait(false));

@@ -628,10 +628,11 @@ public sealed class SessionAuthorityEnvTests : IDisposable
         Assert.Equal(["API_TOKEN (file says TOKEN)"], prompt.Keys);
         Assert.Equal(["APP_TOKEN ← API_TOKEN (file says TOKEN)"], prompt.FileLines);
 
-        // A runner that sends no IDs, as one from before them, is answered by name as before.
+        // A runner that sends no IDs, as one from before them, is answered by name, which the stage lacks.
         var byName = await client.ReleaseEnvAsync(ById("TOKEN", id) with { Ids = null }, Token);
-        Assert.Equal(EnvOutcome.Unusable, byName?.Set.Outcome);
+        Assert.Equal(EnvOutcome.Resolved, byName?.Set.Outcome);
         Assert.Empty(byName!.Set.Variables);
+        Assert.Equal(["TOKEN"], byName.Set.Lacks);
     }
 
     /// <summary>

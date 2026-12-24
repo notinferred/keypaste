@@ -317,7 +317,7 @@ public sealed partial class SessionAuthority
 
             if (survey.Refusal is { } refused)
             {
-                return new MissingAnswered([], wrote, (survey.RefusalMethod, refused));
+                return new MissingAnswered(typed, wrote, (survey.RefusalMethod, refused));
             }
 
             var where = $"{survey.Project}/{survey.Stage}";
@@ -331,7 +331,7 @@ public sealed partial class SessionAuthority
             {
                 var unasked = new ValueReply(AuditDecision.Denied, plan.Method, plan.Refusal ?? "refused");
                 Record(unasked, null);
-                return new MissingAnswered([], wrote, (plan.Method, $"{survey.Variable}: {unasked.Reason}"));
+                return new MissingAnswered(typed, wrote, (plan.Method, $"{survey.Variable}: {unasked.Reason}"));
             }
 
             var prompt = ValuePrompt.ForTerminal(requester, identity, survey.Project, survey.Stage, survey.Variable, command, directory) with
@@ -358,12 +358,12 @@ public sealed partial class SessionAuthority
 
                 if (!_recorder.Recorded(NamingItem(RequestRecords.Value(client, where, survey.Variable, string.Empty, used.Decision, used.Method, used.Reason, used.Where, ValueRequestRules.HeldUnderAnotherName, requester, [], lifetime.Id, _vault.Key), chosen.Item)))
                 {
-                    return new MissingAnswered([], wrote, (AuditMethod.Failed, $"{survey.Variable}: {LoggedWrite.Unrecorded}"));
+                    return new MissingAnswered(typed, wrote, (AuditMethod.Failed, $"{survey.Variable}: {LoggedWrite.Unrecorded}"));
                 }
 
                 if (released is not { Decision: AuditDecision.Granted, Value: { } value })
                 {
-                    return new MissingAnswered([], wrote, (used.Method, $"{survey.Variable}: {used.Reason}"));
+                    return new MissingAnswered(typed, wrote, (used.Method, $"{survey.Variable}: {used.Reason}"));
                 }
 
                 typed.Add(new EnvVariable(gap.Name, value));
@@ -372,7 +372,7 @@ public sealed partial class SessionAuthority
 
             if (decided.Reply.Decision != AuditDecision.Granted)
             {
-                return new MissingAnswered([], wrote, (decided.Reply.Method, $"{survey.Variable}: {decided.Reply.Reason}"));
+                return new MissingAnswered(typed, wrote, (decided.Reply.Method, $"{survey.Variable}: {decided.Reply.Reason}"));
             }
 
             if (decided.UseOnce is { } once)
@@ -443,6 +443,14 @@ public sealed partial class SessionAuthority
     /// <summary>What asking for a set's missing variables came to.</summary>
     /// <param name="Typed">Each value typed with Use once, under the name the set gives it.</param>
     /// <param name="Wrote">Whether a save, a link or a reuse wrote the vault, so the set is read again.</param>
-    /// <param name="Refusal">How and why the set is refused, or null.</param>
-    private sealed record MissingAnswered(IReadOnlyList<EnvVariable> Typed, bool Wrote, (AuditMethod Method, string Reason)? Refusal);
+    /// <param name="Refusal">How and why asking stopped before every variable had a value, or null.</param>
+    private sealed record MissingAnswered(IReadOnlyList<EnvVariable> Typed, bool Wrote, (AuditMethod Method, string Reason)? Refusal)
+    {
+        /// <summary>
+        /// Why the set itself is refused, or null: the vault locked or changed, the asker left or a line was not written. A value nobody
+        /// gave refuses nothing, since the command starts without that variable.
+        /// </summary>
+        internal (AuditMethod Method, string Reason)? SetRefusal =>
+            Refusal is { Method: AuditMethod.Cancelled or AuditMethod.Failed or AuditMethod.VaultLocked or AuditMethod.VaultChanged } refused ? refused : null;
+    }
 }

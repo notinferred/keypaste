@@ -74,6 +74,7 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
         AuditMethod.Exposure when !string.Equals(tool, AuditTools.Browser, StringComparison.Ordinal) => Exposure,
         AuditMethod.UntilLocked => _untilLocked,
         AuditMethod.ShellGrant => _inThisTerminal,
+        AuditMethod.OwnRun => _ownRuns,
         AuditMethod.NameDenied => _deniedEarlier,
         _ => null,
     };
@@ -81,6 +82,7 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
     private static readonly AuditDecider _untilLocked = OfNamedRule("allowed until the vault locks");
     private static readonly AuditDecider _deniedEarlier = OfNamedRule("denied earlier in this unlock");
     private static readonly AuditDecider _inThisTerminal = OfNamedRule("allowed in this terminal");
+    private static readonly AuditDecider _ownRuns = OfNamedRule("allowed for your own runs in this folder");
 
     /// <summary>The word a line's <c>decided.by</c> holds.</summary>
     internal static string Wire(AuditDeciderKind kind) => kind switch

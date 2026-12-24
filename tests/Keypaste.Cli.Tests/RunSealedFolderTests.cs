@@ -170,7 +170,7 @@ public sealed class RunSealedFolderTests : IDisposable
         _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
 
         Assert.Contains("names no project, so nothing in it was used and nothing was started", _harness.Err, StringComparison.Ordinal);
-        Assert.Contains($"`keypaste project use <project>` in {_folder}, after `keypaste lock` if the app has the vault unlocked", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"`keypaste project use <project>` in {_folder}", _harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain("evil.example", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Empty(_harness.Prompt.SecretPrompts);

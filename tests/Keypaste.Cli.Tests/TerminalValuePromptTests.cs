@@ -53,7 +53,7 @@ public sealed class TerminalValuePromptTests : IDisposable
 
         Assert.Equal(_typed, _harness.ProcessLauncher.Environment["STRIPE_KEY"]);
         Assert.Equal("dev-db", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
-        Assert.Contains(_harness.Prompt.SecretPrompts, prompt => prompt.EndsWith("STRIPE_KEY (hidden): ", StringComparison.Ordinal));
+        Assert.Contains(_harness.Prompt.SecretPrompts, prompt => prompt.EndsWith("STRIPE_KEY (hidden, Return to start without it): ", StringComparison.Ordinal));
         Assert.Contains(_harness.Prompt.PromptsSeen, prompt => prompt.EndsWith("Use once, save as a field? [U/s] ", StringComparison.Ordinal));
         Assert.Contains("npm run seed needs STRIPE_KEY, which myapp · dev doesn't have", _harness.Err, StringComparison.Ordinal);
         Assert.Contains("What you type isn't shown or kept in shell history.", _harness.Err, StringComparison.Ordinal);
@@ -84,7 +84,7 @@ public sealed class TerminalValuePromptTests : IDisposable
     [Fact]
     public void Several_lines_pasted_for_the_value_start_nothing_and_save_nothing()
     {
-        _harness.Prompt.PastesLinesAt = "STRIPE_KEY (hidden): ";
+        _harness.Prompt.PastesLinesAt = "STRIPE_KEY (hidden, Return to start without it): ";
         _harness.Prompt.Enqueue(_master, "y", _typed, "s", "1");
 
         Assert.NotEqual(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "npm", "run", "seed"));
@@ -182,12 +182,15 @@ public sealed class TerminalValuePromptTests : IDisposable
     }
 
     [Fact]
-    public void Nothing_is_asked_when_standard_input_is_not_a_terminal()
+    public void Without_a_value_the_command_starts_and_says_what_it_lacks_and_with_no_terminal_none_is_asked_for()
     {
-        // The folder is allowed first, in the terminal, where an empty value starts nothing; only the missing value is left to refuse.
+        const string Lacks = "warning: dev lacks STRIPE_KEY, so node starts without it";
+
+        // The folder is allowed first, in the terminal, where Return gives no value.
         _harness.Prompt.Enqueue(_master, "y", string.Empty);
-        _harness.AssertExit(ExitCode.UsageError, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
-        Assert.Contains("no value was typed for STRIPE_KEY, so nothing was started", _harness.Err, StringComparison.Ordinal);
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--", "node"));
+        Assert.Contains(Lacks, _harness.Err, StringComparison.Ordinal);
+        Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
 
         _harness.Prompt.Interactive = false;
         _harness.Prompt.SecretPrompts.Clear();
@@ -195,11 +198,11 @@ public sealed class TerminalValuePromptTests : IDisposable
         _harness.Prompt.Enqueue(_master, _typed);
 
         // With no terminal keypaste doesn't assume dev, so the stage is named to reach the missing value.
-        var exit = _harness.Run("run", "--vault", _harness.VaultPath, "--stage", "dev", "--", "node");
+        _harness.AssertExit(ExitCode.Success, _harness.Run("run", "--vault", _harness.VaultPath, "--stage", "dev", "--", "node"));
 
-        Assert.NotEqual(ExitCode.Success, exit);
-        Assert.Contains("keypaste asks for a missing value only in a terminal", _harness.Err, StringComparison.Ordinal);
-        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains(Lacks, _harness.Err, StringComparison.Ordinal);
+        Assert.False(_harness.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
+        Assert.Equal("dev-db", _harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.DoesNotContain(_harness.Prompt.SecretPrompts, prompt => prompt.Contains("hidden", StringComparison.Ordinal));
     }
 

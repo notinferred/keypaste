@@ -174,6 +174,14 @@ public sealed record EnvPreview(string Project, IReadOnlyList<string> Keys)
             && Sources.Select(source => source.Item).SequenceEqual(other.Sources.Select(source => source.Item), StringComparer.OrdinalIgnoreCase)
             && RequiresLiveApproval == other.RequiresLiveApproval;
     }
+
+    /// <summary>Whether another preview names nothing this one did not: each key from the same item, under the same protection.</summary>
+    /// <param name="other">The other preview.</param>
+    /// <returns><see langword="true"/> when a person's answer to this one covers the other, a removed variable needing no new one.</returns>
+    internal bool Covers(EnvPreview other) =>
+        RequiresLiveApproval == other.RequiresLiveApproval
+        && other.Keys.Except(Keys, StringComparer.Ordinal).Any() == false
+        && other.Sources.All(source => Sources.Any(shown => shown.Equals(source) && string.Equals(shown.Item, source.Item, StringComparison.OrdinalIgnoreCase)));
 }
 
 /// <summary>The result of resolving one project's env set.</summary>
@@ -242,6 +250,16 @@ public sealed class EnvResolved
     /// <summary>Each variable the set names that its stage does not hold; empty for a released set, and for one refused for any other reason alone.</summary>
     public IReadOnlyList<EnvMissing> Missing { get; private init; } = [];
 
+    /// <summary>
+    /// The names a released set goes without: those a file names that its stage does not hold, and those the project's default stage holds
+    /// that this one does not. A command starts without them, and is told which.
+    /// </summary>
+    public IReadOnlyList<string> Lacks { get; private init; } = [];
+
+    /// <summary>The names a set refused only for what its stage lacks starts without; empty for any other set.</summary>
+    public IReadOnlySet<string> StartsWithout() =>
+        LacksOnlyMissing ? Missing.Select(gap => gap.Name).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+
     /// <summary>Whether the variable named <paramref name="key"/> is one of <see cref="Missing"/>.</summary>
     /// <param name="key">The variable's name.</param>
     /// <returns><see langword="true"/> when the set's stage does not hold it.</returns>
@@ -277,19 +295,24 @@ public sealed class EnvResolved
 
     /// <summary>This set, with the warnings its file's references gave.</summary>
     internal EnvResolved WithWarnings(IReadOnlyList<EnvReferenceWarning> warnings) =>
-        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
+        warnings.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = warnings, Missing = Missing, Lacks = Lacks, Clashes = Clashes, Settled = Settled };
 
     /// <summary>This refused set, naming the variables its stage lacks.</summary>
     internal EnvResolved WithMissing(IReadOnlyList<EnvMissing> missing) =>
         missing.Count == 0 || Outcome == EnvOutcome.Resolved ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = missing, Clashes = Clashes, Settled = Settled };
 
+    /// <summary>This released set, naming what it goes without beside what it already did; a refused one as it is.</summary>
+    public EnvResolved WithLacks(IEnumerable<string> names) =>
+        Outcome != EnvOutcome.Resolved || Lacks.Union(names, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is not { Count: > 0 } lacks ? this
+            : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Lacks = lacks, Clashes = Clashes, Settled = Settled };
+
     /// <summary>This set, with what settling its variables on more than one item found.</summary>
     internal EnvResolved WithSettling(IReadOnlyList<EnvClash> clashes, IReadOnlyList<EnvSettled> settled) =>
-        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = clashes, Settled = settled };
+        clashes.Count == 0 && settled.Count == 0 ? this : new(Project, Profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Lacks = Lacks, Clashes = clashes, Settled = settled };
 
     /// <summary>This set under another project and stage name, as a sealed file's set is named by its project's record and the chosen stage.</summary>
     internal EnvResolved Labelled(string project, string profile) =>
-        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Clashes = Clashes, Settled = Settled };
+        new(project, profile, Outcome, Variables, Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Missing = Missing, Lacks = Lacks, Clashes = Clashes, Settled = Settled };
 
     /// <summary>This released set with values the person typed for this one command added after its own, which no item holds.</summary>
     /// <param name="typed">Each typed value under the name the set gives it.</param>
@@ -300,7 +323,7 @@ public sealed class EnvResolved
 
         return typed.Count == 0 || Outcome != EnvOutcome.Resolved
             ? this
-            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings };
+            : new(Project, Profile, Outcome, [.. Variables, .. typed], Problems, Sources, RequiresLiveApproval, Fills, _refusal) { Warnings = Warnings, Lacks = [.. Lacks.Except(typed.Select(value => value.Key), StringComparer.Ordinal)] };
     }
 
     /// <summary>The source entries, each once, in the order their first variable comes out.</summary>
@@ -454,9 +477,10 @@ public static class EnvResolution
     /// <param name="project">The project name.</param>
     /// <param name="profile">The profile name.</param>
     /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="toPerson">Whether the set goes to the person's own command (<see cref="FieldRelease.ReachesEnvironment"/>).</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    public static EnvResolved Resolve(Vault vault, string project, string profile, TimeProvider clock) =>
-        Resolve(vault, project, profile, keys: null, clock);
+    public static EnvResolved Resolve(Vault vault, string project, string profile, TimeProvider clock, bool toPerson = false) =>
+        Resolve(vault, project, profile, keys: null, clock, toPerson);
 
     /// <summary>Resolves one profile of a project, or only some of its keys, from the vault as its file holds it.</summary>
     /// <param name="vault">The open vault.</param>
@@ -464,8 +488,9 @@ public static class EnvResolution
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="toPerson">Whether the set goes to the person's own command (<see cref="FieldRelease.ReachesEnvironment"/>).</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock)
+    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool toPerson = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
@@ -476,7 +501,7 @@ public static class EnvResolution
 
         return state switch
         {
-            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow()),
+            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), toPerson),
             SavedRead.Unsaved => EnvResolved.Refused(project, EnvOutcome.Unsaved, profile: profile),
             SavedRead.ChangedOnDisk => EnvResolved.Refused(project, EnvOutcome.ChangedOnDisk, profile: profile),
             _ => EnvResolved.Refused(project, EnvOutcome.Unreadable, profile: profile),
@@ -489,23 +514,25 @@ public static class EnvResolution
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="now">What expiry is judged against.</param>
+    /// <param name="toPerson">Whether the set goes to the person's own command.</param>
     /// <returns>The set, or why it cannot be released.</returns>
     /// <remarks>A key subset is taken before any entry is judged, so an unusable key nobody asked for refuses nothing.</remarks>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now) =>
-        Resolve(snapshot, project, profile, keys, now, out _);
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool toPerson) =>
+        Resolve(snapshot, project, profile, keys, now, toPerson, out _);
 
-    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset)"/>, handing back the members it judged.</summary>
+    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool)"/>, handing back the members it judged.</summary>
     /// <param name="snapshot">The vault's entries, tags and group paths, read together.</param>
     /// <param name="project">The project name.</param>
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="now">What expiry is judged against.</param>
+    /// <param name="toPerson">Whether the set goes to the person's own command.</param>
     /// <param name="filled">
     /// Each member of the profile, or of the key subset, in the vault's order, its value filled in where its
     /// placeholders could be and as stored where they could not; a key two entries hold is there twice.
     /// </param>
     /// <returns>The set, or why it cannot be released.</returns>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled)
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool toPerson, out IReadOnlyList<EnvMember> filled)
     {
         var members = Members(snapshot, project, profile, out var exists, files: true);
         filled = members;
@@ -548,7 +575,7 @@ public static class EnvResolution
         for (var i = 0; i < members.Count; i++)
         {
             var member = members[i];
-            var fill = Fill(member, now);
+            var fill = Fill(member, now, toPerson);
 
             if (fill.Value is { } value)
             {
@@ -588,8 +615,23 @@ public static class EnvResolution
             profile,
             [.. members.Select(member => member.Source)],
             EnvProfileNames.IsProtected(profile) || members.Any(member => member.Entry.RequiresLiveApproval),
-            [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))]).WithSettling([], settled);
+            [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))])
+            .WithSettling([], settled)
+            .WithLacks(keys is null ? LackedOfDefault(snapshot, project, profile, members.Select(member => member.Key)) : []);
     }
+
+    /// <summary>The names a project's default stage holds and a set of another stage does not, which is what a command started in that stage may miss.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="profile">The stage the set is of.</param>
+    /// <param name="held">The names the set holds.</param>
+    /// <returns>The names; none for the default stage itself.</returns>
+    internal static IEnumerable<string> LackedOfDefault(Vault vault, string project, string profile, IEnumerable<string> held) =>
+        LackedOfDefault(vault.ReadEnvSnapshot(), project, profile, held);
+
+    private static IEnumerable<string> LackedOfDefault(EnvSnapshot snapshot, string project, string profile, IEnumerable<string> held) =>
+        string.Equals(profile, EnvProfileNames.Default, StringComparison.Ordinal) ? []
+            : Members(snapshot, project, EnvProfileNames.Default, out _, files: true).Select(member => member.Key).Except(held, StringComparer.Ordinal);
 
     /// <summary>One environment's variables as the vault holds them now, saved or not, unjudged: what a listing or an export shows, KeePassXC's view never hidden.</summary>
     /// <param name="vault">The open vault.</param>
@@ -837,7 +879,7 @@ public static class EnvResolution
     /// A member's value as it leaves: its placeholders filled in, then in its type's environment form, a one-time code as its current code
     /// (<see cref="FieldRelease.TryGiveToEnvironment"/>).
     /// </summary>
-    private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now)
+    private static PlaceholderFill Fill(EnvMember member, DateTimeOffset now, bool toPerson = false)
     {
         if (member.IsFile)
         {
@@ -846,12 +888,12 @@ public static class EnvResolution
 
         if (member.Entry.References.GetValueOrDefault(member.Field) is { } followed)
         {
-            return Through(followed, now, forEnvironment: true);
+            return Through(followed, now, forEnvironment: true, toPerson);
         }
 
         var type = member.Entry.TypeOf(member.Field);
 
-        if (!FieldRelease.Reaches(type))
+        if (!FieldRelease.ReachesEnvironment(type, toPerson))
         {
             return PlaceholderFill.Refused(FieldRelease.Refusal(type));
         }
@@ -863,7 +905,7 @@ public static class EnvResolution
             return fill;
         }
 
-        if (!FieldRelease.TryGiveToEnvironment(type, member.Field, value, now, out var given, out var refusal))
+        if (!FieldRelease.TryGiveToEnvironment(type, member.Field, value, now, out var given, out var refusal, toPerson))
         {
             return PlaceholderFill.Refused(refusal);
         }
@@ -880,8 +922,9 @@ public static class EnvResolution
     /// <param name="followed">Where the reference led.</param>
     /// <param name="now">The moment a current code is computed for.</param>
     /// <param name="forEnvironment">Whether it goes into a run's environment, in its source type's environment form (<see cref="FieldRelease.TryGiveToEnvironment"/>).</param>
+    /// <param name="toPerson">Whether that run is the person's own.</param>
     /// <returns>The value, or the refusal.</returns>
-    internal static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now, bool forEnvironment = false)
+    internal static PlaceholderFill Through(FollowedReference followed, DateTimeOffset now, bool forEnvironment = false, bool toPerson = false)
     {
         if (followed.Refusal is { } refusal)
         {
@@ -889,7 +932,7 @@ public static class EnvResolution
         }
 
         if (!(forEnvironment
-            ? FieldRelease.TryGiveToEnvironment(followed.Type, followed.Field, followed.Value, now, out var given, out var why)
+            ? FieldRelease.TryGiveToEnvironment(followed.Type, followed.Field, followed.Value, now, out var given, out var why, toPerson)
             : FieldRelease.TryGive(followed.Type, followed.Field, followed.Value, now, out given, out why)))
         {
             return PlaceholderFill.Refused($"is a reference to {followed.Shown}, which {why}");

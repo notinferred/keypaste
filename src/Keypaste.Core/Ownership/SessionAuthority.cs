@@ -1203,6 +1203,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         string? releasedFrom = null;
+        Action? remember = null;
         (AuditMethod, EnvReply, LaunchClaim?) Unanswered(AuditMethod how, string reason) =>
             (how, Refused(request.Project, request.Profile, OutcomeOf(how), reason), null);
 
@@ -1210,8 +1211,9 @@ public sealed partial class SessionAuthority : IApproverHandler
         ValueTask<(AuditMethod, EnvReply, LaunchClaim?)> Judge()
         {
             releasedFrom = null;
+            remember = null;
             return Decided(
-                token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
+                token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, keep => remember = keep, token),
                 admitted,
                 Unanswered,
                 CancellationToken.None,
@@ -1241,6 +1243,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         if (reply.Set.Outcome == EnvOutcome.Resolved)
         {
             Record(admitted, EntriesOf(reply.Set), RunnerClient, "run --session");
+            remember?.Invoke();
         }
 
         return reply;
@@ -1251,6 +1254,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         SessionLifetime admitted,
         bool launchOnly,
         Action<string> releasedFrom,
+        Action<Action> remember,
         CancellationToken cancellationToken)
     {
         if (launchOnly && request.Launch is null)
@@ -1302,6 +1306,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         Projects.VerifiedEnvFile? folderFile = null;
         ReleasingVault? releasingVault = null;
         Func<SessionLifetime, Vault?> source = environments.VaultFor;
+        var folders = environments.Folders;
 
         if (request.SealedFile is { } sealedBytes)
         {
@@ -1319,6 +1324,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             folderFile = admittedFile;
             source = admittedSource;
+            folders = admission.Folders;
             releasingVault = admission.ReleasedFrom;
 
             if (releasingVault is not null)
@@ -1329,6 +1335,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var requestLines = request.FileLines ?? folderFile?.ShownLines;
         var typedCount = 0;
+        IReadOnlyList<EnvVariable> typed = [];
 
         // Every run is a new connection, so the cooldown names the request and not the connection:
         // a loop that asks again after a refusal is refused without a second prompt (T-11).
@@ -1342,10 +1349,26 @@ public sealed partial class SessionAuthority : IApproverHandler
         string? refused = null;
         var refusedOutcome = EnvOutcome.Invalid;
 
+        // A run a file the person named shapes is asked every time: its lines are the runner's claim, so an earlier Yes was not about them.
+        var own = launch is null && request.Keys is null && request.FileLines is null
+            && OwnRun.AppOf(Peer(), request.UnderAgent) is { } app
+            && source(admitted) is { } holder
+            && folders?.AsksEveryRun() == false
+                ? new Projects.RunAllowance(
+                    request.Folder ?? request.Directory,
+                    (folderFile is null ? Projects.ProjectRecords.Find(holder, request.Project) : folderFile.ProjectIn(holder))?.Id ?? string.Empty,
+                    request.Profile,
+                    app)
+                : null;
+        var underYes = false;
+
         var resolver = new SessionEnvResolver(
             () => ReferenceEquals(Live(), admitted) ? admitted : null,
             source,
-            environments.Clock);
+            environments.Clock)
+        {
+            ToPerson = true,
+        };
 
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
@@ -1374,10 +1397,17 @@ public sealed partial class SessionAuthority : IApproverHandler
                 return false;
             }
 
+            if (own is not null && folders!.AllowsRun(own))
+            {
+                underYes = true;
+                return true;
+            }
+
             var prompt = EnvReleasePrompt.For(preview, request.Command, request.Directory) with
             {
                 FileLines = ShownLines(requestLines ?? [], preview),
                 ReleasedFrom = releasingVault?.Name,
+                RemembersApp = own?.App,
             };
 
             answer = await environments.Gate.AskAsync(cooldownKey, prompt, withdrawn).ConfigureAwait(false);
@@ -1385,7 +1415,29 @@ public sealed partial class SessionAuthority : IApproverHandler
             // A withdrawn question is not a refusal: the resolver tells a lock from a hang-up.
             withdrawn.ThrowIfCancellationRequested();
 
+            if (answer == ApprovalAnswer.AlwaysAllowed && own is not null)
+            {
+                remember(() => Remember(own));
+                answer = ApprovalAnswer.ApprovedOnce;
+            }
+
             return answer.Releases();
+        }
+
+        // A project gets its ID the first time something has to name it lastingly, which a Yes does.
+        void Remember(Projects.RunAllowance run)
+        {
+            if (run.ProjectId.Length == 0
+                && environments.Save?.Invoke(edited => Projects.ProjectRecords.Ensure(edited, request.Project).Changed) is { Holds: true }
+                && source(admitted) is { } open && Projects.ProjectRecords.Find(open, request.Project) is { } record)
+            {
+                run = run with { ProjectId = record.Id };
+            }
+
+            if (run.ProjectId.Length > 0)
+            {
+                folders!.TryAllowRun(run, out _);
+            }
         }
 
         // A runner that sends its keys' IDs has them resolved as its own vault would, ID first within the project.
@@ -1443,13 +1495,20 @@ public sealed partial class SessionAuthority : IApproverHandler
                 writes: releasingVault is null,
                 cancellationToken).ConfigureAwait(false);
 
-            if (asked.Refusal is { } valueRefused)
+            if (asked.SetRefusal is { } valueRefused)
             {
                 return (valueRefused.Method, Refused(request.Project, request.Profile, EnvOutcome.Declined, valueRefused.Reason), launch);
             }
 
-            typedCount = asked.Typed.Count;
-            resolved = (await ResolveWithout(new HashSet<string>(asked.Typed.Select(value => value.Key), StringComparer.Ordinal)).ConfigureAwait(false)).Including(asked.Typed);
+            typed = asked.Typed;
+            typedCount = typed.Count;
+            resolved = (await ResolveWithout(Names(typed)).ConfigureAwait(false)).Including(typed);
+        }
+
+        // What nobody gave a value for is left out, and said, rather than stopping the command.
+        if (resolved.StartsWithout() is { Count: > 0 } absent)
+        {
+            resolved = (await ResolveWithout(Names(typed).Union(absent, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal)).ConfigureAwait(false)).Including(typed).WithLacks(absent);
         }
 
         var reason = resolved.Outcome switch
@@ -1465,7 +1524,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         // As the run path records them; an approval the runner hung up on before it was used is a cancellation.
         var method = delivered.Set.Outcome switch
         {
-            EnvOutcome.Resolved => launch is { Pressed: true } ? AuditMethod.Pressed : AuditMethod.Prompt,
+            EnvOutcome.Resolved => launch is { Pressed: true } ? AuditMethod.Pressed : underYes ? AuditMethod.OwnRun : AuditMethod.Prompt,
             EnvOutcome.Declined => answer.Releases() ? AuditMethod.Cancelled : answer.ToAuditMethod(),
             _ => MethodOf(delivered.Set.Outcome),
         };
@@ -1993,6 +2052,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         && request.Keys is null
         && request.FileLines is null
         && PathIdentity.SameFile(claim.Directory, request.Directory);
+
+    private static HashSet<string> Names(IReadOnlyList<EnvVariable> typed) => typed.Select(value => value.Key).ToHashSet(StringComparer.Ordinal);
 
     private static string ChangedSince(LaunchClaim claim) =>
         $"{claim.Project}'s variables changed after you started the run in the app";

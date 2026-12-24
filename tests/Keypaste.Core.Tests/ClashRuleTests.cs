@@ -182,14 +182,14 @@ public sealed class ClashRuleTests : IDisposable
         ProjectVariables.Set(_vault, "acme", "staging", "STRIPE_KEY", "staging-value");
         Assert.True(_vault.AddTag(_payments, "env:acme:staging"));
 
-        var clash = Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Clashes);
+        var clash = Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow(), toPerson: false).Clashes);
         Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry == _payments)));
 
-        Assert.Equal(_other, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Variables).Value);
-        Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "staging", null, _clock.GetUtcNow()).Clashes);
+        Assert.Equal(_other, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow(), toPerson: false).Variables).Value);
+        Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "staging", null, _clock.GetUtcNow(), toPerson: false).Clashes);
 
         Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry != _payments)));
-        Assert.Equal(_mine, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Variables).Value);
+        Assert.Equal(_mine, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow(), toPerson: false).Variables).Value);
         Assert.Single(ProjectRecords.Find(_vault, "acme")!.Picks);
     }
 
@@ -214,7 +214,7 @@ public sealed class ClashRuleTests : IDisposable
         Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _mine)]));
         AssertAsARun();
 
-        EnvResolved Resolved() => EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow());
+        EnvResolved Resolved() => EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow(), toPerson: false);
         IReadOnlyList<EnvSource> Answers() => EnvResolution.Answering(_vault, "acme", "dev");
         void AssertAsARun() => Assert.Equal(
             Resolved().Sources.Select(source => (source.Key, source.Item)).Order(),
@@ -230,14 +230,14 @@ public sealed class ClashRuleTests : IDisposable
 
         foreach (var stage in new[] { "dev", "staging" })
         {
-            var clash = Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", stage, null, _clock.GetUtcNow()).Clashes);
+            var clash = Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", stage, null, _clock.GetUtcNow(), toPerson: false).Clashes);
             Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry == _payments)));
         }
 
         _vault.Save();
 
         Assert.Equal(2, Reopened(vault => ProjectRecords.Find(vault, "acme")!.Picks.Count));
-        Assert.All(new[] { "dev", "staging" }, stage => Assert.Equal(_other, Assert.Single(Reopened(vault => EnvResolution.Resolve(vault.ReadEnvSnapshot(), "acme", stage, null, _clock.GetUtcNow()).Variables)).Value));
+        Assert.All(new[] { "dev", "staging" }, stage => Assert.Equal(_other, Assert.Single(Reopened(vault => EnvResolution.Resolve(vault.ReadEnvSnapshot(), "acme", stage, null, _clock.GetUtcNow(), toPerson: false).Variables)).Value));
     }
 
     private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)

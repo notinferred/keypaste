@@ -103,7 +103,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
 
         foreach (var profile in profiles)
         {
-            var resolved = EnvResolution.Resolve(snapshot, project, profile.Name, keys: null, now, out var members);
+            var resolved = EnvResolution.Resolve(snapshot, project, profile.Name, keys: null, now, toPerson: true, out var members);
             var values = new Dictionary<string, string>(StringComparer.Ordinal);
 
             foreach (var member in members)

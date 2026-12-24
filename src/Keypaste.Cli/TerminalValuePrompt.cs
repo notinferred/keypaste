@@ -17,7 +17,8 @@ namespace Keypaste.Cli;
 /// value read hidden, Use once the default; a save or a link writes the vault opened here.
 /// </summary>
 /// <remarks>
-/// Only when standard input is a terminal, so a script or an agent piping in answers cannot type a value; anything else refuses. The
+/// Only when standard input is a terminal, so a script or an agent piping in answers cannot type a value. A variable nobody gives a value
+/// for stays missing, and the command starts without it. The
 /// value is read without echo and never printed, and a stage another stage's value could fill is offered it first, never assumed,
 /// and never for a protected stage. Values the vault holds under other names that the variable likely means are listed by item and
 /// field, never by value, to use instead of typing one, as the app's prompt suggests them.
@@ -39,14 +40,10 @@ internal static class TerminalValuePrompt
     /// <returns>What was typed, written or refused.</returns>
     internal static Answered Ask(Vault vault, bool canSave, IReadOnlyList<EnvMissing> missing, string command, CliContext context)
     {
-        if (!context.Prompt.IsInteractive)
+        // Nobody to ask, or more than keypaste asks about at once: the command starts without them, which it says.
+        if (!context.Prompt.IsInteractive || missing.Count > SessionValues.MaximumAskedPerRequest)
         {
-            return new Answered([], false, $"{string.Join(", ", missing.Select(gap => Named(gap.Key)))} {(missing.Count == 1 ? "is" : "are")} missing, and keypaste asks for a value only in a terminal");
-        }
-
-        if (missing.Count > SessionValues.MaximumAskedPerRequest)
-        {
-            return new Answered([], false, $"the set lacks {missing.Count} variables, more than the {SessionValues.MaximumAskedPerRequest} keypaste asks about at once");
+            return new Answered([], false, null);
         }
 
         List<EnvVariable> typed = [];
@@ -110,16 +107,17 @@ internal static class TerminalValuePrompt
                 }
             }
 
-            using var secret = context.Prompt.ReadNewSecret(EditLines.Ask(context, $"{variable} (hidden): "), out var problem);
+            using var secret = context.Prompt.ReadNewSecret(EditLines.Ask(context, $"{variable} (hidden, Return to start without it): "), out var problem);
 
             if (problem == SecretProblem.SeveralLines)
             {
                 return new Answered([], wrote, $"more lines were pasted for {variable} than this prompt reads (keypaste project set --value-file saves a value of several lines)");
             }
 
+            // An empty line starts the command without it.
             if (secret is not { Length: > 0 })
             {
-                return new Answered([], wrote, $"no value was typed for {variable}");
+                continue;
             }
 
             var choices = canSave ? (survey.LinkTargets.Count > 0 ? "[U/s/l]" : "[U/s]") : "[U]";

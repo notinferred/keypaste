@@ -76,7 +76,7 @@ public sealed record EntryEnvironment(string Project, string Environment, bool? 
     /// <summary>The problems resolving one environment finds in the variables <paramref name="entry"/> itself holds there.</summary>
     private static List<EnvProblem> OwnProblems(EnvSnapshot snapshot, EntryName entry, string project, string environment, DateTimeOffset now)
     {
-        var resolved = EnvResolution.Resolve(snapshot, project, environment, keys: null, now, out var members);
+        var resolved = EnvResolution.Resolve(snapshot, project, environment, keys: null, now, toPerson: true, out var members);
         var ownKeys = members.Where(member => member.Entry.Name == entry).Select(member => member.Key).ToHashSet(StringComparer.Ordinal);
 
         return [.. resolved.ProblemsOf(ownKeys)];

@@ -86,9 +86,9 @@ public sealed class HeldSavesTests
         app.WaitFor("^locked");
     }
 
-    /// <summary>Following each message in turn seals a folder file with no project line, starting with the app holding the vault.</summary>
+    /// <summary>With the app holding the vault, linking a folder asks there and leaves the file alone at a no; with nothing holding it, the command seals it.</summary>
     [Fact]
-    public void A_folder_file_with_no_project_line_is_sealed_by_doing_what_each_refusal_says()
+    public void A_folder_file_with_no_project_line_is_sealed_only_once_the_person_says_so()
     {
         using var held = new Held();
         Assert.Equal(0, held.Run(["project", "set", "ci", "OTHER_KEY=held"], [Workspace.Master]).Exit);
@@ -99,11 +99,11 @@ public sealed class HeldSavesTests
 
         var (exit, error) = In("run", "--stage", "dev", "--vault", held.Workspace.Vault, "--", Built.Keypaste, "--version");
         Assert.NotEqual(0, exit);
-        Assert.Contains("after `keypaste lock` if the app has the vault unlocked", error, StringComparison.Ordinal);
+        Assert.Contains("give it its project line and seal with `keypaste project use <project>`", error, StringComparison.Ordinal);
 
         (exit, error) = In("project", "use", "ci", "--yes", "--vault", held.Workspace.Vault);
         Assert.NotEqual(0, exit);
-        Assert.Contains($"(process {app.Process}). Replace this file there, without its own lines, with ⋯ › Export .env.keypaste…, or run `keypaste lock` and try again.", error, StringComparison.Ordinal);
+        app.WaitFor("^seal-asking project=ci ");
         Assert.Equal("LOG_LEVEL=debug\n", File.ReadAllText(file));
 
         Assert.Equal(0, held.Run(["lock"], []).Exit);

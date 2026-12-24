@@ -13,6 +13,8 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Process")]
 public sealed class ShellExportTests : IDisposable
 {
+    private static readonly HashSet<string> _none = [];
+
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-shell-export-").FullName;
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
@@ -60,7 +62,7 @@ public sealed class ShellExportTests : IDisposable
     public void PowerShell_sets_every_value_from_json_data_exactly(string value)
     {
         var pwsh = Installed(OperatingSystem.IsWindows() ? "pwsh.exe" : "pwsh");
-        var json = ShellExport.Script(ShellKind.PowerShell, [], [new EnvVariable("KP_VALUE", value)], HookState.Empty);
+        var json = ShellExport.Script(ShellKind.PowerShell, [], [new EnvVariable("KP_VALUE", value)], HookState.Empty, _none);
 
         Assert.DoesNotContain("'", json, StringComparison.Ordinal);
         Assert.True(json.All(char.IsAscii), "the JSON line is ASCII whatever the console's code page");
@@ -89,7 +91,7 @@ public sealed class ShellExportTests : IDisposable
         Assert.Equal(["OTHER"], loaded.Select(variable => variable.Key));
         Assert.Equal("TOKEN", Assert.Single(refused).Name);
         Assert.Contains("NUL", refused[0].Why, StringComparison.Ordinal);
-        Assert.Throws<ArgumentException>(() => ShellExport.Script(shell, [], [new EnvVariable("TOKEN", "before\0after")], HookState.Empty));
+        Assert.Throws<ArgumentException>(() => ShellExport.Script(shell, [], [new EnvVariable("TOKEN", "before\0after")], HookState.Empty, _none));
     }
 
     public static TheoryData<string> Refused => new(
@@ -109,8 +111,8 @@ public sealed class ShellExportTests : IDisposable
 
         foreach (var shell in new[] { ShellKind.Zsh, ShellKind.Bash, ShellKind.Fish, ShellKind.PowerShell })
         {
-            Assert.Throws<ArgumentException>(() => ShellExport.Script(shell, [], [new EnvVariable(name, "sk_live_refused")], HookState.Empty));
-            Assert.Throws<ArgumentException>(() => ShellExport.Script(shell, [name], [], HookState.Empty));
+            Assert.Throws<ArgumentException>(() => ShellExport.Script(shell, [], [new EnvVariable(name, "sk_live_refused")], HookState.Empty, _none));
+            Assert.Throws<ArgumentException>(() => ShellExport.Script(shell, [name], [], HookState.Empty, _none));
         }
     }
 
@@ -142,7 +144,7 @@ public sealed class ShellExportTests : IDisposable
     [Fact]
     public void Posix_output_has_no_here_document_or_here_string()
     {
-        var script = ShellExport.Script(ShellKind.Bash, ["OLD"], [new EnvVariable("NEW", "<<EOF\nx\nEOF")], HookState.Empty);
+        var script = ShellExport.Script(ShellKind.Bash, ["OLD"], [new EnvVariable("NEW", "<<EOF\nx\nEOF")], HookState.Empty, _none);
 
         Assert.DoesNotContain("<<", script.Replace(ShellExport.PosixQuoted("<<EOF\nx\nEOF"), string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
@@ -153,12 +155,31 @@ public sealed class ShellExportTests : IDisposable
     public void Unloading_restores_an_earlier_value_and_unsets_a_new_one(string program, string flag)
     {
         var shell = program.EndsWith("zsh", StringComparison.Ordinal) ? ShellKind.Zsh : ShellKind.Bash;
-        var load = ShellExport.Script(shell, [], [new EnvVariable("HAD", "loaded"), new EnvVariable("NEW", "loaded")], HookState.Empty);
-        var unload = ShellExport.Script(shell, ["HAD", "NEW"], [], HookState.Empty);
+        HashSet<string> exported = ["HAD"];
+        var load = ShellExport.Script(shell, [], [new EnvVariable("HAD", "loaded"), new EnvVariable("LOCAL", "loaded"), new EnvVariable("NEW", "loaded")], HookState.Empty, exported);
+        var unload = ShellExport.Script(shell, ["HAD", "LOCAL", "NEW"], [], HookState.Empty, exported);
+        const string shown = "printf '%s|%s|%s|' \"$HAD\" \"$LOCAL\" \"${NEW-unset}\"; /usr/bin/env | /usr/bin/grep -c '^LOCAL='; ";
 
-        var output = Run(program, [flag, "-c", $"export HAD=earlier\n{load}printf '%s|%s|' \"$HAD\" \"$NEW\"\n{unload}printf '%s|%s' \"$HAD\" \"${{NEW-unset}}\""], null);
+        var output = Run(program, [flag, "-c", $"export HAD=earlier\nLOCAL=mine\n{load}{shown}\n{unload}{shown}\n/usr/bin/env | /usr/bin/grep -c EARLIER || true"], null);
 
-        Assert.Equal("loaded|loaded|earlier|unset", output);
+        Assert.Equal(["loaded|loaded|loaded|1", "earlier|mine|unset|0", "0"], output.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
+    public void Undoing_the_hook_puts_back_what_was_there_before_it_and_keeps_the_rest()
+    {
+        var state = new HookState { Loaded = ["HAD", "NEW"], Shell = "zsh:4711" };
+
+        var before = HookState.Undone(new Dictionary<string, string>
+        {
+            ["HAD"] = "dev",
+            ["KEYPASTE_EARLIER_HAD"] = "mine",
+            ["NEW"] = "dev",
+            ["OTHER"] = "kept",
+            [HookState.EnvironmentVariable] = state.Encode(),
+        });
+
+        Assert.Equal([("HAD", "mine"), ("OTHER", "kept")], before.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => (pair.Key, pair.Value)));
     }
 
     [Fact]
@@ -180,7 +201,7 @@ public sealed class ShellExportTests : IDisposable
 
     private void AssertRoundTrip(string program, string[] flags, ShellKind shell, string value)
     {
-        var script = ShellExport.Script(shell, [], [new EnvVariable("KP_VALUE", value)], HookState.Empty);
+        var script = ShellExport.Script(shell, [], [new EnvVariable("KP_VALUE", value)], HookState.Empty, _none);
         var output = Run(program, [.. flags, script + "printf %s \"$KP_VALUE\""], null);
 
         Assert.Equal(value, output);

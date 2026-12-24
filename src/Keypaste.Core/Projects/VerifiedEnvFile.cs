@@ -147,7 +147,9 @@ public sealed class VerifiedEnvFile
             .Concat(document.Lines.Select(line => line.Reference is StageFreeReference free ? line with { Reference = free.In(stage) with { Project = project } } : line))
             .ToList();
 
-        return EnvReferenceResolution.Resolve(vault, new EnvReferenceDocument(lines, []), clock).Labelled(project, stage);
+        // Only the person's own runs and shell hook read a folder's file.
+        return EnvReferenceResolution.Resolve(vault, new EnvReferenceDocument(lines, []), clock, toPerson: true).Labelled(project, stage)
+            .WithLacks(EnvResolution.LackedOfDefault(vault, project, stage, lines.Select(line => line.Name)));
     }
 
     /// <summary>Why a file's project cannot be found in a vault.</summary>

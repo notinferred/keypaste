@@ -189,7 +189,7 @@ internal sealed class PromptScreen : IDisposable
             EnvApprovalWindow { DataContext: EnvApprovalViewModel env } =>
                 $"env-prompt project={Text(window, "ProjectText")} command={Text(window, "CommandText")} " +
                 $"directory={Text(window, "DirectoryText")} keys={string.Join(',', Classed(window, "key"))} " +
-                $"entries={string.Join(',', env.Keys.Select(key => key.Entry))}",
+                $"entries={string.Join(',', env.Keys.Select(key => key.Entry))} always={window.FindControl<Button>("AlwaysAllow")?.IsVisible == true}",
             RunApprovalWindow =>
                 $"run-prompt title={Text(window, "TitleText")} program={Text(window, "ProgramText")} " +
                 $"command={Text(window, "CommandText")} directory={Text(window, "DirectoryText")} " +

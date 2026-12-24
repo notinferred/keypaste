@@ -22,6 +22,9 @@ namespace Keypaste.Cli;
 /// </remarks>
 internal static class VaultSession
 {
+    /// <summary>How long a password read from standard input may stay quiet before it is said what is waited for.</summary>
+    internal static readonly TimeSpan QuietInput = TimeSpan.FromSeconds(3);
+
     /// <summary>What a refused open adds when the missing factor may be a hardware key, which only the app asks.</summary>
     internal const string HardwareKeyRefusal =
         "keypaste: a vault that also needs a YubiKey opens only in the desktop app; the CLI cannot ask a hardware key. "
@@ -50,6 +53,18 @@ internal static class VaultSession
         string path, ParseResult line, CliContext context, Func<Vault, int> body, bool namesHardwareKeys = false) =>
         OpenUnder(path, line, context, claim: null, body, namesHardwareKeys);
 
+    /// <summary>Reads the master password, saying so when standard input stays quiet, as under a tool that gives a command an input nobody types into.</summary>
+    private static SecretBuffer? ReadMaster(CliContext context)
+    {
+        using var quiet = context.Prompt.IsInteractive ? null : context.Clock.CreateTimer(
+            _ => context.Stderr.WriteLine("keypaste: waiting for the master password on standard input"),
+            state: null,
+            dueTime: QuietInput,
+            period: Timeout.InfiniteTimeSpan);
+
+        return context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
+    }
+
     private static int OpenUnder(
         string path, ParseResult line, CliContext context, VaultClaim? claim, Func<Vault, int> body, bool namesHardwareKeys = false)
     {
@@ -64,7 +79,7 @@ internal static class VaultSession
             return ExitCode.NotFound;
         }
 
-        using var master = context.Prompt.ReadSecret(EditLines.Ask(context, "Master password: "));
+        using var master = ReadMaster(context);
         if (master is null)
         {
             context.Refuse("keypaste: no master password given");

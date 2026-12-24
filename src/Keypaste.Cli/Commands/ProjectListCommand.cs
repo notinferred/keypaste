@@ -2,7 +2,7 @@ using System.CommandLine;
 using System.Text.Json;
 using Keypaste.Cli.Output;
 using Keypaste.Core;
-using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -59,12 +59,8 @@ internal static class ProjectListCommand
 
         var json = line.GetValue(CliOptions.Json);
 
-        return VaultSession.Open(path, line, context, vault =>
-        {
-            var catalog = ProjectCatalog.Read(vault);
-            Warn(catalog.Problems, context);
-            return json ? ProjectsAsJson(catalog.Projects, context) : Projects(catalog.Projects, context);
-        });
+        return OwnerProjects.Read("ls", path, line, context, new ProjectQuestion(null), folder: null, reading =>
+            json ? ProjectsAsJson(reading.Projects, context) : Projects(reading.Projects, context));
     }
 
     private static int ExecuteShow(ParseResult line, CliContext context)
@@ -88,28 +84,15 @@ internal static class ProjectListCommand
         var stagesOnly = line.GetValue(StagesOnly) || line.GetValue(FormerProfiles);
         var json = line.GetValue(CliOptions.Json);
 
-        return VaultSession.Open(path, line, context, vault =>
+        return OwnerProjects.Read("show", path, line, context, new ProjectQuestion(given), folderFile, reading =>
         {
-            if (!ProjectCommand.TryVerified(context, path, vault, folderFile, given, out var project, out var unverified))
+            if (reading.Projects is not [var listing])
             {
-                return Fail(context, "show", unverified);
-            }
-
-            var catalog = ProjectCatalog.Read(vault);
-
-            if (catalog.Find(project) is not { } listing)
-            {
-                context.Refuse($"keypaste project show: no project '{project}'");
+                context.Refuse($"keypaste project show: no project '{given}'");
                 return ExitCode.NotFound;
             }
 
-            // What the project's record could not match back after an edit in another app, so a reference refused by its ID is explained.
-            foreach (var finding in ProjectRecords.Findings(vault).Where(finding => string.Equals(finding.Project, project, StringComparison.Ordinal)))
-            {
-                context.Stderr.WriteLine($"warning: {EntryNameSanitizer.SanitizeProse(finding.Text, _displayLength).Text}");
-            }
-
-            return Project(listing, Keys(vault, listing), stage, stagesOnly, json, context);
+            return Project(listing, reading.Keys.ToLookup(key => (key.Stage, key.Item), key => key.Key), stage, stagesOnly, json, context);
         });
     }
 
@@ -172,13 +155,6 @@ internal static class ProjectListCommand
         Note(context, Environments(environments, context, keys));
         return ExitCode.Success;
     }
-
-    /// <summary>The variable fields each tagged entry gives each stage of a project, by stage and entry; names only.</summary>
-    private static ILookup<(string, EntryName), string> Keys(Vault vault, ProjectListing listing) =>
-        listing.Environments
-            .SelectMany(environment => EnvResolution.List(vault, listing.Name, environment.Name).Sources
-                .Select(source => (Place: (environment.Name, source.Entry), Name: source.Key)))
-            .ToLookup(pair => pair.Place, pair => pair.Name);
 
     /// <summary>Writes each stage, indented, with its tagged entries beneath it and, when given, each entry's variables beneath that.</summary>
     /// <returns>Whether any drawn name is not what the vault holds.</returns>
@@ -259,17 +235,6 @@ internal static class ProjectListCommand
         }
 
         json.WriteEndArray();
-    }
-
-    /// <summary>Names each tag that starts like a project tag and is ignored, and whether it still protects its entry.</summary>
-    private static void Warn(IReadOnlyList<ProjectTagProblem> problems, CliContext context)
-    {
-        foreach (var problem in problems)
-        {
-            var sentence = $"'{Path(problem.Entry)}' has the tag '{problem.Tag}', which puts it in no project: {problem.Problem}"
-                + (problem.Protects ? "; every release of the item is still asked about live" : string.Empty);
-            context.Stderr.WriteLine($"warning: {EntryNameSanitizer.SanitizeProse(sentence, _displayLength).Text}");
-        }
     }
 
     private static string Path(EntryName entry) => entry.GroupPath.Length == 0 ? entry.Title : entry.GroupPath + "/" + entry.Title;

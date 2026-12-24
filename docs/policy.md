@@ -15,7 +15,7 @@ A rule names a field type or every type, an agent or Every agent, and optionally
 | File | Ask | One attachment, by name, at most 5 MiB |
 | One-time code | Ask | Its current code only |
 | One-time code's setup key | Block | The setup key |
-| Private key, Passkey | Block | Nothing, unless a rule naming the type allows it |
+| Private key, Passkey | Block | Nothing, unless a rule naming the type allows it. A project's Private key still reaches your own `keypaste run` and terminal |
 | Reference | Its source's | Its source's value, under its source's type and rule |
 
 An item's password is Secret, its username Text, its website URL and its notes Note. A field with no type counts as Secret. A rule for every type never lets a setup key, a Private key or a Passkey leave; only a rule naming it, made in the app, which names what it allows, does.
@@ -34,7 +34,7 @@ An agent sees each item its bridge's `--expose` reaches ([what it can see](mcp.m
 
 ## Protected stages
 
-A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env:billing:prod`, is protected. Its values and runs are asked every time, even under Allow, with no Always allow. Block still refuses without asking.
+A stage named `prod`, `production`, `prod-…` or `production-…`, such as `env:billing:prod`, is protected. An agent's requests for its values and runs are asked every time, even under Allow, with no Always allow. Block still refuses without asking.
 
 ## One agent's own rules
 

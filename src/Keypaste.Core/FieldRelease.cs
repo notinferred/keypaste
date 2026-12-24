@@ -9,7 +9,8 @@ namespace Keypaste.Core;
 /// reference, auto-type, a share, a project's export or <c>.env</c> copy, and the person's own terminal.
 /// </summary>
 /// <remarks>
-/// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, a
+/// The release form holds there as it does for an agent: a one-time code gives only its current code, a Private key and a Passkey nothing, except that the
+/// person's own <c>keypaste run</c> and shell hook get a Private key as stored, a
 /// File nothing but to a run, which is served it from memory, and a Reference its source's value under the source's type, never its own text. A setup key, a Private key or a Passkey leaves as stored only to an agent
 /// under a rule naming it that the person confirmed in the app.
 /// </remarks>
@@ -25,6 +26,12 @@ public static class FieldRelease
     /// <param name="type">The field's type.</param>
     /// <returns>True for a type <see cref="Reaches"/> accepts and for a File.</returns>
     public static bool ReachesRun(FieldType type) => type == FieldType.File || Reaches(type);
+
+    /// <summary>Whether a field of this type can go into a command's environment as text.</summary>
+    /// <param name="type">The field's type.</param>
+    /// <param name="toPerson">Whether the command is the person's own, by <c>keypaste run</c> or the shell hook, which gets a Private key like any other value; an agent's never does here.</param>
+    /// <returns>True for a type <see cref="Reaches"/> accepts, and for a Private key in the person's own command.</returns>
+    internal static bool ReachesEnvironment(FieldType type, bool toPerson) => Reaches(type) || (toPerson && type == FieldType.PrivateKey);
 
     /// <summary>What a field gives on such a path: its value, or the current code computed from its setup key.</summary>
     /// <param name="type">The field's type.</param>
@@ -77,9 +84,18 @@ public static class FieldRelease
     /// <param name="now">The moment a current code is computed for.</param>
     /// <param name="given">What the environment receives, when it receives anything.</param>
     /// <param name="refusal">Why it receives nothing, otherwise empty, naming no value.</param>
+    /// <param name="toPerson">Whether the command is the person's own (<see cref="ReachesEnvironment"/>).</param>
     /// <returns>Whether it receives anything.</returns>
-    public static bool TryGiveToEnvironment(FieldType type, string field, string stored, DateTimeOffset now, [NotNullWhen(true)] out string? given, out string refusal)
+    public static bool TryGiveToEnvironment(FieldType type, string field, string stored, DateTimeOffset now, [NotNullWhen(true)] out string? given, out string refusal, bool toPerson = false)
     {
+        ArgumentNullException.ThrowIfNull(stored);
+
+        if (!Reaches(type) && ReachesEnvironment(type, toPerson))
+        {
+            (given, refusal) = (stored, string.Empty);
+            return true;
+        }
+
         if (!TryGive(type, field, stored, now, out given, out refusal))
         {
             return false;

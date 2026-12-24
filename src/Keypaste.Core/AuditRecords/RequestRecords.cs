@@ -735,6 +735,37 @@ public static class RequestRecords
         };
     }
 
+    /// <summary>The line for a terminal's request to link a folder to a project.</summary>
+    /// <param name="client">Who asked: <c>keypaste</c> in a terminal.</param>
+    /// <param name="request">The folder and project it named.</param>
+    /// <param name="reply">What was done.</param>
+    /// <param name="session">The unlocked session that answered, or null.</param>
+    /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <returns>The record to append: a terminal's change, which releases nothing.</returns>
+    public static AuditRecord FolderLink(AuditClient client, LinkFolderRequest request, LinkFolderReply reply, string? session, string? vault)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(reply);
+
+        return new AuditRecord
+        {
+            Tool = AuditTools.Edit,
+            Request = AuditRequest.CurrentOrNew,
+            Client = client,
+            Args = new AuditArgs
+            {
+                Entry = EntryNameSanitizer.SanitizePath(reply.Linked ? reply.Project : request.Project ?? string.Empty, maximumLength: AuditArgs.EntryLength).Text,
+                EntryKind = EntryAddressKind.Path,
+            },
+            Decision = reply.Linked ? AuditDecision.Granted : AuditDecision.Denied,
+            Method = reply.Method,
+            Reason = EntryNameSanitizer.SanitizeProse($"keypaste project use links the folder {request.Folder}", AuditArgs.ReasonExcerptLength).Text,
+            Session = session,
+            Vault = vault,
+        };
+    }
+
     /// <summary>The line for a terminal's question whether an item exists.</summary>
     /// <param name="client">Who asked: <c>keypaste</c> in a terminal.</param>
     /// <param name="name">The item the terminal named, kept as it typed it.</param>

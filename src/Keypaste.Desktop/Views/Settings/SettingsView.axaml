@@ -440,6 +440,57 @@
                            IsVisible="{Binding HasMessage}" />
               </StackPanel>
 
+              <!-- The person's own runs of keypaste run, asked once per app, folder and stage, each removable (THREATS.md T-30). -->
+              <StackPanel Name="OwnRuns" Classes="section" DataContext="{Binding OwnRuns}" x:DataType="settingsvm:OwnRunsViewModel" IsVisible="{Binding IsAvailable}">
+                <TextBlock Classes="section-heading" Text="{x:Static res:Strings.YourOwnRuns}" />
+                <ctl:BoxedTable>
+                  <StackPanel>
+                    <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AskBeforeEveryRun}">
+                      <TextBlock Classes="cell muted" Text="{x:Static res:Strings.AskBeforeEveryRunNote}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasRows}" />
+                      <ctl:FieldRow.Actions>
+                        <ToggleSwitch Name="AskBeforeEveryRun" IsChecked="{Binding AsksEveryRun, Mode=OneWay}" Command="{Binding AskEveryRunCommand}"
+                                      AutomationProperties.Name="{x:Static res:Strings.AskBeforeEveryRun}" />
+                      </ctl:FieldRow.Actions>
+                    </ctl:FieldRow>
+                    <ItemsControl Name="OwnRunsList" ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="settingsvm:OwnRunItem">
+                          <ctl:FieldRow Classes="boxed" Label="{Binding Name}">
+                            <Panel>
+                              <TextBlock ctl:MachineRuns.InText="True" Classes="cell muted" Text="{Binding Summary}" ToolTip.Tip="{Binding Summary}" TextTrimming="CharacterEllipsis"
+                                         IsVisible="{Binding !IsConfirmingRemove}" />
+                              <TextBlock Classes="cell" Text="{Binding Name, StringFormat={x:Static res:Strings.StopAllowingRunsValue}}" TextTrimming="CharacterEllipsis"
+                                         IsVisible="{Binding IsConfirmingRemove}" />
+                            </Panel>
+                            <ctl:FieldRow.Actions>
+                              <Panel>
+                                <Button Classes="ghost" Content="{x:Static res:Strings.StopAllowingEllipsis}"
+                                        AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.StopAllowingRunsOfValue}}"
+                                        IsVisible="{Binding !IsConfirmingRemove}"
+                                        Command="{Binding $parent[ItemsControl].((settingsvm:OwnRunsViewModel)DataContext).AskRemoveCommand}"
+                                        CommandParameter="{Binding}" />
+                                <StackPanel Classes="form-buttons" IsVisible="{Binding IsConfirmingRemove}" ctl:ShowInView.OnShow="True">
+                                  <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:OwnRunsViewModel)DataContext).CancelRemoveCommand}"
+                                          CommandParameter="{Binding}" />
+                                  <Button Classes="danger" Content="{x:Static res:Strings.StopAllowing}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat={x:Static res:Strings.StopAllowingRunsOfValue}}"
+                                          Command="{Binding $parent[ItemsControl].((settingsvm:OwnRunsViewModel)DataContext).RemoveCommand}"
+                                          CommandParameter="{Binding}" />
+                                </StackPanel>
+                              </Panel>
+                            </ctl:FieldRow.Actions>
+                          </ctl:FieldRow>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </ctl:BoxedTable>
+              </StackPanel>
+
               <!-- The vault's file (A34): where it is, the copies kept of it, and a copy to take elsewhere. -->
               <StackPanel Classes="section">
                 <TextBlock Classes="section-heading" Text="{x:Static res:Strings.File}" />

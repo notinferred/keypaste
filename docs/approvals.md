@@ -76,9 +76,9 @@ When a run needs a variable two items in its stage hold with different values, a
 
 ### Runs
 
-`keypaste run <project> -- <command>` in a terminal asks the app for the project's variables while the app has the vault unlocked, and `--session` asks only the app; with the vault open in no app, or its input piped, it opens the vault itself with the master password ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agents' rules](policy.md#running-commands)).
+`keypaste run <project> -- <command>` in a terminal asks the app for the project's variables while the app has the vault unlocked, and `--session` asks only the app; with the vault open in no app, it opens the vault itself with the master password ([keypaste run](cli/run.md#where-the-values-come-from)). An agent's `run` tool asks the same way once you turn run on ([agents' rules](policy.md#running-commands)).
 
-The prompt names the project, variable names, source items, command, directory and, for an agent, its reason, never a value. A run from a terminal or an agent is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a run you started or a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
+The prompt names the project, variable names, source items, command, directory and, for an agent, its reason, never a value. An agent's run is asked every time, with Deny and Allow once only. Your own run also offers **Always allow**, for that project's stage, in that folder, from that app, until you remove it in Settings › This vault › Your own runs; Ask before every run there turns it off. A run a known AI tool started is always asked, and so is one whose app the system doesn't name ([keypaste run](cli/run.md#where-the-values-come-from)). Refusing it refuses the same run for a minute. Approve only a run you started or a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
 
 The desktop app starts no run itself; its Projects screen copies the `keypaste run` line for a terminal ([desktop guide](desktop.md#run-a-program-with-a-projects-variables)).
 

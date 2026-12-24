@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
-using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
 using Keypaste.Infrastructure;
@@ -109,7 +108,7 @@ internal static class ProjectCommand
                 return false;
 
             case SealedEnvFileRead.NoHeader:
-                error = $"{found.Path} names no project; name one, or give the file its project line with `keypaste project use <project>` in {found.Folder}, after `keypaste lock` if the app has the vault unlocked";
+                error = $"{found.Path} names no project; name one, or give the file its project line with `keypaste project use <project>` in {found.Folder}";
                 return false;
         }
 
@@ -130,7 +129,6 @@ internal static class ProjectCommand
     /// <param name="project">The project: <paramref name="named"/> when named, else its name in the vault.</param>
     /// <param name="error">Why the file cannot name the project, in words the verb prefixes.</param>
     /// <returns>False when the seal does not verify, the project is not in this vault, or this computer has not allowed the folder.</returns>
-    /// <remarks>A copied sealed file still verifies, so only the folder's Yes keeps a cloned repository from choosing another of the person's projects (T-76).</remarks>
     internal static bool TryVerified(CliContext context, string vaultPath, Vault vault, FolderProject? folder, string named, out string project, out string error)
     {
         project = named;
@@ -141,23 +139,15 @@ internal static class ProjectCommand
             return true;
         }
 
-        if (folder.File.TryVerify(vault, out var verified, out var problem) != EnvSealCheck.Verified || verified!.ProjectIn(vault) is not { } record)
-        {
-            error = $"{folder.Found.Path} cannot name the project: {problem.TrimEnd('.')}; seal it with `keypaste project use`, or name a project";
-            return false;
-        }
-
         var keypasteHome = context.Environment.Get(KeypasteHome.EnvironmentVariable);
         var allows = FolderAllowances.For(keypasteHome, VaultIdentity.Of(KeypasteHome.Resolve(keypasteHome), vaultPath), () => vault, _ => new AgentSave(AgentSaveOutcome.Refused, "a project verb keeps no Yes"));
 
-        if (!allows.Allows(folder.Found.Folder, verified.ProjectId))
+        if (!FolderProjects.TryName(vault, allows, folder.Found.Folder, folder.File, RunCommand.HomeOf(context), out var found, out error))
         {
-            error = $"{FolderAllowPrompt.ShownFolder(folder.Found.Folder, RunCommand.HomeOf(context))} uses project {EditLines.Named(record.Name)}, which this computer has not allowed yet; " +
-                "name the project, or allow the folder by running `keypaste run` there in a terminal";
             return false;
         }
 
-        project = record.Name;
+        project = found;
         return true;
     }
 

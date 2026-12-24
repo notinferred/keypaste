@@ -14,10 +14,16 @@ namespace Keypaste.Core.Shell;
 /// <para>
 /// Everything stays in the shell's memory: no here-document or here-string, which some shells write to a temporary file,
 /// and tracing is off while the hook runs, so <c>set -x</c> never prints a value. The hook runs only from the prompt
-/// (zsh's <c>precmd</c>, bash's <c>PROMPT_COMMAND</c>, fish's <c>fish_prompt</c> event, PowerShell's <c>prompt</c>), and
+/// (zsh's <c>precmd</c>, bash's <c>PROMPT_COMMAND</c>, fish's <c>fish_prompt</c> event, PowerShell's <c>prompt</c>) and, in a
+/// project folder, once more as a typed command is about to start (<c>preexec</c>, the <c>DEBUG</c> trap, <c>fish_preexec</c>,
+/// PSReadLine's <c>PSConsoleHostReadLine</c>), and
 /// checks each time that the shell is interactive with a terminal, so <c>zsh -c</c> and scripts never load anything.
 /// PowerShell reads keypaste's answer as JSON data and sets each variable with
 /// <c>[Environment]::SetEnvironmentVariable</c>; nothing it is sent is run as code.
+/// </para>
+/// <para>
+/// <c>keypaste stage</c> changes the shell itself, which no program it starts can, so zsh, bash and fish answer it with a function
+/// and PowerShell reads it from the typed line. A PowerShell function named <c>keypaste</c> would lose a <c>--</c> and piped input.
 /// </para>
 /// <para>
 /// Before an AI agent's command line tool starts, zsh, bash and fish stop exporting the names loaded, so the agent does
@@ -109,8 +115,8 @@ public static class ShellScripts
     private const string _zsh = """
         # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook zsh` prints the install line.
         if [[ -o interactive ]] && (( ! ${+functions[_keypaste_hook]} )); then
-          typeset -g _KEYPASTE_HOOK='' _KEYPASTE_LOADED='' _KEYPASTE_STRIPPED=''
-          typeset -g +x _KEYPASTE_HOOK _KEYPASTE_LOADED _KEYPASTE_STRIPPED
+          typeset -g _KEYPASTE_FOLDER='' _KEYPASTE_LOADED='' _KEYPASTE_STRIPPED=''
+          typeset -g +x _KEYPASTE_FOLDER _KEYPASTE_LOADED _KEYPASTE_STRIPPED
           (( ${+KEYPASTE_HOOK_STRIP} )) || typeset -g KEYPASTE_HOOK_STRIP='@AGENTS@'
           _keypaste_reexport() {
             [[ -n $_KEYPASTE_STRIPPED ]] || return 0
@@ -123,7 +129,7 @@ public static class ShellScripts
             trap : INT
             _keypaste_reexport
             local out
-            out="$(@KEYPASTE@ hook export zsh --shell-pid $$ --state "${_KEYPASTE_HOOK:-none}" "$@")"
+            out="$(@KEYPASTE@ hook export zsh --shell-pid $$ --state "${KEYPASTE_HOOK_STATE:-none}" "$@")"
             local rc=$?
             [[ -n $out ]] && eval "$out"
             return $rc
@@ -134,15 +140,17 @@ public static class ShellScripts
             [[ -o interactive && -t 0 && -t 2 ]] && _keypaste_run
             return $s
           }
-          _keypaste_strip() {
+          _keypaste_before() {
             setopt localoptions noxtrace noverbose
-            [[ -n $_KEYPASTE_LOADED && -n $KEYPASTE_HOOK_STRIP ]] || return 0
+            [[ -n $_KEYPASTE_FOLDER ]] || return 0
             local -a words
             words=(${(z)2})
             while (( $#words )) && [[ ${words[1]} == [A-Za-z_]*=* || ${words[1]} == (command|exec|nohup|time|env|noglob|builtin) ]]; do
               shift words
             done
             (( $#words )) || return 0
+            [[ -o interactive && -t 0 && -t 2 ]] && _keypaste_run --before="${words[1]:t}"
+            [[ -n $_KEYPASTE_LOADED && -n $KEYPASTE_HOOK_STRIP ]] || return 0
             if (( ${${(z)KEYPASTE_HOOK_STRIP}[(Ie)${words[1]:t}]} )); then
               typeset -g +x ${(z)_KEYPASTE_LOADED}
               _KEYPASTE_STRIPPED=1
@@ -151,15 +159,13 @@ public static class ShellScripts
           keypaste() {
             if [[ $1 == stage && $# -eq 2 ]]; then
               _keypaste_run --stage "$2"
-            elif [[ $1 == run ]]; then
-              KEYPASTE_HOOK_STATE="${_KEYPASTE_HOOK:-none}" command keypaste "$@"
             else
               command keypaste "$@"
             fi
           }
           autoload -Uz add-zsh-hook
           add-zsh-hook precmd _keypaste_hook
-          add-zsh-hook preexec _keypaste_strip
+          add-zsh-hook preexec _keypaste_before
         fi
 
         """;
@@ -168,8 +174,8 @@ public static class ShellScripts
         # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook bash` prints the install line.
         case $- in *i*)
         if ! declare -F _keypaste_hook >/dev/null; then
-          _KEYPASTE_HOOK=''; _KEYPASTE_LOADED=''; _KEYPASTE_STRIPPED=''
-          export -n _KEYPASTE_HOOK _KEYPASTE_LOADED _KEYPASTE_STRIPPED
+          _KEYPASTE_FOLDER=''; _KEYPASTE_LOADED=''; _KEYPASTE_STRIPPED=''; _KEYPASTE_TYPED=''
+          export -n _KEYPASTE_FOLDER _KEYPASTE_LOADED _KEYPASTE_STRIPPED _KEYPASTE_TYPED
           [ -n "${KEYPASTE_HOOK_STRIP+x}" ] || KEYPASTE_HOOK_STRIP='@AGENTS@'
           _keypaste_reexport() {
             [ -n "$_KEYPASTE_STRIPPED" ] || return 0
@@ -183,7 +189,7 @@ public static class ShellScripts
             # Git Bash numbers its processes apart from Windows; keypaste checks the Windows one.
             [ -r /proc/$$/winpid ] && read -r pid < /proc/$$/winpid
             _keypaste_reexport
-            out=$(@KEYPASTE@ hook export bash --shell-pid "$pid" --state "${_KEYPASTE_HOOK:-none}" "$@")
+            out=$(@KEYPASTE@ hook export bash --shell-pid "$pid" --state "${KEYPASTE_HOOK_STATE:-none}" "$@")
             rc=$?
             [ -n "$out" ] && eval "$out"
             case $o in *x*) set -x ;; esac
@@ -195,11 +201,23 @@ public static class ShellScripts
             case $- in *i*) [ -t 0 ] && [ -t 2 ] && _keypaste_run ;; esac
             return $s
           }
-          _keypaste_strip() {
-            [ -n "$_KEYPASTE_LOADED" ] && [ -n "$KEYPASTE_HOOK_STRIP" ] || return 0
+          _keypaste_ready() {
+            local s=$?
+            _KEYPASTE_TYPED=1
+            return $s
+          }
+          _keypaste_before() {
+            [ -n "$_KEYPASTE_FOLDER" ] && [ -z "$COMP_LINE" ] || return 0
+            # The prompt's own commands run through here too, before anything is typed.
+            case ";${PROMPT_COMMAND[*]};" in *"$BASH_COMMAND"*) return 0 ;; esac
             local re='^[[:space:]]*(([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|command|exec|nohup|time|env|builtin)[[:space:]]+)*([^[:space:]]+)'
             [[ $BASH_COMMAND =~ $re ]] || return 0
             local prog=${BASH_REMATCH[3]##*/}
+            if [ -n "$_KEYPASTE_TYPED" ]; then
+              _KEYPASTE_TYPED=''
+              [ -t 0 ] && [ -t 2 ] && _keypaste_run --before="$prog"
+            fi
+            [ -n "$_KEYPASTE_LOADED" ] && [ -n "$KEYPASTE_HOOK_STRIP" ] || return 0
             case " $KEYPASTE_HOOK_STRIP " in
               *" $prog "*) export -n $_KEYPASTE_LOADED; _KEYPASTE_STRIPPED=1 ;;
             esac
@@ -207,15 +225,17 @@ public static class ShellScripts
           keypaste() {
             if [ "$1" = stage ] && [ $# -eq 2 ]; then
               _keypaste_run --stage "$2"
-            elif [ "$1" = run ]; then
-              KEYPASTE_HOOK_STATE="${_KEYPASTE_HOOK:-none}" command keypaste "$@"
             else
               command keypaste "$@"
             fi
           }
           PROMPT_COMMAND="_keypaste_hook${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-          # Another DEBUG trap stays; then agents' tools inherit the loaded names.
-          [ -z "$(trap -p DEBUG)" ] && trap '_keypaste_strip' DEBUG
+          case $(declare -p PROMPT_COMMAND) in
+            'declare -a'*) PROMPT_COMMAND+=(_keypaste_ready) ;;
+            *) PROMPT_COMMAND="$PROMPT_COMMAND;_keypaste_ready" ;;
+          esac
+          # Another DEBUG trap stays; then agents' tools inherit the loaded names, and nothing is checked before a command.
+          [ -z "$(trap -p DEBUG)" ] && trap '_keypaste_before' DEBUG
         fi
         ;; esac
 
@@ -224,7 +244,7 @@ public static class ShellScripts
     private const string _fish = """
         # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook fish` prints the install line.
         if status is-interactive; and not functions -q _keypaste_hook
-          set -gu _KEYPASTE_HOOK ''
+          set -gu _KEYPASTE_FOLDER ''
           set -gu _KEYPASTE_LOADED
           set -gu _KEYPASTE_STRIPPED
           set -q KEYPASTE_HOOK_STRIP; or set -g KEYPASTE_HOOK_STRIP @AGENTS@
@@ -238,7 +258,7 @@ public static class ShellScripts
           function _keypaste_run
             set -l fish_trace
             _keypaste_reexport
-            set -l state $_KEYPASTE_HOOK
+            set -l state $KEYPASTE_HOOK_STATE
             test -n "$state"; or set state none
             @KEYPASTE@ hook export fish --shell-pid $fish_pid --state $state $argv | source
           end
@@ -247,14 +267,18 @@ public static class ShellScripts
             test -t 0; and test -t 2; or return
             _keypaste_run
           end
-          function _keypaste_strip --on-event fish_preexec
-            test -n "$_KEYPASTE_LOADED"; and test -n "$KEYPASTE_HOOK_STRIP"; or return 0
+          function _keypaste_before --on-event fish_preexec
+            test -n "$_KEYPASTE_FOLDER"; or return 0
             set -l words (string split -n ' ' -- $argv[1])
             while set -q words[1]; and string match -qr '^([A-Za-z_][A-Za-z0-9_]*=.*|command|exec|env|nohup|time|builtin)$' -- $words[1]
               set -e words[1]
             end
             set -q words[1]; or return 0
             set -l prog (string replace -r '.*/' '' -- $words[1])
+            if status is-interactive; and test -t 0; and test -t 2
+              _keypaste_run --before=$prog
+            end
+            test -n "$_KEYPASTE_LOADED"; and test -n "$KEYPASTE_HOOK_STRIP"; or return 0
             if contains -- $prog (string split -n ' ' -- "$KEYPASTE_HOOK_STRIP")
               for n in $_KEYPASTE_LOADED
                 set -q $n; and set -gu $n $$n
@@ -265,11 +289,6 @@ public static class ShellScripts
           function keypaste
             if test (count $argv) -eq 2; and test "$argv[1]" = stage
               _keypaste_run --stage $argv[2]
-            else if test "$argv[1]" = run
-              begin
-                set -lx KEYPASTE_HOOK_STATE $_KEYPASTE_HOOK
-                command keypaste $argv
-              end
             else
               command keypaste $argv
             end
@@ -281,14 +300,15 @@ public static class ShellScripts
     private const string _powerShell = """
         # keypaste's shell hook: loads a project folder's stage while keypaste is unlocked. `keypaste hook pwsh` prints the install line.
         if (-not (Test-Path Function:\__keypaste_run)) {
-          $global:__keypaste_state = 'none'
-          $global:__keypaste_earlier = @{}
+          $global:__keypaste_folder = $false
           $global:__keypaste_prompt = $function:prompt
+          $global:__keypaste_read = $function:PSConsoleHostReadLine
+          $global:__keypaste_seen = 0
           function global:__keypaste_run {
             if ([Console]::IsInputRedirected -or [Console]::IsErrorRedirected) { return }
             # Started directly rather than with &, which inside prompt hands keypaste a pipe for its errors, not the console.
             $start = New-Object System.Diagnostics.ProcessStartInfo @KEYPASTE@
-            $start.Arguments = "hook export powershell --shell-pid $PID --state $global:__keypaste_state"
+            $start.Arguments = "hook export powershell --shell-pid $PID --state $(if ($env:KEYPASTE_HOOK_STATE) { $env:KEYPASTE_HOOK_STATE } else { 'none' })"
             foreach ($word in $args) { $start.Arguments += ' "' + ([string]$word).Replace('"', '') + '"' }
             # PowerShell's location is its own; keypaste reads the folder from the directory it starts in.
             $start.WorkingDirectory = $executionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath
@@ -300,37 +320,47 @@ public static class ShellScripts
             if (-not $answer) { return }
             # Data only: each value is set as it came, and nothing in it is run.
             $data = $answer | ConvertFrom-Json
+            # Removed as PowerShell removes one: set to nothing, a variable stays, empty, on some versions.
             foreach ($name in $data.unset) {
-              if ($global:__keypaste_earlier.ContainsKey($name)) {
-                [Environment]::SetEnvironmentVariable($name, $global:__keypaste_earlier[$name], 'Process')
-                $global:__keypaste_earlier.Remove($name)
-              } else {
-                [Environment]::SetEnvironmentVariable($name, $null, 'Process')
-              }
+              $earlier = [Environment]::GetEnvironmentVariable("KEYPASTE_EARLIER_$name", 'Process')
+              Remove-Item -LiteralPath "Env:KEYPASTE_EARLIER_$name", "Env:$name" -ErrorAction SilentlyContinue
+              if ($null -ne $earlier) { [Environment]::SetEnvironmentVariable($name, $earlier, 'Process') }
             }
             foreach ($pair in $data.set) {
               $earlier = [Environment]::GetEnvironmentVariable($pair.n, 'Process')
-              if ($null -ne $earlier -and -not $global:__keypaste_earlier.ContainsKey($pair.n)) { $global:__keypaste_earlier[$pair.n] = $earlier }
+              if ($null -ne $earlier -and -not (Test-Path -LiteralPath "Env:KEYPASTE_EARLIER_$($pair.n)")) {
+                [Environment]::SetEnvironmentVariable("KEYPASTE_EARLIER_$($pair.n)", $earlier, 'Process')
+              }
               [Environment]::SetEnvironmentVariable($pair.n, $pair.v, 'Process')
             }
-            $global:__keypaste_state = $data.state
+            $global:__keypaste_folder = $data.folder
+            $env:KEYPASTE_HOOK_STATE = $data.state
+          }
+          function global:__keypaste_typed([string]$line) {
+            if ($line -match '^\s*keypaste(\.exe)?\s+stage\s+["'']?([^\s"'';|&]+)["'']?\s*$') {
+              __keypaste_run --stage $Matches[2]
+            } elseif ($global:__keypaste_folder -and $line -match '^\s*&?\s*(?:"([^"]+)"|''([^'']+)''|([^\s"'';|&()]+))') {
+              $program = ($Matches[1] + $Matches[2] + $Matches[3]) -split '[\\/]' | Select-Object -Last 1
+              if ($program) { __keypaste_run "--before=$program" }
+            }
+          }
+          if ($global:__keypaste_read) {
+            function global:PSConsoleHostReadLine {
+              $line = & $global:__keypaste_read
+              __keypaste_typed $line
+              $line
+            }
           }
           function global:prompt {
-            __keypaste_run
-            if ($global:__keypaste_prompt) { & $global:__keypaste_prompt } else { "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) " }
-          }
-          function global:keypaste {
-            if ($args.Count -eq 2 -and $args[0] -eq 'stage') {
-              __keypaste_run --stage $args[1]
+            # Without PSReadLine nothing sees a command before it runs, so keypaste stage is read from the history here.
+            $last = if (-not $global:__keypaste_read) { Get-History -Count 1 }
+            if ($last -and $last.Id -ne $global:__keypaste_seen -and $last.CommandLine -match '^\s*keypaste(\.exe)?\s+stage\s') {
+              $global:__keypaste_seen = $last.Id
+              __keypaste_typed $last.CommandLine
             } else {
-              $program = Get-Command -Name keypaste -CommandType Application -ErrorAction Stop | Select-Object -First 1
-              if ($args.Count -ge 1 -and $args[0] -eq 'run') {
-                $env:KEYPASTE_HOOK_STATE = $global:__keypaste_state
-                try { & $program @args } finally { Remove-Item Env:\KEYPASTE_HOOK_STATE -ErrorAction SilentlyContinue }
-              } else {
-                & $program @args
-              }
+              __keypaste_run
             }
+            if ($global:__keypaste_prompt) { & $global:__keypaste_prompt } else { "PS $($executionContext.SessionState.Path.CurrentLocation)$('>' * ($nestedPromptLevel + 1)) " }
           }
         }
 

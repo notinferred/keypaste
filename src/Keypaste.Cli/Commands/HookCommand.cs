@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Security.Cryptography;
+using Keypaste.Cli.Prompting;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
@@ -32,8 +34,16 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class HookCommand
 {
-    /// <summary>The variables AI agents' command line tools set in the shells they run, which the hook takes as theirs.</summary>
-    internal static IReadOnlyList<string> AgentMarkers { get; } = ["CLAUDECODE", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"];
+    // Commands of a shell or that only look at files, which need no project values, so nobody is asked or warned before one.
+    private static readonly HashSet<string> _needNoValues = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "cd", "pushd", "popd", "ls", "ll", "la", "dir", "tree", "pwd", "echo", "printf", "cat", "bat", "less", "more", "head", "tail", "wc", "grep", "rg",
+        "find", "fd", "which", "where", "type", "man", "help", "history", "clear", "cls", "exit", "logout", "alias", "unalias", "export", "set", "unset",
+        "source", ".", "bg", "fg", "jobs", "kill", "sleep", "touch", "mkdir", "rmdir", "rm", "cp", "mv", "ln", "chmod", "chown", "du", "df", "ps", "date",
+        "git", "gh", "code", "cursor", "vi", "vim", "nvim", "nano", "emacs", "open", "start", "ssh", "keypaste",
+        "Get-ChildItem", "Get-Content", "Set-Location", "Get-Location", "Get-History", "Get-Command", "Get-Help", "Get-Process", "Clear-Host",
+        "Copy-Item", "Move-Item", "Remove-Item", "New-Item", "Write-Host", "Write-Output",
+    };
 
     /// <summary>How long a load waits for the person's answers: the load's own prompt, and for each missing variable another stage's offer and the value prompt.</summary>
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((Core.Approval.ApprovalLimits.MaximumWindowSeconds * ((2 * Core.Ownership.SessionValues.MaximumAskedPerRequest) + 1)) + 15);
@@ -47,6 +57,7 @@ internal static class HookCommand
     private static readonly Option<string> _shellPid = Syntax.Value("--shell-pid", "pid", "the shell's process id, its $$");
     private static readonly Option<string> _state = Syntax.Value("--state", "state", "what the hook last did, as the shell keeps it");
     private static readonly Option<string> _stage = Syntax.Value("--stage", "stage", "load this stage in this terminal in place of dev");
+    private static readonly Option<string> _before = Syntax.Value("--before", "command", "the command about to start, whose values are checked first");
     private static readonly Argument<string> _stageName = Syntax.Operand("stage", "the stage, such as staging");
 
     internal static CliVerb Command { get; } = new(
@@ -55,7 +66,9 @@ internal static class HookCommand
             + "prints the line to add to your shell's startup file. keypaste never edits it. with automatic loading on for a folder, "
             + "entering it loads the dev stage of the project its sealed .env.keypaste names, or the stage `keypaste stage` picked, "
             + "while the keypaste app has the vault unlocked. the first time, it asks you there. that terminal keeps its answer until the vault locks. "
-            + "leaving the folder, turning off automatic loading or locking unloads it and puts back any earlier values. a protected stage such as prod never "
+            + "a value changed in the vault reaches that terminal at its next command. "
+            + "leaving the folder, turning off automatic loading or locking unloads it and puts back any earlier values, and a command started "
+            + "there while keypaste is locked is told what it starts without. a protected stage such as prod never "
             + "loads on its own. shells: zsh, bash (Git Bash too), fish and pwsh (PowerShell 5.1 and 7).",
         PrintLine)
     {
@@ -63,7 +76,7 @@ internal static class HookCommand
         new CliVerb("init", "print the hook itself, which the startup file's line runs", PrintHook) { _shell },
         new CliVerb("export", "what the hook runs at each prompt; prints what the shell applies", Export)
         {
-            _shell, _shellPid, _state, _stage, CliOptions.Vault,
+            _shell, _shellPid, _state, _stage, _before, CliOptions.Vault,
         },
     };
 
@@ -108,13 +121,27 @@ internal static class HookCommand
         return ExitCode.Success;
     }
 
-    /// <summary>Reached only without the hook, whose own <c>keypaste</c> function sends <c>stage</c> to <c>hook export --stage</c>.</summary>
+    /// <summary>
+    /// Reached without the hook, or in PowerShell, where the hook reads <c>keypaste stage</c> from the typed line and this then has nothing
+    /// left to do. Elsewhere the hook's own <c>keypaste</c> function answers <c>stage</c>.
+    /// </summary>
     private static int SwitchStage(ParseResult line, CliContext context)
     {
         if (!EnvProfileNames.IsValid(line.GetValue(_stageName)!, out var error))
         {
             context.Refuse($"keypaste stage: {error}");
             return ExitCode.UsageError;
+        }
+
+        if (HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable)) is { Shell: { } hooked } state
+            && hooked.StartsWith(ShellKind.PowerShell.Wire(), StringComparison.Ordinal))
+        {
+            if (!string.Equals(state.Chosen, line.GetValue(_stageName), StringComparison.Ordinal))
+            {
+                context.Stderr.WriteLine(Muted(context, $"keypaste: this terminal uses {line.GetValue(_stageName)} from its next prompt"));
+            }
+
+            return ExitCode.Success;
         }
 
         context.Refuse(
@@ -144,8 +171,9 @@ internal static class HookCommand
             return ExitCode.UsageError;
         }
 
-        var before = HookState.Parse(line.GetValue(_state));
-        var turn = new HookTurn(shell, before);
+        var turn = new HookTurn(shell, HookState.Parse(line.GetValue(_state)), $"{shell.Wire()}:{pid.ToString(CultureInfo.InvariantCulture)}", context.Environment);
+        var before = line.GetValue(_before);
+        turn.Before = before is not null && !_needNoValues.Contains(before) ? before : null;
 
         // Refusing unloads: it never releases anything, and leaves no value in a shell the hook will not answer.
         if (!context.Prompt.IsInteractive || !context.StderrIsTerminal)
@@ -153,7 +181,7 @@ internal static class HookCommand
             return turn.Refuse(context, "keypaste hook: loads only into an interactive terminal; `keypaste run` runs one command with a stage");
         }
 
-        if (AgentMarkers.FirstOrDefault(marker => !string.IsNullOrEmpty(context.Environment.Get(marker))) is { } marker)
+        if (AgentTools.MarkerIn(context.Environment.Get) is { } marker)
         {
             return turn.Refuse(context, $"keypaste hook: this terminal belongs to an AI agent ({marker} is set), so nothing loads here");
         }
@@ -186,7 +214,7 @@ internal static class HookCommand
 
         if (turn.State.Folder is null)
         {
-            turn.State = HookState.Empty with { Folder = folder, Vault = target.Vault, Project = target.Project, Chosen = turn.State.Chosen };
+            turn.State = HookState.Empty with { Shell = turn.State.Shell, Folder = folder, Vault = target.Vault, Project = target.Project, Chosen = turn.State.Chosen };
         }
 
         // A sealed file that changed since its names loaded is asked about again, its denial included.
@@ -218,6 +246,12 @@ internal static class HookCommand
             }
 
             turn.State = turn.State with { Noted = true, Stage = stage };
+            return turn.Emit(context);
+        }
+
+        // A command that needs nothing asks for nothing; only what is loaded is still checked.
+        if (before is not null && turn.Before is null && turn.State.Loaded.Count == 0)
+        {
             return turn.Emit(context);
         }
 
@@ -302,21 +336,33 @@ internal static class HookCommand
         {
             var alive = await client.IsShellGrantAliveAsync(request, reach.Token);
 
-            if (alive is { Alive: true })
+            if (alive is { Alive: true, Changed: false } or { Alive: true, Held: true })
             {
                 return;
             }
 
-            var names = string.Join(", ", turn.State.Loaded);
-            turn.Unload();
-            turn.State = turn.State with { Noted = false };
-            context.Stderr.WriteLine(Muted(context, $"keypaste: unloaded {names}: {(alive is { Reason.Length: > 0 } ? Shown(alive.Reason) : "this terminal's answer ended")}"));
-            return;
+            if (alive is not { Alive: true })
+            {
+                var names = string.Join(", ", turn.State.Loaded);
+                turn.Unload();
+                turn.State = turn.State with { Noted = false };
+                context.Stderr.WriteLine(Warned(context, $"keypaste: unloaded {names}: {(alive is { Reason.Length: > 0 } ? Shown(alive.Reason) : "this terminal's answer ended")}"));
+
+                // The next prompt asks for them again; a command about to start asks first, so it does not start without them.
+                if (turn.Before is null)
+                {
+                    return;
+                }
+            }
         }
 
+        // What is loaded stays until its new values come, which the terminal's own answer covers.
+        var reloads = turn.State.Loaded.Count > 0;
+
         // Asked first without a load, which would be refused, and recorded as refused, at every prompt.
-        if (turn.State.Held is not null && await client.IsShellGrantAliveAsync(request, reach.Token) is { Held: true })
+        if (!reloads && turn.State.Held is { } stillHeld && await client.IsShellGrantAliveAsync(request, reach.Token) is { Held: true })
         {
+            SayStartsWithout(turn, stillHeld, context);
             return;
         }
 
@@ -332,8 +378,8 @@ internal static class HookCommand
             }
         }
 
-        // A load that was put off says this again only once its card is up.
-        if (turn.State.Held is null)
+        // A load that was put off, or that brings changed values, says this only once its card is up.
+        if (turn.State.Held is null && !reloads)
         {
             SayAsking();
         }
@@ -357,6 +403,17 @@ internal static class HookCommand
             }
         }
 
+        // Put off, not refused: the terminal keeps what it has, and the next prompt tries again.
+        if (reloads && (reply is null || IsPutOff(reply)))
+        {
+            return;
+        }
+
+        if (reloads)
+        {
+            turn.Unload();
+        }
+
         var held = turn.State.Held;
         turn.State = turn.State with { Stage = request.Stage, Noted = false, File = target.Digest, Held = null };
 
@@ -373,7 +430,7 @@ internal static class HookCommand
         {
             // A sealed folder's project is the one the app verified its file names, so only the stage is held to the request.
             case EnvOutcome.Resolved when string.Equals(reply.Set.Profile, request.Stage, StringComparison.Ordinal):
-                Load(reply.Set.Variables, turn, reply.Set.Project, request.Stage, context);
+                Load(reply.Set, turn, request.Stage, reloads, context);
                 return;
 
             case EnvOutcome.Resolved:
@@ -382,12 +439,15 @@ internal static class HookCommand
                 return;
 
             // The prompt never waits: not for its turn in the line, for a reload of a vault another program saved, or for a change still to be saved.
-            case EnvOutcome.Declined when reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown:
-            case EnvOutcome.ChangedOnDisk or EnvOutcome.Unsaved:
+            case var _ when IsPutOff(reply):
                 // Asked again at a later prompt, said once.
                 var putOff = Shown(reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal);
 
-                if (!string.Equals(putOff, held, StringComparison.Ordinal))
+                if (turn.Before is not null)
+                {
+                    SayStartsWithout(turn, putOff, context);
+                }
+                else if (!string.Equals(putOff, held, StringComparison.Ordinal))
                 {
                     context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {putOff}"));
                 }
@@ -417,19 +477,45 @@ internal static class HookCommand
         }
     }
 
-    private static void Load(IReadOnlyList<EnvVariable> released, HookTurn turn, string project, string stage, CliContext context)
+    /// <summary>Whether a load was put off to a later prompt: its turn in the line, a reload of a vault another program saved, or a change still to be saved.</summary>
+    private static bool IsPutOff(EnvReply reply) =>
+        reply.Set.Outcome is EnvOutcome.ChangedOnDisk or EnvOutcome.Unsaved
+        || (reply.Set.Outcome == EnvOutcome.Declined && reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown);
+
+    /// <summary>Says, where the person looks as they start a command, that it starts without the folder's values.</summary>
+    private static void SayStartsWithout(HookTurn turn, string why, CliContext context)
     {
-        var loaded = ShellExport.Admit(released, out var refused);
+        if (turn.Before is { } command)
+        {
+            context.Stderr.WriteLine(Warned(context, $"keypaste: {Shown(why)}, so {Shown(command)} starts without {Shown(FolderName(turn.State))}'s values"));
+        }
+    }
+
+    private static string FolderName(HookState state) => Path.GetFileName(state.Folder) is { Length: > 0 } name ? name : "this folder";
+
+    private static void Load(EnvResolved released, HookTurn turn, string stage, bool reloads, CliContext context)
+    {
+        var project = released.Project;
+        var loaded = ShellExport.Admit(released.Variables, out var refused);
 
         foreach (var refusal in refused)
         {
             context.Stderr.WriteLine($"keypaste hook: {Shown(refusal.Name)} not loaded: it {refusal.Why}; `keypaste run` can pass it to one command");
         }
 
+        var changed = loaded.Where(variable => !string.Equals(context.Environment.Get(variable.Key), variable.Value, StringComparison.Ordinal)).Select(variable => variable.Key)
+            .Concat(turn.Unloading.Except(loaded.Select(variable => variable.Key), StringComparer.Ordinal)).ToList();
+
         turn.Load(loaded);
         context.Stderr.WriteLine(Muted(context, loaded.Count == 0
             ? $"keypaste: {Shown(project)} ({stage}) has nothing this terminal can load"
+            : reloads ? $"keypaste: {Shown(project)} ({stage}) changed: {string.Join(", ", changed)}"
             : $"keypaste: loaded {Shown(project)} ({stage}): {string.Join(", ", loaded.Select(variable => variable.Key))}"));
+
+        if (released.Lacks.Count > 0 && !reloads)
+        {
+            context.Stderr.WriteLine(Warned(context, $"keypaste: {Shown(project)} ({stage}) lacks {Shown(string.Join(", ", released.Lacks))}; commands here start without"));
+        }
     }
 
     /// <summary>Nothing holds the vault unlocked: what was loaded unloads, and the shell is told once per folder.</summary>
@@ -439,11 +525,16 @@ internal static class HookCommand
         {
             var names = string.Join(", ", turn.State.Loaded);
             turn.Unload();
-            context.Stderr.WriteLine(Muted(context, $"keypaste: unloaded {names}: {why}"));
+            context.Stderr.WriteLine(Warned(context, $"keypaste: unloaded {names}: {why}"));
+            SayStartsWithout(turn, why, context);
+        }
+        else if (turn.Before is not null)
+        {
+            SayStartsWithout(turn, why, context);
         }
         else if (!turn.State.Noted)
         {
-            context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(turn.State.Project ?? string.Empty)} not loaded: {why}"));
+            context.Stderr.WriteLine(Warned(context, $"keypaste: {Shown(FolderName(turn.State))} not loaded: {why}"));
         }
 
         turn.State = turn.State with { Noted = true, Held = null };
@@ -478,7 +569,7 @@ internal static class HookCommand
                     return null;
 
                 case SealedEnvFileRead.NoHeader:
-                    unusable = $"{found.Path} names no project (run `keypaste lock`, then `keypaste project use <project>` in {found.Folder} to give it one)";
+                    unusable = $"{found.Path} names no project (run `keypaste project use <project>` in {found.Folder} to give it one)";
                     return null;
 
                 case SealedEnvFileRead.Read when bytes.Length > ApproverWire.MaximumSealedFileBytes:
@@ -529,16 +620,46 @@ internal static class HookCommand
 
     private static string Muted(CliContext context, string text) => context.ConsoleStyle.Paint(context.Stderr, Tone.Muted, text);
 
+    private static string Warned(CliContext context, string text) => context.ConsoleStyle.Paint(context.Stderr, Tone.Warn, text);
+
     private static string Shown(string text) => EntryNameSanitizer.SanitizeProse(text, 512).Text;
 
     /// <summary>One prompt's work: the names to unload and load, and the state the shell keeps afterwards.</summary>
-    private sealed class HookTurn(ShellKind shell, HookState before)
+    private sealed class HookTurn
     {
-        private readonly string _before = before.Encode();
+        private readonly ShellKind _shell;
+        private readonly HookState _before;
+        private readonly IEnvironmentProbe _environment;
         private readonly List<string> _unload = [];
         private IReadOnlyList<EnvVariable> _load = [];
 
-        internal HookState State { get; set; } = before;
+        /// <param name="shell">The shell the turn is for.</param>
+        /// <param name="before">The state it passed.</param>
+        /// <param name="self">What names this shell in a state.</param>
+        /// <param name="environment">What it exports.</param>
+        internal HookTurn(ShellKind shell, HookState before, string self, IEnvironmentProbe environment)
+        {
+            _shell = shell;
+            _before = before;
+            _environment = environment;
+            State = before;
+
+            // Inherited from the shell that started this one, whose answer does not reach here: its values go and this shell loads its own.
+            if (before.Shell is not null && !string.Equals(before.Shell, self, StringComparison.Ordinal))
+            {
+                Leave();
+            }
+
+            State = State with { Shell = self };
+        }
+
+        internal HookState State { get; set; }
+
+        /// <summary>The command about to start that may need the values, or null at a prompt and before one that needs none.</summary>
+        internal string? Before { get; set; }
+
+        /// <summary>The names this turn unloads.</summary>
+        internal IReadOnlyList<string> Unloading => _unload;
 
         /// <summary>Unloads what is loaded, keeping the folder's decisions.</summary>
         internal void Unload()
@@ -551,7 +672,7 @@ internal static class HookCommand
         internal void Leave()
         {
             Unload();
-            State = HookState.Empty with { Chosen = State.Chosen };
+            State = HookState.Empty with { Shell = State.Shell, Chosen = State.Chosen };
         }
 
         internal void Load(IReadOnlyList<EnvVariable> variables)
@@ -574,12 +695,19 @@ internal static class HookCommand
             return ExitCode.UsageError;
         }
 
+        // What a name already loaded held before is in its kept earlier value; what another holds is still in the name itself.
+        private HashSet<string> Exported() =>
+            _unload.Concat(_load.Select(variable => variable.Key))
+                .Where(name => _environment.Get(_unload.Contains(name, StringComparer.Ordinal) ? HookState.EarlierPrefix + name : name) is not null)
+                .ToHashSet(StringComparer.Ordinal);
+
         /// <summary>Prints what the shell applies, or nothing when nothing changed.</summary>
         internal int Emit(CliContext context)
         {
-            if (_unload.Count > 0 || _load.Count > 0 || !string.Equals(State.Encode(), _before, StringComparison.Ordinal))
+            // Which shell it is changes nothing on its own, so a terminal outside project folders is left as it is.
+            if (_unload.Count > 0 || _load.Count > 0 || !string.Equals((State with { Shell = _before.Shell }).Encode(), _before.Encode(), StringComparison.Ordinal))
             {
-                context.Stdout.Write(ShellExport.Script(shell, _unload, _load, State));
+                context.Stdout.Write(ShellExport.Script(_shell, _unload, _load, State, Exported()));
                 context.Stdout.Flush();
             }
 

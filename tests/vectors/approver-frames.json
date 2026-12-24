@@ -82,11 +82,11 @@
     },
     {
       "name": "EnvRequestFrame",
-      "frame": "{\"v\":3,\"kind\":\"env-profile\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"profile\":\"dev\",\"keys\":[\"API_KEY\",\"DATABASE_URL\"],\"ids\":[\"k1\",\"\"],\"file_lines\":[\"API_KEY=\",\"DATABASE_URL=\"],\"launch\":\"npm test\",\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
+      "frame": "{\"v\":3,\"kind\":\"env-profile\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"command\":[\"npm\",\"test\"],\"directory\":\"/home/dev/api\",\"profile\":\"dev\",\"keys\":[\"API_KEY\",\"DATABASE_URL\"],\"ids\":[\"k1\",\"\"],\"file_lines\":[\"API_KEY=\",\"DATABASE_URL=\"],\"launch\":\"npm test\",\"under_agent\":true,\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
     },
     {
       "name": "EnvReplyFrame.released",
-      "frame": "{\"v\":3,\"kind\":\"env\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"\",\"problems\":[],\"variables\":[{\"key\":\"DATABASE_URL\",\"value\":\"postgres://dev:fake@localhost/api\"}],\"warnings\":[{\"name\":\"API_KEY\",\"reference\":\"{REF:P@T:api}\",\"reason\":\"names a title two items share\",\"rewrite\":\"{REF:P@I:0123456789ABCDEF0123456789ABCDEF}\"}]}"
+      "frame": "{\"v\":3,\"kind\":\"env\",\"project\":\"api\",\"profile\":\"dev\",\"outcome\":0,\"reason\":\"\",\"problems\":[],\"variables\":[{\"key\":\"DATABASE_URL\",\"value\":\"postgres://dev:fake@localhost/api\"}],\"warnings\":[{\"name\":\"API_KEY\",\"reference\":\"{REF:P@T:api}\",\"reason\":\"names a title two items share\",\"rewrite\":\"{REF:P@I:0123456789ABCDEF0123456789ABCDEF}\"}],\"lacks\":[\"STRIPE_KEY\"]}"
     },
     {
       "name": "EnvReplyFrame.refused",
@@ -341,6 +341,10 @@
       "frame": "{\"v\":3,\"kind\":\"shell-alive\",\"alive\":true,\"reason\":\"\"}"
     },
     {
+      "name": "ShellAliveReplyFrame.changed",
+      "frame": "{\"v\":3,\"kind\":\"shell-alive\",\"alive\":true,\"reason\":\"\",\"changed\":true}"
+    },
+    {
       "name": "AttachmentPartRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"attachment-part\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"total\":96,\"offset\":48,\"data\":\"++//PgB/\"}"
     },
@@ -355,6 +359,22 @@
     {
       "name": "ShareReceivedReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"share-received\",\"taken\":true}"
+    },
+    {
+      "name": "ProjectNamesRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"project-names\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"compares\":true,\"stage\":\"dev\",\"other\":\"prod\",\"under_agent\":true}"
+    },
+    {
+      "name": "ProjectNamesReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"project-names\",\"method\":45,\"reason\":\"\",\"projects\":[{\"name\":\"api\",\"stages\":[{\"name\":\"dev\",\"protected\":false,\"items\":[{\"group\":\"Work/Projects\",\"title\":\"api\",\"keys\":[\"API_KEY\"]}]}]}],\"comparisons\":[{\"stage\":\"dev\",\"other\":\"prod\",\"lines\":[{\"key\":\"API_KEY\",\"kind\":0,\"in\":\"prod\"}]}],\"warnings\":[\"warning\"]}"
+    },
+    {
+      "name": "LinkFolderRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"link-folder\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"folder\":\"/home/dev/api\",\"project\":\"api\",\"file\":\"\\u002B\\u002B//PgB/\"}"
+    },
+    {
+      "name": "LinkFolderReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"link-folder\",\"linked\":true,\"method\":5,\"reason\":\"\",\"project\":\"api\",\"allowed\":true,\"literals\":2,\"rewrote\":\"DB\"}"
     }
   ]
 }

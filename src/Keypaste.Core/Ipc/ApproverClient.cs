@@ -489,6 +489,34 @@ public sealed class ApproverClient : IAsyncDisposable
         return ApproverProtocol.Decoded<ItemExistsReply>(frame, ApproverProtocol.TryDecode);
     }
 
+    /// <summary>Asks the owner for the names in the vault's projects, which it answers without asking anybody.</summary>
+    /// <param name="request">What is asked, and the attachment it is asked under.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood, as one that predates the question closes it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<ProjectNamesReply?> ReadProjectsAsync(ProjectNamesRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<ProjectNamesReply>(frame, ApproverProtocol.TryDecode);
+    }
+
+    /// <summary>Asks the owner to link a folder to a project, which the person answers.</summary>
+    /// <param name="request">The folder, its file and the project.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The reply, or null when the owner could not be reached or understood, as one that predates the request closes it.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public async ValueTask<LinkFolderReply?> LinkFolderAsync(LinkFolderRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var frame = await ExchangeAsync(ApproverProtocol.Encode(request), cancellationToken).ConfigureAwait(false);
+
+        return ApproverProtocol.Decoded<LinkFolderReply>(frame, ApproverProtocol.TryDecode);
+    }
+
     /// <summary>Asks for the secrets an agent's run would inject.</summary>
     /// <param name="request">The program, command, directory, variables and reason.</param>
     /// <param name="cancellationToken">Withdraws the request once it was sent; its reply is still returned.</param>

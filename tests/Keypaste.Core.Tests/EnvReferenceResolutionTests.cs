@@ -149,6 +149,16 @@ public sealed class EnvReferenceResolutionTests : IDisposable
     }
 
     [Fact]
+    public void A_file_variable_a_reference_names_is_still_one_to_serve_as_a_file()
+    {
+        var released = EnvResolved.Released("acme-api", [new EnvVariable("DEPLOY_KEY", "a2V5") { IsFile = true }], "staging");
+
+        var applied = EnvReferenceResolution.Apply(Document("KEY=kp://acme-api/staging/DEPLOY_KEY\n"), released);
+
+        Assert.True(Assert.Single(applied.Variables).IsFile);
+    }
+
+    [Fact]
     public void Apply_maps_a_released_subset_onto_the_files_names_and_literals()
     {
         var document = Document("DB=kp://acme-api/staging/DATABASE_URL\nPROXY=http://proxy:3128\n");

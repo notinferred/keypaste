@@ -52,6 +52,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>` ([flags every comm
 - `import` reads `./.env` unless you name a file, lists names and never values, and writes nothing if any line is malformed. It names the type each new variable is given and whether it was guessed. Without `--keep` it then offers to delete the file.
 - A run receives each variable in its type's form: a checkbox as `true` or `false`, a date as `yyyy-MM-dd` and a one-time code as its current code, never its setup key. A reference, such as one `--link` made, gives its source's value in its source's form, and a private key or passkey is refused.
 - `export` writes the project's sealed `.env.keypaste`: its project line and seal, which load the whole stage a run chooses, and no value or stage ([kp:// references](../references.md#envkeypaste)). `--stage` names the stage it checks as a run would use it. The first seal makes the project's seal key, so while another keypaste holds the vault and the project has none, it is refused; export from the app then. With `--reveal` it writes values in plain text, the one way keypaste puts them on disk unencrypted: on Linux and macOS only you can read the file; on Windows it takes its folder's permissions.
+- While the app has the vault unlocked, `ls`, `show` and `diff` read the names from it, without a password or a question. When the app can't tell that your own terminal asks, as over SSH or from an AI tool, they ask for the master password instead.
 - `diff` names a key one stage lacks or cannot release, and a value two stages share. It never prints a value.
 - `prod`, `production` and their `-…` forms are [protected stages](../policy.md#protected-stages).
 
@@ -71,7 +72,7 @@ Sealing a file that is here is your word that it is right, as Seal again is when
   ✓ sealed .env.keypaste for acme-api · this folder allowed on this computer · 1 literal in the clear
 ```
 
-It opens the vault itself, so while the app has the vault unlocked it is refused. `keypaste run` in the folder then asks in the app to seal a changed file again. To give a file its first project line, run `keypaste lock`, then `keypaste project use <project>`; Export .env.keypaste… in the app replaces the file instead, without your own lines.
+While the app has the vault unlocked, it asks there instead of for your master password: Allow this folder for a new link, or the file with Seal again when its seal doesn't hold. The app then writes and seals the file. With no app, it opens the vault itself.
 
 <a id="how-keypaste-reads-a-env"></a>
 

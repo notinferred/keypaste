@@ -422,7 +422,7 @@ public sealed class ApprovalGate : IDisposable
     /// <param name="cooldownKey">What counts as "the same request" after a refusal.</param>
     /// <param name="prompt">What the human is shown.</param>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
-    /// <returns>The answer, which is a denial unless <see cref="ApprovalAnswers.Releases"/> says otherwise.</returns>
+    /// <returns>The answer, which is a denial unless <see cref="ApprovalAnswers.Releases"/> says otherwise, or it is <see cref="ApprovalAnswer.AlwaysAllowed"/>, which only a prompt that offered it can return.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="cooldownKey"/> or <paramref name="prompt"/> is null.</exception>
     /// <remarks>
     /// One slot for every kind, so an env prompt and an agent's prompt are never on screen together
@@ -436,7 +436,7 @@ public sealed class ApprovalGate : IDisposable
         ArgumentNullException.ThrowIfNull(cooldownKey);
         ArgumentNullException.ThrowIfNull(prompt);
 
-        return AskThroughAsync([cooldownKey], new Asked(null, null, prompt, null), token => _channel.AskAsync(prompt, token), cancellationToken, asker: TerminalRuns);
+        return AskThroughAsync([cooldownKey], new Asked(null, null, prompt, null), token => _channel.AskAsync(prompt, token), cancellationToken, always: prompt.RemembersApp is not null, asker: TerminalRuns);
     }
 
     /// <summary>Asks a human whether a shell may load a project's stage, under the same window and slot, cooling down unanswered requests too.</summary>

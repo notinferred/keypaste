@@ -135,7 +135,6 @@ public sealed class ProjectVariableTypesTests
     }
 
     [Theory]
-    [InlineData(FieldType.PrivateKey, "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----")]
     [InlineData(FieldType.Passkey, "passkey-types-sentinel")]
     [InlineData(FieldType.Date, "14/12/2026")]
     public void Run_RefusesAVariableItsTypeNeverReleasesOrCannotRead_AndStartsNothing(FieldType type, string value)
@@ -148,6 +147,20 @@ public sealed class ProjectVariableTypesTests
         Assert.Empty(harness.ProcessLauncher.Started);
         Assert.Contains("HELD_BACK", harness.Err, StringComparison.Ordinal);
         Assert.DoesNotContain(value, harness.Out + harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>The person's own run gets a private key like any other value; only an agent's request is held back.</summary>
+    [Fact]
+    public void Run_gives_the_persons_own_app_a_private_key_like_any_other_value()
+    {
+        const string Key = "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----";
+        using var harness = Typed(new FieldEdit(null, "DEPLOY_KEY", Key, Protect: true, FieldType.PrivateKey));
+
+        harness.Prompt.Enqueue(_master);
+        harness.AssertExit(ExitCode.Success, harness.Run("run", "dev", "--vault", harness.VaultPath, "--", "deploy"));
+
+        Assert.Equal(Key, harness.ProcessLauncher.Environment["DEPLOY_KEY"]);
+        Assert.DoesNotContain("AAAA", harness.Out + harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>An item the project kind was kept on, holding several variables, as releases before variables had items of their own wrote it, still runs.</summary>

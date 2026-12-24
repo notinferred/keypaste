@@ -30,6 +30,8 @@ public static class ApproverWire
     internal const string WaitingKind = "waiting";
     internal const string EditKind = "edit";
     internal const string ItemExistsKind = "item-exists";
+    internal const string ProjectNamesKind = "project-names";
+    internal const string LinkFolderKind = "link-folder";
     internal const string FindKind = "find";
     internal const string ShownKind = "shown";
     internal const string SetKind = "set";

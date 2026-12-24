@@ -356,9 +356,27 @@ public static partial class ApproverProtocol
             return true;
         }
 
+        return folder!.Length is > 0 and <= EnvRequestRules.MaximumDirectoryLength && TryFile(root, "sealed_file", out file);
+    }
+
+    /// <summary>A folder's file as a request may carry it, decoded within <see cref="MaximumSealedFileBytes"/>, or null when it carries none.</summary>
+    private static bool TryFile(JsonElement root, string name, out byte[]? file)
+    {
+        file = null;
+
+        if (!TryOptionalString(root, name, out var encoded))
+        {
+            return false;
+        }
+
+        if (encoded is null)
+        {
+            return true;
+        }
+
         var bytes = new byte[MaximumSealedFileBytes];
 
-        if (folder!.Length is 0 or > EnvRequestRules.MaximumDirectoryLength || !Convert.TryFromBase64String(encoded, bytes, out var length))
+        if (!Convert.TryFromBase64String(encoded, bytes, out var length))
         {
             return false;
         }
@@ -455,6 +473,8 @@ public static partial class ApproverProtocol
                 ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,
                 FindKind => ApproverMessageKind.Find,
                 ShownKind => ApproverMessageKind.Shown,
+                ProjectNamesKind => ApproverMessageKind.ProjectNames,
+                LinkFolderKind => ApproverMessageKind.LinkFolder,
                 SetKind => ApproverMessageKind.Set,
                 ShellLoadKind => ApproverMessageKind.ShellLoad,
                 ShellAliveKind => ApproverMessageKind.ShellAlive,
@@ -845,6 +865,7 @@ public static partial class ApproverProtocol
                 Ids = ids?.Select(id => id.Length > 0 ? id : null).ToList(),
                 FileLines = lines,
                 Launch = launch,
+                UnderAgent = TrueOnly(root, "under_agent"),
                 Folder = folder,
                 SealedFile = sealedFile,
             };
@@ -941,7 +962,8 @@ public static partial class ApproverProtocol
                 || !Enum.IsDefined((EnvOutcome)number)
                 || !TryString(root, "reason", out var reason)
                 || !TryPairs(root, "problems", "reason", out var problems)
-                || !TryWarnings(root, out var warnings))
+                || !TryWarnings(root, out var warnings)
+                || !TryOptionalStrings(root, "lacks", out var lacks))
             {
                 return false;
             }
@@ -968,7 +990,7 @@ public static partial class ApproverProtocol
                 }
 
                 reply = new EnvReply(
-                    EnvResolved.Released(project, variables, profile).WithWarnings(warnings),
+                    EnvResolved.Released(project, variables, profile).WithWarnings(warnings).WithLacks(lacks ?? []),
                     reason);
                 return true;
             }

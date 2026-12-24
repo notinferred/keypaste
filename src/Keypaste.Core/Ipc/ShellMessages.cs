@@ -110,6 +110,9 @@ public sealed record ShellAliveReply(bool Alive, string Reason)
 {
     /// <summary>Whether a load would be refused now, unasked: the vault differs from its file or a card is up. False from a keypaste that doesn't say.</summary>
     public bool Held { get; init; }
+
+    /// <summary>Whether the stage's values are no longer those this shell loaded, so loading it again brings the new ones. False from a keypaste that doesn't say.</summary>
+    public bool Changed { get; init; }
 }
 
 /// <summary>Reads what a shell's hook says about the shell it runs in.</summary>

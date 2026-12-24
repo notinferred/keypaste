@@ -1,25 +1,26 @@
 using System.Text.Json;
+using Keypaste.Core.Launch;
 
 namespace Keypaste.Core.Shell;
 
 /// <summary>
 /// What a shell's hook last did in one folder: the names it loaded, and whether the person declined there. It holds names
-/// only, never a value, and the shell keeps it in an unexported variable it passes back on each prompt.
+/// only, never a value, and the shell exports it, so a <c>keypaste run</c> anywhere under that shell knows what the hook loaded.
 /// </summary>
 /// <remarks>
-/// The earlier values of the names loaded stay in the shell's own unexported variables, never here, since this state is
-/// passed on <c>keypaste</c>'s command line, where the process table shows it.
+/// What a name held before the hook loaded it stays in the environment beside it, under <see cref="EarlierPrefix"/>, never here,
+/// since this state is passed on <c>keypaste</c>'s command line, where the process table shows it.
 /// </remarks>
 public sealed record HookState
 {
     /// <summary>The longest encoded state read, in characters; a longer one reads as empty.</summary>
     public const int MaximumLength = 16 * 1024;
 
-    /// <summary>
-    /// The variable the hook's <c>keypaste</c> function sets for one <c>keypaste run</c> and exports nowhere else, so the
-    /// run knows the stage this terminal uses.
-    /// </summary>
+    /// <summary>The variable the shell keeps the state in and exports.</summary>
     public const string EnvironmentVariable = "KEYPASTE_HOOK_STATE";
+
+    /// <summary>What goes before a loaded name to make the variable holding its value from before; exported only when that value was.</summary>
+    public const string EarlierPrefix = "KEYPASTE_EARLIER_";
 
     /// <summary>What a shell passes before the hook has done anything.</summary>
     public const string None = "none";
@@ -28,6 +29,9 @@ public sealed record HookState
 
     /// <summary>A state with nothing loaded or decided.</summary>
     public static HookState Empty { get; } = new();
+
+    /// <summary>The shell that wrote this state, its kind and process id, such as <c>zsh:4711</c>; a shell started under it reads another's and loads for itself.</summary>
+    public string? Shell { get; init; }
 
     /// <summary>The project folder this state belongs to, the one holding its sealed <c>.env.keypaste</c>, as a full path, or null.</summary>
     public string? Folder { get; init; }
@@ -68,6 +72,7 @@ public sealed record HookState
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
+            Write(writer, "shell", Shell);
             Write(writer, "folder", Folder);
             Write(writer, "vault", Vault);
             Write(writer, "project", Project);
@@ -111,6 +116,7 @@ public sealed record HookState
 
             return new HookState
             {
+                Shell = Read(root, "shell"),
                 Folder = Read(root, "folder"),
                 Vault = Read(root, "vault"),
                 Project = Read(root, "project"),
@@ -130,6 +136,39 @@ public sealed record HookState
         {
             return Empty;
         }
+    }
+
+    /// <summary>
+    /// An environment as it was before the shell hook loaded anything into it: each name the hook loaded gone or back to its earlier
+    /// value, and the hook's own variables gone, so a command gets its own stage's values and no other stage's.
+    /// </summary>
+    /// <param name="environment">The environment a shell with the hook started.</param>
+    /// <returns>The environment without the hook, unchanged when it holds no state.</returns>
+    /// <remarks>A name the person set again by hand after the hook loaded it looks the same here, so it goes too.</remarks>
+    public static Dictionary<string, string> Undone(IEnumerable<KeyValuePair<string, string>> environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+
+        var before = new Dictionary<string, string>(EnvironmentMerge.Comparer);
+
+        foreach (var (name, value) in environment)
+        {
+            before[name] = value;
+        }
+
+        before.Remove(EnvironmentVariable, out var state);
+
+        foreach (var name in Parse(state).Loaded)
+        {
+            before.Remove(name);
+
+            if (before.Remove(EarlierPrefix + name, out var earlier))
+            {
+                before[name] = earlier;
+            }
+        }
+
+        return before;
     }
 
     private static void Write(Utf8JsonWriter writer, string name, string? value)

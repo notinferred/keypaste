@@ -47,6 +47,10 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(EditReplyFrame))]
 [JsonSerializable(typeof(ItemExistsRequestFrame))]
 [JsonSerializable(typeof(ItemExistsReplyFrame))]
+[JsonSerializable(typeof(ProjectNamesRequestFrame))]
+[JsonSerializable(typeof(ProjectNamesReplyFrame))]
+[JsonSerializable(typeof(LinkFolderRequestFrame))]
+[JsonSerializable(typeof(LinkFolderReplyFrame))]
 [JsonSerializable(typeof(BrowserPairRequestFrame))]
 [JsonSerializable(typeof(BrowserCheckRequestFrame))]
 [JsonSerializable(typeof(BrowserListRequestFrame))]
@@ -312,6 +316,7 @@ internal sealed class EnvRequestFrame(EnvRequest request)
     public IEnumerable<string>? Ids => request.Ids?.Select(id => id ?? string.Empty);
     public IReadOnlyList<string>? FileLines => request.FileLines;
     public string? Launch => request.Launch;
+    public bool? UnderAgent => request.UnderAgent ? true : null;
     public string? Folder => request.Folder;
     public string? SealedFile => request.SealedFile is { } bytes ? Convert.ToBase64String(bytes) : null;
 }
@@ -328,6 +333,7 @@ internal sealed class EnvReplyFrame(EnvReply reply)
     public IEnumerable<ProblemRow> Problems => ProblemRow.Of(reply.Set);
     public IEnumerable<VariableRow>? Variables => VariableRow.Of(reply.Set);
     public IEnumerable<WarningRow>? Warnings => reply.Set.Warnings.Count > 0 ? reply.Set.Warnings.Select(warning => new WarningRow(warning)) : null;
+    public IReadOnlyList<string>? Lacks => reply.Set.Lacks.Count > 0 ? reply.Set.Lacks : null;
 }
 
 internal sealed class WarningRow(EnvReferenceWarning warning)
@@ -395,6 +401,7 @@ internal sealed class ShellAliveReplyFrame(ShellAliveReply reply)
     public bool Alive => reply.Alive;
     public string Reason => reply.Reason;
     public bool? Held => reply.Held ? true : null;
+    public bool? Changed => reply.Changed ? true : null;
 }
 
 internal sealed class WithdrawFrame

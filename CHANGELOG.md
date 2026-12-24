@@ -29,6 +29,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **AI tools start only when you pick them:** Agents and Connect an AI tool now find the tools on this computer without starting any. Until now, opening Agents ran `--version` on each tool with a command of its own, such as Claude Code or Codex. There a tool is started only once you tick it, or press Connect…, Repair…, Change… or Disconnect… on its page, so one whose command no longer starts is listed until then, when keypaste says so.
 
 - **One waiting line for every card:** Every request that asks you, an agent's, a terminal edit's, `keypaste run --session`'s or a paired browser's, now waits its turn in one line of at most twelve, three from each asker, and the rest are refused as busy, so a looping client holds at most three places. A request's 45 seconds start when its card first shows, so time spent waiting never counts against it. A browser's request goes ahead of those still waiting, and the shell hook never waits. A card that runs out of time, or whose asker gives up, stays saying "Expired, nothing was given" until you dismiss it, so the next card never appears under a click aimed at it. A card's window title no longer names a vault, since other programs can read window titles; the card itself still does.
+- **A run gets its own stage's values alone:** `keypaste run --stage prod` starts your command with `prod`'s values over what your terminal had before the shell hook loaded anything. No value of the stage loaded there reaches it, and one the hook replaced comes back as it was.
+- **Values leave a terminal with the lock:** Once keypaste locks, a terminal the hook loaded drops the values before the next command you type, not only at its next prompt.
 
 ### New
 
@@ -53,6 +55,9 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Windows on Arm:** The app and the `keypaste` command now come for Windows on Arm, as an MSI and a ZIP of their own, signed as x64's are, and Scoop and winget install them there. They need Windows 11.
 - **Item icons in Findings:** A finding shows its item's icon, the same one the item list and the open item show for that kind of item. An icon another KeePass app stored for an item stays in the vault file, and keypaste doesn't show it.
 - **Remove a stage:** Remove stage… in a project's ⋯ menu, or in a stage's own menu, removes a stage after a sheet names what goes. Values typed in it move to Trash, from where they can be restored, and linked items stay.
+- **Always allow for your own runs:** The card for your own `keypaste run` offers Always allow. Later runs of that stage, in that folder, from the same app, such as Terminal or VS Code, start without asking until you remove it in Settings › This vault › Your own runs. Ask before every run there turns it off. A yes to `dev` is never one to `prod`, and a run an AI tool keypaste knows started is asked every time.
+- **Projects in the terminal through the open app:** While the app has the vault unlocked, `keypaste project ls`, `show` and `diff` read names from it without your master password, and `keypaste project use` links a folder with a question in the app.
+- **`npm`, `npx`, `pnpm` and `yarn` on Windows:** `keypaste run -- npm start` works there, as every `.cmd` and `.bat` command does. Arguments arrive exactly as typed; one that `cmd.exe` would read as a command of its own starts nothing, and keypaste says which characters it can't pass.
 
 ### Improved
 
@@ -212,6 +217,10 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Tags no stage reads, at the foot of the window:** A tag such as `env:billing:Prod`, which puts its item in no stage, is named in one strip at the window's foot with one thing to do about it, in place of notices over the project. Its fix is saved at once.
 - **Delete project asks in a sheet:** Delete project… asks over the window, listing the stages with their variables and the linked folder it removes, with Cancel holding the keyboard and Delete named for the project. Deleting now also unlinks its folders, whose files stay, and keeps a value that another item references. The sheet says when the vault has no Trash to keep the others in.
 - **Signing in to share:** Share and Settings › Account ask for the email on the lock screen's field, then say where the link went and how long it lasts ("Waiting · the link expires in 15 minutes") over the code from the sign-in page.
+- **A changed value reaches open terminals:** Change a variable in the vault and a terminal that loaded its stage has the new value at its next command, without asking again.
+- **A command is told what it starts without:** A variable the stage lacks no longer stops `keypaste run`: the terminal names it and the command starts. With the shell hook, a command typed while keypaste is locked is told so first.
+- **Runs with piped input ask the app:** `keypaste run` under `concurrently` or in a script asks the open app too, and leaves the input for your command.
+- **What wins over keypaste's values:** `keypaste run -- dotnet run` names the variables `launchSettings.json` sets over yours, and `keypaste project import` names each value holding `${NAME}`, which your command gets as written.
 
 ### Changed
 
@@ -264,6 +273,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Always allow, by one name:** The lasting answer's button is always named Always allow, and a line under the answers says how long it lasts, until the vault locks or until you remove it, as Agents › Every agent sets; it was named Allow until locked by default.
 - **Allowed sign-in frames:** A sign-in form another site shows in a page is now allowed, not trusted: its card asks "Allow sign-in from … on …?" with Allow, and Settings lists Allowed sign-in frames with Stop allowing.
 - **One word for one-time codes:** The app, the command line and what agents are told say one-time code, never TOTP; an agent is told a code is current for its seconds left, and that asking never gives the setup key. `keypaste agents` heads its Always allows, Always blocks and picks KEPT, and the request word `totp`, `--json`'s keys and the agent tools' names are unchanged.
+- **Private keys in a project:** Your own `keypaste run` and the shell hook now get a project's Private key like any other variable. An agent's run still doesn't.
+- **A master password piped to `keypaste run`** is read only when no app has the vault, or with `--no-session`. Add `--no-session` to a script that pipes it.
 
 ### Removed
 
@@ -424,6 +435,9 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **A request keypaste could not answer:** When keypaste could not write its reply to an agent or `keypaste run` waiting for a locked vault, as when it gave up first, the request's row stayed on the unlock screen until it expired. It now leaves at once without bringing keypaste forward, and the audit log records it as cancelled.
 - **Cards at 200% zoom:** A card's scale now settles once its layout is final, so a card with a list keeps its answers in view.
 - **Double-clicking the title bar twice:** A second double-click on the title bar, with the pointer left where it was, puts the window back to its size on a Mac and Windows. The first had moved the search under the pointer, so the second opened the search and left the window large.
+- **`--` in PowerShell:** With the shell hook installed, PowerShell hands `keypaste run -- <command>` over as you typed it.
+- **Leaving a folder in PowerShell** removes the variables the hook loaded.
+- **A File variable in a reference file:** A run of a `kp://` file through the app hands the command a path to the file, as every other run does.
 
 ## 1.0.2
 

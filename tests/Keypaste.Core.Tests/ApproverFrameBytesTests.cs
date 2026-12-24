@@ -155,13 +155,15 @@ public sealed class ApproverFrameBytesTests
                 Ids = ["k1", null],
                 FileLines = ["API_KEY=", "DATABASE_URL="],
                 Launch = "npm test",
+                UnderAgent = true,
                 Folder = "/home/dev/api",
                 SealedFile = _sealed,
             })),
         new("EnvReplyFrame.released", typeof(EnvReplyFrame), () => ApproverProtocol.Encode(
             new EnvReply(
                 EnvResolved.Released("api", [new EnvVariable("DATABASE_URL", "postgres://dev:fake@localhost/api")], "dev")
-                    .WithWarnings([new EnvReferenceWarning("API_KEY", "{REF:P@T:api}", "names a title two items share", "{REF:P@I:0123456789ABCDEF0123456789ABCDEF}")]),
+                    .WithWarnings([new EnvReferenceWarning("API_KEY", "{REF:P@T:api}", "names a title two items share", "{REF:P@I:0123456789ABCDEF0123456789ABCDEF}")])
+                    .WithLacks(["STRIPE_KEY"]),
                 string.Empty))),
         new("EnvReplyFrame.refused", typeof(EnvReplyFrame), () => ApproverProtocol.Encode(
             new EnvReply(EnvResolved.Refused("api", EnvOutcome.Unusable, [new EnvProblem("API_KEY", "is empty")], "dev"), "'api/dev' cannot be used: API_KEY is empty")
@@ -474,6 +476,7 @@ public sealed class ApproverFrameBytesTests
         new("ShellRequestFrame.load", typeof(ShellRequestFrame), () => ApproverProtocol.Encode(ShellLoad())),
         new("ShellRequestFrame.alive", typeof(ShellRequestFrame), () => ApproverProtocol.EncodeAlive(ShellLoad())),
         new("ShellAliveReplyFrame", typeof(ShellAliveReplyFrame), () => ApproverProtocol.Encode(new ShellAliveReply(true, string.Empty))),
+        new("ShellAliveReplyFrame.changed", typeof(ShellAliveReplyFrame), () => ApproverProtocol.Encode(new ShellAliveReply(true, string.Empty) { Changed = true })),
 
         new("AttachmentPartRequestFrame", typeof(AttachmentPartRequestFrame), () => ApproverProtocol.Encode(
             new AttachmentPartRequest(96, 48, _sealed) { Vault = _vault, Session = _session })),
@@ -483,6 +486,23 @@ public sealed class ApproverFrameBytesTests
         new("ShareReceivedRequestFrame", typeof(ShareReceivedRequestFrame), () => ApproverProtocol.Encode(
             new ShareReceivedRequest("q7Yd2kLm") { Vault = _vault, Session = _session })),
         new("ShareReceivedReplyFrame", typeof(ShareReceivedReplyFrame), () => ApproverProtocol.Encode(new ShareReceivedReply(true))),
+
+        new("ProjectNamesRequestFrame", typeof(ProjectNamesRequestFrame), () => ApproverProtocol.Encode(
+            new ProjectNamesRequest(new ProjectQuestion("api", Compares: true) { Stages = ("dev", "prod") }) { Vault = _vault, Session = _session, UnderAgent = true })),
+        new("ProjectNamesReplyFrame", typeof(ProjectNamesReplyFrame), () => ApproverProtocol.Encode(
+            new ProjectNamesReply(
+                new ProjectReading([new ProjectListing("api", [new ProjectEnvironment("dev", false, [_api])])])
+                {
+                    Keys = [new ProjectKey("dev", _api, "API_KEY")],
+                    Comparisons = [new StageComparison("dev", "prod", [new EnvDiffLine("API_KEY", EnvDiffKind.Missing, "prod", null)])],
+                    Warnings = ["warning"],
+                },
+                AuditMethod.LookedUp,
+                string.Empty))),
+        new("LinkFolderRequestFrame", typeof(LinkFolderRequestFrame), () => ApproverProtocol.Encode(
+            new LinkFolderRequest("/home/dev/api", "api") { Vault = _vault, Session = _session, File = _sealed })),
+        new("LinkFolderReplyFrame", typeof(LinkFolderReplyFrame), () => ApproverProtocol.Encode(
+            new LinkFolderReply(true, AuditMethod.Prompt, string.Empty) { Project = "api", Allowed = true, Literals = 2, Rewrote = "DB" })),
     ];
 
     public static TheoryData<string> CaseNames => new(_cases.Select(frame => frame.Name));

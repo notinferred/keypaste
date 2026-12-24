@@ -18,8 +18,8 @@ public enum AuditDecision
 /// <see cref="Prompt"/> with <see cref="AuditDecision.Denied"/> means a person said no, and only
 /// <see cref="Busy"/> and <see cref="TimedOut"/> mean nobody got to it.
 /// Only <see cref="Exposure"/>, <see cref="Prompt"/>, <see cref="Allowed"/>, <see cref="AlwaysAllowed"/>, <see cref="UntilLocked"/>, <see cref="UntilLockedEnded"/>, <see cref="Automatic"/>,
-/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/>, <see cref="LookedUp"/> and <see cref="Continued"/> ever accompany <see cref="AuditDecision.Granted"/>.
-/// <see cref="Allowed"/>, <see cref="Automatic"/>, <see cref="AlwaysAllowed"/> and <see cref="UntilLocked"/> are the releases no person saw, so they must
+/// <see cref="Token"/>, <see cref="Narrowing"/>, <see cref="RulesChanged"/>, <see cref="Merged"/>, <see cref="Removed"/>, <see cref="Picked"/>, <see cref="Answered"/>, <see cref="LookedUp"/>, <see cref="Continued"/> and <see cref="OwnRun"/> ever accompany <see cref="AuditDecision.Granted"/>.
+/// <see cref="Allowed"/>, <see cref="Automatic"/>, <see cref="AlwaysAllowed"/>, <see cref="UntilLocked"/> and <see cref="OwnRun"/> are the releases no person saw, so they must
 /// never be logged as <see cref="Prompt"/>, which claims a person acted on this request.
 /// Adding a member means adding a case to <c>AuditLog.Wire</c>.
 /// </remarks>
@@ -224,6 +224,10 @@ public enum AuditMethod
     /// </summary>
     /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
     Continued = 50,
+
+    /// <summary>The person's own <c>keypaste run</c> released unasked under their Always allow for runs of that stage from that app in that folder.</summary>
+    /// <remarks>Nobody was shown this run, so it is never written as <see cref="Prompt"/>.</remarks>
+    OwnRun = 51,
 }
 
 /// <summary>How many lookups of one tool with one decision a summary line folds.</summary>

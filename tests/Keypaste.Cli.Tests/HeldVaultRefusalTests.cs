@@ -73,12 +73,11 @@ public sealed class HeldVaultRefusalTests : IDisposable
             StringComparison.Ordinal);
     }
 
-    /// <summary>The app seals a changed file again and writes a new one, but never gives a file its first project line, so each file is told what the app can do for it.</summary>
+    /// <summary>The app links a folder when it answers; when nothing does, no password is asked for a vault it still holds.</summary>
     [Theory]
-    [InlineData(null, "Link this folder there, with ⋯ › Export .env.keypaste…, or run `keypaste lock` and try again.")]
-    [InlineData("LOG_LEVEL=debug\n", "Replace this file there, without its own lines, with ⋯ › Export .env.keypaste…, or run `keypaste lock` and try again.")]
-    [InlineData("[ci id=p4qz9kab]\nLOG_LEVEL=debug\n", "Run `keypaste run` here and choose Seal again there, or run `keypaste lock` and try again.")]
-    public void Project_use_under_the_app_says_what_the_app_can_do_for_this_folders_file(string? file, string next)
+    [InlineData(null)]
+    [InlineData("LOG_LEVEL=debug\n")]
+    public void Project_use_under_an_app_that_does_not_answer_changes_nothing_and_asks_no_password(string? file)
     {
         var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
         var folder = Directory.CreateDirectory(Path.Combine(_harness.Directory, "code")).FullName;
@@ -99,8 +98,7 @@ public sealed class HeldVaultRefusalTests : IDisposable
             _harness.AssertExit(ExitCode.InternalError, _harness.Run("project", "use", "ci", "--vault", _harness.VaultPath));
         }
 
-        Assert.Contains($". {next}", _harness.Err, StringComparison.Ordinal);
-        Assert.DoesNotContain("Make the change there", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("this vault is already unlocked in", _harness.Err, StringComparison.Ordinal);
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Equal(file, File.Exists(path) ? File.ReadAllText(path) : null);
     }

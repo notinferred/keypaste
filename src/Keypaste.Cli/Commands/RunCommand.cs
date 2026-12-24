@@ -44,8 +44,8 @@ internal sealed record SealedFolder(DiscoveredEnvFile Found, byte[] Bytes, Seale
 /// <para>
 /// While the app has the vault unlocked, the first phase is a question
 /// instead: the set comes from that process, over its endpoint, after the person there approves this
-/// command, and that process records it; nothing here opens the vault or reads a password. Only when
-/// nothing answers for the vault, when standard input is not a terminal, or with <c>--no-session</c>,
+/// command or under their Always allow for runs like it, and that process records it; nothing here opens the vault or reads a
+/// password, whatever standard input is. Only when no app has the vault, or with <c>--no-session</c>,
 /// is the vault opened here. With <c>--session</c> nothing here opens it, then or as a fallback. A
 /// run that Terminal starts for the app's own Run on macOS carries that Run in <c>KEYPASTE_LAUNCH</c>,
 /// which is sent in place of a second question and handed to no child.
@@ -74,9 +74,12 @@ internal static class RunCommand
             + $"sealed {EnvReferenceFile.FileName} at or above this directory, up to the repository's root or your home, names it: "
             + "its whole stage loads, dev unless --stage or `keypaste stage` picks another, once its seal holds and this computer "
             + "allowed that folder, which the first run asks. a changed or unsealed file is never used.\n\n"
-            + "run from a terminal while the keypaste app has the vault unlocked, the app is asked "
+            + "while the keypaste app has the vault unlocked, the app is asked "
             + "instead and no password is typed here: it shows you the project, its variable names, the command and this directory, "
-            + "and logs the run. with standard input piped, the vault is opened here with the password it reads from it. "
+            + "and logs the run. Always allow there lets later runs of that stage from the same app in the same folder start unasked, until "
+            + "you remove it in the app's Settings. an AI tool keypaste knows is asked about every time. "
+            + "what the stage lacks is said and the command starts without it, and nothing another stage loaded into this terminal reaches it. "
+            + "with keypaste closed and standard input piped, the vault is opened here with the password it reads from it. "
             + "--session asks only it, and --no-session always opens the vault here. everything after the -- "
             + "belongs to the command, and once it starts, its exit code is keypaste's: 127 means there is no such command "
             + "and 126 that it is not executable, as in a shell.",
@@ -188,14 +191,14 @@ internal static class RunCommand
 
         var answeredLocked = false;
 
-        // A password piped in for a script is read here, never left on standard input for the child to read.
-        if (!here && context.Prompt.IsInteractive && FromHolder(path, set, command, context, out answeredLocked) is { } asked)
+        // Asked first whatever standard input is, since a tool that starts several commands gives none of them a terminal.
+        if (!here && FromHolder(path, set, command, context, out answeredLocked) is { } asked)
         {
             return asked;
         }
 
         // With the app open and the vault locked in it, the run waits on its unlock screen; the password is never asked here then (THREATS.md T-7).
-        if (!here && context.Prompt.IsInteractive && FromLockedApp(path, answeredLocked, set, command, context) is { } waited)
+        if (!here && FromLockedApp(path, answeredLocked, set, command, context) is { } waited)
         {
             return waited;
         }
@@ -349,13 +352,6 @@ internal static class RunCommand
             return resolved;
         }
 
-        // Without a terminal nobody can type a value: the run is refused as any unresolved file is, naming what it lacks.
-        if (!context.Prompt.IsInteractive)
-        {
-            context.Stderr.WriteLine("keypaste run: keypaste asks for a missing value only in a terminal");
-            return resolved;
-        }
-
         var answered = TerminalValuePrompt.Ask(vault, canSave, resolved.Missing, EnvRequestRules.CommandLine(command), context);
 
         if (answered.Refusal is { } refusal)
@@ -364,13 +360,19 @@ internal static class RunCommand
             return null;
         }
 
-        return again(new HashSet<string>(answered.Typed.Select(value => value.Key), StringComparer.Ordinal)).Including(answered.Typed);
+        var typed = answered.Typed.Select(value => value.Key).ToHashSet(StringComparer.Ordinal);
+        var filled = again(typed).Including(answered.Typed);
+
+        // What nobody gave a value for is left out, and said, rather than stopping the command.
+        return filled.StartsWithout() is { Count: > 0 } absent
+            ? again(typed.Union(absent, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal)).Including(answered.Typed).WithLacks(absent)
+            : filled;
     }
 
     /// <summary>A reference file's set read again without the lines of names typed for this command; null for a set no line names.</summary>
     private static Func<IReadOnlySet<string>, EnvResolved>? Again(Vault vault, RunSet set, CliContext context) =>
         set.Named is null && set.File is { } file
-            ? without => EnvReferenceResolution.Resolve(vault, file with { Lines = [.. file.Lines.Where(line => !without.Contains(line.Name))] }, context.Clock)
+            ? without => EnvReferenceResolution.Resolve(vault, file with { Lines = [.. file.Lines.Where(line => !without.Contains(line.Name))] }, context.Clock, toPerson: true)
             : null;
 
     /// <summary>Every project the line names: its operands and <c>--project</c>'s value, which is taken whole even when it starts with <c>-</c>.</summary>
@@ -387,7 +389,8 @@ internal static class RunCommand
     /// </summary>
     /// <remarks>
     /// A stage-named reference keeps its stage unless <c>--stage</c> is given. A stage-free one takes <c>--stage</c>'s, else the
-    /// terminal's, else dev, but only with a terminal attached: a script or CI job names its stage, so dev is never assumed for it.
+    /// terminal's, else dev, but only for the person's own computer: with a terminal attached, under one the shell hook runs in, or with the
+    /// vault open in the app. A CI job or a server names its stage, so dev is never assumed for it.
     /// </remarks>
     private static bool TryChoose(
         ParseResult line, IReadOnlyList<string> projects, string? envFile, string profile, string vaultPath, CliContext context, out RunSet set, out int exit)
@@ -416,7 +419,7 @@ internal static class RunCommand
                         return false;
 
                     case SealedEnvFileRead.Read:
-                        if (!profileGiven && Headless(context))
+                        if (!profileGiven && Headless(vaultPath, context))
                         {
                             exit = NoStage(context, $"{OneLine(envFile)} follows the stage you choose");
                             return false;
@@ -444,7 +447,7 @@ internal static class RunCommand
 
             if (!profileGiven)
             {
-                if (Headless(context) && named.Lines.FirstOrDefault(fileLine => fileLine.Reference is StageFreeReference) is { } unstaged)
+                if (Headless(vaultPath, context) && named.Lines.FirstOrDefault(fileLine => fileLine.Reference is StageFreeReference) is { } unstaged)
                 {
                     exit = NoStage(context, $"{OneLine(envFile)} line {unstaged.Line}: {unstaged.Reference} names no stage");
                     return false;
@@ -480,12 +483,12 @@ internal static class RunCommand
                     exit = Fail(
                         context,
                         $"{OneLine(found.Path)} names no project, so nothing in it was used and nothing was started; " +
-                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, after `keypaste lock` if the app has the vault unlocked, or pass {EnvFile.Name} to run it as named");
+                        $"give it its project line and seal with `keypaste project use <project>` in {OneLine(found.Folder)}, or pass {EnvFile.Name} to run it as named");
                     return false;
             }
 
             // A folder's file loads its project's whole stage, every line of it stage-free.
-            if (!profileGiven && Headless(context))
+            if (!profileGiven && Headless(vaultPath, context))
             {
                 exit = NoStage(context, $"{OneLine(found.Path)} follows the stage you choose");
                 return false;
@@ -506,11 +509,15 @@ internal static class RunCommand
             : context.Environment.Get("USERPROFILE") is { Length: > 0 } profile ? profile
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-    /// <summary>Whether no terminal is attached and none chose a stage, so a stage-free reference has no stage to take.</summary>
-    private static bool Headless(CliContext context) => !context.Prompt.IsInteractive && TerminalChosen(context) is null;
+    /// <summary>Whether nothing says a person is at this computer, so a stage-free reference has no stage to take.</summary>
+    private static bool Headless(string vaultPath, CliContext context) =>
+        !context.Prompt.IsInteractive
+        && HookState.Parse(context.Environment.Get(HookState.EnvironmentVariable)).Shell is null
+        && TerminalChosen(context) is null
+        && !VaultClaim.AppMayHold(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), vaultPath);
 
     private static int NoStage(CliContext context, string what) =>
-        Fail(context, $"{what}, and with no terminal attached keypaste doesn't assume dev, so nothing was started; name a stage with --stage");
+        Fail(context, $"{what}, and with no terminal attached and the vault not open in the app keypaste doesn't assume dev, so nothing was started; name a stage with --stage");
 
     /// <summary>The stage <c>keypaste stage</c> chose in this terminal, or null.</summary>
     private static string? TerminalChosen(CliContext context) =>
@@ -584,8 +591,8 @@ internal static class RunCommand
 
     private static EnvResolved Resolve(Vault vault, RunSet set, CliContext context) =>
         set.Named is { } named ? named.Resolve(vault, set.Profile, context.Clock)
-            : set.File is { } file ? EnvReferenceResolution.Resolve(vault, file, context.Clock)
-            : EnvResolution.Resolve(vault, set.Project, set.Profile, context.Clock);
+            : set.File is { } file ? EnvReferenceResolution.Resolve(vault, file, context.Clock, toPerson: true)
+            : EnvResolution.Resolve(vault, set.Project, set.Profile, context.Clock, toPerson: true);
 
     /// <summary>Asks the process holding the vault for the set, and starts the child only with what it released.</summary>
     /// <remarks>
@@ -794,7 +801,7 @@ internal static class RunCommand
     private static bool TryRequest(
         RunSet set, IReadOnlyList<string> command, string vaultPath, string? launch, CliContext context, out EnvRequest request, out string unaskable)
     {
-        request = new EnvRequest(set.Project, command, context.WorkingDirectory) { Vault = vaultPath, Profile = set.Profile, Launch = launch };
+        request = new EnvRequest(set.Project, command, context.WorkingDirectory) { Vault = vaultPath, Profile = set.Profile, Launch = launch, UnderAgent = AgentTools.MarkerIn(context.Environment.Get) is not null };
         unaskable = string.Empty;
 
         if (set.Named is not null)
@@ -857,6 +864,7 @@ internal static class RunCommand
             Ids = [.. keys.Select(key => key.First().Id)],
             FileLines = lines,
             Launch = launch,
+            UnderAgent = request.UnderAgent,
         };
 
         // Measured with a session of the length every owner issues, so a request the framer would
@@ -989,14 +997,14 @@ internal static class RunCommand
 
         if (request is { Launch: null, Folder: { } folder })
         {
-            context.Stderr.WriteLine($"keypaste run: asking the keypaste app with {vaultPath} open to release the project of {OneLine(folder)}'s {EnvReferenceFile.FileName}, stage '{request.Profile}'; answer in its prompt");
+            context.Stderr.WriteLine($"keypaste run: asking the keypaste app with {vaultPath} open to release the project of {OneLine(folder)}'s {EnvReferenceFile.FileName}, stage '{request.Profile}'; if it asks, answer in its prompt");
             context.Stderr.Flush();
         }
         else if (request.Launch is null)
         {
             context.Stderr.WriteLine(profiled
-                ? $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}' stage '{request.Profile}'; answer in its prompt"
-                : $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}'; answer in its prompt");
+                ? $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}' stage '{request.Profile}'; if it asks, answer in its prompt"
+                : $"keypaste run: asking the keypaste app with {vaultPath} open to release '{request.Project}'; if it asks, answer in its prompt");
             context.Stderr.Flush();
         }
 
@@ -1086,19 +1094,35 @@ internal static class RunCommand
             Summarize(resolved, set, context);
         }
 
+        if (resolved.Lacks.Count > 0)
+        {
+            context.Stderr.WriteLine(context.ConsoleStyle.Paint(
+                context.Stderr,
+                Tone.Warn,
+                $"keypaste run: warning: {OneLine(resolved.Profile)} lacks {OneLine(string.Join(", ", resolved.Lacks))}, so {OneLine(command[0])} starts without {(resolved.Lacks.Count == 1 ? "it" : "them")}"));
+        }
+
+        if (LaunchSettings.Overridden(command, resolved.Variables, context.WorkingDirectory) is { Count: > 0 } overridden)
+        {
+            context.Stderr.WriteLine(context.ConsoleStyle.Paint(
+                context.Stderr,
+                Tone.Warn,
+                $"keypaste run: warning: dotnet run takes {OneLine(string.Join(", ", overridden))} from Properties/launchSettings.json, not from keypaste; add --no-launch-profile to use keypaste's"));
+        }
+
         // Everything keypaste has to say is said before the child owns the console, so a warning
         // does not land in the middle of the child's output.
         context.Stderr.Flush();
 
-        var arguments = new string[command.Count - 1];
-        for (var i = 1; i < command.Count; i++)
+        if (!RunProgram.TryTarget(command, context.WorkingDirectory, context.Environment.Get("PATH"), context.Environment.Get("PATHEXT"), out var target, out var unsafeArgument))
         {
-            arguments[i - 1] = command[i];
+            context.Refuse($"keypaste run: {OneLine(command[0])} {unsafeArgument}, so nothing was started");
+            return ExitCode.CommandNotExecutable;
         }
 
         var result = EnvLaunch.Start(
             resolved,
-            new LaunchTarget(command[0], arguments),
+            target,
             Inherited(context),
             context.ProcessLauncher);
 
@@ -1125,19 +1149,14 @@ internal static class RunCommand
         }
     }
 
-    /// <summary>The environment a child inherits: this process's, less a launch pass, which belongs to the one run it was issued for, and the hook's state, which is this terminal's.</summary>
+    /// <summary>
+    /// The environment a child inherits: this process's as it was before the shell hook loaded any stage into it, less a launch pass, which
+    /// belongs to the one run it was issued for.
+    /// </summary>
     internal static Dictionary<string, string> Inherited(CliContext context)
     {
-        var parent = new Dictionary<string, string>(EnvironmentMerge.Comparer);
-
-        foreach (var (name, value) in context.Environment.All())
-        {
-            if (!EnvironmentMerge.Comparer.Equals(name, LaunchPasses.EnvironmentVariable) && !EnvironmentMerge.Comparer.Equals(name, HookState.EnvironmentVariable))
-            {
-                parent[name] = value;
-            }
-        }
-
+        var parent = HookState.Undone(context.Environment.All());
+        parent.Remove(LaunchPasses.EnvironmentVariable);
         return parent;
     }
 

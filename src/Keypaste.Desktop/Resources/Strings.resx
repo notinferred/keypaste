@@ -1773,4 +1773,10 @@
   <data name="LineBetweenWords" xml:space="preserve"><value>An underscore between the words</value></data>
   <data name="CommaBetweenWords" xml:space="preserve"><value>A comma between the words</value></data>
   <data name="OtherBetweenWords" xml:space="preserve"><value>The saved separator between the words</value></data>
+  <data name="YourOwnRuns" xml:space="preserve"><value>Your own runs</value></data>
+  <data name="AskBeforeEveryRun" xml:space="preserve"><value>Ask before every run</value></data>
+  <data name="AskBeforeEveryRunNote" xml:space="preserve"><value>Turning this on forgets the runs below</value></data>
+  <data name="StopAllowingRunsValue" xml:space="preserve"><value>Ask again for {0}?</value></data>
+  <data name="StopAllowingRunsOfValue" xml:space="preserve"><value>Stop allowing runs of {0}</value></data>
+  <data name="EveryRunAsksNotChanged" xml:space="preserve"><value>Ask before every run was not changed</value></data>
 </root>

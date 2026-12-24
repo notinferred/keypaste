@@ -291,7 +291,7 @@ public sealed class RunCommandTests
 
         Assert.Equal("staging-db", harness.ProcessLauncher.Environment["DATABASE_URL"]);
         Assert.False(harness.ProcessLauncher.Environment.ContainsKey("STRIPE_KEY"));
-        Assert.Empty(harness.Err);
+        Assert.Equal("keypaste run: warning: staging lacks STRIPE_KEY, so node starts without it", harness.Err.Trim());
 
         harness.Prompt.Enqueue(Master);
         harness.AssertExit(ExitCode.NotFound, harness.Run("run", "--stage", "qa", "acme-api", "--vault", harness.VaultPath, "--", "node"));

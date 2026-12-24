@@ -2,15 +2,18 @@ using Keypaste.Core.Approval;
 
 namespace Keypaste.Desktop.ViewModels.Cards;
 
-/// <summary>A runner's request for a project's env set, in front of the person at this desktop, answered once.</summary>
+/// <summary>A runner's request for a project's env set, in front of the person at this desktop, answered once or for every later run like it.</summary>
 internal sealed class EnvApprovalViewModel : PromptViewModel
 {
+    private readonly string? _app;
+
     internal EnvApprovalViewModel(EnvReleasePrompt prompt)
         : base(prompt?.Identity)
     {
         ArgumentNullException.ThrowIfNull(prompt);
 
         Profile = prompt.Profile;
+        _app = prompt.RemembersApp;
         AskedBy = prompt.Requester ?? string.Empty;
         Values = RunApprovalViewModel.CountOfValues(prompt.Keys.Count);
         Named = RunApprovalViewModel.ShortCommand(prompt.Command);
@@ -66,6 +69,12 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
 
     /// <summary>That the command is the runner's claim, on its own line.</summary>
     internal string Warning { get; } = "keypaste can't check the command.";
+
+    /// <inheritdoc/>
+    internal override bool OffersAlways => _app is not null;
+
+    /// <inheritdoc/>
+    internal override string AlwaysLine => _app is null ? string.Empty : $"Always allow stops asking for {Profile} runs from {_app} in this folder until you remove it in Settings.";
 
     /// <inheritdoc/>
     internal override bool HasDetails => true;

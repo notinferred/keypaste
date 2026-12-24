@@ -31,8 +31,9 @@ public static class EnvReferenceResolution
     /// <param name="vault">The open vault.</param>
     /// <param name="document">A file <see cref="EnvReferenceFile.TryParse"/> read without problems.</param>
     /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="toPerson">Whether the variables go to the person's own command (<see cref="FieldRelease.ReachesEnvironment"/>).</param>
     /// <returns>The variables in the file's order, or why none of them.</returns>
-    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock)
+    public static EnvResolved Resolve(Vault vault, EnvReferenceDocument document, TimeProvider clock, bool toPerson = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(document);
@@ -107,7 +108,7 @@ public static class EnvReferenceResolution
                 case EnvReference env:
                     if (!sets.TryGetValue((env.Project, env.Profile), out var set))
                     {
-                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now);
+                        set = EnvResolution.Resolve(snapshot!, env.Project, env.Profile, keysBySet[(env.Project, env.Profile)], now, toPerson);
                         sets[(env.Project, env.Profile)] = set;
                     }
 
@@ -135,7 +136,7 @@ public static class EnvReferenceResolution
                     break;
 
                 case EntryReference entry:
-                    (value, why, var named, parts) = Read(vault, snapshot!.Entries, entry, now);
+                    (value, why, var named, parts) = Read(vault, snapshot!.Entries, entry, now, toPerson);
 
                     if (named is not null)
                     {
@@ -213,6 +214,7 @@ public static class EnvReferenceResolution
         List<EnvVariable> variables = [];
         List<EnvVariable> fills = [];
         List<EnvProblem> problems = [];
+        List<string> lacks = [];
 
         foreach (var line in document.Lines)
         {
@@ -225,8 +227,12 @@ public static class EnvReferenceResolution
                 && string.Equals(env.Profile, released.Profile, StringComparison.Ordinal)
                 && released.VariableOf(env.Key) is { } found)
             {
-                variables.Add(new EnvVariable(line.Name, found.Value));
+                variables.Add(new EnvVariable(line.Name, found.Value) { IsFile = found.IsFile });
                 fills.AddRange(released.FillsOf(env.Key).Select(part => new EnvVariable(line.Name, part)));
+            }
+            else if (line.Reference is EnvReference absent && released.Lacks.Contains(absent.Key, StringComparer.Ordinal))
+            {
+                lacks.Add(line.Name);
             }
             else
             {
@@ -241,7 +247,7 @@ public static class EnvReferenceResolution
 
         return problems.Count > 0
             ? EnvResolved.Refused(released.Project, EnvOutcome.Unusable, problems, released.Profile)
-            : EnvResolved.Released(released.Project, variables, released.Profile, fills: fills);
+            : EnvResolved.Released(released.Project, variables, released.Profile, fills: fills).WithLacks(lacks);
     }
 
     /// <summary>A set an owner released or refused for a file's keys, with each warning under the name the file gives its key's lines.</summary>
@@ -399,7 +405,7 @@ public static class EnvReferenceResolution
 
     /// <summary>An entry reference's value with its item's placeholders filled in, its entry and each text filled in; or why it cannot be released.</summary>
     private static (string? Value, string? Why, EnvEntry? Entry, IReadOnlyList<string> Parts) Read(
-        Vault vault, IReadOnlyList<EnvEntry> entries, EntryReference reference, DateTimeOffset now)
+        Vault vault, IReadOnlyList<EnvEntry> entries, EntryReference reference, DateTimeOffset now, bool toPerson)
     {
         if (ReservedGroups.IsReserved(reference.Entry.GroupPath))
         {
@@ -458,14 +464,14 @@ public static class EnvReferenceResolution
                 return (null, _stale, null, []);
             }
 
-            var through = EnvResolution.Through(followed, now, forEnvironment: true);
+            var through = EnvResolution.Through(followed, now, forEnvironment: true, toPerson);
 
             return through.Value is not { } given ? (null, through.Refusal, null, [])
                 : given.Length == 0 ? (null, $"has an empty {reference.Field}", null, [])
                 : (given, null, found, through.Parts);
         }
 
-        if (!FieldRelease.Reaches(type))
+        if (!FieldRelease.ReachesEnvironment(type, toPerson))
         {
             return (null, FieldRelease.Refusal(type), null, []);
         }
@@ -490,7 +496,7 @@ public static class EnvReferenceResolution
 
         if (value.Length > 0)
         {
-            if (!FieldRelease.TryGiveToEnvironment(type, reference.Field, value, now, out var given, out var refusal))
+            if (!FieldRelease.TryGiveToEnvironment(type, reference.Field, value, now, out var given, out var refusal, toPerson))
             {
                 return (null, refusal, null, []);
             }

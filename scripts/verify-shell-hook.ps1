@@ -46,7 +46,7 @@ try {
     Set-Location (Join-Path $work 'acme')
     $env:KP_GATE = 'earlier'
     prompt | Out-Null
-    if ($env:KP_GATE -ne 'earlier' -or $global:__keypaste_state -ne 'none') { Fail 'a prompt without a console changed the environment' }
+    if ($env:KP_GATE -ne 'earlier' -or $env:KEYPASTE_HOOK_STATE) { Fail 'a prompt without a console changed the environment' }
 
     $state = 'v1.' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(
         '{"folder":"x","loaded":["KP_GATE"],"declined":false,"noted":false}')).TrimEnd('=').Replace('+', '-').Replace('/', '_')

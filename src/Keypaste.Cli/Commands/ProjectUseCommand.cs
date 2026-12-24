@@ -8,6 +8,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Cli.Commands;
@@ -30,9 +31,8 @@ internal static class ProjectUseCommand
         $"link this folder to a project with a sealed {EnvReferenceFile.FileName}\n\n"
             + $"writes a {EnvReferenceFile.FileName} here that names the project and is sealed with its seal key, or seals the one here "
             + "as it is, and remembers on this computer that this folder uses that project. `keypaste run` and the shell hook in this "
-            + "folder then load the stage you choose, dev unless `keypaste stage` or --stage picks another. it opens the vault here, so it is "
-            + "refused while the keypaste app has it unlocked: run `keypaste lock` first. for a file you changed, `keypaste run` here also asks "
-            + "in the app to seal it again.\n\n"
+            + "folder then load the stage you choose, dev unless `keypaste stage` or --stage picks another. while the "
+            + "keypaste app has the vault open, it asks there.\n\n"
             + "a file here whose seal does not hold is printed against the copy last verified on this computer, every literal with its "
             + "value, and sealed only when you answer y; --yes answers for you and still prints it.",
         Execute)
@@ -71,7 +71,7 @@ internal static class ProjectUseCommand
         var keypasteHome = context.Environment.Get(KeypasteHome.EnvironmentVariable);
         var home = KeypasteHome.Resolve(keypasteHome);
 
-        return VaultSession.OpenHeld(vaultPath, line, context, vault =>
+        int LinkHere(Vault vault)
         {
             var allows = FolderAllowances.For(keypasteHome, VaultIdentity.Of(home, vaultPath), () => vault, edit =>
             {
@@ -115,40 +115,48 @@ internal static class ProjectUseCommand
                 ? verified!.Document.Lines.Count(fileLine => fileLine.Reference is null)
                 : 0;
 
-            var style = context.ConsoleStyle;
-            var dot = style.Glyph(context.Stderr, Mark.Dot);
-            context.Stderr.WriteLine(
-                $"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} sealed {EnvReferenceFile.FileName} for {Shown(made.Record.Name)}" +
-                (allowed ? $" {dot} this folder allowed on this computer" : string.Empty) +
-                (literals > 0 ? $" {dot} {literals} literal{(literals == 1 ? string.Empty : "s")} in the clear" : string.Empty));
-
-            if (!allowed)
-            {
-                context.Stderr.WriteLine($"keypaste project use: the folder was sealed but this computer's allow could not be kept: {Shown(allowProblem)}; the first run here asks");
-            }
-
-            return EditJson.Write(context, json, ExitCode.Success, writer =>
-            {
-                writer.WriteString("action", "project use");
-                writer.WriteString("project", made.Record.Name);
-                writer.WriteString("file", found.Path);
-                writer.WriteBoolean("folder_allowed", allowed);
-                writer.WriteNumber("literals", literals);
-            });
-        }, inApp: InApp(existing));
-    }
-
-    /// <summary>What the app itself can do for this folder while it has the vault open: it seals a changed file again, and never gives a file its first project line.</summary>
-    private static string InApp(byte[]? existing)
-    {
-        if (existing is null)
-        {
-            return "Link this folder there, with ⋯ › Export .env.keypaste…";
+            return Linked(context, made.Record.Name, found.Path, allowed, literals, allowProblem, json);
         }
 
-        return SealedEnvFile.TryRead(existing, out _, out _) == SealedEnvFileRead.Read
-            ? "Run `keypaste run` here and choose Seal again there"
-            : "Replace this file there, without its own lines, with ⋯ › Export .env.keypaste…";
+        return VaultSession.OpenHeld(
+            vaultPath,
+            line,
+            context,
+            LinkHere,
+            (holder, refusal) => OwnerProjects.Link(vaultPath, line, context, holder, refusal, new LinkFolderRequest(folder, named) { File = existing }, reply =>
+            {
+                if (reply.Rewrote.Length > 0)
+                {
+                    context.Stderr.WriteLine($"keypaste project use: {Shown(reply.Rewrote)}");
+                }
+
+                return Linked(context, reply.Project, found.Path, reply.Allowed, reply.Literals, reply.Reason, json);
+            }));
+    }
+
+    /// <summary>Says what was sealed and whether this computer keeps the folder's Yes, the same from the app and from here.</summary>
+    private static int Linked(CliContext context, string project, string path, bool allowed, int literals, string allowProblem, bool json)
+    {
+        var style = context.ConsoleStyle;
+        var dot = style.Glyph(context.Stderr, Mark.Dot);
+        context.Stderr.WriteLine(
+            $"  {style.Paint(context.Stderr, Tone.Success, style.Glyph(context.Stderr, Mark.Done))} sealed {EnvReferenceFile.FileName} for {Shown(project)}" +
+            (allowed ? $" {dot} this folder allowed on this computer" : string.Empty) +
+            (literals > 0 ? $" {dot} {literals} literal{(literals == 1 ? string.Empty : "s")} in the clear" : string.Empty));
+
+        if (!allowed)
+        {
+            context.Stderr.WriteLine($"keypaste project use: the folder was sealed but this computer's allow could not be kept: {Shown(allowProblem)}; the first run here asks");
+        }
+
+        return EditJson.Write(context, json, ExitCode.Success, writer =>
+        {
+            writer.WriteString("action", "project use");
+            writer.WriteString("project", project);
+            writer.WriteString("file", path);
+            writer.WriteBoolean("folder_allowed", allowed);
+            writer.WriteNumber("literals", literals);
+        });
     }
 
     /// <summary>Whether the file here already holds its seal, so sealing it again seals nothing the person has not accepted.</summary>

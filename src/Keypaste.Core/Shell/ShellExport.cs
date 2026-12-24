@@ -105,10 +105,12 @@ public static class ShellExport
     /// <param name="unload">The names loaded before, to unload.</param>
     /// <param name="load">The variables to load, each admitted by <see cref="Admit"/>.</param>
     /// <param name="state">The hook's state afterwards.</param>
+    /// <param name="exported">The names whose value from before the hook was exported, so what is put back is too.</param>
     /// <returns>zsh, bash or fish code, or PowerShell's JSON.</returns>
     /// <exception cref="ArgumentException">A name or value <see cref="Admit"/> would refuse.</exception>
-    public static string Script(ShellKind shell, IReadOnlyList<string> unload, IReadOnlyList<EnvVariable> load, HookState state)
+    public static string Script(ShellKind shell, IReadOnlyList<string> unload, IReadOnlyList<EnvVariable> load, HookState state, IReadOnlySet<string> exported)
     {
+        ArgumentNullException.ThrowIfNull(exported);
         ArgumentNullException.ThrowIfNull(unload);
         ArgumentNullException.ThrowIfNull(load);
         ArgumentNullException.ThrowIfNull(state);
@@ -128,8 +130,8 @@ public static class ShellExport
 
         return shell switch
         {
-            ShellKind.Zsh or ShellKind.Bash => Posix(unload, load, state),
-            ShellKind.Fish => Fish(unload, load, state),
+            ShellKind.Zsh or ShellKind.Bash => Posix(unload, load, state, exported),
+            ShellKind.Fish => Fish(unload, load, state, exported),
             ShellKind.PowerShell => Json(unload, load, state),
             _ => throw new ArgumentOutOfRangeException(nameof(shell), shell, "not a shell the hook supports"),
         };
@@ -182,47 +184,51 @@ public static class ShellExport
         && (char.IsAsciiLetter(name[0]) || name[0] == '_')
         && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
-    private static string Posix(IReadOnlyList<string> unload, IReadOnlyList<EnvVariable> load, HookState state)
+    private static string Posix(IReadOnlyList<string> unload, IReadOnlyList<EnvVariable> load, HookState state, IReadOnlySet<string> exported)
     {
         var script = new StringBuilder();
 
         foreach (var name in unload)
         {
-            script.Append(CultureInfo.InvariantCulture, $"if [ -n \"${{__kp_had_{name}-}}\" ]; then export {name}=\"$__kp_prev_{name}\"; else unset {name}; fi; ")
-                .Append(CultureInfo.InvariantCulture, $"unset __kp_had_{name} __kp_prev_{name}\n");
+            var earlier = HookState.EarlierPrefix + name;
+            script.Append(CultureInfo.InvariantCulture, $"unset {name}; if [ -n \"${{{earlier}+x}}\" ]; then {(exported.Contains(name) ? "export " : string.Empty)}{name}=\"${earlier}\"; unset {earlier}; fi\n");
         }
 
         foreach (var variable in load)
         {
             var name = variable.Key;
-            script.Append(CultureInfo.InvariantCulture, $"if [ -n \"${{{name}+x}}\" ] && [ -z \"${{__kp_had_{name}-}}\" ]; then __kp_prev_{name}=\"${name}\"; __kp_had_{name}=1; fi; ")
+            var earlier = HookState.EarlierPrefix + name;
+            script.Append(CultureInfo.InvariantCulture, $"if [ -n \"${{{name}+x}}\" ] && [ -z \"${{{earlier}+x}}\" ]; then {(exported.Contains(name) ? "export " : string.Empty)}{earlier}=\"${name}\"; fi; ")
                 .Append(CultureInfo.InvariantCulture, $"export {name}={PosixQuoted(variable.Value)}\n");
         }
 
-        script.Append(CultureInfo.InvariantCulture, $"_KEYPASTE_HOOK={PosixQuoted(state.Encode())}\n")
+        script.Append(CultureInfo.InvariantCulture, $"export {HookState.EnvironmentVariable}={PosixQuoted(state.Encode())}\n")
+            .Append(CultureInfo.InvariantCulture, $"_KEYPASTE_FOLDER={PosixQuoted(state.Folder is null ? string.Empty : "1")}\n")
             .Append(CultureInfo.InvariantCulture, $"_KEYPASTE_LOADED={PosixQuoted(string.Join(' ', state.Loaded))}\n");
 
         return script.ToString();
     }
 
-    private static string Fish(IReadOnlyList<string> unload, IReadOnlyList<EnvVariable> load, HookState state)
+    private static string Fish(IReadOnlyList<string> unload, IReadOnlyList<EnvVariable> load, HookState state, IReadOnlySet<string> exported)
     {
         var script = new StringBuilder();
 
         foreach (var name in unload)
         {
-            script.Append(CultureInfo.InvariantCulture, $"if set -q __kp_had_{name}; set -gx {name} $__kp_prev_{name}; else; set -e -g {name}; end; ")
-                .Append(CultureInfo.InvariantCulture, $"set -e -g __kp_had_{name}; set -e -g __kp_prev_{name}\n");
+            var earlier = HookState.EarlierPrefix + name;
+            script.Append(CultureInfo.InvariantCulture, $"set -e -g {name}; if set -q {earlier}; set {(exported.Contains(name) ? "-gx" : "-gu")} {name} ${earlier}; set -e -g {earlier}; end\n");
         }
 
         foreach (var variable in load)
         {
             var name = variable.Key;
-            script.Append(CultureInfo.InvariantCulture, $"if set -q {name}; and not set -q __kp_had_{name}; set -gu __kp_prev_{name} ${name}; set -gu __kp_had_{name} 1; end; ")
+            var earlier = HookState.EarlierPrefix + name;
+            script.Append(CultureInfo.InvariantCulture, $"if set -q {name}; and not set -q {earlier}; set {(exported.Contains(name) ? "-gx" : "-gu")} {earlier} ${name}; end; ")
                 .Append(CultureInfo.InvariantCulture, $"set -gx {name} {FishQuoted(variable.Value)}\n");
         }
 
-        script.Append(CultureInfo.InvariantCulture, $"set -gu _KEYPASTE_HOOK {FishQuoted(state.Encode())}\n")
+        script.Append(CultureInfo.InvariantCulture, $"set -gx {HookState.EnvironmentVariable} {FishQuoted(state.Encode())}\n")
+            .Append(CultureInfo.InvariantCulture, $"set -gu _KEYPASTE_FOLDER {FishQuoted(state.Folder is null ? string.Empty : "1")}\n")
             .Append("set -gu _KEYPASTE_LOADED");
 
         foreach (var name in state.Loaded)
@@ -241,6 +247,7 @@ public static class ShellExport
         {
             writer.WriteStartObject();
             writer.WriteString("state", state.Encode());
+            writer.WriteBoolean("folder", state.Folder is not null);
             writer.WriteStartArray("unset");
 
             foreach (var name in unload)

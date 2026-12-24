@@ -497,7 +497,7 @@ public sealed class SecretHygieneTests
         }
 
         var file = Path.Combine(harness.Directory, "refs.env");
-        File.WriteAllText(file, "API=kp://hygiene/dev/API_KEY\nNOPE=kp://hygiene/dev/ABSENT\nUSER=kp:///secrets/target#username\n");
+        File.WriteAllText(file, "API=kp://hygiene/dev/API_KEY\nNOPE=kp:///secrets/absent#password\nUSER=kp:///secrets/target#username\n");
 
         harness.Prompt.Enqueue(Master);
         Assert.Equal(ExitCode.InternalError, harness.Run("run", "--env-file", file, "--vault", harness.VaultPath, "--", "node"));

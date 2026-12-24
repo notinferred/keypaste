@@ -133,7 +133,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         Internet = InternetAccess.ForHome(_home);
         HardwareKeys = hardwareKeys;
         QuickUnlock = quickUnlock is null ? null : new QuickUnlockCopies(quickUnlock);
-        Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock);
+        Environments = new SessionEnvResolver(() => Lifetime, UnlockedFor, clock) { ToPerson = true };
     }
 
     /// <summary>The way to the internet a terminal's share takes through this session: the app's own, or one that reads this home's settings.</summary>

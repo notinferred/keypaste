@@ -23,12 +23,15 @@ public sealed partial class SessionAuthority
     /// <summary>How many shells hold a grant under the live unlock.</summary>
     internal int ShellGrantCount => _shellGrants.Count;
 
-    /// <summary>Ends every terminal's grant to load a stage just renamed or removed, or any stage of a project just renamed or deleted, so a terminal asks again.</summary>
+    /// <summary>Ends every terminal's grant to load a stage just renamed or removed, or any stage of a project just renamed or deleted, and the person's Yeses to its runs, so each asks again.</summary>
     /// <param name="gone">The stage or the project, by its old name, of this vault or of another unlocked one a terminal attached here loaded from.</param>
     /// <returns>How many grants ended.</returns>
     public int EndShellGrants(ShellGrantScope gone)
     {
         ArgumentNullException.ThrowIfNull(gone);
+
+        // A stage made later under the same name is another stage, so a Yes to the old one's runs goes too.
+        _environments?.Folders?.TryForgetRuns(run => gone.Covers(_vault.Key, run.ProjectId, run.Stage), out _);
 
         return _shellGrants.End(gone);
     }
@@ -38,8 +41,8 @@ public sealed partial class SessionAuthority
     /// <para>
     /// The order is the security property. Admitted; then bound to the shell the system shows started the asking keypaste,
     /// through nothing but subshells of the same program, with its id, start time and terminal; then refused unasked for a
-    /// protected stage; then resolved under the admitted unlock. A shell holding a grant for exactly these names, items and
-    /// protection loads unasked; any other is asked, Deny or Allow in this terminal, and an allow grants that shell until the
+    /// protected stage; then resolved under the admitted unlock. A shell holding a grant for these names, from the same items under
+    /// the same protection, loads them unasked, a changed value with them; any other is asked, Deny or Allow in this terminal, and an allow grants that shell until the
     /// lock. A refusal, or a question nobody answered, holds the same shell's request back for a minute (T-11); another
     /// shell's request is its own.
     /// </para>
@@ -80,7 +83,7 @@ public sealed partial class SessionAuthority
         {
             if (made.Shown is { } shown)
             {
-                _shellGrants.Grant(admitted, made.Shell, request.Project, request.Stage, request.Directory, shown, made.ReleasedFrom?.Key ?? _vault.Key, made.File);
+                _shellGrants.Grant(admitted, made.Shell, request.Project, request.Stage, request.Directory, shown, made.ReleasedFrom?.Key ?? _vault.Key, made.File, made.Loaded);
             }
 
             Record(admitted, EntriesOf(reply.Set), RequestRecords.ShellHook(request.Shell), "shell");
@@ -106,15 +109,43 @@ public sealed partial class SessionAuthority
         }
 
         string? digest;
-        var enabled = request.SealedFile is null ? TryDirectGrant(request, admitted, out digest) : (digest = EnabledFile(request, admitted)) is not null;
-        var stands = enabled && _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, digest) is not null;
+        VerifiedEnvFile? file = null;
+        var enabled = request.SealedFile is null ? TryDirectGrant(request, admitted, out digest) : (digest = EnabledFile(request, admitted, out file)) is not null;
+        var grant = enabled ? _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, digest) : null;
+        var source = SourceOf(request.SealedFile, admitted) ?? (() => _environments?.VaultFor(admitted));
+        var differs = DiffersFromItsFile(source);
 
-        return ValueTask.FromResult(new ShellAliveReply(stands, stands ? string.Empty : enabled ? "this shell holds no grant for that stage" : _manualFolder)
+        return ValueTask.FromResult(new ShellAliveReply(grant is not null, grant is not null ? string.Empty : enabled ? "this shell holds no grant for that stage" : _manualFolder)
         {
-            Held = DiffersFromItsFile(SourceOf(request.SealedFile, admitted) ?? (() => _environments?.VaultFor(admitted)))
-                || (!stands && _environments?.Gate.HasCard == true),
+            Held = differs || (grant is null && _environments?.Gate.HasCard == true),
+            Changed = !differs && grant is { Loaded: { } loaded } && loaded.ChangedFrom(ValuesIn(source, request, file)),
         });
     }
+
+    /// <summary>Reads what a shell's stage holds against any clock, without what the stage lacks, or null while no vault is open to read.</summary>
+    private static Func<TimeProvider, EnvResolved?> ValuesIn(Func<Vault?> source, ShellLoadRequest request, VerifiedEnvFile? file) => clock =>
+    {
+        try
+        {
+            if (source() is not { } vault)
+            {
+                return null;
+            }
+
+            if (file is null)
+            {
+                return EnvResolution.Resolve(vault, request.Project, request.Stage, clock, toPerson: true);
+            }
+
+            var set = file.Resolve(vault, request.Stage, clock);
+            return set.StartsWithout() is { Count: > 0 } absent ? file.Resolve(vault, request.Stage, clock, absent) : set;
+        }
+        catch (ObjectDisposedException)
+        {
+            // Locked or replaced since it was handed over, which the next request finds out.
+            return null;
+        }
+    };
 
     /// <summary>Whether a vault holds what its file doesn't, or another program saved the file, so nothing is released from it.</summary>
     private static bool DiffersFromItsFile(Func<Vault?> read)
@@ -208,13 +239,20 @@ public sealed partial class SessionAuthority
         var answer = ApprovalAnswer.NoChannel;
         var underGrant = false;
         var typedCount = 0;
+        IReadOnlyList<EnvVariable> typed = [];
         EnvPreview? shown = null;
         (AuditMethod Method, string Reason)? refused = null;
 
         var resolver = new SessionEnvResolver(
             () => ReferenceEquals(Live(), admitted) ? admitted : null,
             source,
-            environments.Clock);
+            environments.Clock)
+        {
+            ToPerson = true,
+        };
+
+        // Read before the set the shell gets, so a value changed in between shows as a change at the next prompt and never goes unnoticed.
+        var loaded = LoadedValues.Of(ValuesIn(() => source(admitted), request, folderFile), environments.Clock);
 
         Func<EnvPreview, CancellationToken, ValueTask<bool>> confirm = async (preview, withdrawn) =>
         {
@@ -237,8 +275,8 @@ public sealed partial class SessionAuthority
                 return true;
             }
 
-            // The person allowed exactly these names, items and protection in this shell, under this unlock.
-            if (granted is not null && preview.SameAs(granted))
+            // The person allowed these names, from these items and under this protection, in this shell and this unlock.
+            if (granted is not null && granted.Shown.Covers(preview))
             {
                 underGrant = true;
                 return true;
@@ -310,14 +348,21 @@ public sealed partial class SessionAuthority
                 writes: releasingVault is null,
                 cancellationToken).ConfigureAwait(false);
 
-            if (asked.Refusal is { } valueRefused)
+            if (asked.SetRefusal is { } valueRefused)
             {
                 return (valueRefused.Method, Refused(request.Project, request.Stage, EnvOutcome.Declined, valueRefused.Reason), new ShellDecision(shell, null, into, fileDigest, releasingVault));
             }
 
-            typedCount = asked.Typed.Count;
-            resolved = (await resolver.ResolveSealedAsync(folderFile, request.Stage, new HashSet<string>(asked.Typed.Select(value => value.Key), StringComparer.Ordinal), confirm, cancellationToken).ConfigureAwait(false))
-                .Including(asked.Typed);
+            typed = asked.Typed;
+            typedCount = typed.Count;
+            resolved = (await resolver.ResolveSealedAsync(folderFile, request.Stage, Names(typed), confirm, cancellationToken).ConfigureAwait(false)).Including(typed);
+        }
+
+        // What nobody gave a value for is left out, and said, rather than keeping the rest from the terminal.
+        if (folderFile is not null && resolved.StartsWithout() is { Count: > 0 } absent)
+        {
+            resolved = (await resolver.ResolveSealedAsync(folderFile, request.Stage, Names(typed).Union(absent, StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal), confirm, cancellationToken).ConfigureAwait(false))
+                .Including(typed).WithLacks(absent);
         }
 
         if (refused is { } before)
@@ -328,7 +373,7 @@ public sealed partial class SessionAuthority
         // A switch can change or a releasing vault can lock while the terminal's question is open.
         if (resolved.Outcome == EnvOutcome.Resolved && (folderFile is null
             ? !TryDirectGrant(request, admitted, out var current) || !string.Equals(current, fileDigest, StringComparison.Ordinal)
-            : !string.Equals(EnabledFile(request, admitted, frame), fileDigest, StringComparison.Ordinal)))
+            : !string.Equals(EnabledFile(request, admitted, out _, frame), fileDigest, StringComparison.Ordinal)))
         {
             return (AuditMethod.OutOfScope, Refused(request.Project, request.Stage, EnvOutcome.Unauthorized, _manualFolder), new ShellDecision(shell, null, into, null, releasingVault));
         }
@@ -342,7 +387,7 @@ public sealed partial class SessionAuthority
             _ => MethodOf(delivered.Set.Outcome),
         };
 
-        return (method, delivered, new ShellDecision(shell, underGrant ? null : shown, into, fileDigest, releasingVault));
+        return (method, delivered, new ShellDecision(shell, underGrant ? granted!.Shown : shown, into, fileDigest, releasingVault) { Loaded = loaded });
     }
 
     // Earlier shell requests identify a project by name in the attached vault, without a sealed file.
@@ -379,14 +424,16 @@ public sealed partial class SessionAuthority
     private static string FileDigest(string vault, string folder, string shownText, string? unlock = null) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\0', vault, unlock, PathIdentity.Canonical(folder), shownText))));
 
-    private string? EnabledFile(ShellLoadRequest request, SessionLifetime admitted, SealedEnvFile? file = null)
+    private string? EnabledFile(ShellLoadRequest request, SessionLifetime admitted, out VerifiedEnvFile? verified, SealedEnvFile? file = null)
     {
+        verified = null;
+
         if (request.Folder is not { Length: > 0 } folder || !string.Equals(folder, request.Directory, PathIdentity.Comparison)
             || request.SealedFile is not { } bytes || (file is null && SealedEnvFile.TryRead(bytes, out file, out _) != SealedEnvFileRead.Read)
             || _environments is not { Folders: { } folders } environments || environments.VaultFor(admitted) is not { } asked
             || Holders(environments, admitted, asked, folders, file!.ProjectId) is not [var holder]
-            || holder.Read() is not { } vault || file.TryVerify(vault, out var verified, out _) != EnvSealCheck.Verified
-            || holder.Folders.ForProject(folder, verified!.ProjectId) is not { AutomaticLoading: true })
+            || holder.Read() is not { } vault || file.TryVerify(vault, out verified, out _) != EnvSealCheck.Verified
+            || holder.Folders.ForProject(folder, verified!.ProjectId) is not { LoadsInTerminal: true })
         {
             return null;
         }
@@ -394,6 +441,10 @@ public sealed partial class SessionAuthority
         return FileDigest(holder.Key, folder, verified.ShownText, holder.UnlockId);
     }
 
-    /// <summary>What a shell's load decided beyond its reply: the shell, what the person allowed it if they were asked, the line's words for it, the folder file's digest, and the vault a folder's file released from when it is not the one asked.</summary>
-    private sealed record ShellDecision(ShellBinding Shell, EnvPreview? Shown, string Into, string? File, ReleasingVault? ReleasedFrom = null);
+    /// <summary>What a shell's load decided beyond its reply: the shell, what the person allowed it, now or before, the line's words for it, the folder file's digest, and the vault a folder's file released from when it is not the one asked.</summary>
+    private sealed record ShellDecision(ShellBinding Shell, EnvPreview? Shown, string Into, string? File, ReleasingVault? ReleasedFrom = null)
+    {
+        /// <summary>What the values were just before they were read for this load.</summary>
+        internal LoadedValues? Loaded { get; init; }
+    }
 }

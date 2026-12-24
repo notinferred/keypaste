@@ -50,6 +50,13 @@ public sealed class FolderAllowancesTests : IDisposable
         Assert.Null(_allows.Ignored);
     }
 
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public void The_terminal_loads_a_folder_only_when_it_is_on_and_no_file_is_kept_there(bool automatic, bool keepsFile, bool loads) =>
+        Assert.Equal(loads, new FolderAllowance("/code/acme", _projectId, string.Empty, Now) { AutomaticLoading = automatic, KeepsFile = keepsFile }.LoadsInTerminal);
+
     [Fact]
     public void Approving_a_link_keeps_the_normal_format_until_one_folder_opts_out()
     {

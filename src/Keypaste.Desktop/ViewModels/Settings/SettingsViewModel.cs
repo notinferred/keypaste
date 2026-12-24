@@ -86,6 +86,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         UseThisVaultCommand = new RelayCommand(() => ChooseAgentVault(_session.VaultPath!), () => !IsThisVaultChosen && _session.VaultPath is not null);
         ExportCommand = new AsyncRelayCommand(ExportAsync, () => !_exporting && _picker is not null);
         Access = new VaultAccessViewModel(session, home, picker, paste) { Toast = Tell };
+        OwnRuns = new OwnRunsViewModel(session) { Toast = Tell };
         LinkCliCommand = new AsyncRelayCommand(LinkCliAsync, () => OffersCliLink && !IsCliLinking);
         BeginReplaceCliCommand = new RelayCommand(
             () => IsConfirmingCliReplace = true,
@@ -161,13 +162,24 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
     [NotifyPropertyChangedFor(nameof(SectionHeading), nameof(SectionSubheading))]
     internal partial PlaceSection Section { get; set; } = SettingsSectionChoice.General;
 
-    partial void OnSectionChanged(PlaceSection value) => SectionIsOpen = true;
+    partial void OnSectionChanged(PlaceSection value)
+    {
+        SectionIsOpen = true;
+
+        if (value == SettingsSectionChoice.ThisVault)
+        {
+            OwnRuns.Refresh();
+        }
+    }
 
     /// <summary>Whether the part in view stands where a narrow window would otherwise show the list of parts.</summary>
     [ObservableProperty]
     internal partial bool SectionIsOpen { get; set; } = true;
 
     internal bool ShowsGeneral => Section == SettingsSectionChoice.General;
+
+    /// <summary>The person's own runs this vault lets through unasked.</summary>
+    internal OwnRunsViewModel OwnRuns { get; }
 
     internal bool ShowsThisVault => Section == SettingsSectionChoice.ThisVault;
 

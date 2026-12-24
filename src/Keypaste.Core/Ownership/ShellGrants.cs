@@ -10,7 +10,7 @@ namespace Keypaste.Core.Ownership;
 internal sealed class ShellGrants
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<Key, (EnvPreview Shown, string Vault)> _grants = [];
+    private readonly Dictionary<Key, Held> _grants = [];
     private SessionLifetime? _unlock;
 
     /// <summary>How many grants the current unlock holds.</summary>
@@ -34,7 +34,8 @@ internal sealed class ShellGrants
     /// <param name="shown">What the person was shown.</param>
     /// <param name="vault">The identity key of the vault the stage was released from.</param>
     /// <param name="file">A digest of the folder link and any verified file, or null for an unlinked request.</param>
-    internal void Grant(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, EnvPreview shown, string vault, string? file = null)
+    /// <param name="loaded">What the values loaded were, so a later prompt can tell they changed; null when they could not be read.</param>
+    internal void Grant(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, EnvPreview shown, string vault, string? file, LoadedValues? loaded)
     {
         ArgumentNullException.ThrowIfNull(lifetime);
 
@@ -45,7 +46,7 @@ internal sealed class ShellGrants
                 return;
             }
 
-            _grants[new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file)] = (shown, vault);
+            _grants[new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file)] = new Held(shown, vault, loaded);
         }
     }
 
@@ -56,8 +57,8 @@ internal sealed class ShellGrants
     /// <param name="stage">The stage.</param>
     /// <param name="directory">The folder.</param>
     /// <param name="file">A digest of the folder link and any verified file. A changed literal needs another grant.</param>
-    /// <returns>The names, items and protection the person was shown, or null.</returns>
-    internal EnvPreview? Of(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, string? file = null)
+    /// <returns>What the person was shown and what was loaded, or null.</returns>
+    internal Held? Of(SessionLifetime lifetime, ShellBinding shell, string project, string stage, string directory, string? file = null)
     {
         ArgumentNullException.ThrowIfNull(lifetime);
 
@@ -65,7 +66,7 @@ internal sealed class ShellGrants
         {
             return ReferenceEquals(_unlock, lifetime) && lifetime.IsLive
                 && _grants.TryGetValue(new Key(shell.Pid, shell.Started, shell.Terminal, project, stage, directory, file), out var grant)
-                    ? grant.Shown
+                    ? grant
                     : null;
         }
     }
@@ -115,6 +116,12 @@ internal sealed class ShellGrants
             }
         }
     }
+
+    /// <summary>One shell's grant.</summary>
+    /// <param name="Shown">The names, items and protection the person was shown.</param>
+    /// <param name="Vault">The identity key of the vault the stage was released from.</param>
+    /// <param name="Loaded">What the values loaded were, or null when that is not known.</param>
+    internal sealed record Held(EnvPreview Shown, string Vault, LoadedValues? Loaded);
 
     private readonly record struct Key(int Pid, long Started, long? Terminal, string Project, string Stage, string Directory, string? File);
 }

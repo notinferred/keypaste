@@ -76,6 +76,63 @@ public sealed class RunProgramTests : IDisposable
         Assert.Equal(Path.Combine(folder, "npm.cmd"), program, ignoreCase: true);
     }
 
+    [Theory]
+    [InlineData("a&echo INJECTED")]
+    [InlineData("a|more")]
+    [InlineData("x>made.txt")]
+    [InlineData("%PATH%")]
+    [InlineData("^&")]
+    [InlineData("!PATH!")]
+    [InlineData("\"&echo INJECTED&\"")]
+    [InlineData("(a)")]
+    [InlineData("ends in\\")]
+    public void OnWindows_AnArgumentCmdWouldReadAsItsOwn_NeverReachesABatchFile(string argument)
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "cmd.exe runs .cmd files on Windows");
+
+        var folder = Batch("tool.cmd", "@echo %*");
+
+        Assert.False(RunProgram.TryTarget(["tool", "plain", argument], _root, folder, ".COM;.EXE;.BAT;.CMD", out _, out var error));
+        Assert.Contains("cmd.exe", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnWindows_AnNpmLauncher_StartsWithoutCmd_SoEveryArgumentIsPassed()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "npm writes a .cmd launcher on Windows");
+
+        var node = RunnerNode.Find();
+        var folder = Batch("probe.cmd", NpmCmdShimTests.Script(@"node_modules\probe\probe.js"));
+        var script = Path.Combine(folder, "node_modules", "probe", "probe.js");
+        Directory.CreateDirectory(Path.GetDirectoryName(script)!);
+        File.WriteAllText(script, RunnerNode.Printer);
+
+        Assert.True(RunProgram.TryTarget(["probe", .. RunnerNode.Awkward], _root, folder + Path.PathSeparator + Path.GetDirectoryName(node), ".COM;.EXE;.BAT;.CMD", out var target, out var error), error);
+
+        Assert.Equal(node, target.FileName, ignoreCase: true);
+        Assert.Equal([script, .. RunnerNode.Awkward], target.Arguments);
+    }
+
+    [Fact]
+    public void OnWindows_ABatchFileWithPlainArguments_IsStartedByItsWholePath()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "cmd.exe runs .cmd files on Windows");
+
+        var folder = Batch("tool.cmd", "@echo %*");
+
+        Assert.True(RunProgram.TryTarget(["tool", "start", "--port=1"], _root, folder, ".COM;.EXE;.BAT;.CMD", out var target, out var error), error);
+        Assert.Equal(Path.Combine(folder, "tool.cmd"), target.FileName, ignoreCase: true);
+        Assert.Equal(["start", "--port=1"], target.Arguments);
+    }
+
+    private string Batch(string name, string text)
+    {
+        var folder = Path.Combine(_root, "batch");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, name), text);
+        return folder;
+    }
+
     [Fact]
     public void AMissingDirectory_IsNotResolved()
     {

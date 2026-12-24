@@ -39,6 +39,9 @@ public sealed record EnvRequest(string Project, IReadOnlyList<string> Command, s
     /// <summary>The launch pass the app's Run confirmation issued for exactly this request, or null to ask the person.</summary>
     public string? Launch { get; init; }
 
+    /// <summary>Whether an AI tool's marker is in the runner's environment (<see cref="Agents.AgentTools.Markers"/>). It only ever makes the run asked, since any program could leave it out.</summary>
+    public bool UnderAgent { get; init; }
+
     /// <summary>The folder holding the <c>.env.keypaste</c> whose bytes <see cref="SealedFile"/> carries, which the person allows; null outside a folder's file.</summary>
     public string? Folder { get; init; }
 
