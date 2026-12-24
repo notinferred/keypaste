@@ -1228,6 +1228,42 @@ public sealed class GeneratorPopoverTests : IDisposable
         }
     }
 
+    /// <summary>A passphrase tried on the password hides the item's rules, and going back to Password brings them back whatever was done in between.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Going_back_from_a_passphrase_keeps_the_saved_rules_after_another_field_was_given_a_value(bool fieldTakesWords, bool cancels)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { Length = 24, SymbolSet = "-_", MinimumDigits = 3 });
+        Assert.True(context.Vault.RememberGeneratorSettings(_checking, rules));
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.NewPasswordGenerator!.Generator.UseWords = true;
+        detail.NewPasswordGenerator.UseCommand.Press();
+        detail.OpenFieldGeneratorCommand.Execute(Edited(detail, "PIN").Value);
+        detail.GeneratorPopover!.Generator.UseWords = fieldTakesWords;
+        detail.GeneratorPopover.UseCommand.Press();
+
+        if (cancels)
+        {
+            detail.CancelCommand.Execute(null);
+            detail.EditCommand.Press();
+        }
+
+        detail.OpenGeneratorCommand.Execute(null);
+        Assert.Equal(!cancels, detail.NewPasswordGenerator!.RulesNote is not null);
+        detail.NewPasswordGenerator.Generator.UseWords = false;
+        Assert.Equal(rules, detail.NewPasswordGenerator.Generator.Recipe);
+        detail.NewPasswordGenerator.UseCommand.Press();
+        detail.SaveCommand.Press();
+
+        Assert.False(detail.IsEditing);
+        Assert.Equal(rules, context.Vault.ReadGeneratorSettings(_checking));
+    }
+
     /// <summary>A passphrase applied to the password replaces the item's rules, so the popover says it first, and only where it is so.</summary>
     [Fact]
     public Task The_popover_says_when_a_passphrase_replaces_the_items_saved_rules() => HeadlessSession.On(() =>

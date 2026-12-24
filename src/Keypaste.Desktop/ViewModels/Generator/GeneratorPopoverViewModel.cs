@@ -132,6 +132,12 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
         if (saved is { } recipe)
         {
+            // A passphrase has no rules of its own, so the item's come first and are there again once Password is chosen.
+            if (replaced is { } remembered)
+            {
+                Generator.TakeRecipe(remembered);
+            }
+
             Generator.TakeRecipe(recipe);
         }
         else if (!target.IsGenerated && database)
