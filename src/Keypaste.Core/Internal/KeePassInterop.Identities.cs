@@ -250,7 +250,10 @@ internal sealed partial class KeePassInterop
     {
         List<PwEntry> versions = [.. entry.History.OrderBy(version => version.LastModificationTime)];
         var last = versions.FindLastIndex(version => version.CustomData.Exists(ItemIdentity.CustomDataKey));
-        return last < 0 ? [] : [.. versions.Skip(last + 1).SelectMany(version => Memberships(TagsOf(version))).Distinct().Select(named => new ProjectMembership(named.Project, named.Environment))];
+
+        // Where the links went with the version put back, only the versions left without any hidden data say where the item was.
+        var unlinked = last >= 0 ? versions.Skip(last + 1) : entry.CustomData.Exists(ItemIdentity.CustomDataKey) ? [] : versions.Where(version => version.CustomData.Count == 0);
+        return [.. unlinked.SelectMany(version => Memberships(TagsOf(version))).Distinct().Select(named => new ProjectMembership(named.Project, named.Environment))];
     }
 
     private static ItemIdentity? ReadIdentity(PwEntry entry) => ItemIdentity.Read(entry.CustomData.Get(ItemIdentity.CustomDataKey));

@@ -104,7 +104,7 @@ public sealed class ProjectRecordTests : IDisposable
         using var vault = Open();
 
         Assert.Equal(new ProjectRecordUpdate(null, false), ProjectRecords.Ensure(vault, "nothing-here"));
-        Assert.Empty(ProjectRecords.Read(vault));
+        Assert.DoesNotContain(ProjectRecords.Read(vault), record => record.Name == "nothing-here");
     }
 
     [Fact]
@@ -187,7 +187,9 @@ public sealed class ProjectRecordTests : IDisposable
         using var reopened = Open();
         var records = ProjectRecords.Read(reopened);
         Assert.Equal(2, records.Count);
-        Assert.All(records, record => Assert.Empty(record.Stages));
+
+        // Stages nobody can read come back from the record's earlier versions and the items' links.
+        Assert.Equal(["dev", "staging"], records.SelectMany(record => record.Stages).Select(stage => stage.Name).Distinct().Order(StringComparer.Ordinal));
         Assert.All(records, record => Assert.Empty(record.Removed));
         Assert.All(records, record => Assert.Empty(record.Formerly));
         Assert.Equal([0, 2], records.Select(record => record.Variables.Count).Order());
@@ -289,11 +291,13 @@ public sealed class ProjectRecordTests : IDisposable
     }
 
     [Fact]
-    public void A_record_deleted_in_another_app_is_not_listed_in_trash()
+    public void A_record_deleted_in_another_app_is_not_listed_in_trash_and_comes_back_under_its_id()
     {
+        string id;
+
         using (var vault = Open())
         {
-            ProjectRecords.Ensure(vault, "acme-api");
+            id = ProjectRecords.Ensure(vault, "acme-api").Record!.Id;
             vault.Save();
         }
 
@@ -312,7 +316,7 @@ public sealed class ProjectRecordTests : IDisposable
         });
 
         using var reopened = Open();
-        Assert.Empty(ProjectRecords.Read(reopened));
+        Assert.Equal(id, Assert.Single(ProjectRecords.Read(reopened)).Id);
         Assert.Equal([ProjectVariables.Home("acme-api", "staging").Title], reopened.ReadRecycled().Select(recycled => recycled.Title));
     }
 

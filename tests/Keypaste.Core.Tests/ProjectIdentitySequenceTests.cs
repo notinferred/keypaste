@@ -88,7 +88,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
                     break;
                 case 3:
                     Step($"value in {Name(copy)} {title}");
-                    InKeypaste(copy, vault => OnItem(vault, title, item => vault.SetFields(item, [new FieldWrite(PwDefs.PasswordField, Value(), Protect: true)])));
+                    InKeypaste(copy, vault => OnItem(vault, title, item => vault.SetFields(item, [new FieldWrite("API_KEY", Value(), Protect: true)])));
                     break;
                 case 4:
                     var (from, to) = whole ? ("shop", "store") : ("store", "shop");
@@ -153,7 +153,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         });
 
         var held = ForeignEdit.Read(copies[0], _password, database => database.RootGroup.GetEntries(true)
-            .SelectMany(entry => entry.History.Append(entry)).Select(entry => entry.Strings.ReadSafe(PwDefs.PasswordField)).ToHashSet(StringComparer.Ordinal));
+            .SelectMany(entry => entry.History.Append(entry)).SelectMany(entry => entry.Strings).Select(field => field.Value.ReadString()).ToHashSet(StringComparer.Ordinal));
         Assert.True(_values.TrueForAll(held.Contains), Shown("a value was lost"));
 #pragma warning restore CA5394
     }
