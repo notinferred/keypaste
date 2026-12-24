@@ -71,7 +71,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
         };
         Resized += (_, _) => Place();
         // Read again, as a Mac can still name the app left before while the card loses the keyboard.
-        Activated += (_, _) => NoteInUse(Keyboard.InUse());
+        Activated += (_, _) => NoteInUse(Keyboard.InUse() ?? 0);
         Deactivated += (_, _) =>
         {
             Disarm();
@@ -83,10 +83,10 @@ internal sealed partial class UnlockCardWindow : PromptWindow
                 return;
             }
 
-            // Windows Hello's own window is no app to go back to.
-            if (!_asksSystem)
+            // The system's own prompt is no app to go back to.
+            if (!_asksSystem && Keyboard.InUse() is { } inUse)
             {
-                _earlier = Keyboard.InUse();
+                _earlier = inUse;
             }
         };
         Closing += (_, _) =>
@@ -167,7 +167,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
     /// <param name="replaced">The card this one takes the place of, still up so the keyboard passes from one to the other.</param>
     internal void ShowOver(UnlockCardWindow? replaced = null)
     {
-        _earlier = Keyboard.InUse() is var inUse and not 0 ? inUse : replaced?._earlier ?? 0;
+        _earlier = Keyboard.InUse() is { } inUse and not 0 ? inUse : replaced?._earlier ?? 0;
         Keyboard.Show(this, NoteInUse);
     }
 
@@ -439,7 +439,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             _asksSystem = false;
 
             // "Use Password…" in the system's prompt reads as its Cancel, and the person types the password next, unless they went to another app.
-            if (Keyboard.InUse() is var inUse && (inUse == 0 || inUse == _earlier))
+            if (Keyboard.InUse() is not { } inUse || inUse == 0 || inUse == _earlier)
             {
                 if (_isPastFirstSecond)
                 {

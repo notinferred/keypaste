@@ -10,6 +10,9 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
 
     internal nint App { get; set; }
 
+    /// <summary>Whether the system's own prompt is in front.</summary>
+    internal bool AsksSystem { get; set; }
+
     internal nint GivenTo { get; private set; }
 
     internal int Taken { get; private set; }
@@ -41,7 +44,7 @@ internal sealed class FakeWindowKeyboard : IWindowKeyboard
         return Gives && window.IsActive;
     }
 
-    public nint InUse() => App;
+    public nint? InUse() => AsksSystem ? null : App;
 
     public void GiveBack(nint earlier) => GivenTo = earlier;
 }

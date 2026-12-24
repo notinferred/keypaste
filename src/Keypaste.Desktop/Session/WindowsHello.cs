@@ -1,5 +1,6 @@
 #if WINDOWS
 using System.Runtime.InteropServices;
+using Keypaste.Desktop.Platform;
 using Polly;
 using Polly.Retry;
 using Windows.Security.Credentials;
@@ -29,7 +30,6 @@ internal sealed class WindowsHello(Action<Exception, string>? unexpected) : IQui
     /// <summary>The name of keypaste's one key, which <see cref="WindowsHelloKey"/> deletes when keypaste is removed.</summary>
     internal const string KeyName = "keypaste";
 
-    private const string _promptWindowClass = "Credential Dialog Xaml Host";
     private const int _promptChecks = 4;
 
     private static readonly TimeSpan _promptCheck = TimeSpan.FromMilliseconds(500);
@@ -133,7 +133,7 @@ internal sealed class WindowsHello(Action<Exception, string>? unexpected) : IQui
 
     private static void BringPromptForward() => _ = Task.Run(async () =>
     {
-        var prompt = await _findingPrompt.ExecuteAsync(static _ => ValueTask.FromResult(FindWindow(_promptWindowClass, null))).ConfigureAwait(false);
+        var prompt = await _findingPrompt.ExecuteAsync(static _ => ValueTask.FromResult(FindWindow(SystemWindowKeyboard.PromptWindowClass, null))).ConfigureAwait(false);
 
         if (prompt != 0)
         {
