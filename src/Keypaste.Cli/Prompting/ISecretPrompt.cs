@@ -29,7 +29,35 @@ internal interface ISecretPrompt
     /// <exception cref="OperationCanceledException">The question was withdrawn while waiting for a key.</exception>
     SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Reads a secret that is about to be saved, as <see cref="ReadSecret"/> does, but only whole: with more keys waiting after Return, as
+    /// after a paste of several lines, all of them are discarded, so none reaches the next prompt or the shell. A redirected line must
+    /// be UTF-8, and a byte order mark at its start is no part of it.
+    /// </summary>
+    /// <param name="prompt">Shown to the user when interactive.</param>
+    /// <param name="problem">Why it could not be read whole; the result is then null.</param>
+    SecretBuffer? ReadNewSecret(string prompt, out SecretProblem problem);
+
+    /// <summary>
+    /// Whether redirected input holds anything past what was read, waiting until it does or ends. It takes the byte that says so,
+    /// so nothing is read after it.
+    /// </summary>
+    bool HoldsMore();
+
     /// <summary>Reads an ordinary, echoed line. Returns null at end of input.</summary>
     /// <param name="prompt">Shown to the user when interactive.</param>
     string? ReadLine(string prompt);
+}
+
+/// <summary>Why a secret about to be saved could not be read whole.</summary>
+internal enum SecretProblem
+{
+    /// <summary>It was read, or none was given.</summary>
+    None,
+
+    /// <summary>More lines were pasted at a terminal than the prompt reads.</summary>
+    SeveralLines,
+
+    /// <summary>The redirected line is not UTF-8.</summary>
+    NotUtf8,
 }

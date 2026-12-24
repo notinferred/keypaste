@@ -501,7 +501,6 @@ public sealed class ShellStatusTests
         await shell.Merging.WaitAsync(_connect, Token);
 
         Assert.Equal(WriteOutcome.Saved, write.Outcome);
-        Assert.False(write.Unwritten);
         Assert.False(shell.HasVaultChanged);
         Assert.Equal("saved", shell.VaultSaveWords);
         Assert.Equal("Merged another program's save.", shell.Notice);

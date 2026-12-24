@@ -142,7 +142,7 @@ internal sealed partial class ShellViewModel
         var sight = prompt.Ask == FolderAsk.Rename ? RenameSightNote(prompt.Vault, prompt.GroupPath, name) : null;
         var path = string.Empty;
         DeletedGroup? deleted = null;
-        var write = await session.WriteOrTakeBackAsync(
+        var write = await session.WriteAsync(
             vault => prompt.Ask switch
             {
                 FolderAsk.New => vault.CreateGroup(string.Empty, name, out path),
@@ -253,7 +253,7 @@ internal sealed partial class ShellViewModel
 
     private async Task UndoFoldersAsync(AppVaultSession session, Func<Vault, bool> reverse)
     {
-        var write = await session.WriteOrTakeBackAsync(reverse, reversed => reversed).ConfigureAwait(true);
+        var write = await session.WriteAsync(reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {

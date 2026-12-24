@@ -26,6 +26,8 @@ namespace Keypaste.Cli.Commands;
 /// </remarks>
 internal static class ShareCommand
 {
+    private const string _oneLinePassphrase = "A passphrase is one line.";
+
     private static readonly TimeSpan _defaultTtl = TimeSpan.FromHours(24);
 
     private static readonly Argument<string> _item = Syntax.Operand("item", "the item, or a kp:// reference, which names its own field");
@@ -264,7 +266,11 @@ internal static class ShareCommand
                 });
         }
 
-        var route = new OwnerRoute("share", Routed, RoutedDone) { Closed = OwnerEdit.ClosedOnShare("share", "no link was made") };
+        var route = new OwnerRoute("share", Routed, RoutedDone)
+        {
+            Closed = OwnerEdit.ClosedOnShare("share", "no link was made"),
+            ForMoreInput = typesPassphrase ? _oneLinePassphrase : null,
+        };
 
         var exit = VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -281,6 +287,11 @@ internal static class ShareCommand
 
             using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
             if (typesPassphrase && passphrase is null)
+            {
+                return ExitCode.UsageError;
+            }
+
+            if (WholeInput.RefusesMore(context, "share", typesPassphrase ? _oneLinePassphrase : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }
@@ -434,7 +445,11 @@ internal static class ShareCommand
 
     private static SecretBuffer? ReadPassphrase(CliContext context)
     {
-        var first = context.Prompt.ReadSecret("Passphrase: ");
+        if (!WholeInput.TryRead(context, "share", "Passphrase: ", _oneLinePassphrase, out var first))
+        {
+            return null;
+        }
+
         if (first is null || first.Length == 0)
         {
             first?.Dispose();
@@ -454,7 +469,13 @@ internal static class ShareCommand
             return first;
         }
 
-        using var second = context.Prompt.ReadSecret("Repeat passphrase: ");
+        if (!WholeInput.TryRead(context, "share", "Repeat passphrase: ", _oneLinePassphrase, out var repeated))
+        {
+            first.Dispose();
+            return null;
+        }
+
+        using var second = repeated;
         if (second is null || !first.ValueEquals(second))
         {
             first.Dispose();

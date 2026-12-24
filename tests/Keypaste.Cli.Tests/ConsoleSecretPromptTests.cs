@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Keypaste.Cli.Prompting;
+using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -259,5 +261,92 @@ public sealed class ConsoleSecretPromptTests
     private static ConsoleKeyInfo ThrowingKeySource()
     {
         throw new InvalidOperationException("ReadKey must not be called when stdin is redirected");
+    }
+
+    /// <summary>Lines waiting after Return are discarded and refused, also when the terminal hands the paste on in parts.</summary>
+    [Theory]
+    [InlineData("first\rsecond\rthird")]
+    [InlineData("first\r\r")]
+    [InlineData("first\r\nsecond")]
+    [InlineData("first\r|second\r|third\r")]
+    [InlineData("\rsecond\r")]
+    public void Interactive_ANewSecret_OfSeveralPastedLines_IsRefusedAndNoneIsLeft(string pasted)
+    {
+        var (secret, problem, left) = Paste(pasted);
+
+        using (secret)
+        {
+            Assert.Null(secret);
+            Assert.Equal(SecretProblem.SeveralLines, problem);
+            Assert.Equal(0, left);
+        }
+    }
+
+    /// <summary>A paste whose next line comes 200 ms after the first, as over a slow connection, is still one paste.</summary>
+    [Fact]
+    public void Interactive_ANewSecret_PastedWithAPauseAfterItsFirstLine_IsRefused()
+    {
+        using var prompts = new StringWriter(CultureInfo.InvariantCulture);
+        var keys = new Queue<char>("first\rsecond\r");
+        var returned = 0L;
+
+        bool Available() => keys.Count > 0 && Stopwatch.GetElapsedTime(returned) >= TimeSpan.FromMilliseconds(200);
+
+        ConsoleKeyInfo Next()
+        {
+            var next = keys.Dequeue();
+
+            if (next == '\r' && returned == 0)
+            {
+                returned = Stopwatch.GetTimestamp();
+            }
+
+            return Key(next);
+        }
+
+        var prompt = new ConsoleSecretPrompt(prompts, Next, Available, () => false, null);
+        using var secret = prompt.ReadNewSecret("Value: ", out var problem);
+
+        Assert.Null(secret);
+        Assert.Equal(SecretProblem.SeveralLines, problem);
+        Assert.Empty(keys);
+    }
+
+    [Theory]
+    [InlineData("first\r")]
+    [InlineData("first\n")]
+    [InlineData("first\r\n")]
+    public void Interactive_ANewSecret_OfOneLine_IsRead(string pasted)
+    {
+        var (secret, problem, left) = Paste(pasted);
+
+        using (secret)
+        {
+            Assert.Equal("first", new string(secret!.Value));
+            Assert.Equal(SecretProblem.None, problem);
+            Assert.Equal(0, left);
+        }
+    }
+
+    /// <summary>Reads a new secret from keys already waiting, where <c>|</c> is a moment with none, as between the parts of a long paste.</summary>
+    private static (SecretBuffer? Secret, SecretProblem Problem, int Left) Paste(string pasted)
+    {
+        using var prompts = new StringWriter(CultureInfo.InvariantCulture);
+        var keys = new Queue<char>(pasted);
+
+        bool Available()
+        {
+            if (keys.TryPeek(out var next) && next == '|')
+            {
+                keys.Dequeue();
+                return false;
+            }
+
+            return keys.Count > 0;
+        }
+
+        var prompt = new ConsoleSecretPrompt(prompts, () => Key(keys.Dequeue()), Available, () => false, null);
+        var secret = prompt.ReadNewSecret("Value: ", out var problem);
+        return (secret, problem, keys.Count);
     }
 }

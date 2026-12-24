@@ -1183,6 +1183,9 @@ internal static class UseText
     /// <summary>What the notice after the unlock says about an item whose changes a lock dropped, naming the item, never a value.</summary>
     internal static string ChangesNotSavedAtLock(string item) => string.Format(CultureInfo.CurrentCulture, Strings.ChangesToItemNotSavedAtLock, item);
 
+    /// <summary>What a quit asks about when it would lose more than one form: <c>what you typed in 2 items</c>.</summary>
+    internal static string WhatYouTypedIn(int items) => string.Format(CultureInfo.CurrentCulture, Strings.WhatYouTypedInItems, Items(items));
+
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 

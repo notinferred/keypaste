@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Totp;
 using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Preferences;
@@ -22,7 +23,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// <see cref="HostField"/>, since KeePass has no standard field for one. A pasted connection string fills the fields and is
 /// kept whole too, as a Secret, since it is what the person had.
 /// </remarks>
-internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
+internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 {
     /// <summary>The custom field a database's or a server's host is kept in.</summary>
     internal const string HostField = IndexedEntry.HostField;
@@ -59,7 +60,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     private RelayCommand? _addSetupKey;
 
     private readonly AppVaultSession _vault;
-    private readonly ClipboardCountdown _clipboard;
+    private readonly SessionLifetime? _unlock;
+    private readonly DroppedEdit? _identity;
+    private ClipboardCountdown _clipboard;
+    private DroppedEdit? _saving;
+    private bool _saveFailed;
     private bool _hasUsername;
     private bool _hasPassword;
     private bool _hasUrl;
@@ -81,6 +86,8 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(clipboard);
 
         _vault = vault;
+        _unlock = vault.Lifetime;
+        _identity = vault.Identity is { } identity ? new DroppedEdit(null, null, identity.Key) : null;
         _clipboard = clipboard;
 
         using (var read = vault.Read())
@@ -756,10 +763,14 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     /// <summary>Whether Save can go on: it waits for a title.</summary>
     internal bool HasTitle => Title.Trim().Length > 0;
 
-    /// <summary>What leaving would lose: anything typed, and never what the template or the browser's page preset or a password keypaste generated; nothing while it is being saved, which lands whether or not the form stays.</summary>
+    /// <summary>
+    /// What leaving would lose: anything typed, or the whole item once a save of it failed, and never what the template or the browser's page
+    /// preset or a password keypaste generated; nothing while it is being saved, which lands whether or not the form stays.
+    /// </summary>
     internal string? UnsavedDraft =>
         IsSaving ? null :
-        Title.Trim() != _presetTitle
+        _saveFailed
+        || Title.Trim() != _presetTitle
         || Username.Trim() != _presetUsername
         || Url.Trim() != _presetUrl
         || Host.Trim() != _presetHost
@@ -771,6 +782,12 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
         || (Password.HasValue && !Password.IsGenerated)
             ? "this new item"
             : null;
+
+    /// <inheritdoc/>
+    public bool IsLockedOut => _unlock is not { IsLive: true };
+
+    /// <inheritdoc/>
+    public DroppedEdit? DraftIfClosed => _saving ?? (UnsavedDraft is not null ? _identity : null);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken))]
@@ -862,7 +879,39 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
     internal bool HasOneTimeCodeProblem => OneTimeCodeProblem is not null;
 
     /// <summary>Where why a Save wrote nothing is said, when it isn't a field's own problem: the window's floating notice.</summary>
-    internal Action<string, ToastTone>? Toast { get; init; }
+    internal Action<string, ToastTone>? Toast { get; set; }
+
+    /// <summary>Shows the item a save made, on the screen the form is on when it lands.</summary>
+    internal Action<EntryName>? Created { get; set; }
+
+    /// <inheritdoc/>
+    public AppVaultSession SavesIn => _vault;
+
+    /// <inheritdoc/>
+    public string? UnsavedChanges => UnsavedDraft;
+
+    /// <inheritdoc/>
+    public bool IsWriting => IsSaving;
+
+    // Set while the form waits off the screen for its save.
+    private Action<bool>? _saveEnded;
+
+    /// <inheritdoc/>
+    public void WaitOffScreen(Action<string, ToastTone> say, Action<bool> saveEnded)
+    {
+        CloseGenerator();
+        Toast = say;
+        _saveEnded = saveEnded;
+    }
+
+    /// <summary>Follows the form to the screen that shows it now, whose clipboard and notices it uses from then on.</summary>
+    internal void MoveTo(ClipboardCountdown clipboard, Action<string, ToastTone>? toast)
+    {
+        CloseGenerator();
+        _clipboard = clipboard;
+        Toast = toast;
+        _saveEnded = null;
+    }
 
     /// <summary>Whether the item is being written, while the form takes no more typing.</summary>
     [ObservableProperty]
@@ -1000,13 +1049,17 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             generated.Append(password);
         }
 
+        var unlock = _unlock;
+        var typesUnrecorded = default(string);
         IsSaving = true;
+        _saving = _identity;
+        _saving?.Saved = null;
+        var saved = false;
         WriteResult<bool> write;
 
         try
         {
-            write = await session.WriteAsync(
-                vault =>
+            write = await session.WritingAsync(() => Write(vault =>
                 {
                     vault.CreateEntry(entry, fields, tags, oneTimeCode);
 
@@ -1029,20 +1082,25 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
                     }
 
                     return true;
-                },
-                created => created).ConfigureAwait(true);
+                })).ConfigureAwait(true);
+            saved = write.Outcome == WriteOutcome.Saved;
         }
         finally
         {
             IsSaving = false;
+            _saveFailed = !saved && !_closed;
+            _saving?.Saved = saved;
+            _saving = null;
         }
+
+        _saveEnded?.Invoke(saved);
 
         if (write.Problem("add this again") is { } problem)
         {
             // A title another item in the place already has is the title's own problem, said under it; any other failure is a report.
-            if (write.Outcome == WriteOutcome.Failed && IsTaken(session, new EntryName(groupPath, title)))
+            if (!_closed && _saveEnded is null && write.Outcome == WriteOutcome.Failed && IsTaken(session, new EntryName(groupPath, title)))
             {
-                _titleRefusal = _closed ? null : problem;
+                _titleRefusal = problem;
                 OnPropertyChanged(nameof(TitleProblem));
                 OnPropertyChanged(nameof(HasTitleProblem));
             }
@@ -1054,17 +1112,35 @@ internal sealed partial class NewItemViewModel : ObservableObject, IDisposable
             return null;
         }
 
-        var created = new EntryName(groupPath, title);
-        List<(string Field, FieldType Type)> typed = [.. fields.Where(field => field.Type is not null && !field.TypeGuessed).Select(field => (field.Name, field.Type!.Value))];
+        TypesUnrecorded = typesUnrecorded;
+        return new EntryName(groupPath, title);
 
-        TypesUnrecorded = typed.Count > 0 ? await session.WritingAsync(() => session.ConfirmTypes(created, typed)).ConfigureAwait(true) : null;
-        return created;
+        // Bound to the unlock the form was opened under, so a save still waiting when the vault locks never reaches a vault opened after it.
+        WriteResult<bool> Write(Func<Vault, bool> create)
+        {
+            if (unlock is null)
+            {
+                return new WriteResult<bool>(WriteOutcome.Locked);
+            }
+
+            var written = session.WriteFor(unlock, create, created => created, lockApart: false);
+
+            if (written.Outcome == WriteOutcome.Saved)
+            {
+                List<(string Field, FieldType Type)> typed = [.. fields.Where(field => field.Type is not null && !field.TypeGuessed).Select(field => (field.Name, field.Type!.Value))];
+                typesUnrecorded = session.ConfirmTypes(new EntryName(groupPath, title), typed, unlock);
+            }
+
+            return written;
+        }
     }
 
     /// <summary>Lets go of everything the form was given or shows from the vault; <see cref="CreateAsync"/> keeps what a save under way still needs.</summary>
     public void Dispose()
     {
         _closed = true;
+        _saveEnded = null;
+        _saveFailed = false;
         CloseGenerator();
         Password.Dispose();
         KeyValue.Dispose();

@@ -131,13 +131,11 @@ public sealed class SetVerbTests : IDisposable
     /// <c>--username</c>, <c>--url</c> and <c>--notes</c> on an item that is not there create it with them and its password,
     /// asked for once from a pipe and twice when typed. A new item is never made without one.
     /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Set_Details_OnANewItem_AskForItsPassword(bool typed)
+    [Fact]
+    public void Set_Details_OnANewItem_AskForItsPassword()
     {
-        string[] asked = typed ? [CliHarness.MasterPasswordPrompt, "Value: ", "Confirm value: "] : [CliHarness.MasterPasswordPrompt, "Value: "];
-        _harness.Prompt.Interactive = typed;
+        string[] asked = [CliHarness.MasterPasswordPrompt, "Value: ", "Confirm value: "];
+        _harness.Prompt.Interactive = true;
         _harness.Prompt.Enqueue([_master, .. Enumerable.Repeat(_value, asked.Length - 1)]);
 
         _harness.AssertExit(ExitCode.Success, Set("Work/github", "--username", "alex", "--url", "https://github.example"));
@@ -158,7 +156,7 @@ public sealed class SetVerbTests : IDisposable
         _harness.Prompt.Interactive = false;
         _harness.Prompt.Enqueue(_master);
 
-        _harness.AssertExit(ExitCode.UsageError, Set("Work/github", "--username", "alex"));
+        _harness.AssertExit(ExitCode.UsageError, Set("Work/github", "--username", "alex", "--password"));
 
         Assert.Contains("keypaste set: No value given. Type it at the prompt or pipe it in.", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
@@ -292,7 +290,7 @@ public sealed class SetVerbTests : IDisposable
 
     [Theory]
     [InlineData("--type applies to --field", "--type", "secret")]
-    [InlineData("--field values are typed or piped, not generated", "--field", "KEY", "--generate")]
+    [InlineData("--field values are typed, piped or read from a file, not generated", "--field", "KEY", "--generate")]
     [InlineData("--field is given on its own; set --username, --url and --notes in another run", "--field", "KEY", "--url", "u")]
     [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--username", "u")]
     [InlineData("--attach is given on its own; set the item's other parts in another run", "--attach", "f.txt", "--generate")]

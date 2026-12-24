@@ -841,6 +841,7 @@ public static class Strings
     public static string NewItem => Manager.GetString("NewItem", CultureInfo.CurrentUICulture)!;
     public static string NewItemByKind => Manager.GetString("NewItemByKind", CultureInfo.CurrentUICulture)!;
     public static string NewItemLabel => Manager.GetString("NewItemLabel", CultureInfo.CurrentUICulture)!;
+    public static string NewItemNotSavedAtLock => Manager.GetString("NewItemNotSavedAtLock", CultureInfo.CurrentUICulture)!;
     public static string NewLabel => Manager.GetString("NewLabel", CultureInfo.CurrentUICulture)!;
     public static string NewMasterPassword => Manager.GetString("NewMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string NewMenuFolder => Manager.GetString("NewMenuFolder", CultureInfo.CurrentUICulture)!;
@@ -1564,6 +1565,7 @@ public static class Strings
     public static string WhatKeypasteChanges => Manager.GetString("WhatKeypasteChanges", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedHasNotBeenSaved => Manager.GetString("WhatYouTypedHasNotBeenSaved", CultureInfo.CurrentUICulture)!;
+    public static string WhatYouTypedInItems => Manager.GetString("WhatYouTypedInItems", CultureInfo.CurrentUICulture)!;
     public static string WhatsNew => Manager.GetString("WhatsNew", CultureInfo.CurrentUICulture)!;
     public static string WhenAnAgentAsks => Manager.GetString("WhenAnAgentAsks", CultureInfo.CurrentUICulture)!;
     public static string WhenAnAgentOrTheCliNamesNoVault => Manager.GetString("WhenAnAgentOrTheCliNamesNoVault", CultureInfo.CurrentUICulture)!;

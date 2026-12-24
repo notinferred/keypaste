@@ -137,7 +137,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
         else if (_field.FollowsValue)
         {
             var whole = box.With(text);
-            _field.Hold(whole, FieldTypeChoice.KeepingLines(_field.Reads(whole), whole));
+            _field.Hold(whole, FieldTypes.KeepingLines(_field.Reads(whole), whole));
         }
         else
         {

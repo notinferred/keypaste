@@ -79,7 +79,7 @@ On a Mac, move keypaste.app to Applications and open it from there before you li
 
 ## Find and use items
 
-Three panes share the window's backdrop. The title bar is 44 pixels tall and holds the [search field](#search) at its centre. New and Lock sit at the right on a Mac and at the left on Windows and Linux. On Windows and Linux the ≡ menu sits just before the window's own controls and opens the app's menus.
+Three panes share the window's backdrop. The title bar is 44 pixels tall and holds the [search field](#search) at its centre. New and Lock sit at the right on a Mac and at the left on Windows and Linux. A Mac's own close, minimize and zoom buttons are centred at the left; in full screen they come down with the menu bar. On Windows and Linux the ≡ menu sits just before the window's own controls and opens the app's menus.
 
 At 1280 pixels wide and above, the sidebar takes 244 pixels, the list 320 and the open item the rest. As the window narrows, the sidebar and list give the item's title and actions room to stay together. At 1100 pixels wide, the sidebar takes 208 pixels, the list 232 and the open item 660.
 

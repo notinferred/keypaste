@@ -1356,6 +1356,8 @@
   <data name="FirstCloseSettingsNote" xml:space="preserve"><value>You can change this in Settings › General.</value></data>
   <data name="NewLabel" xml:space="preserve"><value>New</value></data>
   <data name="ChangesToItemNotSavedAtLock" xml:space="preserve"><value>Changes to {0} weren’t saved: the vault locked.</value></data>
+  <data name="NewItemNotSavedAtLock" xml:space="preserve"><value>Your new item wasn’t saved: the vault locked.</value></data>
+  <data name="WhatYouTypedInItems" xml:space="preserve"><value>what you typed in {0}</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>

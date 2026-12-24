@@ -1972,26 +1972,8 @@ public sealed class SessionBrowsers : IBrowserRequests
     private List<PairingVault> Sealing(Vault vault) =>
         [new PairingVault(vault, Save), .. _pairings.Unlocked().Where(other => !ReferenceEquals(other.Vault, vault))];
 
-    /// <summary>Saves an edit to this unlock's vault, taking it back out of the open vault when the save fails.</summary>
-    private AgentSave Save(Func<Vault, bool> edit)
-    {
-        Vault? written = null;
-        VaultCheckpoint? checkpoint = null;
-
-        var saved = _write(_lifetime, open =>
-        {
-            written = open;
-            checkpoint = open.Checkpoint();
-            return edit(open);
-        });
-
-        if (!saved.Holds)
-        {
-            TakeBack(written, checkpoint);
-        }
-
-        return saved;
-    }
+    /// <summary>Saves an edit to this unlock's vault.</summary>
+    private AgentSave Save(Func<Vault, bool> edit) => _write(_lifetime, edit);
 
     private AuditRecord FillLine(BrowserIdentity browser, string pairing, EntryName? item, string origin, AuditDecision decision, AuditMethod method, string reason) =>
         RequestRecords.BrowserFill(browser, pairing, item, origin, decision, method, reason, _lifetime.Id, _vault.Key);
@@ -2005,22 +1987,4 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     private void Record(BrowserIdentity browser, string? pairing, BrowserAct act, AuditDecision decision, AuditMethod method, string reason) =>
         _recorder.Recorded(RequestRecords.Browser(browser, pairing, act, decision, method, reason, _lifetime.Id, _vault.Key));
-
-    /// <summary>Takes a write back out of the vault it was made in, unless the vault was locked meanwhile and took it with it.</summary>
-    private static void TakeBack(Vault? vault, VaultCheckpoint? checkpoint)
-    {
-        if (vault is null || checkpoint is null)
-        {
-            return;
-        }
-
-        try
-        {
-            vault.Restore(checkpoint);
-        }
-        catch (ObjectDisposedException)
-        {
-            // Locked meanwhile: the open vault, and the write with it, is gone.
-        }
-    }
 }

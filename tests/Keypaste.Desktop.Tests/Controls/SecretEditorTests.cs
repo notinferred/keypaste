@@ -217,7 +217,7 @@ public sealed class SecretEditorTests
         Assert.Null(source.Reveal());
         // The notice after the unlock names the item, never what was typed.
         Assert.Equal("github", shell.EditDroppedByLock?.Item);
-        Assert.DoesNotContain(_typed, Resources.UseText.ChangesNotSavedAtLock(shell.EditDroppedByLock!.Item), StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, Resources.UseText.ChangesNotSavedAtLock(shell.EditDroppedByLock!.Item!), StringComparison.Ordinal);
 
         using var file = ClaimedVault.Open(path, RenderedShell.Master);
         Assert.Equal(RenderedShell.Current, file.Find(new EntryName(string.Empty, "github"))!.Password);

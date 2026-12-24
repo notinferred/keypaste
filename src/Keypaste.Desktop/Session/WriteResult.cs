@@ -25,9 +25,8 @@ internal enum WriteOutcome
 /// <typeparam name="T">What the edit returns.</typeparam>
 /// <param name="Outcome">What happened.</param>
 /// <param name="Value">What the edit returned, or the default when it never returned.</param>
-/// <param name="Unwritten">Whether the edit is in the open vault although no save wrote it, so reloading discards it.</param>
 /// <param name="Reason">The core's message, when <paramref name="Outcome"/> is <see cref="WriteOutcome.Failed"/>.</param>
-internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, bool Unwritten = false, string? Reason = null)
+internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, string? Reason = null)
 {
     /// <summary>
     /// Whether another program's save, which refused this edit's save, has since been merged with the open vault without the

@@ -3027,7 +3027,20 @@ public sealed class Vault : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
-            return new VaultCheckpoint(this, _interop.Checkpoint(), _pending, _savedAt);
+            return new VaultCheckpoint(this, _interop.Checkpoint(), _pending, _savedAt, _keyDerivationChanged, _changes);
+        }
+    }
+
+    /// <summary>Whether anything in the vault changed, or was saved, since <paramref name="checkpoint"/>; a counted use is neither.</summary>
+    /// <param name="checkpoint">What <see cref="Checkpoint"/> took of this vault.</param>
+    /// <returns>Whether <see cref="Restore"/> would put anything back.</returns>
+    public bool HasChangedSince(VaultCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+
+        lock (_state)
+        {
+            return _changes != checkpoint.Changes;
         }
     }
 
@@ -3047,16 +3060,24 @@ public sealed class Vault : IDisposable
             throw new ArgumentException("the checkpoint is another vault's", nameof(checkpoint));
         }
 
+        bool changed;
+
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
+            changed = _changes != checkpoint.Changes;
             _interop.Restore(checkpoint.Taken);
+            _keyDerivationChanged = checkpoint.KeyDerivationChanged;
             _pending = checkpoint.WasPending || !Nullable.Equals(_savedAt, checkpoint.SavedAt);
             _changes++;
         }
 
-        Edited?.Invoke(this, VaultEdit.Everything);
+        // An edit refused before it changed anything said nothing, so there is nothing to take back out loud.
+        if (changed)
+        {
+            Edited?.Invoke(this, VaultEdit.Everything);
+        }
     }
 
     /// <summary>Puts back what one record write changed, and says the vault matches its file again when nothing else changed or was saved since.</summary>
@@ -4268,6 +4289,10 @@ public sealed class Vault : IDisposable
     /// <summary>Sets a group's Auto-Type settings. A test seam; keypaste writes none, and KeePass and KeePassXC are what write them.</summary>
     internal void SetGroupAutoTypeUnchecked(string groupPath, bool? enabled, string sequence) =>
         Change(() => _interop.SetGroupAutoTypeUnchecked(groupPath, enabled, sequence));
+
+    /// <summary>Sets a group's notes. A test seam; KeePass and KeePassXC are what write them.</summary>
+    internal void SetGroupNotesUnchecked(string groupPath, string notes) =>
+        Change(() => _interop.SetGroupNotesUnchecked(groupPath, notes));
 
     /// <summary>Sets custom fields without <see cref="FieldNameRules"/>. A test seam; KeePassXC is what writes its own attributes, such as <c>otp</c>.</summary>
     internal void SetFieldsUnchecked(EntryName name, IReadOnlyList<FieldWrite> writes) =>

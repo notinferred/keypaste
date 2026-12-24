@@ -294,7 +294,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
     /// <summary>Whether the value holds more than one line.</summary>
     internal bool HoldsLines => !_disposed && HasLines(_buffer.Value);
 
-    internal static bool HasLines(ReadOnlySpan<char> value) => value.IndexOfAny('\r', '\n') >= 0;
+    internal static bool HasLines(ReadOnlySpan<char> value) => SecretInput.HasLines(value);
 
     /// <summary>Says <paramref name="note"/> under the field, or nothing when it is empty.</summary>
     internal void Say(string note) => Note = _disposed ? string.Empty : note;

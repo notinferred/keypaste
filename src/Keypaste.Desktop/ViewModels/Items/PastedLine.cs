@@ -14,7 +14,7 @@ internal sealed partial class PastedLine : ObservableObject, ITypedField, IDispo
     internal PastedLine(string name, string value, ClipboardCountdown clipboard)
     {
         Name = name;
-        Guessed = FieldTypeChoice.KeepingLines(FieldTypeGuesser.Guess(name, value, isProtected: false), value);
+        Guessed = FieldTypes.KeepingLines(FieldTypeGuesser.Guess(name, value, isProtected: false), value);
         Type = Guessed;
         Value = new SecretField(clipboard);
         Value.Replace(value);
