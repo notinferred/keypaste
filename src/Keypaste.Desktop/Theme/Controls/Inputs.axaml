@@ -91,11 +91,6 @@
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
-      <!-- A quiet choice that is the row's value: its words where the values start, its chevron at the row's end. -->
-      <Style Selector="^.quiet.wide">
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="Padding" Value="{DynamicResource KpQuietSelectWidePad}" />
-      </Style>
       <Style Selector="^.quiet /template/ Border#Background">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -110,12 +105,18 @@
       <Style Selector="^.quiet:focus-visible /template/ Border#Background">
         <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
       </Style>
-      <Style Selector="^.quiet:not(.wide) /template/ PathIcon#DropDownGlyph">
+      <Style Selector="^.quiet /template/ PathIcon#DropDownGlyph">
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="Margin" Value="{StaticResource KpQuietSelectGlyphMargin}" />
       </Style>
-      <!-- One at its row's end reaches the end as a wide one does, so a page's chevrons stand in one column: its words run on into the
-           chevron's own column, 4 before it. -->
+      <!-- One at its row's end stands its chevron at the end, so a page's chevrons stand in one column: its words run on into the
+           chevron's own column, 4 before it, however few. Its list ends where it does. -->
+      <Style Selector="^.quiet[HorizontalAlignment=Right]">
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+      </Style>
+      <Style Selector="^.quiet[HorizontalAlignment=Right] /template/ Popup#PART_Popup">
+        <Setter Property="Placement" Value="BottomEdgeAlignedRight" />
+      </Style>
       <Style Selector="^.quiet[HorizontalAlignment=Right] /template/ ContentControl#ContentPresenter">
         <Setter Property="Grid.ColumnSpan" Value="2" />
         <Setter Property="UseLayoutRounding" Value="True" />
@@ -126,10 +127,7 @@
       </Style>
       <Style Selector="^.quiet[HorizontalAlignment=Right] /template/ PathIcon#DropDownGlyph">
         <Setter Property="HorizontalAlignment" Value="Right" />
-        <Setter Property="Margin" Value="{StaticResource KpQuietSelectWideGlyphMargin}" />
-      </Style>
-      <Style Selector="^.quiet.wide /template/ PathIcon#DropDownGlyph">
-        <Setter Property="Margin" Value="{StaticResource KpQuietSelectWideGlyphMargin}" />
+        <Setter Property="Margin" Value="0" />
       </Style>
     </ControlTheme>
 
@@ -169,7 +167,7 @@
         <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
       </Style>
       <Style Selector="^:focus-visible /template/ Border#PART_Row">
-        <Setter Property="BoxShadow" Value="{DynamicResource KpFocusInset}" />
+        <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRow}" />
       </Style>
       <Style Selector="^:selected /template/ ctl|KpIcon#PART_Check">
         <Setter Property="IsVisible" Value="True" />
@@ -407,6 +405,11 @@
       </Style>
     </ControlTheme>
   </Styles.Resources>
+
+  <!-- A choice's words too long for its row or the window end in an ellipsis, in the row and in its list. -->
+  <Style Selector="ComboBox.quiet /template/ ContentControl#ContentPresenter TextBlock, ComboBox.quiet > ComboBoxItem TextBlock">
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
 
   <Styles.Resources>
     <!-- Every text field's menu, as text edits everywhere: Cut, Copy, Paste and Select all, each off while it cannot act (DESIGN Interaction 25). -->

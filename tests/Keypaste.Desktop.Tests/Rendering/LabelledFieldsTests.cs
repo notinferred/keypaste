@@ -40,6 +40,27 @@ public sealed class LabelledFieldsTests
         Assert.Equal(["the field Days has no label above it or beside it"], Problems(Row(choice => AutomationProperties.SetName(choice, "Days"), other)));
     });
 
+    /// <summary>A sheet's boxed row holds its label and its choice itself: the label names the choice at the row's end only by its own words, and never one in the next row.</summary>
+    [Theory]
+    [InlineData("Expires", "Views", false)]
+    [InlineData("Days", "Views", true)]
+    [InlineData("Views", "Expires", true)]
+    [InlineData(null, "Views", true)]
+    public Task A_sheets_row_labels_the_choice_at_its_end_only_by_its_own_words(string? first, string second, bool unlabelled) => HeadlessSession.On(() =>
+    {
+        static Border SheetRow(string label, string? name)
+        {
+            var choice = new ComboBox { Width = 120, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+            AutomationProperties.SetName(choice, name);
+            return new Border { Classes = { "boxed-row" }, Child = new DockPanel { Children = { new TextBlock { Text = label, Classes = { "label" } }, choice } } };
+        }
+
+        var rows = new StackPanel { Children = { SheetRow("Expires", first), SheetRow("Views", second) } };
+        var problems = Problems(new Window { Width = 800, Height = 200, Content = new BoxedTable { Content = rows } });
+
+        Assert.Equal(unlabelled, problems.Contains($"the field {first ?? nameof(ComboBox)} has no label above it or beside it"));
+    });
+
     [Fact]
     public Task A_choice_with_no_label_near_and_none_linked_is_not_labelled() => HeadlessSession.On(() =>
     {
