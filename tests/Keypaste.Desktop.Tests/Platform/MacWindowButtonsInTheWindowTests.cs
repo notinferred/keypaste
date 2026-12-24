@@ -12,12 +12,15 @@ public sealed class MacWindowButtonsInTheWindowTests
     private static readonly string[] _steps =
         ["made", "resized", "text at 200%", "text at 200%, resized", "text back at 100%", "right to left", "right to left, resized"];
 
-    [Fact]
-    public async Task The_buttons_stay_centred_at_the_side_the_window_reads_from()
+    /// <param name="asPackaged">Whether the program names the macOS SDK the packaged app names, which macOS draws and spaces its buttons by.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_buttons_stay_centred_at_the_side_the_window_reads_from(bool asPackaged)
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "The window buttons are macOS's.");
 
-        var readings = await ReadAsync();
+        var readings = await ReadAsync(asPackaged);
         var (room, inset) = (0.0, 0.0);
         await HeadlessSession.On(() =>
         {
@@ -37,6 +40,20 @@ public sealed class MacWindowButtonsInTheWindowTests
         });
     }
 
-    private static async Task<List<UnshownMacWindow.Reading>> ReadAsync() =>
-        [.. (await UnshownMacWindow.AskAsync("1", Environment.ProcessPath!)).Select(line => JsonSerializer.Deserialize<UnshownMacWindow.Reading>(line)!)];
+    private static async Task<List<UnshownMacWindow.Reading>> ReadAsync(bool asPackaged)
+    {
+        var host = asPackaged ? await UnshownMacWindow.StampAsync() : Environment.ProcessPath!;
+
+        try
+        {
+            return [.. (await UnshownMacWindow.AskAsync("1", host)).Select(line => JsonSerializer.Deserialize<UnshownMacWindow.Reading>(line)!)];
+        }
+        finally
+        {
+            if (asPackaged)
+            {
+                File.Delete(host);
+            }
+        }
+    }
 }

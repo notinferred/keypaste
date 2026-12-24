@@ -70,6 +70,52 @@ internal static class UnshownMacWindow
         }
     }
 
+    /// <summary>This project's own program, stamped by the script that stamps the app and signed again, since that breaks the signature. The caller deletes it.</summary>
+    internal static async Task<string> StampAsync()
+    {
+        var assembly = typeof(UnshownMacWindow).Assembly.Location;
+        var folder = Path.GetDirectoryName(assembly)!;
+        var work = Directory.CreateTempSubdirectory("keypaste-stamp-").FullName;
+
+        try
+        {
+            var app = Path.Combine(work, "keypaste-app");
+            File.Copy(Path.ChangeExtension(assembly, null), app);
+            File.Copy(Directory.EnumerateFiles(folder, "libAvaloniaNative.dylib", SearchOption.AllDirectories).First(), Path.Combine(work, "libAvaloniaNative.dylib"));
+            await RunAsync(Path.Combine(RepoRoot(), "scripts", "macos-app-sdk.sh"), "set", work);
+            await RunAsync("codesign", "--force", "--sign", "-", app);
+
+            // A .NET program finds its assembly beside it.
+            var host = Path.Combine(folder, $"stamped-{Guid.NewGuid():N}");
+            File.Move(app, host);
+            return host;
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task RunAsync(string program, params string[] arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo(program, arguments) { RedirectStandardError = true })!;
+        var errors = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.True(process.ExitCode == 0, $"{Path.GetFileName(program)}: {errors}");
+    }
+
+    private static string RepoRoot()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (folder is not null && !Directory.Exists(Path.Combine(folder.FullName, "scripts")))
+        {
+            folder = folder.Parent;
+        }
+
+        return folder!.FullName;
+    }
+
     [ModuleInitializer]
     internal static void Run()
     {

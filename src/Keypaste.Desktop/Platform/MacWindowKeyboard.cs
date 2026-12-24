@@ -149,6 +149,12 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
             return false;
         }
 
+        // Built here, so a class macOS refuses is found before the allocation macOS calls, which nothing may be thrown from.
+        if (CardPanel() == 0)
+        {
+            return false;
+        }
+
         // Adding it again changes nothing.
         _ = AddMethod(ClassOf(window), Selector("allocWithZone:"), Marshal.GetFunctionPointerForDelegate(_allocate), "@@:^v");
         return true;
@@ -156,7 +162,7 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
 
     /// <summary>
     /// Avalonia's panel, answering that it is Avalonia's window too: Avalonia lists a window's parts to a screen reader, and finds the one under
-    /// the pointer for it, only where the window says so, and asks it for nothing its panel lacks.
+    /// the pointer for it, only where the window says so, and asks it for nothing its panel lacks. Zero when macOS refuses the class.
     /// </summary>
     internal static nint CardPanel()
     {
@@ -166,6 +172,12 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
         }
 
         var panel = AllocateClass(Class("AvnPanel"), _cardPanel, 0);
+
+        if (panel == 0)
+        {
+            return 0;
+        }
+
         _ = AddMethod(panel, Selector("isKindOfClass:"), Marshal.GetFunctionPointerForDelegate(_isKindOf), "B@:#");
         RegisterClass(panel);
         return panel;
