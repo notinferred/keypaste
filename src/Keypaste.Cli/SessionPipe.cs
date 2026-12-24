@@ -13,7 +13,7 @@ namespace Keypaste.Cli;
 /// </remarks>
 internal static class SessionPipe
 {
-    private static readonly TimeSpan _connectTimeout = TimeSpan.FromMilliseconds(500);
+    internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
     /// <summary>The pipe the owner of <paramref name="vaultPath"/> listens on.</summary>
     internal static bool TryResolve(ParseResult line, string vaultPath, CliContext context, out string pipe, out string error)
@@ -52,7 +52,7 @@ internal static class SessionPipe
     /// <param name="cancellationToken">Ends the exchange.</param>
     internal static async Task<SessionAttachment> AttachAsync(string pipe, string vaultPath, string? home, CancellationToken cancellationToken)
     {
-        var (client, outOfReach) = await VaultConnection.ConnectAsync(pipe, home, vaultPath, _connectTimeout, cancellationToken);
+        var (client, outOfReach) = await VaultConnection.ConnectAsync(pipe, home, vaultPath, ConnectTimeout, cancellationToken);
 
         if (client is null)
         {

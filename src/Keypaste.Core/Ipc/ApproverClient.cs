@@ -120,9 +120,56 @@ public sealed class ApproverClient : IAsyncDisposable
     /// <param name="pipeName">The pipe.</param>
     /// <param name="timeout">How long to wait for it to answer the door.</param>
     /// <param name="cancellationToken">Cancels the attempt.</param>
+    /// <param name="orPersonsOwn">Whether, on Windows, a pipe refused as another's is taken when the person's own account owns it (<see cref="PersonsPipe"/>); only for a request to lock.</param>
     /// <returns>The connected pipe; or null, with whether something is there that this process could not reach.</returns>
     internal static async ValueTask<(NamedPipeClientStream? Pipe, bool OutOfReach)> ConnectPipeAsync(
         string pipeName,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        bool orPersonsOwn = false)
+    {
+        var reached = await OpenAsync(pipeName, PipeOptions.CurrentUserOnly, timeout, cancellationToken).ConfigureAwait(false);
+
+        return orPersonsOwn && OperatingSystem.IsWindows() && reached is { Pipe: null, OutOfReach: true }
+            ? await OpenAsync(pipeName, PipeOptions.None, timeout, cancellationToken).ConfigureAwait(false)
+            : reached;
+    }
+
+    /// <summary>
+    /// Asks the app to lock a vault over a pipe the person's own account owns, which every other request is refused: from an administrator
+    /// terminal, the pipe of an app opened normally. It attaches, asks for the lock and hangs up, so nothing else can be asked over it.
+    /// </summary>
+    /// <param name="pipeName">From <see cref="ApproverEndpoint.Resolve"/>.</param>
+    /// <param name="vaultPath">The vault.</param>
+    /// <param name="timeout">How long to wait for the app to answer the door.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>Whether the app was reached; then its answer to attaching and, when it attached, to the lock, each null when it gave none.</returns>
+    public static async ValueTask<(bool Reached, AttachReply? Attached, LockReply? Reply)> LockOnPersonsPipeAsync(
+        string pipeName,
+        string vaultPath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        var (pipe, _) = await ConnectPipeAsync(pipeName, timeout, cancellationToken, orPersonsOwn: true).ConfigureAwait(false);
+
+        if (pipe is null)
+        {
+            return (false, null, null);
+        }
+
+        await using var client = new ApproverClient(pipe, TimeProvider.System);
+        var attached = await client.AttachAsync(new AttachRequest(vaultPath), cancellationToken).ConfigureAwait(false);
+        var reply = attached is { Attached: true, Session: { } session }
+            ? await client.LockAsync(new LockRequest { Vault = vaultPath, Session = session }, cancellationToken).ConfigureAwait(false)
+            : null;
+        return (true, attached, reply);
+    }
+
+    private static async ValueTask<(NamedPipeClientStream? Pipe, bool OutOfReach)> OpenAsync(
+        string pipeName,
+        PipeOptions whose,
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
@@ -131,7 +178,7 @@ public sealed class ApproverClient : IAsyncDisposable
             ".",
             pipeName,
             PipeDirection.InOut,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly,
+            PipeOptions.Asynchronous | whose,
             TokenImpersonationLevel.Identification);
 
         var asked = Stopwatch.GetTimestamp();
@@ -139,7 +186,15 @@ public sealed class ApproverClient : IAsyncDisposable
         try
         {
             await Task.Factory.StartNew(
-                () => ConnectWithin(pipe, asked, timeout, cancellationToken),
+                () =>
+                {
+                    ConnectWithin(pipe, asked, timeout, cancellationToken);
+
+                    if (whose == PipeOptions.None && OperatingSystem.IsWindows())
+                    {
+                        PersonsPipe.Check(pipe);
+                    }
+                },
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
                 TaskScheduler.Default).ConfigureAwait(false);
@@ -147,11 +202,12 @@ public sealed class ApproverClient : IAsyncDisposable
             return (pipe, false);
         }
         // SocketException: a socket that refuses this process on macOS or Linux; none there, or one a crash left, runs out of time instead.
+        // InvalidOperationException: an app that quit as its pipe's owner was read, by this check or CurrentUserOnly's; it was there, and what it holds is unknown.
         // ArgumentOutOfRangeException: a socket path too long for this system (ApproverEndpoint.SocketPathProblem), which nothing can listen on.
-        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or SocketException or ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or InvalidOperationException or SocketException or ArgumentOutOfRangeException)
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
-            return (null, ex is UnauthorizedAccessException or SocketException || (ex is TimeoutException && EveryInstanceIsTaken(pipeName)));
+            return (null, ex is UnauthorizedAccessException or InvalidOperationException or SocketException || (ex is TimeoutException && EveryInstanceIsTaken(pipeName)));
         }
     }
 

@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -78,7 +79,27 @@ internal static class LockCommand
                 return ExitCode.InternalError;
             }
 
-            if (outOfReach || attachment.OutOfReach)
+            var said = attachment.Answered;
+
+            if (attachment.OutOfReach)
+            {
+                // From an administrator terminal, an app the same person opened normally takes this one request.
+                var (reached, attached, answer) = await ApproverClient.LockOnPersonsPipeAsync(pipe, vault, SessionPipe.ConnectTimeout, bound.Token);
+
+                if (!reached)
+                {
+                    return MayBeOpen(context);
+                }
+
+                if (attached?.Refusal != AuditMethod.VaultLocked)
+                {
+                    return Answered(answer, attached is { Attached: false } refused ? refused.Reason : null, vault, context);
+                }
+
+                said = true;
+            }
+
+            if (outOfReach)
             {
                 return MayBeOpen(context);
             }
@@ -91,7 +112,7 @@ internal static class LockCommand
 
             if (await AppKeepsAsync(vault, context, bound.Token))
             {
-                if (!attachment.Answered && !await LockedVault.AppAnswersAsync(vault, context, bound.Token))
+                if (!said && !await LockedVault.AppAnswersAsync(vault, context, bound.Token))
                 {
                     return MayBeOpen(context);
                 }
@@ -104,17 +125,20 @@ internal static class LockCommand
             return ExitCode.Success;
         }
 
-        var reply = await client.LockAsync(new LockRequest { Vault = vault, Session = session }, bound.Token);
+        return Answered(await client.LockAsync(new LockRequest { Vault = vault, Session = session }, bound.Token), refusal: null, vault, context);
+    }
 
-        if (reply is not { Locked: true })
+    private static int Answered(LockReply? reply, string? refusal, string vault, CliContext context)
+    {
+        if (reply is { Locked: true })
         {
-            context.Refuse(reply is null
-                ? "keypaste lock: the keypaste app did not answer; it may be older than this keypaste"
-                : $"keypaste lock: {Shown(reply.Reason)}");
-            return ExitCode.InternalError;
+            return Locked(vault, context);
         }
 
-        return Locked(vault, context);
+        context.Refuse((reply?.Reason ?? refusal) is { } reason
+            ? $"keypaste lock: {Shown(reason)}"
+            : "keypaste lock: the keypaste app did not answer; it may be older than this keypaste");
+        return ExitCode.InternalError;
     }
 
     /// <summary>Whether the app holds the vault's claim and doesn't let go of it within <see cref="_claimWait"/>.</summary>
