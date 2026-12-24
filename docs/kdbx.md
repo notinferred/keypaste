@@ -169,9 +169,39 @@ A project is the set of variables one codebase needs. keypaste keeps it in ordin
 - An entry is in a project's stage when it carries the tag `env:<project>:<stage>`; `env:<project>` alone is the stage `dev`.
 - The project's variables are the entry's custom fields with environment-style names, such as `DATABASE_URL`, and a lower-case field, such as `api_url`, on the entry titled with its name.
 - A folder's `.env.keypaste` names its project by the ID its record gives it, `[<project> id=<project ID>]`, and is sealed with the project's seal key ([below](#project-records); [kp:// references](references.md#envkeypaste)). It never holds a value. A reference elsewhere names a value as `kp://<project>/<stage>/<KEY>`, or `kp://<project>/<KEY>` for whichever stage the run chooses, with `?id=` and the variable's ID from its project's record when keypaste wrote it.
-- keypaste creates each new variable as its own entry in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled with the variable's name and tagged into its stage. keypaste 1.0.2 and earlier kept a stage's variables on one entry titled `.env` for `dev` and `.env.<stage>` for another stage; the upgrade moves each to its own entry, leaving on it only a variable whose value holds a placeholder and the variables it names. Which entries are in a project is always their tags' answer, never their group's.
+- keypaste creates each new variable as its own entry in the group `env/<project>`, `env` in lower case directly under the root and recognised only in that case, titled with the variable's name and tagged into its stage. keypaste 1.0.2 and earlier kept a stage's variables on one entry titled `.env` for `dev` and `.env.<stage>` for another stage; the upgrade moves each to its own entry ([below](#entries-split-from-env)), leaving on it only a variable whose value holds a placeholder and the variables it names. Which entries are in a project is always their tags' answer, never their group's.
 
 A variable's name is a capitalised environment-style name on any tagged entry, or any name a shell can export on the entry titled with it; the project's own entries are those in `env/<project>`, a group named `<project>` inside a top-level group named `env`, matched group by group, so a top-level group whose own name is `env/<project>` is a person's own group. The full rules (tag syntax, variable names, placeholders, protected stages such as `prod`) are published as the [Agent Credential Access Format v1.2](https://keypaste.com/acaf/v1.2/), which calls a stage an environment, so any app can read or write a project without keypaste. KeePass apps and CXF have no convention for projects, stages or variables; this one is offered to them.
+
+### Entries split from .env
+
+Copies of a vault are upgraded one by one, on different computers, and merged later. The entry the upgrade makes for a variable therefore follows from the `.env` entry alone, so every copy makes the same one. These rules are fixed for format version 1: a copy that followed others would make a second entry for each variable.
+
+**UUID.** An [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-5) version 5 UUID, its 16 bytes in the RFC's order:
+
+```
+namespace = 2c09bfda-3c83-5bbc-8714-2e01f00ddb6c
+            (the version 5 UUID of https://keypaste.com/kdbx/split-variable/1 in the RFC's URL namespace)
+name      = <the .env entry's UUID, 32 lower-case hex digits> "/" <the variable's name>, in UTF-8
+UUID      = version 5 UUID of name in namespace
+```
+
+For `API_KEY` on the entry `00112233445566778899aabbccddeeff` it is `56c71ed1-e6ab-512d-9f06-49fa7c909b5b`. A `.env` entry keeps its UUID when it is renamed or moved. Each stage has its own `.env` entry and names are compared exactly, so no two variables or stages share one.
+
+**Date.** The entry's modification time is when its value was set: the date of the earliest version in the unbroken run of the `.env` entry's versions, back from the current one, that hold that value. Versions count in the order the history lists them. A value whose version is dated no later than one before it, as a clock that was behind writes, is dated one second after the latest of those. The variable's earlier values become the new entry's history, dated the same way. A history another program trimmed can hold no earlier version, and the date is then the earliest one left. The entry's creation time is the `.env` entry's.
+
+**One entry for each UUID.** Before making an entry, keypaste looks for its UUID in the whole vault, the Trash and the records of deleted objects included:
+
+| The entry is | A value set later than the entry's own | Any other value |
+|---|---|---|
+| In the vault, under any title and in any group | Replaces it; the old one goes to the entry's history | Goes to the entry's history |
+| In the Trash | Replaces it there; the entry stays in the Trash | Changes nothing |
+| Deleted for good | Makes the entry again, if set later than the deletion | Changes nothing |
+| Not there, but the stage has another entry in `env/<project>` for the variable | Joins that entry by the first row | Joins that entry by the first row |
+
+Two values set in the same second leave the entry's own in use.
+
+**A `.env` entry already split.** An older keypaste's edit can arrive in the Trash, since a merge takes its content from one copy and its place from the other. keypaste reads a `.env` entry there again, by the table above, when an entry split from it is in the vault or was deleted from it, and gives a variable it holds for the first time an entry. It does the same with one kept in place with the Trash off, titled `.env (before 1.1.0)`. A `.env` entry put in the Trash before it was ever split is left alone.
 
 ### Project records
 

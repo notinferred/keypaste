@@ -105,8 +105,7 @@ internal sealed partial class KeePassInterop
         internal bool Knows(PwUuid id) => Entries.ContainsKey(id) || Deletions.ContainsKey(id);
     }
 
-    /// <summary>One value a variable had on its home item, as its own item holds it.</summary>
-    /// <param name="Since">When it became the variable's value.</param>
+    /// <summary>One value a variable had on its home item, as its own item holds it, and when it became the value.</summary>
     private sealed record VariableVersion(ProtectedString Value, FieldType Type, bool Guessed, HiddenNotes Hidden, List<string> Tags, DateTime Since);
 
     private static PwUuid SplitId(PwEntry home, string variable) => ToPwUuid(SplitVariable.IdOf(new Guid(home.Uuid.UuidBytes, bigEndian: true), variable));
