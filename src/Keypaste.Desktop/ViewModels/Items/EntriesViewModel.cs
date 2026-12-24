@@ -32,6 +32,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private readonly AppVaultSession _session;
     private IReadOnlyList<AppVaultSession> _alsoListed;
     private readonly Func<AppVaultSession, string> _titleOf;
+
+    // Whether rows name their vault even with one listed, as while a search of the open vaults stands in for a locked one.
+    private readonly bool _namesVault;
     private readonly ClipboardCountdown _clipboard;
 
     private IReadOnlyList<EntryRow> _all = [];
@@ -61,7 +64,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         IVaultFilePicker? picker = null,
         TableState? table = null,
         IReadOnlyList<AppVaultSession>? alsoListed = null,
-        Func<AppVaultSession, string>? titleOf = null)
+        Func<AppVaultSession, string>? titleOf = null,
+        bool namesVault = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -69,6 +73,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _session = session;
         _alsoListed = [.. (alsoListed ?? []).Where(other => !ReferenceEquals(other, session))];
         _titleOf = titleOf ?? (_ => string.Empty);
+        _namesVault = namesVault;
         _clipboard = clipboard;
         _activity = activity;
         _web = web;
@@ -935,7 +940,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         ApplyAttention();
     }
 
-    /// <summary>One vault's items as the list's rows, naming the vault where the list holds several; names and times, never a value.</summary>
+    /// <summary>One vault's items as the list's rows, naming the vault where the list holds several or is asked to; names and times, never a value.</summary>
     private List<EntryRow> RowsOf(AppVaultSession session)
     {
         using var read = session.Read();
@@ -972,7 +977,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var tells = SameNameTells.Of(entries);
         var titleTells = SameNameTells.OfTitles(entries);
         HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
-        var vaultName = ListsSeveralVaults ? _titleOf(session) : string.Empty;
+        var vaultName = ListsSeveralVaults || _namesVault ? _titleOf(session) : string.Empty;
 
         return [.. entries
             .Select(entry => new EntryRow(entry.Title, entry.GroupPath)

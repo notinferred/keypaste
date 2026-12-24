@@ -204,7 +204,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
         var home = vaults[0];
         IReadOnlyList<AppVaultSession> others = [.. vaults.Skip(1).Select(vault => vault.Session)];
         // The activity source reads the vault this window opened, so only that vault's rows carry their last use, as on Items.
-        _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title)
+        _finder = new EntriesViewModel(home.Session, Clipboard, ReferenceEquals(home.Session, _session) ? EntryActivity : null, post: _post, table: Tables.Items, alsoListed: others, titleOf: session => SectionOf(session).Title, namesVault: scope == SearchScope.AllVaults && _itemsVault.IsLocked)
         {
             VaultTitle = home.Title,
             FindsVariables = true,
