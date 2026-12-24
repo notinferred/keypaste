@@ -38,7 +38,7 @@ internal sealed partial class PastedLine : ObservableObject, ITypedField, IDispo
     internal partial FieldType Type { get; private set; }
 
     /// <inheritdoc/>
-    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, Choose, type => type is not (FieldType.Passkey or FieldType.File));
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, Choose);
 
     /// <inheritdoc/>
     public string TypeName => FieldTypeWords.Name(Type);

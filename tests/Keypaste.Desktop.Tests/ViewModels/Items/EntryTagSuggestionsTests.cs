@@ -9,9 +9,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Items;
 
 /// <summary>
-/// The item pane's tag box offers every tag the vault's items carry, every environment's project tag among them, less the
-/// item's own; an item in the recycle bin and a malformed project tag offer nothing, and choosing a suggestion only fills
-/// the box, so Add tag still asks first.
+/// The item pane's tag box offers every tag the vault's items carry less the item's own and every project's, well formed or not; an item in the
+/// recycle bin offers nothing, and choosing a suggestion only fills the box.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class EntryTagSuggestionsTests : IDisposable
@@ -28,10 +27,10 @@ public sealed class EntryTagSuggestionsTests : IDisposable
         using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
         {
             vault.AddEntry(new VaultEntry { GroupPath = "api", Title = "token", Password = "token-pw" });
-            Tagged(vault, "Stripe", "env:billing", "finance");
+            Tagged(vault, "Stripe", "env:billing", "finance", "work");
             Tagged(vault, "Database", "env:billing:prod");
             Tagged(vault, "Shop", "env:shop:staging", "Env:billing:qa");
-            Tagged(vault, "Old", "env:gone");
+            Tagged(vault, "Old", "gone");
             Assert.NotEqual(DeletionOutcome.NothingMatched, vault.RemoveEntry(new EntryName("services", "Old")));
             Assert.True(vault.AddTag(_token, "env:billing"));
             vault.Save();
@@ -54,16 +53,16 @@ public sealed class EntryTagSuggestionsTests : IDisposable
     }
 
     [Fact]
-    public void Every_tag_and_environment_in_the_vault_is_offered_but_the_items_own()
+    public void Every_tag_in_the_vault_is_offered_but_the_items_own_and_a_projects()
     {
         var detail = Select("api/token");
 
-        Assert.Equal(["env:billing:prod", "env:shop:staging", "finance"], detail.TagSuggestions);
-        Assert.Equal(["env:billing", "env:shop:staging", "finance"], Select("services/Database").TagSuggestions);
+        Assert.Equal(["finance", "work"], detail.TagSuggestions);
+        Assert.Empty(Select("services/Stripe").TagSuggestions);
     }
 
     [Fact]
-    public void A_chosen_suggestion_is_asked_about_before_it_is_written_and_then_offered_no_more()
+    public void A_chosen_suggestion_is_written_by_Save_and_then_offered_no_more()
     {
         var detail = Select("api/token");
 
@@ -72,13 +71,9 @@ public sealed class EntryTagSuggestionsTests : IDisposable
         detail.AddTagCommand.Press();
         detail.SaveCommand.Press();
 
-        Assert.True(detail.IsConfirmingSave);
-        Assert.DoesNotContain("env:billing:prod", _session.Unlocked!.Tags(_token)!);
-
-        detail.SaveCommand.Press();
-
-        Assert.Contains("env:billing:prod", _session.Unlocked.Tags(_token)!);
-        Assert.Equal(["env:shop:staging", "finance"], detail.TagSuggestions);
+        Assert.False(detail.IsConfirmingSave);
+        Assert.Equal(["env:billing", "finance"], _session.Unlocked!.Tags(_token)!.Order(StringComparer.Ordinal));
+        Assert.Equal(["work"], detail.TagSuggestions);
     }
 
     private static void Tagged(Vault vault, string title, params string[] tags)

@@ -519,6 +519,22 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(FieldType.PrivateKey, _vault.TypeOfCustom(name, "DEPLOY_KEY"));
     }
 
+    /// <summary>A text field an earlier build recorded as a File here is read back as a Secret, so a looser type written later is still asked.</summary>
+    [Fact]
+    public void A_field_recorded_as_a_file_is_read_as_a_Secret()
+    {
+        const string item = "00112233445566778899aabbccddeeff";
+        var key = AgentRules.RecordKey(item, "BUNDLE");
+        Assert.True(_rules.TryChange(rules => rules.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [key] = FieldType.File }), out var problem), problem);
+        Assert.Contains($"{key}=file", File.ReadAllText(_file.Path), StringComparison.Ordinal);
+
+        Assert.True(_rules.TryRead(out var read, out var unread), unread);
+
+        Assert.Equal(FieldType.Secret, read.ConfirmedFor(item, "BUNDLE"));
+        var decided = read.Decide(_agent, item, "BUNDLE", FieldType.Text, []);
+        Assert.Equal((AccessRule.Ask, FieldType.Secret), (decided.Rule, decided.Target.Type));
+    }
+
     /// <summary>Two vaults open in one home each seal and read their own rules, so neither's change resets the other's.</summary>
     [Fact]
     public void Two_vaults_in_one_home_each_keep_their_own_rules()

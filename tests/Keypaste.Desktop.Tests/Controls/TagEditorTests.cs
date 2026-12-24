@@ -359,14 +359,14 @@ public sealed class TagEditorTests
         Assert.Null(item.TagChange);
     });
 
-    /// <summary>A tag whose removal takes the item out of a protected stage still asks at Save, whichever way it went, and not once it is back.</summary>
+    /// <summary>A malformed tag that names a protected stage is drawn in Edit, and its removal, which ends that protection, still asks at Save, whichever way it went, and not once it is back.</summary>
     [Fact]
     public Task Removing_a_protected_stages_tag_by_key_still_asks_at_Save() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-tag-protected-");
         var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var github = items.Rows.Single(row => row.Title == "github");
-        Assert.True(shell.Session.Unlocked!.AddTag(github.Name, "env:shop:prod"));
+        Assert.True(shell.Session.Unlocked!.AddTag(github.Name, "env:shop:Prod"));
         var item = Editing(shell);
         FocusBox(shell);
         WindowInput.Backspace(shell.Window, 1);
@@ -376,9 +376,9 @@ public sealed class TagEditorTests
         Assert.True(item.IsConfirmingSave);
         FocusBox(shell);
         Undo(shell);
-        Assert.Equal(["env:shop:prod"], Tags(item));
+        Assert.Equal(["env:shop:Prod"], Tags(item));
         Assert.False(item.IsConfirmingSave);
-        Assert.Contains("env:shop:prod", shell.Session.Unlocked!.Tags(github.Name)!);
+        Assert.Contains("env:shop:Prod", shell.Session.Unlocked!.Tags(github.Name)!);
     });
 
     private static RawInputModifiers Command => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;

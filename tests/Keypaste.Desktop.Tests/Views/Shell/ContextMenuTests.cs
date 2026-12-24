@@ -244,7 +244,7 @@ public sealed class ContextMenuTests
         Assert.False(recommendations.Rows.Single().IsDismissed);
     });
 
-    // A tag has no menu of its own: a right-click on one opens the item's, whose Add tag opens Edit, where each tag has its ×.
+    // A tag has no menu of its own: a right-click on one opens the item's, which leaves out Add tag as ⋯ does: the item's tags are changed in Edit.
     [Fact]
     public Task A_tags_right_click_opens_the_items_menu() => HeadlessSession.On(() =>
     {
@@ -264,10 +264,10 @@ public sealed class ContextMenuTests
         var menu = RightClick(shell.Window, drawn);
         Assert.Contains("Copy password", Headers(menu));
         Assert.DoesNotContain(chip.RemoveLabel, Headers(menu));
-        Choose(menu, "Add tag");
+        Assert.DoesNotContain("Add tag", Headers(menu));
+        menu.Hide();
+        entries.Detail!.EditCommand.Press();
         shell.Settle();
-
-        Assert.True(entries.Detail!.IsEditing);
         entries.Detail.DraftTags.Single().RemoveCommand!.Press();
         entries.Detail.SaveCommand.Press();
         shell.Settle();
@@ -539,7 +539,7 @@ public sealed class ContextMenuTests
     }
 
     private static IEnumerable<string> Headers(MenuFlyout menu) =>
-        menu.Items.Select(item => item is MenuItem { Header: string header } ? header : "-");
+        menu.Items.OfType<Control>().Where(item => item.IsVisible).Select(item => item is MenuItem { Header: string header } ? header : "-");
 
     /// <summary>The unlocked shell on Agents, with an authority serving agents and the AI tools a test's computer has.</summary>
     private sealed class AgentsInShell : IAsyncDisposable

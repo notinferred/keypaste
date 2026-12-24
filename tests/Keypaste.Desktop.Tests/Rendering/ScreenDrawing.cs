@@ -1819,9 +1819,9 @@ internal static partial class ScreenDrawing
         Save(window, output, "20i-secrets-add-field-pasted-lines");
         entries.Detail.CancelCommand.Press();
 
-        // The tags edited in place: a project tag removed, which the keep names before it writes.
+        // The tags edited in place: a project tag typed, whose reach Save names before it writes.
         entries.Detail.EditCommand.Press();
-        entries.Detail.DraftTags.First(chip => chip.IsProject).RemoveCommand!.Execute(null);
+        entries.Detail.DraftTag = "env:billing:staging";
         entries.Detail.SaveCommand.Press();
         WindowInput.Drain();
         Save(window, output, "20d-secrets-edit-reaches");

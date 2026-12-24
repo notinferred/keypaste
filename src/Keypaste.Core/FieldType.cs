@@ -170,7 +170,17 @@ public static class FieldTypes
     /// confirms a type.
     /// </returns>
     internal static (FieldType Type, bool Guessed) Read(string token) =>
-        TryParse(token, out FieldType type) ? (type, false) : (FieldType.Secret, true);
+        TryParse(token, out FieldType type) ? (OfText(type), false) : (FieldType.Secret, true);
+
+    /// <summary>Whether a person may give a field of text this type: any but a File, which is an attachment, and a Passkey, which has no value to type.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Whether a type menu offers it and <c>--type</c> may name it.</returns>
+    public static bool IsForText(FieldType type) => type is not (FieldType.File or FieldType.Passkey);
+
+    /// <summary>The type a field of text counts as when its stored or recorded type is this one: a Secret for a File, which only an attachment is.</summary>
+    /// <param name="type">The type kept for the field.</param>
+    /// <returns>The type that decides the field.</returns>
+    internal static FieldType OfText(FieldType type) => type == FieldType.File ? FieldType.Secret : type;
 
     /// <summary>How a field shows.</summary>
     /// <param name="field">The field, with the type stored for it.</param>
@@ -363,11 +373,9 @@ public static class FieldTypes
     public static FieldType Stricter(FieldType type, FieldType other) => Strictness(other) > Strictness(type) ? other : type;
 
     /// <summary>
-    /// The type that decides a request for one field of an item, never looser than what the field's name or protection says: a standard
-    /// field's or a card's or an identity's own field's fixed type, <see cref="FieldType.OneTimeCode"/> for <c>totp</c> and for a field
-    /// one-time codes are read from by name, <see cref="FieldType.File"/> for an attachment, <see cref="FieldType.Passkey"/> for a
-    /// passkey's field, otherwise the stored type, <see cref="FieldType.Secret"/> for a protected field stored as a type shown in the
-    /// clear and for a field with no type.
+    /// The type that decides what a request names: a standard field's fixed type, <see cref="FieldType.OneTimeCode"/> for <c>totp</c>,
+    /// <see cref="FieldType.File"/> for <c>attachment</c>, otherwise the custom field's by <see cref="OfCustom"/>. A custom field an item
+    /// holds is typed by <see cref="OfCustom"/> alone, since it may itself be called <c>totp</c> or <c>attachment</c>.
     /// </summary>
     /// <param name="field">The field as a request names it: <c>password</c>, <c>username</c>, <c>url</c>, <c>notes</c>, <c>totp</c>, <c>attachment</c> or a custom field.</param>
     /// <param name="kind">The item's kind.</param>
@@ -392,7 +400,25 @@ public static class FieldTypes
                 return FieldType.OneTimeCode;
             case CredentialFields.Attachment:
                 return FieldType.File;
+            default:
+                return OfCustom(field, kind, stored, isProtected);
         }
+    }
+
+    /// <summary>
+    /// The type that decides a custom field an item holds, whatever its name, never looser than what its name or protection says: a
+    /// card's or an identity's own field's fixed type, <see cref="FieldType.Passkey"/> for a passkey's field, otherwise the stored type,
+    /// <see cref="FieldType.Secret"/> for a protected field stored as a type shown in the clear and for a field with no type, and
+    /// <see cref="FieldType.OneTimeCode"/> for a field one-time codes are read from by name. Never a File, which only an attachment is.
+    /// </summary>
+    /// <param name="field">The custom field's name.</param>
+    /// <param name="kind">The item's kind.</param>
+    /// <param name="stored">The type the field keeps, or null.</param>
+    /// <param name="isProtected">Whether the field is protected.</param>
+    /// <returns>The type.</returns>
+    public static FieldType OfCustom(string field, ItemKind kind, FieldType? stored, bool isProtected)
+    {
+        ArgumentNullException.ThrowIfNull(field);
 
         if (CredentialFields.IsPasskey(field))
         {

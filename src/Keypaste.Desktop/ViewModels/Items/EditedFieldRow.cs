@@ -234,7 +234,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     internal bool TakesLine => Type is FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Reference;
 
     /// <inheritdoc/>
-    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => IsNamed && !IsReadOnly && type is not (FieldType.Passkey or FieldType.File));
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), _ => IsNamed && !IsReadOnly);
 
     /// <inheritdoc/>
     public string TypeName => FieldTypeWords.Name(Type);

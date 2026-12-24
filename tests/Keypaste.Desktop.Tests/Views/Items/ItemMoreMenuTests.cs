@@ -50,6 +50,33 @@ public sealed class ItemMoreMenuTests
         Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
     });
 
+    /// <summary>Add tag is there only while the item shows no Tags row: a project's tag shows in Details, so an item with no other still offers it.</summary>
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("env:billing:prod", true)]
+    [InlineData("work", false)]
+    [InlineData("env:", false)]
+    public Task Add_tag_is_offered_only_while_the_item_shows_no_tags(string tag, bool offered) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-item-more-tag-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "Sample", Kind = ItemKind.Login });
+            if (tag.Length > 0)
+            {
+                Assert.True(vault.AddTag(new EntryName(string.Empty, "Sample"), tag));
+            }
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "Sample");
+        RenderedShell.Drain();
+
+        var (menu, _) = shell.OpenMenu("EntryMenu");
+
+        Assert.Equal(offered, Menus.Rows(menu).Single(row => row.Name == "AddTagFromPane").IsVisible);
+        Assert.Equal(!offered, entries.Detail!.ShowsTagsRow);
+        menu.Hide();
+    });
+
     /// <summary>A click on an item closes the New item form over it and chooses it, so a Command- or Ctrl-click then adds a second one to it.</summary>
     [Theory]
     [InlineData(false)]

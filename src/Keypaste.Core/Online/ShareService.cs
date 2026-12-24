@@ -117,7 +117,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         ArgumentNullException.ThrowIfNull(field);
 
         return ShareField.Standard.Contains(field, StringComparer.Ordinal)
-            || (CredentialFields.IsAgentCustom(field) && !FieldNameRules.IsKeePassXcAttribute(field) && !field.Contains(FieldSeparator, StringComparison.Ordinal));
+            || (CredentialFields.IsHeldCustom(field) && !FieldNameRules.IsKeePassXcAttribute(field) && !field.Contains(FieldSeparator, StringComparison.Ordinal));
     }
 
     /// <summary>The fields of a picked share's <see cref="ShareRequest.Field"/>, or null when it names one field or the whole item.</summary>

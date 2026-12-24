@@ -381,11 +381,12 @@ public sealed class EntryFieldsTests : IDisposable
 
         Assert.Null(project.RemoveCommand);
         detail.EditCommand.Press();
-        detail.DraftTags.Single(chip => chip.Tag == "env:billing:prod").RemoveCommand!.Press();
+        Assert.Equal(["finance", "env:billing:Prod"], detail.DraftTags.Select(chip => chip.Tag).OrderDescending(StringComparer.Ordinal));
+        detail.DraftTags.Single(chip => chip.Tag == "env:billing:Prod").RemoveCommand!.Press();
         detail.SaveCommand.Press();
         detail.SaveCommand.Press();
 
-        Assert.Equal(["env:billing:Prod", "finance"], Tags().Order(StringComparer.Ordinal));
+        Assert.Equal(["env:billing:prod", "finance"], Tags().Order(StringComparer.Ordinal));
         Assert.Equal(revisions + 3, Revisions());
         Assert.Empty(detail.DraftTag);
     }
@@ -417,21 +418,42 @@ public sealed class EntryFieldsTests : IDisposable
         Assert.Contains("env:billing:staging", Tags());
         Assert.Empty(detail.DraftTag);
 
-        before = File.ReadAllBytes(_vaultPath);
-        detail.EditCommand.Press();
-        detail.DraftTags.Single(chip => chip.Tag == "env:billing:staging").RemoveCommand!.Press();
-        detail.SaveCommand.Press();
-        Assert.Equal(
-            ["Removing env:billing:staging takes Banking/Checking out of billing/staging.", "Leaving billing/staging: PIN."],
-            detail.SaveLines);
-        detail.CancelCommand.Press();
-        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
-
         detail.EditCommand.Press();
         detail.DraftTag = "work";
         detail.SaveCommand.Press();
         Assert.False(detail.IsConfirmingSave);
         Assert.Contains("work", Tags());
+    }
+
+    /// <summary>
+    /// A project's tag shows under Details' Projects, so Edit doesn't draw it: Save keeps it through any change to the other tags, typing it again
+    /// adds nothing, and leaving Edit with only it there asks about no change.
+    /// </summary>
+    [Fact]
+    public void Edit_draws_no_project_tag_and_Save_keeps_it()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        SaveTag(detail, "env:billing:staging");
+        Assert.Equal(["env:billing:staging", "finance"], Tags().Order(StringComparer.Ordinal));
+        var before = File.ReadAllBytes(_vaultPath);
+
+        detail.EditCommand.Press();
+        Assert.Equal(["finance"], detail.DraftTags.Select(chip => chip.Tag));
+        detail.DraftTag = "env:billing:staging";
+        detail.AddTagCommand.Press();
+        Assert.Equal(["finance"], detail.DraftTags.Select(chip => chip.Tag));
+        detail.SaveCommand.Press();
+        Assert.False(detail.IsEditing);
+        Assert.Equal(before, File.ReadAllBytes(_vaultPath));
+
+        detail.EditCommand.Press();
+        detail.DraftTags.Single().RemoveCommand!.Press();
+        detail.DraftTag = "work";
+        detail.SaveCommand.Press();
+        Assert.False(detail.IsConfirmingSave);
+        Assert.False(detail.IsEditing);
+        Assert.Equal(["env:billing:staging", "work"], Tags().Order(StringComparer.Ordinal));
     }
 
     /// <summary>

@@ -200,6 +200,7 @@ public sealed partial class ApproverHandler
         var item = resolved ? _source.ItemId(name!) : null;
         FieldType? type = !resolved ? null
             : subject.StartsWith(_attachmentKey, StringComparison.Ordinal) ? FieldType.File
+            : string.Equals(subject, CredentialFields.Attachment, StringComparison.Ordinal) ? HeldType(name!, subject)
             : TypeOf(name!, subject);
 
         return before is null || !string.Equals(before.Governing(item, subject, type), after.Governing(item, subject, type), StringComparison.Ordinal);
@@ -207,16 +208,21 @@ public sealed partial class ApproverHandler
 
     /// <summary>The type that decides one field of an entry, read without reading the field's value.</summary>
     /// <param name="name">The entry.</param>
-    /// <param name="field">The field as a request or a run's set names it.</param>
+    /// <param name="field">The field as a request names it.</param>
     /// <returns>Its type, by <see cref="FieldTypes.OfRequest"/>: never looser than its name, its protection or its item's kind says.</returns>
     public FieldType TypeOf(EntryName name, string field)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        var custom = !CredentialFields.IsStandard(field) && !string.Equals(field, CredentialFields.Totp, StringComparison.Ordinal) && !string.Equals(field, CredentialFields.Attachment, StringComparison.Ordinal);
-        return FieldTypes.OfRequest(field, _source.Kind(name), custom ? _source.StoredType(name, field) : null, custom && _source.IsProtected(name, field));
+        return CredentialFields.IsStandard(field) || field is CredentialFields.Totp or CredentialFields.Attachment
+            ? FieldTypes.OfRequest(field, _source.Kind(name), stored: null, isProtected: false)
+            : HeldType(name, field);
     }
+
+    /// <summary>The type that decides a custom field an entry holds, whatever its name, by <see cref="FieldTypes.OfCustom"/>.</summary>
+    private FieldType HeldType(EntryName name, string field) =>
+        FieldTypes.OfCustom(field, _source.Kind(name), _source.StoredType(name, field), _source.IsProtected(name, field));
 
     /// <summary>How the rules decide one agent's request for one field of an entry, and what a release of it carries.</summary>
     /// <param name="rules">The rules now.</param>
@@ -231,6 +237,22 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
 
         return rules.Decide(agent, _source.ItemId(name), subject ?? field, TypeOf(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
+    }
+
+    /// <summary>How the rules decide one text variable of a run's set for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
+    /// <param name="rules">The rules now.</param>
+    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <param name="name">The entry holding it.</param>
+    /// <param name="field">A standard field, or a custom field by its name.</param>
+    /// <returns>The decision.</returns>
+    public DecidedRule DecideVariable(AgentRules rules, string? agent, EntryName name, string field)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        var type = CredentialFields.IsStandard(field) ? TypeOf(name, field) : HeldType(name, field);
+        return rules.Decide(agent, _source.ItemId(name), field, type, ProjectTag.ProjectsOf(_source.Tags(name)));
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>

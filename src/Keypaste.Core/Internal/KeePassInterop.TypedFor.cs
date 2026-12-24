@@ -62,7 +62,7 @@ internal sealed partial class KeePassInterop
         }
 
         var key = TypedKey(field);
-        var check = NewCheck(found.Entry, key) ?? throw new VaultException($"'{name.Title}' holds no {field}.");
+        var check = CheckUnder(found.Entry, key, RandomNumberGenerator.GetBytes(_checkSaltBytes)) ?? throw new VaultException($"'{name.Title}' holds no {field}.");
         var marks = ReadFieldMarks(found.Entry, dataKey);
         marks[key] = (mark, check);
         found.Entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
@@ -72,7 +72,7 @@ internal sealed partial class KeePassInterop
     private static List<string> HoldingMarks(PwEntry entry, IReadOnlyList<string> names, string dataKey) =>
         [.. ReadFieldMarks(entry, dataKey).Where(held => names.Contains(held.Key, StringComparer.Ordinal) && Holds(entry, held.Key, held.Value.Check)).Select(held => held.Key)];
 
-    /// <summary>Binds these fields' marks to the values they hold now.</summary>
+    /// <summary>Binds these fields' marks, which held, to the values they hold now, each under its own salt, so two copies of a vault that renew one mark write the same.</summary>
     private static void RenewMarks(PwEntry entry, List<string> names, string dataKey)
     {
         if (names.Count == 0)
@@ -84,17 +84,16 @@ internal sealed partial class KeePassInterop
 
         foreach (var name in names)
         {
-            marks[name] = (marks[name].Mark, NewCheck(entry, name)!);
+            var (mark, check) = marks[name];
+            marks[name] = (mark, CheckUnder(entry, name, Convert.FromBase64String(check.Split('.')[0]))!);
         }
 
         entry.CustomData.Set(dataKey, WriteFieldMarks(marks));
     }
 
-    private static string? NewCheck(PwEntry entry, string key)
-    {
-        var salt = RandomNumberGenerator.GetBytes(_checkSaltBytes);
-        return Check(entry, key, salt) is { } check ? $"{Convert.ToBase64String(salt)}.{check}" : null;
-    }
+    // A mark's check as it is stored, its salt first; null for a field with no value.
+    private static string? CheckUnder(PwEntry entry, string key, byte[] salt) =>
+        Check(entry, key, salt) is { } check ? $"{Convert.ToBase64String(salt)}.{check}" : null;
 
     private TypedMark? MarkedFor(EntryName name, string field, string dataKey)
     {

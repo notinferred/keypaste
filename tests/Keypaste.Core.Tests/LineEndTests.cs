@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
@@ -183,6 +184,54 @@ public sealed class LineEndTests : IDisposable
         Assert.Equal(stored, entry.CustomData.Get("keypaste.fields"));
     }
 
+    /// <summary>A mark made for a value another program has since replaced names nobody, and changing the new value's line ends doesn't bind it again.</summary>
+    [Theory]
+    [InlineData("keypaste.supplied-by")]
+    [InlineData("keypaste.typed-for")]
+    public void A_mark_that_no_longer_held_is_not_brought_back(string marks)
+    {
+        var stored = MarkOf("Region", "another value");
+        PwEntry entry = new(true, true);
+        entry.Strings.Set("Region", new ProtectedString(false, "one\r\ntwo"));
+        entry.CustomData.Set(marks, stored);
+
+        KeePassInterop.GiveLineEndsTheFileKeeps(entry, ["Region"]);
+
+        Assert.Equal("one\ntwo", entry.Strings.ReadSafe("Region"));
+        Assert.Equal(stored, entry.CustomData.Get(marks));
+    }
+
+    /// <summary>Two copies of a vault that each save the same marked notes with the file's line ends write the same mark, so merging them finds no conflict.</summary>
+    [Fact]
+    public void Two_copies_that_each_renewed_a_mark_merge_without_a_conflict()
+    {
+        const string lines = "one\r\ntwo";
+        ForeignEdit.InFile(VaultPath, _master, database =>
+        {
+            database.MemoryProtection.ProtectNotes = true;
+            Entry(database).Strings.Set(PwDefs.NotesField, new ProtectedString(true, lines));
+            Entry(database).CustomData.Set("keypaste.supplied-by", MarkOf(PwDefs.NotesField, lines));
+        });
+        var copyPath = Path.Combine(_directory, "copy.kdbx");
+        File.Copy(VaultPath, copyPath);
+
+        foreach (var path in new[] { VaultPath, copyPath })
+        {
+            using var copy = ClaimedVault.Open(path, _master, _clock);
+            copy.AddEntry(new VaultEntry { Title = Path.GetFileName(path), Password = "p" });
+            copy.Save();
+        }
+
+        using var vault = Open();
+        var merge = vault.MergeConflictedCopy(copyPath, save: false, TestContext.Current.CancellationToken);
+
+        Assert.Equal(VaultMergeSaveOutcome.Unchanged, merge.Outcome);
+        Assert.Empty(merge.Report!.Conflicts);
+        Assert.True(merge.Report.TookFromOpenCopy);
+        Assert.Equal("one\ntwo", vault.Find(_item)!.Notes);
+        Assert.Equal("claude-code", vault.SuppliedBy(_item, PwDefs.NotesField)!.Agent);
+    }
+
     /// <summary>
     /// A file whose notes are protected, as KeePass on Windows writes one with that setting on, brings their <c>\r\n</c> in, in the item and its
     /// versions. KeePassLib writes them in plain text again, so any save has to give them the file's line ends, and changes nothing else.
@@ -253,6 +302,14 @@ public sealed class LineEndTests : IDisposable
     {
         var held = vault.Fields(name)!.Single(held => held.Name == field);
         return (held.Type, FieldTypes.StartsHidden(held, vault.Find(name)!.Kind));
+    }
+
+    /// <summary>A mark as keypaste stores it, bound to this value: a salt, then the value's keyed hash cut to 16 bytes.</summary>
+    private static string MarkOf(string field, string value)
+    {
+        var salt = new byte[16];
+        var check = $"{Convert.ToBase64String(salt)}.{Convert.ToBase64String(HMACSHA256.HashData(salt, Encoding.UTF8.GetBytes(value)).AsSpan(0, 16))}";
+        return $$$"""{"{{{field}}}":{"agent":"claude-code","client":"Claude Code","on":"2027-01-02","check":"{{{check}}}"}}""";
     }
 
     private Vault Open() => ClaimedVault.Open(VaultPath, _master, _clock);

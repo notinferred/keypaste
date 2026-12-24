@@ -88,12 +88,22 @@ public static class CredentialFields
     {
         ArgumentNullException.ThrowIfNull(field);
 
+        return IsHeldCustom(field)
+            && !string.Equals(field, Totp, StringComparison.Ordinal)
+            && !string.Equals(field, Attachment, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether a person may pick this custom field out of an item: any name <see cref="IsAgentCustom"/> accepts, and one that is a request word, which here names the field itself.</summary>
+    /// <param name="field">The custom field's name.</param>
+    /// <returns><see langword="false"/> for a standard field's name in any case, a one-time-password seed field, and a name empty, over <see cref="MaximumFieldLength"/> or holding a control character.</returns>
+    internal static bool IsHeldCustom(string field)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+
         return field.Length is > 0 and <= MaximumFieldLength
             && !field.Any(char.IsControl)
             && !FieldNameRules.IsStandard(field)
-            && !TotpSpec.IsSeedField(field)
-            && !string.Equals(field, Totp, StringComparison.Ordinal)
-            && !string.Equals(field, Attachment, StringComparison.Ordinal);
+            && !TotpSpec.IsSeedField(field);
     }
 
     /// <summary>Whether a field name is one of <see cref="All"/>, spelled exactly.</summary>

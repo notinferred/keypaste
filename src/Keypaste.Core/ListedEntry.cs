@@ -43,7 +43,7 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <param name="field">The field as a request names it.</param>
     /// <returns>A standard field's, <c>totp</c>'s or a listed custom field's type; <see cref="FieldType.Secret"/> for a custom field <see cref="Types"/> does not name.</returns>
     public FieldType TypeOf(string field) =>
-        Types.TryGetValue(field, out var type) ? type : FieldTypes.OfRequest(field, ItemKind.None, stored: null, isProtected: true);
+        FieldTypes.OfRequest(field, ItemKind.None, Types.TryGetValue(field, out var type) ? type : null, isProtected: false);
 
     /// <summary>Whether another names the same entry, fields with their types and tags, in the same order.</summary>
     /// <param name="other">The other entry.</param>

@@ -40,7 +40,7 @@ public static class KindChanges
         return
         [
             .. (vault.Fields(name) ?? [])
-                .Select(field => (field.Name, From: FieldTypes.OfRequest(field.Name, entry.Kind, field.Type, field.IsProtected), To: FieldTypes.OfRequest(field.Name, to, field.Type, field.IsProtected)))
+                .Select(field => (field.Name, From: FieldTypes.OfCustom(field.Name, entry.Kind, field.Type, field.IsProtected), To: FieldTypes.OfCustom(field.Name, to, field.Type, field.IsProtected)))
                 .Where(moved => moved.From != moved.To)
                 .GroupBy(moved => (moved.From, moved.To))
                 .Select(moved => new TypeMove(moved.Key.From, moved.Key.To, [.. moved.Select(field => field.Name)]) { Projects = projects }),

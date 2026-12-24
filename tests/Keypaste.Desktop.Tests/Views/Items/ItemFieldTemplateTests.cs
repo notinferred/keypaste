@@ -178,9 +178,6 @@ public sealed class ItemFieldTemplateTests
         Assert.Same(password, template.Build(detail.PasswordField, password));
         Assert.NotSame(password, template.Build(detail.UsernameField, password));
         Assert.Throws<ArgumentOutOfRangeException>(() => new BuiltInField(detail, NewItemField.Tags));
-        using var file = new EntryFieldRow(detail, new EntryField("Token", true, false) { Type = FieldType.File });
-        var filePanel = Assert.IsType<Grid>(template.Build(file, password));
-        Assert.NotSame(password, Assert.Single(filePanel.Children.OfType<FieldRow>()));
         using var disguised = new EntryFieldRow(detail, new EntryField("Token", true, false) { Type = FieldType.Text });
         Assert.Equal(FieldType.Secret, disguised.Type);
         Assert.Empty(disguised.DisplayValue);
@@ -217,8 +214,9 @@ public sealed class ItemFieldTemplateTests
         AssertPrivate(shell);
     });
 
+    /// <summary>Only an attachment is a File, so a text field an earlier build typed one is drawn, copied, revealed and edited as a Secret.</summary>
     [Fact]
-    public Task A_named_file_keeps_its_mask_and_copy_edit_and_type_actions_separate_from_attachments() => HeadlessSession.On(() =>
+    public Task A_text_field_stored_as_a_file_is_a_secret_apart_from_attachments() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-named-file-", vault =>
         {
@@ -228,112 +226,51 @@ public sealed class ItemFieldTemplateTests
         var detail = Open(shell).Detail!;
         var row = ItemEditTests.FieldRowOf(shell, "Export");
         var field = Assert.IsType<EntryFieldRow>(row.DataContext);
+        Assert.Equal(FieldType.Secret, field.Type);
         Assert.Empty(detail.Attachments.Rows);
-        Assert.Equal("Export", row.Label);
         Assert.Null(field.Value);
         var cell = Copy(row);
         var hidden = Assert.IsType<RevealedValue>(cell.Content);
-        Assert.Null(hidden.Source);
-        Assert.Null(cell.RevealToggle.Target);
-        Assert.False(cell.RevealToggle.IsVisible);
-        Assert.False(cell.OpenButton.IsVisible);
-        Assert.Empty(cell.GetVisualDescendants().OfType<SelectableTextBlock>());
-        hidden.ToggleReveal();
-        Assert.False(hidden.IsRevealed);
         Assert.Equal(new string('•', 12), hidden.Rendered);
+        Assert.True(cell.RevealToggle.IsVisible);
+        shell.Toggle(shell.ToggleOf(hidden));
+        Assert.True(hidden.IsRevealed);
         AssertPrivate(shell);
 
         Assert.True(row.Focus(NavigationMethod.Tab));
         Return(shell);
-        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.Content == _custom; }, TimeSpan.FromSeconds(5), "the named file was not copied");
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.Content == _custom; }, TimeSpan.FromSeconds(5), "the field was not copied");
         Assert.True(shell.Clipboard.ContentWasSetAsASecret);
-        Assert.Same(detail.EditCommand, RowKeys.GetEdit(row));
-        field.TypeAndRulesCommand.Execute(null);
-        var secret = detail.TypeAndRules!.Menu.Options.Single(option => option.Type == FieldType.Secret);
-        Assert.True(secret.IsOffered && secret.Command.CanExecute(secret));
-        secret.Command.Execute(secret);
-        Eventually.Holds(() =>
-        {
-            shell.Settle();
-            return detail.ListedFields.Any(item => item.Name == "Export" && item.Type == FieldType.Secret);
-        }, TimeSpan.FromSeconds(5), "the new type was not saved");
-        var changed = ItemEditTests.FieldRowOf(shell, "Export");
-        Assert.True(Copy(changed).RevealToggle.IsVisible);
-        Assert.True(RowKeys.Begin(changed));
+
+        Assert.True(RowKeys.Begin(row));
         shell.Settle();
-        Assert.True(detail.IsEditing);
+        Assert.Contains(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), editor =>
+            editor is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Name: "EditedFieldValue", DataContext: EditedFieldRow { OpenedName: "Export" } });
         AssertPrivate(shell);
     });
 
+    /// <summary>Every type menu a text field has offers the same types: neither File, which only an attachment is, nor Passkey.</summary>
     [Fact]
-    public Task Changing_text_to_File_keeps_its_value_through_copy_rename_and_another_type_change() => HeadlessSession.On(async () =>
+    public Task No_type_menu_offers_a_text_field_File_or_Passkey() => HeadlessSession.On(() =>
     {
-        const string text = "sample report";
-        var item = new EntryName(string.Empty, "First");
-        using var shell = new RenderedShell("keypaste-file-rename-", vault => vault.CreateEntry(
-            new VaultEntry { Title = item.Title, Kind = ItemKind.Login },
-            [new FieldWrite("Export", text, Protect: false, Type: FieldType.Text)],
-            []));
-        var detail = Open(shell).Detail!;
-        Assert.Equal(FieldType.Text, detail.ListedFields.Single().Type);
-        ChangeType("Export", FieldType.File);
+        using var shell = new RenderedShell("keypaste-field-type-menus-", Seed);
+        var entries = Open(shell);
+        var detail = entries.Detail!;
+        var field = detail.ListedFields.Single(listed => listed.Name == "Alias");
+        field.TypeAndRulesCommand.Execute(null);
+        var rules = detail.TypeAndRules!;
+        OffersNeither(rules.Menu);
+        rules.CloseCommand.Execute(null);
 
-        var row = ItemEditTests.FieldRowOf(shell, "Export");
-        var cell = Copy(row);
-        Assert.Equal(new string('•', 12), Assert.IsType<RevealedValue>(cell.Content).Rendered);
-        cell.Copy();
+        detail.EditCommand.Execute(null);
         shell.Settle();
-        Assert.True(shell.Clipboard.Content == text);
-        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
-        Assert.True(cell.ShowsCheck);
-        Assert.Empty(detail.Attachments.Rows);
-        Assert.True(row.Focus(NavigationMethod.Tab));
-        Assert.True(RowKeys.Begin(row));
-        shell.Settle();
+        OffersNeither(detail.AllEditedFields.Single(edited => edited.OpenedName == "Alias").TypeChooser);
+        detail.CancelCommand.Execute(null);
 
-        var draft = Assert.Single(detail.AllEditedFields, field => field.OpenedName == "Export");
-        var controls = shell.Window.GetVisualDescendants().OfType<Control>()
-            .Where(control => control.IsEffectivelyVisible && control.IsEffectivelyEnabled && ReferenceEquals(control.DataContext, draft))
-            .ToList();
-        Assert.Contains(controls, control => control.Name == "EditedFieldType");
-        Assert.DoesNotContain(controls, control => control.Name is "EditedFieldText" or "EditedFieldValue" or "EditedFieldDate" or "EditedFieldCheck");
-        var name = Assert.IsType<TextBox>(controls.Single(control => control.Name == "EditedFieldName"));
-        Assert.True(name.Focus(NavigationMethod.Tab));
-        name.Text = "Report";
-        shell.Settle();
-        Assert.True(detail.SaveCommand.CanExecute(null));
-        await detail.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
-        shell.Settle();
-        Assert.False(detail.IsEditing);
-        AssertSaved(FieldType.File);
-
-        ChangeType("Report", FieldType.Secret);
-        AssertSaved(FieldType.Secret);
-        Assert.True(RowKeys.Begin(ItemEditTests.FieldRowOf(shell, "Report")));
-        shell.Settle();
-        Assert.Contains(shell.Window.GetVisualDescendants().OfType<SecretEditor>(), editor =>
-            editor is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Name: "EditedFieldValue", DataContext: EditedFieldRow { OpenedName: "Report" } });
-
-        void ChangeType(string name, FieldType type)
+        static void OffersNeither(FieldTypeMenu menu)
         {
-            detail.ListedFields.Single(field => field.Name == name).TypeAndRulesCommand.Execute(null);
-            var option = detail.TypeAndRules!.Menu.Options.Single(choice => choice.Type == type);
-            Assert.True(option.IsOffered && option.Command.CanExecute(option));
-            option.Command.Execute(option);
-            Eventually.Holds(() =>
-            {
-                shell.Settle();
-                return detail.ListedFields.Any(field => field.Name == name && field.Type == type);
-            }, TimeSpan.FromSeconds(5), "the new type was not saved");
-        }
-
-        void AssertSaved(FieldType type)
-        {
-            using var saved = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
-            Assert.True(saved.ReadField(item, "Report") == text);
-            Assert.Equal(type, saved.Fields(item)!.Single(field => field.Name == "Report").Type);
-            Assert.Empty(detail.Attachments.Rows);
-            AutomationSurface.AssertNothingExposes(shell.Window, text);
+            Assert.Equal([FieldType.File, FieldType.Passkey], menu.Options.Where(option => !option.IsOffered).Select(option => option.Type));
+            Assert.All(menu.Options, option => Assert.Equal(option.IsOffered, option.Command.CanExecute(option)));
         }
     });
 

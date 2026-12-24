@@ -1685,7 +1685,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
                 referred.Add(source?.Shown);
                 decisions.Add(source is null
-                    ? (field, _inner.Decide(rules, request.ClientLabel, name, field))
+                    ? (field, _inner.DecideVariable(rules, request.ClientLabel, name, field))
                     : ($"{field} → {source.Shown}", _inner.Decide(rules, request.ClientLabel, source.Item, source.Field)));
             }
 
