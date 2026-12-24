@@ -630,22 +630,28 @@ internal sealed partial class EntriesView : UserControl
         {
             _pressedIn = window;
             window.AddHandler(PointerReleasedEvent, OnPressEnded, RoutingStrategies.Bubble, handledEventsToo: true);
+            window.PointerCaptureLost += OnPressEnded;
         }
     }
 
-    private void OnPressEnded(object? sender, PointerReleasedEventArgs e)
+    // A press the system takes over, such as for a drag, loses the pointer and never comes up.
+    private void OnPressEnded(object? sender, RoutedEventArgs e)
     {
-        _pressedIn?.RemoveHandler(PointerReleasedEvent, OnPressEnded);
-        KeyboardMoved(_pressedIn?.FocusManager?.GetFocusedElement(), pressed: false);
+        if (_pressedIn is not { } window)
+        {
+            return;
+        }
+
         _pressedIn = null;
+        window.RemoveHandler(PointerReleasedEvent, OnPressEnded);
+        window.PointerCaptureLost -= OnPressEnded;
+        KeyboardMoved(window.FocusManager?.GetFocusedElement());
     }
 
-    private void KeyboardMoved(object? to) => KeyboardMoved(to, _pressedIn is not null);
-
     // A menu the row opened, or the window behind another, is still the row's.
-    private void KeyboardMoved(object? to, bool pressed)
+    private void KeyboardMoved(object? to)
     {
-        if (pressed || to is not Visual next || next.FindAncestorOfType<Popup>() is not null
+        if (_pressedIn is not null || to is not Visual next || next.FindAncestorOfType<Popup>() is not null
             || next.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is not null || next.FindAncestorOfType<MenuFlyoutPresenter>(includeSelf: true) is not null)
         {
             return;
