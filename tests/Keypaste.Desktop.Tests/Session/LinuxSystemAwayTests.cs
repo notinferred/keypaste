@@ -211,6 +211,45 @@ public sealed class LinuxSystemAwayTests
         }
     }
 
+    /// <summary>A connection that ends while it is being set up is made again, like one that ends later.</summary>
+    [Fact]
+    public async Task A_connection_that_ends_as_it_starts_to_listen_is_made_again()
+    {
+        using var bus = PrivateBus.Start();
+        var listened = 0;
+        var silent = 0;
+        using var line = new BusLine(
+            bus.Address,
+            connection =>
+            {
+                if (Interlocked.Increment(ref listened) == 1)
+                {
+                    connection.Dispose();
+                }
+
+                return Task.FromResult(true);
+            },
+            () => Interlocked.Increment(ref silent));
+
+        await line.StartAsync().WaitAsync(_wait, Token);
+
+        await Eventually.HoldsAsync(() => Volatile.Read(ref listened) == 2, _wait, () => $"listened {listened} times, said silent {silent} times");
+    }
+
+    /// <summary>The bus starts a login manager when it is first asked for something, so its name appears while keypaste waits for that answer.</summary>
+    [Fact]
+    public async Task A_login_manager_that_starts_when_it_is_asked_is_heard()
+    {
+        using var bus = PrivateBus.Start();
+        using var login = await FakeLogin.StartAsync(bus.Address);
+        login.StartsAnewWhenAsked = true;
+        using var away = new LinuxSystemAway(bus.Address, null, act => act());
+        away.Start();
+        await away.Listening.WaitAsync(_wait, Token);
+
+        await Eventually.HoldsAsync(() => away.TellsSleep && login.Holds > 0, _wait, () => $"tells sleep {away.TellsSleep}, tells the lock {away.TellsScreenLock}, holds given {login.Holds}");
+    }
+
     /// <summary>What the login manager does on the system bus: gives a hold on sleep, names the session, and says what happens.</summary>
     private sealed class FakeLogin : IDisposable, IPathMethodHandler
     {
@@ -227,6 +266,9 @@ public sealed class LinuxSystemAwayTests
         internal List<string> Asked { get; } = [];
 
         internal int Holds => Volatile.Read(ref _count);
+
+        /// <summary>Whether its name goes and comes back before it answers the next hold, as a login manager the bus starts for that question appears before it answers.</summary>
+        internal bool StartsAnewWhenAsked { get; set; }
 
         private int _count;
 
@@ -306,6 +348,37 @@ public sealed class LinuxSystemAwayTests
         }
 
         public ValueTask HandleMethodAsync(MethodContext context)
+        {
+            if (StartsAnewWhenAsked && context.Request.MemberAsString == "Inhibit")
+            {
+                StartsAnewWhenAsked = false;
+                context.DisposesAsynchronously = true;
+                _ = AnswerAnewAsync(context);
+                return ValueTask.CompletedTask;
+            }
+
+            return Answer(context);
+        }
+
+        private async Task AnswerAnewAsync(MethodContext context)
+        {
+            using (context)
+            {
+                await ReleaseNameAsync(_connection, "org.freedesktop.login1");
+                await RequestNameAsync(_connection, "org.freedesktop.login1");
+                await Answer(context);
+            }
+        }
+
+        private static Task ReleaseNameAsync(DBusConnection connection, string name)
+        {
+            using var writer = connection.GetMessageWriter();
+            writer.WriteMethodCallHeader("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ReleaseName", "s");
+            writer.WriteString(name);
+            return connection.CallMethodAsync(writer.CreateMessage());
+        }
+
+        private ValueTask Answer(MethodContext context)
         {
             var reader = context.Request.GetBodyReader();
 

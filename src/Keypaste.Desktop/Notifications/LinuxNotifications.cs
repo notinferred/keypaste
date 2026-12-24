@@ -74,7 +74,9 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
                 return connection;
             }
 
+            // Kept before it is watched, so a drop at any moment after finds it here to clear.
             var made = new DBusConnection(address);
+            _connection = made;
 
             try
             {
@@ -102,11 +104,11 @@ internal sealed class LinuxNotifications(string address) : ISystemNotifications
             }
             catch
             {
+                _connection = null;
                 made.Dispose();
                 throw;
             }
 
-            _connection = made;
             return made;
         }
         finally

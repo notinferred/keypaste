@@ -8,6 +8,8 @@ internal sealed class BusLine : IDisposable
     private static readonly TimeSpan _firstWait = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan _longestWait = TimeSpan.FromSeconds(30);
 
+    private static readonly Task _never = new TaskCompletionSource().Task;
+
     private readonly string? _address;
     private readonly Func<DBusConnection, Task<bool>> _listen;
     private readonly Action _silent;
@@ -26,16 +28,22 @@ internal sealed class BusLine : IDisposable
         _silent = silent;
     }
 
-    /// <summary>Completes once the bus has answered or failed to. A bus that didn't answer here isn't asked again: this computer has none to hear.</summary>
+    /// <summary>
+    /// Completes once the bus has answered or failed to. One with nothing to hear isn't asked again; one whose connection ended while it was
+    /// asked is, as after any other drop.
+    /// </summary>
     internal async Task StartAsync()
     {
-        if (await ListenAsync().ConfigureAwait(false) is { } connection)
-        {
-            _ = KeepAsync(connection, _ended.Token);
-        }
-        else
+        var (heard, dropped) = await ListenAsync().ConfigureAwait(false);
+
+        if (!heard)
         {
             _silent();
+        }
+
+        if (heard || dropped.IsCompleted)
+        {
+            _ = KeepAsync(dropped, _ended.Token);
         }
     }
 
@@ -57,23 +65,21 @@ internal sealed class BusLine : IDisposable
     }
 
     // The library also drops a connection whose handler or reader throws, so that ends here too, and not in silence.
-    private async Task KeepAsync(DBusConnection connection, CancellationToken ended)
+    private async Task KeepAsync(Task dropped, CancellationToken ended)
     {
         try
         {
             while (true)
             {
-                await connection.DisconnectedAsync().ConfigureAwait(false);
+                await dropped.ConfigureAwait(false);
                 _silent();
-                DBusConnection? next = null;
+                var heard = false;
 
-                for (var wait = _firstWait; next is null; wait = wait * 2 < _longestWait ? wait * 2 : _longestWait)
+                for (var wait = _firstWait; !heard; wait = wait * 2 < _longestWait ? wait * 2 : _longestWait)
                 {
                     await Task.Delay(wait, ended).ConfigureAwait(false);
-                    next = await ListenAsync().ConfigureAwait(false);
+                    (heard, dropped) = await ListenAsync().ConfigureAwait(false);
                 }
-
-                connection = next;
             }
         }
         catch (OperationCanceledException)
@@ -82,14 +88,16 @@ internal sealed class BusLine : IDisposable
         }
     }
 
-    private async Task<DBusConnection?> ListenAsync()
+    /// <returns>Whether anything on the bus answered, and a task complete once the connection has ended, which it may have already; one that never completes where none was made.</returns>
+    private async Task<(bool Heard, Task Dropped)> ListenAsync()
     {
         if (string.IsNullOrEmpty(_address))
         {
-            return null;
+            return (false, _never);
         }
 
         DBusConnection? connection = null;
+        Task? dropped = null;
 
         try
         {
@@ -100,7 +108,7 @@ internal sealed class BusLine : IDisposable
                 if (_disposed)
                 {
                     connection.Dispose();
-                    return null;
+                    return (false, _never);
                 }
 
                 _connection = connection;
@@ -108,9 +116,12 @@ internal sealed class BusLine : IDisposable
 
             await connection.ConnectAsync().ConfigureAwait(false);
 
+            // Asked for before anything is heard: a connection already disposed by then no longer says.
+            dropped = connection.DisconnectedAsync();
+
             if (await _listen(connection).ConfigureAwait(false))
             {
-                return connection;
+                return (true, dropped);
             }
         }
         catch (Exception ex) when (Unanswered(ex))
@@ -118,8 +129,15 @@ internal sealed class BusLine : IDisposable
             // Nothing listens at the address, or it went while it was asked.
         }
 
+        // Looked at before the connection is let go of here, which ends it too, and given a moment: what was asked can fail before the drop shows.
+        if (dropped is not null)
+        {
+            await dropped.WaitAsync(_firstWait).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        var ended = dropped is { IsCompleted: true };
         connection?.Dispose();
-        return null;
+        return (false, ended ? Task.CompletedTask : _never);
     }
 
     /// <summary>Whether <paramref name="ex"/> is a bus, or a service on it, that didn't answer.</summary>
