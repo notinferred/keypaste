@@ -146,11 +146,13 @@ public sealed partial class SessionSaver
         }
 
         var members = ProjectCatalog.Read(vault).Find(request.Project, request.Environment)?.Members ?? [];
+        var shared = SessionValues.SharedNames(vault);
 
         foreach (var member in members)
         {
             if (targets.Count > _maximumOtherTargets
                 || member == holder
+                || shared.Contains(member)
                 || ReservedGroups.IsReserved(member.GroupPath)
                 || vault.Fields(member)?.Any(field => string.Equals(field.Name, request.Key, StringComparison.Ordinal)) != false
                 || !EntryExposure.Permits(exposure.Reach(member, vault.Tags(member) ?? []), request.Key))

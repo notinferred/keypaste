@@ -56,7 +56,7 @@ public sealed class AgentActivityTests
             app.Send("once");
             bridge.Reply(allowed);
 
-            var waiting = bridge.Send("request_credential", Request("notes"));
+            var waiting = bridge.Send("request_credential", Request("password"));
             app.WaitFor("^prompt client", 2);
             Assert.Contains(shown.Activity(), line => line.StartsWith("waiting n=1 ", StringComparison.Ordinal));
             app.Send("lock");

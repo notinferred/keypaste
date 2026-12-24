@@ -142,7 +142,7 @@ internal sealed class RequestCredentialTool(
         }
 
         return verdict.Released is not { } released
-            ? ToolResults.Refuse(InVault(verdict.Route, verdict.Refusal ?? ToolText.Refusal(verdict.Method)))
+            ? ToolResults.Refuse(InVault(verdict.Route, verdict.Refusal ?? ToolText.Refusal(verdict.Method, verdict.Reason)))
             : attachment is not null
                 ? ToolResults.ReleaseAttachment(attachment, released.Value, verdict.Method)
                 : ToolResults.Release(released.Field, released.Value, released.CodeSeconds, verdict.Method);

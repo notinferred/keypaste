@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -1159,9 +1160,11 @@ internal static partial class ScreenDrawing
 
     /// <summary>
     /// Holds the drawn requests open until the frame is saved. The Agents page supplies the tool and field.
-    /// A marked item on another page receives a request for its password.
+    /// A marked item on another page receives a request for a value it holds that agents are asked about, or, where it holds none, such as
+    /// a project's <c>.env</c> with only its <c>PORT</c>, a request to save its password: keypaste refuses a request for an empty field and
+    /// answers one for a plain field without asking.
     /// </summary>
-    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null, string field = "password")
+    private static CancellationTokenSource RequestsWaiting(AppAuthority authority, string vault, int count, IReadOnlyList<string> marked, string first, string? asker = null, string? field = null)
     {
         CancellationTokenSource stop = new();
 
@@ -1171,7 +1174,7 @@ internal static partial class ScreenDrawing
         }
 
         var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
-        List<Task<CredentialReply?>> asked = [];
+        List<Task> asked = [];
 
         // One connection carries one exchange at a time, so each waiting request comes over its own. The requests name the rows an
         // agent acted on, first to last, or the first row whose title no other row shares, since the one asked now marks its row as in use and puts it first under Recent.
@@ -1190,19 +1193,35 @@ internal static partial class ScreenDrawing
                 return connected;
             }).GetAwaiter().GetResult();
             stop.Token.Register(() => client.DisposeAsync().AsTask().GetAwaiter().GetResult());
-            asked.Add(Task.Run(() => client.RequestAsync(
-                new CredentialRequest
-                {
-                    Entry = entry,
-                    Field = field,
-                    Reason = "run the newsletter migration",
-                    Exposure = ["**"],
-                    ClientName = clientName,
-                    ClientLabel = label,
-                    Vault = vault,
-                    Session = serving.Session,
-                },
-                stop.Token).AsTask()));
+            const string reason = "run the newsletter migration";
+            string[] exposure = ["**"];
+            asked.Add((field ?? AskedField(authority.Session, entry)) is { } wanted
+                ? Task.Run(() => client.RequestAsync(
+                    new CredentialRequest
+                    {
+                        Entry = entry,
+                        Field = wanted,
+                        Reason = reason,
+                        Exposure = exposure,
+                        ClientName = clientName,
+                        ClientLabel = label,
+                        Vault = vault,
+                        Session = serving.Session,
+                    },
+                    stop.Token).AsTask())
+                : Task.Run(() => client.SaveAsync(
+                    new SaveRequest
+                    {
+                        Item = entry,
+                        Field = SaveRequestRules.Password,
+                        Reason = reason,
+                        Exposure = exposure,
+                        ClientName = clientName,
+                        ClientLabel = label,
+                        Vault = vault,
+                        Session = serving.Session,
+                    },
+                    stop.Token).AsTask()));
 
             // The first is the one asked now, so the rest come only once it waits, and each joins the line behind the one before.
             InLine(authority, asked, i + 1);
@@ -1211,9 +1230,41 @@ internal static partial class ScreenDrawing
         return stop;
     }
 
+    // A field with a value whose type is asked about by default, the password first; null when the item holds none. An item outside the list,
+    // such as one in Trash, is asked for its password.
+    private static string? AskedField(AppVaultSession session, string path)
+    {
+        using var read = session.Read();
+        var named = read.Vault!.ReadEntries().Where(entry => entry.Path == path).ToList();
+
+        if (named.Count == 0 || named.Any(entry => entry.Password.Length > 0))
+        {
+            return SaveRequestRules.Password;
+        }
+
+        foreach (var entry in named)
+        {
+            var name = new EntryName(entry.GroupPath, entry.Title) { Uuid = entry.Uuid };
+
+            if (read.Vault.Fields(name)?.FirstOrDefault(field => CredentialFields.IsAgentCustom(field.Name)
+                && FieldTypes.Of(FieldTypes.ShownAs(field, entry.Kind)).DefaultRule == AccessRule.Ask
+                && !read.Vault.IsFieldEmpty(name, field.Name)) is { } held)
+            {
+                return held.Name;
+            }
+
+            if (entry.Notes.Length > 0)
+            {
+                return "notes";
+            }
+        }
+
+        return null;
+    }
+
     // The session asks the person on the window's thread, so it runs while the request comes in; the gate asks one request at a time
     // and the rest wait their turn in the line.
-    private static void InLine(AppAuthority authority, List<Task<CredentialReply?>> asked, int count)
+    private static void InLine(AppAuthority authority, List<Task> asked, int count)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
 
@@ -1223,7 +1274,7 @@ internal static partial class ScreenDrawing
             Thread.Sleep(20);
         }
 
-        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered " + System.Text.Json.JsonSerializer.Serialize(((Task<CredentialReply?>)task).Result))));
+        Assert.True(authority.Activity.InLine == count, $"{authority.Activity.InLine} of {count} agent requests waited: " + string.Join("; ", asked.Where(task => task.IsCompleted).Select(task => task.Exception?.InnerException?.Message ?? "answered " + (task is Task<CredentialReply?> credential ? credential.Result?.Reason : ((Task<SaveReply?>)task).Result?.Reason))));
     }
 
     /// <summary>The person, who answers no request while a state is drawn.</summary>
@@ -1233,6 +1284,12 @@ internal static partial class ScreenDrawing
         {
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             return ApprovalAnswer.Denied;
+        }
+
+        public async ValueTask<SaveAnswer> AskToSaveAsync(SavePrompt prompt, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return SaveAnswer.NoChannel;
         }
     }
 

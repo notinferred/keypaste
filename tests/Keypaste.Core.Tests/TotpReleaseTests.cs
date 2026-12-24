@@ -140,7 +140,7 @@ public sealed class TotpReleaseTests : IDisposable
     }
 
     [Fact]
-    public async Task An_item_with_no_TOTP_is_refused_after_the_yes_with_nothing_released()
+    public async Task An_item_with_no_TOTP_is_refused_without_asking()
     {
         using var approver = new Approver(_vault);
         approver.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -148,8 +148,9 @@ public sealed class TotpReleaseTests : IDisposable
         var reply = await approver.Handler.RequestAsync(Request(_plain), "conn-1", Token);
 
         Assert.Equal(AuditDecision.Denied, reply.Decision);
-        Assert.Equal(AuditMethod.Failed, reply.Method);
-        Assert.Equal("the item has no one-time code keypaste can compute", reply.Reason);
+        Assert.Equal(AuditMethod.InvalidRequest, reply.Method);
+        Assert.StartsWith("the item has no value in that field", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, approver.Channel.Asked);
         Assert.Null(reply.Value);
     }
 

@@ -168,7 +168,10 @@ public sealed partial class SessionValues
             }
         }
 
-        bool Sees(EntryName item, string field) => exposure is null || EntryExposure.Permits(exposure.Reach(item, vault.Tags(item) ?? []), field);
+        var shared = SharedNames(vault);
+
+        // A shared name says no one item's tags, so only its path can put it within reach.
+        bool Sees(EntryName item, string field) => exposure is null || EntryExposure.Permits(exposure.Reach(item, shared.Contains(item) ? [] : vault.Tags(item) ?? []), field);
 
         var survey = new ValueSurvey(ValueHolding.Missing) { Project = project, Stage = stage, Variable = variable };
         var held = Holder(vault, project, stage, variable);
@@ -220,12 +223,12 @@ public sealed partial class SessionValues
             var members = stages.FirstOrDefault(environment => string.Equals(environment.Name, stage, StringComparison.Ordinal))?.Members ?? [];
 
             saves.AddRange(members
-                .Where(member => member != home && !ReservedGroups.IsReserved(member.GroupPath) && Sees(member, variable))
+                .Where(member => member != home && !shared.Contains(member) && !ReservedGroups.IsReserved(member.GroupPath) && Sees(member, variable))
                 .Take(_maximumTargets - 1)
                 .Select(member => new ValueSaveTarget(TerminalEdit.PathOf(member), EntryNameSanitizer.Sanitize(member.Title).Text, member.ShownFolder())));
         }
 
-        return survey with { SaveTargets = saves, LinkTargets = LinkTargets(vault, project, stage, variable, Sees) };
+        return survey with { SaveTargets = saves, LinkTargets = LinkTargets(vault, project, stage, variable, shared, Sees) };
     }
 
     /// <summary>What a vault holds for an item's field: held, or missing with the item as the one place to save it.</summary>
@@ -606,8 +609,12 @@ public sealed partial class SessionValues
             : null;
     }
 
+    /// <summary>The names more than one item answers to. A save or a link writes by name, so none of these is offered as a target.</summary>
+    internal static HashSet<EntryName> SharedNames(Vault vault) =>
+        [.. vault.ReadEntries().Select(EntryName.Of).GroupBy(name => name).Where(same => same.Skip(1).Any()).Select(same => same.Key)];
+
     /// <summary>Items outside the stage and outside keypaste's own groups that hold a field of the variable's name, which a link puts in the stage.</summary>
-    private static List<ValueLinkTarget> LinkTargets(Vault vault, string project, string stage, string variable, Func<EntryName, string, bool> sees)
+    private static List<ValueLinkTarget> LinkTargets(Vault vault, string project, string stage, string variable, HashSet<EntryName> shared, Func<EntryName, string, bool> sees)
     {
         if (!EnvConvention.IsEnvNamedField(variable) || !ProjectTag.TryFor(project, stage, out var tag, out _))
         {
@@ -621,7 +628,8 @@ public sealed partial class SessionValues
             var name = EntryName.Of(entry);
 
             // keypaste's own project items hold a stage's every variable, so putting one in another stage would bring them all.
-            if (ReservedGroups.IsReserved(name.GroupPath)
+            if (shared.Contains(name)
+                || ReservedGroups.IsReserved(name.GroupPath)
                 || name.GroupPath == EnvConvention.RootGroup
                 || name.GroupPath.StartsWith(EnvConvention.RootGroup + "/", StringComparison.Ordinal)
                 || vault.Tags(name)?.Contains(tag, StringComparer.Ordinal) == true

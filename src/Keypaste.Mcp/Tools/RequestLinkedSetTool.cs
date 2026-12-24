@@ -96,7 +96,7 @@ internal sealed class RequestLinkedSetTool(ServerOptions options, BridgeVaults v
 
         return verdict.Released is { } released && items is not null
             ? ToolResults.ReleaseSet([.. released.Select((field, index) => (items[index].Entry, items[index].Field, field.Value, field.CodeSeconds))])
-            : ToolResults.Refuse(InVault(verdict.Route, verdict.Refusal ?? (verdict.Method == AuditMethod.OutOfScope ? ToolText.SetOutOfScope : ToolText.Refusal(verdict.Method))));
+            : ToolResults.Refuse(InVault(verdict.Route, verdict.Refusal ?? (verdict.Method == AuditMethod.OutOfScope ? ToolText.SetOutOfScope : ToolText.Refusal(verdict.Method, verdict.Reason))));
     }
 
     /// <summary>Works out the answer: the arguments, then what this bridge exposes, then the vault's owner.</summary>

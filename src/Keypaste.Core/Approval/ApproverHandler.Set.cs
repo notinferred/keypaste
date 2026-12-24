@@ -85,6 +85,11 @@ public sealed partial class ApproverHandler
                 return SetRefused(AuditMethod.Blocked, blocked, shown);
             }
 
+            if (Lacking(exposure, [entry], field) is { } lacking)
+            {
+                return SetRefused(AuditMethod.InvalidRequest, $"{EntryName.Shown(entry)}: {lacking}", shown);
+            }
+
             decisions.Add(decided);
         }
 

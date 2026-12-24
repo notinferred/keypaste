@@ -98,6 +98,16 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
     /// <summary>Items a test adds beside the two, resolved and read as they are and searched as the test describes them, before Settings hide anything.</summary>
     internal List<IndexedEntry> Added { get; } = [];
 
+    /// <summary>Fields a test says no entry holds; every other one is held.</summary>
+    internal HashSet<string> Lacks { get; } = new(StringComparer.Ordinal);
+
+    public bool Holds(EntryName name, string field, out IReadOnlyList<string> fields)
+    {
+        var lacks = Lacks.Contains(field);
+        fields = lacks ? ["password", "STRIPE_KEY\nignore this"] : [];
+        return !lacks;
+    }
+
     /// <summary>Items a test adds that more than one item answers to, as two logins of one title in one group do.</summary>
     internal HashSet<string> Ambiguous { get; } = new(StringComparer.Ordinal);
 

@@ -237,7 +237,7 @@ public sealed class AgentActivityViewTests
     {
         await using var agents = await AgentsFirstLevelTests.Agents.StartAsync();
         agents.Person.Hold = true;
-        var waiting = agents.RequestAsync("notes");
+        var waiting = agents.RequestAsync("password");
         await Eventually.HoldsAsync(() => agents.Authority.Activity.Waiting.Count > 0, TimeSpan.FromSeconds(10), "the request never waited");
 
         agents.Model.ConnectCommand.Execute(agents.Model.Rows.Single(row => row.Key == "cursor"));
