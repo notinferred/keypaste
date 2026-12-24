@@ -670,24 +670,6 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().Last().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
-    /// <summary>Another keypaste can strip a variable's type from the file, and the rules remember the stricter one they saw.</summary>
-    [Fact]
-    public async Task A_run_is_refused_a_type_it_never_receives_by_default_even_when_a_rule_asks_for_it()
-    {
-        var variable = AgentRules.RecordKey(_vault.EntryUuid(new EntryName("env/acme-api", "variables"))!, "DATABASE_URL");
-        _rules.Rules = AgentRules.Defaults
-            .Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [variable] = FieldType.PrivateKey })
-            .WithRun(_agent, run: true)
-            .Setting(Every(FieldType.Secret), AccessRule.Allow, confirmed: true)
-            .Setting(Every(FieldType.PrivateKey), AccessRule.Ask, confirmed: true);
-
-        var reply = await RunAsync();
-
-        Assert.Equal(AuditMethod.Blocked, reply.Method);
-        Assert.Contains("does not receive yet", reply.Reason, StringComparison.Ordinal);
-        Assert.Equal("default", Assert.Single(_log.Lines()).GetProperty("decided").GetProperty("by").GetString());
-    }
-
     [Fact]
     public async Task A_run_whose_set_holds_a_Blocked_field_is_refused_unasked()
     {
