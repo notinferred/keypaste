@@ -5,6 +5,7 @@
   <!--
     Items' item pane (Views/Items/EntriesView): the open item's header, its field rows, the password's health line and Details.
     Classes:
+      DockPanel.item-form      an open item, editing while it is filled in, as New item always is: then Tab goes from box to box
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
       Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) to the stage it is in, or how many it is in
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
@@ -160,6 +161,43 @@
   <Style Selector="Border.fields ctl|FieldRow.item-field">
     <Setter Property="Margin" Value="0" />
     <Setter Property="Focusable" Value="True" />
+  </Style>
+  <!-- While an item is filled in, Tab goes from box to box: the title, each row's boxes, Add field, then Cancel and Save, which stand above the
+       rows but end the form. The buttons beside a box are in its menu (ctl:BoxMenu), and what only reads is no stop. -->
+  <Style Selector="DockPanel.item-form.editing, DockPanel.item-form.editing ScrollViewer.item-rows, DockPanel.item-form.editing StackPanel.item-toolbar">
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Local" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing Button.change-kind">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="1" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing TextBox.item-title">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="2" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing ScrollViewer.item-rows">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="3" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing StackPanel.item-toolbar">
+    <Setter Property="KeyboardNavigation.TabIndex" Value="4" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing ctl|FieldRow.item-field, DockPanel.item-form.editing Button.stage">
+    <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
+  </Style>
+  <Style Selector="DockPanel.item-form.editing ctl|CopyableValue,
+                   DockPanel.item-form.editing Grid.health,
+                   DockPanel.item-form.editing StackPanel.server-card,
+                   DockPanel.item-form.editing Border#ItemExtras,
+                   DockPanel.item-form.editing StackPanel.details">
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.editing:not(.pasted-line) Button.type-chip, ctl|FieldRow.item-field.draft Button.type-chip">
+    <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.draft ctl|MaskedInput /template/ Button#PART_Eye">
+    <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
+    <Setter Property="ctl:BoxMenu.Leads" Value="True" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.editing CheckBox, ctl|FieldRow.item-field.draft CheckBox, ctl|FieldRow.item-field.draft ComboBox">
+    <Setter Property="ContextFlyout" Value="{StaticResource KpChoiceMenu}" />
   </Style>
   <!-- Selectable text has no control radius. -->
   <Style Selector="ctl|FieldRow.item-field SelectableTextBlock.value">

@@ -56,12 +56,13 @@
                 <Button x:Name="TemplateFieldMenu"
                         Grid.Column="1"
                         Classes="icon ghost sm"
-                        ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}"
+                        ctl:BoxMenu.IsAction="True"
+                        ctl:BoxMenu.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}"
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}">
                   <ctl:KpIcon Classes="small" Icon="ellipsis" />
                   <Button.Flyout>
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                      <MenuItem x:Name="TemplateFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
+                      <MenuItem x:Name="TemplateFieldGenerate" ctl:BoxMenu.Leads="True" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="TemplateFieldRemove" Classes="danger" Header="{x:Static res:Strings.RemoveField}" Command="{Binding RemoveCommand}"
@@ -157,12 +158,13 @@
                 <Button x:Name="EditedFieldMenu"
                         Grid.Column="1"
                         Classes="icon ghost sm"
-                        ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}"
+                        ctl:BoxMenu.IsAction="True"
+                        ctl:BoxMenu.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}"
                         AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}">
                   <ctl:KpIcon Classes="small" Icon="ellipsis" />
                   <Button.Flyout>
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
-                      <MenuItem x:Name="EditedFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
+                      <MenuItem x:Name="EditedFieldGenerate" ctl:BoxMenu.Leads="True" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="EditedFieldChangeType" Header="{x:Static res:Strings.ChangeTypeEllipsis}" IsVisible="{Binding !OffersType}" Command="{Binding ChangeTypeCommand}"
@@ -422,7 +424,9 @@
                 <Button x:Name="ReplacementPasswordGenerate"
                         Classes="icon ghost sm"
                         Command="{Binding Owner.OpenGeneratorCommand}"
-                        ToolTip.Tip="{x:Static res:Strings.GenerateAPassword}"
+                        ctl:BoxMenu.IsAction="True"
+                        ctl:BoxMenu.Leads="True"
+                        ctl:BoxMenu.Tip="{x:Static res:Strings.GenerateAPassword}"
                         AutomationProperties.Name="{x:Static res:Strings.GenerateAPassword}">
                   <ctl:KpIcon Classes="small" Icon="wand-2" />
                 </Button>
@@ -539,7 +543,7 @@
                       Content="{Binding Detail}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="itemsvm:EntryDetailViewModel">
-            <DockPanel IsEnabled="{Binding !IsSaving}">
+            <DockPanel Classes="item-form" Classes.editing="{Binding IsEditing}" IsEnabled="{Binding !IsSaving}">
               <!-- The item's header: its 36 tile, its title in the monospace, typed in place in Edit, the kind and the vault under it, and its
                    buttons at the right; a menu drawn over the rows. -->
               <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
@@ -893,6 +897,7 @@
                                         HorizontalAlignment="Right"
                                         Command="{Binding ClearExpiresCommand}"
                                         IsVisible="{Binding DraftExpires, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        ctl:BoxMenu.IsAction="True"
                                         ToolTip.Tip="{x:Static res:Strings.ExpiresNever}"
                                         AutomationProperties.Name="{x:Static res:Strings.ExpiresNever}">
                                   <ctl:KpIcon Classes="small" Icon="x" />

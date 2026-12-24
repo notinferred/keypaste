@@ -34,12 +34,13 @@ internal sealed partial class FieldTypeChip : UserControl
         set => SetValue(MenuPlacementProperty, value);
     }
 
-    /// <summary>Opens the type menu with the keyboard on the chip, as Change type… in the field's menu asks.</summary>
+    /// <summary>Opens the type menu, as Change type… in the field's menu asks; the box beside the chip takes the keyboard once it closes.</summary>
     internal void OpenMenu()
     {
         if (this.FindControl<Button>("EditedFieldType") is { IsEffectivelyVisible: true } chip)
         {
             chip.Focus(NavigationMethod.Tab);
+            BoxMenu.ReturnOnceClosed(_menu, chip);
             _menu.ShowAt(chip);
         }
     }

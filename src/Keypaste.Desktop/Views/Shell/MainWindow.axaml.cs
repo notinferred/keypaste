@@ -34,6 +34,7 @@ internal sealed partial class MainWindow : Window
         var body = (Control)Content!;
         Content = null;
         Content = new ZoomFrame(body);
+        BoxMenu.OpenOnControlReturn(this);
 
         var strip = this.FindControl<Border>("DragStrip")!;
         var root = this.FindControl<ContentControl>("Root")!;

@@ -913,7 +913,7 @@
                       <TextBlock Text="{Binding Written}" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                   </ctl:TagChip>
-                  <Button Classes="chip-remove" Command="{Binding RemoveCommand}"
+                  <Button Classes="chip-remove" Command="{Binding RemoveCommand}" ctl:BoxMenu.IsAction="True"
                           AutomationProperties.Name="{Binding RemoveLabel}" ToolTip.Tip="{Binding RemoveLabel}">
                     <ctl:KpIcon Icon="x" />
                   </Button>
