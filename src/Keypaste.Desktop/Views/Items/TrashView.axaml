@@ -134,6 +134,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:RecycledFieldRow">
                             <ctl:FieldRow Classes="item-field" Classes.top-label="{Binding HasLines}" Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                                          Classes.mono-dots="{Binding $parent[ItemsControl].((itemsvm:TrashViewModel)DataContext).Item.DotsInMonospace, FallbackValue=False}"
                                           Label="{Binding DisplayName}" ctl:RowKeys.Reads="True">
                               <Panel>
                                 <ctl:CopyableValue Words="True" IsVisible="{Binding IsPlain}" Command="{Binding CopyCommand}" Subject="{Binding DisplayName}" CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">

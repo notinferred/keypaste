@@ -246,7 +246,7 @@
       <items:ItemFieldTemplate.Row>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
-                        Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                        Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Classes.mono-dots="{Binding Owner.DotsInMonospace}"
                         Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}"
                         ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}">
             <StackPanel Classes="field-lines">

@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// A shown secret is read character by character, so it is in the monospace wherever it is, where 0 and O, and 1, l and I, differ. Its dots
-/// keep their row's face, and a shown note reads as words. Every secret is one size, however long it is and whatever has the keyboard.
+/// are all one width in one item, and a shown note reads as words. Every secret is one size, however long it is and whatever has the keyboard.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class RevealedSecretFaceTests
@@ -94,6 +94,46 @@ public sealed class RevealedSecretFaceTests
 
             Assert.True((secrets, notes) == (shown.Count(cell => !cell.Note), shown.Count(cell => cell.Note)), $"{where} showed {string.Join(", ", shown)}");
             Assert.All(shown, cell => Assert.True(cell.Face == (cell.Note ? "KpSans" : "KpMono"), $"{where} showed a {(cell.Note ? "note" : "secret")} in {cell.Face}"));
+        }
+    });
+
+    /// <summary>An item's hidden values are the same dots, as wide beside a machine name as beside words: the monospace's width only where machine names name them all.</summary>
+    [Theory]
+    [InlineData("login", "KpSans")]
+    [InlineData("words", "KpSans")]
+    [InlineData("noted", "KpSans")]
+    [InlineData("variables-only", "KpMono")]
+    public Task The_dots_of_one_item_are_all_one_width(string title, string face) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-mask-width-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = title, Password = title == "login" ? "Il1-O0" : string.Empty, Notes = title == "noted" ? "a line" : string.Empty });
+            var item = new EntryName(string.Empty, title);
+            vault.SetFields(item, [new FieldWrite("API_TOKEN", "Il1-O0"), new FieldWrite(title == "words" ? "Recovery code" : "DB_PASSWORD", "Il1-O0")]);
+
+            if (title == "noted")
+            {
+                vault.SetNoteHidden(item, "Notes", true);
+            }
+        });
+
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.OfType<EntryRow>().Single(row => row.Name.Title == title);
+        shell.Settle();
+        OneWidth("the item");
+
+        entries.DeleteCommand.Press();
+        shell.Settle();
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        trash.Selected = trash.Rows.Single(row => row.DisplayTitle == title);
+        shell.Settle();
+        OneWidth("Trash");
+
+        void OneWidth(string where)
+        {
+            var hidden = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Where(cell => cell.IsEffectivelyVisible && cell.MaskedLength > 0).ToList();
+            Assert.True(hidden.Count == (title is "login" or "noted" ? 3 : 2), $"{where} hides {hidden.Count} values");
+            Assert.All(hidden, cell => Assert.True(FaceOf(cell) == face, $"{where} draws {title}'s dots in {FaceOf(cell)}"));
         }
     });
 

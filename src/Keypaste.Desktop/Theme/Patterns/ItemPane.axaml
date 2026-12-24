@@ -8,7 +8,7 @@
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
       Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) to the stage it is in, or how many it is in
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
-      ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
+      ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace, mono-dots its hidden value's dots
       Grid.health              the password's health line under the rows: its icon, words and the one way to change it
       StackPanel.details       Details: its label (TextBlock.table-label) above the boxed table of where the item is, agents, projects and times
       ctl:Note                 a one-line note in the pane, one ink step up
@@ -284,12 +284,12 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
-  <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under, its dots spaced as
+  <!-- A hidden value's dots at one width in the whole item: the monospace's where only variables are hidden, the sans's beside any other value, at the 14px a masked value never goes under, its dots spaced as
        every mask's (KpLetterSpacingMask). -->
   <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue:not(#PART_Revealed)">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
   </Style>
-  <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
+  <Style Selector="ctl|FieldRow.mono-dots ctl|FieldCell ctl|RevealedValue">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
   </Style>
   <Style Selector=":is(TextBlock).value.placeholder">

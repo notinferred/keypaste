@@ -277,6 +277,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>Whether the item's own notes start hidden: the person hid them, or another app protected them. Hidden until they are read.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DotsInMonospace))]
     internal partial bool NotesStartHidden { get; private set; } = true;
 
     /// <summary>Reads whether the notes start hidden, before the notes themselves are read, so hidden ones never reach a text control.</summary>
