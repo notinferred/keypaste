@@ -126,14 +126,84 @@ internal sealed class WrappedLines
     }
 }
 
-/// <summary>How a drawn value's lines look.</summary>
-internal readonly record struct LineStyle(FontFamily Face, double Size, double LineHeight, IBrush? Text, IBrush? Digits, IBrush? Symbols)
+/// <summary>How a drawn value's lines look; <paramref name="Fills"/> has each run to the row's end, since a break at a mark inside a key reads as the end of one of its own lines.</summary>
+internal readonly record struct LineStyle(FontFamily Face, double Size, double LineHeight, IBrush? Text, IBrush? Digits, IBrush? Symbols, bool Fills = false)
 {
+    // More than any row holds, so few lines are measured twice and a long value is never shaped whole.
+    private const int _measuredAtOnce = 1024;
+
     /// <summary>Lays <paramref name="text"/> out, its digits and symbols in their own brushes where there are any.</summary>
     internal TextLayout Layout(string text, double width, int most)
     {
         var face = new Typeface(Face);
+
+        if (Fills && double.IsFinite(width) && Ends(text, face, width, most) is { } ends)
+        {
+            var style = new GenericTextRunProperties(face, Size, foregroundBrush: Text);
+            return new TextLayout(
+                new BrokenText(text, ends, style, Coloured(text, face)),
+                new GenericTextParagraphProperties(FlowDirection.LeftToRight, TextAlignment.Left, true, false, style, TextWrapping.NoWrap, LineHeight, 0, 0),
+                maxLines: most);
+        }
+
         return new TextLayout(text, face, Size, Text, TextAlignment.Left, TextWrapping.Wrap, maxWidth: width, lineHeight: LineHeight, maxLines: most, textStyleOverrides: Coloured(text, face));
+    }
+
+    // Where each line is full, or null for a text that runs right to left in places, whose characters are not drawn in order.
+    private List<int>? Ends(string text, Typeface face, double width, int most)
+    {
+        List<int> ends = [];
+        var measured = _measuredAtOnce;
+
+        for (var start = 0; start < text.Length && (most == 0 || ends.Count < most);)
+        {
+            var length = Math.Min(measured, text.Length - start);
+            using var part = new TextLayout(text.Substring(start, length), face, Size, Text);
+            var from = 0;
+
+            foreach (var line in part.TextLines)
+            {
+                if (line.TextRuns.OfType<ShapedTextRun>().Any(run => !run.ShapedBuffer.IsLeftToRight))
+                {
+                    return null;
+                }
+
+                var left = 0d;
+                var last = line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+                from = line.FirstTextSourceIndex;
+
+                // A hair more than the row, so a line that fits it exactly is not cut by rounding.
+                while (line.WidthIncludingTrailingWhitespace - left > width + 0.01)
+                {
+                    var at = line.GetCharacterHitFromDistance(left + width + 0.01).FirstCharacterIndex;
+
+                    if (at <= from)
+                    {
+                        var next = line.GetNextCaretCharacterHit(new CharacterHit(from));
+                        at = next.FirstCharacterIndex + next.TrailingLength;
+                    }
+
+                    if (at >= last)
+                    {
+                        break;
+                    }
+
+                    ends.Add(start + at);
+                    (from, left) = (at, line.GetDistanceFromCharacterHit(new CharacterHit(at)));
+                }
+            }
+
+            if (start + length == text.Length)
+            {
+                break;
+            }
+
+            // The last line may go on past what was measured, so it is measured again from its start.
+            measured = from == 0 ? measured * 2 : _measuredAtOnce;
+            start += from;
+        }
+
+        return ends;
     }
 
     private List<ValueSpan<TextRunProperties>>? Coloured(string text, Typeface face)

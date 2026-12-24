@@ -476,6 +476,84 @@ public sealed class LongValueTests
         Assert.All(Pixels(shell, text, starts).Zip(bare), line => Assert.NotEqual(line.First, line.Second));
     });
 
+    /// <summary>A break after a slash or a hyphen reads as the end of a key's own line, so a secret breaks only where the row ends or its own lines do.</summary>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task A_secret_fills_each_line_whatever_it_holds(int width, int height) => HeadlessSession.On(() =>
+    {
+        var first = string.Concat(Enumerable.Range(10, 5).Select(at => $"{Run(at)}/+{Run(at + 1)}-/{Run(at + 2)}+="));
+        var second = string.Concat(Enumerable.Range(20, 2).Select(at => $"{at}={Run(at)}-/ {Run(at + 1)}"));
+        using var shell = new RenderedShell("keypaste-secret-fills-", vault => Assert.True(vault.AddField(_item, new FieldWrite("Signing key", first + "\n" + second, Type: FieldType.Secret))));
+        (shell.Window.Width, shell.Window.Height) = (width, height);
+        var detail = shell.OpenPane();
+        var key = Fold(shell, "Signing key");
+        WindowInput.Reveal(shell.Window, key);
+        Reveal(shell, key);
+
+        if (Link(key).IsEffectivelyVisible)
+        {
+            shell.Tap(Link(key));
+        }
+
+        var read = Drawn(key);
+        Fills(TextStyle.Of(read) with { Typeface = new Typeface(read.RenderedFontFamily), Size = read.RenderedFontSize }, read.Bounds.Width, FieldCell.GetBesideFirstLine(read), Shown(key));
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        var editor = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
+        WindowInput.Reveal(shell.Window, editor);
+        shell.Tap(editor);
+        Assert.True(editor.ShowsValue);
+        var line = Fills(TextStyle.Of(editor), editor.Bounds.Width - editor.BarRoom, 0, null);
+
+        // Clicks and selection read the same lines as the drawing.
+        Drag(shell, editor, new Point(0, _line / 2), new Point(0, _line * 1.5));
+        Assert.Equal((0, line), (editor.SelectionStart, editor.SelectionLength));
+
+        // Marks that touch, far apart, as in a key: a line that broke between two would stand half empty.
+        static string Run(int from) => string.Concat(Enumerable.Range(0, 26).Select(at => (char)('a' + (((at * 7) + from) % 26))));
+
+        int Fills(TextStyle style, double room, double beside, double? shown)
+        {
+            using var one = new Avalonia.Media.TextFormatting.TextLayout(new string('0', 100), style.Typeface, style.Size, null);
+            var step = one.WidthIncludingTrailingWhitespace / 100;
+            var (whole, start) = ((int)((room + 0.01) / step), (int)((room - beside + 0.01) / step));
+            List<string> lines = [first[..start], .. first[start..].Chunk(whole).Select(part => new string(part)), .. second.Chunk(whole).Select(part => new string(part))];
+            Assert.True(lines.Count > 4);
+            Assert.True(shown is null || Math.Abs(shown.Value - (lines.Count * _line)) < 1, $"{shown / _line} lines, not {lines.Count}");
+            var frame = shell.Frame();
+            Assert.All(lines.Take(4), text => Assert.True(frame.Shows(text, style, frame.Everywhere), $"{text} is not one line"));
+            return start;
+        }
+    });
+
+    /// <summary>The lines hold every character once, in order and within the row, and never split one drawn from several.</summary>
+    [Theory]
+    [InlineData("ab/+cd", 1, 1)]
+    [InlineData("a👩‍👩‍👧b🇪🇸ce\u0301d/+漢字-/x", 9, 0)]
+    [InlineData("line/+one\r\n\r\nline-/two\n", 30, 0)]
+    [InlineData("abc/+שלום-/123 مرحبا/+def", 60, 0)]
+    [InlineData("a\rlong/+line\fand/+another\u0085then/+more\u2028last/+one", 30, 0)]
+    [InlineData("aB3/+", 200, 1000)]
+    public Task A_filled_secrets_lines_hold_it_whole(string part, int room, int times) => HeadlessSession.On(() =>
+    {
+        var value = string.Concat(Enumerable.Repeat(part, Math.Max(1, times)));
+        using var text = new LineStyle(Token.Of<FontFamily>("KpMono"), 13, _line, Brushes.White, Brushes.Blue, Brushes.Red, Fills: true).Layout(value, room, 0);
+        var starts = System.Globalization.StringInfo.ParseCombiningCharacters(value).Append(value.Length).ToHashSet();
+        var at = 0;
+
+        foreach (var line in text.TextLines)
+        {
+            Assert.Equal(at, line.FirstTextSourceIndex);
+            Assert.Contains(at, starts);
+            Assert.True(line.Width <= room + 0.1 || new System.Globalization.StringInfo(value.Substring(at, line.Length)).LengthInTextElements == 1, $"the line at {at} is {line.Width} wide in {room}");
+            at += line.Length;
+        }
+
+        Assert.Equal(value.Length, at);
+    });
+
     /// <summary>Nothing about a row's buttons, the pointer, the keyboard or a copy, moves a line of its value.</summary>
     [Fact]
     public Task A_shown_values_lines_stay_put_while_its_buttons_come_and_go() => HeadlessSession.On(() =>

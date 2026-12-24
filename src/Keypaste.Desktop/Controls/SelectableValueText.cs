@@ -64,29 +64,11 @@ internal sealed class SelectableValueText : SelectableTextBlock
         var style = new GenericTextRunProperties(face, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
         using var first = new TextLayout(text[..most], face, FontSize, Foreground, TextAlignment, TextWrapping, maxWidth: stop, lineHeight: LineHeight, maxLines: 1, fontFeatures: FontFeatures, letterSpacing: LetterSpacing);
         return new TextLayout(
-            new BrokenOnce(text, first.TextLines[0].Length, style),
+            new BrokenText(text, [first.TextLines[0].Length], style),
             new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false, style, TextWrapping, LineHeight, 0, LetterSpacing),
             TextTrimming,
             width,
             maxLines: MaxLines);
-    }
-
-    /// <summary>A text whose first line ends at a place of its own; the text and where each character stands in it stay as they are.</summary>
-    private sealed class BrokenOnce(string text, int at, TextRunProperties style) : ITextSource
-    {
-        private bool _broken;
-
-        public TextRun? GetTextRun(int textSourceIndex)
-        {
-            if (!_broken && textSourceIndex == at)
-            {
-                _broken = true;
-                return null;
-            }
-
-            var end = _broken ? text.Length : at;
-            return textSourceIndex < end ? new TextCharacters(text.AsMemory(textSourceIndex, end - textSourceIndex), style) : new TextEndOfParagraph();
-        }
     }
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)

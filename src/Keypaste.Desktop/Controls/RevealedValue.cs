@@ -77,6 +77,9 @@ internal class RevealedValue : Control
     internal static readonly StyledProperty<double> LineHeightProperty =
         AvaloniaProperty.Register<RevealedValue, double>(nameof(LineHeight), double.NaN);
 
+    internal static readonly StyledProperty<bool> FillsLinesProperty =
+        AvaloniaProperty.Register<RevealedValue, bool>(nameof(FillsLines));
+
     internal static readonly StyledProperty<double?> LinesFontSizeProperty =
         AvaloniaProperty.Register<RevealedValue, double?>(nameof(LinesFontSize));
 
@@ -148,7 +151,7 @@ internal class RevealedValue : Control
     static RevealedValue()
     {
         AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontSizeProperty, FillsLinesProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -219,9 +222,16 @@ internal class RevealedValue : Control
         set => SetValue(LinesFontSizeProperty, value);
     }
 
+    /// <summary>Whether a shown value's lines end only where the row does or at its own line breaks, as a key's do; words wrap between words.</summary>
+    internal bool FillsLines
+    {
+        get => GetValue(FillsLinesProperty);
+        set => SetValue(FillsLinesProperty, value);
+    }
+
     private bool _takesLines;
 
-    private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush);
+    private protected LineStyle LinesStyle => new(RenderedFontFamily, RenderedFontSize, LineHeight, Foreground, DigitBrush, SymbolBrush, FillsLines);
 
     // No row is wide enough for this many characters, so a long value is not laid out whole only to find that it is long.
     private const int _moreThanALine = 1024;
