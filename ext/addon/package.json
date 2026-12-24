@@ -1,0 +1,30 @@
+{
+ "name": "addon",
+ "publisher": "fake",
+ "version": "0.0.1",
+ "engines": {
+  "vscode": "^1.95.0"
+ },
+ "main": "./extension.js",
+ "repository": "https://example.invalid",
+ "license": "MIT",
+ "activationEvents": [
+  "onDebug",
+  "onTaskType:fakeenv"
+ ],
+ "contributes": {
+  "taskDefinitions": [
+   {
+    "type": "fakeenv",
+    "required": [
+     "command"
+    ],
+    "properties": {
+     "command": {
+      "type": "string"
+     }
+    }
+   }
+  ]
+ }
+}

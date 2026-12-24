@@ -1,0 +1,61 @@
+import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath } from '@vscode/test-electron';
+import cp from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+const scan = createRequire(import.meta.url)('./scan.js');
+const win = process.platform === 'win32', here = path.resolve(import.meta.dirname, '..');
+const base = win ? 'C:\\ee' : '/tmp/ee';
+fs.mkdirSync(base, { recursive: true });
+const root = win ? base : fs.realpathSync(base);
+const at = (...p) => path.join(root, ...p);
+const sh = (c, cwd = here) => cp.execSync(c, { cwd, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1e9 });
+const step = s => console.log(`\n### ${new Date().toISOString().slice(11, 19)} ${s}`);
+fs.cpSync(path.join(here, 'ws'), at('ws'), { recursive: true });
+
+step('build the sample programs');
+sh('npm install --no-audit --no-fund --ignore-scripts', at('ws', 'vt'));
+sh('dotnet new sln -n all --format sln && dotnet sln add cs-plain cs-settings cs-tests && dotnet build all.sln -v q', at('ws'));
+
+step('download the editor and add-ons');
+const exe = await downloadAndUnzipVSCode({ version: 'stable', cachePath: at('vscode') });
+const cli = resolveCliArgsFromVSCodeExecutablePath(exe)[0];
+const install = (...x) => console.log(sh(`"${cli}" --user-data-dir "${at('install')}" --extensions-dir "${at('e')}" ${x.map(i => `--install-extension "${i}"`).join(' ')} --force`).split('\n').filter(l => /success|fail/i.test(l)).join('\n'));
+for (const n of ['addon', 'observer', 'driver']) {
+  if (n === 'driver') fs.copyFileSync(path.join(here, 'run', 'scan.js'), path.join(here, 'ext', n, 'scan.js'));
+  sh(`node "${path.join(here, 'run', 'node_modules', '@vscode', 'vsce', 'vsce')}" package --no-dependencies --allow-missing-repository -o "${at(n + '.vsix')}"`, path.join(here, 'ext', n));
+}
+install('ms-python.python', 'ms-dotnettools.csharp', 'vitest.explorer', at('observer.vsix'), at('driver.vsix'));
+
+const lines = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
+async function phase(name, extra = [], bashrc) {
+  step(`phase: ${name}`);
+  for (const d of ['u', 'h', 't', 'out']) { fs.rmSync(at(d), { recursive: true, force: true }); fs.mkdirSync(at(d)); }
+  const env = { ...process.env, EE_OUT: at('out'), EE_PHASE: name };
+  delete env.GITHUB_TOKEN; delete env.ELECTRON_RUN_AS_NODE;
+  if (win) { env.APPDATA_REAL = env.APPDATA; } else {
+    Object.assign(env, { HOME: at('h'), TMPDIR: at('t'), NUGET_PACKAGES: path.join(process.env.HOME, '.nuget', 'packages') });
+    for (const k of Object.keys(env)) if (k.startsWith('XDG_CONFIG') || k.startsWith('XDG_CACHE') || k.startsWith('XDG_DATA_HOME')) delete env[k];
+    if (process.platform === 'linux') { env.SHELL = '/bin/bash'; fs.writeFileSync(at('h', '.bashrc'), bashrc ?? fs.readFileSync('/etc/skel/.bashrc')); }
+  }
+  const roots = win ? [at('u'), at('ws'), process.env.TEMP, process.env.APPDATA] : [at('u'), at('h'), at('t'), at('ws')];
+  env.EE_ROOTS = JSON.stringify(roots);
+  const args = [at('ws'), `--user-data-dir=${at('u')}`, `--extensions-dir=${at('e')}`, '--no-sandbox', '--disable-gpu', '--password-store=basic', '--use-inmemory-secretstorage', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ...extra];
+  const p = cp.spawn(exe, args, { env, stdio: 'ignore' });
+  const code = await Promise.race([new Promise(r => p.on('exit', r)), new Promise(r => setTimeout(r, 420000, 'timed out'))]);
+  if (code === 'timed out') p.kill('SIGKILL');
+  await new Promise(r => setTimeout(r, 3000));
+  console.log('editor exit:', code);
+  for (const r of lines(at('out', 'results.jsonl'))) console.log(JSON.stringify(r));
+  console.log('-- add-on calls');
+  const calls = {}; for (const c of lines(at('out', 'addon.jsonl'))) { const k = `${c.what} ${c.name ?? ''} ${c.type ?? ''} ${c.request ?? ''} child=${c.child ?? ''}`; calls[k] = (calls[k] ?? 0) + 1; } console.log(calls);
+  console.log('-- what the second add-on sees'); const obs = {}; for (const o of lines(at('out', 'observer.jsonl'))) { const k = `${o.where} | ${o.name} | sees=${o.sees}`; obs[k] = (obs[k] ?? 0) + 1; } console.log(obs);
+  console.log('-- files holding the value after the editor closed'); console.log(JSON.stringify(scan.files([...roots, at('e')]), null, 1));
+}
+await phase('without');
+install(at('addon.vsix'));
+await phase('with');
+if (process.platform === 'linux') await phase('with, trace log, no history filter', ['--log', 'trace'], 'HISTFILESIZE=1000\n');
+install('ms-dotnettools.csdevkit');
+await phase('devkit');
+step('end');

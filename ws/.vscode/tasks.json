@@ -1,0 +1,33 @@
+{
+ "version": "2.0.0",
+ "tasks": [
+  {
+   "label": "task-shell",
+   "type": "shell",
+   "command": "node node/app.js task-shell",
+   "problemMatcher": []
+  },
+  {
+   "label": "task-process",
+   "type": "process",
+   "command": "node",
+   "args": [
+    "node/app.js",
+    "task-process"
+   ],
+   "problemMatcher": []
+  },
+  {
+   "label": "task-pre",
+   "type": "shell",
+   "command": "node node/app.js task-pre",
+   "problemMatcher": []
+  },
+  {
+   "label": "task-own-type",
+   "type": "fakeenv",
+   "command": "node node/app.js task-own-type",
+   "problemMatcher": []
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "name": "observer",
+ "publisher": "fake",
+ "version": "0.0.1",
+ "engines": {
+  "vscode": "^1.95.0"
+ },
+ "main": "./extension.js",
+ "repository": "https://example.invalid",
+ "license": "MIT",
+ "activationEvents": [
+  "onStartupFinished"
+ ]
+}

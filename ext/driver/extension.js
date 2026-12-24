@@ -1,0 +1,79 @@
+// Presses Run for each case and records what each program received.
+const vscode = require('vscode'), fs = require('fs'), path = require('path');
+const scan = require('./scan');
+const out = process.env.EE_OUT, phase = process.env.EE_PHASE, roots = JSON.parse(process.env.EE_ROOTS || '[]');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const note = o => fs.appendFileSync(path.join(out, 'results.jsonl'), JSON.stringify(o) + '\n');
+const file = n => path.join(out, n + '.json');
+const limit = (p, ms) => Promise.race([Promise.resolve(p).catch(e => 'error: ' + e.message), sleep(ms).then(() => 'no answer in ' + ms + ' ms')]);
+async function result(name, ms) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (fs.existsSync(file(name))) { await sleep(60); return JSON.parse(fs.readFileSync(file(name), 'utf8')); }
+}
+const clear = n => fs.rmSync(file(n), { force: true });
+const hold = on => on ? fs.writeFileSync(path.join(out, 'hold'), '') : fs.rmSync(path.join(out, 'hold'), { force: true });
+async function idle() { for (let i = 0; i < 60 && vscode.debug.activeDebugSession; i++) { if (i === 20) await limit(vscode.debug.stopDebugging(), 3000); await sleep(100); } await sleep(300); }
+async function press(label, name, go, { ms = 15000, live = false, restart = false } = {}) {
+  clear(name); hold(live || restart);
+  const t0 = Date.now(), started = limit(go(), ms + 3000), r = await result(name, ms);
+  note({ phase, case: label, got: r?.got ?? 'program did not run', ms: r && r.tp - t0, started: await limit(started, 4000) });
+  if (r && live) note({ phase, case: label + ' [while running]', files: scan.files(roots), commandLines: scan.commands() });
+  if (r && restart) { clear(name); await limit(vscode.commands.executeCommand('workbench.action.debug.restart'), 5000); note({ phase, case: label + ' [Restart button]', got: (await result(name, 10000))?.got ?? 'program did not run' }); }
+  hold(false); await idle();
+}
+async function all() {
+  const folder = vscode.workspace.workspaceFolders[0];
+  const debug = (name, o = {}) => press(o.label ?? name, name, () => vscode.debug.startDebugging(folder, name, { noDebug: !!o.noDebug }), o);
+  const command = (label, name, id, args = [], o) => press(label, name, () => vscode.commands.executeCommand(id, ...args), o);
+  const task = async name => press(name, name, async () => { const t = (await vscode.tasks.fetchTasks()).find(x => x.name === name); return !!await vscode.tasks.executeTask(t); });
+  if (phase === 'devkit') {
+    for (const x of ['ms-dotnettools.csharp', 'ms-dotnettools.csdevkit']) { const e = vscode.extensions.getExtension(x); note({ phase, case: x, started: await limit(e?.activate().then(() => 'active ' + e.packageJSON.version), 60000) }); }
+    await sleep(20000);
+    await press('cs-devkit (dotnet type)', 'cs-profile', () => vscode.debug.startDebugging(folder, 'cs-devkit'), { ms: 60000 });
+    for (const id of ['testing.runAll', 'testing.debugAll']) for (let i = 0; i < 2; i++) { await command('Dev Kit ' + id, 'cstest', id, [], { ms: 30000 }); if (fs.existsSync(file('cstest'))) break; }
+    return;
+  }
+  note({ phase, vscode: vscode.version, extensions: vscode.extensions.all.filter(e => !e.packageJSON.isBuiltin).map(e => e.id + ' ' + e.packageJSON.version).join(', ') });
+  await sleep(3000);
+  for (let i = 0; i < 6; i++) await debug('node');
+  await debug('node', { label: 'node Ctrl+F5 (noDebug)', noDebug: true });
+  await command('node by the F5 command', 'node', 'workbench.action.debug.start');
+  await command('node by the Ctrl+F5 command', 'node', 'workbench.action.debug.run');
+  await debug('node', { label: 'node held', restart: true });
+  await debug('node-same-name');
+  await debug('node-pretask'); note({ phase, case: 'task-pre (before node-pretask)', got: (await result('task-pre', 1000))?.got });
+  await debug('node-returns-undefined', { ms: 5000 });
+  await debug('node-returns-null', { ms: 5000 });
+  note({ phase, case: 'editors open after null', got: vscode.window.visibleTextEditors.map(e => path.basename(e.document.fileName)).join() });
+  await limit(vscode.extensions.getExtension('ms-python.python')?.activate(), 30000);
+  for (let i = 0; i < 4; i++) await debug('py', { ms: 30000, live: i === 3 });
+  await debug('py', { label: 'py Ctrl+F5 (noDebug)', noDebug: true });
+  await debug('py-internal');
+  await command('py play button (Run Python File)', 'py-play-button', 'python.execInTerminal', [vscode.Uri.joinPath(folder.uri, 'py', 'app.py')]);
+  await limit(vscode.extensions.getExtension('ms-dotnettools.csharp')?.activate(), 90000);
+  for (let i = 0; i < 4; i++) await debug('cs', { ms: 45000, restart: i === 3 });
+  await debug('cs', { label: 'cs Ctrl+F5 (noDebug)', noDebug: true });
+  await debug('cs-settings');
+  await debug('cs-terminal', { live: true });
+  for (const t of ['task-shell', 'task-process', 'task-own-type']) await task(t);
+  await task('task-own-type');
+  await limit(vscode.commands.executeCommand('testing.refreshTests'), 15000); await sleep(4000);
+  for (const id of ['testing.runAll', 'testing.debugAll']) for (let i = 0; i < 2; i++) {
+    clear('pytest'); clear('vitest'); const t0 = Date.now(); limit(vscode.commands.executeCommand(id), 30000);
+    const [a, b] = await Promise.all([result('pytest', 25000), result('vitest', 25000)]);
+    note({ phase, case: id + ' pytest', got: a?.got ?? 'program did not run', ms: a && a.tp - t0 }); note({ phase, case: id + ' vitest', got: b?.got ?? 'program did not run', ms: b && b.tp - t0 });
+    await sleep(1500); await idle(); if (a && b) break;
+  }
+  const editor = await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'cs-tests', 'Tests.cs'));
+  editor.selection = new vscode.Selection(10, 8, 10, 8);
+  for (const id of ['dotnet.test.runTestsInContext', 'dotnet.test.debugTestsInContext']) for (let i = 0; i < 3; i++) { await command(id, 'cstest', id, [], { ms: 25000 }); if (fs.existsSync(file('cstest'))) break; }
+  await debug('node-terminal', { live: true });
+  await vscode.commands.executeCommand('workbench.action.terminal.selectAll'); await vscode.commands.executeCommand('workbench.action.terminal.copySelection');
+  note({ phase, case: 'terminal screen shows the value', got: (await vscode.env.clipboard.readText()).includes(scan.value) });
+  await vscode.env.clipboard.writeText('');
+  await debug('node-throws', { ms: 5000 });
+}
+exports.activate = async () => {
+  try { await all(); } catch (e) { note({ phase, case: 'driver', got: 'error ' + e.stack }); }
+  await sleep(3000); note({ phase, case: 'done' });
+  await vscode.commands.executeCommand('workbench.action.quit');
+};

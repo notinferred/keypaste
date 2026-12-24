@@ -1,0 +1,137 @@
+{
+ "version": "0.2.0",
+ "configurations": [
+  {
+   "name": "node",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node"
+   ],
+   "console": "internalConsole"
+  },
+  {
+   "name": "node-terminal",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-terminal"
+   ],
+   "console": "integratedTerminal"
+  },
+  {
+   "name": "node-same-name",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-same-name"
+   ],
+   "console": "internalConsole",
+   "env": {
+    "FAKE_SECRET": "from-launch-json"
+   }
+  },
+  {
+   "name": "node-pretask",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-pretask"
+   ],
+   "console": "internalConsole",
+   "preLaunchTask": "task-pre"
+  },
+  {
+   "name": "node-returns-undefined",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-returns-undefined"
+   ],
+   "console": "internalConsole"
+  },
+  {
+   "name": "node-returns-null",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-returns-null"
+   ],
+   "console": "internalConsole"
+  },
+  {
+   "name": "node-throws",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-throws"
+   ],
+   "console": "internalConsole"
+  },
+  {
+   "name": "py",
+   "type": "debugpy",
+   "request": "launch",
+   "program": "${workspaceFolder}/py/app.py",
+   "args": [
+    "py"
+   ]
+  },
+  {
+   "name": "py-internal",
+   "type": "debugpy",
+   "request": "launch",
+   "program": "${workspaceFolder}/py/app.py",
+   "args": [
+    "py-internal"
+   ],
+   "console": "internalConsole"
+  },
+  {
+   "name": "cs",
+   "type": "coreclr",
+   "request": "launch",
+   "program": "${workspaceFolder}/cs-plain/bin/Debug/net10.0/cs-plain.dll",
+   "args": [
+    "cs"
+   ],
+   "cwd": "${workspaceFolder}/cs-plain",
+   "console": "internalConsole"
+  },
+  {
+   "name": "cs-settings",
+   "type": "coreclr",
+   "request": "launch",
+   "program": "${workspaceFolder}/cs-settings/bin/Debug/net10.0/cs-settings.dll",
+   "args": [
+    "cs-settings"
+   ],
+   "cwd": "${workspaceFolder}/cs-settings",
+   "console": "internalConsole"
+  },
+  {
+   "name": "cs-terminal",
+   "type": "coreclr",
+   "request": "launch",
+   "program": "${workspaceFolder}/cs-plain/bin/Debug/net10.0/cs-plain.dll",
+   "args": [
+    "cs-terminal"
+   ],
+   "cwd": "${workspaceFolder}/cs-plain",
+   "console": "integratedTerminal"
+  },
+  {
+   "name": "cs-devkit",
+   "type": "dotnet",
+   "request": "launch",
+   "projectPath": "${workspaceFolder}/cs-settings/cs-settings.csproj"
+  }
+ ]
+}
