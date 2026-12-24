@@ -733,7 +733,9 @@
   <data name="ShareNotOpenedYet" xml:space="preserve"><value>Not opened yet</value></data>
   <data name="ShareOpenedByValueOnValue" xml:space="preserve"><value>Opened by {0} · {1}</value></data>
   <data name="ShareOpenedNotSignedInOnValue" xml:space="preserve"><value>Opened (not signed in) · {0}</value></data>
-  <data name="ShareOpenedLastView" xml:space="preserve"><value>Opened from a keypaste link. This was its last view.</value></data>
+  <data name="ShareOpenedLastView" xml:space="preserve"><value>This was its last view.</value></data>
+  <data name="OpenedFromAKeypasteLink" xml:space="preserve"><value>Opened from a keypaste link.</value></data>
+  <data name="SharingIsUnavailable" xml:space="preserve"><value>Sharing is unavailable. Nothing was shared.</value></data>
   <data name="ShareUsedUpLogin" xml:space="preserve"><value>The link is used up. Close without saving and this login is gone.</value></data>
   <data name="ShareUsedUpItem" xml:space="preserve"><value>The link is used up. Close without saving and this item is gone.</value></data>
   <data name="ShareOpenedOneMore" xml:space="preserve"><value>It opens once more. Copy what you need or add it to a vault.</value></data>
@@ -1569,7 +1571,7 @@
   <data name="ItemsGoIntoFolderValueOne" xml:space="preserve"><value>{0} item goes into the folder {1}.</value></data>
   <data name="VariablesFromItemValue" xml:space="preserve"><value>From {0}, in the {1} vault.</value></data>
   <data name="ItemsComeIntoValue" xml:space="preserve"><value>Items come into the {0} vault.</value></data>
-  <data name="ExportVaultValue" xml:space="preserve"><value>Export {0} vault</value></data>
+  <data name="ExportVaultValue" xml:space="preserve"><value>Export {0}</value></data>
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
   <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>

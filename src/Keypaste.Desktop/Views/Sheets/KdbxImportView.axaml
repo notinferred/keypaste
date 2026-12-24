@@ -174,7 +174,7 @@
           <TextBlock Classes="sheets-note" Text="{Binding SkippedText}" IsVisible="{Binding HasSkipped}" />
 
           <!-- Opening the file in its place: what that does to the vault open now, said before it is done. -->
-          <TextBlock Classes="sheets-line" ctl:MachineRuns.InText="True" Text="{Binding InPlaceNote}" IsVisible="{Binding KeepEditingInPlace}" />
+          <TextBlock Classes="sheets-line" ctl:MachineRuns.Words="{Binding FileName}" Text="{Binding InPlaceNote}" IsVisible="{Binding KeepEditingInPlace}" />
 
           <TextBlock Classes="fw-help error"
                      ctl:MachineRuns.InText="True"

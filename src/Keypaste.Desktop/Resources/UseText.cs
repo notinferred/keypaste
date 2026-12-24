@@ -104,7 +104,7 @@ internal static class UseText
     internal static string VariablesFromItem(string item, string vault) =>
         string.Format(CultureInfo.CurrentCulture, Strings.VariablesFromItemValue, EntryNameSanitizer.Sanitize(item).Text, vault);
 
-    /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
+    /// <summary>The export sheet's title: <c>Export Personal</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
 
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
@@ -295,13 +295,19 @@ internal static class UseText
         ? Strings.ShareOpensOnce
         : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpensValueMoreTimes, left);
 
-    /// <summary>What the receive sheet says once it opened: whether the link opens again, and to keep what is needed.</summary>
-    internal static string ShareOpenedNote(int left) => left switch
+    /// <summary>What the receive sheet says once it opened: who sent it, whether the link opens again, and to keep what is needed.</summary>
+    internal static string ShareOpenedNote(int left, string from)
     {
-        <= 0 => Strings.ShareOpenedLastView,
-        1 => Strings.ShareOpenedOneMore,
-        _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
-    };
+        var views = left switch
+        {
+            <= 0 => Strings.ShareOpenedLastView,
+            1 => Strings.ShareOpenedOneMore,
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
+        };
+        var lead = from.Length > 0 ? $"{from}." : Strings.OpenedFromAKeypasteLink;
+        return $"{lead} {views}";
+    }
+
 
     /// <summary>What closing loses once a share's last view is spent.</summary>
     internal static string ShareUsedUp(bool isLogin) => isLogin ? Strings.ShareUsedUpLogin : Strings.ShareUsedUpItem;

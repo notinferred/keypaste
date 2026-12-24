@@ -23,7 +23,6 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     private readonly TermsGate? _terms;
     private CancellationTokenSource? _wait;
     private LoginStarted? _started;
-    private string _sentTo = string.Empty;
     private bool _disposed;
     private int _sends;
 
@@ -40,7 +39,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         _clock = clock;
         _terms = terms;
         SendCommand = new AsyncRelayCommand(SendFirstAsync, () => !unavailable && !IsSending && !IsWaiting && Email.Trim().Length > 0);
-        SendAgainCommand = new AsyncRelayCommand(() => SendAsync(_sentTo), () => !IsSending && IsWaiting);
+        SendAgainCommand = new AsyncRelayCommand(() => SendAsync(SentTo), () => !IsSending && IsWaiting);
         StopCommand = new RelayCommand(Stop, () => IsWaiting);
         ConfirmCodeCommand = new AsyncRelayCommand(ConfirmCodeAsync, () => IsWaiting && TypedCode.Trim().Length > 0);
     }
@@ -75,6 +74,10 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     /// <summary>What the waiting line says: open the link sent to the address on this computer.</summary>
     [ObservableProperty]
     internal partial string WaitingText { get; private set; } = string.Empty;
+
+    /// <summary>The address the link went to, which <see cref="WaitingText"/> names.</summary>
+    [ObservableProperty]
+    internal partial string SentTo { get; private set; } = string.Empty;
 
     /// <summary>Waiting…, and how long the link lasts.</summary>
     [ObservableProperty]
@@ -171,8 +174,8 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
 
         StopWaiting();
         Error = null;
-        _sentTo = email.Trim();
-        WaitingText = UseText.SignInWaiting(_sentTo);
+        SentTo = email.Trim();
+        WaitingText = UseText.SignInWaiting(SentTo);
         TypedCode = string.Empty;
         if (_started is { } replaced)
         {

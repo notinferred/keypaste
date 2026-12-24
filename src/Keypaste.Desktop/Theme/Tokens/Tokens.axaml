@@ -1223,7 +1223,9 @@
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
   <Thickness x:Key="KpSheetsOptionsMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetsOptionHeight">40</x:Double>
-  <Thickness x:Key="KpSheetsFormatPad">10,8</Thickness>
+  <Thickness x:Key="KpSheetsFormatPad">12</Thickness>
+  <Thickness x:Key="KpSheetsPlainRowPad">0,5</Thickness>
+  <Thickness x:Key="KpSheetsPlainRowsRule">0,0,0,1</Thickness>
   <Thickness x:Key="KpSheetsScrollOutset">-4,-4,-12,-4</Thickness>
   <Thickness x:Key="KpSheetsScrollInset">4,4,12,4</Thickness>
   <Thickness x:Key="KpSheetsScrollRingMargin">-8,4,-8,0</Thickness>
