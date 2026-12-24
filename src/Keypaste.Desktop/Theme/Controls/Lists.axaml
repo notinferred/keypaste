@@ -343,7 +343,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.place-mark">
-    <Setter Property="Margin" Value="{DynamicResource KpPlaceMarkMargin}" />
+    <Setter Property="Margin" Value="{DynamicResource KpPlaceCountMargin}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <!-- The + beside Projects' label: a 20 target, its 12 icon over the counts' column and centred on the label, muted. -->

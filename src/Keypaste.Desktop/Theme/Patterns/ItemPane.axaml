@@ -20,7 +20,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
 
-  <!-- The title's cells, read and edited, each as tall as its face's normal line, as the design sets a title's: Gantari's 24 at 20, JetBrains Mono's 26.4, so the line under it sits as drawn. -->
+  <!-- The title's cells, read and edited, each as tall as its face's normal line, as the design sets a title's: Gantari's 24 at 20, JetBrains Mono's 26, so the line under it sits as drawn. -->
   <Style Selector="Panel.title-cells > ctl|FieldCell">
     <Setter Property="Height" Value="{StaticResource KpTitleLineHeight}" />
   </Style>
@@ -110,6 +110,9 @@
   <Style Selector="Border.fields:not(.empty-stage) ctl|FieldRow.item-field /template/ Border#Rule">
     <Setter Property="IsVisible" Value="True" />
     <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpItemRowColumnsMargin}" />
   </Style>
   <Style Selector="Border.fields:not(.empty-stage) ctl|FieldRow.item-field.editing:focus-within /template/ Border#Rule,
                    Border.fields:not(.empty-stage) ctl|FieldRow.item-field.draft:focus-within /template/ Border#Rule,
@@ -350,6 +353,10 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <!-- An agent line: the mark, 8, then who, when and how often, its words giving way at the line's end. -->
+  <!-- The turned mark's corner reaches past the lines' edge. -->
+  <Style Selector="ItemsControl.agent-lines">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
   <Style Selector="DockPanel.agent-line > Border.agent-mark">
     <Setter Property="Margin" Value="{StaticResource KpAgentLineMark}" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -435,8 +442,8 @@
   <Style Selector="TextBlock.save-line">
     <Setter Property="Margin" Value="{StaticResource KpSaveLineMargin}" />
   </Style>
-  <!-- A form's lines and its buttons, and the pane's forms, 8 apart. -->
-  <Style Selector="StackPanel.form-body, StackPanel.pane-forms">
+  <!-- A form's lines and its buttons, 8 apart. -->
+  <Style Selector="StackPanel.form-body">
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
   <Style Selector="StackPanel.form-buttons">

@@ -58,6 +58,14 @@
         <!-- The keys as the app writes every shortcut, in place of the text Fluent's template gives. -->
         <Setter Property="ctl:MenuKeys.Of" Value="{Binding $parent[MenuItem].InputGesture}" />
       </Style>
+      <!-- What opens a further menu ends in the same small, dim arrow as every menu button. -->
+      <Style Selector="^:not(:separator) /template/ Path#PART_ChevronPath">
+        <Setter Property="Data" Value="{StaticResource Icon.chevron-right}" />
+        <Setter Property="Width" Value="{StaticResource KpSubmenuArrowWidth}" />
+        <Setter Property="Height" Value="{StaticResource KpSubmenuArrowHeight}" />
+        <Setter Property="Fill" Value="Transparent" />
+        <Setter Property="Stroke" Value="{DynamicResource KpDim}" />
+      </Style>
       <!-- A menu whose rows show no shortcut keeps no column for them, so a state reaches the row's end. -->
       <Style Selector="^.no-keys /template/ TextBlock#PART_InputGestureText">
         <Setter Property="IsVisible" Value="False" />

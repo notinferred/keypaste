@@ -222,6 +222,9 @@
   <x:Double x:Key="KpIconSizeHover">14</x:Double>
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
   <x:Double x:Key="KpIconStroke">1.6</x:Double>
+  <!-- A chevron's own shape at 12, for the one a menu's template draws as a path. -->
+  <x:Double x:Key="KpSubmenuArrowWidth">4</x:Double>
+  <x:Double x:Key="KpSubmenuArrowHeight">7</x:Double>
   <!-- A field's name column: its width, the least and the most a person can drag it to, and the row width under which an adaptive row puts the name above. -->
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
   <x:Double x:Key="KpNameColumnLeast">80</x:Double>
@@ -399,7 +402,7 @@
   <x:Double x:Key="KpHealthGap">14</x:Double>
   <x:Double x:Key="KpItemHeadingSpacing">4</x:Double>
   <x:Double x:Key="KpTitleLineHeight">24</x:Double>
-  <x:Double x:Key="KpTitleLineHeightMono">26.4</x:Double>
+  <x:Double x:Key="KpTitleLineHeightMono">26</x:Double>
   <x:Double x:Key="KpNewTitleHeight">26</x:Double>
   <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
   <x:Double x:Key="KpValueCellHeight">28</x:Double>
@@ -407,6 +410,8 @@
        and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value. -->
   <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
+  <!-- An item's row holds its line at its foot, so what it says is centred over the line. -->
+  <Thickness x:Key="KpItemRowColumnsMargin">0,4,0,6</Thickness>
   <!-- A row on the pane fills and outlines 12 past each side, so its words keep the pane's edge. -->
   <Thickness x:Key="KpFieldRowReach">-12,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
@@ -442,7 +447,7 @@
   <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
-  <x:Double x:Key="KpHealthHeight">18</x:Double>
+  <x:Double x:Key="KpHealthHeight">17</x:Double>
   <!-- The item pane's column, its header and the note above the rows: the pane's 36 at each side, the header 30 down and 18 over the rows. -->
   <Thickness x:Key="KpItemHeaderPad">36,30,36,18</Thickness>
   <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
@@ -926,7 +931,6 @@
   <Thickness x:Key="KpSegmentedInset">2</Thickness>
   <Thickness x:Key="KpPlaceIconMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
-  <Thickness x:Key="KpPlaceMarkMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpRailMarkMargin">0,6,6,0</Thickness>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>
   <CornerRadius x:Key="KpSegmentedCornerRadius">12</CornerRadius>

@@ -166,6 +166,7 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpTitleLineHeightMono}" />
   </Style>
   <!-- A key beside a hover button's word, such as ⌘R, dim and small. -->
   <Style Selector=":is(TextBlock).key-hint">
