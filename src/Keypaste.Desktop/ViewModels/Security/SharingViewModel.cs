@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.ViewModels.Security;
 /// The Sharing screen: the links made from this vault, and the form that makes one.
 /// </summary>
 /// <remarks>
-/// The link carries the key, which keypaste does not keep, so the sheet that made it shows it until Done, with Copy, and the
+/// The link carries the key, which keypaste does not keep, so the sheet that made it shows it until it closes, with Copy link, and the
 /// list of links can never show it again. It goes to the clipboard as every copied value does, cleared by the same countdown.
 /// Everything read out of the vault goes on <see cref="Dispose"/>, which the shell calls on every lock. Nothing is asked of
 /// the network because the screen opened: statuses and who opened each link are checked on request, and whether the share
@@ -46,7 +46,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="showToast">Says what a share or revocation did.</param>
     /// <param name="unavailable">Why no link can be made from here at all, such as an endpoint that did not resolve, or null.</param>
     /// <param name="what">The entry an item's Share… opened this for, fixed for the dialog; null for Settings' list of links.</param>
-    /// <param name="cancel">What the dialog's Cancel and Done do.</param>
+    /// <param name="cancel">What the dialog's Cancel and Close do.</param>
     /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
     /// <param name="terms">Asks for the terms of use before a link on keypaste.com is made or signed in for; null asks nothing.</param>
     internal SharingViewModel(
@@ -71,15 +71,23 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         unavailable ??= session.Internet.IsOffline ? Sentence(InternetAccess.OfflineMessage) : null;
         _cannotShare = unavailable is not null;
         Passphrase = new SecretField(clipboard);
-        Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+        ChosenPassphrase = new SecretFieldReveal(Passphrase);
         MadePassphrase = new SecretField(clipboard);
         ShownPassphrase = new SecretFieldReveal(MadePassphrase);
         CancelCommand = new RelayCommand(() => cancel?.Invoke());
-        DoneCommand = new RelayCommand(() => cancel?.Invoke());
         CopyLinkCommand = new AsyncRelayCommand(() => Link is { } link ? CopyLinkAsync(link) : Task.CompletedTask);
         CopyPassphraseCommand = new AsyncRelayCommand(() => MadePassphrase.HasValue ? CopyPassphraseAsync(MadePassphrase.Compose()) : Task.CompletedTask);
 
-        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && Unavailable is null && !NeedsAccount && (_item is null || Contents is not null));
+        CreateCommand = new AsyncRelayCommand(CreateAsync, () => SelectedWhat is not null && PassphraseFits && Unavailable is null && !NeedsAccount && (_item is null || Contents is not null));
+        Passphrase.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SecretField.MaskedLength))
+            {
+                OnPropertyChanged(nameof(PassphraseRule));
+                CreateCommand.NotifyCanExecuteChanged();
+                RetryCommand.NotifyCanExecuteChanged();
+            }
+        };
         RevokeCommand = new AsyncRelayCommand(RevokeAsync, () => Selected is not null);
         RevokeRowCommand = new RelayCommand<SharingRow>(row =>
         {
@@ -125,6 +133,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>What the Views control offers.</summary>
     internal IReadOnlyList<int> ViewChoices => ViewOptions;
+
+    /// <summary>What the Passphrase control offers.</summary>
+    internal IReadOnlyList<SharePassphraseChoice> PassphraseChoices => SharePassphraseChoice.All;
 #pragma warning restore CA1822
 
     /// <summary>The links made from this vault, soonest to expire first.</summary>
@@ -313,23 +324,77 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     internal partial int Views { get; set; } = 1;
 
-    /// <summary>The link Create made, shown until Done; keypaste keeps no key, so nothing can show it again.</summary>
+    /// <summary>Whether the link needs a passphrase too, and whose; none each time the sheet opens. Another choice starts from an empty one.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMade), nameof(ShowsForm), nameof(ConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(GeneratesPassphrase), nameof(TypesPassphrase), nameof(PassphraseRule), nameof(WhoOpensIt))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(RetryCommand))]
+    internal partial SharePassphraseChoice PassphraseChoice { get; set; } = SharePassphraseChoice.None;
+
+    internal bool GeneratesPassphrase => PassphraseChoice == SharePassphraseChoice.Generated;
+
+    internal bool TypesPassphrase => PassphraseChoice == SharePassphraseChoice.Typed;
+
+    private bool NeedsPassphrase => GeneratesPassphrase || TypesPassphrase;
+
+    partial void OnPassphraseChoiceChanged(SharePassphraseChoice value)
+    {
+        Passphrase.Clear();
+
+        if (GeneratesPassphrase)
+        {
+            Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+        }
+    }
+
+    /// <summary>What the passphrase being typed still needs, or null when it can seal a link.</summary>
+    internal string? PassphraseRule =>
+        !TypesPassphrase ? null
+        : !Passphrase.Meets(ShareCrypto.AcceptsPassphrase) ? Strings.SharePassphraseCharacters
+        : !Passphrase.Meets(ShareService.IsValidPassphrase) ? UseText.SharePassphraseLength(ShareService.MinimumPassphraseLength)
+        : null;
+
+    // Asked of a generated one too: a sheet closed while its link waits on the terms has wiped it, and an empty one would seal nothing.
+    private bool PassphraseFits => !NeedsPassphrase || Passphrase.Meets(ShareService.IsValidPassphrase);
+
+    /// <summary>Who can open the link as chosen and, once it is made, that nothing can show it again.</summary>
+    internal string WhoOpensIt => (IsMade, IsMade ? MadePassphrase.HasValue : NeedsPassphrase) switch
+    {
+        (false, false) => Strings.ShareOpensWithLink,
+        (false, true) => Strings.ShareOpensWithLinkAndPassphrase,
+        (true, false) => Strings.ShareMadeWithLink,
+        (true, true) => Strings.ShareMadeWithLinkAndPassphrase,
+    };
+
+    /// <summary>The link Create made, shown until the sheet closes; keypaste keeps no key, so nothing can show it again.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMade), nameof(ShowsForm), nameof(ConfirmCommand), nameof(HasMadePassphrase), nameof(WhoOpensIt), nameof(ShownLink))]
     internal partial string? Link { get; private set; }
+
+    /// <summary>What draws the made link, as a secret is drawn: a link without a passphrase opens the item by itself.</summary>
+    internal IRevealSource? ShownLink => Link is { } link ? new MadeLink(link) : null;
 
     /// <summary>Whether a link was made, so the sheet shows it in place of its form.</summary>
     internal bool IsMade => Link is not null;
 
-    /// <summary>The made link's terms: "Opens once. Expires in 24 hours."</summary>
+    /// <summary>What the made link carries: "Whole item · 6 fields", or its one field.</summary>
     [ObservableProperty]
-    internal partial string MadeTerms { get; private set; } = string.Empty;
+    internal partial string MadeWhat { get; private set; } = string.Empty;
+
+    /// <summary>How long the made link opens for.</summary>
+    [ObservableProperty]
+    internal partial string MadeExpires { get; private set; } = string.Empty;
+
+    /// <summary>How many times the made link opens.</summary>
+    [ObservableProperty]
+    internal partial string MadeViews { get; private set; } = string.Empty;
 
     /// <summary>Copies the made link again, as any value is copied.</summary>
     internal AsyncRelayCommand CopyLinkCommand { get; }
 
-    /// <summary>The made link's passphrase, wiped at Done; shown masked beside the link until revealed, to send another way.</summary>
+    /// <summary>The made link's passphrase, empty where it has none and wiped as the sheet closes; shown masked beside the link until revealed, to send another way.</summary>
     internal SecretField MadePassphrase { get; }
+
+    internal bool HasMadePassphrase => MadePassphrase.HasValue;
 
     /// <summary>What the masked passphrase beside the link draws when revealed.</summary>
     internal IRevealSource ShownPassphrase { get; }
@@ -337,14 +402,14 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Copies the made link's passphrase, as any value is copied.</summary>
     internal AsyncRelayCommand CopyPassphraseCommand { get; }
 
-    /// <summary>Closes the sheet once the link is made; the link keeps working.</summary>
-    internal RelayCommand DoneCommand { get; }
-
     /// <summary>
-    /// The passphrase the next link is sealed with, six generated words, sent to the recipient separately:
-    /// the link alone then grants only its views, and the passphrase check comes only with a spent one (THREATS T-33).
+    /// The passphrase the next link is sealed with, generated or typed, sent to the recipient separately; empty for a link that opens
+    /// alone. With one, the link alone grants only its views, and the passphrase check comes only with a spent one (THREATS T-33).
     /// </summary>
     internal SecretField Passphrase { get; }
+
+    /// <summary>What the masked passphrase on the form draws when revealed.</summary>
+    internal IRevealSource ChosenPassphrase { get; }
 
     /// <summary>A calm sentence when something did not work, or null.</summary>
     [ObservableProperty]
@@ -365,9 +430,9 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Whether the dialog shows its form: signed in, and before the link is made.</summary>
     internal bool ShowsForm => !NeedsAccount && !IsMade;
 
-    /// <summary>What Return presses: Done once the link is made, Send sign-in link while signing in, Create and copy link otherwise.</summary>
+    /// <summary>What Return presses: Copy link once the link is made, Send sign-in link while signing in, Create and copy link otherwise.</summary>
     internal System.Windows.Input.ICommand? ConfirmCommand =>
-        IsMade ? DoneCommand
+        IsMade ? CopyLinkCommand
         : !NeedsAccount ? CreateCommand
         : SignIn is { IsWaiting: false } signIn ? signIn.SendCommand
         : null;
@@ -386,7 +451,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <summary>Uploads the share and copies its link.</summary>
     internal AsyncRelayCommand CreateCommand { get; }
 
-    /// <summary>Closes the Share… dialog: before Create it makes no link, and after it the link keeps working, as Done does.</summary>
+    /// <summary>Closes the Share… dialog: before Create it makes no link, and after it the link keeps working.</summary>
     internal RelayCommand CancelCommand { get; }
 
     /// <summary>Revokes the selected link and forgets it.</summary>
@@ -443,6 +508,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // The passphrase can change while the terms are asked, and Try again comes here too. One wiped since would leave the link without any.
+        if (!PassphraseFits)
+        {
+            return;
+        }
+
         // Borrowed after the terms are answered, so the link is made from the copy open then.
         using var read = _session.Read();
 
@@ -453,7 +524,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         var unlock = _session.Lifetime;
-        using var passphrase = Buffer(Passphrase);
+        using var passphrase = NeedsPassphrase ? Buffer(Passphrase) : null;
+        var what = IsWholeItem ? UseText.SharedWhole(FieldChoices.Count) : OneField?.Label ?? string.Empty;
         var request = new ShareRequest(entry, contents, TtlOf(_ttl), Views, passphrase, null);
         var outcome = await _service.CreateAsync(vault, request, CancellationToken.None).ConfigureAwait(true);
 
@@ -483,14 +555,21 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
         // The link stays on screen, so one the clipboard would not take is still there to copy.
         var info = outcome.Info!;
-        MadeTerms = UseText.ShareTerms(info.Views, info.Expires - info.Created);
-        Link = outcome.Link;
+        MadeWhat = what;
+        MadeExpires = UseText.ShareTimeLeft(info.Expires - info.Created);
+        MadeViews = UseText.Count(info.Views);
         MadePassphrase.Clear();
-        MadePassphrase.TakeFrom(Passphrase);
-        Passphrase.Clear();
 
-        // A link made next gets its own passphrase, never this one again.
-        Passphrase.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+        // The one that sealed the link, whatever the form was changed to while it was made.
+        if (passphrase is not null)
+        {
+            MadePassphrase.TakeGenerated(passphrase);
+        }
+
+        // A link made next starts from none, never this one again.
+        Passphrase.Clear();
+        PassphraseChoice = SharePassphraseChoice.None;
+        Link = outcome.Link;
         await CopyLinkAsync(outcome.Link!).ConfigureAwait(true);
 
         if (_item is null)
@@ -511,12 +590,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Error = _clipboard.Failure is null ? null : Strings.ThePassphraseCouldNotBeCopied;
     }
 
-    /// <summary>Makes the link again after the share server said it was unavailable.</summary>
-    [RelayCommand]
+    /// <summary>Makes the link again after the share server said it was unavailable, by Create itself, so the two never run at once.</summary>
+    [RelayCommand(CanExecute = nameof(PassphraseFits))]
     private Task RetryAsync()
     {
         Unavailable = null;
-        return CreateAsync();
+        return CreateCommand.ExecuteAsync(null);
     }
 
     private void Confirm(string? id) => Rows = [.. Rows.Select(row => row with { IsConfirming = row.Id == id })];
