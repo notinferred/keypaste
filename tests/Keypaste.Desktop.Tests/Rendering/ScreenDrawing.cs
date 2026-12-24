@@ -2242,7 +2242,7 @@ internal static partial class ScreenDrawing
 
         Wait(shell.Shell.Recommendations.Checking);
         shell.Show<RecommendationsViewModel>(DestinationKind.Recommendations);
-        var settingsWidth = shell.Window.Width;
+        var (settingsWidth, settingsHeight) = (shell.Window.Width, shell.Window.Height);
         shell.Window.Height = 1400;
         Save(shell.Window, output, "12h-recommendations-same-name");
 
@@ -2257,6 +2257,12 @@ internal static partial class ScreenDrawing
         Assert.Equal(2, trash.Rows.Count(row => row.Title == "Forum"));
         shell.Window.Width = settingsWidth;
         Save(shell.Window, output, "12i-trash-same-name");
+
+        shell.Window.Height = settingsHeight;
+        trash.SelectedRows.Clear();
+        trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
+        trash.PurgeCommand.Press();
+        Save(shell.Window, output, "12j-trash-same-name-confirm");
     }
 
     private static void DrawTerms(string output)
