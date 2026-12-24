@@ -95,7 +95,7 @@ An identity's title, such as Dr, is Name title, because Title is KeePass's stand
 
 **Protection.** A field's type, below, decides whether it is protected. A field with no type gets keypaste's guess when the vault unlocks, safe-first: Text for an unprotected field named one of the set's plain fields above, spelled exactly, and never a type shown in the clear for a protected one, because KeePass items often keep a secret in an unprotected field. A name only one kind's set holds, such as a card's Brand or an identity's Company, is plain only on an item of that kind.
 
-**Line breaks.** A value the file keeps as plain text, such as an item's notes, is saved with `\n` for each line break, since XML reads `\r\n` and a lone `\r` as `\n`. A protected value, such as a private key or a Note, is written as bytes and keeps its own.
+**Line breaks.** A value the file keeps as plain text, such as an item's notes, is saved with `\n` for each line break, since XML reads `\r\n` and a lone `\r` as `\n`. A protected value, such as a private key or a Note, is written as bytes and keeps its own. A `.env` value that spells out `\r` and is kept as a plain type, such as Text, is saved with `\n` too. The field keeps its type.
 
 Importers map other managers' names into this set: Bitwarden's Expiration month and Expiration year become one Expiration date, and its Address 1, 2 and 3 become the lines of one Address. An item written before these names keeps its own: keypaste never renames an item's fields unasked.
 

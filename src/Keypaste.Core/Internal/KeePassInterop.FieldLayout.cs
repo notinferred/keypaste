@@ -152,6 +152,23 @@ internal sealed partial class KeePassInterop
         WriteStored(entry, kept);
     }
 
+    /// <summary>Which of these fields still hold the value their stored fingerprint was taken of.</summary>
+    private static List<string> MatchingFingerprints(PwEntry entry, IReadOnlyList<string> names) =>
+    [
+        .. (ReadStored(entry) ?? [])
+            .Where(field => names.Contains(field.Name, StringComparer.Ordinal) && IsHeld(entry, field.Name) && string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal))
+            .Select(field => field.Name),
+    ];
+
+    /// <summary>Takes these fields' fingerprints again of the values they hold now, keeping the rest of the stored layout as written.</summary>
+    private static void RenewFingerprints(PwEntry entry, List<string> names)
+    {
+        if (names.Count > 0)
+        {
+            WriteStored(entry, ReadStored(entry)!.Select(field => names.Contains(field.Name) ? field with { Fingerprint = FingerprintOf(entry, field.Name) } : field));
+        }
+    }
+
     private static void WriteStored(PwEntry entry, IEnumerable<StoredField> fields)
     {
         ArrayBufferWriter<byte> buffer = new();

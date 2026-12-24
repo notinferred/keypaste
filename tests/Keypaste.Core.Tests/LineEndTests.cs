@@ -1,7 +1,9 @@
 using System.Text;
 using KeePassLib;
 using KeePassLib.Security;
+using Keypaste.Core.Approval;
 using Keypaste.Core.Import;
+using Keypaste.Core.Internal;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -97,6 +99,90 @@ public sealed class LineEndTests : IDisposable
         Assert.Equal("a\nb\nc", reopened.ReadField(_item, "Plain"));
     }
 
+    /// <summary>A type shown in the clear holds for the value keypaste typed, and the file's line ends are the same value: the type stays, in the item and in a version put back.</summary>
+    [Theory]
+    [InlineData(FieldType.Text)]
+    [InlineData(FieldType.Url)]
+    [InlineData(FieldType.Email)]
+    [InlineData(FieldType.Date)]
+    [InlineData(FieldType.Checkbox)]
+    public void A_plain_field_keeps_its_type_when_it_takes_the_files_line_ends(FieldType type)
+    {
+        using (var vault = Open())
+        {
+            vault.SetFields(_item, [new FieldWrite("Region", "old\r\nlines", Protect: false, Type: type), new FieldWrite("Other", "x", Type: FieldType.Secret)]);
+            vault.SetFields(_item, [new FieldWrite("Region", "new\r\nlines\r", Protect: false, Type: type)]);
+            vault.Save();
+            Assert.Equal((type, false), TypeOf(vault, _item, "Region"));
+        }
+
+        using var reopened = Open();
+        Assert.Equal((type, false), TypeOf(reopened, _item, "Region"));
+        Assert.Equal((FieldType.Secret, true), TypeOf(reopened, _item, "Other"));
+
+        var versions = reopened.ReadHistory(_item)!;
+        var old = versions.Single(version => version.CustomFields.Any(field => field.Name == "Region"));
+        Assert.True(reopened.RestoreRevision(_item, versions.ToList().IndexOf(old)));
+        Assert.Equal("old\nlines", reopened.ReadField(_item, "Region"));
+        Assert.Equal((type, false), TypeOf(reopened, _item, "Region"));
+    }
+
+    [Fact]
+    public void A_project_variable_and_an_identitys_address_keep_their_types()
+    {
+        EntryName variable = new("env/shop", "BANNER");
+        EntryName identity = new("work", "sam");
+
+        using (var vault = Open())
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = variable.GroupPath, Title = variable.Title, Username = "", Password = "", Notes = "" });
+            vault.SetFields(variable, [new FieldWrite("BANNER", "one\r\ntwo", Protect: false, Type: FieldType.Text)]);
+            vault.AddEntry(new VaultEntry { GroupPath = identity.GroupPath, Title = identity.Title, Username = "", Password = "", Notes = "", Kind = ItemKind.Identity });
+            vault.SetFields(identity, [new FieldWrite(KindFieldNames.Address, "1 High Street\r\nLeeds", Protect: false, Type: FieldType.Text)]);
+            vault.Save();
+        }
+
+        using var reopened = Open();
+        Assert.Equal((FieldType.Text, false), TypeOf(reopened, variable, "BANNER"));
+        Assert.Equal((FieldType.Text, false), TypeOf(reopened, identity, KindFieldNames.Address));
+    }
+
+    /// <summary>Who typed or supplied a value is bound to that value too, and still holds for it with the file's line ends.</summary>
+    [Fact]
+    public void A_value_an_agent_supplied_or_asked_for_still_says_so()
+    {
+        TypedMark mark = new("claude-code", "Claude Code", new DateOnly(2027, 1, 2));
+
+        using (var vault = Open())
+        {
+            vault.EditItem(_item, new ItemEdit { Notes = "one\r\ntwo" });
+            vault.SetFields(_item, [new FieldWrite("Region", "one\r\ntwo", Protect: false, Type: FieldType.Text)]);
+            vault.MarkSuppliedBy(_item, PwDefs.NotesField, mark);
+            vault.MarkTypedFor(_item, "Region", mark);
+            vault.Save();
+        }
+
+        using var reopened = Open();
+        Assert.Equal(mark, reopened.SuppliedBy(_item, PwDefs.NotesField));
+        Assert.Equal(mark, reopened.TypedFor(_item, "Region"));
+        Assert.Null(reopened.SuppliedBy(_item, "Region"));
+    }
+
+    /// <summary>A value another program put there never had the type, and changing its line ends gives it none.</summary>
+    [Fact]
+    public void A_type_that_no_longer_held_is_not_brought_back()
+    {
+        const string stored = """[{"name":"Region","type":"text","fingerprint":"AAAAAAAAAAAAAAAAAAAAAA=="}]""";
+        PwEntry entry = new(true, true);
+        entry.Strings.Set("Region", new ProtectedString(false, "one\r\ntwo"));
+        entry.CustomData.Set("keypaste.fields", stored);
+
+        KeePassInterop.GiveLineEndsTheFileKeeps(entry, ["Region"]);
+
+        Assert.Equal("one\ntwo", entry.Strings.ReadSafe("Region"));
+        Assert.Equal(stored, entry.CustomData.Get("keypaste.fields"));
+    }
+
     /// <summary>
     /// A file whose notes are protected, as KeePass on Windows writes one with that setting on, brings their <c>\r\n</c> in, in the item and its
     /// versions. KeePassLib writes them in plain text again, so any save has to give them the file's line ends, and changes nothing else.
@@ -161,6 +247,12 @@ public sealed class LineEndTests : IDisposable
         File.WriteAllText(path, $"url,username,password,totp,extra,name,grouping,fav\r\nhttps://example.com,sam,p,,\"{notes}\",new,,0\r\n", new UTF8Encoding(false));
         using var source = ExportImport.Open(path, ExportImport.Readers)!;
         source.Commit(vault, source.Plan(vault, "LastPass"), saving => saving.Save());
+    }
+
+    private static (FieldType? Type, bool Hidden) TypeOf(Vault vault, EntryName name, string field)
+    {
+        var held = vault.Fields(name)!.Single(held => held.Name == field);
+        return (held.Type, FieldTypes.StartsHidden(held, vault.Find(name)!.Kind));
     }
 
     private Vault Open() => ClaimedVault.Open(VaultPath, _master, _clock);

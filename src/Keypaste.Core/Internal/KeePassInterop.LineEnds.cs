@@ -17,12 +17,34 @@ internal sealed partial class KeePassInterop
     {
         foreach (PwEntry entry in _database.RootGroup.GetEntries(true).SelectMany(entry => entry.History.Prepend(entry)))
         {
-            foreach (string name in entry.Strings.Where(field => !IsWrittenProtected(field.Key, field.Value) && HoldsCarriageReturn(field.Value)).Select(field => field.Key).ToList())
+            List<string> names = [.. entry.Strings.Where(field => !IsWrittenProtected(field.Key, field.Value) && HoldsCarriageReturn(field.Value)).Select(field => field.Key)];
+
+            if (names.Count > 0)
             {
-                ProtectedString held = entry.Strings.Get(name);
-                entry.Strings.Set(name, new ProtectedString(held.IsProtected, StrUtil.NormalizeNewLines(held.ReadString(), false)));
+                GiveLineEndsTheFileKeeps(entry, names);
             }
         }
+    }
+
+    /// <summary>
+    /// Gives these values of an entry the file's line ends. A stored type or an agent's mark that held for the value still holds: each is bound
+    /// to the value as it was, so it is bound again. One that no longer held stays so.
+    /// </summary>
+    internal static void GiveLineEndsTheFileKeeps(PwEntry entry, IReadOnlyList<string> names)
+    {
+        List<string> typed = MatchingFingerprints(entry, names);
+        List<string> typedFor = HoldingMarks(entry, names, _typedFor);
+        List<string> suppliedBy = HoldingMarks(entry, names, _suppliedBy);
+
+        foreach (string name in names)
+        {
+            ProtectedString held = entry.Strings.Get(name)!;
+            entry.Strings.Set(name, new ProtectedString(held.IsProtected, StrUtil.NormalizeNewLines(held.ReadString(), false)));
+        }
+
+        RenewFingerprints(entry, typed);
+        RenewMarks(entry, typedFor, _typedFor);
+        RenewMarks(entry, suppliedBy, _suppliedBy);
     }
 
     // KeePassLib's writer takes the vault's own choice for a standard field, whatever the item's flag says.
