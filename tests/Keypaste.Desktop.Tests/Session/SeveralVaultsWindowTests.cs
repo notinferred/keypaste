@@ -1,5 +1,6 @@
 using System.Reflection;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.VisualTree;
@@ -7,6 +8,7 @@ using Keypaste.Core;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
@@ -46,6 +48,21 @@ public sealed class SeveralVaultsWindowTests
 
             await Until(() => Root(main) as UnlockView);
             Assert.Empty(app.Vaults!.Unlocked);
+        });
+
+    /// <summary>The window's strip and notices are drawn from the screen in view too, and draw no second form to unlock with.</summary>
+    [Fact]
+    public Task A_locked_vaults_form_is_in_the_window_once() =>
+        WithOneLockedBesideAnother((_, main, _, rebuilt) =>
+        {
+            Assert.IsType<LockedVaultViewModel>(rebuilt.Content);
+            WindowInput.Drain();
+            DrawnFrame.AssertDrawn(main);
+
+            Assert.Single(main.GetVisualDescendants().OfType<LockedVaultView>());
+            Assert.Single(main.GetVisualDescendants().OfType<MaskedInput>(), box => box.Name == "Password" && box.IsEffectivelyVisible);
+            Assert.Single(PeersOf(ControlAutomationPeer.CreatePeerForElement(main)), peer => peer is ControlAutomationPeer { Owner: MaskedInput { Name: "Password" } });
+            return Task.CompletedTask;
         });
 
     [Fact]
@@ -121,6 +138,8 @@ public sealed class SeveralVaultsWindowTests
             var rebuilt = await Until(() => Shell(main) is { } shell && shell != first ? shell : null);
             await test(app, main, acme, rebuilt);
         });
+
+    private static IEnumerable<AutomationPeer> PeersOf(AutomationPeer peer) => peer.GetChildren().SelectMany(PeersOf).Prepend(peer);
 
     private static object? Root(Window main) => main.FindControl<ContentControl>("Root")!.Content;
 

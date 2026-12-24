@@ -48,6 +48,7 @@ namespace Keypaste.AppDriver;
 /// The line <c>reports on</c> turns crash reports on and agrees to the terms, as Settings' switch and its Agree do, printing
 /// <c>reports on</c>;
 /// <c>unlock &lt;vault&gt;</c> types <c>KEYPASTE_DRIVER_PASSWORD</c> on the unlock screen and presses Unlock;
+/// <c>unlock-card</c> does the same on the unlock card, whose form is its own;
 /// <c>copy &lt;title&gt;</c> copies that item's password from Items; <c>lock</c> locks; <c>crash &lt;text&gt;</c>
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
 /// <c>unobserved &lt;text&gt;</c> drops a task that failed with that text and collects it, printing <c>collected</c>.
@@ -183,6 +184,9 @@ internal static class AppLaunch
                     case ["unlock", var vault]:
                         Act(() => UnlockAsync(root, vault));
                         break;
+                    case ["unlock-card"]:
+                        Act(() => UnlockCardAsync(app, root));
+                        break;
                     case ["copy", var title]:
                         Act(() => CopyAsync(root, title));
                         break;
@@ -307,6 +311,16 @@ internal static class AppLaunch
             throw new DriverException($"the unlock screen did not take the vault: {unlock.Message}");
         }
 
+        await TypeAndUnlockAsync(unlock, root).ConfigureAwait(true);
+    }
+
+    private static Task UnlockCardAsync(Desktop.App app, ContentControl root) =>
+        app.UnlockCard is { DataContext: UnlockViewModel unlock }
+            ? TypeAndUnlockAsync(unlock, root)
+            : throw new DriverException("no unlock card is up");
+
+    private static async Task TypeAndUnlockAsync(UnlockViewModel unlock, ContentControl root)
+    {
         foreach (var c in Environment.GetEnvironmentVariable("KEYPASTE_DRIVER_PASSWORD") ?? string.Empty)
         {
             unlock.Type(c);

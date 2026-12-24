@@ -115,7 +115,7 @@ internal static class Program
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
-        "             continue; unlock <vault>; copy <title>; lock; crash <text>;\n" +
+        "             continue; unlock <vault>; unlock-card; copy <title>; lock; crash <text>;\n" +
         "             online, which prints whether the crash sender and the update schedule run; check now, which presses Check now.\n" +
         "             --online gives the app Core's own updater and the icon library, behind a proxy on this computer)\n" +
         "       crash-endpoint <folder> [--silent]\n" +
