@@ -249,10 +249,13 @@ internal sealed partial class KeePassInterop
     private static IReadOnlyList<ProjectMembership> Unlinked(PwEntry entry)
     {
         List<PwEntry> versions = [.. entry.History.OrderBy(version => version.LastModificationTime)];
+        List<long> numbers = [.. versions.Append(entry).Select(version => ReadIdentity(version)?.Number ?? -1)];
         var last = versions.FindLastIndex(version => version.CustomData.Exists(ItemIdentity.CustomDataKey));
 
-        // Where the links went with the version put back, only the versions left without any hidden data say where the item was.
-        var unlinked = last >= 0 ? versions.Skip(last + 1) : entry.CustomData.Exists(ItemIdentity.CustomDataKey) ? [] : versions.Where(version => version.CustomData.Count == 0);
+        // A version without links counts until keypaste gives the item links of a higher number, which take in what it knew then. Where the
+        // links went with the version put back, only the versions left without any hidden data say where the item was.
+        var unlinked = last >= 0 ? versions.Where((_, index) => numbers[index] < 0 && (index > last || (index > 0 && numbers.Take(index).Max() is var before and >= 0 && numbers.Skip(index).Max() <= before)))
+            : numbers[^1] >= 0 ? [] : versions.Where(version => version.CustomData.Count == 0);
         return [.. unlinked.SelectMany(version => Memberships(TagsOf(version))).Distinct().Select(named => new ProjectMembership(named.Project, named.Environment))];
     }
 

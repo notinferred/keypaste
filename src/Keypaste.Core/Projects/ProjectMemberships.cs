@@ -182,14 +182,12 @@ public sealed class ProjectMemberships
 
         foreach (var named in held.Named)
         {
-            var projects = _places.LiveMeant(named.Project);
-
-            if (projects.Count == 0 && !held.EveryLink.Any(link => link.Named == named))
+            if (_places.LiveNamed(named.Project).Count == 0 && !held.EveryLink.Any(link => link.Named == named))
             {
                 Add(string.Empty, named.ToString(), new ItemPlace(null, null, named.Project, named.Environment, held.IsNew ? StageMembership.Member : StageMembership.Asks));
             }
 
-            foreach (var project in projects)
+            foreach (var project in _places.LiveMeant(named.Project).Where(project => project.IsNamed(named.Project) || !IsCertain(held, named)))
             {
                 var stages = project.LiveStages(named.Environment);
 
@@ -200,7 +198,7 @@ public sealed class ProjectMemberships
 
                 if (stages.Count == 0)
                 {
-                    Add(project.Key, named.Environment, new ItemPlace(project.Id, null, named.Project, named.Environment, OfNewTag(held, named)));
+                    Add(project.Key, named.Environment, new ItemPlace(project.Id, null, named.Project, named.Environment, OfUnlinkedTag(held, named, project)));
                 }
             }
         }
@@ -319,7 +317,7 @@ public sealed class ProjectMemberships
             .Where(named => _places.LiveMeant(named.Project).Contains(place)
                 && (stagePlace is null || stagePlace.Names.Contains(named.Environment, StringComparer.Ordinal))
                 && !links.Exists(link => link.Named == named))
-            .Select(named => OfNewTag(item, named))
+            .Select(named => OfUnlinkedTag(item, named, place))
             .Aggregate(found, Strictest);
     }
 
@@ -338,6 +336,10 @@ public sealed class ProjectMemberships
                 ? StageMembership.Member
                 : StageMembership.Asks;
     }
+
+    /// <summary>What a tag no link explains makes the item to a project the tag may mean: one that only had the name before asks, unless the tag is certain to mean another.</summary>
+    private StageMembership OfUnlinkedTag(IdentifiedItem item, ProjectMembership named, ProjectPlace project) =>
+        project.IsNamed(named.Project) ? OfNewTag(item, named) : IsCertain(item, named) ? StageMembership.NotIn : StageMembership.Asks;
 
     /// <summary>Whether the item is a member of what one of its tags names, so no other project can claim the tag.</summary>
     private bool IsCertain(IdentifiedItem item, ProjectMembership named) =>

@@ -884,10 +884,22 @@ public static class ProjectRecords
 
             if (held is null || missing.Count > 0)
             {
-                var record = held?.Records[0] ?? new ProjectRecord(project.Key, Commonest(project.Select(link => link.Named!.Project)), [], []);
+                var record = held?.Records[0] ?? Named(project.Key, Commonest(project.Select(link => link.Named!.Project)));
                 write(record.Entry, record.Name, Encode(record with { Stages = [.. record.Stages, .. missing] }));
             }
         }
+
+        // The names earlier links to it spell are what it was called before.
+        ProjectRecord Named(string id, string name) => new(id, name, [], [])
+        {
+            Formerly =
+            [
+                .. items.SelectMany(item => item.EarlierIdentities).SelectMany(earlier => earlier.Links)
+                    .Where(link => link.Named is not null && string.Equals(places.KeyOf(link.Project), id, StringComparison.Ordinal))
+                    .Select(link => link.Named!.Project).Where(former => !string.Equals(former, name, StringComparison.Ordinal))
+                    .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal),
+            ],
+        };
 
         static string Commonest(IEnumerable<string> names) =>
             names.GroupBy(name => name, StringComparer.Ordinal).OrderByDescending(same => same.Count()).ThenBy(same => same.Key, StringComparer.Ordinal).First().Key;

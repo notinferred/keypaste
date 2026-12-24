@@ -105,11 +105,9 @@ internal sealed class ProjectPlaces
     internal IReadOnlyList<ProjectPlace> LiveNamed(string name) => [.. Projects.Where(project => project.IsLive && project.IsNamed(name))];
 
     /// <summary>
-    /// The live projects a tag no link explains may mean: those of the name, or with none, those that had it before a rename the tag missed,
-    /// which agents ask about.
+    /// The live projects a tag no link explains may mean: those of the name, and those that had it before a rename the tag may have missed.
     /// </summary>
-    internal IReadOnlyList<ProjectPlace> LiveMeant(string name) =>
-        LiveNamed(name) is { Count: > 0 } named ? named : [.. Projects.Where(project => project.IsLive && project.WasNamed(name))];
+    internal IReadOnlyList<ProjectPlace> LiveMeant(string name) => [.. Projects.Where(project => project.IsLive && (project.IsNamed(name) || project.WasNamed(name)))];
 
     /// <summary>
     /// The projects and stages an earlier ID stands for now, which refusals and references follow and nothing else: a stage's own, or its

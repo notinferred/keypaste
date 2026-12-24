@@ -407,11 +407,21 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         var ids = ForeignEdit.Read(vault.Path, _password, database => database.RootGroup.GetEntries(true).SelectMany(entry => entry.History.Append(entry))
             .SelectMany(entry => entry.CustomData.Select(item => item.Value).Concat(entry.Strings.Select(field => field.Value.ReadString()))).ToList());
 
+        var own = ForeignEdit.Read(vault.Path, _password, database => database.RootGroup.GetEntries(true).ToLookup(
+            entry => entry.Uuid.ToHexString(),
+            entry => string.Join(' ', entry.History.Append(entry).Select(version => version.CustomData.Get("keypaste.identity"))),
+            StringComparer.OrdinalIgnoreCase));
+
         foreach (var put in _put[vault.Path].Except(_taken[vault.Path]).Where(put => items.ContainsKey(put.Item)))
         {
             // An ID no byte of the file holds any longer is known to nobody, and then no lasting yes is followed either.
             var isLost = !ids.Any(text => text.Contains(put.Stage, StringComparison.Ordinal));
-            Assert.True(isLost ? !memberships.Knows(put.Stage) : memberships.Of(put.Item, put.Project, put.Stage) != StageMembership.NotIn, Shown($"a refusal no longer reaches {items[put.Item]} in {put.Project}/{put.Stage}", vault, put.Item));
+
+            // With its record lost after a rename, and the item's own links too, nothing ties the old name to the ID: the item then asks everywhere.
+            var isForgotten = _steps.Exists(step => step.StartsWith("lose", StringComparison.Ordinal)) && _steps.Exists(step => step.StartsWith("rename", StringComparison.Ordinal))
+                && !own[put.Item].Any(text => text.Contains(put.Stage, StringComparison.Ordinal))
+                && memberships.PlacesOf(put.Item).All(place => place.Membership != StageMembership.Member);
+            Assert.True(isForgotten || (isLost ? !memberships.Knows(put.Stage) : memberships.Of(put.Item, put.Project, put.Stage) != StageMembership.NotIn), Shown($"a refusal no longer reaches {items[put.Item]} in {put.Project}/{put.Stage}", vault, put.Item));
         }
     }
 
@@ -459,8 +469,17 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
             return;
         }
 
+        var before = ProjectMemberships.Read(vault);
         edit(item);
         var memberships = ProjectMemberships.Read(vault);
+
+        // A project just given its ID has the items its name is on as first members.
+        foreach (var other in vault.ReadEntries())
+        {
+            _put[vault.Path].UnionWith(memberships.PlacesOf(other.Uuid!)
+                .Where(place => place is { Membership: StageMembership.Member, ProjectId: not null, StageId: not null } && !before.Knows(place.ProjectId))
+                .Select(place => (other.Uuid!, place.ProjectId!, place.StageId!)));
+        }
 
         foreach (var place in memberships.PlacesOf(uuid).Where(place => place is { Membership: StageMembership.Member, ProjectId: not null, StageId: not null }))
         {
