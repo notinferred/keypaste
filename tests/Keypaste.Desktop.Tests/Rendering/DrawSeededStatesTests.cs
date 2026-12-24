@@ -295,15 +295,15 @@ public sealed class DrawSeededStatesTests
                 {"states": [
                   {"id": "410-narrow-1100", "file": "final-2026-12-13/screens/410-narrow-1100.html", "sample": {"vault": "Personal", "sidebar": [{"selected": true}, {"place": "Settings"}],
                     "list": {"rows": [{"name": "One", "selected": true}]}, "item": {"title": "One"}}},
-                  {"id": "411-narrow-820", "file": "final-2026-12-13/screens/411-narrow-820.html", "sample": {"vault": "Personal", "sidebar": [{"selected": true}]}}
+                  {"id": "unnamed-rail", "file": "final-2026-12-13/screens/unnamed-rail.html", "sample": {"vault": "Personal", "sidebar": [{"selected": true}]}}
                 ]}
                 """);
 
             var missing = ScreenDrawing.DrawSeededStates(list, Path.Combine(directory, "out"));
 
-            Assert.Equal(["410-narrow-1100", "411-narrow-820"], missing.Keys.Order(StringComparer.Ordinal));
+            Assert.Equal(["410-narrow-1100", "unnamed-rail"], missing.Keys.Order(StringComparer.Ordinal));
             Assert.Equal("the icon rail has no matching named sidebar", missing["410-narrow-1100"]);
-            Assert.StartsWith("the seeder doesn't show ", missing["411-narrow-820"], StringComparison.Ordinal);
+            Assert.StartsWith("the seeder doesn't show ", missing["unnamed-rail"], StringComparison.Ordinal);
         }
         finally
         {
@@ -342,7 +342,7 @@ public sealed class DrawSeededStatesTests
             var list = Path.Combine(directory, "states.json");
             File.WriteAllText(list, """
                 {"states": [
-                  {"id": "121-sign-in", "file": "final-2026-12-13/screens/121-sign-in.html", "sample": {"vault": "Personal",
+                  {"id": "unknown-sheet", "file": "final-2026-12-13/screens/unknown-sheet.html", "sample": {"vault": "Personal",
                     "sidebar": [{"place": "Settings", "selected": true}], "list": {"title": "Settings", "rows": [{"name": "Account", "selected": true}]},
                     "sheet": {"title": "Sign in to keypaste", "actions": ["Cancel", "Sign in"]}}}
                 ]}
@@ -353,7 +353,7 @@ public sealed class DrawSeededStatesTests
             var missing = ScreenDrawing.DrawSeededStates(list, output);
 
             Assert.Equal("its sheet, \"Sign in to keypaste\", isn't one the seeder opens", Assert.Single(missing).Value);
-            Assert.False(File.Exists(Path.Combine(output, "121-sign-in.png")), "the page was drawn without its sheet");
+            Assert.False(File.Exists(Path.Combine(output, "unknown-sheet.png")), "the page was drawn without its sheet");
         }
         finally
         {

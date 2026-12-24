@@ -77,6 +77,18 @@ internal sealed record DrawnSample(
         return [.. states.EnumerateArray().Select(state => (state.GetProperty("id").GetString()!, state.GetProperty("file").GetString()!, ReadSample(state, states)))];
     }
 
+    /// <summary>The fields the drawing shows pasted, which the vault doesn't hold before the paste.</summary>
+    [JsonIgnore]
+    internal IReadOnlyList<DrawnField> Pasted { get; init; } = [];
+
+    /// <summary>The rows the drawing shows from another vault open beside its own.</summary>
+    [JsonIgnore]
+    internal IReadOnlyList<DrawnRow> Others { get; init; } = [];
+
+    /// <summary>The whole sample, where a state's steps seed what it lists themselves.</summary>
+    [JsonIgnore]
+    internal DrawnSample? Found { get; init; }
+
     [JsonIgnore]
     internal (int Width, int Height)? Window { get; init; }
 
@@ -184,7 +196,12 @@ internal sealed record DrawnPlace(string Place, string? Section, string? Count, 
 internal sealed record DrawnList(string? Title, string? Count, string? Sort, string? Kinds, IReadOnlyList<DrawnRow>? Rows, IReadOnlyList<DrawnSection>? Sections = null);
 
 /// <summary>A list row: its name, its kind's icon by the icon library's ID or whether it is drawn with a site's icon, its second line, its marks, the section it is drawn under, and the heading over it, such as Security's Reused.</summary>
-internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null, string? Heading = null, bool Stored = false);
+internal sealed record DrawnRow(string Name, string? Icon, string? Sub, bool Agent, bool Selected, bool Hover, string? Section = null, string? Heading = null, bool Stored = false)
+{
+    /// <summary>Its place among the rows of every vault, where the drawing lists several vaults' together.</summary>
+    [JsonIgnore]
+    internal int? Place { get; init; }
+}
 
 /// <summary>A section of a grouped list: its heading's words and count, and whether it is folded.</summary>
 internal sealed record DrawnSection(string Title, string? Count, bool Folded);

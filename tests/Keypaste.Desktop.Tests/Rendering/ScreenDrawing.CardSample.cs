@@ -74,13 +74,14 @@ internal static partial class ScreenDrawing
         TerminalEdit,
         Folder,
         Stage,
+        Values,
         Fill,
     }
 
     // The kind of request a card asks, by the words of its head.
     private static CardKind Kind(DrawnCard card)
     {
-        if (card.Who == "Unlock keypaste")
+        if (card.Who.StartsWith("Unlock ", StringComparison.Ordinal))
         {
             return CardKind.Unlock;
         }
@@ -90,7 +91,8 @@ internal static partial class ScreenDrawing
             return CardKind.None;
         }
 
-        return head.Groups["what"].Value switch
+        // The words after the middle dot name where the request came from.
+        return head.Groups["what"].Value.Split(" \u00b7 ")[0] switch
         {
             "a secret" when card.Options is { Count: > 0 } && card.Meta?.Contains("hold different values", StringComparison.Ordinal) == true => CardKind.Clash,
             "a secret" when card.Options is { Count: > 0 } => CardKind.Pick,
@@ -102,8 +104,9 @@ internal static partial class ScreenDrawing
             "a value keypaste lacks" => CardKind.Missing,
             "to load variables into this shell" => CardKind.Shell,
             "to change a value" => CardKind.TerminalEdit,
-            "to link a folder" => CardKind.Folder,
-            "to create a stage" => CardKind.Stage,
+            "to use a project in this folder" => CardKind.Folder,
+            "a value for a stage" => CardKind.Stage,
+            "a project's values" => CardKind.Values,
             "to fill a login" => CardKind.Fill,
             _ => CardKind.None,
         };
@@ -293,13 +296,16 @@ internal static partial class ScreenDrawing
 
         var demo = new DemoVault();
         owned.Add(demo);
-        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(demo.Path, AppClock.Start)]);
+        // The card names the vault by its file.
+        var path = Path.Combine(demo.Home, card.Who["Unlock ".Length..] + ".kdbx");
+        File.Copy(demo.Path, path);
+        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(path, AppClock.Start)]);
         var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName));
         owned.Add(session);
 
         using (var master = TempVault.Secret(_master))
         {
-            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(demo.Path, master.Value));
+            Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
         }
 
         Assert.True(session.KeepsQuickUnlock);
@@ -308,7 +314,7 @@ internal static partial class ScreenDrawing
         owned.Add(unlock);
         var waiting = new WaitingToUnlock(clock);
         var kind = asked.Groups["who"].Value is "Chrome" or "Firefox" or "Safari" or "Edge" ? UnlockWaitKind.Browser : UnlockWaitKind.Agent;
-        waiting.TryAdd(kind, asked.Groups["who"].Value, VaultIdentity.Of(demo.Home, demo.Path), asked.Groups["what"].Value, out _);
+        waiting.TryAdd(kind, asked.Groups["who"].Value, VaultIdentity.Of(demo.Home, path), asked.Groups["what"].Value, out _);
         unlock.ShowWaiting(waiting.Waiting, clock.GetUtcNow());
         return new UnlockCardWindow(unlock, clock);
     }
@@ -423,9 +429,24 @@ internal static partial class ScreenDrawing
                 {
                     // A terminal's run asks for a stage the variable has no value in; the drawn command is the run's, after its "--".
                     var command = (Fact(card, "Command") ?? "npm start").Replace("placeholder shape", string.Empty, StringComparison.Ordinal).Split(" -- ")[^1];
-                    var asked = ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"), project, card.What!, "DATABASE_URL", command, "~/code/" + project);
+                    var stage = NameAfter(card, "for ") ?? throw new UnseededException("its card names no stage");
+                    var asked = ValuePrompt.ForTerminal(ValueRequester.Run, new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal"), project, stage, card.What!, command, "~/code/" + project);
                     var model = new StageReuseViewModel(StageReuseOffer.For(asked, "dev", project));
                     return (new StageReuseWindow(model), model);
+                }
+
+            case CardKind.Values:
+                {
+                    // Its lines are the command, a heading, the variables it can read, and its folder and stage.
+                    if (card.Diff is not [_, _, var read, var place] || place.Text.Split(" \u00b7 ") is not [var folder, var stage])
+                    {
+                        throw new UnseededException("its card doesn't list the variables, the folder and the stage");
+                    }
+
+                    var named = read.Text.Split(' ');
+                    var preview = new EnvPreview(project, named) { Profile = stage, Sources = [.. named.Select(name => new EnvSource(name, new EntryName("env/" + project, ".env"), name))] };
+                    var model = new EnvApprovalViewModel(EnvReleasePrompt.For(preview, card.What!.Split(' '), folder) with { Identity = new RequesterIdentity(EnvReleasePrompt.RunnerName, "Terminal") });
+                    return (new EnvApprovalWindow(model), model);
                 }
 
             case CardKind.Supplied:

@@ -46,11 +46,6 @@ internal static partial class ScreenDrawing
             return beyond;
         }
 
-        if (sample.List?.Rows?.FirstOrDefault(row => row.Selected)?.Name == Keypaste.Desktop.Resources.Strings.SharedLinks)
-        {
-            return "its links come from the share server, which the sample doesn't give";
-        }
-
         if (sample.List?.Kinds is { } scope)
         {
             return $"its findings span {scope}, a second vault the seeder doesn't open";
@@ -69,18 +64,28 @@ internal static partial class ScreenDrawing
         {
             var path = Path.Combine(Directory.CreateDirectory(Path.Combine(directory, "Documents")).FullName, (sample.Vault ?? "Personal") + ".kdbx");
             FillFromSample(path, sample);
+            var steps = _steps.GetValueOrDefault(id);
+            steps?.Vault?.Invoke(path, sample);
+            var chosen = sample.List?.Rows?.Concat(sample.Others).FirstOrDefault(row => row.Selected)?.Name;
+            using var shares = new FakeShareServer { Now = _sampleNow };
+
+            if (chosen == Keypaste.Desktop.Resources.Strings.SharedLinks)
+            {
+                KeepLinks(path, shares);
+            }
 
             // The drawing's times are its own clock's, so the log reads them in the same zone.
             var clock = new ManualClock(_sampleNow) { Zone = TimeZoneInfo.Utc };
-#pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
-#pragma warning restore CA2000
-            var session = authority.Session;
+            using var vaults = VaultsOf(directory, clock);
+            var authority = vaults.InView.Authority!;
+            var session = vaults.InView.Session;
 
             using (var master = TempVault.Secret(_master))
             {
                 Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
             }
+
+            OpenBeside(vaults, sample, directory);
 
             WriteLog(directory, session.Identity!.Key, sample.Log ?? []);
 
@@ -91,7 +96,8 @@ internal static partial class ScreenDrawing
                 first = read.Vault!.ReadEntries()[0].Title;
             }
 
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post);
+            var clipboard = new FakeClipboard();
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, post: UiThread.Post) { ShareTransport = shares, Vaults = sample.Others.Count > 0 ? vaults : null };
             // Agents' count is the requests waiting for the person; with no item list they ask for the vault's first item.
             using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == Keypaste.Desktop.Resources.Strings.Agents)?.Count) ?? 0, [], first);
             clock.Advance(TimeSpan.FromSeconds(1));
@@ -104,13 +110,11 @@ internal static partial class ScreenDrawing
                 window.SetRenderScaling(scaling);
             }
 
-            var chosen = sample.List?.Rows?.FirstOrDefault(row => row.Selected)?.Name;
             shell.Current = Destinations.Of(
                 chosen == Keypaste.Desktop.Resources.Strings.ActivityLog ? DestinationKind.Log
                 : chosen == Keypaste.Desktop.Resources.Strings.SharedLinks ? DestinationKind.Sharing
                 : DestinationKind.Recommendations);
             WindowInput.Drain();
-            ShowStrip(shell, sample);
 
             if (shell.Content is LogViewModel log)
             {
@@ -122,14 +126,32 @@ internal static partial class ScreenDrawing
             {
                 Settle(security.Checking);
                 WindowInput.Drain();
+
+                // Another vault's findings join the list once its own check is done.
+                if (sample.Others.Count > 0)
+                {
+                    Until(() => security.Sections.Any(section => section.Finding is not null && section.Title == chosen));
+                }
+
                 security.ChosenSection = security.Sections.FirstOrDefault(section => section.Finding is not null && section.Title == chosen) ?? security.ChosenSection;
                 WindowInput.Drain();
             }
 
             Settle(Task.Delay(200));
 
+            var drawing = new Drawing(sample, window, shell, session, clipboard, clock, directory);
+            steps?.Show?.Invoke(drawing);
+            ShowStrip(shell, sample);
             ShowSampleCounts(window, shell, sample);
-            Save(window, output, id);
+            var over = drawing.Over;
+
+            if (DrawnMenu(sample) is { } lines)
+            {
+                over.Add(OpenMenuOf(window, lines) ?? throw new UnseededException($"its menu \"{lines[0]}\" is none the window's buttons open"));
+            }
+
+            Save(window, output, id, over: over);
+            drawing.Ended.ForEach(end => end());
             check?.Invoke(window, id);
             window.Close();
         }
@@ -171,7 +193,9 @@ internal static partial class ScreenDrawing
             }
             else if (row.Heading == Keypaste.Desktop.Resources.Strings.KeysLeftInNotes)
             {
-                var title = $"{row.Name.ToLowerInvariant()} notes";
+                var title = row.Selected && sample.Text.Select(run => Regex.Match(run, "^in the notes of (.+)$")).FirstOrDefault(found => found.Success) is { } noted
+                    ? noted.Groups[1].Value
+                    : $"{row.Name.ToLowerInvariant()} notes";
                 vault.AddEntry(new VaultEntry { Title = title, Notes = $"{row.Name}=lin_api_drawn4f6a9c2e7b", Kind = ItemKind.SecureNote });
                 written.Add(ItemKey(title, null));
             }
@@ -214,7 +238,6 @@ internal static partial class ScreenDrawing
     {
         var path = KeypasteHome.AuditPath(home);
         List<int> edited = [];
-        var written = 0;
 
         // The value a row names by its field alone is the one another row names by its field and item.
         var named = rows.Select(row => Regex.Match(row.What, @"^Used (?<field>\S+) from (?<item>\S+)")).Where(used => used.Success)
@@ -236,20 +259,18 @@ internal static partial class ScreenDrawing
 
             if (row.Edited)
             {
-                edited.Add(written);
+                edited.Add(File.ReadLines(path).Count() - 1);
             }
-
-            written++;
         }
 
         // A row the drawing marks edited was changed in the file after keypaste wrote it, as another program would, so its chain breaks there.
         if (edited.Count > 0)
         {
             var lines = File.ReadAllLines(path);
-            var records = lines.Select((line, at) => (line, at)).Where(pair => pair.line.Contains("\"reason\":\"drawn\"", StringComparison.Ordinal)).Select(pair => pair.at).ToList();
 
-            foreach (var at in edited.Select(index => records[index]))
+            foreach (var at in edited)
             {
+                Assert.Contains("\"reason\":\"drawn\"", lines[at], StringComparison.Ordinal);
                 lines[at] = lines[at].Replace("\"reason\":\"drawn\"", "\"reason\":\"drawn, then edited\"", StringComparison.Ordinal);
             }
 
@@ -280,9 +301,9 @@ internal static partial class ScreenDrawing
         (string Field, string Item) Named(string field) => named.FirstOrDefault(pair => pair.Field == field) is { Item.Length: > 0 } pair ? pair : (field, field);
 
         // An agent's value the person approved saving into a field it names.
-        if (Regex.Match(what, @"^Changed (?<field>\S+)$") is { Success: true } changed && Tool(row.Who) is not null)
+        if (Regex.Match(what, @"^Changed (?<field>\S+?)(?: in (?<item>\S+))?$") is { Success: true } changed && Tool(row.Who) is not null)
         {
-            var (field, item) = Named(changed.Groups["field"].Value);
+            var (field, item) = changed.Groups["item"].Success ? (changed.Groups["field"].Value, changed.Groups["item"].Value) : Named(changed.Groups["field"].Value);
             return RequestRecords.Save(
                 client,
                 new SaveRequest { Item = item, Field = field, Reason = "rotate the database password", Exposure = ["**"], Value = "drawn" },
@@ -308,7 +329,7 @@ internal static partial class ScreenDrawing
                 "Always allowed" => AuditMethod.AlwaysAllowed,
                 "Allowed by rule" => AuditMethod.Automatic,
                 _ => AuditMethod.Prompt,
-            });
+            }, result == "Allowed until lock" ? Keypaste.Core.Approval.UntilLockedAnswers.ApprovedUntilLocked : "drawn");
         }
 
         if (Regex.Match(what, @"^(?:Asked for|Was denied) (?<field>\S+)$") is { Success: true } asked)

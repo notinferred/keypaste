@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -25,12 +26,10 @@ internal static partial class ScreenDrawing
     private static readonly Dictionary<string, string> _beyondProjectsSample = new(StringComparer.Ordinal)
     {
         ["421-stage-unset-missing"] = "its values are links to other items' fields, one to a deleted item with Link and Restore, which the seeder doesn't write and the stage's page doesn't offer",
+        ["1113-reference"] = "a stage's value takes no @ search of other items' fields; only an item's own field does",
+        ["1116b-type-rules-variable"] = "a stage's variable offers no Type and rules; only an item's own field does",
         ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
         ["A73-stage-rename--taken"] = "it renames dev, the stage every project starts with, whose name the app keeps",
-        ["A74-items-in-stage--add-item"] = "the item search typed in the add menu isn't in the sample",
-        ["A74-items-in-stage--item-menu"] = "the vault items its variables come from, which its row's menu names, are written by the seeder as the stage's own",
-        ["A74-items-in-stage--taken-out"] = "the item its toast names, already out of the stage, isn't in the sample",
-        ["A74-items-in-stage--ignored-tag"] = "the stage tag no stage reads isn't in the sample",
     };
 
     // A variable the chosen stage lacks, as the sample draws its value: "Not set", and "set in prod" where another stage holds it.
@@ -57,11 +56,14 @@ internal static partial class ScreenDrawing
     // (421, 422, 1110 to 1117, 315) stay with Projects' own screens.
     private static readonly HashSet<string> _projectPages = new(StringComparer.Ordinal)
     {
+        "app-additions-2026-12-17/screens/A21-drop-targets.html",
         "app-additions-2026-12-17/screens/A70-project-variables.html",
         "app-additions-2026-12-17/screens/A71-add-paste-variables.html",
         "app-additions-2026-12-17/screens/A72-import-env.html",
         "app-additions-2026-12-17/screens/A73-stage-rename.html",
         "app-additions-2026-12-17/screens/A74-items-in-stage.html",
+        "final-2026-12-13/screens/1113-reference.html",
+        "final-2026-12-13/screens/1116b-type-rules-variable.html",
         "final-2026-12-13/screens/315-confirm-loosen.html",
         "final-2026-12-13/screens/404-empty-project.html",
         "final-2026-12-13/screens/421-stage-unset-missing.html",
@@ -154,11 +156,11 @@ internal static partial class ScreenDrawing
         [.. sample.List!.Rows!.TakeWhile(row => row.Name != Keypaste.Desktop.Resources.Strings.AddAStage).Select(row => row.Name)];
 
     /// <summary>
-    /// Each stage's item to write, titled ".env.&lt;stage&gt;" and tagged into it: the chosen stage's holds the variables the sample draws set, a secret
-    /// behind the dots and a text or an email in the clear; the stage a "set in" note names holds that variable; a variable set nowhere is
-    /// held by the first other stage, so the chosen stage lists it as not set.
+    /// Writes each stage's variables, each an item of its own as keypaste makes one: the chosen stage's are those the sample draws set, a secret
+    /// behind the dots, or a link to the item and field named after them, and a text or an email in the clear; the stage a "set in" note names has that variable; a variable set nowhere is
+    /// the first other stage's, so the chosen stage lists it as not set.
     /// </summary>
-    private static List<(VaultEntry Entry, List<FieldWrite> Fields, List<string> Tags)> FillProjectFromSample(DrawnSample sample, string project)
+    private static void FillProjectFromSample(Vault vault, DrawnSample sample, string project)
     {
         var stages = StagesOf(sample);
         var chosen = sample.Item!.Title;
@@ -175,6 +177,10 @@ internal static partial class ScreenDrawing
                 var stage = where.StartsWith("set in ", StringComparison.Ordinal) ? where["set in ".Length..] : stages.First(other => other != chosen);
                 held[stage].Add(new FieldWrite(field.Name, demo, Protect: true, Type: FieldType.Secret));
             }
+            else if (_linkedValue.Match(value) is { Success: true } linked)
+            {
+                held[chosen].Add(new FieldWrite(field.Name, LinkTo(vault, linked.Groups["item"].Value, linked.Groups["field"].Value, demo), Protect: false, Type: FieldType.Reference));
+            }
             else if (field.Plain && field.Hover)
             {
                 // A value drawn shown while its row is pointed at is a stored secret, revealed.
@@ -190,21 +196,46 @@ internal static partial class ScreenDrawing
             }
         }
 
-        List<(VaultEntry, List<FieldWrite>, List<string>)> items = [];
-
         foreach (var (stage, fields) in held)
         {
             // A stage is a stage once an item is tagged into it; one the chosen row adds holds nothing yet.
-            if (fields.Count == 0 && stage == chosen)
+            if (fields.Count == 0 && stage != chosen && held[chosen].FirstOrDefault(field => field.Type != FieldType.Reference) is { } shared)
             {
-                continue;
+                fields.Add(shared with { Value = $"demo-{stage}-value" });
+            }
+            else if (fields.Count == 0 && stage != chosen)
+            {
+                Assert.True(ProjectTag.TryFor(project, stage, out var tag, out var invalid), invalid);
+                vault.CreateEntry(new VaultEntry { Title = $".env.{stage}" }, [], [tag]);
             }
 
-            Assert.True(ProjectTag.TryFor(project, stage, out var tag, out var invalid), invalid);
-            items.Add((new VaultEntry { Title = $".env.{stage}" }, fields, [tag]));
+            foreach (var field in fields)
+            {
+                var plan = new EnvStore(vault).Set(project, stage, field.Name, field.Value!, type: field.Type == FieldType.Reference ? null : field.Type);
+                Assert.True(plan.Refusal is null, plan.Refusal);
+            }
+        }
+    }
+
+    // A linked value as the page draws it: the dots, then the item and the field it comes from.
+    private static readonly Regex _linkedValue = new(@"^\u2022+(?<item>.+) \u203A (?<field>.+)$");
+
+    // The reference to a field of the item it names, made once and given the field if it lacks it.
+    private static string LinkTo(Vault vault, string item, string field, string value)
+    {
+        var name = new EntryName(string.Empty, item);
+
+        if (vault.EntryUuid(name) is null)
+        {
+            vault.CreateEntry(new VaultEntry { Title = item, Kind = item.StartsWith("Postgres", StringComparison.Ordinal) ? ItemKind.Database : ItemKind.None, Url = field == "URL" ? "postgres://db.example.com/newsletter" : string.Empty }, [], []);
         }
 
-        return items;
+        if (field != "URL")
+        {
+            Assert.True(vault.SetFields(name, [new FieldWrite(field, value, Protect: true, Type: FieldType.Secret)]));
+        }
+
+        return FieldReferences.To(name with { Uuid = vault.EntryUuid(name) }, field == "URL" ? "url" : field);
     }
 
     private static int? FolderOfferCount(DrawnSample sample)
@@ -304,16 +335,13 @@ internal static partial class ScreenDrawing
             var project = sample.Sidebar!.First(place => place.Selected).Place;
             var path = Path.Combine(directory, (sample.Vault ?? "Personal") + ".kdbx");
             // The sidebar's folders and other projects as any place's are; the chosen project is its stages' items, written below.
-            var stageItems = FillProjectFromSample(sample, project);
             var missing = FolderOfferCount(sample);
             FillFromSample(path, sample);
 
             using (var vault = ClaimedVault.Open(path, _master))
             {
-                foreach (var (entry, fields, tags) in stageItems)
-                {
-                    vault.CreateEntry(entry, fields, tags);
-                }
+                FillProjectFromSample(vault, sample, project);
+                StarOne(vault, sample);
 
                 if (missing is not null)
                 {
@@ -322,6 +350,9 @@ internal static partial class ScreenDrawing
 
                 vault.Save();
             }
+
+            var steps = _steps.GetValueOrDefault(id);
+            steps?.Vault?.Invoke(path, sample);
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
@@ -343,13 +374,13 @@ internal static partial class ScreenDrawing
 
             using (var read = session.Read())
             {
-                first = read.Vault!.ReadEntries()[0].Title;
+                first = EntryName.Shown(EntryName.Of(read.Vault!.ReadEntries()[0]));
             }
 
             using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [], first);
 
             clock.Advance(TimeSpan.FromSeconds(1));
-            var window = new MainWindow { Width = width, Height = _height };
+            var window = new MainWindow { Width = width == _width ? sample.Window?.Width ?? width : width, Height = sample.Window?.Height ?? _height };
             window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
             window.Show();
 
@@ -476,6 +507,7 @@ internal static partial class ScreenDrawing
                 }
             }
 
+            CueDrop(window, sample, directory);
             ShowSampleCounts(window, shell, sample);
 
             // The menu the drawing shows open, opened from the window's button whose menu it is.
@@ -490,6 +522,15 @@ internal static partial class ScreenDrawing
                 }
 
                 over.Add(menu);
+            }
+
+            if (steps?.Show is { } show)
+            {
+                var drawing = new Drawing(sample, window, shell, session, clipboard, clock, directory);
+                show(drawing);
+                over.AddRange(drawing.Over);
+                // A save counts the sidebar's places again.
+                ShowSampleCounts(window, shell, sample);
             }
 
             Save(window, output, id, over: over);
@@ -538,7 +579,7 @@ internal static partial class ScreenDrawing
 
             using (var read = session.Read())
             {
-                first = read.Vault!.ReadEntries()[0].Title;
+                first = EntryName.Shown(EntryName.Of(read.Vault!.ReadEntries()[0]));
             }
 
             using var waiting = RequestsWaiting(authority, path, Count(sample.Sidebar?.FirstOrDefault(place => place.Place == "Agents")?.Count) ?? 0, [], first);

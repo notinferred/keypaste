@@ -1,9 +1,11 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Login;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -17,6 +19,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.Tests.GlobalShortcuts;
 using Keypaste.Desktop.Tests.Platform;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Shell;
@@ -40,24 +43,9 @@ internal static partial class ScreenDrawing
     // What a place's drawing shows beyond its sample, which the seeder can't give yet: an ask, a form or a state only an action brings up.
     private static readonly Dictionary<string, string> _beyondPlaceSample = new(StringComparer.Ordinal)
     {
-        ["A30-settings-general--scrolled"] = "the page's scroll position isn't in the sample",
-        ["A30-settings-general--shortcut-taken"] = "the shortcut another app holds isn't in the sample",
-        ["143-uninstall"] = "the Remove row's focus isn't in the sample",
-        ["144-uninstall-confirm"] = "the uninstall sheet isn't in the sample",
         ["141-terms"] = "the sample omits the terms text, and the app opens its bundled terms in a separate window over its caller",
         ["A32-settings-account-delete--ask"] = "the app no longer deletes an account",
         ["A32-settings-account-delete--deleting"] = "the app no longer deletes an account",
-        ["A33-settings-browser--rest"] = "its paired browsers come from pairings the extension makes with keys of its own, which the sample doesn't give",
-        ["A33-settings-browser--unpair-ask"] = "the unpair ask comes from Unpair…, which the sample doesn't record",
-        ["A33-settings-browser--update-help"] = "the update help comes from Update…, which the sample doesn't record",
-        ["A33-settings-browser--replace-ask"] = "the replace ask comes from a browser's switch, which the sample doesn't record",
-        ["A34-settings-vault-password--typing"] = "the password form comes from Change…, which the sample doesn't record",
-        ["A34-settings-vault-password--filled"] = "the password form comes from Change…, which the sample doesn't record",
-        ["A34-settings-vault-password--confirm"] = "the password form comes from Change…, which the sample doesn't record",
-        ["A34-settings-vault-password--changing"] = "the password form comes from Change…, which the sample doesn't record",
-        ["A35-diagnostics--report"] = "the open report comes from View, which the sample doesn't record",
-        ["A35-diagnostics--delete-ask"] = "the delete ask comes from Delete, which the sample doesn't record",
-        ["150-settings-surface"] = "Reduce transparency is drawn on, which the sample doesn't record, over flat panes with no backdrop, which the app doesn't draw",
     };
 
     /// <summary>The section a sectioned place's state opens, or null when the state's list is items.</summary>
@@ -127,7 +115,14 @@ internal static partial class ScreenDrawing
         var preferences = new DesktopPreferences(home);
         Assert.Null(preferences.Update(settings => settings with { SearchShortcut = chord.Text }));
 #pragma warning disable CA2000 // The shortcut owns the system's chord it registers and disposes it.
-        return new SearchShortcut(new FakeGlobalShortcut(), preferences, () => { }, mac: true);
+        var system = new FakeGlobalShortcut();
+
+        if (sample.Text.Contains($"{shown} is taken by another app."))
+        {
+            system.Taken.Add(chord);
+        }
+
+        return new SearchShortcut(system, preferences, () => { }, mac: true);
 #pragma warning restore CA2000
     }
 
@@ -144,6 +139,8 @@ internal static partial class ScreenDrawing
     private static void DrawPlaceSeeded(string id, DrawnSample sample, PlaceSection section, string output, int width, double scaling, Action<Window, string>? check)
     {
         var directory = Directory.CreateTempSubdirectory("keypaste-drawn-state-").FullName;
+        using var browsers = new TempBrowserHosts();
+        var steps = _steps.GetValueOrDefault(id);
         // The pages write the home folder as ~, read from HOME, so the drawing's ~/Documents is this folder's.
         var userProfile = Environment.GetEnvironmentVariable("HOME");
         Environment.SetEnvironmentVariable("HOME", directory);
@@ -155,9 +152,13 @@ internal static partial class ScreenDrawing
 
             var clock = new ManualClock(_sampleNow);
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new HoldsEveryAsk());
+            AppVaultSession? unlocked = null;
+            // Browser fill's rows are this computer's pairings, which the other pages don't show.
+            var pairings = section == SettingsSectionChoice.Browser ? new OwnerPairings(BrowserPairings.In(directory), () => unlocked?.Unlocked is { } open ? [Pairing(unlocked, open)] : []) : null;
+            var touchId = sample.Tables?.Contains("Touch ID") == true ? new FakeQuickUnlockKeys("Touch ID") : null;
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory, quickUnlock: touchId), null, () => new HoldsEveryAsk(), pairings: pairings);
 #pragma warning restore CA2000
-            var session = authority.Session;
+            var session = unlocked = authority.Session;
 
             using (var master = TempVault.Secret(_master))
             {
@@ -169,6 +170,12 @@ internal static partial class ScreenDrawing
             using (var read = session.Read())
             {
                 first = read.Vault!.ReadEntries()[0].Title;
+            }
+
+            if (pairings is not null)
+            {
+                PairBrowsers(pairings, session, sample);
+                SwitchOnBrowsers(browsers, sample);
             }
 
             RecentFromSample(directory, sample);
@@ -184,8 +191,13 @@ internal static partial class ScreenDrawing
             using var search = SearchFromSample(directory, sample);
             using var crashes = CrashesFromSample(directory, sample);
             using var updates = UpdatesFromSample(directory, sample);
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, web: new DrawnWebLauncher())
+            var clipboard = new FakeClipboard();
+            using var shares = new FakeShareServer { Now = _sampleNow };
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, web: new DrawnWebLauncher())
             {
+                ShareTransport = shares,
+                BrowserHosts = pairings is null ? null : browsers.Setup,
+                ComputerRemoval = () => WholeRemoval(directory, browsers),
                 Crashes = crashes,
                 Updates = updates,
                 LoginItem = new SeededLoginItem(),
@@ -215,8 +227,17 @@ internal static partial class ScreenDrawing
             }
 
             WindowInput.Drain();
+            var drawing = new Drawing(sample, window, shell, session, clipboard, clock, directory);
+            steps?.Show?.Invoke(drawing);
             ShowSampleCounts(window, shell, sample);
-            Save(window, output, id);
+
+            if (DrawnMenu(sample) is { } lines)
+            {
+                drawing.Over.Add(OpenChoiceOf(window, lines) ?? throw new UnseededException($"its menu \"{lines[0]}\" is none the page's choices open"));
+            }
+
+            Save(window, output, id, over: drawing.Over);
+            drawing.Ended.ForEach(end => end());
             check?.Invoke(window, id);
             window.Close();
         }

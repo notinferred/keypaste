@@ -27,15 +27,6 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </summary>
 internal static partial class ScreenDrawing
 {
-    // What Agents' drawings show beyond their samples, which the seeder can't give yet.
-    private static readonly Dictionary<string, string> _beyondAgentsSample = new(StringComparer.Ordinal)
-    {
-        ["A50-agent-pane--looking"] = "the look for AI tools in progress isn't in the sample",
-        ["A50-agent-pane--rules-unreadable"] = "the unreadable rules file isn't in the sample",
-        ["A50-agent-pane--unavailable"] = "agents being unable to reach the vault isn't in the sample",
-        ["A50-agent-pane--per-type"] = "Per type's open rows come from pressing it, which the sample doesn't record",
-    };
-
     // An agent row's state, in the list's words for it.
     private const string _inSession = "In session";
 
@@ -52,13 +43,8 @@ internal static partial class ScreenDrawing
     private static string? SelectedPlace(DrawnSample? sample) => sample?.Sidebar?.FirstOrDefault(place => place.Selected)?.Place;
 
     /// <summary>Why the seeder can't show an Agents state from its sample, or null when it can.</summary>
-    private static string? AgentsUnseeded(string id, DrawnSample sample)
+    private static string? AgentsUnseeded(DrawnSample sample)
     {
-        if (_beyondAgentsSample.TryGetValue(id, out var beyond))
-        {
-            return beyond;
-        }
-
         if (sample.Menus is { Count: > 0 })
         {
             return "it draws an open menu, which the seeder doesn't open";
@@ -72,7 +58,7 @@ internal static partial class ScreenDrawing
                 return "the vault preview needs a choice between All vaults and Only these; a single-vault radio list is not offered";
             }
 
-            if (sample.Sheet.Note is not null || sample.Sheet.Lines is { Count: > 0 })
+            if ((sample.Sheet.Note is not null || sample.Sheet.Lines is { Count: > 0 }) && EarlierArguments(sample) is null)
             {
                 return "the preview of a wider command needs the tool's earlier exposure settings, which the sample does not give";
             }
@@ -113,6 +99,12 @@ internal static partial class ScreenDrawing
             ? new(tool, item, field)
             : null;
 
+    // What the tool's entry started keypaste with before, from the line the drawing takes out: - "args": ["mcp", "--expose", "tag:env:*"].
+    private static string[]? EarlierArguments(DrawnSample sample) =>
+        sample.Text.Select(run => Regex.Match(run, @"^- ""args"": (?<arguments>\[.+\])$")).FirstOrDefault(found => found.Success) is { } line
+            ? System.Text.Json.JsonSerializer.Deserialize<string[]>(line.Groups["arguments"].Value)
+            : null;
+
     private static bool IsVaultChoice(DrawnSample sample) =>
         sample.Item is { } agent && sample.Sheet?.Title == Keypaste.Desktop.Resources.UseText.VaultsCanReach(agent.Title);
 
@@ -147,8 +139,10 @@ internal static partial class ScreenDrawing
             FillFromSample(path, sample, pending, granted);
 
             var clock = new ManualClock(_sampleNow);
+            // An endpoint no system can name leaves agents unable to reach the vault, as the drawing's note says.
+            var unreachable = sample.Text.Any(run => run.StartsWith("Agents can\u2019t reach this vault", StringComparison.Ordinal)) ? "not/a/pipe" : null;
 #pragma warning disable CA2000 // The authority owns the session it serves and disposes it.
-            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), null, () => new AllowsOneUntilLock(granted));
+            using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: directory), unreachable, () => new AllowsOneUntilLock(granted));
 #pragma warning restore CA2000
             var session = authority.Session;
 
@@ -161,7 +155,7 @@ internal static partial class ScreenDrawing
 
             foreach (var row in rows)
             {
-                Install(tools, Tool(row.Name)!, row.Sub);
+                Install(tools, Tool(row.Name)!, row.Sub, row.Selected ? EarlierArguments(sample) : null);
             }
 
             // The tools a Connect sheet found that the list doesn't name, each found and not set up; one not installed isn't put here.
@@ -186,25 +180,27 @@ internal static partial class ScreenDrawing
             }
 
             using var held = new CancellationTokenSource();
-            var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+            var serving = authority.Status as AuthorityStatus.Serving;
+            Assert.Equal(unreachable is null, serving is not null);
 
             // The folder an agent in session says it runs in, as its Running in row draws it before the words that say it's the agent's.
             var folder = sample.Table(Keypaste.Desktop.Resources.Strings.RunningIn)?.Replace(Keypaste.Desktop.Resources.Strings.SaidByTheAgentNotVerified, string.Empty, StringComparison.Ordinal);
 
             foreach (var row in rows.Where(row => row.Sub == _inSession))
             {
-                Attach(serving, path, Tool(row.Name)!, folder, held.Token);
+                Attach(serving!, path, Tool(row.Name)!, folder, held.Token);
             }
 
             if (granted is not null)
             {
-                AllowUntilLock(serving, path, granted);
+                AllowUntilLock(serving!, path, granted);
             }
 
             // The vault a registration naming none reaches: the one keypaste chose, the vault in view.
             Keypaste.Core.Settings.ChosenVault.Choose(directory, path, onlyIfNone: false);
 
-            using var shell = new ShellViewModel(session, directory, authority, clipboard: new FakeClipboard(), clock: clock, post: UiThread.Post, web: new DrawnWebLauncher())
+            var clipboard = new FakeClipboard();
+            using var shell = new ShellViewModel(session, directory, authority, clipboard: clipboard, clock: clock, post: UiThread.Post, web: new DrawnWebLauncher())
             {
                 Tools = () => tools.Connector(),
             };
@@ -229,6 +225,7 @@ internal static partial class ScreenDrawing
                 WindowInput.Drain();
                 ShowAgent(agents, sample);
                 ShowStrip(shell, sample);
+                _steps.GetValueOrDefault(id)?.Show?.Invoke(new Drawing(sample, window, shell, session, clipboard, clock, directory));
                 WindowInput.Drain();
 
                 ShowSampleCounts(window, shell, sample);
@@ -267,6 +264,13 @@ internal static partial class ScreenDrawing
             };
             var scope = new TypeRule(null, agent, ThisVault: false, saved.Groups["project"].Value, answer);
             Assert.True(authority.ChangeRules(agent, rules => rules.Setting(scope, answer, confirmed: true)).Changed, $"the rule for {agent} in {scope.Project} was not saved");
+        }
+
+        // Per type's Emails, the one row drawn with an answer of its own.
+        if (tables.Contains($"Emails | {Keypaste.Desktop.Resources.Strings.AskEveryTime}"))
+        {
+            var emails = new TypeRule(new RuledType(Core.FieldType.Email), agent, ThisVault: false, null, AccessRule.Ask);
+            Assert.True(authority.ChangeRules(agent, rules => rules.Setting(emails, AccessRule.Ask, confirmed: true)).Changed);
         }
     }
 
@@ -319,12 +323,12 @@ internal static partial class ScreenDrawing
     }
 
     /// <summary>Puts a tool on the computer: found and connected, found only, or with a settings file keypaste can't read.</summary>
-    private static void Install(FakeTools tools, McpClient tool, string? state)
+    private static void Install(FakeTools tools, McpClient tool, string? state, string[]? arguments = null)
     {
         var connected = state is not (_notSetUp or _cantTell);
 
         // A connected tool's entry names it by its label, as Connect writes it, so its requests and its registration are one row.
-        string[] entry = ["mcp", "--client-label", tool.Id];
+        string[] entry = [.. arguments ?? ["mcp"], "--client-label", tool.Id];
 
         switch (tool.Id)
         {
