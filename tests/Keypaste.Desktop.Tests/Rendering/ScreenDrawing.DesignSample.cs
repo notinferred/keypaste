@@ -134,15 +134,17 @@ internal static partial class ScreenDrawing
     /// <param name="width">The window's width; the drawings' own unless a check draws them narrower.</param>
     /// <param name="scaling">The window's render scaling, 2 for a check at twice the pixels.</param>
     /// <param name="check">What a check does with each state's window once it is drawn, or null.</param>
-    internal static IReadOnlyDictionary<string, string> DrawSeededStates(string list, string output, int width = _width, double scaling = 1, Action<Window, string>? check = null) =>
-        DrawSamples(DrawnSample.Read(list), output, width, scaling, check);
+    /// <param name="failures">Takes each state whose drawing went wrong, so the rest are still drawn; null to stop at the first.</param>
+    internal static IReadOnlyDictionary<string, string> DrawSeededStates(string list, string output, int width = _width, double scaling = 1, Action<Window, string>? check = null, IDictionary<string, string>? failures = null) =>
+        DrawSamples(DrawnSample.Read(list), output, width, scaling, check, failures);
 
     internal static IReadOnlyDictionary<string, string> DrawSamples(
         IEnumerable<(string Id, string File, DrawnSample? Sample)> states,
         string output,
         int width,
         double scaling,
-        Action<Window, string>? check)
+        Action<Window, string>? check,
+        IDictionary<string, string>? failures = null)
     {
         Dictionary<string, string> missing = new(StringComparer.Ordinal);
 
@@ -192,6 +194,12 @@ internal static partial class ScreenDrawing
                 catch (UnseededException unseeded)
                 {
                     missing[id] = unseeded.Message;
+                }
+                catch (Exception failure) when (failures is not null && failure is not OutOfMemoryException)
+                {
+                    failures[id] = failure.Message;
+                    // A picture an earlier run left would stand in for the one that failed.
+                    File.Delete(Path.Combine(output, id + ".png"));
                 }
                 catch (Exception failure) when (failure is not OutOfMemoryException)
                 {

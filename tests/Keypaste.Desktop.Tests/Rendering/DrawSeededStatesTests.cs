@@ -312,6 +312,27 @@ public sealed class DrawSeededStatesTests
     });
 
     [Fact]
+    public Task A_state_whose_drawing_goes_wrong_is_reported_and_the_rest_are_drawn() => HeadlessSession.On(() =>
+    {
+        var good = WithNote("A synthetic line");
+        // A project's variable with no project in the sidebar to hold it.
+        var wrong = good with { List = good.List! with { Rows = [new(".env.sample", "braces", null, false, true, false)] }, Item = new(".env.sample", null, "braces", null) };
+        (string, string, DrawnSample?)[] states = [("wrong", "states/main-window.html", wrong), ("good", "states/main-window.html", good)];
+        List<string> drawn = [];
+        Dictionary<string, string> failures = [];
+
+        var missing = ScreenDrawing.DrawSamples(states, ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (_, id) => drawn.Add(id), failures);
+
+        Assert.Equal(["good"], drawn);
+        Assert.Empty(missing);
+        var failure = Assert.Single(failures);
+        Assert.Equal("wrong", failure.Key);
+        Assert.Contains("has no project", failure.Value, StringComparison.Ordinal);
+        var stopped = Assert.Throws<InvalidOperationException>(() => ScreenDrawing.DrawSamples(states, ScreenDrawing.NoExport, ScreenDrawing.DrawingWidth, 1, (_, _) => { }));
+        Assert.StartsWith("wrong: ", stopped.Message, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public Task A_settings_page_drawn_under_a_sheet_the_seeder_does_not_open_is_listed_missing_not_drawn_without_it() => HeadlessSession.On(() =>
     {
         var directory = Directory.CreateTempSubdirectory("keypaste-seeded-states-").FullName;
