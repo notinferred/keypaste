@@ -95,8 +95,6 @@
               <ctl:RevealButton Name="PART_Eye"
                                 Grid.Column="1"
                                 Classes="icon ghost sm"
-                                Width="{StaticResource KpEyeTarget}"
-                                Height="{StaticResource KpEyeTarget}"
                                 Margin="{DynamicResource KpEyeOutset}"
                                 VerticalAlignment="Center" />
             </Grid>
@@ -104,6 +102,13 @@
         </Panel>
       </ControlTemplate>
     </Setter>
+
+    <!-- Selected by its class, since a small button's own size otherwise outranks this one. -->
+    <Style Selector="^ /template/ Button.icon#PART_Eye">
+      <Setter Property="Width" Value="{StaticResource KpEyeTarget}" />
+      <Setter Property="Height" Value="{StaticResource KpEyeTarget}" />
+      <Setter Property="MinHeight" Value="{StaticResource KpEyeTarget}" />
+    </Style>
 
     <Style Selector="^:pointerover /template/ Border#Frame">
       <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />

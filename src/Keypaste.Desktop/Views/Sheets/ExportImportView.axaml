@@ -55,32 +55,30 @@
           <StackPanel IsVisible="{Binding IsPreviewing}">
             <TextBlock Classes="fw-label sheets-lead label" Text="{x:Static res:Strings.WhatComesIn}" IsVisible="{Binding HasCounts}" />
             <ctl:BoxedTable IsVisible="{Binding HasCounts}">
-              <StackPanel>
+              <ctl:GroupedRows>
                 <ItemsControl x:Name="ExportKinds" ItemsSource="{Binding Kinds}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sheetsvm:ImportCountRow">
-                      <Border Classes="boxed-row">
-                        <Grid Classes="sheets-counts" ColumnDefinitions="*,Auto,Auto">
-                          <TextBlock Text="{Binding Label}" />
-                          <TextBlock Grid.Column="1" Classes="amount" Text="{Binding Count}" />
-                        </Grid>
-                      </Border>
+                      <ctl:FieldRow Classes="boxed" Label="{Binding Label}">
+                        <TextBlock Classes="cell sheets-amount" Text="{Binding Count}" />
+                      </ctl:FieldRow>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Border Classes="boxed-row" IsVisible="{Binding HasHeld}">
-                  <ctl:FieldRow Classes="sheets-held" Label="{x:Static res:Strings.AlreadyInYourVault}">
-                    <TextBlock Classes="amount" Text="{Binding HeldText}" />
-                    <ctl:FieldRow.Actions>
-                      <ComboBox x:Name="ExportHeld"
-                                Classes="quiet"
-                                ItemsSource="{Binding HeldChoices}"
-                                SelectedItem="{Binding HeldChoice}"
-                                AutomationProperties.Name="{x:Static res:Strings.AlreadyInYourVault}" />
-                    </ctl:FieldRow.Actions>
-                  </ctl:FieldRow>
-                </Border>
-              </StackPanel>
+                <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.AlreadyInYourVault}" IsVisible="{Binding HasHeld}">
+                  <TextBlock Classes="cell sheets-amount" Text="{Binding HeldText}" />
+                  <ctl:FieldRow.Actions>
+                    <ComboBox x:Name="ExportHeld"
+                              Classes="quiet"
+                              ItemsSource="{Binding HeldChoices}"
+                              SelectedItem="{Binding HeldChoice}"
+                              AutomationProperties.Name="{x:Static res:Strings.AlreadyInYourVault}" />
+                  </ctl:FieldRow.Actions>
+                </ctl:FieldRow>
+              </ctl:GroupedRows>
             </ctl:BoxedTable>
             <ctl:Note Classes="sheets-spaced" IsVisible="{Binding HasLanding}">
               <DockPanel>

@@ -184,7 +184,7 @@
       <StackPanel Spacing="{StaticResource KpSheetBodySpacing}">
         <TextBlock x:Name="PurgePrompt" Classes="dialog-title" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ConfirmTitle}" />
         <ctl:Note>
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpTrashIconGap}">
+          <Grid ColumnDefinitions="Auto,*">
             <ctl:KpIcon Classes="warn" Icon="alert-triangle" VerticalAlignment="Top" />
             <TextBlock Grid.Column="1" Classes="size-13" Foreground="{DynamicResource KpInk}" TextWrapping="Wrap" Text="{Binding ConfirmStatement}" />
           </Grid>
@@ -195,7 +195,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="x:String">
                   <Border Classes="boxed-row">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpTrashIconGap}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource KpIconNameGap}">
                       <ctl:KpIcon Classes="muted small" Icon="file" VerticalAlignment="Center" />
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     </Grid>

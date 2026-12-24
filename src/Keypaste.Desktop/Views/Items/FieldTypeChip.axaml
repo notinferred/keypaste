@@ -12,8 +12,14 @@
              VerticalAlignment="Center"
              IsVisible="{Binding OffersType}">
   <Button x:Name="EditedFieldType" Classes="ghost sm type-chip" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}"
-          ToolTip.Tip="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}"
-          AutomationProperties.Name="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+          ToolTip.Tip="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
+    <AutomationProperties.Name>
+      <MultiBinding Converter="{x:Static items:FieldTypeChip.Spoken}">
+        <Binding Path="TypeSubject" />
+        <Binding Path="TypeName" />
+        <Binding Path="IsTypeGuessed" />
+      </MultiBinding>
+    </AutomationProperties.Name>
     <!-- The type stays where the chip has no room for both. -->
     <ctl:ChipWords>
       <ctl:KpIcon Classes="muted small chip-lead" Icon="eye-off" IsVisible="{Binding TypeStartsHidden}" VerticalAlignment="Center" />
@@ -22,7 +28,7 @@
       <ctl:KpIcon Classes="small chip-trail" Icon="chevron-down" VerticalAlignment="Center" />
     </ctl:ChipWords>
     <Button.Flyout>
-      <ctl:Popover Placement="BottomEdgeAlignedRight">
+      <ctl:Popover>
         <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
       </ctl:Popover>
     </Button.Flyout>

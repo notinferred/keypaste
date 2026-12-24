@@ -128,9 +128,11 @@
       <SolidColorBrush x:Key="ComboBoxForeground" Color="{StaticResource KpSlate93}" />
       <StaticResource x:Key="ComboBoxForegroundDisabled" ResourceKey="KpDim" />
       <StaticResource x:Key="ComboBoxDropDownGlyphForeground" ResourceKey="KpDim" />
-      <!-- A choice's list is DESIGN's menu-box (DX-030): surface, ring-surface. -->
+      <!-- A choice's list and a field's suggestions are DESIGN's menu-box (DX-030): surface, ring-surface. -->
       <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="{StaticResource KpNight76}" />
       <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="{StaticResource KpWhiteA9}" />
+      <SolidColorBrush x:Key="AutoCompleteBoxSuggestionsListBackground" Color="{StaticResource KpNight76}" />
+      <SolidColorBrush x:Key="AutoCompleteBoxSuggestionsListBorderBrush" Color="{StaticResource KpWhiteA9}" />
 
       <!-- 40% white, 3:1 or more against every pane and the backdrop's glow (WCAG 1.4.11). -->
       <StaticResource x:Key="ScrollBarThumbBackgroundColor" ResourceKey="KpWhiteA40" />

@@ -130,7 +130,7 @@ public sealed class PopoverTests
 
         var preview = Assert.Single(project.Paste.Rows);
         Assert.NotNull(preview.Chip);
-        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is FieldTypeChip { Subject: "API_TOKEN" } && button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
+        var chip = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.DataContext is FieldTypeChip { TypeSubject: "API_TOKEN" } && button.IsEffectivelyVisible && button.Classes.Contains("type-chip"));
         var types = Assert.IsType<Popover>(chip.Flyout);
         Assert.True(chip.Focus(NavigationMethod.Tab));
         types.ShowAt(chip);

@@ -226,7 +226,7 @@
   <Style Selector="ctl|FieldRow.boxed:not(:actions) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
-  <Style Selector="ctl|FieldRow.boxed.tall /template/ Grid#Columns, ctl|FieldRow.boxed.top-label /template/ Grid#Columns">
+  <Style Selector="ctl|FieldRow.boxed.top-label /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpTableTallRowPad}" />
   </Style>
   <!-- Lines in a value's cell keep the cell's own room, so a hidden note's row is as high as a hidden password's. -->
@@ -235,6 +235,15 @@
   </Style>
   <Style Selector="ctl|FieldRow.boxed.in-cell ctl|FoldedLines">
     <Setter Property="Margin" Value="{StaticResource KpNoteLinesMargin}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.boxed > ctl|RevealedValue">
+    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Around the value alone, so a button beside a value of one line keeps the row at its usual height. -->
+  <Style Selector="ctl|FieldRow.boxed.tall /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{StaticResource KpTallValueMargin}" />
   </Style>
   <Style Selector="ctl|FieldRow.boxed /template/ TextBlock#Label">
     <Setter Property="VerticalAlignment" Value="Center" />

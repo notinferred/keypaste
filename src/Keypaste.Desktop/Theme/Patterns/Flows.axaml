@@ -23,9 +23,6 @@
   <Style Selector="ctl|BoxedTable.removal-table">
     <Setter Property="Margin" Value="{StaticResource KpRemovalTableMargin}" />
   </Style>
-  <Style Selector="Border.boxed-row.removal-row">
-    <Setter Property="Padding" Value="{StaticResource KpTableRowPad}" />
-  </Style>
   <Style Selector="Border.boxed-row.removal-row.tall">
     <Setter Property="Padding" Value="{StaticResource KpTableTallRowPad}" />
   </Style>

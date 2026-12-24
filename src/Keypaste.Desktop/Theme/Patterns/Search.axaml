@@ -76,6 +76,7 @@
   <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.mono">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeMono}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightCaption}" />
   </Style>
   <Style Selector="Button.search-row > Grid > StackPanel > TextBlock.second">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />

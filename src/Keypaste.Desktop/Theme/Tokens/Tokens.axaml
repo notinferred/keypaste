@@ -415,6 +415,7 @@
   <Thickness x:Key="KpTableRowPad">14,5,12,5</Thickness>
   <!-- A boxed table's row whose value runs to more than one line, 9 above and below it. -->
   <Thickness x:Key="KpTableTallRowPad">14,9,12,9</Thickness>
+  <Thickness x:Key="KpTallValueMargin">8,9,0,10</Thickness>
   <!-- A line under a boxed table, 8 below it with the section's 6. -->
   <Thickness x:Key="KpTableNoteMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpCellActionGap">4</x:Double>
@@ -488,8 +489,9 @@
   <!-- A form's lines, its buttons and the pane's forms, 8 apart. -->
   <x:Double x:Key="KpFormSpacing">8</x:Double>
   <Thickness x:Key="KpSaveLineMargin">0,0,0,4</Thickness>
-  <!-- History: its columns 12 apart, its list at most 420 high, a revision's time at least 150 wide. -->
-  <x:Double x:Key="KpHistoryColumnSpacing">12</x:Double>
+  <!-- History: a row 44 high, its columns 8 apart, its list at most 420 high, a revision's time at least 150 wide. -->
+  <x:Double x:Key="KpHistoryColumnSpacing">8</x:Double>
+  <x:Double x:Key="KpHistoryRowHeight">44</x:Double>
   <x:Double x:Key="KpRevisionsMaxHeight">420</x:Double>
   <x:Double x:Key="KpRevisionWhenMinWidth">150</x:Double>
   <!-- Words or an action inside a box, 14 from its sides and 8 from its top and bottom. -->
@@ -598,8 +600,7 @@
   <x:Double x:Key="KpSectionLinesGap">6</x:Double>
   <Thickness x:Key="KpStackedLabelMargin">0,0,0,6</Thickness>
   <Thickness x:Key="KpTopLabelMargin">0,2,0,0</Thickness>
-  <!-- A sheet's row that is not a field, a problem under the row being edited, and a notice strip's sides. -->
-  <Thickness x:Key="KpBoxedRowPad">12,6</Thickness>
+  <!-- A problem under the row being edited, and a notice strip's sides. -->
   <Thickness x:Key="KpProblemLineMargin">0,2,0,4</Thickness>
   <Thickness x:Key="KpStripPad">16,0</Thickness>
   <!-- A status dot, one that asks for attention, and the ring of an agent that is stopped. -->
@@ -607,9 +608,8 @@
   <CornerRadius x:Key="KpStatusDotRadius">4</CornerRadius>
   <x:Double x:Key="KpAttentionDotSize">8</x:Double>
   <Thickness x:Key="KpStoppedDotBorderThickness">1.5</Thickness>
-  <!-- Trash: the note over both columns, the open item's page, its heading's lines, its actions, and an icon beside a statement or a name. -->
+  <!-- Trash: the note over both columns, the open item's page, its heading's lines and its actions. -->
   <Thickness x:Key="KpTrashNoteMargin">24,12,24,0</Thickness>
-  <x:Double x:Key="KpTrashIconGap">10</x:Double>
   <!-- A crash report's sheet: its title over the report, its foot under it. -->
   <Thickness x:Key="KpReportTitleMargin">0,0,0,12</Thickness>
   <Thickness x:Key="KpReportFootMargin">0,16,0,0</Thickness>
@@ -1022,9 +1022,9 @@
   <x:Double x:Key="KpSuggestionRowHeight">58</x:Double>
   <Thickness x:Key="KpSuggestionRowInset">14,0,4,0</Thickness>
   <x:Double x:Key="KpSuggestionActionsGap">16</x:Double>
-  <!-- Shared links: a link's row 52 high at least, 14 in and 8 down, its lines 2 apart; a line beside a table 14 in. -->
-  <Thickness x:Key="KpShareRowPad">14,8</Thickness>
-  <x:Double x:Key="KpShareRowHeight">52</x:Double>
+  <!-- Shared links: a link's row 54 high at least, 14 in, 12 from the end and 8 down, its lines 2 apart; a line beside a table 14 in. -->
+  <Thickness x:Key="KpShareRowPad">14,8,12,8</Thickness>
+  <x:Double x:Key="KpShareRowHeight">54</x:Double>
   <x:Double x:Key="KpShareLinesGap">2</x:Double>
   <Thickness x:Key="KpTableInset">14,0,0,0</Thickness>
   <!-- The activity log (A40): its page 36 from the pane's sides, 12 of them inside its scroller so an edited row's tint has room; the status 8 from its icon, 18 over the verdict or the menus; the menus 6
@@ -1117,7 +1117,6 @@
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->
   <x:Double x:Key="KpFindingPageGap">30</x:Double>
-  <x:Double x:Key="KpLoginRowGap">10</x:Double>
   <x:Double x:Key="KpFixStepsGap">10</x:Double>
   <x:Double x:Key="KpFixStepGap">12</x:Double>
   <x:Double x:Key="KpStepNumberSize">20</x:Double>
@@ -1155,14 +1154,12 @@
   <x:Double x:Key="KpSheetsGroupNameWidth">140</x:Double>
   <x:Double x:Key="KpSheetsGroupArrowWidth">16</x:Double>
   <x:Double x:Key="KpSheetsGroupGap">8</x:Double>
-  <Thickness x:Key="KpSheetsGroupPad">14,0,12,0</Thickness>
-  <x:Double x:Key="KpSheetsGroupHeight">38</x:Double>
+  <Thickness x:Key="KpSheetsGroupPad">0,4</Thickness>
   <x:Double x:Key="KpSheetsDestinationHeight">30</x:Double>
-  <Thickness x:Key="KpSheetsGroupProblemPad">0,4,0,10</Thickness>
+  <Thickness x:Key="KpSheetsGroupProblemPad">0,4,0,6</Thickness>
   <x:Double x:Key="KpSheetsTitleGap">5</x:Double>
   <Thickness x:Key="KpSheetsSpacedMargin">0,14,0,0</Thickness>
   <x:Double x:Key="KpSheetsRowLabelWidth">120</x:Double>
-  <x:Double x:Key="KpSheetsRowGap">8</x:Double>
   <x:Double x:Key="KpSheetsSharedTitleSize">15</x:Double>
   <Thickness x:Key="KpSheetsSharedTitleMargin">0,20,0,6</Thickness>
   <x:Double x:Key="KpSheetsDashedRadius">10</x:Double>
@@ -1172,10 +1169,10 @@
     <x:Double>3</x:Double>
   </collections:AvaloniaList>
   <x:Double x:Key="KpSheetsCountsGap">20</x:Double>
-  <Thickness x:Key="KpSheetsHeldChoiceMargin">20,0,0,0</Thickness>
   <x:Double x:Key="KpSheetsRowsMaxHeight">200</x:Double>
   <x:Double x:Key="KpSheetsLossGap">2</x:Double>
   <Thickness x:Key="KpSheetsLossPad">14,8,12,8</Thickness>
+  <Thickness x:Key="KpSheetsLossNotePad">0,4,0,10</Thickness>
   <x:Double x:Key="KpSheetsOptionsGap">2</x:Double>
   <Thickness x:Key="KpSheetsOptionsMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpSheetsOptionHeight">40</x:Double>

@@ -112,7 +112,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     private FieldType GuessedType => _guessFromPaste ?? FieldTypeGuesser.Guess(NewName, string.Empty, isProtected: false);
 
     /// <summary>What the row says under itself: how to add several at once, then, for a type that is hidden, that what is typed starts hidden.</summary>
-    internal string NewHelp => NewValue.HasValue && NewType.StartsHidden ? Strings.StartsHiddenOnceYouLeaveTheRow : Strings.PasteLinesToAddSeveral;
+    internal string NewHelp => NewValue.HasValue && NewType.TypeStartsHidden ? Strings.StartsHiddenOnceYouLeaveTheRow : Strings.PasteLinesToAddSeveral;
 
     /// <summary>Whether a name or a value has been entered and not saved.</summary>
     internal bool HasDraft => !_disposed && (NewName.Length > 0 || NewValue.HasValue);
