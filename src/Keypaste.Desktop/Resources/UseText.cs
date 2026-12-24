@@ -418,10 +418,10 @@ internal static class UseText
 
         return days switch
         {
-            0 => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteTodayFromValue, clock),
-            1 => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteTomorrowFromValue, clock),
-            > 1 and < 7 => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteOnDayFromValue, PersonTime.WeekdayName(at), clock),
-            _ => string.Format(CultureInfo.CurrentCulture, Strings.ItInstallsWhenYouQuitKeypasteFromValue, PersonTime.Moment(at)),
+            0 => string.Format(CultureInfo.CurrentCulture, Strings.InstallsWhenYouQuitTodayFromValue, clock),
+            1 => string.Format(CultureInfo.CurrentCulture, Strings.InstallsWhenYouQuitTomorrowFromValue, clock),
+            > 1 and < 7 => string.Format(CultureInfo.CurrentCulture, Strings.InstallsWhenYouQuitOnDayFromValue, PersonTime.WeekdayName(at), clock),
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.InstallsWhenYouQuitFromValue, PersonTime.Moment(at)),
         };
     }
 

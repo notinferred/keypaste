@@ -33,7 +33,7 @@ public sealed class NoticeSampleTests
             Assert.Equal(refused ? UpdateState.Refused : UpdateState.Current, update.State);
             Assert.Contains(report.GetVisualDescendants().OfType<TextBlock>(), text => text.IsEffectivelyVisible && text.Text == update.NoticeText);
             Assert.Contains(report.GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && (string?)button.Content == (refused ? "Open keypaste.com" : Strings.WhatsNew));
-            Assert.Contains(refused ? "checksum" : "Updated to 2.0.3.", update.NoticeText, StringComparison.Ordinal);
+            Assert.Contains(refused ? "The download wasn't intact." : "Updated to 2.0.3.", update.NoticeText, StringComparison.Ordinal);
             Assert.Same(update.ResultCommand, report.ActionCommand);
             Assert.Same(update.DismissNoticeCommand, report.DismissCommand);
             report.DismissCommand!.Execute(null);

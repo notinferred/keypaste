@@ -320,9 +320,8 @@ internal static partial class ScreenDrawing
 
         var updated = sample.Toast is { Icon: "check" } installed &&
             installed.Words == UseText.Version(Strings.UpdatedToValue, running.ToString()) && installed.Action?.Replace('’', '\'') == Strings.WhatsNew;
-        // The drawing abbreviates a failed integrity check. No other refusal implies that cause.
         var refused = sample.Toast is { Icon: "other" } refusal && refusal.Action == Strings.OpenKeypasteCom
-            && (refusal.Words.Replace('’', '\'') == "The download wasn't intact. Nothing changed." || refusal.Words == Strings.UpdateRefusedChecksum);
+            && refusal.Words.Replace('’', '\'') == Strings.UpdateRefusedChecksum;
         if (sample.Toast is not null && ((!updated && !refused) || ready is not null || (updated && row != Strings.KeypasteIsUpToDate)))
         {
             throw new UnseededException("the drawn report doesn't match an update result");

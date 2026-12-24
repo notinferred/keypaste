@@ -428,6 +428,8 @@
   <Thickness x:Key="KpTableNoteMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpCellActionGap">4</x:Double>
   <x:Double x:Key="KpCellLinesGap">4</x:Double>
+  <x:Double x:Key="KpCellProgressWidth">260</x:Double>
+  <Thickness x:Key="KpCellProgressMargin">0,4,0,0</Thickness>
   <x:Double x:Key="KpIconNameGap">9</x:Double>
   <x:Double x:Key="KpRowButtonHeight">26</x:Double>
   <x:Double x:Key="KpSheetScrollHeight">420</x:Double>
