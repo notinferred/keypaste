@@ -427,7 +427,7 @@ internal static class ShareCommand
             }
 
             return Revoked(context, json, info.Id);
-        });
+        }, evenReadOnly: !expired);
     }
 
     /// <summary>Says the link was ended, as <c>share revoke</c> does whether it saved the vault or the app did.</summary>

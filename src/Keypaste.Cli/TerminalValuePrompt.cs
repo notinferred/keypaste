@@ -196,7 +196,7 @@ internal static class TerminalValuePrompt
 
         if (!canSave)
         {
-            return $"{named} {EnvResolution.OnSeveralItems} with different values, and the vault can't be saved from here to keep a pick";
+            return $"{named} {EnvResolution.OnSeveralItems} with different values, and no pick can be kept: {(vault.WriteBlock is { } block ? VaultWriteBlocks.Why(block) : "the vault can't be saved from here")}";
         }
 
         if (clashes.Count > SessionValues.MaximumAskedPerRequest)

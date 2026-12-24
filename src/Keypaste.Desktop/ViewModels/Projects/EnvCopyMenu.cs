@@ -130,7 +130,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
         if (keyed.Outcome is not (WriteOutcome.Saved or WriteOutcome.NothingToSave))
         {
-            return ($"The project's seal key could not be saved{(keyed.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}. Nothing was written.", false);
+            return ($"The project's seal key could not be saved{(keyed.Why is { } why ? $": {why}" : string.Empty)}. Nothing was written.", false);
         }
 
         return Written(path, replace);

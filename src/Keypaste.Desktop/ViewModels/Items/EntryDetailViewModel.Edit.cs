@@ -90,7 +90,7 @@ internal sealed partial class EntryDetailViewModel
     }
 
     /// <summary>Why nothing here can be changed, said once across the item pane, or null while the vault's file can be written.</summary>
-    internal string? ReadOnlyReason => _session.VaultPath is { } path && File.Exists(path) && new FileInfo(path).IsReadOnly ? Resources.Strings.ReadOnlyTheVaultFileCantBeWritten : null;
+    internal string? ReadOnlyReason => _session.ReadOnlyNote;
 
     internal bool IsReadOnlyVault => ReadOnlyReason is not null;
 

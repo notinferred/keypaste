@@ -77,7 +77,9 @@ public sealed record EnvReferenceExport(EnvReferenceExportOutcome Outcome, int C
 
         if (Projects.ProjectRecords.Find(vault, project) is not { } record || Projects.ProjectSealKey.Current(vault, record) is not { } key)
         {
-            return Failed(EnvReferenceExportOutcome.Refused, $"'{project}' has no seal key yet, which keypaste makes the first time it can save the vault; close the other keypaste holding it, or export from the keypaste app");
+            return Failed(EnvReferenceExportOutcome.Refused, vault.WriteBlock is { } block
+                ? $"'{project}' has no seal key yet, and none can be saved: {VaultWriteBlocks.Why(block)}"
+                : $"'{project}' has no seal key yet, which keypaste makes the first time it can save the vault; close the other keypaste holding it, or export from the keypaste app");
         }
 
         var text = Projects.SealedEnvFile.Write(key.Key, key.Id, record.Name, record.Id, []);

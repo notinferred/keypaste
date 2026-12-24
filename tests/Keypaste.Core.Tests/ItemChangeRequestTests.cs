@@ -94,6 +94,17 @@ public sealed class ItemChangeRequestTests : IDisposable
     }
 
     [Fact]
+    public async Task A_change_to_a_read_only_vault_is_refused_unasked_with_the_reason()
+    {
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+
+        var reply = await ChangeAsync(Change("work/github", ItemChangeRules.MoveToRecycleBin));
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Failed, "the vault file is read-only, so nothing is changed"), (reply.Decision, reply.Method, reply.Reason));
+        Assert.Equal(0, _channel.Asked);
+    }
+
+    [Fact]
     public async Task A_denied_change_changes_nothing_and_holds_the_item_back_whatever_is_asked_next()
     {
         _channel.Answer = ApprovalAnswer.Denied;

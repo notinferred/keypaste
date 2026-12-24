@@ -1470,6 +1470,10 @@
   <data name="Saving" xml:space="preserve"><value>Saving…</value></data>
   <data name="Saved" xml:space="preserve"><value>Saved</value></data>
   <data name="ReadOnlyTheVaultFileCantBeWritten" xml:space="preserve"><value>Read-only: this vault's file can't be written.</value></data>
+  <data name="ReadOnlyTheVaultDiskCantBeWritten" xml:space="preserve"><value>Read-only: the disk this vault is on can't be written.</value></data>
+  <data name="ReadOnlyTheVaultFileIsLocked" xml:space="preserve"><value>Read-only: this vault's file is locked.</value></data>
+  <data name="ReadOnlyTheVaultFolderCantBeWritten" xml:space="preserve"><value>Read-only: this vault's folder can't be written.</value></data>
+  <data name="ReadOnlyUntilUpgraded" xml:space="preserve"><value>Read-only: this vault still needs its one-time upgrade. Lock it and unlock it to upgrade it.</value></data>
   <data name="UseTouchId" xml:space="preserve"><value>Use Touch ID</value></data>
   <data name="UseWindowsHello" xml:space="preserve"><value>Use Windows Hello</value></data>
   <data name="AddThisLineToValue" xml:space="preserve"><value>Add it to {0} yourself. keypaste never edits that file.</value></data>

@@ -29,15 +29,23 @@ internal static class LoggedWrite
         var applied = false;
         var recorded = false;
 
+        VaultWriteBlock? block = null;
+
         var saved = write(lifetime, open =>
         {
+            // Before the line, so none is written for a change a read-only file never takes.
+            if ((block = open.WriteBlock) is not null)
+            {
+                return false;
+            }
+
             reached = true;
             applied = apply(open);
             recorded = applied && record();
             return recorded;
         });
 
-        return new Outcome(reached, applied, recorded, saved);
+        return new Outcome(reached, applied, recorded, block is { } readOnly ? new AgentSave(AgentSaveOutcome.Failed, VaultWriteBlocks.Why(readOnly)) : saved);
     }
 
     /// <summary>How far a change got.</summary>

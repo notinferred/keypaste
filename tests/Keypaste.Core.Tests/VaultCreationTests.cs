@@ -384,7 +384,7 @@ public sealed class VaultCreationTests : IDisposable
         {
             vault.WhileWriting = _ => throw new IOException("No space left on device", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
 
-            Assert.Throws<VaultException>(vault.Save);
+            Assert.Throws<VaultNotSavedException>(vault.Save);
         }
 
         Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));

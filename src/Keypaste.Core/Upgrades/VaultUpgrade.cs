@@ -42,7 +42,7 @@ public sealed record VaultUpgradeReport(int FieldsTyped, int VariablesSplit, Vau
 /// <para>
 /// A command that may not write the vault reads one whose format is current as it is, an earlier shape another program brought back
 /// read safely (an unknown token counts as Secret). One whose format is earlier and that holds a shape only an earlier keypaste wrote
-/// must be converted first (<see cref="MustConvert"/>), and is refused where it can't be written.
+/// must be converted first (<see cref="MustConvert"/>), in memory where the file is read-only, and is refused where another keypaste holds it.
 /// </para>
 /// </remarks>
 public static class VaultUpgrade
@@ -73,11 +73,18 @@ public static class VaultUpgrade
 
     /// <summary>Converts the vault to the current shape and saves it when anything changed.</summary>
     /// <param name="vault">A vault opened under its claim, before anything else reads or edits it.</param>
-    /// <returns>What a person is told about, or null when the format was current and no earlier shape was found.</returns>
+    /// <returns>What a person is told about, or null when the format was current and no earlier shape was found, or the file is read-only.</returns>
+    /// <remarks>A read-only file is left as it is and the vault is answered from the conversion in memory (<see cref="ConvertInMemory"/>).</remarks>
     /// <exception cref="VaultException">The save failed, such as for a file another program changed; the caller must not use the vault as converted.</exception>
     public static VaultUpgradeReport? Run(Vault vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
+
+        if (VaultWriteBlocks.Of(vault.Path) is not null)
+        {
+            ConvertInMemory(vault);
+            return null;
+        }
 
         var changes = vault.ConvertToCurrentFormat();
 
@@ -91,6 +98,23 @@ public static class VaultUpgrade
         return changes.FormatUpgraded || changes.ConvertedEarlierShapes
             ? new VaultUpgradeReport(changes.FieldsTyped + changes.TokensRenamed, changes.VariablesSplit, changes.FormatUpgraded ? vault.LastKept : null)
             : null;
+    }
+
+    /// <summary>
+    /// Converts a vault whose file keypaste leaves as it is, without a save: every field gets the type a saved upgrade would give it, so
+    /// each answer read from the vault is the one an upgraded file would give.
+    /// </summary>
+    /// <param name="vault">A vault just opened, before anything else reads it.</param>
+    public static void ConvertInMemory(Vault vault)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+
+        var asksFirst = AsksFirst(vault);
+
+        if (vault.ConvertToCurrentFormat().Changed)
+        {
+            vault.KeepConversionInMemory(asksFirst);
+        }
     }
 }
 

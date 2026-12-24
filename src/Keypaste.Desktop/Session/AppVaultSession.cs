@@ -629,6 +629,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>
+    /// Why nothing in the open vault can be changed now, as a note says it, or null while its file may be written or none is open; asked of
+    /// the file each time, since it can be marked and unmarked while the vault is open.
+    /// </summary>
+    internal string? ReadOnlyNote => Unlocked is not { WriteBlock: { } block } ? null : block switch
+    {
+        VaultWriteBlock.Upgrade => Resources.Strings.ReadOnlyUntilUpgraded,
+        VaultWriteBlock.Locked => Resources.Strings.ReadOnlyTheVaultFileIsLocked,
+        VaultWriteBlock.Folder => Resources.Strings.ReadOnlyTheVaultFolderCantBeWritten,
+        VaultWriteBlock.Disk => Resources.Strings.ReadOnlyTheVaultDiskCantBeWritten,
+        _ => Resources.Strings.ReadOnlyTheVaultFileCantBeWritten,
+    };
+
     // When the person last changed each item in this app's pane this run, by the item's UUID; the vault keeps no actor, so this is what says "by you".
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _personChanged = new(StringComparer.Ordinal);
 
@@ -1626,8 +1639,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         upgraded = null;
         UnlockOutcome? refused = null;
 
-        // The first upgrade of a vault is the person's to start: the unlock form asks, and opens it again once they say Upgrade now.
-        if (asksBeforeUpgrade && Core.Upgrades.VaultUpgrade.AsksFirst(opened))
+        // The first upgrade of a vault is the person's to start: the unlock form asks, and opens it again once they say Upgrade now. A
+        // read-only file is not upgraded, so nothing is asked and it opens to read.
+        if (asksBeforeUpgrade && opened.WriteBlock is null && Core.Upgrades.VaultUpgrade.AsksFirst(opened))
         {
             refused = UnlockOutcome.NeedsUpgrade;
         }
@@ -2458,7 +2472,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
         catch (VaultException e)
         {
-            return new WriteResult<T>(WriteOutcome.Failed, value, e.Message);
+            return new WriteResult<T>(WriteOutcome.Failed, value, e.Message) { Refusal = e };
         }
     }
 

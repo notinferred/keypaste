@@ -251,7 +251,7 @@ internal static class RunCommand
         {
             if (!canSave)
             {
-                return new AgentSave(AgentSaveOutcome.Refused, "another keypaste has the vault open");
+                return new AgentSave(AgentSaveOutcome.Refused, vault.WriteBlock is { } block ? VaultWriteBlocks.Why(block) : "another keypaste has the vault open");
             }
 
             if (!edit(vault))

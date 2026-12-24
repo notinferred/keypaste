@@ -1061,6 +1061,10 @@ public static class Strings
     public static string Reaches => Manager.GetString("Reaches", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyInTrash => Manager.GetString("ReadOnlyInTrash", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyTheVaultFileCantBeWritten => Manager.GetString("ReadOnlyTheVaultFileCantBeWritten", CultureInfo.CurrentUICulture)!;
+    public static string ReadOnlyTheVaultDiskCantBeWritten => Manager.GetString("ReadOnlyTheVaultDiskCantBeWritten", CultureInfo.CurrentUICulture)!;
+    public static string ReadOnlyTheVaultFileIsLocked => Manager.GetString("ReadOnlyTheVaultFileIsLocked", CultureInfo.CurrentUICulture)!;
+    public static string ReadOnlyTheVaultFolderCantBeWritten => Manager.GetString("ReadOnlyTheVaultFolderCantBeWritten", CultureInfo.CurrentUICulture)!;
+    public static string ReadOnlyUntilUpgraded => Manager.GetString("ReadOnlyUntilUpgraded", CultureInfo.CurrentUICulture)!;
     public static string ReadTheTerms => Manager.GetString("ReadTheTerms", CultureInfo.CurrentUICulture)!;
     public static string ReadingFolderValue => Manager.GetString("ReadingFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ReadingKeptLiteral => Manager.GetString("ReadingKeptLiteral", CultureInfo.CurrentUICulture)!;
