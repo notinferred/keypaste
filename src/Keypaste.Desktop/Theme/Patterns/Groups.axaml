@@ -281,7 +281,31 @@
   <Style Selector="ctl|BoxedTable.padded">
     <Setter Property="Padding" Value="{StaticResource KpTableFormPad}" />
   </Style>
-  <!-- In it a field's label is small and quiet, 4 over its input of 34, one field 14 under the other, and the buttons 16 under the last. -->
+  <!-- A form's buttons at its end, and a row of a section's buttons, 8 apart. -->
+  <Style Selector="StackPanel.form-buttons.end">
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style Selector="WrapPanel.button-row">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpFormSpacing}" />
+    <Setter Property="LineSpacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <!-- A form's fields 14 apart, each its label over its input 6 apart, and the line that says a change is under way. -->
+  <Style Selector="StackPanel.form-fields">
+    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
+  </Style>
+  <Style Selector="StackPanel.field-stack">
+    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
+  </Style>
+  <Style Selector="StackPanel.busy-line">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <!-- A row of radio choices, a hardware key's slots, 16 apart. -->
+  <Style Selector="StackPanel.choice-row">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpChoiceGap}" />
+  </Style>
+  <!-- In a boxed table a field's label is small and quiet, 4 over its input of 34, one field 14 under the other, and the buttons 16 under the last. -->
   <Style Selector="ctl|BoxedTable.padded StackPanel.field-stack">
     <Setter Property="Spacing" Value="{StaticResource KpFormLabelGap}" />
   </Style>
@@ -314,30 +338,6 @@
     <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
     <Setter Property="Margin" Value="{StaticResource KpNoteIconGap}" />
     <Setter Property="VerticalAlignment" Value="Top" />
-  </Style>
-  <!-- A form's buttons at its end, and a row of a section's buttons, 8 apart. -->
-  <Style Selector="StackPanel.form-buttons.end">
-    <Setter Property="HorizontalAlignment" Value="Right" />
-  </Style>
-  <Style Selector="WrapPanel.button-row">
-    <Setter Property="ItemSpacing" Value="{StaticResource KpFormSpacing}" />
-    <Setter Property="LineSpacing" Value="{StaticResource KpFormSpacing}" />
-  </Style>
-  <!-- A form's fields 14 apart, each its label over its input 6 apart, and the line that says a change is under way. -->
-  <Style Selector="StackPanel.form-fields">
-    <Setter Property="Spacing" Value="{StaticResource KpFormFieldsGap}" />
-  </Style>
-  <Style Selector="StackPanel.field-stack">
-    <Setter Property="Spacing" Value="{StaticResource KpTableLabelGap}" />
-  </Style>
-  <Style Selector="StackPanel.busy-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
-  </Style>
-  <!-- A row of radio choices, a hardware key's slots, 16 apart. -->
-  <Style Selector="StackPanel.choice-row">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpChoiceGap}" />
   </Style>
   <!-- What a sheet shows that may run long, a crash report's JSON, scrolling past 420. -->
   <Style Selector="ScrollViewer.sheet-scroll">
