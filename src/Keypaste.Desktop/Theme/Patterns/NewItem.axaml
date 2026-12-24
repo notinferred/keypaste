@@ -84,10 +84,6 @@
   <Style Selector="ctl|MaskedInput.lines">
     <Setter Property="DrawsLines" Value="True" />
   </Style>
-  <!-- Shown, it reads at the size it does in Edit. -->
-  <Style Selector="ctl|MaskedInput.lines:editing-reveal /template/ ctl|SecretEditor#PART_Editor">
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
-  </Style>
   <Style Selector="ctl|MaskedInput.lines /template/ Button#PART_Eye">
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="RenderTransform" Value="{StaticResource KpEyeToFirstLine}" />
