@@ -28,12 +28,15 @@ internal sealed class DesktopPreferences
     // Whether this run has seen the file, so one that is gone was deleted while the app runs.
     private bool _wasThere;
 
+    // The file's answers on what is sent when it last said what the app runs as, so another one in it since was put there by someone else.
+    private SendingAnswers _known;
+
     /// <summary>Reads the preferences for a <c>KEYPASTE_HOME</c>.</summary>
     /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null for the default location.</param>
     internal DesktopPreferences(string? home)
     {
         _path = KeypasteHome.SettingsPath(home);
-        IsUnread = !AppSettings.TryLoad(_path, out var onDisk);
+        IsUnread = !AppSettings.TryLoad(_path, out var onDisk, out _known, out _);
         Current = onDisk;
         _wasThere = File.Exists(_path);
         Internet = new InternetAccess(() => Current.OfflineMode);
@@ -46,7 +49,7 @@ internal sealed class DesktopPreferences
     internal const string NotKept = "That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.";
 
     /// <summary>What a change that stops something being sent says when the file can't be read: it holds for this run alone.</summary>
-    internal const string NotKeptUnread = "keypaste can't read app.toml, its settings file, so that change will not survive a restart. Correct or delete the file, then change it again.";
+    internal const string NotKeptUnread = "keypaste can't read app.toml, its settings file, so that change will not survive a restart. Correct or delete the file, then open Settings again to save it.";
 
     /// <summary>Whether the file is there and has not been read, so the app runs on the defaults and sends nothing.</summary>
     internal bool IsUnread { get; private set; }
@@ -93,8 +96,7 @@ internal sealed class DesktopPreferences
     /// <param name="change">The change alone, applied to this copy and to the file's.</param>
     /// <returns>Why it was not saved, or null once it is.</returns>
     /// <remarks>
-    /// The file is read again and gets the change alone, so nothing this copy only assumed becomes a choice. A file deleted since it was
-    /// read gets everything the app runs as, so no choice goes back to its default. While the file can't be read, a change that only stops
+    /// The file is read again and gets the change, so nothing this copy only assumed becomes a choice, with what <see cref="Kept"/> adds. While the file can't be read, a change that only stops
     /// something being sent holds for this run (<see cref="NotKeptUnread"/>), and any other changes nothing (<see cref="NotRead"/>); a file
     /// that reads but can't be written leaves the change for this run. The chosen vault, the local account's vaults and the agreement to the
     /// terms of use are taken from the file, since an unlock, <c>keypaste use</c> and the CLI write them behind this copy.
@@ -103,7 +105,7 @@ internal sealed class DesktopPreferences
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        if (!TryRead(out var onDisk))
+        if (!TryRead(out var onDisk, out var answers))
         {
             // A run that never read the file sends nothing already.
             if (IsUnread || !OnlyStopsSending(Current, change(Current)))
@@ -120,27 +122,28 @@ internal sealed class DesktopPreferences
         Current = change(IsUnread ? onDisk : Current) with { Vault = onDisk.Vault, AccountVaults = onDisk.AccountVaults, TermsAgreed = onDisk.TermsAgreed };
         IsUnread = false;
 
-        var saved = Save(change(onDisk));
+        var saved = Save(Kept(change(onDisk), answers));
         Told();
         return saved ? null : NotKept;
     }
 
-    /// <summary>Writes a file deleted since it was read again, with what the app runs as, before another writer of keypaste's makes one from the defaults.</summary>
+    /// <summary>Writes what the app runs as into a file that lost it: all of it once the file is gone, else what <see cref="Kept"/> adds; a file that has it is left as it is.</summary>
     internal void PutBack()
     {
-        if (IsGone)
+        if (TryRead(out var onDisk, out var answers) && Kept(onDisk, answers) is var kept && (IsGone || kept != onDisk))
         {
-            Save(Current);
+            Save(kept);
         }
     }
 
-    /// <summary>Reads a file that couldn't be read at the start again, so one that reads now is in force, and puts back one deleted since it was read.</summary>
+    /// <summary>Reads a file that couldn't be read at the start again, so one that reads now is in force, and puts back what one it had read has lost.</summary>
     internal void ReadAgain()
     {
         PutBack();
 
-        if (IsUnread && AppSettings.TryLoad(_path, out var onDisk))
+        if (IsUnread && AppSettings.TryLoad(_path, out var onDisk, out var answers, out _))
         {
+            _known = answers;
             Current = onDisk;
             IsUnread = false;
             Told();
@@ -150,9 +153,9 @@ internal sealed class DesktopPreferences
     private bool IsGone => _wasThere && !IsUnread && !File.Exists(_path);
 
     /// <summary>Reads what a change is written onto: the file, or what the app runs as once a file it had read is gone.</summary>
-    private bool TryRead(out AppSettings settings)
+    private bool TryRead(out AppSettings settings, out SendingAnswers answers)
     {
-        if (!AppSettings.TryLoad(_path, out settings))
+        if (!AppSettings.TryLoad(_path, out settings, out answers, out _))
         {
             return false;
         }
@@ -165,11 +168,59 @@ internal sealed class DesktopPreferences
         return true;
     }
 
+    /// <summary>The one place that decides what a file gets beside a change: what the person stopped being sent, where the file doesn't say otherwise.</summary>
+    /// <param name="settings">What would be written.</param>
+    /// <param name="answers">What the file says now.</param>
+    /// <remarks>
+    /// A file recreated from the defaults has no answer, and one mended after a stop that couldn't be saved has the answer from before it; both
+    /// would start the sending again at the next start. An answer the file didn't have before is somebody's edit, and stays. Nothing is
+    /// added for a file never read, whose stop was only assumed, and nothing the app sends is ever turned on here.
+    /// </remarks>
+    private AppSettings Kept(AppSettings settings, SendingAnswers answers)
+    {
+        if (IsUnread)
+        {
+            return settings;
+        }
+
+        if (Current.SendCrashReports == false && IsOld(answers.SendCrashReports, _known.SendCrashReports))
+        {
+            settings = settings with { SendCrashReports = false };
+        }
+
+        if (!Current.CheckForUpdates && IsOld(answers.CheckForUpdates, _known.CheckForUpdates))
+        {
+            settings = settings with { CheckForUpdates = false };
+        }
+
+        if (Current.OfflineMode && IsOld(answers.OfflineMode, _known.OfflineMode))
+        {
+            settings = settings with { OfflineMode = true };
+        }
+
+        return settings;
+
+        static bool IsOld(bool? answer, bool? known) => answer is null || answer == known;
+    }
+
     private bool Save(AppSettings settings)
     {
-        var saved = AppSettings.Save(_path, settings);
-        _wasThere |= saved;
-        return saved;
+        if (!AppSettings.Save(_path, settings))
+        {
+            return false;
+        }
+
+        _wasThere = true;
+
+        if (!IsUnread && AppSettings.TryLoad(_path, out var written, out var answers, out _))
+        {
+            _known = new SendingAnswers(
+                (written.SendCrashReports != false) == (Current.SendCrashReports != false) ? answers.SendCrashReports : _known.SendCrashReports,
+                written.CheckForUpdates == Current.CheckForUpdates ? answers.CheckForUpdates : _known.CheckForUpdates,
+                written.OfflineMode == Current.OfflineMode ? answers.OfflineMode : _known.OfflineMode);
+        }
+
+        return true;
     }
 
     /// <summary>Whether a change turns off something the app sends by itself, or all it sends, and turns none of it on.</summary>
@@ -245,16 +296,16 @@ internal sealed class DesktopPreferences
     /// <param name="change">The change, applied to this copy and to the file's.</param>
     /// <remarks>
     /// Nobody pressed a save for this, so every other key stays as the file has it, hand edits made while the app runs
-    /// included, and a file that does not read whole is left alone and the change lasts for the run.
+    /// included, but for what <see cref="Kept"/> adds, and a file that does not read whole is left alone and the change lasts for the run.
     /// </remarks>
     /// <returns>Whether the file took it.</returns>
     internal bool Record(Func<AppSettings, AppSettings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        var read = TryRead(out var onDisk);
+        var read = TryRead(out var onDisk, out var answers);
         Current = change(Current);
 
-        return read && Save(change(onDisk));
+        return read && Save(Kept(change(onDisk), answers));
     }
 }

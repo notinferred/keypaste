@@ -159,7 +159,7 @@ public sealed record AppSettings
     private static readonly string[] _header =
     [
         "keypaste keeps the desktop app's preferences here, and the vault agents and the CLI use.",
-        "Delete this file to go back to the defaults.",
+        "Delete this file while keypaste is closed to go back to the defaults.",
     ];
 
     private readonly int _idleTimeoutSeconds;
@@ -390,11 +390,21 @@ public sealed record AppSettings
     /// <param name="problem">Why the file could not be read or parsed, such as <c>line 3: …</c>; empty otherwise.</param>
     /// <returns><see langword="false"/> when the file exists and could not be read or parsed.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
-    public static bool TryLoad(string path, out AppSettings settings, out string problem)
+    public static bool TryLoad(string path, out AppSettings settings, out string problem) => TryLoad(path, out settings, out _, out problem);
+
+    /// <summary>Reads the preferences and which answers on what keypaste sends the file itself holds, saying why a file that exists could not be read.</summary>
+    /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
+    /// <param name="settings">What <see cref="Load"/> returns.</param>
+    /// <param name="answers">The file's own answers; none when it isn't there or can't be read.</param>
+    /// <param name="problem">Why the file could not be read or parsed, such as <c>line 3: …</c>; empty otherwise.</param>
+    /// <returns><see langword="false"/> when the file exists and could not be read or parsed.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+    public static bool TryLoad(string path, out AppSettings settings, out SendingAnswers answers, out string problem)
     {
         ArgumentNullException.ThrowIfNull(path);
 
         settings = Default;
+        answers = default;
         problem = string.Empty;
         byte[] bytes;
 
@@ -425,6 +435,7 @@ public sealed record AppSettings
             if (IsSettingsSection(table))
             {
                 settings = Read(table);
+                answers = answers with { SendCrashReports = settings.SendCrashReports };
                 break;
             }
         }
@@ -468,6 +479,7 @@ public sealed record AppSettings
             && updates.TryGet(CheckForUpdatesKey, out var check))
         {
             settings = settings with { CheckForUpdates = IsYes(check.Value) };
+            answers = answers with { CheckForUpdates = settings.CheckForUpdates };
         }
 
         if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updatesRead)
@@ -490,6 +502,7 @@ public sealed record AppSettings
         if (document.Tables.FirstOrDefault(IsInternetSection) is { } internet && internet.TryGet(OfflineModeKey, out var offline))
         {
             settings = settings with { OfflineMode = IsOffline(offline.Value) };
+            answers = answers with { OfflineMode = settings.OfflineMode };
         }
 
         if (document.Tables.FirstOrDefault(IsProtectionSection) is { } protection)
@@ -1054,6 +1067,12 @@ public sealed record AppSettings
         TermsAgreed = table.TryGet(TermsKey, out var terms) && terms.Value.Kind == TomlValueKind.Text ? terms.Value.Text : null,
     };
 }
+
+/// <summary>The answers <c>app.toml</c> itself holds on what keypaste sends over the internet by itself, each null where it says nothing and the default stands.</summary>
+/// <param name="SendCrashReports">Whether crash reports are sent.</param>
+/// <param name="CheckForUpdates">Whether updates are looked for by themselves.</param>
+/// <param name="OfflineMode">Whether Offline mode is on.</param>
+public readonly record struct SendingAnswers(bool? SendCrashReports, bool? CheckForUpdates, bool? OfflineMode);
 
 /// <summary>A release a check found offered, and when this computer first found it.</summary>
 /// <param name="Version">The release's version, as the feed named it.</param>
