@@ -218,10 +218,16 @@
   <Thickness x:Key="KpMenuShadowRoom">60,36,60,84</Thickness>
   <x:Double x:Key="KpTileSize">36</x:Double>
   <x:Double x:Key="KpTileIconSize">18</x:Double>
+  <!-- A website's own icon fills its grid less evenly than a kind's, so it is drawn larger. -->
+  <x:Double x:Key="KpTileSiteIconSize">20</x:Double>
   <x:Double x:Key="KpIconSize">16</x:Double>
   <x:Double x:Key="KpIconSizeHover">14</x:Double>
   <x:Double x:Key="KpIconSizeChevron">12</x:Double>
   <x:Double x:Key="KpIconStroke">1.6</x:Double>
+  <!-- A chevron's own shape and line at 12, for the one a menu's template draws as a path. -->
+  <x:Double x:Key="KpSubmenuArrowWidth">4</x:Double>
+  <x:Double x:Key="KpSubmenuArrowHeight">7</x:Double>
+  <x:Double x:Key="KpSubmenuArrowStroke">0.8</x:Double>
   <!-- A field's name column: its width, the least and the most a person can drag it to, and the row width under which an adaptive row puts the name above. -->
   <x:Double x:Key="KpNameColumnWidth">220</x:Double>
   <x:Double x:Key="KpNameColumnLeast">80</x:Double>
@@ -399,7 +405,7 @@
   <x:Double x:Key="KpHealthGap">14</x:Double>
   <x:Double x:Key="KpItemHeadingSpacing">4</x:Double>
   <x:Double x:Key="KpTitleLineHeight">24</x:Double>
-  <x:Double x:Key="KpTitleLineHeightMono">26.4</x:Double>
+  <x:Double x:Key="KpTitleLineHeightMono">26</x:Double>
   <x:Double x:Key="KpNewTitleHeight">26</x:Double>
   <!-- A value's cell in a field row, 28 high, so a row of 38 holds it with 5 above and below. -->
   <x:Double x:Key="KpValueCellHeight">28</x:Double>
@@ -407,6 +413,8 @@
        and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value. -->
   <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
+  <!-- An item's row holds its line at its foot, so what it says is centred over the line. -->
+  <Thickness x:Key="KpItemRowColumnsMargin">0,4,0,6</Thickness>
   <!-- A row on the pane fills and outlines 12 past each side, so its words keep the pane's edge. -->
   <Thickness x:Key="KpFieldRowReach">-12,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
@@ -424,6 +432,7 @@
   <!-- A boxed table's row whose value runs to more than one line, 9 above and below it. -->
   <Thickness x:Key="KpTableTallRowPad">14,9,12,9</Thickness>
   <Thickness x:Key="KpTallValueMargin">8,9,0,10</Thickness>
+  <Thickness x:Key="KpWideTallRowPad">0,10</Thickness>
   <!-- A line under a boxed table, 8 below it with the section's 6. -->
   <Thickness x:Key="KpTableNoteMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpCellActionGap">4</x:Double>
@@ -450,7 +459,7 @@
   <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
   <!-- A note's icon 9 before its words and 2 down. -->
   <Thickness x:Key="KpNoteIconGap">0,2,9,0</Thickness>
-  <x:Double x:Key="KpHealthHeight">18</x:Double>
+  <x:Double x:Key="KpHealthHeight">17</x:Double>
   <!-- The item pane's column, its header and the note above the rows: the pane's 36 at each side, the header 30 down and 18 over the rows. -->
   <Thickness x:Key="KpItemHeaderPad">36,30,36,18</Thickness>
   <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
@@ -943,6 +952,8 @@
   <Thickness x:Key="KpSegmentBorderThickness">2</Thickness>
   <Thickness x:Key="KpLineRowsMargin">6,0</Thickness>
   <Thickness x:Key="KpLineRowsPadding">12,0</Thickness>
+  <!-- A list with no label over its first row, as Settings', starts 4 lower. -->
+  <Thickness x:Key="KpPlaceRowFirstMargin">6,4,6,0</Thickness>
   <x:Double x:Key="KpEmptyStateMaxWidth">380</x:Double>
   <Thickness x:Key="KpEmptyStateMargin">24</Thickness>
   <Thickness x:Key="KpEmptyStateActionMargin">0,4,0,0</Thickness>
@@ -1018,7 +1029,7 @@
   <Thickness x:Key="KpListSectionPad">12,16,12,6</Thickness>
   <x:Double x:Key="KpHairlineWidth">1</x:Double>
   <Thickness x:Key="KpListEmptyMargin">0,0,0,60</Thickness>
-  <Thickness x:Key="KpListRuleMargin">0,14,0,8</Thickness>
+  <Thickness x:Key="KpListRuleMargin">12,14,12,8</Thickness>
   <!-- An entry to paste in a terminal box: its lines 16 in and 12 down, its Copy 8 in from the box's corner; lines removed 14 in, 10 down. -->
   <Thickness x:Key="KpTerminalTextPad">16,12</Thickness>
   <Thickness x:Key="KpTerminalCopyMargin">8</Thickness>

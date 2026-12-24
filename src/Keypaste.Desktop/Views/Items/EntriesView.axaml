@@ -1394,181 +1394,177 @@
                     </ctl:BoxedTable>
                   </StackPanel>
                   <!-- The pane's smaller forms: an attachment's removal, a kind change, a field's removal and the one-time code's setup and removal. -->
-                  <StackPanel Classes="pane-forms">
-                    <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
-                      <StackPanel Classes="form-body">
-                        <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />
-                        <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Attachments.CancelRemoveCommand}" />
-                          <Button x:Name="RemoveAttachmentConfirm" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding Attachments.ConfirmRemoveCommand}" />
-                        </StackPanel>
+                  <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />
+                      <StackPanel Classes="form-buttons">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding Attachments.CancelRemoveCommand}" />
+                        <Button x:Name="RemoveAttachmentConfirm" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding Attachments.ConfirmRemoveCommand}" />
                       </StackPanel>
-                    </ctl:Card>
-                    <!-- A kind change that gives agents fields more freely is written only after the person has seen
-                         which fields and which rules. -->
-                    <ctl:Card IsVisible="{Binding IsConfirmingKindChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmKindChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelKindChangeCommand}">
-                      <StackPanel Classes="form-body">
-                        <ItemsControl ItemsSource="{Binding KindChangeLines}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                              <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelKindChangeCommand}" />
-                          <Button Name="ConfirmKindChange" Classes="primary" Content="{x:Static res:Strings.ChangeKind}" Command="{Binding ConfirmKindChangeCommand}" />
-                        </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+                  <!-- A kind change that gives agents fields more freely is written only after the person has seen
+                       which fields and which rules. -->
+                  <ctl:Card IsVisible="{Binding IsConfirmingKindChange}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmKindChangeCommand}" ctl:FormKeys.Cancel="{Binding CancelKindChangeCommand}">
+                    <StackPanel Classes="form-body">
+                      <ItemsControl ItemsSource="{Binding KindChangeLines}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Classes="form-buttons">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelKindChangeCommand}" />
+                        <Button Name="ConfirmKindChange" Classes="primary" Content="{x:Static res:Strings.ChangeKind}" Command="{Binding ConfirmKindChangeCommand}" />
                       </StackPanel>
-                    </ctl:Card>
-                    <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
-                      <StackPanel Classes="form-body">
-                        <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
-                        <StackPanel Classes="form-buttons">
-                          <Button x:Name="KeepField" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
-                          <Button Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveFieldCommand}" />
-                        </StackPanel>
+                    </StackPanel>
+                  </ctl:Card>
+                  <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingField}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveFieldCommand}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Text="{Binding RemoveFieldPrompt}" TextWrapping="Wrap" />
+                      <StackPanel Classes="form-buttons">
+                        <Button x:Name="KeepField" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
+                        <Button Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveFieldCommand}" />
                       </StackPanel>
-                    </ctl:Card>
+                    </StackPanel>
+                  </ctl:Card>
 
-                    <!-- Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
-                    <ctl:Card IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
-                      <StackPanel Classes="form-body">
-                        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
-                        <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
-                        <ctl:MaskedInput x:Name="NewTotp"
-                                         Classes="field setup-key" DataValidationErrors.HasErrors="{Binding HasTotpSetupProblem}"
-                                         HorizontalAlignment="Left"
-                                         Sink="{Binding NewTotp}"
-                                         MaskedLength="{Binding NewTotp.MaskedLength}"
-                                         AutomationProperties.Name="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
-                        <TextBlock x:Name="TotpSetupProblem"
-                                   Classes="caption danger"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding HasTotpSetupProblem}"
-                                   ctl:Announcer.Says="{Binding TotpSetupProblem}" Text="{Binding TotpSetupProblem}" />
-                        <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length}" Text="{Binding NewTotp.Note}" />
-                        <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
-                        <!-- The code the key gives now, to check against the site before its setup page is gone (final F2-6). -->
-                        <ctl:BoxedTable x:Name="SetupCodeCheck" Classes="setup-check" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
-                          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CurrentCode}">
-                            <ctl:FieldRow.Actions>
-                              <TextBlock Classes="seconds" Text="{Binding SetupCodeLeft}" />
-                            </ctl:FieldRow.Actions>
-                            <TextBlock Classes="cell mono" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" />
-                          </ctl:FieldRow>
-                        </ctl:BoxedTable>
-                        <TextBlock Classes="caption" IsVisible="{Binding HasSetupCode}" Text="{x:Static res:Strings.EnterTheCurrentCodeOnTheSiteToFinish}" />
-                        <StackPanel Classes="form-buttons">
-                          <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand}" />
-                          <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand}" />
-                        </StackPanel>
+                  <!-- Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
+                  <ctl:Card IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
+                      <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
+                      <ctl:MaskedInput x:Name="NewTotp"
+                                       Classes="field setup-key" DataValidationErrors.HasErrors="{Binding HasTotpSetupProblem}"
+                                       HorizontalAlignment="Left"
+                                       Sink="{Binding NewTotp}"
+                                       MaskedLength="{Binding NewTotp.MaskedLength}"
+                                       AutomationProperties.Name="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
+                      <TextBlock x:Name="TotpSetupProblem"
+                                 Classes="caption danger"
+                                 TextWrapping="Wrap"
+                                 IsVisible="{Binding HasTotpSetupProblem}"
+                                 ctl:Announcer.Says="{Binding TotpSetupProblem}" Text="{Binding TotpSetupProblem}" />
+                      <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length}" Text="{Binding NewTotp.Note}" />
+                      <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
+                      <!-- The code the key gives now, to check against the site before its setup page is gone (final F2-6). -->
+                      <ctl:BoxedTable x:Name="SetupCodeCheck" Classes="setup-check" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CurrentCode}">
+                          <ctl:FieldRow.Actions>
+                            <TextBlock Classes="seconds" Text="{Binding SetupCodeLeft}" />
+                          </ctl:FieldRow.Actions>
+                          <TextBlock Classes="cell mono" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" />
+                        </ctl:FieldRow>
+                      </ctl:BoxedTable>
+                      <TextBlock Classes="caption" IsVisible="{Binding HasSetupCode}" Text="{x:Static res:Strings.EnterTheCurrentCodeOnTheSiteToFinish}" />
+                      <StackPanel Classes="form-buttons">
+                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand}" />
+                        <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand}" />
                       </StackPanel>
-                    </ctl:Card>
+                    </StackPanel>
+                  </ctl:Card>
 
-                    <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
-                      <StackPanel Classes="form-body">
-                        <TextBlock Text="{x:Static res:Strings.RemoveTheOneTimeCodeFromThisItem}" TextWrapping="Wrap" />
-                        <StackPanel Classes="form-buttons">
-                          <Button x:Name="KeepTotp" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveTotpCommand}" />
-                          <Button x:Name="ConfirmRemoveTotp" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveTotpCommand}" />
-                        </StackPanel>
+                  <ctl:Card Classes="danger" IsVisible="{Binding IsRemovingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding CancelRemoveTotpCommand}">
+                    <StackPanel Classes="form-body">
+                      <TextBlock Text="{x:Static res:Strings.RemoveTheOneTimeCodeFromThisItem}" TextWrapping="Wrap" />
+                      <StackPanel Classes="form-buttons">
+                        <Button x:Name="KeepTotp" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveTotpCommand}" />
+                        <Button x:Name="ConfirmRemoveTotp" Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveTotpCommand}" />
                       </StackPanel>
-                    </ctl:Card>
-
-                  </StackPanel>
-
-
-                  <!-- A type that gives agents more waits on the rules' Confirmation form, as a sheet over the pane (#25, #26); Cancel keeps the type. -->
-                  <Popup x:Name="LooseningPopup"
-                         PlacementTarget="{Binding #ItemFields}"
-                         Placement="Center"
-                         IsOpen="{Binding ShowsLoosening}"
-                         ShouldUseOverlayLayer="True">
-                    <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
-                      <agents:LooseningFormView DataContext="{Binding Loosening}" />
-                    </ctl:SheetBox>
-                  </Popup>
-                  <Popup x:Name="EmptyEditPrompt"
-                         Placement="BottomEdgeAlignedLeft"
-                         IsLightDismissEnabled="True"
-                         ShouldUseOverlayLayer="True"
-                         Opened="OnEmptyEditOpened"
-                         Closed="OnEmptyEditClosed">
-                    <Border x:Name="EmptyEditBox" x:DataType="itemsvm:EmptyEditText" DataContext="{x:Null}" Classes="popover edit-prompt" KeyboardNavigation.TabNavigation="Cycle">
-                      <StackPanel Classes="form-body">
-                        <StackPanel>
-                          <TextBlock x:Name="EmptyEditQuestion" Text="{Binding Question}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock x:Name="EmptyEditNotice" IsVisible="{Binding RevealsValues}" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EditRevealsValues}" />
-                        </StackPanel>
-                        <StackPanel Classes="form-buttons end">
-                          <Button x:Name="CancelEmptyEdit" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Click="OnCancelEmptyEdit"
-                                  AutomationProperties.HelpText="{Binding HelpText}" />
-                          <Button x:Name="ConfirmEmptyEdit" Classes="primary" Content="{x:Static res:Strings.Edit}" Click="OnConfirmEmptyEdit"
-                                  AutomationProperties.HelpText="{Binding HelpText}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-                  </Popup>
-                  <!-- Type and rules for the field its ⋯ menu opened it from. -->
-                  <Popup x:Name="TypeAndRulesPopup"
-                         PlacementTarget="{Binding #ItemFields}"
-                         Placement="BottomEdgeAlignedRight"
-                         IsLightDismissEnabled="True"
-                         ShouldUseOverlayLayer="True"
-                         Closed="OnTypeAndRulesClosed">
-                    <Border x:Name="TypeAndRules" Classes="popover type-and-rules"
-                            DataContext="{Binding TypeAndRules}" x:DataType="itemsvm:TypeAndRulesViewModel"
-                            AutomationProperties.Name="{x:Static res:Strings.TypeAndRules}"
-                            ctl:FormKeys.Cancel="{Binding CloseCommand}">
-                      <StackPanel>
-                        <Grid ColumnDefinitions="*,Auto">
-                          <TextBlock Classes="mono rules-field" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
-                          <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
-                        </Grid>
-                        <ctl:BoxedTable Classes="in-sheet">
-                          <ctl:GroupedRows>
-                            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
-                              <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
-                                      AutomationProperties.Name="{Binding TypeName}">
-                                <StackPanel Classes="mark-words">
-                                  <ctl:KpIcon Classes="muted small" Icon="eye-off" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
-                                  <ctl:TagChip Classes="guessed" IsVisible="{Binding IsGuessed}" />
-                                  <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" />
-                                  <ctl:KpIcon Classes="small" Icon="chevron-down" VerticalAlignment="Center" />
-                                </StackPanel>
-                                <Button.Flyout>
-                                  <ctl:Popover Placement="BottomEdgeAlignedLeft">
-                                    <items:FieldTypeMenuView DataContext="{Binding Menu}" />
-                                  </ctl:Popover>
-                                </Button.Flyout>
-                              </Button>
-                            </ctl:FieldRow>
-                            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.StartsHiddenLabel}">
-                              <ctl:FieldRow.Actions>
-                                <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" Command="{Binding HideCommand}" IsEnabled="{Binding CanHide}"
-                                              OnContent="" OffContent=""
-                                              ToolTip.Tip="{Binding HiddenTip}"
-                                              AutomationProperties.Name="{x:Static res:Strings.StartsHiddenLabel}"
-                                              AutomationProperties.HelpText="{Binding HiddenTip}" />
-                              </ctl:FieldRow.Actions>
-                            </ctl:FieldRow>
-                            <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agents}">
-                              <StackPanel Classes="mark-words" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding AgentsRule}" />
-                                <TextBlock Classes="muted" Text="·" />
-                                <TextBlock Classes="muted" Text="{Binding AgentsWhy}" TextTrimming="CharacterEllipsis" />
-                              </StackPanel>
-                            </ctl:FieldRow>
-                          </ctl:GroupedRows>
-                        </ctl:BoxedTable>
-                        <TextBlock x:Name="TypeAndRulesAgent" Classes="caption" Text="{Binding AgentLine}" IsVisible="{Binding HasAgentLine}" TextWrapping="Wrap" />
-                        <TextBlock Classes="caption" Text="{Binding Gives}" IsVisible="{Binding HasGives}" TextWrapping="Wrap" />
-                        <Button x:Name="TypeAndRulesLimits" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.ChangeInAgents}" Command="{Binding LimitsCommand}" />
-                      </StackPanel>
-                    </Border>
-                  </Popup>
+                    </StackPanel>
+                  </ctl:Card>
               </StackPanel>
+              <!-- Outside the column, whose spacing would count each of them as a row and scroll a pane that fits. -->
+              <!-- A type that gives agents more waits on the rules' Confirmation form, as a sheet over the pane (#25, #26); Cancel keeps the type. -->
+              <Popup x:Name="LooseningPopup"
+                     PlacementTarget="{Binding #ItemFields}"
+                     Placement="Center"
+                     IsOpen="{Binding ShowsLoosening}"
+                     ShouldUseOverlayLayer="True">
+                <ctl:SheetBox x:Name="TypeLoosening" Width="{DynamicResource KpSheetWidth}">
+                  <agents:LooseningFormView DataContext="{Binding Loosening}" />
+                </ctl:SheetBox>
+              </Popup>
+              <Popup x:Name="EmptyEditPrompt"
+                     Placement="BottomEdgeAlignedLeft"
+                     IsLightDismissEnabled="True"
+                     ShouldUseOverlayLayer="True"
+                     Opened="OnEmptyEditOpened"
+                     Closed="OnEmptyEditClosed">
+                <Border x:Name="EmptyEditBox" x:DataType="itemsvm:EmptyEditText" DataContext="{x:Null}" Classes="popover edit-prompt" KeyboardNavigation.TabNavigation="Cycle">
+                  <StackPanel Classes="form-body">
+                    <StackPanel>
+                      <TextBlock x:Name="EmptyEditQuestion" Text="{Binding Question}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock x:Name="EmptyEditNotice" IsVisible="{Binding RevealsValues}" Classes="caption" TextWrapping="Wrap" Text="{x:Static res:Strings.EditRevealsValues}" />
+                    </StackPanel>
+                    <StackPanel Classes="form-buttons end">
+                      <Button x:Name="CancelEmptyEdit" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Click="OnCancelEmptyEdit"
+                              AutomationProperties.HelpText="{Binding HelpText}" />
+                      <Button x:Name="ConfirmEmptyEdit" Classes="primary" Content="{x:Static res:Strings.Edit}" Click="OnConfirmEmptyEdit"
+                              AutomationProperties.HelpText="{Binding HelpText}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </Popup>
+              <!-- Type and rules for the field its ⋯ menu opened it from. -->
+              <Popup x:Name="TypeAndRulesPopup"
+                     PlacementTarget="{Binding #ItemFields}"
+                     Placement="BottomEdgeAlignedRight"
+                     IsLightDismissEnabled="True"
+                     ShouldUseOverlayLayer="True"
+                     Closed="OnTypeAndRulesClosed">
+                <Border x:Name="TypeAndRules" Classes="popover type-and-rules"
+                        DataContext="{Binding TypeAndRules}" x:DataType="itemsvm:TypeAndRulesViewModel"
+                        AutomationProperties.Name="{x:Static res:Strings.TypeAndRules}"
+                        ctl:FormKeys.Cancel="{Binding CloseCommand}">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Classes="mono rules-field" Text="{Binding Field}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.TypeAndRules}" VerticalAlignment="Center" />
+                    </Grid>
+                    <ctl:BoxedTable Classes="in-sheet">
+                      <ctl:GroupedRows>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.FieldType}">
+                          <Button x:Name="TypeAndRulesType" Classes="ghost sm" HorizontalAlignment="Left" IsEnabled="{Binding CanRetype}"
+                                  AutomationProperties.Name="{Binding TypeName}">
+                            <StackPanel Classes="mark-words">
+                              <ctl:KpIcon Classes="muted small" Icon="eye-off" IsVisible="{Binding StartsHidden}" VerticalAlignment="Center" />
+                              <ctl:TagChip Classes="guessed" IsVisible="{Binding IsGuessed}" />
+                              <TextBlock Text="{Binding TypeName}" VerticalAlignment="Center" />
+                              <ctl:KpIcon Classes="small" Icon="chevron-down" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button.Flyout>
+                              <ctl:Popover Placement="BottomEdgeAlignedLeft">
+                                <items:FieldTypeMenuView DataContext="{Binding Menu}" />
+                              </ctl:Popover>
+                            </Button.Flyout>
+                          </Button>
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.StartsHiddenLabel}">
+                          <ctl:FieldRow.Actions>
+                            <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" Command="{Binding HideCommand}" IsEnabled="{Binding CanHide}"
+                                          OnContent="" OffContent=""
+                                          ToolTip.Tip="{Binding HiddenTip}"
+                                          AutomationProperties.Name="{x:Static res:Strings.StartsHiddenLabel}"
+                                          AutomationProperties.HelpText="{Binding HiddenTip}" />
+                          </ctl:FieldRow.Actions>
+                        </ctl:FieldRow>
+                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agents}">
+                          <StackPanel Classes="mark-words" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding AgentsRule}" />
+                            <TextBlock Classes="muted" Text="·" />
+                            <TextBlock Classes="muted" Text="{Binding AgentsWhy}" TextTrimming="CharacterEllipsis" />
+                          </StackPanel>
+                        </ctl:FieldRow>
+                      </ctl:GroupedRows>
+                    </ctl:BoxedTable>
+                    <TextBlock x:Name="TypeAndRulesAgent" Classes="caption" Text="{Binding AgentLine}" IsVisible="{Binding HasAgentLine}" TextWrapping="Wrap" />
+                    <TextBlock Classes="caption" Text="{Binding Gives}" IsVisible="{Binding HasGives}" TextWrapping="Wrap" />
+                    <Button x:Name="TypeAndRulesLimits" Classes="link" HorizontalAlignment="Left" Content="{x:Static res:Strings.ChangeInAgents}" Command="{Binding LimitsCommand}" />
+                  </StackPanel>
+                </Border>
+              </Popup>
               </Panel>
             </ScrollViewer>
             </DockPanel>

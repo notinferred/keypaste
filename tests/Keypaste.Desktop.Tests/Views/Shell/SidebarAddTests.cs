@@ -146,9 +146,19 @@ public sealed class SidebarAddTests
             var menu = shell.Window.FindControl<Button>("MenuButton")!;
             Assert.True(menu.IsEffectivelyVisible);
             Assert.Equal(1280 - WindowChrome.CaptionButtonsWidthFor(system) - 4, Left(menu) + menu.Bounds.Width, 0.5);
+
+            // At the largest text size the window controls keep their width, so the menu still sits just before them, clear of the search.
+            InterfaceZoom.Set(200);
+            shell.Window.Width = shell.Window.MinWidth;
+            RenderedShell.Drain();
+            shell.Frame();
+            double Right(Control control) => control.TranslatePoint(new Point(control.Bounds.Width, 0), shell.Window)!.Value.X;
+            Assert.Equal(shell.Window.ClientSize.Width - WindowChrome.CaptionButtonsWidthFor(system) - 8, Right(menu), 0.5);
+            Assert.True(Right(search) <= Left(menu), $"the search ends at {Right(search)}, over the menu at {Left(menu)}");
         }
         finally
         {
+            InterfaceZoom.ActualSize();
             DrawnSystem.Current = was;
         }
     });

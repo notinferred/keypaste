@@ -67,6 +67,7 @@
     <Setter Property="MinHeight" Value="{StaticResource KpStripHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpStripPad}" />
     <Setter Property="Background" Value="{DynamicResource KpPaneSide}" />
+    <Setter Property="BackgroundSizing" Value="OuterBorderEdge" />
     <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
     <Setter Property="BorderThickness" Value="{StaticResource KpHairlineTop}" />
   </Style>

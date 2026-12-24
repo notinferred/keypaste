@@ -51,7 +51,7 @@
       Grid.finding-row            a finding's monogram, lines and actions, 12 apart; tight, 8 apart
       ItemsControl.finding-keys   the keys a finding names, under it, 32 in
       ComboBox.finding-stage      the stage a key moves to, at least 200 wide
-      ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard
+      ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard; tall, 10 above and below its lines
     Suggestions:
       ctl:FieldRow.suggestion     a thing to set up, 58 high; StackPanel.suggestion-actions its button and ×, 16 apart, the × 4 from the table's edge
     Shared links (202):
@@ -418,6 +418,9 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.Column" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.wide.tall /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{StaticResource KpWideTallRowPad}" />
   </Style>
   <Style Selector="ctl|FieldRow.suggestion">
     <Setter Property="MinHeight" Value="{StaticResource KpSuggestionRowHeight}" />
