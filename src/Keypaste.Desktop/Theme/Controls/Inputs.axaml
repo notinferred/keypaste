@@ -476,7 +476,8 @@
                    ComboBox.field:disabled /template/ Border#Background">
     <Setter Property="BoxShadow" Value="{DynamicResource KpLineUnder}" />
   </Style>
-  <Style Selector="TextBox.field:error /template/ Border#PART_BorderElement,
+  <!-- A field that is refused as it first shows is wrong by class, since its text's own validation then clears an error set beside it. -->
+  <Style Selector="TextBox.field:error /template/ Border#PART_BorderElement, TextBox.field.wrong /template/ Border#PART_BorderElement,
                    NumericUpDown.field /template/ TextBox#PART_TextBox:error /template/ Border#PART_BorderElement,
                    ctl|MaskedInput.field:error /template/ Border#Frame,
                    ComboBox.field:error /template/ Border#Background">
@@ -484,6 +485,7 @@
   </Style>
   <!-- Either line rises a pixel from the hairline's place, and the field's size and content stay as they were. -->
   <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement, TextBox.field:error /template/ Border#PART_BorderElement,
+                   TextBox.field.wrong /template/ Border#PART_BorderElement,
                    NumericUpDown.field /template/ TextBox#PART_TextBox:focus /template/ Border#PART_BorderElement,
                    NumericUpDown.field /template/ TextBox#PART_TextBox:error /template/ Border#PART_BorderElement,
                    ComboBox.field:focus /template/ Border#Background, ComboBox.field:dropdownopen /template/ Border#Background,

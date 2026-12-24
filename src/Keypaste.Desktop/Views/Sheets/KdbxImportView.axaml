@@ -154,7 +154,7 @@
                         <ctl:KpIcon Grid.Column="2" Icon="chevron-right" />
                         <TextBox Grid.Column="3"
                                  Classes="field mono"
-                                 DataValidationErrors.HasErrors="{Binding Blocks}"
+                                 Classes.wrong="{Binding Blocks}"
                                  Text="{Binding Destination}"
                                  AutomationProperties.Name="{Binding SourceGroup, StringFormat={x:Static res:Strings.WhereValueGoes}}"
                                  IsEnabled="{Binding Include}" />
