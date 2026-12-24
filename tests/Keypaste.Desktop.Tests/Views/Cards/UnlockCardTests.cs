@@ -458,6 +458,24 @@ public sealed class UnlockCardTests
         }, keyboard);
     }
 
+    /// <summary>keypaste's window can ask for Windows Hello while the card is up, whose prompt is no app to give the keyboard back to.</summary>
+    [Fact]
+    public Task A_system_prompt_the_card_did_not_ask_for_is_no_app_to_go_back_to()
+    {
+        var keyboard = new FakeWindowKeyboard { App = 7 };
+        return WithCard((card, _, _) =>
+        {
+            keyboard.AsksSystem = true;
+            WindowInput.Deactivate(card);
+            card.Activate();
+            keyboard.AsksSystem = false;
+            keyboard.App = 0;
+            WindowInput.Drain();
+            card.Close();
+            Assert.Equal(7, keyboard.GivenTo);
+        }, keyboard);
+    }
+
     /// <summary>Windows can fire a timer a few milliseconds early, which once left the line without its click for as long as the card was up.</summary>
     [Fact]
     public Task A_first_second_that_ends_a_moment_early_still_says_to_click() => HeadlessSession.On(() =>

@@ -10,6 +10,9 @@ namespace Keypaste.Desktop.Platform;
 /// </summary>
 internal sealed class SystemWindowKeyboard : IWindowKeyboard
 {
+    /// <summary>What Windows calls the window of Windows Hello's prompt.</summary>
+    internal const string PromptWindowClass = "Credential Dialog Xaml Host";
+
     private const uint _foregroundChanged = 0x0003;
     private const uint _notKeypastes = 0x0002;
 
@@ -29,7 +32,13 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
         {
             // A click tells a card Windows refused the keyboard nothing beforehand, since it counts as active already, so each app is noted as it comes in front.
             // By the window Windows names, since a stall can hold this up until the card itself is in front.
-            ForegroundChanged changed = (_, _, window, _, _, _, _) => cameInFront(window);
+            ForegroundChanged changed = (_, _, window, _, _, _, _) =>
+            {
+                if (AppOf(window) is { } app)
+                {
+                    cameInFront(app);
+                }
+            };
             var hook = SetWinEventHook(_foregroundChanged, _foregroundChanged, 0, changed, 0, 0, _notKeypastes);
             card.Closed += (_, _) =>
             {
@@ -55,14 +64,18 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
             && (!OperatingSystem.IsWindows() || window.TryGetPlatformHandle() is not { HandleDescriptor: "HWND", Handle: var handle } || GetForegroundWindow() == handle);
     }
 
-    public nint InUse()
+    public nint? InUse() => OperatingSystem.IsWindows() ? AppOf(GetForegroundWindow()) : 0;
+
+    // By what the window is and not by when it is up, since Windows can say so late, and keypaste's own window can ask for Windows Hello too.
+    private static nint? AppOf(nint window)
     {
-        if (!OperatingSystem.IsWindows())
+        var name = new char[64];
+
+        if (name.AsSpan(0, GetClassName(window, name, name.Length)).SequenceEqual(PromptWindowClass))
         {
-            return 0;
+            return null;
         }
 
-        var window = GetForegroundWindow();
         _ = GetWindowThreadProcessId(window, out var process);
         return process == Environment.ProcessId ? 0 : window;
     }
@@ -86,6 +99,9 @@ internal sealed class SystemWindowKeyboard : IWindowKeyboard
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetClassName(nint hWnd, [Out] char[] name, int length);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern uint GetWindowThreadProcessId(nint hWnd, out int lpdwProcessId);

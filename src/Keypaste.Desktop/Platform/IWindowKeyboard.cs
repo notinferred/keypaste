@@ -22,8 +22,8 @@ internal interface IWindowKeyboard
     /// <summary>Whether what is typed now lands in <paramref name="window"/>, any window of keypaste's.</summary>
     bool Holds(Window window);
 
-    /// <summary>The app or window in use, for <see cref="GiveBack"/>, or 0 when it is keypaste's or can't be told.</summary>
-    nint InUse();
+    /// <summary>The app or window in use, for <see cref="GiveBack"/>, 0 when it is keypaste's or can't be told, or null while the system's own prompt is in front, which is neither.</summary>
+    nint? InUse();
 
     /// <summary>Puts the keyboard back in <paramref name="earlier"/>, where closing the card alone would not.</summary>
     void GiveBack(nint earlier);

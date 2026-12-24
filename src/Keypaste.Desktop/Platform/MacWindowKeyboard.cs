@@ -79,7 +79,7 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
         return WindowOf(window) is var native and not 0 && Is(native, "isKeyWindow") && (IsPanel(native) || Is(App, "isActive"));
     }
 
-    public nint InUse()
+    public nint? InUse()
     {
         var front = Send(Send(Class("NSWorkspace"), "sharedWorkspace"), "frontmostApplication");
         var process = front == 0 ? 0 : (int)Send(front, "processIdentifier");
