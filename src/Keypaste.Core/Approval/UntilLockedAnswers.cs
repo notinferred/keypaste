@@ -8,7 +8,7 @@ namespace Keypaste.Core.Approval;
 /// <param name="Item">The item's UUID as hex: the one allowed, or the one picked.</param>
 /// <param name="Field">What a request names within the item, as <see cref="RememberedAnswer.Field"/>.</param>
 /// <param name="Name">For a pick, the name exactly as the agent's request gave it; null for an item's field.</param>
-public sealed record UntilLockedAnswer(string Agent, string Item, string Field, string? Name = null);
+public sealed record UntilLockedAnswer(string Agent, string Item, RequestSubject Field, string? Name = null);
 
 /// <summary>An answer that ended, with its item as the prompt showed it, since the vault may no longer be open to name it.</summary>
 /// <param name="Answer">The answer.</param>
@@ -211,7 +211,7 @@ public sealed class UntilLockedAnswers
     /// <param name="name">The name exactly as the request gave it.</param>
     /// <param name="field">What the request names within the item.</param>
     /// <returns>The pick, or null.</returns>
-    public UntilLockedAnswer? PickFor(string agent, string name, string field)
+    public UntilLockedAnswer? PickFor(string agent, string name, RequestSubject field)
     {
         lock (_gate)
         {
@@ -219,7 +219,7 @@ public sealed class UntilLockedAnswers
                 held.Name is not null
                 && string.Equals(held.Agent, agent, StringComparison.Ordinal)
                 && string.Equals(held.Name, name, StringComparison.Ordinal)
-                && string.Equals(held.Field, field, StringComparison.Ordinal));
+                && held.Field == field);
         }
     }
 

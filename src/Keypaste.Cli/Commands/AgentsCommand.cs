@@ -390,12 +390,12 @@ internal static class AgentsCommand
                     .. rules.Answers.Select(answer => new[]
                     {
                         Shown(answer.Agent), AgentRules.KeyOf(answer),
-                        $"{(answer.Rule == AccessRule.Allow ? "always allows" : "always blocks")} {Field(answer.Field)} of item {answer.Item}",
+                        $"{(answer.Rule == AccessRule.Allow ? "always allows" : "always blocks")} {answer.Field.Shown} of item {answer.Item}",
                     }),
                     .. rules.Picks.Select(pick => new[]
                     {
                         Shown(pick.Agent), AgentRules.KeyOf(pick),
-                        $"always picks item {pick.Item} for {Field(pick.Field)} of {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
+                        $"always picks item {pick.Item} for {pick.Field.Shown} of {DisplayTextSanitizer.Sanitize(pick.Name).Text}",
                     }),
                 ]);
         }
@@ -411,8 +411,6 @@ internal static class AgentsCommand
     private static string OnOff(bool on) => on ? "on" : "off";
 
     /// <summary>A kept Always allow's, Always block's or pick's field, scrubbed, since an agent's request named it.</summary>
-    private static string Field(string field) => EntryNameSanitizer.Sanitize(field).Text;
-
     internal static void Table(TextWriter writer, IConsoleStyle style, string[] headings, List<string[]> rows)
     {
         var widths = headings[..^1]
@@ -488,7 +486,8 @@ internal static class AgentsCommand
                 json.WriteString("agent", answer.Agent);
                 json.WriteString("key", AgentRules.KeyOf(answer));
                 json.WriteString("item", answer.Item);
-                json.WriteString("field", answer.Field);
+                json.WriteString("field", answer.Field.IsAttachment ? answer.Field.Key : answer.Field.Name);
+                json.WriteBoolean("attachment", answer.Field.IsAttachment);
                 json.WriteString("rule", Word(answer.Rule));
                 json.WriteEndObject();
             }
@@ -500,7 +499,8 @@ internal static class AgentsCommand
                 json.WriteString("agent", pick.Agent);
                 json.WriteString("key", AgentRules.KeyOf(pick));
                 json.WriteString("name", pick.Name);
-                json.WriteString("field", pick.Field);
+                json.WriteString("field", pick.Field.IsAttachment ? pick.Field.Key : pick.Field.Name);
+                json.WriteBoolean("attachment", pick.Field.IsAttachment);
                 json.WriteString("item", pick.Item);
                 json.WriteEndObject();
             }

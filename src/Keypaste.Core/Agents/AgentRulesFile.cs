@@ -124,6 +124,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     private const string _agentKey = "agent";
     private const string _itemKey = "item";
     private const string _fieldKey = "field";
+    private const string _customFieldKey = "custom_field";
     private const string _ruleKey = "rule";
     private const string _fillTable = AgentRulesUpgrade.FillTable;
     private const string _pairingKey = AgentRulesUpgrade.FillPairingKey;
@@ -301,7 +302,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        if (rules.Answers.Any(answer => !CanWrite(answer.Field)) || rules.Picks.Any(pick => !CanWrite(pick.Name) || !CanWrite(pick.Field))
+        if (rules.Answers.Any(answer => !CanWrite(answer.Field.Name)) || rules.Picks.Any(pick => !CanWrite(pick.Name) || !CanWrite(pick.Field.Name))
             || rules.Rules.Any(rule => rule.Project is { } project && !CanWrite(project)))
         {
             problem = "a remembered answer names a field or an item that cannot be written";
@@ -416,12 +417,12 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
 
         foreach (var answer in retired.Answers ?? rules.Answers)
         {
-            writer.BlankLine().Table(_alwaysTable).Text(_agentKey, answer.Agent).Text(_itemKey, answer.Item).Text(_fieldKey, answer.Field).Text(_ruleKey, Word(answer.Rule));
+            writer.BlankLine().Table(_alwaysTable).Text(_agentKey, answer.Agent).Text(_itemKey, answer.Item).Text(FieldKeyOf(answer.Field), FieldTextOf(answer.Field)).Text(_ruleKey, Word(answer.Rule));
         }
 
         foreach (var pick in retired.Picks ?? rules.Picks)
         {
-            writer.BlankLine().Table(_pickTable).Text(_agentKey, pick.Agent).Text(_nameKey, pick.Name).Text(_fieldKey, pick.Field).Text(_itemKey, pick.Item);
+            writer.BlankLine().Table(_pickTable).Text(_agentKey, pick.Agent).Text(_nameKey, pick.Name).Text(FieldKeyOf(pick.Field), FieldTextOf(pick.Field)).Text(_itemKey, pick.Item);
         }
 
         var records = rules.Records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => $"{record.Key}={FieldTypes.Token(record.Value)}").ToList();
@@ -862,11 +863,20 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
         return true;
     }
 
+    // A field spelled as an attachment is written under a key of its own, since "field" has always named that attachment.
+    private static string FieldKeyOf(RequestSubject subject) => subject.LooksLikeAttachment ? _customFieldKey : _fieldKey;
+
+    private static string FieldTextOf(RequestSubject subject) => subject.LooksLikeAttachment ? subject.Name : subject.Key;
+
+    private static RequestSubject Subject(string key, string text) => key == _customFieldKey ? RequestSubject.OfField(text) : RequestSubject.Parse(text);
+
     private static bool TryAnswer(TomlTable table, [NotNullWhen(true)] out RememberedAnswer? answer, out string error)
     {
         answer = null;
 
-        if (!TryTexts(table, [_agentKey, _itemKey, _fieldKey, _ruleKey], out var texts, out error))
+        var fieldKey = table.TryGet(_customFieldKey, out _) ? _customFieldKey : _fieldKey;
+
+        if (!TryTexts(table, [_agentKey, _itemKey, fieldKey, _ruleKey], out var texts, out error))
         {
             return false;
         }
@@ -877,7 +887,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        answer = new RememberedAnswer(texts[0], texts[1].ToLowerInvariant(), texts[2], rule);
+        answer = new RememberedAnswer(texts[0], texts[1].ToLowerInvariant(), Subject(fieldKey, texts[2]), rule);
         return true;
     }
 
@@ -885,7 +895,9 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
     {
         pick = null;
 
-        if (!TryTexts(table, [_agentKey, _nameKey, _fieldKey, _itemKey], out var texts, out error))
+        var fieldKey = table.TryGet(_customFieldKey, out _) ? _customFieldKey : _fieldKey;
+
+        if (!TryTexts(table, [_agentKey, _nameKey, fieldKey, _itemKey], out var texts, out error))
         {
             return false;
         }
@@ -896,7 +908,7 @@ public sealed class AgentRulesFile(string path, string homeIdPath)
             return false;
         }
 
-        pick = new RememberedPick(texts[0], texts[1], texts[2], texts[3].ToLowerInvariant());
+        pick = new RememberedPick(texts[0], texts[1], Subject(fieldKey, texts[2]), texts[3].ToLowerInvariant());
         return true;
     }
 

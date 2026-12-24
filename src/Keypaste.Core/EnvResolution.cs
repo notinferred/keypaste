@@ -1,4 +1,5 @@
 using System.Globalization;
+using Keypaste.Core.Agents;
 
 namespace Keypaste.Core;
 
@@ -356,7 +357,7 @@ public sealed record EnvListing(EnvOutcome Outcome, IReadOnlyList<EnvVariable> V
 /// <param name="Key">The variable's name, which is its field's.</param>
 /// <param name="Value">Its value.</param>
 /// <param name="Entry">The entry holding it.</param>
-/// <param name="Field">The field holding it (<see cref="EnvSource.Field"/>), or for a File variable its attachment's subject (<see cref="CredentialFields.AttachmentSubject"/>).</param>
+/// <param name="Field">The field holding it (<see cref="EnvSource.Field"/>), or for a File variable its attachment's <see cref="RequestSubject.Key"/>.</param>
 internal sealed record EnvMember(string Key, string Value, EnvEntry Entry, string Field)
 {
     /// <summary>Whether it is a File variable, whose value is its content as base64.</summary>
@@ -632,7 +633,7 @@ public static class EnvResolution
         return [.. tagged.SelectMany(entry => entry.VariableFields(project)
             .Select(field => new EnvMember(field.Key, field.Value, entry, field.Key))
             .Concat(files
-                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64 ?? string.Empty, entry, CredentialFields.AttachmentSubject(file.Name)) { IsFile = true, Size = file.Size })
+                ? entry.VariableFiles(project).Select(file => new EnvMember(file.Name, file.Base64 ?? string.Empty, entry, RequestSubject.OfAttachment(file.Name).Key) { IsFile = true, Size = file.Size })
                 : []))];
     }
 

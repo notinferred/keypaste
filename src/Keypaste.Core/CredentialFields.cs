@@ -19,21 +19,6 @@ public static class CredentialFields
     /// <remarks>Lower-case, so no custom field that leaves by name can be called this.</remarks>
     public const string Attachment = "attachment";
 
-    /// <summary>How a remembered answer, a cooldown or a run's source names one attachment within its item: <c>attachment:</c> and its name.</summary>
-    /// <param name="name">The attachment's name.</param>
-    /// <returns>Such as <c>attachment:SSH_KEY</c>.</returns>
-    public static string AttachmentSubject(string name) => Attachment + ":" + name;
-
-    /// <summary>The attachment a subject <see cref="AttachmentSubject"/> wrote names, or null for a field.</summary>
-    /// <param name="subject">A field's name or an attachment's subject.</param>
-    /// <returns>The attachment's name, or null.</returns>
-    public static string? AttachmentOf(string subject)
-    {
-        ArgumentNullException.ThrowIfNull(subject);
-
-        return subject.StartsWith(Attachment + ":", StringComparison.Ordinal) ? subject[(Attachment.Length + 1)..] : null;
-    }
-
     /// <summary>Whether a request's word means something other than a custom field called the same: a standard field, the current code or an attachment.</summary>
     /// <param name="field">What a request names.</param>
     /// <returns><see langword="true"/> for one of <see cref="All"/>, <see cref="Totp"/> and <see cref="Attachment"/>.</returns>

@@ -647,8 +647,8 @@ internal sealed partial class AgentActivityViewModel : ObservableObject, IDispos
 
         row.AccessNow = _authority is { } authority
             ? [.. authority.UntilLockedOf(row.Key).Select(held =>
-                released.LastOrDefault(entry => string.Equals(entry.Item, held.Item, StringComparison.OrdinalIgnoreCase) && string.Equals(entry.Field, held.Field, StringComparison.Ordinal)) is { At: { } at }
-                    ? new AccessNowRow(authority.ItemShown(held.Item) ?? held.Item, held.Field, Resources.UseText.Ago(at, now))
+                released.LastOrDefault(entry => string.Equals(entry.Item, held.Item, StringComparison.OrdinalIgnoreCase) && !held.Field.IsAttachment && string.Equals(entry.Field, held.Field.Name, StringComparison.Ordinal)) is { At: { } at }
+                    ? new AccessNowRow(authority.ItemShown(held.Item) ?? held.Item, held.Field.Shown, Resources.UseText.Ago(at, now))
                     : new AccessNowRow(authority.ItemShown(held.Item) ?? held.Item, string.Empty, string.Empty))]
             : [];
         row.Recent = [.. released.AsEnumerable().Reverse().Where(entry => entry.At is not null).Take(_recentShown)
