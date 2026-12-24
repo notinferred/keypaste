@@ -114,4 +114,4 @@ Run on the packages being released: the DMG on macOS, the MSI on Windows and the
 
 **A box's own menu**
 
-64. While editing an item with a password and a field of your own, on a Mac: `⌃Return` in each box opens that box's menu once, saves nothing and adds no line to the notes, and Escape returns to the box with the cursor where it was. Turn VoiceOver on and do it again with `⌃⌥⇧M`: it reads the menu's rows without the value, and Generate, Change type… and Reveal in a new item each work. Do the same with Narrator and `Shift+F10`.
+64. While editing an item with a password and a field of your own, on a Mac: `⌃Return` in each box opens that box's menu once, saves nothing and adds no line to the notes, and Escape returns to the box with the cursor where it was. Hold `⌃Return` for two seconds in a new item's password: the menu stays open and the value stays hidden. Turn VoiceOver on: each box Tab reaches is read by its field's name. Do the menu again with `⌃⌥⇧M`: it reads the menu's rows without the value, and Generate, Change type… and Reveal in a new item each work. Do the same with Narrator and `Shift+F10`.

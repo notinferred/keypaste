@@ -515,7 +515,6 @@ public static class Strings
     public static string FieldTypeSecret => Manager.GetString("FieldTypeSecret", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeText => Manager.GetString("FieldTypeText", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeUrl => Manager.GetString("FieldTypeUrl", CultureInfo.CurrentUICulture)!;
-    public static string FieldValue => Manager.GetString("FieldValue", CultureInfo.CurrentUICulture)!;
     public static string FieldsGotAType => Manager.GetString("FieldsGotAType", CultureInfo.CurrentUICulture)!;
     public static string FieldsGotATypeOne => Manager.GetString("FieldsGotATypeOne", CultureInfo.CurrentUICulture)!;
     public static string File => Manager.GetString("File", CultureInfo.CurrentUICulture)!;
@@ -945,6 +944,7 @@ public static class Strings
     public static string NewStage => Manager.GetString("NewStage", CultureInfo.CurrentUICulture)!;
     public static string NewStageLabel => Manager.GetString("NewStageLabel", CultureInfo.CurrentUICulture)!;
     public static string NewValue => Manager.GetString("NewValue", CultureInfo.CurrentUICulture)!;
+    public static string NewValueOfValue => Manager.GetString("NewValueOfValue", CultureInfo.CurrentUICulture)!;
     public static string NewVariable => Manager.GetString("NewVariable", CultureInfo.CurrentUICulture)!;
     public static string NewVariableName => Manager.GetString("NewVariableName", CultureInfo.CurrentUICulture)!;
     public static string NewVariableValue => Manager.GetString("NewVariableValue", CultureInfo.CurrentUICulture)!;

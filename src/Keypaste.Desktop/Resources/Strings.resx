@@ -169,7 +169,6 @@
   <data name="ExportLabel" xml:space="preserve"><value>Export…</value></data>
   <data name="Field" xml:space="preserve"><value>Field</value></data>
   <data name="FieldName" xml:space="preserve"><value>Field name</value></data>
-  <data name="FieldValue" xml:space="preserve"><value>Field value</value></data>
   <data name="FindAnItem" xml:space="preserve"><value>Find an item</value></data>
   <data name="ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb" xml:space="preserve"><value>Forget every recent vault? The vaults themselves are not touched.</value></data>
   <data name="ForgetThemAll" xml:space="preserve"><value>Forget them all</value></data>
@@ -241,6 +240,7 @@
   <data name="NewMasterPassword" xml:space="preserve"><value>New master password</value></data>
   <data name="NewProject" xml:space="preserve"><value>New project</value></data>
   <data name="NewValue" xml:space="preserve"><value>New value</value></data>
+  <data name="NewValueOfValue" xml:space="preserve"><value>New value of {0}</value></data>
   <data name="NoActivityYet" xml:space="preserve"><value>No activity yet</value></data>
   <data name="NoKeyFile" xml:space="preserve"><value>No key file</value></data>
   <data name="NoKeysFoundInNotesNoWeakX50d3ee" xml:space="preserve"><value>No keys found in notes, no weak, reused or expired passwords, no items about to expire or needing an update, and no project tags dropped.</value></data>
