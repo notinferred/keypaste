@@ -383,6 +383,15 @@ internal static partial class ScreenDrawing
             Wait(shell.Shell.Removal!.RemoveCommand.ExecuteAsync(null));
             SaveBoth("04t-uninstall-tools-left");
 
+            using (var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)))
+            using (var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }))
+            {
+                unlock.TakeRemoval(shell.Shell.HandOverRemoval());
+                var window = Show(new UnlockView { DataContext = unlock });
+                Save(window, output, "04u-uninstall-tools-left-after-a-lock");
+                window.Close();
+            }
+
             void Ask(AppRemoval? by)
             {
                 app = by;

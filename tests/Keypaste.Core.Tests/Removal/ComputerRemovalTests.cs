@@ -307,6 +307,29 @@ public sealed class ComputerRemovalTests : IDisposable
         Assert.Equal([$"node {Path.Combine(bin, "claude")} mcp remove --scope user keypaste"], tools.Calls);
     }
 
+    /// <summary>Each version of Node nvm holds may have its own Claude Code, and an abandoned one could rewrite settings a later one keeps, so the newest is used.</summary>
+    [Fact]
+    public void The_newest_Node_nvm_holds_is_searched_first_compared_as_versions()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "a Windows app has the person's whole PATH");
+        var claude = Seed(ClaudeCode, _holdingKeypaste);
+        var nvm = Path.Combine(_variables["HOME"], ".nvm", "versions", "node");
+        string[] bins = [.. new[] { "v22.1.0", "v18.20.4", "v9.11.2" }.Select(version => Path.Combine(nvm, version, "bin"))];
+
+        foreach (var bin in bins.Reverse())
+        {
+            Plant("claude", bin, "#!/usr/bin/env node\n");
+            Plant("node", bin);
+        }
+
+        Assert.Equal(bins, Machine.ForARemoval().NodeFolders);
+        var tools = new ToolCommands(starts: true) { Takes = () => File.WriteAllText(claude, "{}") };
+        var removal = new ComputerRemoval(Machine with { NodeFolders = Machine.ForARemoval().NodeFolders }, tools);
+
+        Assert.True(Assert.Single(removal.Remove(removal.Plan())).Removed);
+        Assert.Equal([$"node {Path.Combine(bins[0], "claude")} mcp remove --scope user keypaste"], tools.Calls);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

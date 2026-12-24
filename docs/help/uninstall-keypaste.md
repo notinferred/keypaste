@@ -36,7 +36,7 @@ keypaste can't remove itself from an unpacked archive, a disk image or a Mac fol
 
 You can also let the way you installed keypaste remove it. These keep the `.keypaste` folder.
 
-- **Windows, from the installer:** open **Settings › Apps**, find keypaste, and choose **Uninstall**. If keypaste is open, it is first asked to lock your vaults and quit.
+- **Windows, from the installer:** open **Settings › Apps**, find keypaste, and choose **Uninstall**. If keypaste is open, it is first asked to lock your vaults and quit. Windows shows no list of AI tools keypaste could not be taken out of: to see one, use **Help › Uninstall keypaste…** instead.
 - **Scoop:** run `scoop uninstall keypaste-app`, or `scoop uninstall keypaste` for the command alone. `keypaste-app` includes the `keypaste` command, so install one or the other, not both.
 - **Homebrew:** quit keypaste, run `keypaste uninstall --yes`, then `brew uninstall --cask keypaste`, or `brew uninstall keypaste` for the command alone. Homebrew alone leaves keypaste in your AI tools and browsers.
 - **Ubuntu or Debian:** quit keypaste and run `keypaste uninstall --yes`, then remove the package with its source and key:
@@ -59,7 +59,7 @@ You can also let the way you installed keypaste remove it. These keep the `.keyp
 - **`keypaste uninstall` says keypaste is open.** Quit keypaste, then run it again.
 - **keypaste opens again and says it couldn't remove all of it.** The password was cancelled or a step failed. Uninstall again, or remove what it lists [by hand](#by-hand).
 - **keypaste is gone and its settings or activity log are still there.** A file another program holds open can't go, and keypaste is no longer there to say so. Look in the `.keypaste` folder in your home folder: the files, or a folder named "keypaste settings and activity log", may be left. Move anything of yours out, then delete them.
-- **keypaste names an AI tool that is "Still connected", or that it couldn't check.** The rest is removed all the same. Open the settings file it names, such as `~/.claude.json`, and delete what it says, such as `"keypaste"` under `"mcpServers"`. In the window, note them before you choose **Quit keypaste**.
+- **keypaste names an AI tool that is "Still connected", or that it couldn't check.** The rest is removed all the same. Open the settings file it names, such as `~/.claude.json`, and delete what it says, such as `"keypaste"` under `"mcpServers"`. In the window, note them before you quit keypaste, since quitting removes it.
 - **Claude Code still lists keypaste in one project.** keypaste was added for that project alone, where it doesn't look. Run `claude mcp remove keypaste` in the project's folder.
 - **`keypaste uninstall` says "Not finished".** Remove what it names by hand, as [the full details](../desktop.md#when-the-app-is-already-gone) say.
 - **keypaste is already deleted, or is 1.0.1 or earlier,** which has no **Help › Uninstall keypaste…**. Remove its parts [by hand](../desktop.md#when-the-app-is-already-gone).

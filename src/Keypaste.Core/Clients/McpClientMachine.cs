@@ -1,3 +1,5 @@
+using Keypaste.Infrastructure;
+
 namespace Keypaste.Core.Clients;
 
 /// <summary>The operating system whose tools, files and folders a machine has.</summary>
@@ -44,7 +46,8 @@ public sealed record McpClientMachine(
 
     /// <summary>
     /// The machine an uninstall looks on. Its <c>PATH</c> may be the short one Finder, Homebrew or an installer gives, so outside Windows it
-    /// also searches the tools' install folders and each version of Node nvm installed, where a terminal finds a tool npm put there.
+    /// also searches the tools' install folders and each version of Node nvm installed, where a terminal finds a tool npm put there,
+    /// the newest first, since an old version may hold a copy of the tool the person no longer uses.
     /// </summary>
     public McpClientMachine ForARemoval()
     {
@@ -65,8 +68,12 @@ public sealed record McpClientMachine(
             // No nvm, or one that can't be read, adds no folder.
         }
 
-        return this with { LooksInInstallFolders = true, NodeFolders = [.. versions.Order(StringComparer.Ordinal).Select(version => Path.Combine(version, "bin"))] };
+        return this with { LooksInInstallFolders = true, NodeFolders = [.. versions.OrderByDescending(VersionOf).Select(version => Path.Combine(version, "bin"))] };
     }
+
+    // A folder nvm didn't name for a version, such as v22.1.0, comes last.
+    private static SemanticVersion VersionOf(string folder) =>
+        SemanticVersion.TryParse(Path.GetFileName(folder).TrimStart('v'), out var version) ? version : default;
 
     /// <summary>The platform this process runs on.</summary>
     public static McpClientPlatform CurrentPlatform =>

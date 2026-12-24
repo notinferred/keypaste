@@ -76,10 +76,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     /// <summary>What removes the app and keypaste's folder once the app has quit; null where keypaste can't, so the person does it and the folder stays.</summary>
     internal AppRemoval? App { get; init; }
 
-    /// <summary>Ends this computer's sign-in and deletes it, where the person removes the app; elsewhere <see cref="QuitThenRemove"/> does, once the removal has started.</summary>
-    internal Func<Task> SignOut { get; init; } = () => Task.CompletedTask;
-
-    /// <summary>Quits the app with <see cref="App"/> waiting to remove it, or calls the action it is given when the person stays.</summary>
+    /// <summary>Ends this computer's sign-in and quits, with <see cref="App"/> waiting to remove the app where it can, or calls the action it is given when the person stays.</summary>
     internal Action<Action> QuitThenRemove { get; init; } = _ => { };
 
     [ObservableProperty]
@@ -97,6 +94,12 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
     /// <summary>Whether the person can stay in keypaste after what is left: not when only AI tools are, since keypaste goes all the same.</summary>
     internal bool CanStay => Stage == RemovalStage.Unfinished;
+
+    /// <summary>Whether quitting now finishes it: all that is left is in AI tools, and the person was told so.</summary>
+    internal bool FinishesAtQuit => Stage == RemovalStage.ToolsLeft;
+
+    /// <summary>Whether it has started removing, so what comes of it has to be seen, whatever screen a lock or an unlock shows.</summary>
+    internal bool HasBegun => IsRemoving || IsUnfinished;
 
     internal bool ShowsForm => IsConfirming || IsRemoving || IsUnfinished;
 
@@ -241,7 +244,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         {
             if (tools.Count == 0)
             {
-                await FinishAsync().ConfigureAwait(true);
+                Finish();
                 return;
             }
 
@@ -255,7 +258,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
             Stage = RemovalStage.Unfinished;
         }
 
-        // Settings or the unlock screen went away while it removed, so no one stays to read it.
+        // The app went away while it removed, so no one stays to read it.
         if (_disposed)
         {
             ResumeBrowsers();
@@ -263,25 +266,20 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     }
 
     // What keypaste added is gone, or named for the person, so the app and its folder go too.
-    private async Task FinishAsync()
+    private void Finish()
     {
         LeaveUninstalledMark();
 
-        if (App is null)
-        {
-            await SignOut().ConfigureAwait(true);
-            _quit();
-            return;
-        }
-
-        if (UninstalledMark.IsLeft(_home))
-        {
-            QuitThenRemove(Stay);
-            return;
-        }
-
         // Without the mark nothing tells the removal that keypaste was not opened again, so it would not start.
-        ShowAppStayed();
+        if (App is not null && !UninstalledMark.IsLeft(_home))
+        {
+            ShowAppStayed();
+            return;
+        }
+
+        // A second quit while this one signs out finds nothing to finish.
+        Stage = RemovalStage.Removing;
+        QuitThenRemove(Stay);
     }
 
     private bool CanRemove() => Stage == RemovalStage.Confirming;
@@ -323,13 +321,13 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
     private bool CanClose() => Stage is RemovalStage.Looking or RemovalStage.Unfinished || (Stage == RemovalStage.Idle && Found is not null);
 
-    /// <summary>Quits; the app then goes when all that is left is in AI tools, and stays when anything else is.</summary>
+    /// <summary>Quits, for this window's button and every other quit the person makes; the app then goes when all that is left is in AI tools, and stays when anything else is.</summary>
     [RelayCommand]
-    private async Task QuitAsync()
+    private void Quit()
     {
-        if (Stage == RemovalStage.ToolsLeft)
+        if (FinishesAtQuit)
         {
-            await FinishAsync().ConfigureAwait(true);
+            Finish();
             return;
         }
 

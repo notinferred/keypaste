@@ -66,7 +66,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
         Assert.Equal((1, 1), (_link.Unlinks, _login.Disables));
         Assert.True(UninstalledMark.IsLeft(Kept), "a finished removal left no mark, so a request could start keypaste again");
         Assert.Equal("2026-03-04T05:06:07.0000000+00:00", File.ReadAllText(Path.Combine(Kept, KeypasteHome.UninstalledFileName)));
@@ -133,7 +133,9 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(["stopped setting up browsers"], _happened);
         Assert.False(screen.CloseCommand.CanExecute(null));
 
-        await screen.QuitCommand.ExecuteAsync(null);
+        // A second quit, such as ⌘Q while the first signs out, starts no second removal.
+        screen.QuitCommand.Execute(null);
+        Assert.False(screen.FinishesAtQuit);
 
         Assert.Equal(["stopped setting up browsers", "quit to be removed"], _happened);
         Assert.True(UninstalledMark.IsLeft(Kept), "without the mark the removal would find keypaste opened again");
@@ -161,9 +163,9 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal([left, new RemovalRow("The app", "You delete the files you unpacked"), .. _folderStays], screen.NotRemoved);
         Assert.Empty(tools.Runner.Calls);
 
-        await screen.QuitCommand.ExecuteAsync(null);
+        screen.QuitCommand.Execute(null);
 
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
         Assert.True(UninstalledMark.IsLeft(Kept));
     }
 
@@ -225,9 +227,9 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(RemovalStage.ToolsLeft, screen.Stage);
         Assert.Equal([left], screen.NotChecked);
 
-        await screen.QuitCommand.ExecuteAsync(null);
+        screen.QuitCommand.Execute(null);
 
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
     }
 
     [Fact]
@@ -255,7 +257,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         await screen.RemoveCommand.ExecuteAsync(null);
 
         Assert.Equal((1, 1), (_login.Disables, key.Deletes));
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
     }
 
     [Fact]
@@ -270,7 +272,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         await screen.RemoveCommand.ExecuteAsync(null);
 
-        Assert.Equal(["stopped setting up browsers", "signed out", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
         Assert.True(UninstalledMark.IsLeft(Kept), "a key keypaste couldn't check left the removal unfinished");
     }
 
@@ -296,7 +298,10 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
             _clock,
             () => _happened.Add("stopped setting up browsers"),
             () => _happened.Add("started setting up browsers"),
-            () => _happened.Add("quit"));
+            () => _happened.Add("quit"))
+        {
+            QuitThenRemove = _ => _happened.Add("signed out and quit"),
+        };
 
         await screen.AskCommand.ExecuteAsync(null);
 
@@ -306,7 +311,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
 
         Assert.False(File.Exists(menu.EntryPath));
         Assert.Equal(1, keys.Deletes);
-        Assert.Equal(["stopped setting up browsers", "quit"], _happened);
+        Assert.Equal(["stopped setting up browsers", "signed out and quit"], _happened);
     }
 
     [Fact]
@@ -547,11 +552,6 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => _happened.Add("quit"))
     {
         App = app ?? _launcher.App(),
-        SignOut = () =>
-        {
-            _happened.Add("signed out");
-            return Task.CompletedTask;
-        },
         QuitThenRemove = stayed =>
         {
             _happened.Add("quit to be removed");
@@ -577,11 +577,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => _happened.Add("quit"),
         vaults)
     {
-        SignOut = () =>
-        {
-            _happened.Add("signed out");
-            return Task.CompletedTask;
-        },
+        QuitThenRemove = _ => _happened.Add("signed out and quit"),
     };
 
     /// <summary>A Windows Hello key Windows never answers for, which is never to be deleted.</summary>

@@ -281,6 +281,21 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         removal.AskCommand.Press();
     }
 
+    /// <summary>Lets go of a removal that has begun, for the screen shown next; null when none has.</summary>
+    internal ComputerRemovalViewModel? HandOverRemoval()
+    {
+        if (Removal is not { HasBegun: true } removal)
+        {
+            return null;
+        }
+
+        Removal = null;
+        return removal;
+    }
+
+    /// <summary>Shows the removal the screen before this one handed over.</summary>
+    internal void TakeRemoval(ComputerRemovalViewModel? removal) => Removal = removal;
+
     /// <summary>Says over the unlock screen that the app could not be removed.</summary>
     internal void ShowAppStayed()
     {
