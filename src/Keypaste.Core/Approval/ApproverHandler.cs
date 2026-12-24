@@ -326,7 +326,7 @@ public sealed partial class ApproverHandler
     /// <param name="request">What to search for, the exposure the bridge is configured with, and its label.</param>
     /// <param name="connectionId">Who is asking.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes away.</param>
-    /// <returns>The best <see cref="AccessIndex.MaximumResults"/> items, complete only when no other matched, or the reason there are none.</returns>
+    /// <returns>The best items after those passed over, at most <see cref="FindRequest.Limit"/>, with how many matched, or the reason there are none.</returns>
     public ValueTask<FindReply> FindAsync(FindRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -366,12 +366,12 @@ public sealed partial class ApproverHandler
             return ValueTask.FromResult(new FindReply(false, [], AmbiguousRelated, true) { Refusal = AuditMethod.InvalidRequest });
         }
 
-        var found = AccessIndex.Find(admitted, query, AccessIndex.MaximumResults + 1);
-        List<FoundAccess> kept = [.. found.Take(AccessIndex.MaximumResults)];
+        var page = AccessIndex.Find(admitted, query, request.Limit);
 
-        return ValueTask.FromResult(new FindReply(true, kept, string.Empty, found.Count <= AccessIndex.MaximumResults)
+        return ValueTask.FromResult(new FindReply(true, page.Found, string.Empty, query.Skip + page.Found.Count >= page.Matched)
         {
-            Projects = AccessIndex.Projects(kept, admitted),
+            Matched = page.Matched,
+            Projects = AccessIndex.Projects(page.Found, admitted),
         });
     }
 

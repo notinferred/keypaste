@@ -1,5 +1,3 @@
-using Keypaste.Core.Web;
-
 namespace Keypaste.Core;
 
 /// <summary>What an agent searches for: any of text, a host, a kind, an item it is related to and a project, all of which must match.</summary>
@@ -12,6 +10,9 @@ public sealed record AccessQuery(string? Text = null, string? Host = null, ItemK
 {
     /// <summary>The longest text, host, handle or project a search carries to the vault's owner.</summary>
     public const int MaximumPartLength = 256;
+
+    /// <summary>How many of the best matches to pass over, because an earlier page of the same search gave them.</summary>
+    public int Skip { get; init; }
 
     /// <summary>Whether it asks for nothing, which <see cref="AccessIndex.Find"/> refuses.</summary>
     public bool IsEmpty =>
@@ -45,6 +46,11 @@ public sealed record AccessLink(EntryName Name, string? Site, IReadOnlyList<stri
 /// <param name="Links">The items it is linked to, the most shared first, at most <see cref="AccessIndex.MaximumLinks"/>.</param>
 public sealed record FoundAccess(IndexedEntry Entry, IReadOnlyList<AccessLink> Links);
 
+/// <summary>One page of a search.</summary>
+/// <param name="Found">The page's items, best first.</param>
+/// <param name="Matched">How many items matched in all, those passed over included.</param>
+public sealed record AccessPage(IReadOnlyList<FoundAccess> Found, int Matched);
+
 /// <summary>A project the items a search found belong to, as the searched items show it.</summary>
 /// <param name="Name">The project.</param>
 /// <param name="Environments">The environments its searched members are in, ordinally, at most <see cref="AccessIndex.MaximumEnvironments"/>.</param>
@@ -73,8 +79,11 @@ public static class AccessIndex
     /// </remarks>
     public const int MaximumNames = 4096;
 
-    /// <summary>The most items one search returns.</summary>
+    /// <summary>The most items one search's reply carries between a vault's owner and a bridge.</summary>
     public const int MaximumResults = 25;
+
+    /// <summary>The most items an agent is shown at once; a search says how many more matched and gives the next ones when asked again.</summary>
+    public const int MaximumShown = 5;
 
     /// <summary>The most links one item carries.</summary>
     public const int MaximumLinks = 8;
@@ -106,66 +115,46 @@ public static class AccessIndex
 
     /// <summary>The entries matching a query, best first, each with its links among <paramref name="entries"/>.</summary>
     /// <param name="entries">The entries to search, which the exposure has already admitted.</param>
-    /// <param name="query">What to match; every part given must match.</param>
-    /// <param name="limit">The most items returned.</param>
+    /// <param name="query">What to match; every part given must match, and <see cref="AccessQuery.Skip"/> says where the page starts.</param>
+    /// <param name="limit">The most items on the page.</param>
     /// <returns>
-    /// The matches ranked by host (its own host above its site), then the text's score (<see cref="SearchMatcher"/>: title, host,
-    /// username, group, project or stage then field name, each whole first, then from its start, a word's start and inside a word), then how
-    /// much each shares with the related item, then group, title and UUID ordinally.
-    /// A host that does not parse, or a handle no entry has, matches nothing; a project matches its members in any environment.
+    /// The page, and how many matched. The order is <see cref="AccessMatch.Rank"/>'s: a field of exactly that name, then the exact host, then every word
+    /// in the title, then the same site, then every word in its other names; within each, the host above its site, then the text's score
+    /// (<see cref="SearchMatcher"/>), then how much each shares with the related item, then group, title and UUID ordinally, so asking again
+    /// gives the same order. A host that does not parse, or a handle no entry or more than one has, matches nothing; a project matches its
+    /// members in any environment.
     /// </returns>
     /// <exception cref="ArgumentException">The query is empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="limit"/> is below 1.</exception>
-    public static IReadOnlyList<FoundAccess> Find(IReadOnlyList<IndexedEntry> entries, AccessQuery query, int limit = MaximumResults)
+    public static AccessPage Find(IReadOnlyList<IndexedEntry> entries, AccessQuery query, int limit = MaximumResults)
     {
         ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(query);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
 
-        if (query.IsEmpty)
-        {
-            throw new ArgumentException("a search names text, a host, a kind, a related item or a project", nameof(query));
-        }
-
-        var text = string.IsNullOrWhiteSpace(query.Text) ? null : SearchText.OfWords(query.Text);
+        var matcher = new AccessMatcher(query);
         var handle = string.IsNullOrWhiteSpace(query.RelatedTo) ? null : query.RelatedTo.Trim();
-        var project = string.IsNullOrWhiteSpace(query.Project) ? null : query.Project.Trim();
-        WebOrigin? host = null;
-
-        if (!string.IsNullOrWhiteSpace(query.Host) && !WebOrigin.TryReadItem(query.Host.Trim(), out host))
-        {
-            return [];
-        }
-
         var related = handle is null || IsAmbiguous(entries, query) ? null : entries.FirstOrDefault(entry => EntryHandle.Names(handle, entry.Listing.Name));
 
         if (handle is not null && related is null)
         {
-            return [];
+            return new AccessPage([], 0);
         }
 
-        return
+        List<IndexedEntry> matched =
         [
             .. entries
-                .Select(entry => (
-                    Entry: entry,
-                    Host: host is null ? 0 : HostRank(entry, host),
-                    Text: text is null ? 0 : TextRank(entry, text),
-                    Link: related is null ? null : Link(related, entry)))
-                .Where(match => (host is null || match.Host > 0)
-                    && (text is null || match.Text > 0)
-                    && (query.Kind is null || match.Entry.Kind == query.Kind)
-                    && (project is null || match.Entry.Projects.Contains(project, StringComparer.Ordinal))
-                    && (related is null || match.Link is not null))
-                .OrderByDescending(match => match.Host)
-                .ThenByDescending(match => match.Text)
-                .ThenByDescending(match => match.Link?.Strength ?? 0)
-                .ThenBy(match => match.Entry.Listing.Name.GroupPath, StringComparer.Ordinal)
-                .ThenBy(match => match.Entry.Listing.Name.Title, StringComparer.Ordinal)
-                .ThenBy(match => match.Entry.Listing.Name.Uuid, StringComparer.Ordinal)
-                .Take(limit)
-                .Select(match => new FoundAccess(match.Entry, Linked(match.Entry, entries))),
+                .Select(entry => (Entry: entry, Match: matcher.Match(entry), Link: related is null ? null : Link(related, entry)))
+                .Where(found => found.Match is not null && (related is null || found.Link is not null))
+                .OrderByDescending(found => found.Match!.Rank)
+                .ThenByDescending(found => found.Link?.Strength ?? 0)
+                .ThenBy(found => found.Entry.Listing.Name.GroupPath, StringComparer.Ordinal)
+                .ThenBy(found => found.Entry.Listing.Name.Title, StringComparer.Ordinal)
+                .ThenBy(found => found.Entry.Listing.Name.Uuid, StringComparer.Ordinal)
+                .Select(found => found.Entry),
         ];
+
+        return new AccessPage([.. matched.Skip(query.Skip).Take(limit).Select(entry => new FoundAccess(entry, Linked(entry, entries)))], matched.Count);
     }
 
     /// <summary>Whether more than one entry answers to the handle a query asks for the items related to, so there is no one item to relate them to.</summary>
@@ -219,37 +208,6 @@ public static class AccessIndex
                 .ThenBy(project => project.Name, StringComparer.Ordinal)
                 .Take(MaximumProjects),
         ];
-    }
-
-    private static int HostRank(IndexedEntry entry, WebOrigin host) =>
-        entry.Origin is not { } origin ? 0
-        : origin.Host == host.Host ? 2
-        : host.Site is not null && origin.Site == host.Site ? 1
-        : 0;
-
-    private static int TextRank(IndexedEntry entry, SearchText text) => SearchMatcher.Match(text, AgentNames(entry))?.Score ?? 0;
-
-    /// <summary>The names an agent's text is compared with: only what the entry, narrowed to its reach, shows an agent.</summary>
-    /// <remarks>Its ordinary tags and its website's path are not here: neither is part of what an agent is shown (THREATS.md T-4, T-55).</remarks>
-    private static List<SearchName> AgentNames(IndexedEntry entry)
-    {
-        var name = entry.Listing.Name;
-        List<SearchName> names = [new(SearchField.Title, name.Title)];
-
-        if (entry.Origin is { } origin)
-        {
-            names.Add(new(SearchField.Host, origin.Host));
-        }
-
-        if (entry.Username is { } username)
-        {
-            names.Add(new(SearchField.Username, username));
-        }
-
-        names.Add(new(SearchField.Group, name.GroupPath));
-        names.AddRange(entry.Projects.Concat(entry.Listing.Stages).Select(projectPart => new SearchName(SearchField.Tag, projectPart)));
-        names.AddRange(entry.Listing.Fields.Select(field => new SearchName(SearchField.FieldName, field)));
-        return names;
     }
 
     /// <summary>The items one entry is linked to among <paramref name="entries"/>, exactly as a search that found it names them.</summary>

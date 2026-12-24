@@ -86,6 +86,12 @@ internal static class ToolSchemas
               "minLength": 1,
               "maxLength": 256,
               "description": "Only this vault, by the name find_access gives it; every vault this agent can reach when left out."
+            },
+            "after": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "The after a result gave, with the same search as before, for the next items."
             }
           },
           "minProperties": 1,
@@ -112,6 +118,8 @@ internal static class ToolSchemas
             },
             "truncated": { "type": "boolean" },
             "count": { "type": "integer" },
+            "remaining": { "type": "integer", "description": "How many more items match." },
+            "after": { "type": ["string", "null"], "description": "The after argument that shows the next items; null when there are none." },
             "projects": {
               "type": "array",
               "items": {
@@ -138,6 +146,8 @@ internal static class ToolSchemas
                   "kind": { "type": "string" },
                   "origin": { "type": ["string", "null"] },
                   "username": { "type": ["string", "null"] },
+                  "service": { "type": ["string", "null"], "description": "The service it is for, by its website or by a variable's exact name; null when neither says." },
+                  "matched_by": { "type": ["string", "null"], "description": "Why it was found." },
                   "fields": {
                     "type": "array",
                     "items": {

@@ -132,7 +132,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <returns>Each vault's answer, in the order of <paramref name="routes"/>; one whose source threw is answered as failed, and still recorded as asked.</returns>
     internal async Task<IReadOnlyList<VaultAnswer>> EachAsync(
         IReadOnlyList<VaultRoute> routes,
-        Func<IEntryNameSource, ValueTask<EntryNameListing>> ask,
+        Func<VaultRoute, IEntryNameSource, ValueTask<EntryNameListing>> ask,
         CancellationToken cancellationToken,
         bool waits = true)
     {
@@ -171,11 +171,11 @@ internal sealed class BridgeVaults : IAsyncDisposable
         return [.. answers.Select(answer => again.FirstOrDefault(waited => waited.Route == answer.Route) ?? answer)];
     }
 
-    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<IEntryNameSource, ValueTask<EntryNameListing>> ask)
+    private static async Task<VaultAnswer> OneAsync(VaultRoute route, IEntryNameSource names, Func<VaultRoute, IEntryNameSource, ValueTask<EntryNameListing>> ask)
     {
         try
         {
-            return new VaultAnswer(route, await ask(names).ConfigureAwait(false));
+            return new VaultAnswer(route, await ask(route, names).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
@@ -287,7 +287,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole.</summary>
     private async Task<List<VaultRoute>> LookAsync(CancellationToken cancellationToken)
     {
-        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
+        var listings = await EachAsync(Routes, (_, names) => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
 
         foreach (var (route, listing) in listings.Where(each => each.Listing.Availability == VaultAvailability.Available))
         {

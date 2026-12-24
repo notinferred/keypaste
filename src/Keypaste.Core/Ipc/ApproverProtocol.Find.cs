@@ -69,6 +69,8 @@ public static partial class ApproverProtocol
             && TryQueryPart(root, "related_to", out var relatedTo)
             && TryQueryPart(root, "project", out var project)
             && TryOptionalKind(root, "item_kind", out var kind)
+            && TryCount(root, "skip", 0, AccessIndex.MaximumNames, out var skip)
+            && TryCount(root, "limit", 1, AccessIndex.MaximumResults, out var limit)
             && TryWaits(root, out var waits)
                 ? new FindRequest(exposure, text, host, kind, relatedTo)
                 {
@@ -76,6 +78,8 @@ public static partial class ApproverProtocol
                     Vault = vault,
                     Session = session,
                     Project = project,
+                    Skip = skip ?? 0,
+                    Limit = limit ?? AccessIndex.MaximumResults,
                     Waits = waits,
                 }
                 : null;
@@ -126,7 +130,8 @@ public static partial class ApproverProtocol
                 found.Add(item);
             }
 
-            if (!TryProjects(root, out var projects))
+            if (!TryProjects(root, out var projects)
+                || !TryCount(root, "matched", found.Count, AccessIndex.MaximumNames, out var matched))
             {
                 return false;
             }
@@ -137,6 +142,7 @@ public static partial class ApproverProtocol
                 Optional(root, "reason") ?? string.Empty,
                 TrueOnly(root, "complete"))
             {
+                Matched = matched,
                 Projects = projects,
                 Session = Optional(root, "session"),
                 Refusal = TryInteger(root, "method", out var method)
@@ -250,6 +256,25 @@ public static partial class ApproverProtocol
 
         value = element.ValueKind == JsonValueKind.True;
         return element.ValueKind is JsonValueKind.True or JsonValueKind.False;
+    }
+
+    /// <summary>An optional count: absent reads as null, and one present must be a whole number within its bounds.</summary>
+    private static bool TryCount(JsonElement root, string name, int least, int most, out int? count)
+    {
+        count = null;
+
+        if (!root.TryGetProperty(name, out _))
+        {
+            return true;
+        }
+
+        if (!TryInteger(root, name, out var number) || number < least || number > most)
+        {
+            return false;
+        }
+
+        count = number;
+        return true;
     }
 
     /// <summary>An optional part of a query: absent reads as none, and one present must be a string within <see cref="AccessQuery.MaximumPartLength"/>.</summary>

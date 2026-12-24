@@ -24,7 +24,7 @@ internal sealed class FindAccessTool(
     ServerOptions options,
     AuditLog audit) : McpServerTool
 {
-    private static readonly string[] _boundedParts = ["text", "host", "related_to", "project", "vault"];
+    private static readonly string[] _boundedParts = ["text", "host", "related_to", "project", "vault", "after"];
 
     /// <inheritdoc/>
     public override IReadOnlyList<object> Metadata => [];
@@ -56,7 +56,7 @@ internal sealed class FindAccessTool(
         ArgumentNullException.ThrowIfNull(request);
 
         var (initialized, client) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
-        var (query, vault, problem) = Read(request.Params?.Arguments);
+        var (query, vault, after, problem) = Read(request.Params?.Arguments);
 
         if (!initialized)
         {
@@ -75,8 +75,18 @@ internal sealed class FindAccessTool(
             return Record(Denial(client, query, unserved.Method, unserved.Reason, null), ToolResults.Refuse(unserved.Refusal));
         }
 
-        var answers = await vaults.EachAsync(routes, names => names.FindAsync(query, cancellationToken), cancellationToken).ConfigureAwait(false);
-        List<Shown> shown = [];
+        if (FoundPage.Read(after, routes.Count) is not { } from)
+        {
+            return Record(
+                Denial(client, query, AuditMethod.InvalidRequest, "the request did not satisfy the tool's schema", vaults.SoleKey),
+                ToolResults.Refuse(ToolText.Invalid("after", "is not one the same search gave")));
+        }
+
+        // Each vault goes on from its own place, since a page can take more from one than from another.
+        var places = routes.Select((route, at) => (route, at)).ToDictionary(each => each.route, each => from[each.at]);
+        var matcher = new AccessMatcher(query);
+        var answers = await vaults.EachAsync(routes, (route, names) => names.FindAsync(query with { Skip = places[route] }, cancellationToken), cancellationToken).ConfigureAwait(false);
+        List<VaultFinds> finds = [];
 
         foreach (var (route, search) in answers)
         {
@@ -102,15 +112,21 @@ internal sealed class FindAccessTool(
 
             var exposed = Exposed(search.Found);
 
-            if (!search.Recorded && !Recorded(RequestRecords.Found(client, query, exposed, options.Exposure.Globs, search.Session, route.Key)))
+            if (!search.Recorded && !Recorded(RequestRecords.Found(client, query, [.. exposed.OfType<FoundAccess>()], options.Exposure.Globs, search.Session, route.Key)))
             {
                 return ToolResults.Refuse(ToolText.AuditUnavailable);
             }
 
-            shown.Add(new Shown(route, exposed, Projects(search.Projects, exposed), search.Complete));
+            finds.Add(new VaultFinds(
+                route,
+                [.. exposed.Select(item => item is null ? null : new FoundItem(item, matcher.Match(item.Entry)))],
+                search.Projects,
+                places[route],
+                search.Matched,
+                search.Complete));
         }
 
-        if (shown.Count == 0)
+        if (finds.Count == 0)
         {
             return ToolResults.Refuse(answers.Count > 1
                 ? string.Join("\n\n", answers.Select(answer => ToolText.InVault(answer.Route.Vault!.Name, answer.Listing.Reason)))
@@ -122,16 +138,31 @@ internal sealed class FindAccessTool(
             return ToolResults.Refuse(ToolText.LookupWithdrawn);
         }
 
+        var page = new FoundPage(finds);
+        List<Shown> shown =
+        [
+            .. finds
+                .Select(vault => (vault.Route, vault.Projects, Items: page.Shown.Where(row => row.Vault == vault).Select(row => row.Item.Access).ToList()))
+                .Select(vault => new Shown(vault.Route, vault.Items, Projects(vault.Projects, vault.Items))),
+        ];
+
         foreach (var each in shown)
         {
             vaults.Saw(each.Route, each.Found.Select(item => item.Entry.Listing.Name), each.Projects.Select(project => project.Name));
         }
 
-        return Render(shown, answers, vaults.Several, options.Exposure.Globs);
+        // A vault that did not answer keeps its place, so the next page asks it from where it was.
+        for (var vault = 0; vault < finds.Count; vault++)
+        {
+            places[finds[vault].Route] = page.PlaceIn(vault);
+        }
+
+        var next = page.Remaining == 0 ? null : FoundPage.Write(routes.Select(route => places[route]));
+        return Render(page, shown, next, answers, vaults.Several, options.Exposure.Globs);
     }
 
     /// <summary>Reads the query, or says in words what is wrong with it.</summary>
-    private static (AccessQuery Query, string? Vault, string? Problem) Read(IDictionary<string, JsonElement>? arguments)
+    private static (AccessQuery Query, string? Vault, string? After, string? Problem) Read(IDictionary<string, JsonElement>? arguments)
     {
         string? Part(string name) =>
             arguments is not null && arguments.TryGetValue(name, out var element) && element.ValueKind == JsonValueKind.String
@@ -142,55 +173,55 @@ internal sealed class FindAccessTool(
         ItemKind? kind = ItemKinds.TryParse(kindName, out var named) ? named : null;
         var query = new AccessQuery(Part("text"), Part("host"), kind, Part("related_to"), Part("project"));
         var vault = Part("vault");
+        var after = Part("after");
 
         if (arguments?.FirstOrDefault(argument => argument.Value.ValueKind != JsonValueKind.String).Key is { } notText)
         {
-            return (query, vault, ToolText.Invalid(notText, "must be a string"));
+            return (query, vault, after, ToolText.Invalid(notText, "must be a string"));
         }
 
         if (_boundedParts.FirstOrDefault(name => Part(name)?.Length > AccessQuery.MaximumPartLength) is { } tooLong)
         {
-            return (query, vault, ToolText.Invalid(tooLong, $"is longer than {AccessQuery.MaximumPartLength} characters"));
+            return (query, vault, after, ToolText.Invalid(tooLong, $"is longer than {AccessQuery.MaximumPartLength} characters"));
         }
 
         if (kindName is not null && kind is null)
         {
-            return (query, vault, ToolText.Invalid("kind", "is not a kind keypaste knows"));
+            return (query, vault, after, ToolText.Invalid("kind", "is not a kind keypaste knows"));
         }
 
         if (query.RelatedTo is { } related && !string.IsNullOrWhiteSpace(related) && !EntryHandle.LooksLikeHandle(related.Trim()))
         {
-            return (query, vault, ToolText.Invalid("related_to", "is not a handle from list_entry_names or find_access"));
+            return (query, vault, after, ToolText.Invalid("related_to", "is not a handle from list_entry_names or find_access"));
         }
 
-        return query.IsEmpty ? (query, vault, ToolText.FindEmpty) : (query, vault, null);
+        return query.IsEmpty ? (query, vault, after, ToolText.FindEmpty) : (query, vault, after, null);
     }
 
-    /// <summary>The items this bridge's exposure reaches, each as its reach shows it, with only the links whose other end it reaches too.</summary>
+    /// <summary>
+    /// The items found, each as its reach through this bridge's exposure shows it, with only the links whose other end it reaches too; null in
+    /// the place of one it does not reach.
+    /// </summary>
     /// <remarks>
     /// The owner applies the same exposure first; applying it here as well means the two must both be wrong for an
     /// item outside it to be named (THREATS.md T-4). A link carries no tags, so its other end is checked by
     /// <see cref="EntryExposure.ReachesWithoutTags"/> unless it is one of the items found. A same account or a reference
     /// is kept only when this exposure reaches whole each item whose username or fields it was read from.
     /// </remarks>
-    private List<FoundAccess> Exposed(IReadOnlyList<FoundAccess> found)
+    private List<FoundAccess?> Exposed(IReadOnlyList<FoundAccess> found)
     {
         // Paired as they came, never by name: two items can share a folder and title, and each row must show its own.
-        List<(FoundAccess Item, IndexedEntry Entry)> reached = [];
+        List<(FoundAccess Item, IndexedEntry? Entry)> reached = [];
 
         foreach (var item in found)
         {
             var reach = options.Exposure.Reach(item.Entry.Listing.Name, item.Entry.Listing.Tags);
-
-            if (reach != ExposureReach.None)
-            {
-                reached.Add((item, item.Entry.Within(reach)));
-            }
+            reached.Add((item, reach == ExposureReach.None ? null : item.Entry.Within(reach)));
         }
 
-        List<IndexedEntry> entries = [.. reached.Select(pair => pair.Entry)];
+        List<IndexedEntry> entries = [.. reached.Select(pair => pair.Entry).OfType<IndexedEntry>()];
 
-        return [.. reached.Select(pair => new FoundAccess(pair.Entry, [.. pair.Item.Links.Select(link => Linked(pair.Entry, link, entries)).OfType<AccessLink>()]))];
+        return [.. reached.Select(pair => pair.Entry is null ? null : new FoundAccess(pair.Entry, [.. pair.Item.Links.Select(link => Linked(pair.Entry, link, entries)).OfType<AccessLink>()]))];
     }
 
     private AccessLink? Linked(IndexedEntry entry, AccessLink link, List<IndexedEntry> entries)
@@ -232,12 +263,12 @@ internal sealed class FindAccessTool(
     private bool Recorded(AuditRecord record) => audit.TryAppend(record, out _);
 
     /// <summary>Builds the reply: one line per project and per item inside a per-call datamarked block, and the same structured.</summary>
-    private static CallToolResult Render(List<Shown> shown, IReadOnlyList<VaultAnswer> answers, bool several, IReadOnlyList<string> globs)
+    private static CallToolResult Render(FoundPage page, List<Shown> shown, string? next, IReadOnlyList<VaultAnswer> answers, bool several, IReadOnlyList<string> globs)
     {
         // A fresh nonce per call, so the untrusted payload cannot forge its own terminator.
         var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
-        var truncated = shown.Any(vault => !vault.Complete);
-        var rows = shown.SelectMany(vault => vault.Found.Select(item => Row.Of(item, vault.Route.Vault?.Name ?? string.Empty))).ToList();
+        var truncated = next is not null || page.IsCut;
+        var rows = page.Shown.Select(shownItem => Row.Of(shownItem.Item, shownItem.Vault.Route.Vault?.Name ?? string.Empty)).ToList();
         var projectRows = shown.SelectMany(vault => vault.Projects.Select(project => ProjectRow.Of(project, vault.Route.Vault?.Name ?? string.Empty))).ToList();
 
         var text = new StringBuilder();
@@ -295,6 +326,16 @@ internal sealed class FindAccessTool(
                 text.Append("  user=").Append(row.Username);
             }
 
+            if (row.Service is not null)
+            {
+                text.Append("  service: ").Append(row.Service);
+            }
+
+            if (row.Why is not null)
+            {
+                text.Append("  matched by: ").Append(row.Why);
+            }
+
             if (row.Fields.Count > 0)
             {
                 text.Append("  fields: ").Append(ListedField.Text(row.Fields));
@@ -315,7 +356,11 @@ internal sealed class FindAccessTool(
 
         text.Append("--- END UNTRUSTED SEARCH RESULTS ").Append(nonce).AppendLine(" ---");
 
-        if (truncated)
+        if (next is not null)
+        {
+            text.AppendLine(ToolText.FindMore(page.Remaining, next));
+        }
+        else if (page.IsCut)
         {
             text.AppendLine(ToolText.FindIncomplete);
         }
@@ -324,11 +369,11 @@ internal sealed class FindAccessTool(
         {
             IsError = false,
             Content = [new TextContentBlock { Text = text.ToString() }],
-            StructuredContent = Structured(rows, projectRows, answers, truncated),
+            StructuredContent = Structured(rows, projectRows, answers, truncated, page.Remaining, next),
         };
     }
 
-    private static JsonElement Structured(List<Row> rows, List<ProjectRow> projects, IReadOnlyList<VaultAnswer> answers, bool truncated)
+    private static JsonElement Structured(List<Row> rows, List<ProjectRow> projects, IReadOnlyList<VaultAnswer> answers, bool truncated, int remaining, string? next)
     {
         using var buffer = new MemoryStream(1024);
 
@@ -339,6 +384,8 @@ internal sealed class FindAccessTool(
             ListEntryNamesTool.WriteVaults(writer, answers);
             writer.WriteBoolean("truncated", truncated);
             writer.WriteNumber("count", rows.Count);
+            writer.WriteNumber("remaining", remaining);
+            writer.WriteString("after", next);
 
             writer.WriteStartArray("projects");
             foreach (var project in projects)
@@ -365,6 +412,8 @@ internal sealed class FindAccessTool(
                 writer.WriteString("kind", row.Kind);
                 writer.WriteString("origin", row.Origin);
                 writer.WriteString("username", row.Username);
+                writer.WriteString("service", row.Service);
+                writer.WriteString("matched_by", row.Why);
                 ListedField.Write(writer, row.Fields);
                 WriteStrings(writer, "projects", row.Projects);
 
@@ -416,8 +465,8 @@ internal sealed class FindAccessTool(
         return (group.Text, title.Text, group.Text.Length == 0 ? title.Text : $"{group.Text}/{title.Text}", group.WasAltered || title.WasAltered);
     }
 
-    /// <summary>What one vault's search showed: its items and projects within this bridge's exposure, and whether that was all that matched.</summary>
-    private sealed record Shown(VaultRoute Route, List<FoundAccess> Found, List<AccessProject> Projects, bool Complete);
+    /// <summary>What one vault gave a page: its items within this bridge's exposure, and their projects.</summary>
+    private sealed record Shown(VaultRoute Route, List<FoundAccess> Found, List<AccessProject> Projects);
 
     /// <summary>A project as the reply shows it, every string sanitized.</summary>
     private sealed record ProjectRow(string Name, string Vault, IReadOnlyList<string> Environments, int Items)
@@ -453,13 +502,16 @@ internal sealed class FindAccessTool(
         string Kind,
         string? Origin,
         string? Username,
+        string? Service,
+        string? Why,
         IReadOnlyList<ListedField> Fields,
         IReadOnlyList<string> Projects,
         IReadOnlyList<LinkRow> Links,
         bool Altered)
     {
-        public static Row Of(FoundAccess item, string vault)
+        public static Row Of(FoundItem found, string vault)
         {
+            var item = found.Access;
             var entry = item.Entry;
             var (group, name, path, pathAltered) = PathOf(entry.Listing.Name);
             var origin = entry.Origin is { } web ? DisplayTextSanitizer.Sanitize(web.ToString()) : null;
@@ -484,6 +536,8 @@ internal sealed class FindAccessTool(
                 ItemKinds.Name(entry.Kind),
                 origin?.Text,
                 username?.Text,
+                KnownServices.Of(entry, found.Match?.Variable) is { } service ? DisplayTextSanitizer.Sanitize(service).Text : null,
+                found.Match?.Why,
                 fields,
                 [.. projects.Select(project => project.Text)],
                 links,

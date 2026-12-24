@@ -127,6 +127,8 @@ internal sealed class FindRequestFrame(FindRequest request)
     public int? ItemKind => (int?)request.Kind;
     public string? RelatedTo => request.RelatedTo;
     public string? Project => request.Project;
+    public int? Skip => request.Skip == 0 ? null : request.Skip;
+    public int? Limit => request.Limit == AccessIndex.MaximumResults ? null : request.Limit;
     public bool? Waits => request.Waits ? null : false;
 }
 
@@ -140,6 +142,7 @@ internal sealed class FindReplyFrame(FindReply reply)
     public string? Session => reply.Session;
     public int? Method => (int?)reply.Refusal;
     public bool Recorded => reply.Recorded;
+    public int? Matched => reply.Matched;
     public IEnumerable<FoundRow> Found => FoundRow.Of(reply.Found);
     public IEnumerable<FoundProjectRow> Projects => reply.Projects.Select(project => new FoundProjectRow(project));
 }
