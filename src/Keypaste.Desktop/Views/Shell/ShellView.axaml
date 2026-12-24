@@ -31,6 +31,12 @@
              Background="Transparent">
 
   <UserControl.Resources>
+    <DataTemplate x:Key="Report" x:DataType="shellvm:Toast">
+      <ctl:ToastBox Classes.success="{Binding IsSuccess}" Classes.info="{Binding IsInformation}" Classes.warn="{Binding IsWarning}"
+                    Message="{Binding Message}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
+                    DismissCommand="{Binding CloseCommand}"
+                    PointerEntered="HoldToast" PointerExited="ReleaseToast" GotFocus="HoldToast" LostFocus="ReleaseToast" />
+    </DataTemplate>
   </UserControl.Resources>
 
   <!-- Implicit templates, matched by the type of whatever Content holds. Adding a destination
@@ -715,22 +721,18 @@
       <!-- Each saved attachment keeps its own dismissal. When the stack fills, the reports scroll above the strips. -->
       <ScrollViewer Name="Reports" Classes="reports" Focusable="False" IsVisible="{Binding Toasts.Shown.Count}"
                     HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" ScrollChanged="ReportsScrolled">
-        <ItemsControl ItemsSource="{Binding Toasts.Shown}" ClipToBounds="False">
+        <ItemsControl ItemsSource="{Binding Toasts.Shown}" ItemTemplate="{StaticResource Report}" ClipToBounds="False">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Classes="toast-list" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="shellvm:Toast">
-              <ctl:ToastBox Classes.success="{Binding IsSuccess}" Classes.info="{Binding IsInformation}" Classes.warn="{Binding IsWarning}"
-                            Message="{Binding Message}" ActionText="{Binding OfferLabel}" ActionCommand="{Binding ActCommand}"
-                            DismissCommand="{Binding CloseCommand}"
-                            PointerEntered="HoldToast" PointerExited="ReleaseToast" GotFocus="HoldToast" LostFocus="ReleaseToast" />
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ScrollViewer>
+
+      <!-- Outside the reports that scroll, so nothing moves it out of view while its time runs. -->
+      <ItemsControl Name="LostChange" ItemsSource="{Binding Toasts.Lost}" ItemTemplate="{StaticResource Report}"
+                    IsVisible="{Binding Toasts.Lost.Count}" ClipToBounds="False" />
 
     </StackPanel>
 

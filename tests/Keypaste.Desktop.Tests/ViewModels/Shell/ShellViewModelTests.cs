@@ -604,10 +604,10 @@ public sealed class ShellViewModelTests : IDisposable
         reports.SavedCopy("Second.", "second");
         reports.IsHeld = true;
         reports.SavedCopy("Third.", "first");
-        reports.KeepSavedCopiesFrom(["second"]);
+        reports.KeepReportsFrom(["second"]);
         reports.IsHeld = false;
         Assert.Equal("Second.", Assert.Single(reports.Shown).Message);
-        reports.KeepSavedCopiesFrom([]);
+        reports.KeepReportsFrom([]);
         Assert.Empty(reports.Shown);
     }
 
