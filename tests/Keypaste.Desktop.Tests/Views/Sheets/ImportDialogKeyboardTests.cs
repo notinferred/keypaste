@@ -164,6 +164,48 @@ public sealed class ImportDialogKeyboardTests
         Assert.Equal(SecretField.NoteFor(PasteOutcome.Refused), import.Message);
     });
 
+    [Fact]
+    public Task A_destination_that_cannot_be_used_has_a_red_line_from_the_first_and_while_it_is_typed() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        using var session = Open(fixture);
+        using var import = new KdbxImportViewModel(session, Source(fixture), (_, _, _) => { }, _ => { });
+        var window = Show(import);
+
+        foreach (var c in _sourcePassword)
+        {
+            import.TypePassword(c);
+        }
+
+        Drain(import.UnlockAsync());
+        Drain(Task.CompletedTask);
+        var row = import.Rows[0];
+        row.Destination = ".keypaste/s";
+        Drain(Task.CompletedTask);
+        var field = window.GetVisualDescendants().OfType<TextBox>().First(box => box.DataContext == row);
+        var line = field.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_BorderElement");
+        Assert.True(field.TryFindResource("KpDangerLine", field.ActualThemeVariant, out var red));
+        Assert.True(row.Blocks);
+        Assert.Equal(red, line.BoxShadow);
+
+        field.Focus();
+        field.CaretIndex = row.Destination.Length;
+
+        foreach (var typed in new[] { "s", "h" })
+        {
+            window.KeyTextInput(typed);
+            Drain(Task.CompletedTask);
+            Assert.True(row.Blocks);
+            Assert.Equal(red, line.BoxShadow);
+        }
+
+        field.SelectAll();
+        window.KeyTextInput("personal/ssh");
+        Drain(Task.CompletedTask);
+        Assert.False(row.Blocks);
+        Assert.NotEqual(red, line.BoxShadow);
+    });
+
     [Theory]
     [InlineData("cancel")]
     [InlineData("escape")]

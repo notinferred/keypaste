@@ -252,7 +252,7 @@
     <Setter Property="MinHeight" Value="{StaticResource KpSheetsDestinationHeight}" />
   </Style>
   <!-- A destination reads as words until it is pointed at, typed in or refused. -->
-  <Style Selector="Grid.sheets-group > TextBox.field:not(:pointerover):not(:focus):not(:error) /template/ Border#PART_BorderElement">
+  <Style Selector="Grid.sheets-group > TextBox.field:not(:pointerover):not(:focus):not(.wrong) /template/ Border#PART_BorderElement">
     <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <Style Selector="Grid.sheets-group > TextBlock">
@@ -367,6 +367,10 @@
   <Style Selector="StackPanel.sheets-options">
     <Setter Property="Spacing" Value="{StaticResource KpSheetsOptionsGap}" />
     <Setter Property="Margin" Value="{StaticResource KpSheetsOptionsMargin}" />
+  </Style>
+  <!-- The field a share would carry is quiet until One field is chosen. -->
+  <Style Selector="RadioButton.radio-row:not(:checked) ComboBox.quiet /template/ ContentControl#ContentPresenter TextBlock.mono">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <Style Selector="StackPanel.sheets-options > RadioButton.radio-row">
     <Setter Property="MinHeight" Value="{StaticResource KpSheetsOptionHeight}" />
