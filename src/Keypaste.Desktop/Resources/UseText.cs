@@ -285,6 +285,9 @@ internal static class UseText
         _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
     };
 
+    /// <summary>What closing loses once a share's last view is spent.</summary>
+    internal static string ShareUsedUp(bool isLogin) => isLogin ? Strings.ShareUsedUpLogin : Strings.ShareUsedUpItem;
+
     /// <summary>Who sent a share, as keypaste's server attests it: "From alice@example.com".</summary>
     internal static string ShareFrom(string sender) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, sender);
 

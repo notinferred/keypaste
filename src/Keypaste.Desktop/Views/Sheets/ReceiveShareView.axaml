@@ -110,6 +110,14 @@
           </Grid>
         </ctl:Note>
 
+        <!-- Outside the scrolled fields, so a long share never hides what closing loses. -->
+        <ctl:Note Classes="warn sheets-warning" IsVisible="{Binding WarnsUsedUp}">
+          <Grid ColumnDefinitions="Auto,*">
+            <ctl:KpIcon Icon="alert-triangle" />
+            <TextBlock Grid.Column="1" x:Name="ReceivedUsedUp" ctl:Announcer.Says="{Binding UsedUpWarning}" Text="{Binding UsedUpWarning}" />
+          </Grid>
+        </ctl:Note>
+
         <!-- Before it opens: Open, which agrees to a host, spends the view once the sheet has said how often it opens, or asks again. -->
         <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto" IsVisible="{Binding ShowsStatus}">
           <StackPanel Grid.Column="1">

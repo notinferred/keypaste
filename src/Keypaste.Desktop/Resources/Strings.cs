@@ -1263,6 +1263,8 @@ public static class Strings
     public static string ShareSheetTitle => Manager.GetString("ShareSheetTitle", CultureInfo.CurrentUICulture)!;
     public static string ShareSignInExpired => Manager.GetString("ShareSignInExpired", CultureInfo.CurrentUICulture)!;
     public static string ShareThisItem => Manager.GetString("ShareThisItem", CultureInfo.CurrentUICulture)!;
+    public static string ShareUsedUpItem => Manager.GetString("ShareUsedUpItem", CultureInfo.CurrentUICulture)!;
+    public static string ShareUsedUpLogin => Manager.GetString("ShareUsedUpLogin", CultureInfo.CurrentUICulture)!;
     public static string Shared => Manager.GetString("Shared", CultureInfo.CurrentUICulture)!;
     public static string SharedLinks => Manager.GetString("SharedLinks", CultureInfo.CurrentUICulture)!;
     public static string SharedLinksChanged => Manager.GetString("SharedLinksChanged", CultureInfo.CurrentUICulture)!;
