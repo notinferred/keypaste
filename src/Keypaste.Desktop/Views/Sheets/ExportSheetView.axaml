@@ -19,7 +19,7 @@
             <TextBlock Text="{x:Static res:Strings.KeePassFile}" />
             <TextBlock Grid.Column="1" Classes="extensions" Text="{x:Static res:Strings.KdbxExtension}" />
           </Grid>
-          <TextBlock Classes="sheets-line" Text="{x:Static res:Strings.EncryptedWithThisVaultsMasterPassword}" />
+          <TextBlock Name="ExportOpensWith" Classes="sheets-line" Text="{Binding OpensWith}" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
 
