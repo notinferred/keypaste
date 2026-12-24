@@ -44,7 +44,9 @@ public sealed class SidebarOrderTests
         var lines = side.GetVisualDescendants().OfType<Separator>().Where(line => line.IsEffectivelyVisible).Select(Bounds).OrderBy(line => line.Y).ToList();
 
         Assert.Equal(2, lines.Count);
-        Assert.InRange(lines[0].Y - trash.Bottom, 9.5, 10.5);
+        // The design's 10, and in the sidebar the 1 between its rows.
+        var over = pane == "Rail" ? 10 : 11;
+        Assert.InRange(lines[0].Y - trash.Bottom, over - 0.5, over + 0.5);
         Assert.True(lines[0].Bottom < projects.Bottom);
         Assert.InRange(Bounds(shell.Named<ListBox>(foot)).Y - lines[1].Bottom, 9.5, 10.5);
         Assert.Equal(lines[0].X, lines[1].X, 1);

@@ -36,7 +36,7 @@ internal sealed partial class AgentActivityView : UserControl
 
     private void OnRowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key is Key.Enter or Key.Space && _rows.SelectedItem is AgentRow row)
+        if (e.Key is Key.Enter or Key.Space && (e.Source as Control)?.DataContext is AgentRow row)
         {
             Model?.Open(row);
             e.Handled = true;

@@ -45,7 +45,7 @@ public sealed class EachFactOnceTests
     {
         menuButton.RaiseEvent(menuButton is CopyableValue ? new ContextRequestedEventArgs() : new RoutedEventArgs(Button.ClickEvent));
         RenderedShell.Drain();
-        var menu = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(menuButton));
+        var menu = Assert.IsType<MenuFlyout>(FlyoutBase.GetAttachedFlyout(menuButton), exactMatch: false);
         Assert.True(menu.IsOpen);
         return menu;
     }

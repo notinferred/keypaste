@@ -8,7 +8,8 @@
   <Styles.Resources>
     <!-- Grouped choices and tips use the same frame as the popups that leave the keyboard in an editor. -->
     <ControlTheme x:Key="{x:Type FlyoutPresenter}" TargetType="FlyoutPresenter" BasedOn="{StaticResource {x:Type FlyoutPresenter}}">
-      <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
+      <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
+      <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="Template">
         <ControlTemplate>
           <Border Name="LayoutRoot" Classes="popover">
@@ -31,13 +32,14 @@
       <Style Selector="^">
         <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
         <Setter Property="MinWidth" Value="{StaticResource KpMenuBoxMinWidth}" />
-      </Style>
-      <Style Selector="^.raised">
-        <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
-        <Setter Property="MinWidth" Value="{StaticResource KpNewMenuMinWidth}" />
+        <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
+        <Setter Property="ClipToBounds" Value="False" />
       </Style>
       <Style Selector="^ /template/ Border#LayoutRoot">
         <Setter Property="BoxShadow" Value="{StaticResource KpShadow}" />
+      </Style>
+      <Style Selector="^.new-item">
+        <Setter Property="MinWidth" Value="{StaticResource KpNewMenuMinWidth}" />
       </Style>
     </ControlTheme>
 
@@ -160,6 +162,14 @@
     <Setter Property="Icon" Value="check" />
     <Setter Property="Size" Value="{StaticResource KpMenuIconSize}" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
+  </Style>
+  <!-- A popup drawn in the window casts its shadow past its own box. -->
+  <Style Selector="OverlayPopupHost, OverlayPopupHost /template/ LayoutTransformControl">
+    <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <!-- A popup's own window takes a press on the shadow's room only where it draws something, and that press closes the menu. -->
+  <Style Selector="PopupRoot">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="Border.popover">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />

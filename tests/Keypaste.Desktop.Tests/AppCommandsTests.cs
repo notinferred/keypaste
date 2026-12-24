@@ -492,7 +492,7 @@ public sealed class AppCommandsTests : IDisposable
 
     /// <summary>A lock hands an uninstall that has begun to the next screen, so the check that would set the browsers up again doesn't start.</summary>
     [Fact]
-    public async Task An_uninstall_that_has_begun_outlives_the_window_without_setting_up_browsers_again()
+    public Task An_uninstall_that_has_begun_outlives_the_window_without_setting_up_browsers_again() => HeadlessSession.On(async () =>
     {
         var tools = new ViewModels.Agents.FakeTools(_vault.Home).ClaudeCode(connected: true);
         tools.Runner.DoesNotStart = "claude";
@@ -513,7 +513,7 @@ public sealed class AppCommandsTests : IDisposable
         Assert.Equal((0, true), (resumed, removal.FinishesAtQuit));
         removal.Dispose();
         Assert.Equal(1, resumed);
-    }
+    });
 
     [Fact]
     public void Uninstall_keypaste_opens_over_the_unlock_screen_with_every_vault_locked()

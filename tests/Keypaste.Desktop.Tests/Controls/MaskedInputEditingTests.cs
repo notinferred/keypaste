@@ -131,7 +131,7 @@ public sealed class MaskedInputEditingTests
         Assert.Equal(5, field.Editor!.Caret);
         Assert.Equal(5, field.Editor.SelectionLength);
 
-        var menu = (ContextMenu)field.Editor.ContextMenu!;
+        var menu = (PointerMenu)field.Editor.ContextFlyout!;
         Assert.All(menu.Items.OfType<MenuItem>().Where(item => (string?)item.Header is "Cut" or "Copy"), item => Assert.False(item.IsEnabled));
         Assert.Contains(menu.Items.OfType<MenuItem>(), item => (string?)item.Header == Resources.Strings.SelectAll);
         Key(window, PhysicalKey.Backspace);

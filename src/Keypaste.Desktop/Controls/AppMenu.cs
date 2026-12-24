@@ -52,13 +52,13 @@ internal static class AppMenu
 
     /// <summary>The menu button's flyout on Windows and Linux: keypaste, then File, Edit, Item, Project, Agents, View, Window and Help.</summary>
     /// <remarks>A chord is shown, never bound: the window's chords already run it.</remarks>
-    internal static MenuFlyout Flyout(IReadOnlyList<AppMenuEntry> appMenu, IReadOnlyList<AppMenuGroup> menus)
+    internal static ButtonMenu Flyout(IReadOnlyList<AppMenuEntry> appMenu, IReadOnlyList<AppMenuGroup> menus)
     {
         ArgumentNullException.ThrowIfNull(appMenu);
         ArgumentNullException.ThrowIfNull(menus);
 
         var made = new List<Action>();
-        var flyout = new MenuFlyout();
+        var flyout = new ButtonMenu();
         flyout.Items.Add(Group("keypaste", appMenu, made));
 
         foreach (var group in menus)
@@ -66,22 +66,17 @@ internal static class AppMenu
             flyout.Items.Add(Group(group.Header, group.Entries, made));
         }
 
-        flyout.Opening += (_, _) =>
-        {
-            RevealedValue.HideShown();
-            made.ForEach(refresh => refresh());
-        };
-        ShowInView.GiveTheKeyboardToWhatItOpens(flyout);
+        flyout.Opening += (_, _) => made.ForEach(refresh => refresh());
         return flyout;
     }
 
     /// <summary>A row's context menu: the same commands as the menus, on exactly while each can run.</summary>
-    internal static MenuFlyout Context(IReadOnlyList<AppMenuEntry> entries)
+    internal static PointerMenu Context(IReadOnlyList<AppMenuEntry> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
 
         var made = new List<Action>();
-        var flyout = new MenuFlyout();
+        var flyout = new PointerMenu();
 
         foreach (var entry in entries)
         {

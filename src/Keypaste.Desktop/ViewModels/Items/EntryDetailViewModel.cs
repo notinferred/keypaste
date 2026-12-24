@@ -481,7 +481,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal bool HasRowTags => RowTags.Count > 0;
 
     /// <summary>Whether ⋯ offers Add tag: only while the item shows no Tags row, which Edit adds one in.</summary>
-    internal bool OffersAddTag => IsLoose && !HasRowTags;
+    internal bool OffersAddTag => !IsProjectItem && !HasRowTags;
 
     /// <summary>
     /// Whether a tag is said elsewhere than the Tags row, so neither the row nor Edit draws it and Save keeps it: a project's in Details' Projects, a
@@ -1276,7 +1276,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(OffersAddTag), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(OffersAddTag), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
@@ -1305,9 +1305,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Whether the item is a project's variables, whose pane holds its variables and Details alone, as the main window draws it.</summary>
     internal bool IsProjectItem => Kind == EntryKind.Project;
-
-    /// <summary>Whether the pane offers what an item of any other kind holds beyond its fields: Notes, Tags and Add field.</summary>
-    internal bool IsLoose => !IsProjectItem;
 
     /// <summary>The projects the item's own tags put it in, by name.</summary>
     private IEnumerable<string> ProjectNames => Tags.Select(chip => ProjectTag.Read(chip.Tag)).Where(read => read.Project is { Length: > 0 }).Select(read => read.Project!).Distinct(StringComparer.Ordinal);

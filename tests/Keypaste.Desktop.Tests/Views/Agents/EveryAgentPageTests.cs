@@ -85,6 +85,17 @@ public sealed class EveryAgentPageTests
 
         Assert.True(model.ShowsEveryAgent);
         AssertColor(every, "KpInk", label.Foreground);
+
+        // Its own entry is the one selected row; the agent whose page was open keeps no highlight, and opens again from the keyboard.
+        var rows = Shown<ListBox>(agents.Window, "AgentRows");
+        Assert.Null(rows.SelectedItem);
+        rows.GetVisualDescendants().OfType<ListBoxItem>().First(row => row.DataContext is AgentRow).Focus(NavigationMethod.Tab);
+        agents.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        agents.Settle();
+        Assert.False(model.ShowsEveryAgent);
+        Assert.Same(model.Selected, rows.SelectedItem);
+        every.Command!.Press();
+        agents.Settle();
         Assert.Single(agents.Window.GetVisualDescendants().OfType<EveryAgentView>(), view => view.IsEffectivelyVisible);
         Assert.DoesNotContain(agents.Window.GetVisualDescendants().OfType<AgentSettingsView>(), view => view.IsEffectivelyVisible);
 

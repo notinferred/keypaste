@@ -258,8 +258,8 @@ public sealed class ItemEditTests
                 close = () => chip.Flyout!.Hide();
                 break;
             case "secret's menu":
-                password.ContextMenu!.Open(password);
-                close = () => password.ContextMenu!.Close();
+                password.ContextFlyout!.ShowAt(password);
+                close = () => password.ContextFlyout!.Hide();
                 break;
             case "text box menu":
                 var url = shell.Named<TextBox>("DraftUrl");

@@ -595,7 +595,7 @@
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
   <Style Selector="Border.edit-prompt">
-    <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
+    <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
     <Setter Property="Padding" Value="{StaticResource KpFormPad}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpCardWidth}" />
   </Style>

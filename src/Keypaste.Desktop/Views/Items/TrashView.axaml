@@ -188,12 +188,11 @@
     </ctl:ListDetail>
   </DockPanel>
 
-  <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the Trash: the action as its title,
+  <!-- KpDanger marks the two ways to erase. Each asks in DESIGN's confirmation form, a sheet over the window: the action as its title,
        one boxed statement, up to three items with their age, then Cancel, the default, and the action named for what it does. -->
-  <Border Name="TrashConfirmation" Classes="backdrop" IsVisible="{Binding IsConfirming}" ctl:ShowInView.OnShow="True">
+  <ctl:WindowSheet Name="TrashConfirmation" TakesKeyboard="True" Foot="{Binding #TrashConfirmationFoot}" IsOpen="{Binding IsConfirming}">
     <ctl:SheetBox Name="TrashConfirmationForm" Classes="sheet"
-            ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}"
-            KeyboardNavigation.TabNavigation="Cycle">
+            ctl:FormKeys.Cancel="{Binding CancelConfirmCommand}">
       <StackPanel Spacing="{StaticResource KpSheetBodySpacing}">
         <TextBlock x:Name="PurgePrompt" Classes="dialog-title" TextWrapping="Wrap" ctl:MachineRuns.InText="True" Text="{Binding ConfirmTitle}" />
         <ctl:Note>
@@ -223,13 +222,13 @@
           </StackPanel>
         </ctl:BoxedTable>
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
-          <StackPanel Grid.Column="1">
+          <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />
             <Button Name="ConfirmTrashConfirmation" Classes="danger" Content="{Binding ConfirmAction}" Command="{Binding ConfirmCommand}" />
           </StackPanel>
         </Grid>
       </StackPanel>
     </ctl:SheetBox>
-  </Border>
+  </ctl:WindowSheet>
   </Panel>
 </UserControl>

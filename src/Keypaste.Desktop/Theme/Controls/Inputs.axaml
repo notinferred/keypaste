@@ -414,13 +414,13 @@
 
   <Styles.Resources>
     <!-- Every text field's menu, as text edits everywhere: Cut, Copy, Paste and Select all, each off while it cannot act (DESIGN Interaction 25). -->
-    <MenuFlyout x:Key="KpTextMenu">
+    <ctl:PointerMenu x:Key="KpTextMenu">
       <MenuItem Header="{x:Static res:Strings.Cut}" Command="{Binding $parent[TextBox].Cut}" IsEnabled="{Binding $parent[TextBox].CanCut}" InputGesture="{x:Static TextBox.CutGesture}" />
       <MenuItem Header="{x:Static res:Strings.Copy}" Command="{Binding $parent[TextBox].Copy}" IsEnabled="{Binding $parent[TextBox].CanCopy}" InputGesture="{x:Static TextBox.CopyGesture}" />
       <MenuItem Header="{x:Static res:Strings.Paste}" Command="{Binding $parent[TextBox].Paste}" IsEnabled="{Binding $parent[TextBox].CanPaste}" InputGesture="{x:Static TextBox.PasteGesture}" />
       <Separator />
       <MenuItem Header="{x:Static res:Strings.SelectAll}" Command="{Binding $parent[TextBox].SelectAll}" />
-    </MenuFlyout>
+    </ctl:PointerMenu>
   </Styles.Resources>
 
   <!-- Fields share one line. A border with unequal sides would hide its inset shadow. -->

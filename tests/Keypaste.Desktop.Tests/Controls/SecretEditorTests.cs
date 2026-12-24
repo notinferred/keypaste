@@ -87,7 +87,7 @@ public sealed class SecretEditorTests
         var clipboardBefore = shell.Clipboard.Content;
         detail.EditSecrets.MaskFor(EditMasks.Timer);
 
-        var items = editor.ContextMenu!.Items.OfType<MenuItem>().ToList();
+        var items = ((PointerMenu)editor.ContextFlyout!).Items.OfType<MenuItem>().ToList();
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Copy).IsEnabled);
 

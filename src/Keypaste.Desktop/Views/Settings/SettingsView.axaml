@@ -79,7 +79,7 @@
                                 AutomationProperties.HelpText="{x:Static res:Strings.SearchFromAnyAppHelp}"
                                 ToolTip.Tip="{x:Static res:Strings.SearchFromAnyAppHelp}">
                           <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnSearchShortcutMenuOpening" />
+                            <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" Opening="OnSearchShortcutMenuOpening" />
                           </Button.Flyout>
                         </Button>
                       </ctl:FieldRow.Actions>
@@ -912,9 +912,9 @@
     </DockPanel>
 
     <!-- DESIGN 121: signing in, once the link is sent, as a sheet over Settings: the code the email holds, Send again and Cancel. -->
-    <Border Name="SignInSheet" Classes="backdrop" DataContext="{Binding Account}" x:DataType="settingsvm:AccountViewModel"
-            IsVisible="{Binding SignIn.IsWaiting, FallbackValue=False}">
-      <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}" KeyboardNavigation.TabNavigation="Cycle">
+    <ctl:WindowSheet Name="SignInSheet" DataContext="{Binding Account}" x:DataType="settingsvm:AccountViewModel"
+                     TakesKeyboard="True" IsOpen="{Binding SignIn.IsWaiting, FallbackValue=False}">
+      <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}">
         <StackPanel Classes="form-fields">
           <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SignInToKeypaste}" />
           <settings:AccountSignInView DataContext="{Binding SignIn}" />
@@ -926,7 +926,7 @@
           </Grid>
         </StackPanel>
       </ctl:SheetBox>
-    </Border>
+    </ctl:WindowSheet>
   </Panel>
 
 </UserControl>

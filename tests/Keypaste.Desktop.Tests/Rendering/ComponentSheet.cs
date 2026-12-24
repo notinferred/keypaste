@@ -432,6 +432,7 @@ internal static class ComponentSheet
     // A menu as a button opens it: its rows, a separator where a row has no words, and each row's class, such as danger, or the pointer on it.
     private static MenuFlyoutPresenter Menu(params (string? Header, string? Look)[] rows)
     {
+        // Alone in its cell, it needs none of the room a popup leaves for its shadow.
         var menu = new MenuFlyoutPresenter();
         foreach (var (header, look) in rows)
         {
