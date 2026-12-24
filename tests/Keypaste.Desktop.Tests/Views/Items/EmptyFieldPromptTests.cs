@@ -343,7 +343,7 @@ public sealed class EmptyFieldPromptTests
     });
 
     [Fact]
-    public Task A_draft_still_needs_permission_before_the_empty_field_takes_focus() => HeadlessSession.On(() =>
+    public Task A_draft_in_the_one_time_code_sheet_is_kept_until_its_loss_is_confirmed() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-draft-", Seed);
         var detail = Open(shell).Detail!;
@@ -351,27 +351,25 @@ public sealed class EmptyFieldPromptTests
         detail.NewTotp.Type('A');
         shell.Settle();
 
-        void Ask()
-        {
-            var row = shell.Named<Button>("AddItemNote");
-            WindowInput.Reveal(shell.Window, row);
-            shell.Tap(row);
-            shell.Tap(shell.Named<Button>("ConfirmEmptyEdit"));
-            AssertNoPrompt(shell, detail);
-            Assert.True(shell.Shell.HasDiscardPrompt);
-            Assert.True(detail.NewTotp.HasValue);
-        }
+        // Its sheet covers the pane, so a click on Add a note reaches neither the note nor the draft.
+        shell.Tap(shell.Named<Button>("AddItemNote"));
+        AssertNoPrompt(shell, detail);
+        Assert.True(detail.IsSettingTotp && detail.NewTotp.HasValue);
 
-        Ask();
+        // A command that opens Edit from elsewhere asks about the draft first.
+        detail.EditCommand.Press();
+        shell.Settle();
+        Assert.True(shell.Shell.HasDiscardPrompt);
         shell.Shell.KeepDraftCommand.Execute(null);
         shell.Settle();
         Assert.True(detail.IsSettingTotp && detail.NewTotp.HasValue);
-        Ask();
+        detail.EditCommand.Press();
+        shell.Settle();
         shell.Shell.ConfirmDiscardCommand.Execute(null);
         shell.Settle();
         Assert.True(detail.IsEditing);
         Assert.False(detail.NewTotp.HasValue);
-        Assert.True(shell.Named<SecretEditor>("DraftNotes").IsFocused);
+        Assert.False(shell.Named<Border>("TotpSetupSheet").IsVisible, "the sheet stayed over the edit");
     });
 
     [Fact]

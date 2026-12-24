@@ -631,10 +631,7 @@
   <Style Selector="TextBlock.origin-line">
     <Setter Property="Margin" Value="{StaticResource KpDetailsValueLineMargin}" />
   </Style>
-  <!-- The one-time code's setup: its key and the code it gives now, at one width, the code large enough to read across to the site and its seconds dim. -->
-  <Style Selector="ctl|MaskedInput.setup-key, ctl|BoxedTable.setup-check">
-    <Setter Property="Width" Value="{StaticResource KpTotpSetupWidth}" />
-  </Style>
+  <!-- The one-time code's setup: the code its key gives now, large enough to read across to the site and its seconds dim. -->
   <Style Selector="ctl|BoxedTable.setup-check TextBlock.cell">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSheetTitle}" />
     <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />

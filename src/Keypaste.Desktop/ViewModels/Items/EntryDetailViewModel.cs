@@ -1534,7 +1534,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial string Username { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(RotatePrompt), nameof(DisplayTitle))]
+    [NotifyPropertyChangedFor(nameof(OpensUrl), nameof(ShowsUrlNote), nameof(DisplayUrl), nameof(HasUrl), nameof(RotatePrompt), nameof(DisplayTitle), nameof(SetupFinish))]
     [NotifyCanExecuteChangedFor(nameof(CopyUrlCommand), nameof(OpenUrlCommand))]
     internal partial string Url { get; private set; }
 
@@ -1806,6 +1806,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CloseTotpForms();
         NewTotp.Dispose();
         ForgetSetup();
+        _setupSecrets?.Dispose();
         TypeAndRules = null;
         Loosening = null;
         Environments = [];

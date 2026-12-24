@@ -178,6 +178,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
+  <Style Selector="ctl|BoxedTable.sheets-line">
+    <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
+  </Style>
   <Style Selector="ctl|Note.sheets-warning">
     <Setter Property="Margin" Value="{StaticResource KpSheetsLineMargin}" />
   </Style>

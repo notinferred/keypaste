@@ -1165,6 +1165,9 @@ internal static class UseText
     /// <summary>What a saved search's editor says of what meets it: "1 item matches", "3 items match".</summary>
     internal static string ItemsMatch(int count) => Plural(count, Strings.ItemsMatchOne, Strings.ItemsMatch);
 
+    /// <summary>What is left once a one-time code is set up: "Enter the current code on github.com to finish".</summary>
+    internal static string EnterTheCurrentCodeOn(string host) => string.Format(CultureInfo.CurrentCulture, Strings.EnterTheCurrentCodeOnXToFinish, host);
+
     /// <summary>An item's history heading: "History · 1 earlier version".</summary>
     internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryEarlierVersionsOne, Strings.HistoryEarlierVersions);
 
