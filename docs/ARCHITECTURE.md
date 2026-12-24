@@ -181,6 +181,7 @@ Paths are in `src/Keypaste.Core/`.
 | Key derivation | `Internal/NativeArgon2.cs`, `KdbxFormat.cs`, `VaultKeyDerivation.cs` |
 | Env sets and dotenv: which fields are variables (`EnvConvention.IsVariableField`: capitals on any item, any shell name on the item titled with it), where a new key goes (`EnvStore.Plan`: its own item in `env/<project>`, typed), a paste's preview (`EnvPastePlan.cs`), Copy as .env (`EnvDotEnvCopy.cs`) | `EnvConvention.cs`, `EnvStore.cs`, `EnvResolution.cs`, `EnvImport.cs`, `DotEnv.cs`, `DotEnvWriter.cs` |
 | Project tags, `env:<project>[:<stage>]`, and which items are a variable's own (`Vault.ReadVariableItems`), which the app's All items leaves out | `TagRules.cs`, `ProjectTag.cs`, `ProjectCatalog.cs`, `VariableItem.cs` |
+| The one answer to which projects and stages an item is in for an agent, by permanent IDs: an item's links (`ItemIdentity.cs`), every project by any of its IDs (`ProjectPlaces.cs`), and member, asks, left or not in it (`ProjectMemberships.cs`). A person's commands follow the tags alone | `Projects/`, `Internal/KeePassInterop.Identities.cs`, `Upgrades/ProjectIdUpgrade.cs` |
 | Stages, matrix, diffs | `EnvProfileNames.cs`, `EnvMatrix.cs`, `EnvDiff.cs` |
 | `kp://` references | `KpReference.cs`, `EnvReferenceFile.cs`, `EnvReferenceResolution.cs` |
 | Reference fields: a whole-value `{REF:}` or `kp:///` item reference, followed to its source | `FieldReferences.cs`, `FollowedReference.cs`, `Internal/KeePassInterop.References.cs` |

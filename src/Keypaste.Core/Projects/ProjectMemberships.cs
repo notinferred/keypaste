@@ -348,7 +348,7 @@ public sealed class ProjectMemberships
     private bool IsCertain(IdentifiedItem item, ProjectMembership named) =>
         item.EveryLink.Where(link => link.Named == named).ToList() is { Count: > 0 } links
             ? links.Exists(link => OfLink(item, link) == StageMembership.Member)
-            : OfNewTag(item, named) == StageMembership.Member;
+            : OfNewTag(item, named) == StageMembership.Member && _places.LiveNamed(named.Project).Any(project => project.LiveStages(named.Environment).Count > 0);
 
     // A tag written before a rename still means the project it was written for, unless another live project or stage has taken the name since.
     private bool IsSpelledElsewhere(ProjectMembership named, ProjectPlace project, StagePlace stage) =>

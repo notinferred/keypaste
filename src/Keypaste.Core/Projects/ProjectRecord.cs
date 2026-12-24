@@ -905,6 +905,9 @@ public static class ProjectRecords
             .SelectMany(item => (item.Identity?.Links ?? []).Where(link => link.State == LinkState.Member && link.Stage.Length > 0 && link.Named is { } named && item.Named.Contains(named)))
             .ToList();
 
+        // A project or stage with members of its own comes back as itself, not as an earlier ID of another of its name.
+        var shown = links.SelectMany(link => new[] { places.KeyOf(link.Project), places.KeyOf(link.Stage) }).ToHashSet(StringComparer.Ordinal);
+
         foreach (var project in links.GroupBy(link => places.KeyOf(link.Project), StringComparer.Ordinal))
         {
             var held = places.Find(project.Key);
@@ -925,7 +928,8 @@ public static class ProjectRecords
             if (held is null || missing.Count > 0)
             {
                 var record = held?.Records[0] ?? Named(project.Key, Commonest(project.Select(link => link.Named!.Project)));
-                write(record.Entry, record.Name, Encode(record with { Stages = [.. record.Stages, .. missing] }));
+                var rebuilt = FollowingLost(record with { Stages = [.. record.Stages, .. missing] }, record.Stages.Count, places, () => items);
+                write(record.Entry, record.Name, Encode(rebuilt with { Earlier = [.. rebuilt.Earlier.Where(alias => !shown.Contains(places.KeyOf(alias.Id)))] }));
             }
         }
 
