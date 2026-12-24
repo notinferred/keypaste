@@ -27,7 +27,10 @@ scripts        Offline release/diagnostic fixtures and shell syntax, run in para
 format         dotnet format over both solutions and the consistency project; nothing builds.
 backend        Locked restore, Release build and backend tests, and Core's again under Turkish, German and Arabic with ICU.
 integration    Prepare the backend and exercise real CLI/MCP processes and the demo pages.
-desktop        Prepare the desktop solution and the consistency project, and run their tests.
+desktop        Prepare the desktop solution and the consistency project, and run their tests: desktop-app's
+               and desktop-screens' together.
+desktop-app    Desktop's tests but those that draw the screens.
+desktop-screens  Desktop's tests that draw the screens, which hosted CI runs in a job of their own on Linux.
 desktop-gates  Prepare as desktop does, and drive the app, the CLI and an agent as real processes: Processes.Tests, and
                the gates that need the app's own authority to answer, held by the app driver: approval, policy and,
                but on Windows, the shell hook. On Linux and macOS,
@@ -133,7 +136,7 @@ while [ "$#" -gt 0 ]; do
       shift
       exec bash scripts/plan.sh "$@"
       ;;
-    format|backend|desktop|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
+    format|backend|desktop|desktop-app|desktop-screens|desktop-gates|scripts|workflows|integration|compat|tools|compile|prepush|cultures-full|scaled|test|aot|extension)
       [ -z "$profile" ] || bad_usage 'choose one profile'
       profile="$1"
       ;;
@@ -145,8 +148,8 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 case "$phase:$profile" in
-  all:*|*:backend|*:desktop|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
-  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-gates, integration, aot and compat --test-only' ;;
+  all:*|*:backend|*:desktop|*:desktop-app|*:desktop-screens|*:desktop-gates|*:integration|*:aot|test-only:compat) ;;
+  *) bad_usage 'phase selection is only supported for backend, desktop, desktop-app, desktop-screens, desktop-gates, integration, aot and compat --test-only' ;;
 esac
 if [ -n "$profile" ] && [ -n "$from" ]; then bad_usage '--from resumes a full run; it cannot accompany a named profile'; fi
 project_file() {
@@ -337,7 +340,7 @@ prepare_backend() {
 prepare_desktop() {
   build_argon2
   prepare keypaste.app.slnx
-  prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj
+  if [ "${1:-}" != screens ]; then prepare tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj; fi
 }
 # Core and Infrastructure also run in the desktop's process, which has ICU and a person's culture, so their tests answer under cultures that differ in casing, numbers and calendar.
 # .NET reads culture data from ICU on every platform, so Linux's answers stand for Windows' and macOS'.
@@ -374,33 +377,45 @@ test_backend() {
   [ "$timing_code" = 0 ] || return "$timing_code"
   test_cultures
 }
-# One process drives one headless UI thread, so Desktop.Tests runs as four processes split by the times its test reports
-# measure (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, and everything else.
+# One process drives one headless UI thread, so Desktop.Tests runs as processes split by the times its test reports measure
+# (scripts/slowest-tests.sh): the screen renderer, the rest of rendering, views and controls, everything else and, on Linux
+# alone, the state checks. The rendering ones are the desktop-screens profile's and the others desktop-app's.
 # No shard runs ScreenExport, which only writes files for export-screenshots.py and skips without its folder.
 # Four is the most the 3-core macOS runner takes before the shards slow each other more than they gain.
 app_test_shards=(
   "--filter-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer"
-  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.ScreenExport"
+  "--filter-namespace Keypaste.Desktop.Tests.Rendering --filter-not-class Keypaste.Desktop.Tests.Rendering.ScreenRenderer Keypaste.Desktop.Tests.Rendering.StateChecks Keypaste.Desktop.Tests.Rendering.ScreenExport"
   "--filter-namespace Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
   "--filter-not-namespace Keypaste.Desktop.Tests.Rendering Keypaste.Desktop.Tests.Views Keypaste.Desktop.Tests.Controls Keypaste.Desktop.Tests.Clipboard"
 )
 app_test_shard_names=(ScreenRenderer 'other rendering' 'views and controls' 'everything else')
+app_test_shard_parts=(screens screens app app)
+# StateChecks is marked Needs=LinuxOnly, so elsewhere its process would find no test to run.
+if [ "$(uname -s)" = Linux ]; then
+  app_test_shards+=("--filter-class Keypaste.Desktop.Tests.Rendering.StateChecks")
+  app_test_shard_names+=(StateChecks)
+  app_test_shard_parts+=(screens)
+fi
+# Runs one part, app or screens, or both with none named.
 test_desktop() {
-  local shard i code=0 pids=() report
-  trx_options app-windows
-  run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
+  local part="${1:-}" shard i code=0 pids=() report
+  if [ "$part" != screens ]; then
+    trx_options app-windows
+    run_tests 'test Desktop.Windows.Tests' dotnet test tests/Keypaste.Desktop.Windows.Tests/Keypaste.Desktop.Windows.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
+  fi
   mkdir -p artifacts/test-logs
-  # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux's desktop job runs.
+  # Needs=LinuxOnly marks tests that draw the same on every system, which only Linux runs.
   local elsewhere=()
   if [ "$(uname -s)" != Linux ]; then elsewhere=(--filter-not-trait Needs=LinuxOnly); fi
   for i in "${!app_test_shards[@]}"; do
+    [ -z "$part" ] || [ "${app_test_shard_parts[$i]}" = "$part" ] || continue
     read -r -a shard <<<"${app_test_shards[$i]}"
     # Run directly: under dotnet test the test program starts no hang-dump controller, so --hangdump never fires.
     run_tests "test Desktop.Tests shard $i (${app_test_shard_names[$i]})" dotnet artifacts/bin/Keypaste.Desktop.Tests/release/Keypaste.Desktop.Tests.dll \
       "${shard[@]}" ${elsewhere[@]+"${elsewhere[@]}"} --hangdump --hangdump-timeout 20m --hangdump-type mini --results-directory "$PWD/artifacts/test-logs/app-$i" \
       --report-xunit-trx --report-xunit-trx-filename "app-$i.trx" \
       >"artifacts/test-logs/app-$i.log" 2>&1 &
-    pids+=("$!")
+    pids[i]=$!
   done
   for i in "${!pids[@]}"; do
     wait "${pids[$i]}" || code=$?
@@ -412,6 +427,7 @@ test_desktop() {
     fi
   done
   [ "$code" = 0 ] || return "$code"
+  [ "$part" != screens ] || return 0
   trx_options consistency
   run_tests 'test Consistency.Tests' dotnet test tests/Keypaste.Consistency.Tests/Keypaste.Consistency.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}"
 }
@@ -959,6 +975,14 @@ profile_desktop() {
     if [ -n "$log_dir" ]; then : > "$log_dir/desktop.prepared"; fi
   fi
   if [ "$phase" != prepare-only ]; then test_desktop; fi
+}
+profile_desktop_app() {
+  if [ "$phase" != test-only ]; then prepare_desktop; fi
+  if [ "$phase" != prepare-only ]; then test_desktop app; fi
+}
+profile_desktop_screens() {
+  if [ "$phase" != test-only ]; then prepare_desktop screens; fi
+  if [ "$phase" != prepare-only ]; then test_desktop screens; fi
 }
 
 profile_test() {

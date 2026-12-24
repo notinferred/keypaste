@@ -459,7 +459,8 @@ jobs:
 
   # The format job checks this solution's format too.
   # One build per runner: the desktop tests, then the app, the CLI and an agent as real processes: approvals, locks, saves
-  # and the session's lifecycle, and on Linux the clipboard's markers.
+  # and the session's lifecycle, and on Linux the clipboard's markers. Linux's tests that draw the screens, which there include
+  # the state checks, are desktop-screens': both sets on one runner would pass the time limit.
   desktop:
     name: desktop tests and gates (${{ matrix.os }})
     needs: plan
@@ -482,8 +483,14 @@ jobs:
           native-libraries: save
 
       - name: Restore, build and test desktop and consistency
+        if: runner.os != 'Linux'
         shell: bash
         run: bash scripts/verify.sh desktop
+
+      - name: Restore, build and test desktop and consistency, but the drawn screens
+        if: runner.os == 'Linux'
+        shell: bash
+        run: bash scripts/verify.sh desktop-app
 
       - name: Keep the desktop test logs
         if: always()
@@ -511,6 +518,46 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-test-results-${{ matrix.os }}
+          path: artifacts/test-results/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # require-green-gates.sh counts every job whose name starts with "desktop tests", so a release needs this one green too.
+  desktop-screens:
+    name: desktop tests of the drawn screens (ubuntu-24.04)
+    needs: plan
+    if: ${{ !inputs.only_tools && needs.plan.outputs.desktop == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: ./.github/actions/setup
+        with:
+          native-libraries: restore
+
+      - name: Restore, build and test the drawn screens
+        shell: bash
+        run: bash scripts/verify.sh desktop-screens
+
+      - name: Keep the drawn screens' test logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-screens-test-logs-ubuntu-24.04
+          path: artifacts/test-logs/app-*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Keep the test reports and their timings
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-screens-test-results-ubuntu-24.04
           path: artifacts/test-results/**/*.trx
           if-no-files-found: ignore
           retention-days: 7
@@ -1150,7 +1197,7 @@ jobs:
   ok:
     name: ci ok
     if: always()
-    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, aot-musl, targets, desktop, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, macos-card, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
+    needs: [push-run, plan, checks, rules, format, test, macos, aot, aot-keepassxc, aot-musl, targets, desktop, desktop-screens, extension, desktop-macos, package, package-signed, linux-repository, linux-repository-signed, macos-card, install-acts, branded-browsers, cultures-full, scaled-tests, tools]
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/') && 120 || 3 }}
     # Reading the run's jobs and their annotations, to label each failure.

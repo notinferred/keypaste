@@ -10,7 +10,7 @@
 #              WorkflowRulesTests, which also reads the workflows, the solutions, the project files and the scripts the
 #              workflows run, runs alone in ci's rules job for any change beyond documents that plans no backend.
 #   desktop    keypaste.app.slnx, the consistency project and what the desktop gates build (Processes.Tests' programs
-#              and the browser host's fake browser): ci's desktop, desktop-macos and format jobs
+#              and the browser host's fake browser): ci's desktop, desktop-screens, desktop-macos and format jobs
 #   extension  the extension's pin, everything the projects its scripts build (the CLI and AppDriver) compile, and the
 #              scripts that load and fill it: ci's extension job
 #   packaging  what ci's package jobs read beyond the desktop solution, and what install-acts runs on the package
