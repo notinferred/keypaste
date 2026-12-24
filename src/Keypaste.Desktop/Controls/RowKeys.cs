@@ -137,10 +137,10 @@ internal sealed class RowKeys : AvaloniaObject
         WaitForHeld(row);
     }
 
-    /// <summary>Keeps a key that is still down from what was just given the keyboard: held since a menu, a button or another row chose something, it is not a press on this one.</summary>
+    /// <summary>Keeps a key that is still down from what was just given the keyboard, such as a row, a box or a menu: held since a menu, a button or another row chose something, it is not a press on this one.</summary>
     internal static void WaitForHeld(Control focused)
     {
-        foreach (var held in (TopLevel.GetTopLevel(focused) as Window)?.GetValue(_heldProperty)?.ToArray() ?? [])
+        foreach (var held in Holder(focused)?.GetValue(_heldProperty)?.ToArray() ?? [])
         {
             WaitForRelease(focused, held);
         }
@@ -219,14 +219,17 @@ internal sealed class RowKeys : AvaloniaObject
     // A press can move focus to another row or to an editor that would take a repeat as Save.
     internal static void WaitForRelease(Control row, Key held = Key.Enter)
     {
-        if (TopLevel.GetTopLevel(row) is not Window window)
+        // A menu may be drawn in a window of its own.
+        if (TopLevel.GetTopLevel(row) is not WindowBase window)
         {
             return;
         }
 
-        window.AddHandler(InputElement.KeyDownEvent, OnRepeat, RoutingStrategies.Tunnel);
-        window.AddHandler(InputElement.KeyUpEvent, OnRelease, RoutingStrategies.Tunnel, handledEventsToo: true);
-        window.AddHandler(InputElement.LostFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
+        // A menu's keys never pass through the window it opened over.
+        InputElement hears = row is MenuBase ? row : window;
+        hears.AddHandler(InputElement.KeyDownEvent, OnRepeat, RoutingStrategies.Tunnel);
+        hears.AddHandler(InputElement.KeyUpEvent, OnRelease, RoutingStrategies.Tunnel, handledEventsToo: true);
+        hears.AddHandler(InputElement.LostFocusEvent, OnFocusMoved, RoutingStrategies.Bubble, handledEventsToo: true);
         window.Deactivated += Stop;
         row.DetachedFromVisualTree += Stop;
 
@@ -238,7 +241,7 @@ internal sealed class RowKeys : AvaloniaObject
                 return;
             }
 
-            if (TopLevel.GetTopLevel(target) != window || target.FindAncestorOfType<FieldRow>(includeSelf: true) is null)
+            if (TopLevel.GetTopLevel(target) != window || (target.FindAncestorOfType<FieldRow>(includeSelf: true) is null && target != row && !row.IsVisualAncestorOf(target)))
             {
                 Stop(sender, e);
             }
@@ -271,9 +274,9 @@ internal sealed class RowKeys : AvaloniaObject
 
         void Stop(object? sender, EventArgs e)
         {
-            window.RemoveHandler(InputElement.KeyDownEvent, OnRepeat);
-            window.RemoveHandler(InputElement.KeyUpEvent, OnRelease);
-            window.RemoveHandler(InputElement.LostFocusEvent, OnFocusMoved);
+            hears.RemoveHandler(InputElement.KeyDownEvent, OnRepeat);
+            hears.RemoveHandler(InputElement.KeyUpEvent, OnRelease);
+            hears.RemoveHandler(InputElement.LostFocusEvent, OnFocusMoved);
             window.Deactivated -= Stop;
             row.DetachedFromVisualTree -= Stop;
             if (held == Key.Enter)

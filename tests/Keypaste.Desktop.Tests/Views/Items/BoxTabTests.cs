@@ -1,6 +1,8 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -117,11 +119,100 @@ public sealed class BoxTabTests
         Assert.True(entries.Detail.IsEditing);
         Assert.False(entries.Detail.NotesChanged || entries.Detail.PasswordChanged, "Tab wrote into a box");
 
-        // Then on to the rest of the window, past what the item only shows.
-        shell.Named<Button>("SaveEdit").Focus(NavigationMethod.Tab);
-        Press(shell, PhysicalKey.Tab);
-        Assert.False(shell.Named<Control>("EntryPane").IsKeyboardFocusWithin, $"Save's Tab went to {Stop(Focused(shell))}");
     });
+
+    /// <summary>
+    /// What can be pressed in Edit besides the boxes follows Save in the order it stands, then the rest of the window: a code's Copy, Change password…, an
+    /// attachment's Save… and Details' choices. So nothing in it takes the mouse alone, unless a box's menu has it.
+    /// </summary>
+    [Fact]
+    public Task After_Save_Tab_goes_to_everything_else_Edit_offers_the_mouse() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tab-after-", picker: new FakeVaultFilePicker(), seed: vault =>
+        {
+            Seed(vault);
+            var box = new EntryName(string.Empty, "box");
+            Assert.True(vault.SetTotp(box, "JBSWY3DPEHPK3PXP"));
+            using var content = new MemoryStream([1, 2, 3]);
+            Assert.True(vault.AddAttachment(box, "server.crt", content, out _));
+        });
+        Edit(shell);
+        var pane = shell.Named<Control>("EntryPane");
+        var save = shell.Named<Button>("SaveEdit");
+        List<Control> before = [], after = [];
+        shell.Named<Control>("DraftTitle").Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+
+        for (var into = before; pane.IsKeyboardFocusWithin; Press(shell, PhysicalKey.Tab))
+        {
+            var stop = Focused(shell);
+            Assert.True(before.Count + after.Count < 60, "Tab went round inside the pane");
+            into.Add(stop);
+
+            if (stop == save)
+            {
+                into = after;
+            }
+        }
+
+        Assert.Same(save, before[^1]);
+        var names = after.Select(stop => stop.Name).ToList();
+        string[] expected = ["ChangePassword", "SaveAttachment", "ChecksChoice", "BrowserFillChoice"];
+        Assert.Equal(expected, names.Where(expected.Contains));
+        var tops = after.Select(stop => stop.TranslatePoint(default, shell.Named<Control>("ItemColumn"))!.Value.Y + (stop.Bounds.Height / 2)).ToList();
+        Assert.True(tops.Zip(tops.Skip(1)).All(pair => pair.First <= pair.Second + 1), $"after Save: {string.Join(" → ", after.Select(Stop))}");
+
+        var missed = pane.GetVisualDescendants().OfType<Control>()
+            .Where(part => part is Button or ComboBox or TextBox or SecretEditor && part is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true } && part.TemplatedParent is not (ComboBox or CalendarDatePicker or ScrollBar))
+            .Where(part => !before.Contains(part) && !after.Contains(part) && !(part is Button button && BoxMenu.GetIsAction(button)));
+        Assert.Empty(missed.Select(Stop));
+
+        // And back the same way.
+        after[^1].Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+
+        foreach (var stop in before.Concat(after).Reverse())
+        {
+            Assert.Equal(Stop(stop), Stop(Focused(shell)));
+            Press(shell, PhysicalKey.Tab, RawInputModifiers.Shift);
+        }
+    });
+
+    /// <summary>In every kind of new item each box is a stop, no button beside a box is one, and each of those is in the menu of a box in its row.</summary>
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public Task Every_kind_of_new_item_goes_from_box_to_box(string name) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-tab-kinds-");
+        var form = NewItem(shell, Enum.Parse<ItemTemplate>(name)).NewItem;
+        Assert.NotNull(form);
+        form.AddFieldCommand.Press();
+        shell.Settle();
+        var rows = shell.Named<Control>("NewItemRows");
+        shell.Named<Control>("NewItemTitle").Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        List<Control> stops = [];
+
+        while (!stops.Contains(Focused(shell)))
+        {
+            stops.Add(Focused(shell));
+            Press(shell, PhysicalKey.Tab);
+        }
+
+        Assert.Equal(["CancelNewItem", "CreateItem", "NewItemTile"], stops[^3..].Select(stop => stop.Name));
+        Assert.Empty(stops.Where(stop => stop is Button and not CheckBox && rows.IsVisualAncestorOf(stop) && stop.Name is not ("AddNewItemField" or "NewItemAddSetupKey")).Select(Stop));
+        var boxes = rows.GetVisualDescendants().OfType<Control>().Where(part => part is (TextBox or SecretEditor or CheckBox or ComboBox) and { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true }).ToList();
+        Assert.NotEmpty(boxes);
+        Assert.Empty(boxes.Except(stops).Select(Stop));
+
+        foreach (var button in rows.GetVisualDescendants().OfType<Button>().Where(button => BoxMenu.GetIsAction(button) && button.IsEffectivelyVisible))
+        {
+            var row = button.FindAncestorOfType<FieldRow>()!;
+            Assert.True(boxes.Any(box => row.IsVisualAncestorOf(box) && box.ContextFlyout is BoxMenu), $"{Stop(button)} is in no box's menu");
+        }
+    });
+
+    public static TheoryData<string> Kinds => [.. Enum.GetNames<ItemTemplate>()];
 
     [Fact]
     public Task A_box_that_swaps_or_is_off_keeps_the_order() => HeadlessSession.On(() =>
@@ -308,6 +399,124 @@ public sealed class BoxTabTests
         }
 
         TextBox Box(string field) => shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "EditedFieldText" && box.IsEffectivelyVisible && (box.DataContext as EditedFieldRow)?.Name == field);
+    });
+
+    /// <summary>
+    /// A key held a moment repeats. Those of the Return that opened the menu, or that was down before it opened, choose nothing in it, so no value shows; once
+    /// let go, Return chooses, and what is held then does not reach the box, where it would save.
+    /// </summary>
+    [Theory]
+    [InlineData("Control+Return")]
+    [InlineData("Return down, then Shift+F10")]
+    public Task A_key_held_as_the_menu_opens_chooses_nothing(string way) => HeadlessSession.On(() =>
+    {
+        var was = DrawnSystem.Current;
+        DrawnSystem.Current = DesktopSystem.MacOS;
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-box-held-");
+            var entries = NewItem(shell);
+            entries.NewItem!.Title = "held";
+            var password = shell.Named<MaskedInput>("NewEntryPassword");
+            password.Editor!.Focus(NavigationMethod.Tab);
+            WindowInput.Type(shell.Window, "SENTINEL-TYPED-91c2");
+            var cell = password.GetVisualDescendants().OfType<RevealedValue>().Single();
+            var menu = (BoxMenu)password.Editor.ContextFlyout!;
+            var held = way == "Control+Return" ? RawInputModifiers.Control : RawInputModifiers.Shift;
+
+            if (way == "Control+Return")
+            {
+                Down(held);
+            }
+            else
+            {
+                // Down in the button that gave the box the keyboard, so the box never heard it.
+                RowKeysHeld(shell);
+                Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
+            }
+
+            for (var repeat = 0; repeat < 4; repeat++)
+            {
+                Down(held);
+                Assert.True(menu.IsOpen, $"repeat {repeat + 1} closed the menu");
+            }
+
+            Assert.False(cell.IsRevealed, "a held key showed the value");
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, held);
+            RenderedShell.Drain();
+
+            Down();
+            Menus.WaitOutTheExit(menu);
+            RenderedShell.Drain();
+            Down();
+            Down();
+            Assert.True(cell.IsRevealed, "a fresh Return did not choose Reveal");
+            Assert.True(entries.IsAdding, "the Return that chose Reveal went on to save");
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+
+            void Down(RawInputModifiers modifiers = RawInputModifiers.None)
+            {
+                shell.Window.KeyPressQwerty(PhysicalKey.Enter, modifiers);
+                RenderedShell.Drain();
+            }
+        }
+        finally
+        {
+            DrawnSystem.Current = was;
+        }
+
+        static void RowKeysHeld(RenderedShell shell)
+        {
+            var box = Focused(shell);
+            shell.Window.Focusable = true;
+            var swallow = true;
+            shell.Window.AddHandler(InputElement.KeyDownEvent, (_, e) => e.Handled |= swallow, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+            swallow = false;
+            Assert.Same(box, Focused(shell));
+        }
+    });
+
+    /// <summary>A name's underscore is drawn, not taken as the mark of an access key, in a tag's row and any other.</summary>
+    [Fact]
+    public Task A_name_with_an_underscore_is_drawn_whole() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-box-underscore-", Seed);
+        var detail = Edit(shell).Detail!;
+        detail.DraftTag = "my_own_tag";
+        detail.AddTagCommand.Press();
+        shell.Settle();
+        shell.Named<Control>("TagsEditor").GetVisualDescendants().OfType<TextBox>().Single().Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        var menu = OpenBoxMenu(shell);
+        var row = Menus.Rows(menu).Single(row => row.Tag is Button { DataContext: { } tag } && AutomationProperties.GetName(row)?.Contains("my_own_tag", StringComparison.Ordinal) == true);
+        var drawn = row.GetVisualDescendants().OfType<TextBlock>().Select(text => string.Concat(text.TextLayout.TextLines.SelectMany(line => line.TextRuns).Select(run => run.Text.ToString())));
+        Assert.Contains("Remove the tag my_own_tag", drawn);
+        Assert.Equal("Remove the tag my_own_tag", ControlAutomationPeer.CreatePeerForElement(row).GetName());
+    });
+
+    [Theory]
+    [InlineData("NewEntryPassword", "Generate a password")]
+    [InlineData("new", "Remove field")]
+    public Task A_button_turned_off_while_the_menu_is_open_does_nothing(string box, string choice) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-box-off-");
+        var form = NewItem(shell).NewItem!;
+        form.AddFieldCommand.Press();
+        shell.Settle();
+        var into = box == "new" ? shell.Window.GetVisualDescendants().OfType<TextBox>().Single(found => found.Classes.Contains("field-name") && found.IsEffectivelyVisible) : (Control)shell.Named<MaskedInput>(box).Editor!;
+        into.Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        var menu = OpenBoxMenu(shell);
+        var row = menu.Items.OfType<MenuItem>().Single(row => row.Header as string == choice);
+        var button = into.FindAncestorOfType<FieldRow>()!.GetVisualDescendants().OfType<Button>().Single(found => found == row.Tag || (found.Flyout as ButtonMenu)?.Items.Contains(row.Tag) == true);
+        button.IsEnabled = false;
+        Choose(menu, choice);
+        Assert.Single(form.CustomFields, field => !field.IsPreset);
+        Assert.Same(into, Focused(shell));
     });
 
     /// <summary>On a Mac, Control+Return opens the box's menu, and nothing else hears it: it saves nothing and adds no line to a note.</summary>

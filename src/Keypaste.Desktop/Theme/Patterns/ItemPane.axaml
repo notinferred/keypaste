@@ -163,8 +163,11 @@
     <Setter Property="Focusable" Value="True" />
   </Style>
   <!-- While an item is filled in, Tab goes from box to box: the title, each row's boxes, Add field, then Cancel and Save, which stand above the
-       rows but end the form. The buttons beside a box are in its menu (ctl:BoxMenu), and what only reads is no stop. -->
-  <Style Selector="DockPanel.item-form.editing, DockPanel.item-form.editing ScrollViewer.item-rows, DockPanel.item-form.editing StackPanel.item-toolbar">
+       rows but end the form. The buttons beside a box are in its menu (ctl:BoxMenu). What else can be pressed has no place set here, so it follows
+       Save in the order it stands: a variable's stage, a value only read, Change password…, Save… and Details' choices. -->
+  <Style Selector="DockPanel.item-form.editing, DockPanel.item-form.editing StackPanel.item-toolbar, DockPanel.item-form.editing ctl|FieldRow.editing,
+                   DockPanel.item-form.editing ctl|FieldRow.draft, DockPanel.item-form.editing ctl|FieldRow.add-row, DockPanel.item-form.editing ScrollViewer.item-rows ctl|Note,
+                   DockPanel.item-form.editing ScrollViewer.item-rows ctl|Card, DockPanel.item-form.editing StackPanel.pasted">
     <Setter Property="KeyboardNavigation.TabNavigation" Value="Local" />
   </Style>
   <Style Selector="DockPanel.item-form.editing Button.change-kind">
@@ -173,21 +176,16 @@
   <Style Selector="DockPanel.item-form.editing TextBox.item-title">
     <Setter Property="KeyboardNavigation.TabIndex" Value="2" />
   </Style>
-  <Style Selector="DockPanel.item-form.editing ScrollViewer.item-rows">
+  <!-- A question or a small form among the rows counts as one of them. -->
+  <Style Selector="DockPanel.item-form.editing ctl|FieldRow.editing, DockPanel.item-form.editing ctl|FieldRow.draft, DockPanel.item-form.editing Border.fields ctl|FieldRow.add-row,
+                   DockPanel.item-form.editing ScrollViewer.item-rows ctl|Note, DockPanel.item-form.editing ScrollViewer.item-rows ctl|Card, DockPanel.item-form.editing StackPanel.pasted">
     <Setter Property="KeyboardNavigation.TabIndex" Value="3" />
   </Style>
   <Style Selector="DockPanel.item-form.editing StackPanel.item-toolbar">
     <Setter Property="KeyboardNavigation.TabIndex" Value="4" />
   </Style>
-  <Style Selector="ctl|FieldRow.item-field.editing, DockPanel.item-form.editing ctl|FieldRow.item-field, DockPanel.item-form.editing Button.stage">
+  <Style Selector="ctl|FieldRow.item-field.editing, DockPanel.item-form.editing ctl|FieldRow.item-field">
     <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
-  </Style>
-  <Style Selector="DockPanel.item-form.editing ctl|CopyableValue,
-                   DockPanel.item-form.editing Grid.health,
-                   DockPanel.item-form.editing StackPanel.server-card,
-                   DockPanel.item-form.editing Border#ItemExtras,
-                   DockPanel.item-form.editing StackPanel.details">
-    <Setter Property="KeyboardNavigation.TabNavigation" Value="None" />
   </Style>
   <Style Selector="ctl|FieldRow.item-field.editing:not(.pasted-line) Button.type-chip, ctl|FieldRow.item-field.draft Button.type-chip">
     <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
