@@ -1,0 +1,679 @@
+using System.Globalization;
+using KeePassLib;
+using KeePassLib.Security;
+using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>
+/// Splitting a <c>.env</c> item of keypaste 1.0.2 into one item per variable, on copies of one vault upgraded apart and merged, or edited by
+/// an older keypaste after the split: every copy makes the same items, the later value is the one in use and the other stays in history.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class VaultSplitTests : IDisposable
+{
+    private const string _password = "pw";
+
+    private static readonly EntryName _foo = new("env/shop", "FOO");
+    private static readonly EntryName _bar = new("env/shop", "BAR");
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-split-").FullName;
+    private int _copies;
+
+    /// <summary>The vault on computer A, made on day 1 with <c>FOO=foo-1</c> and <c>BAR=bar-1</c> on <c>env/shop/.env</c>.</summary>
+    private string A => Path.Combine(_directory, "a.kdbx");
+
+    /// <summary>The same vault on computer B.</summary>
+    private string B => Path.Combine(_directory, "b.kdbx");
+
+    public VaultSplitTests()
+    {
+        using (var vault = ClaimedVault.Create(A, _password, new ManualClock(Day(1))))
+        {
+            vault.Save();
+        }
+
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            database.RootGroup.CustomData.Remove(VaultFormat.Key);
+            var env = new PwGroup(true, true, "env", PwIcon.Folder);
+            var shop = new PwGroup(true, true, "shop", PwIcon.Folder);
+            database.RootGroup.AddGroup(env, true);
+            env.AddGroup(shop, true);
+            AddHome(shop, ".env", "env:shop", ("FOO", "foo-1"), ("BAR", "bar-1"));
+        });
+        File.Copy(A, B);
+    }
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    /// <summary>The expected values are Python's <c>uuid.uuid5</c> of the formula docs/kdbx.md gives.</summary>
+    [Theory]
+    [InlineData("00112233-4455-6677-8899-aabbccddeeff", "API_KEY", "56c71ed1-e6ab-512d-9f06-49fa7c909b5b")]
+    [InlineData("00112233-4455-6677-8899-aabbccddeeff", "api_key", "244df298-fe73-51b7-bf27-8534dd8ab96e")]
+    [InlineData("ff112233-4455-6677-8899-aabbccddeeff", "API_KEY", "e0d29e8a-1744-528a-b3f9-6fde2ef19a18")]
+    public void A_split_items_uuid_follows_from_the_home_items_uuid_and_the_variables_name(string home, string variable, string expected) =>
+        Assert.Equal(new Guid(expected), SplitVariable.IdOf(new Guid(home), variable));
+
+    [Fact]
+    public void Two_copies_upgraded_apart_hold_the_same_items_though_one_renamed_and_moved_the_home_item()
+    {
+        ForeignEdit.InFile(B, _password, database =>
+        {
+            var home = Home(database);
+            home.CreateBackup(database);
+            home.Strings.Set(PwDefs.TitleField, new ProtectedString(false, ".env (2)"));
+            home.Tags = ["env:store"];
+            home.ParentGroup.Name = "store";
+            home.LastModificationTime = Day(2).UtcDateTime;
+        });
+
+        Upgrade(A, 2);
+        Upgrade(B, 5);
+
+        Assert.Equal(Ids(A), Ids(B));
+        Assert.Equal(2, Ids(A).Count);
+    }
+
+    [Fact]
+    public void Two_stages_and_two_variables_never_share_an_item()
+    {
+        ForeignEdit.InFile(A, _password, database =>
+            AddHome(Home(database).ParentGroup, ".env.prod", "env:shop:prod", ("FOO", "foo-prod"), ("foo", "lower")));
+
+        Upgrade(A, 2);
+
+        var ids = Ids(A);
+        Assert.Equal(4, ids.Count);
+        Assert.Equal(["BAR", "FOO", "FOO (2)", "foo"], Live(A).Select(item => item.Title).Order(StringComparer.Ordinal));
+        Assert.Equal("env:shop:prod", Live(A).Single(item => item.Value == "foo-prod").Tags);
+    }
+
+    [Fact]
+    public void Each_value_is_dated_when_it_last_changed_with_its_earlier_values_in_its_history()
+    {
+        OldEdit(A, 3, "FOO", "foo-3");
+        OldEdit(A, 4, "FOO", "foo-4");
+        OldEdit(A, 5, "OTHER", "other-5");
+
+        Upgrade(A, 9);
+
+        Assert.Equal(("foo-4", Day(4)), Current(A, "FOO"));
+        Assert.Equal(["foo-1@1", "foo-3@3"], History(A, "FOO"));
+        Assert.Equal(("bar-1", Day(1)), Current(A, "BAR"));
+        Assert.Empty(History(A, "BAR"));
+        Assert.Equal(("other-5", Day(5)), Current(A, "OTHER"));
+    }
+
+    /// <summary>A value removed and set again counts from when it was set again.</summary>
+    [Fact]
+    public void A_value_set_again_after_it_was_removed_is_dated_when_it_came_back()
+    {
+        OldEdit(A, 3, "FOO", null);
+        OldEdit(A, 4, "FOO", "foo-1");
+
+        Upgrade(A, 9);
+
+        Assert.Equal(("foo-1", Day(4)), Current(A, "FOO"));
+    }
+
+    /// <summary>B's unchanged BAR once carried the day B changed FOO, so A's newer BAR lost to the old one.</summary>
+    [Fact]
+    public void A_value_changed_on_an_upgraded_copy_beats_the_old_one_on_a_copy_whose_other_variable_changed_later()
+    {
+        Upgrade(A, 2);
+        Set(A, 2, _bar, "bar-2");
+        OldEdit(B, 3, "FOO", "foo-3");
+        Upgrade(B, 4);
+
+        InEitherOrder((path, report) =>
+        {
+            Assert.Equal(("bar-2", "foo-3"), (Current(path, "BAR").Value, Current(path, "FOO").Value));
+            Assert.Contains("bar-1@1", History(path, "BAR"));
+            Assert.Empty(report.Conflicts);
+            AssertRunGets(path, ("BAR", "bar-2"), ("FOO", "foo-3"));
+        });
+    }
+
+    [Fact]
+    public void Two_copies_upgraded_apart_merge_into_the_same_items_without_a_conflict()
+    {
+        OldEdit(A, 3, "FOO", "foo-3");
+        File.Copy(A, B, overwrite: true);
+        ForeignEdit.InFile(A, _password, AddDeploy);
+        File.Copy(A, B, overwrite: true);
+        Upgrade(A, 5);
+        Upgrade(B, 7);
+
+        Assert.Equal(Live(A), Live(B));
+        InEitherOrder((path, report) =>
+        {
+            Assert.Equal(Live(A), Live(path));
+            Assert.Empty(report.Conflicts);
+            Assert.Empty(report.Combined);
+            Assert.Empty(report.Kept);
+        });
+    }
+
+    /// <summary>B, still on 1.0.2, put the stage in another project before it upgraded: its tags are the later ones, and nothing conflicts.</summary>
+    [Fact]
+    public void Tags_an_older_keypaste_changed_reach_the_split_item_of_a_copy_upgraded_before()
+    {
+        Upgrade(A, 2);
+        ForeignEdit.InFile(B, _password, database =>
+        {
+            var home = Home(database);
+            home.CreateBackup(database);
+            home.Tags = ["env:shop", "rotate"];
+            home.LastModificationTime = Day(3).UtcDateTime;
+        });
+        Upgrade(B, 4);
+
+        InEitherOrder((path, report) =>
+        {
+            Assert.Equal(["env:shop;rotate", "env:shop;rotate"], Live(path).Select(item => item.Tags));
+            Assert.Empty(report.Conflicts);
+        });
+    }
+
+    [Fact]
+    public void Splitting_again_changes_nothing()
+    {
+        OldEdit(A, 3, "FOO", "foo-3");
+        Upgrade(A, 5);
+        var settled = File.ReadAllBytes(A);
+
+        using (var vault = Open(A, 9))
+        {
+            Assert.Null(VaultUpgrade.Run(vault));
+        }
+
+        Assert.Equal(settled, File.ReadAllBytes(A));
+    }
+
+    /// <summary>A <c>.env</c> item back in its folder replaces a split value only when its own was set later; the other stays in history either way.</summary>
+    [Theory]
+    [InlineData(2, "foo-old", "foo-own", "foo-old")]
+    [InlineData(4, "foo-old", "foo-own", "foo-old")]
+    [InlineData(6, "foo-new", "foo-new", "foo-own")]
+    public void A_home_item_that_comes_back_replaces_a_split_value_only_when_later(int day, string returned, string current, string kept)
+    {
+        Upgrade(A, 2);
+        Set(A, 4, _foo, "foo-own");
+        BringBack(A, day, "FOO", returned);
+
+        Upgrade(A, 8);
+
+        Assert.Equal(current, Current(A, "FOO").Value);
+        Assert.Contains(History(A, "FOO"), version => version.StartsWith(kept + "@", StringComparison.Ordinal));
+        Assert.Equal(("bar-1", Day(1)), Current(A, "BAR"));
+        Assert.Equal(2, Live(A).Count);
+
+        var settled = File.ReadAllBytes(A);
+        Upgrade(A, 9);
+        Assert.Equal(settled, File.ReadAllBytes(A));
+    }
+
+    [Theory]
+    [InlineData("renamed")]
+    [InlineData("moved")]
+    [InlineData("field renamed")]
+    public void A_split_item_found_elsewhere_or_under_another_name_takes_the_later_value_and_no_second_one_is_made(string change)
+    {
+        Upgrade(A, 2);
+        var before = Ids(A);
+        using (var vault = Open(A, 3))
+        {
+            switch (change)
+            {
+                case "renamed":
+                    Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_foo, new ItemEdit { Title = "Payment key" }).Outcome);
+                    break;
+                case "moved":
+                    Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "keys", out _));
+                    Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(_foo, "keys", out _));
+                    break;
+                default:
+                    Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_foo, new ItemEdit { Title = "BAZ", Fields = [new FieldEdit("FOO", "BAZ")] }).Outcome);
+                    break;
+            }
+
+            vault.Save();
+        }
+
+        BringBack(A, 6, "FOO", "foo-6");
+        Upgrade(A, 8);
+
+        Assert.Equal(before, Ids(A));
+        var field = change == "field renamed" ? "BAZ" : "FOO";
+        Assert.Equal("foo-6", Live(A).Single(item => item.Field == field).Value);
+        Upgrade(B, 9);
+        InEitherOrder((path, _) => Assert.Equal(before, Ids(path)), samePlace: change != "moved");
+    }
+
+    /// <summary>The split sets the <c>.env</c> item aside in the Trash, where a merge then puts an older keypaste's edit of it.</summary>
+    [Fact]
+    public void An_older_keypastes_edit_that_a_merge_puts_in_the_trash_reaches_the_split_items()
+    {
+        Upgrade(A, 2);
+        OldEdit(B, 3, "FOO", "foo-3");
+        OldEdit(B, 4, "QUX", "qux-4");
+
+        InEitherOrder((path, _) =>
+        {
+            Assert.Equal(("foo-3", Day(3)), Current(path, "FOO"));
+            Assert.Equal(("bar-1", Day(1)), Current(path, "BAR"));
+            Assert.Equal(("qux-4", Day(4)), Current(path, "QUX"));
+            Assert.Contains("foo-1@1", History(path, "FOO"));
+            AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-3"), ("QUX", "qux-4"));
+        });
+    }
+
+    /// <summary>An edit made before the other computer upgraded, and merged after, is no older for it.</summary>
+    [Fact]
+    public void An_older_keypastes_edit_made_before_the_upgrade_and_merged_after_it_reaches_the_split_items()
+    {
+        OldEdit(B, 2, "FOO", "foo-2");
+        OldEdit(B, 3, "QUX", "qux-3");
+        Upgrade(A, 5);
+
+        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-2"), ("QUX", "qux-3")));
+    }
+
+    [Fact]
+    public void With_the_trash_off_an_older_keypastes_edit_of_the_item_kept_in_place_reaches_the_split_items()
+    {
+        foreach (var path in (string[])[A, B])
+        {
+            ForeignEdit.InFile(path, _password, database => database.RecycleBinEnabled = false);
+        }
+
+        Upgrade(A, 2);
+        OldEdit(B, 3, "FOO", "foo-3");
+        OldEdit(B, 4, "QUX", "qux-4");
+
+        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-1"), ("FOO", "foo-3"), ("QUX", "qux-4")));
+    }
+
+    [Fact]
+    public void A_split_item_in_the_trash_takes_a_later_value_there_and_stays_there()
+    {
+        Upgrade(A, 2);
+        Remove(A, 3, _foo, forGood: false);
+        OldEdit(B, 4, "FOO", "foo-4");
+
+        InEitherOrder((path, _) =>
+        {
+            Assert.Equal(["BAR"], Live(path).Select(item => item.Field));
+            Assert.Equal("foo-4", InTrash(path, "FOO"));
+            AssertRunGets(path, ("BAR", "bar-1"));
+        });
+
+        ForeignEdit.InFile(A, _password, database => Edit(Home(database), 5, "FOO", "foo-5"));
+        using var vault = Open(A, 6);
+        Assert.Equal("FOO", Assert.Single(vault.ConvertToCurrentFormat().InTrash).Title);
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    public void A_split_item_deleted_for_good_comes_back_only_for_a_value_set_after_that(int day, bool back)
+    {
+        Upgrade(A, 2);
+        Remove(A, 3, _foo, forGood: true);
+        var gone = File.ReadAllBytes(A);
+        Upgrade(A, 4);
+        Assert.Equal(gone, File.ReadAllBytes(A));
+
+        OldEdit(B, day, "FOO", "foo-late");
+
+        InEitherOrder((path, _) =>
+        {
+            Assert.Equal(back ? ["BAR", "FOO"] : ["BAR"], Live(path).Select(item => item.Field));
+            Assert.Equal(back, !ForeignEdit.Read(path, _password, database => database.DeletedObjects.Any(deleted => deleted.Uuid.Equals(SplitId(database, "FOO")))));
+        });
+    }
+
+    [Fact]
+    public void A_home_item_the_person_deleted_before_the_upgrade_stays_deleted()
+    {
+        Remove(A, 2, new EntryName("env/shop", ".env"), forGood: false);
+
+        Upgrade(A, 3);
+        Upgrade(A, 4);
+
+        Assert.Empty(Live(A));
+    }
+
+    /// <summary>A variable that joined an item the stage had already isn't made again once the person deletes that item.</summary>
+    [Fact]
+    public void A_variable_that_joined_another_item_stays_deleted_with_it()
+    {
+        ForeignEdit.InFile(A, _password, database =>
+            AddHome(Home(database).ParentGroup, "FOO", "env:shop", ("FOO", "foo-mine")).LastModificationTime = Day(2).UtcDateTime);
+        Upgrade(A, 3);
+        Assert.Equal(("foo-mine", Day(2)), Current(A, "FOO"));
+        Assert.Contains("foo-1@1", History(A, "FOO"));
+
+        Remove(A, 4, _foo, forGood: true);
+        Upgrade(A, 5);
+
+        Assert.Equal(["BAR"], Live(A).Select(item => item.Field));
+    }
+
+    [Fact]
+    public void A_variable_an_older_keypaste_removed_stays_when_the_upgraded_copy_changed_it()
+    {
+        Upgrade(A, 2);
+        Set(A, 3, _bar, "bar-3");
+        OldEdit(B, 4, "BAR", null);
+
+        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-3"), ("FOO", "foo-1")));
+
+        Upgrade(B, 5);
+        InEitherOrder((path, _) => AssertRunGets(path, ("BAR", "bar-3"), ("FOO", "foo-1")));
+    }
+
+    /// <summary>A computer whose clock is behind stamps its change earlier than the value it replaced; the history says which came after.</summary>
+    [Fact]
+    public void A_value_set_by_a_clock_that_was_behind_is_later_than_the_one_it_replaced()
+    {
+        OldEdit(A, 5, "FOO", "foo-5");
+        File.Copy(A, B, overwrite: true);
+        Upgrade(A, 6);
+        OldEdit(B, 2, "FOO", "foo-behind");
+
+        InEitherOrder((path, _) => Assert.Equal(("foo-behind", Day(5).AddSeconds(1)), Current(path, "FOO")));
+        Upgrade(B, 7);
+        InEitherOrder((path, report) =>
+        {
+            Assert.Equal("foo-behind", Current(path, "FOO").Value);
+            Assert.Empty(report.Conflicts);
+        });
+    }
+
+    /// <summary>The <c>.env</c> item set aside keeps its value, which never replaces one the person set since, whatever the clock said.</summary>
+    [Fact]
+    public void A_value_the_person_sets_while_the_clock_is_behind_stays_at_every_later_open()
+    {
+        OldEdit(A, 5, "FOO", "foo-5");
+        Upgrade(A, 6);
+        Set(A, 3, _foo, "foo-mine");
+
+        Upgrade(A, 4);
+        Upgrade(A, 9);
+
+        Assert.Equal("foo-mine", Current(A, "FOO").Value);
+    }
+
+    /// <summary>keypaste dates each edit after every version it keeps, 1.0.0 to 1.0.2 included, so edits after a date far ahead are later still.</summary>
+    [Fact]
+    public void Values_set_after_a_clock_ran_ahead_keep_the_order_they_were_set_in()
+    {
+        OldEdit(A, 5000, "FOO", "foo-ahead");
+        Upgrade(A, 3);
+        File.Copy(A, B, overwrite: true);
+        Set(A, 4, _foo, "foo-4");
+        Upgrade(A, 5);
+        BringBack(B, 5001, "FOO", "foo-6");
+        Upgrade(B, 6);
+        BringBack(B, 5002, "FOO", "foo-7");
+        Upgrade(B, 8);
+
+        Assert.Equal("foo-4", Current(A, "FOO").Value);
+        Assert.Equal(("foo-7", Day(5002)), Current(B, "FOO"));
+        Assert.Contains(History(A, "FOO"), version => version.StartsWith("foo-ahead@", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_later_value_keeps_its_protection_and_a_note_the_person_hid_stays_hidden()
+    {
+        ForeignEdit.InFile(A, _password, database =>
+        {
+            var home = Home(database);
+            home.Strings.Set("MEMO", new ProtectedString(true, "one\ntwo"));
+            home.CustomData.Set("keypaste.fields", """[{"name":"MEMO","type":"multiline"}]""");
+            home.CustomData.Set("keypaste.hidden-notes", """["MEMO"]""");
+        });
+        Upgrade(A, 2);
+        BringBack(A, 4, "MEMO", "three\nfour");
+        BringBack(A, 5, "FOO", "foo-5");
+
+        Upgrade(A, 6);
+
+        using var vault = Open(A, 7);
+        var memo = vault.Fields(new EntryName("env/shop", "MEMO"))!.Single();
+        Assert.Equal((FieldType.Note, true, true), (memo.Type!.Value, memo.IsProtected, memo.IsMarkedHidden));
+        Assert.Equal("three\nfour", vault.ReadField(new EntryName("env/shop", "MEMO"), "MEMO"));
+        Assert.Equal((FieldType.Secret, true), (vault.Fields(_foo)!.Single().Type!.Value, vault.Fields(_foo)!.Single().IsProtected));
+        Assert.Null(VaultUpgrade.Run(vault));
+    }
+
+    [Fact]
+    public void An_upgrade_whose_save_failed_leaves_the_file_and_makes_the_same_items_the_next_time()
+    {
+        OldEdit(A, 3, "FOO", "foo-3");
+        File.Copy(A, B, overwrite: true);
+        var before = File.ReadAllBytes(A);
+
+        using (var vault = Open(A, 4))
+        {
+            vault.AddBeforeEachSave(_ => throw new VaultException("There is not enough space on the disk."));
+            Assert.Throws<VaultException>(() => VaultUpgrade.Run(vault));
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(A));
+        Upgrade(A, 5);
+        Upgrade(B, 6);
+        Assert.Equal(Live(B), Live(A));
+    }
+
+    /// <summary>Only A exported the project from 1.0.2, so only A's vault holds its record: after both upgrade and merge, its IDs still name the variables.</summary>
+    [Fact]
+    public void A_project_record_only_one_copy_had_still_names_the_split_items_after_a_merge()
+    {
+        string barId;
+        using (var vault = Open(A, 2))
+        {
+            Assert.NotNull(ProjectRecords.Ensure(vault, "shop"));
+            barId = ProjectRecords.Find(vault, "shop")!.VariableId(vault.Find(new EntryName("env/shop", ".env"))!.Uuid, "BAR")!;
+            vault.Save();
+        }
+
+        Upgrade(A, 3);
+        Upgrade(B, 4);
+
+        InEitherOrder((path, _) =>
+        {
+            using var vault = Open(path, 6);
+            Assert.Equal(barId, ProjectRecords.Find(vault, "shop")!.VariableId(vault.Find(_bar)!.Uuid, "BAR"));
+            AssertRunGets(vault, ("BAR", "bar-1"), ("FOO", "foo-1"));
+        });
+    }
+
+    private static DateTimeOffset Day(int day) => new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero).AddDays(day - 1);
+
+    private static Vault Open(string path, int day) => ClaimedVault.Open(path, _password, new ManualClock(Day(day)));
+
+    private static void Upgrade(string path, int day)
+    {
+        using var vault = Open(path, day);
+        VaultUpgrade.Run(vault);
+    }
+
+    private static void Set(string path, int day, EntryName item, string value)
+    {
+        using var vault = Open(path, day);
+        Assert.True(vault.SetFields(item, [new FieldWrite(item.Title, value)]));
+        vault.Save();
+    }
+
+    private static void Remove(string path, int day, EntryName item, bool forGood)
+    {
+        using var vault = Open(path, day);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(item, out var recycled));
+
+        if (forGood)
+        {
+            Assert.True(vault.PurgeRecycled(recycled));
+        }
+
+        vault.Save();
+    }
+
+    private static PwEntry AddHome(PwGroup group, string title, string tag, params (string Name, string Value)[] variables)
+    {
+        var at = Day(1).UtcDateTime;
+        var home = new PwEntry(true, true) { CreationTime = at, LastModificationTime = at, LastAccessTime = at, LocationChanged = at, ExpiryTime = at };
+        home.Strings.Set(PwDefs.TitleField, new ProtectedString(false, title));
+        home.AddTag(tag);
+        foreach (var (name, value) in variables)
+        {
+            home.Strings.Set(name, new ProtectedString(true, value));
+        }
+
+        group.AddEntry(home, true);
+        return home;
+    }
+
+    private static void AddDeploy(PwDatabase database)
+    {
+        var deploy = AddHome(database.RootGroup, "Deploy", "ops");
+        deploy.Strings.Set("SHOP_FOO", new ProtectedString(true, FieldReferences.To(new EntryName("env/shop", ".env") { Uuid = Home(database).Uuid.ToHexString() }, "FOO")));
+    }
+
+    /// <summary>The home item wherever it is: the one whose UUID the split items' are made from.</summary>
+    private static PwEntry Home(PwDatabase database) =>
+        database.RootGroup.GetEntries(true).Where(entry => entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env", StringComparison.Ordinal))
+            .OrderBy(entry => entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env.", StringComparison.Ordinal)).First();
+
+    private static PwUuid SplitId(PwDatabase database, string variable) =>
+        new(SplitVariable.IdOf(new Guid(Home(database).Uuid.UuidBytes, bigEndian: true), variable).ToByteArray(bigEndian: true));
+
+    private static void Edit(PwEntry home, int day, string name, string? value)
+    {
+        home.CreateBackup(null);
+
+        if (value is null)
+        {
+            home.Strings.Remove(name);
+        }
+        else
+        {
+            home.Strings.Set(name, new ProtectedString(true, value));
+        }
+
+        home.LastModificationTime = Day(day).UtcDateTime;
+    }
+
+    /// <summary>An edit of the home item by keypaste 1.0.2, which keeps a revision; null removes the variable.</summary>
+    private static void OldEdit(string path, int day, string name, string? value) =>
+        ForeignEdit.InFile(path, _password, database => Edit(Home(database), day, name, value));
+
+    /// <summary>Puts the home item back in its folder with a value set on that day, as a merge with an older keypaste's copy does.</summary>
+    private static void BringBack(string path, int day, string name, string value) =>
+        ForeignEdit.InFile(path, _password, database =>
+        {
+            var home = Home(database);
+            home.ParentGroup.Entries.Remove(home);
+            database.RootGroup.Groups.Single(group => group.Name == "env").Groups.Single(group => group.Name == "shop").AddEntry(home, true);
+            Edit(home, day, name, value);
+        });
+
+    /// <summary>Merges the two copies each way, checks both ways leave the same live items, no two under one UUID, and settle, and gives each result to <paramref name="check"/>.</summary>
+    /// <param name="check">Checks one merged file and what the merge reported.</param>
+    /// <param name="samePlace">False leaves each item's group out of the comparison, since the merge's own rule for a move, not the split, decides it.</param>
+    private void InEitherOrder(Action<string, VaultMergeReport> check, bool samePlace = true)
+    {
+        List<string> results = [];
+
+        foreach (var (open, file) in ((string, string)[])[(A, B), (B, A)])
+        {
+            var mine = Path.Combine(_directory, string.Create(CultureInfo.InvariantCulture, $"mine-{_copies}.kdbx"));
+            var merged = Path.Combine(_directory, string.Create(CultureInfo.InvariantCulture, $"merged-{_copies++}.kdbx"));
+            File.Copy(open, mine);
+            File.Copy(file, merged);
+            var report = Merge(mine, merged);
+
+            Assert.True(ForeignEdit.Read(merged, _password, database => database.RootGroup.GetEntries(true).Select(entry => entry.Uuid).ToList() is var ids && ids.Distinct().Count() == ids.Count));
+            check(merged, report);
+            var settled = Live(merged);
+            Upgrade(merged, 21);
+            Assert.Equal(settled, Live(merged));
+            results.Add(merged);
+        }
+
+        Assert.Equal(Compared(results[0]), Compared(results[1]));
+
+        List<Item> Compared(string path) => Live(path).ConvertAll(item => samePlace ? item : item with { Group = string.Empty });
+    }
+
+    private static VaultMergeReport Merge(string open, string file)
+    {
+        using var opened = Open(open, 20);
+        using var other = Open(file, 20);
+        Assert.Equal(VaultMergeOutcome.Merged, opened.MergeInto(other, out var report));
+        other.Save();
+        return report!;
+    }
+
+    private sealed record Item(string Id, string Group, string Title, string Field, string Value, string Tags, DateTime Changed);
+
+    /// <summary>Every live item but keypaste's own records, one row for each custom field.</summary>
+    private static List<Item> Live(string path) =>
+        ForeignEdit.Read(path, _password, database =>
+            Entries(database, recycled: false).SelectMany(entry => Variables(entry).Select(field => new Item(
+                entry.Uuid.ToHexString(),
+                entry.ParentGroup.Name,
+                entry.Strings.ReadSafe(PwDefs.TitleField),
+                field,
+                entry.Strings.ReadSafe(field),
+                string.Join(';', entry.Tags.Order(StringComparer.Ordinal)),
+                entry.LastModificationTime)))
+                .OrderBy(item => item.Field, StringComparer.Ordinal).ThenBy(item => item.Id, StringComparer.Ordinal).ToList());
+
+    private static IEnumerable<string> Variables(PwEntry entry) =>
+        entry.Strings.Select(field => field.Key).Where(name => !PwDefs.IsStandardField(name));
+
+    private static IEnumerable<PwEntry> Entries(PwDatabase database, bool recycled)
+    {
+        var bin = database.RootGroup.FindGroup(database.RecycleBinUuid, true);
+        return database.RootGroup.GetEntries(true).Where(entry =>
+            (bin is not null && (entry.ParentGroup == bin || entry.ParentGroup.IsContainedIn(bin))) == recycled
+            && !entry.ParentGroup.GetFullPath("/", false).StartsWith(".keypaste", StringComparison.Ordinal)
+            && !entry.Strings.ReadSafe(PwDefs.TitleField).StartsWith(".env", StringComparison.Ordinal));
+    }
+
+    private static List<string> Ids(string path) => [.. Live(path).Select(item => item.Id).Order(StringComparer.Ordinal)];
+
+    private static (string Value, DateTimeOffset Changed) Current(string path, string field)
+    {
+        var item = Live(path).Single(item => item.Field == field);
+        return (item.Value, new DateTimeOffset(item.Changed));
+    }
+
+    /// <summary>An item's earlier values, each with the day it is dated.</summary>
+    private static List<string> History(string path, string field) =>
+        ForeignEdit.Read(path, _password, database =>
+            Entries(database, recycled: false).Single(entry => entry.Strings.Exists(field)).History
+                .Select(version => string.Create(CultureInfo.InvariantCulture, $"{version.Strings.ReadSafe(field)}@{(version.LastModificationTime - Day(1).UtcDateTime).Days + 1}")).ToList());
+
+    private static string InTrash(string path, string field) =>
+        ForeignEdit.Read(path, _password, database => Entries(database, recycled: true).Single(entry => entry.Strings.Exists(field)).Strings.ReadSafe(field));
+
+    private static void AssertRunGets(string path, params (string Name, string Value)[] expected)
+    {
+        using var vault = Open(path, 30);
+        AssertRunGets(vault, expected);
+    }
+
+    private static void AssertRunGets(Vault vault, params (string Name, string Value)[] expected)
+    {
+        var resolved = EnvResolution.Resolve(vault, "shop", "dev", TimeProvider.System);
+        Assert.Equal(EnvOutcome.Resolved, resolved.Outcome);
+        Assert.Equal(expected, resolved.Variables.Select(variable => (variable.Key, variable.Value)).OrderBy(variable => variable.Key, StringComparer.Ordinal));
+    }
+}
