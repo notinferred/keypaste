@@ -233,6 +233,7 @@ public static class Strings
     public static string ClearSearch => Manager.GetString("ClearSearch", CultureInfo.CurrentUICulture)!;
     public static string ClearTheClipboardNow => Manager.GetString("ClearTheClipboardNow", CultureInfo.CurrentUICulture)!;
     public static string ClearsInValueS => Manager.GetString("ClearsInValueS", CultureInfo.CurrentUICulture)!;
+    public static string ClickHereThenTypeTheVaultPassword => Manager.GetString("ClickHereThenTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string Clipboard => Manager.GetString("Clipboard", CultureInfo.CurrentUICulture)!;
     public static string Close => Manager.GetString("Close", CultureInfo.CurrentUICulture)!;
     public static string CloseTheOpenShareFirst => Manager.GetString("CloseTheOpenShareFirst", CultureInfo.CurrentUICulture)!;
@@ -946,6 +947,7 @@ public static class Strings
     public static string OpensValueTimesExpiresInValue => Manager.GetString("OpensValueTimesExpiresInValue", CultureInfo.CurrentUICulture)!;
     public static string OptionalTheSetupKeyOrOtpauthLink => Manager.GetString("OptionalTheSetupKeyOrOtpauthLink", CultureInfo.CurrentUICulture)!;
     public static string Options => Manager.GetString("Options", CultureInfo.CurrentUICulture)!;
+    public static string OrClickHereThenTypeTheVaultPassword => Manager.GetString("OrClickHereThenTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string OrTypeTheVaultPassword => Manager.GetString("OrTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string OtherItemCount => Manager.GetString("OtherItemCount", CultureInfo.CurrentUICulture)!;
     public static string OtherItemCountOne => Manager.GetString("OtherItemCountOne", CultureInfo.CurrentUICulture)!;

@@ -84,7 +84,7 @@
         <TextBlock Name="PasswordLabel" Classes="fw-label lead label" Text="{x:Static res:Strings.MasterPassword}" />
         <ctl:MaskedInput Name="Password"
                          Sink="{Binding MasterInput}"
-                         Classes="field"
+                         Classes="field awaits-keyboard"
                          DataValidationErrors.HasErrors="{Binding IsPasswordRefused}"
                          Classes.busy="{Binding Busy}"
                          MaskedLength="{Binding MaskedLength}"
@@ -234,7 +234,7 @@
       <TextBlock Classes="fw-sub" Text="{x:Static res:Strings.AKeePassFileOnThisComputer}" />
 
       <TextBlock Name="NewVaultTitleLabel" Classes="fw-label section label" Text="{x:Static res:Strings.Name}" />
-      <TextBox Name="NewVaultTitle" Classes="field" Text="{Binding NewVaultTitle}" AutomationProperties.LabeledBy="{Binding #NewVaultTitleLabel}" />
+      <TextBox Name="NewVaultTitle" Classes="field awaits-keyboard" Text="{Binding NewVaultTitle}" AutomationProperties.LabeledBy="{Binding #NewVaultTitleLabel}" />
 
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.SavedIn}" />
       <Border Classes="fw-row">
@@ -247,7 +247,7 @@
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" />
       <ctl:MaskedInput Name="NewPassword"
                        Sink="{Binding NewInput}"
-                       Classes="field"
+                       Classes="field awaits-keyboard"
                        MaskedLength="{Binding NewMaskedLength}"
                        RevealSource="{Binding NewRevealed}"
                        AutomationProperties.Name="{x:Static res:Strings.MasterPassword}" />
@@ -266,7 +266,7 @@
       <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.TypeItAgain}" />
       <ctl:MaskedInput Name="ConfirmPassword"
                        Sink="{Binding ConfirmInput}"
-                       Classes="field"
+                       Classes="field awaits-keyboard"
                        DataValidationErrors.HasErrors="{Binding IsConfirmRefused}"
                        PlaceholderText="{x:Static res:Strings.MasterPassword}"
                        MaskedLength="{Binding ConfirmMaskedLength}"
@@ -379,7 +379,7 @@
           <TextBlock Classes="fw-label label" Text="{x:Static res:Strings.MasterPassword}" ToolTip.Tip="{Binding Note}" />
           <ctl:MaskedInput Name="BackupPassword"
                            Sink="{Binding PasswordInput}"
-                           Classes="field"
+                           Classes="field awaits-keyboard"
                            MaskedLength="{Binding MaskedLength}"
                            RevealSource="{Binding Revealed}"
                            ToolTip.Tip="{Binding Note}"

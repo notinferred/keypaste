@@ -313,19 +313,15 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     }
 
     /// <summary>
-    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, when it is being unlocked or has just opened; on
+    /// Locks the vault at <paramref name="path"/> alone for <c>keypaste lock</c>, in every place that has it open or is unlocking it; on
     /// any thread.
     /// </summary>
     /// <returns>Whether there was anything to lock.</returns>
     internal bool LockRequested(string path)
     {
-        if (All.FirstOrDefault(vault => vault.Session.Holds(path)) is not { } held)
-        {
-            return false;
-        }
-
-        held.Session.Lock(VaultLockReason.Requested);
-        return true;
+        var holding = All.Where(vault => vault.Session.Holds(path)).ToList();
+        LockInTurn(holding, VaultLockReason.Requested);
+        return holding.Count > 0;
     }
 
     /// <summary>Locks every vault as <see cref="LockAll"/> does, on a thread of its own, for a lock asked on the UI thread.</summary>

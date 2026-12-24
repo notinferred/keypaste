@@ -190,7 +190,7 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning };
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning, Keyboard = WindowKeyboard };
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -234,6 +234,7 @@ internal sealed partial class App : Application, IDisposable
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
         _window = new MainWindow();
+        _ = new KeyboardHold(_window, () => WindowKeyboard, Clock);
         _window.AskForVibrancy(_preferences.ReduceTransparency);
         _window.Activated += (_, _) => _ = FollowScrollBarsAsync();
 
@@ -469,6 +470,9 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
     internal Action? DockIconWithoutFocus { get; init; }
+
+    /// <summary>Whether a window has the keyboard, and how the unlock card takes it over another app and gives it back.</summary>
+    internal IWindowKeyboard WindowKeyboard { get; init; } = new SystemWindowKeyboard();
 
     /// <summary>The clock the app measures its waits by, Waiting to unlock and the unlock card's arming among them; a test replaces it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
@@ -1813,7 +1817,7 @@ internal sealed partial class App : Application, IDisposable
 
     /// <summary>
     /// An agent's or a terminal's request to a locked vault, or a start by a request that found keypaste closed: the unlock card
-    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard after its second, so the master password goes
+    /// comes up in the icon's corner of the screen over the app in front, taking the keyboard at once and keys after its second, so the master password goes
     /// into keypaste and never into the window that asked; keypaste's window stays where it is, its unlock screen asleep until the person
     /// presses Unlock (THREATS.md T-7). With every vault locked the card shows the unlock screen's own form; with another open, a form of
     /// its own for the locked vault, which the shell follows once it opens. A window the person is in stays as it is.
@@ -1919,9 +1923,9 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        CloseUnlockCard();
+        var replaced = _unlockCard;
         unlock.Wake();
-        var card = new UnlockCardWindow(unlock, Clock);
+        var card = new UnlockCardWindow(unlock, Clock) { Keyboard = WindowKeyboard };
         card.WatchCapture(_captureWarning);
         card.Closed += (_, _) =>
         {
@@ -1945,8 +1949,8 @@ internal sealed partial class App : Application, IDisposable
             }
         };
         _unlockCard = card;
-        card.Show();
-        card.Activate();
+        card.ShowOver(replaced);
+        replaced?.Close();
     }
 
     private void CloseUnlockCard()

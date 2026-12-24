@@ -501,12 +501,12 @@ public sealed class DesktopApprovalTests
         });
 
     /// <summary>
-    /// The prompt opens with nothing focused, and Return and Space answer nothing, armed or not; Tab's first stop is Deny, and
+    /// The prompt opens with nothing focused, so letters, Return and Space typed for the search as it comes up answer nothing, armed or not; Tab's first stop is Deny, and
     /// Return there denies, as Return presses only the focused button, so a reflex Return never allows.
     /// </summary>
     [Theory]
     [MemberData(nameof(PromptedKinds))]
-    public Task Return_answers_nothing_with_nothing_focused_and_on_a_focused_Deny_denies(string kind) =>
+    public Task Keys_typed_as_it_comes_up_answer_nothing_and_Return_on_a_focused_Deny_denies(string kind) =>
         HeadlessSession.On(async () =>
         {
             await using var app = await PromptedApp.StartAsync();
@@ -514,14 +514,16 @@ public sealed class DesktopApprovalTests
             var window = await app.PromptAsync();
 
             AssertNothingFocused(window, "the prompt opened with a control focused");
+            TypeLetters(window);
             Key(window, PhysicalKey.Enter);
             Tap(window, PhysicalKey.Space);
-            Assert.False(IsAnswered(window), "Return or Space before the prompt was armed answered it");
+            Assert.False(IsAnswered(window), "Letters, Return or Space before the prompt was armed answered it");
 
             await app.ArmAsync();
+            TypeLetters(window);
             Key(window, PhysicalKey.Enter);
             Tap(window, PhysicalKey.Space);
-            Assert.False(IsAnswered(window), "Return or Space with nothing focused answered the armed prompt");
+            Assert.False(IsAnswered(window), "Letters, Return or Space with nothing focused answered the armed prompt");
 
             Tap(window, PhysicalKey.Tab);
             Assert.True(window.FindControl<Button>("Deny")!.IsFocused, "Tab from nothing focused did not reach Deny");
@@ -529,6 +531,17 @@ public sealed class DesktopApprovalTests
 
             AssertDenied(await reply.WaitAsync(_wait, Token));
         });
+
+    // Each letter's key and its text, as a keyboard sends them.
+    private static void TypeLetters(Window window)
+    {
+        foreach (var key in Enumerable.Range((int)PhysicalKey.A, 26))
+        {
+            Tap(window, (PhysicalKey)key);
+        }
+
+        WindowInput.Type(window, "abcdefghijklmnopqrstuvwxyz");
+    }
 
     /// <summary>Return on a focused Allow once does nothing until the prompt is armed, and allows once after it.</summary>
     [Theory]

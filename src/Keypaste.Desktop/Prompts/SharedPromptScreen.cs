@@ -52,6 +52,9 @@ internal sealed class SharedPromptScreen : IPromptScreen
 
     internal CaptureWarning? CaptureWarning { get; init; }
 
+    /// <summary>How this system says who has the keyboard, for a card's box to look ready only while it lands there.</summary>
+    internal IWindowKeyboard Keyboard { get; init; } = new SystemWindowKeyboard();
+
     /// <summary>The card in front of the person, or null. Read and written on the UI thread only.</summary>
     internal WindowApprovalChannel.Showing? Showing { get; private set; }
 
@@ -67,6 +70,7 @@ internal sealed class SharedPromptScreen : IPromptScreen
             card.Window.WatchCapture(warning);
         }
 
+        _ = new KeyboardHold(card.Window, () => Keyboard, _clock);
         card.Request.StepLine = by => Turns?.Step(by);
         card.Window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
 

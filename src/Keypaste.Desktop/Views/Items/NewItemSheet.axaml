@@ -7,6 +7,7 @@
              xmlns:core="using:Keypaste.Core"
              x:Class="Keypaste.Desktop.Views.Items.NewItemSheet"
              x:DataType="itemsvm:EntriesViewModel"
+             Classes="awaits-keyboard"
              IsVisible="{Binding IsAdding, FallbackValue=False}">
 
   <!-- New item, in place in the item pane (final 1105, app additions A18), drawn as the item pane draws an item by Theme/Patterns/ItemPane.axaml

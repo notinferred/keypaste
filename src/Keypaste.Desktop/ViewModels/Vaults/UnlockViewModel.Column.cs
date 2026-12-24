@@ -42,7 +42,21 @@ internal sealed partial class UnlockViewModel
         [.. Recent.Where(row => _selectedPath is null || !string.Equals(row.Path, _selectedPath, PathIdentity.Comparison))];
 
     /// <summary>The label over the password on the unlock card, where Touch ID or Windows Hello may be offered first.</summary>
-    internal string CardPasswordLabel => OffersQuickUnlock ? Strings.OrTypeTheVaultPassword : Strings.TypeTheVaultPassword;
+    internal string CardPasswordLabel => (OffersQuickUnlock, CardAwaitsClick) switch
+    {
+        (true, true) => Strings.OrClickHereThenTypeTheVaultPassword,
+        (true, false) => Strings.OrTypeTheVaultPassword,
+        (false, true) => Strings.ClickHereThenTypeTheVaultPassword,
+        _ => Strings.TypeTheVaultPassword,
+    };
+
+    /// <summary>Whether the unlock card is up without the keyboard, so typing goes to another app until the person clicks it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CardPasswordLabel), nameof(CardClickSpoken))]
+    internal partial bool CardAwaitsClick { get; set; }
+
+    /// <summary>What a screen reader is told once as the card's line comes to ask for a click.</summary>
+    internal string? CardClickSpoken => CardAwaitsClick ? CardPasswordLabel : null;
 
     /// <summary>The Touch ID or Windows Hello button's words.</summary>
     internal string QuickUnlockButtonLabel => QuickUnlockName == MachineQuickUnlock.TouchIdName ? Strings.UseTouchId : Strings.UseWindowsHello;

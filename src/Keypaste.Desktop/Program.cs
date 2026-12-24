@@ -109,6 +109,7 @@ internal static class Program
                         SendBehind = OperatingSystem.IsMacOS() ? null : WindowLowering.SendBehind,
                         RaiseWithoutFocus = WindowRaising.RaiseWithoutFocus,
                         DockIconWithoutFocus = OperatingSystem.IsMacOS() ? MacDock.ShowWithoutFocus : null,
+                        WindowKeyboard = OperatingSystem.IsMacOS() ? new MacWindowKeyboard() : new SystemWindowKeyboard(),
                         HandedPath = HandedFile.FromArguments(args, Environment.CurrentDirectory),
                         HandedLink = HandedLink.FromArguments(args),
                         BrowserHostsFor = () => browserHosts,

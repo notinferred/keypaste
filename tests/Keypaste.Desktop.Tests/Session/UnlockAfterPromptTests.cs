@@ -481,6 +481,24 @@ public sealed class UnlockAfterPromptTests : IDisposable
         Assert.Equal(UnlockOutcome.Opened, await Task.Run(() => Open(session, path, 2), Token));
     });
 
+    /// <summary>A place whose own try at the vault is about to be refused holds it too, so the command locks every one, never the first alone.</summary>
+    [Fact]
+    public void Keypaste_lock_locks_every_place_that_holds_the_vault()
+    {
+        using var vaults = Vaults();
+        var trying = vaults.InView.Session;
+        var open = vaults.Add().Session;
+        Assert.Equal(UnlockOutcome.Opened, Open(open));
+        var under = typeof(AppVaultSession).GetField("_opening", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(trying)!;
+        Assert.True((bool)under.GetType().GetMethod("TryAdd")!.Invoke(under, [new object(), VaultIdentity.Of(_fixture.Home, _fixture.Path_)])!);
+        Assert.True(trying.Holds(_fixture.Path_));
+
+        Assert.True(vaults.LockRequested(_fixture.Path_), "keypaste lock found nothing to lock");
+
+        Assert.False(open.IsUnlocked, "keypaste lock said locked and the vault stayed open");
+        Assert.Empty(vaults.Unlocked);
+    }
+
     /// <summary>The same command while Touch ID is asked in place of the password: its answer opens nothing, and it can't open the vault again.</summary>
     [Fact]
     public Task Keypaste_lock_ends_a_quick_unlock_still_asking() => HeadlessSession.On(async () =>
