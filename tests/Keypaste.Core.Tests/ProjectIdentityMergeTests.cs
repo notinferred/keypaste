@@ -144,42 +144,52 @@ public sealed class ProjectIdentityMergeTests : IDisposable
     }
 
     [Fact]
-    public void Stages_picks_and_the_word_that_a_variable_isnt_needed_join_with_the_later_choice_winning()
+    public void Stages_and_required_marks_join_with_the_later_choice_winning()
     {
         Edit(Mine, vault =>
         {
-            Assert.True(ProjectRecords.SetUnneeded(vault, "shop", "prod", "DEBUG", true));
-            Assert.True(ProjectRecords.SetUnneeded(vault, "shop", "prod", "TRACE", true));
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "DEBUG", true));
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "TRACE", true));
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", null, "API_URL", true));
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", null, "OLD_URL", true));
             vault.AddTag(Item("loose"), "env:shop:mine");
         });
         File.Copy(Mine, Theirs, overwrite: true);
-        Edit(Mine, vault => Assert.True(ProjectRecords.SetUnneeded(vault, "shop", "prod", "DEBUG", false)));
+        Edit(Mine, vault =>
+        {
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "DEBUG", false));
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", null, "OLD_URL", false));
+        });
         Edit(Theirs, vault =>
         {
-            Assert.True(ProjectRecords.SetUnneeded(vault, "shop", "prod", "VERBOSE", true));
+            Assert.True(ProjectRecords.SetRequired(vault, "shop", "prod", "VERBOSE", true));
             vault.AddTag(Item("loose"), "env:shop:theirs");
         });
 
         InBothOrders(merged =>
         {
-            Assert.False(ProjectRecords.IsUnneeded(merged, "shop", "prod", "DEBUG"));
-            Assert.True(ProjectRecords.IsUnneeded(merged, "shop", "prod", "TRACE"));
-            Assert.True(ProjectRecords.IsUnneeded(merged, "shop", "prod", "VERBOSE"));
+            Assert.False(ProjectRecords.IsRequired(merged, "shop", "prod", "DEBUG"));
+            Assert.True(ProjectRecords.IsRequired(merged, "shop", "prod", "TRACE"));
+            Assert.False(ProjectRecords.IsRequired(merged, "shop", "mine", "TRACE"));
+            Assert.True(ProjectRecords.IsRequired(merged, "shop", "prod", "API_URL"));
+            Assert.True(ProjectRecords.IsRequired(merged, "shop", "theirs", "API_URL"));
+            Assert.False(ProjectRecords.IsRequired(merged, "shop", "prod", "OLD_URL"));
+            Assert.True(ProjectRecords.IsRequired(merged, "shop", "prod", "VERBOSE"));
             Assert.Equal(["mine", "prod", "theirs"], ProjectRecords.Find(merged, "shop")!.Stages.Select(stage => stage.Name).Order(StringComparer.Ordinal));
         });
     }
 
     [Fact]
-    public void Renaming_a_variable_in_keypaste_moves_the_word_that_a_stage_can_do_without_it()
+    public void Renaming_a_variable_in_keypaste_moves_its_required_mark()
     {
         using var vault = Open(Mine);
         vault.SetFields(Item("database"), [new FieldWrite("DEBUG", "1", Protect: true)]);
         vault.AddTag(Item("loose"), "env:shop:dev");
-        Assert.True(ProjectRecords.SetUnneeded(vault, "shop", "dev", "DEBUG", true));
+        Assert.True(ProjectRecords.SetRequired(vault, "shop", "dev", "DEBUG", true));
 
         Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(Item("database"), new ItemEdit { Fields = [new FieldEdit("DEBUG", "DEBUG_MODE")] }).Outcome);
-        Assert.True(ProjectRecords.IsUnneeded(vault, "shop", "dev", "DEBUG_MODE"));
-        Assert.False(ProjectRecords.IsUnneeded(vault, "shop", "dev", "DEBUG"));
+        Assert.True(ProjectRecords.IsRequired(vault, "shop", "dev", "DEBUG_MODE"));
+        Assert.False(ProjectRecords.IsRequired(vault, "shop", "dev", "DEBUG"));
     }
 
     [Fact]
@@ -271,7 +281,7 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         Edit(Mine, vault =>
         {
             Rename(vault, "shop", "store");
-            Assert.True(ProjectRecords.SetUnneeded(vault, "store", "prod", "DEBUG", true));
+            Assert.True(ProjectRecords.SetRequired(vault, "store", "prod", "DEBUG", true));
         });
         Edit(Theirs, vault =>
         {
@@ -285,7 +295,7 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         var memberships = ProjectMemberships.Read(merged);
         Assert.Equal([Shop], memberships.IdsOf("store"));
         Assert.Single(memberships.StageIdsOf(Shop, "beta"));
-        Assert.True(ProjectRecords.IsUnneeded(merged, "store", "prod", "DEBUG"));
+        Assert.True(ProjectRecords.IsRequired(merged, "store", "prod", "DEBUG"));
         Assert.Equal(StageMembership.Member, memberships.Of(Uuid(merged, "database"), Shop));
         Assert.Equal(StageMembership.Member, memberships.Of(Uuid(merged, "beta"), Shop));
     }

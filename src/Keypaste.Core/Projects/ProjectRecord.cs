@@ -96,12 +96,12 @@ public sealed record ProjectPick(string Stage, string Variable)
     public DateTimeOffset? At { get; init; }
 }
 
-/// <summary>The person's word that a stage does or does not need a variable other stages of the project have.</summary>
-/// <param name="Stage">The stage's ID.</param>
-/// <param name="Name">The variable's name, since the stage has no item of its own holding it.</param>
-/// <param name="Unneeded">Whether the stage can do without it; false once the person took that back, kept so a merge can't bring it back.</param>
+/// <summary>The person's mark that a run without a variable stops, for one stage or the whole project.</summary>
+/// <param name="Stage">The stage's ID, or empty for the whole project.</param>
+/// <param name="Name">The variable's name, since a stage lacking it has no item holding it.</param>
+/// <param name="Required">Whether it is required; false once the person took the mark away, kept so a merge can't bring it back.</param>
 /// <param name="At">When the person said so.</param>
-internal sealed record ProjectUnneeded(string Stage, string Name, bool Unneeded, DateTimeOffset? At);
+internal sealed record ProjectRequired(string Stage, string Name, bool Required, DateTimeOffset? At);
 
 /// <summary>A project's record: its ID, its name, and the IDs of its stages and variables.</summary>
 /// <param name="Id">The project's ID.</param>
@@ -128,8 +128,8 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
     /// <summary>Each stage's picks between two items holding one variable with different values.</summary>
     public IReadOnlyList<ProjectPick> Picks { get; init; } = [];
 
-    /// <summary>Which variables each stage can do without, as the person said, with each word taken back.</summary>
-    internal IReadOnlyList<ProjectUnneeded> Unneeded { get; init; } = [];
+    /// <summary>Which variables the project and its stages can't run without, as the person marked them, with each mark taken away.</summary>
+    internal IReadOnlyList<ProjectRequired> Required { get; init; } = [];
 
     /// <summary>Other IDs of the same project or of one of its stages, as another copy of the vault gave them; everything follows them.</summary>
     internal IReadOnlyList<ProjectAlias> Same { get; init; } = [];
@@ -261,8 +261,8 @@ public static class ProjectRecords
     /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;","at":"…"}]</c>.</summary>
     internal const string PicksField = "keypaste.picks";
 
-    /// <summary>The variables stages can do without as JSON, <c>[{"stage":"&lt;stage ID&gt;","name":"KEY","unneeded":true,"at":"…"}]</c>.</summary>
-    internal const string UnneededField = "keypaste.unneeded";
+    /// <summary>The variables a run stops without as JSON, <c>[{"stage":"&lt;stage ID&gt;","name":"KEY","required":true,"at":"…"}]</c>, with no <c>stage</c> for the whole project.</summary>
+    internal const string RequiredField = "keypaste.required";
 
     private const string _time = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
@@ -476,33 +476,32 @@ public static class ProjectRecords
     }
 
     /// <summary>
-    /// Records the person's word that a stage does or does not need a variable the project's other stages have, giving the project and its
-    /// stages IDs first where they have none. The caller saves.
+    /// Records or takes away the person's mark that a run without a variable stops, for one stage or the whole project, giving the project
+    /// and its stages IDs first where they have none. The caller saves.
     /// </summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
-    /// <param name="stage">The stage.</param>
+    /// <param name="stage">The stage, or null for the whole project.</param>
     /// <param name="name">The variable's name.</param>
-    /// <param name="unneeded">Whether the stage can do without it.</param>
+    /// <param name="required">Whether it is required there.</param>
     /// <returns>Whether anything changed; false for a stage the project doesn't have.</returns>
-    public static bool SetUnneeded(Vault vault, string project, string stage, string name, bool unneeded)
+    public static bool SetRequired(Vault vault, string project, string? stage, string name, bool required)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(name);
 
-        if (IsUnneeded(vault, project, stage, name) == unneeded || Ensure(vault, project).Record is null)
+        if (IsMarked(Read(vault), project, stage, name) == required || Ensure(vault, project).Record is null)
         {
             return false;
         }
 
         foreach (var record in Group(Read(vault), project))
         {
-            if (record.Stages.FirstOrDefault(held => string.Equals(held.Name, stage, StringComparison.Ordinal))?.Id is { } id)
+            if ((stage is null ? string.Empty : record.Stages.FirstOrDefault(held => string.Equals(held.Name, stage, StringComparison.Ordinal))?.Id) is { } id)
             {
-                var before = record.Unneeded.FirstOrDefault(mark => string.Equals(mark.Stage, id, StringComparison.Ordinal) && string.Equals(mark.Name, name, StringComparison.Ordinal))?.At;
-                var updated = record with { Unneeded = Latest(record.Unneeded.Append(new ProjectUnneeded(id, name, unneeded, Later(vault.Clock.GetUtcNow(), before)))) };
+                var before = record.Required.FirstOrDefault(mark => string.Equals(mark.Stage, id, StringComparison.Ordinal) && string.Equals(mark.Name, name, StringComparison.Ordinal))?.At;
+                var updated = record with { Required = Latest(record.Required.Append(new ProjectRequired(id, name, required, Later(vault.Clock.GetUtcNow(), before)))) };
                 return vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
             }
         }
@@ -510,33 +509,38 @@ public static class ProjectRecords
         return false;
     }
 
-    /// <summary>Whether the person said a stage can do without a variable the project's other stages have.</summary>
+    /// <summary>Whether a run of a stage stops without a variable: marked required for the stage or for the whole project.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The project.</param>
-    /// <param name="stage">The stage.</param>
+    /// <param name="stage">The stage, or null for the whole project's own mark.</param>
     /// <param name="name">The variable's name.</param>
-    /// <returns>True while the latest word is that it can.</returns>
-    public static bool IsUnneeded(Vault vault, string project, string stage, string name)
+    /// <returns>True while either mark stands.</returns>
+    public static bool IsRequired(Vault vault, string project, string? stage, string name)
     {
         ArgumentNullException.ThrowIfNull(project);
-        ArgumentNullException.ThrowIfNull(stage);
         ArgumentNullException.ThrowIfNull(name);
 
-        ProjectPlaces places = new(Read(vault));
+        var records = Read(vault);
+        return IsMarked(records, project, null, name) || (stage is not null && IsMarked(records, project, stage, name));
+    }
+
+    private static bool IsMarked(IReadOnlyList<ProjectRecord> records, string project, string? stage, string name)
+    {
+        ProjectPlaces places = new(records);
         var live = places.LiveNamed(project);
-        var stages = live.SelectMany(place => place.LiveStages(stage)).Select(place => place.Key).ToHashSet(StringComparer.Ordinal);
-        return Latest(live.SelectMany(place => place.Records).SelectMany(record => record.Unneeded)
-                .Where(mark => string.Equals(mark.Name, name, StringComparison.Ordinal) && stages.Contains(places.KeyOf(mark.Stage)))
-                .Select(mark => mark with { Stage = string.Empty })) is [{ Unneeded: true }];
+        HashSet<string> scopes = stage is null ? [string.Empty] : [.. live.SelectMany(place => place.LiveStages(stage)).Select(place => place.Key)];
+        return Latest(live.SelectMany(place => place.Records).SelectMany(record => record.Required)
+                .Where(mark => string.Equals(mark.Name, name, StringComparison.Ordinal) && scopes.Contains(places.KeyOf(mark.Stage)))
+                .Select(mark => mark with { Stage = string.Empty })) is [{ Required: true }];
     }
 
     // A second after what it replaces, whatever a clock that is behind says, since a merge keeps the later of the two.
     private static DateTimeOffset Later(DateTimeOffset now, DateTimeOffset? replaced) =>
         replaced is { } at && now < at.AddSeconds(1) ? at.AddSeconds(1) : now;
 
-    // The latest word of each stage and name; of two in one second, the one that asks for the variable.
-    private static IReadOnlyList<ProjectUnneeded> Latest(IEnumerable<ProjectUnneeded> marks) =>
-        [.. marks.GroupBy(mark => (mark.Stage, mark.Name)).Select(same => same.OrderByDescending(mark => mark.At ?? DateTimeOffset.MinValue).ThenBy(mark => mark.Unneeded).First())];
+    // The latest mark of each stage and name; of two in one second, the one that requires the variable.
+    private static IReadOnlyList<ProjectRequired> Latest(IEnumerable<ProjectRequired> marks) =>
+        [.. marks.GroupBy(mark => (mark.Stage, mark.Name)).Select(same => same.OrderByDescending(mark => mark.At ?? DateTimeOffset.MinValue).ThenByDescending(mark => mark.Required).First())];
 
     /// <summary>Records the person's pick of one of a clash's holders, as <see cref="Pick(Vault, string, string, EntryName, string)"/> does. The caller saves.</summary>
     /// <param name="vault">The open vault.</param>
@@ -626,7 +630,7 @@ public static class ProjectRecords
     /// <param name="stored">The records as the vault holds them.</param>
     /// <param name="item">The item's UUID.</param>
     /// <param name="renames">Each field edited, from its old name to its new one, or to null for a removal.</param>
-    /// <param name="now">The time a stage's word on a renamed variable moves at.</param>
+    /// <param name="now">The time a required mark on a renamed variable moves at.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
     internal static void FollowFieldEdits(
         IReadOnlyList<StoredProjectRecord> stored,
@@ -640,14 +644,14 @@ public static class ProjectRecords
 
         foreach (var record in records)
         {
-            // A stage's word on a variable follows its rename, unless another item of the project still goes by the old name.
+            // A required mark follows its variable's rename, unless another item of the project still goes by the old name.
             var group = places.Find(places.KeyOf(record.Id))!.Records.SelectMany(held => held.Variables).ToList();
             var followed = renames.Where(rename => rename.To is not null && !string.Equals(rename.From, rename.To, StringComparison.Ordinal)
                 && group.Exists(variable => variable.Names(item, rename.From))
                 && !group.Exists(variable => string.Equals(variable.Field, rename.From, StringComparison.Ordinal) && !variable.Names(item, rename.From))).ToList();
-            var marks = Latest(record.Unneeded.Concat(record.Unneeded.Where(mark => mark.Unneeded).SelectMany(mark =>
+            var marks = Latest(record.Required.Concat(record.Required.Where(mark => mark.Required).SelectMany(mark =>
                 followed.Where(rename => string.Equals(rename.From, mark.Name, StringComparison.Ordinal))
-                    .SelectMany(rename => new[] { mark with { Unneeded = false, At = Later(now, mark.At) }, mark with { Name = rename.To!, At = Later(now, mark.At) } }))));
+                    .SelectMany(rename => new[] { mark with { Required = false, At = Later(now, mark.At) }, mark with { Name = rename.To!, At = Later(now, mark.At) } }))));
             List<ProjectVariableId> variables = [];
             List<string> removed = [.. record.Removed];
 
@@ -669,9 +673,9 @@ public static class ProjectRecords
                 }
             }
 
-            if (!variables.SequenceEqual(record.Variables) || !marks.SequenceEqual(record.Unneeded))
+            if (!variables.SequenceEqual(record.Variables) || !marks.SequenceEqual(record.Required))
             {
-                var updated = record with { Variables = variables, Removed = removed, Unneeded = marks };
+                var updated = record with { Variables = variables, Removed = removed, Required = marks };
                 write(updated.Entry, updated.Name, Encode(updated));
             }
         }
@@ -792,7 +796,7 @@ public static class ProjectRecords
                 Same = [.. record.Same.Concat(versions.SelectMany(old => old.Same)).Distinct()],
                 Earlier = [.. record.Earlier.Concat(versions.SelectMany(old => old.Earlier)).Distinct()],
                 Picks = LatestPicks([record, .. versions], variables),
-                Unneeded = Latest(record.Unneeded.Concat(versions.SelectMany(old => old.Unneeded))),
+                Required = Latest(record.Required.Concat(versions.SelectMany(old => old.Required))),
             };
 
             // The rename a newer edit of the other copy replaced: its name is the project's, unless this version came after it.
@@ -1230,16 +1234,16 @@ public static class ProjectRecords
                 .Select(item => new ProjectPick(item["stage"], item["variable"]) { At = Time(Text(item, "at")) })
                 .Distinct()],
             Modified = stored.Modified,
-            Unneeded = Marks(),
+            Required = Marks(),
             Same = Aliases(SameField, deleted: false),
             Earlier = Aliases(EarlierField, deleted: true),
         };
 
-        IReadOnlyList<ProjectUnneeded> Marks() => Latest(Elements(stored.Fields.GetValueOrDefault(UnneededField), JsonValueKind.Object, element =>
-            Member(element, "stage") is { } stage && ProjectIds.IsValid(stage) && Member(element, "name") is { Length: > 0 } variable
-            && element.TryGetProperty("unneeded", out var unneeded) && unneeded.ValueKind is JsonValueKind.True or JsonValueKind.False
-                ? new ProjectUnneeded(stage, variable, unneeded.ValueKind == JsonValueKind.True, Time(Member(element, "at")))
-                : null).OfType<ProjectUnneeded>());
+        IReadOnlyList<ProjectRequired> Marks() => Latest(Elements(stored.Fields.GetValueOrDefault(RequiredField), JsonValueKind.Object, element =>
+            (element.TryGetProperty("stage", out _) ? Member(element, "stage") : string.Empty) is { } stage && (stage.Length == 0 || ProjectIds.IsValid(stage)) && Member(element, "name") is { Length: > 0 } variable
+            && element.TryGetProperty("required", out var required) && required.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? new ProjectRequired(stage, variable, required.ValueKind == JsonValueKind.True, Time(Member(element, "at")))
+                : null).OfType<ProjectRequired>());
 
         static string? Member(JsonElement element, string name) =>
             element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
@@ -1315,16 +1319,21 @@ public static class ProjectRecords
             });
         }
 
-        if (record.Unneeded.Count > 0)
+        if (record.Required.Count > 0)
         {
-            fields[UnneededField] = Json(writer =>
+            fields[RequiredField] = Json(writer =>
             {
-                foreach (var mark in record.Unneeded)
+                foreach (var mark in record.Required)
                 {
                     writer.WriteStartObject();
-                    writer.WriteString("stage", mark.Stage);
+
+                    if (mark.Stage.Length > 0)
+                    {
+                        writer.WriteString("stage", mark.Stage);
+                    }
+
                     writer.WriteString("name", mark.Name);
-                    writer.WriteBoolean("unneeded", mark.Unneeded);
+                    writer.WriteBoolean("required", mark.Required);
                     WriteTime(writer, mark.At);
                     writer.WriteEndObject();
                 }
