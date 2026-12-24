@@ -9,10 +9,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Home;
 using Keypaste.Core.Internal;
 using Keypaste.Core.Ipc;
-using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -81,8 +79,7 @@ public sealed class FourPlacesJourneyTests
             KeePassInterop.WriteForeignUnchecked(foreign, Encoding.UTF8.GetBytes(_sourcePassword), null, "Argon2id", "ChaCha20");
             var picker = new FakeVaultFilePicker { ExistingPath = foreign };
             using var server = new FakeShareServer { Now = DateTimeOffset.UtcNow, AccountRequired = true, ConfirmAtOnce = true };
-            new AccountStore(KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable))).Forget();
-
+            using var account = AppsHomeAccount.SignedOut();
 
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);

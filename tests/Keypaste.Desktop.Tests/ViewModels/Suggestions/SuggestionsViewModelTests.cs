@@ -165,7 +165,7 @@ public sealed class SuggestionsViewModelTests
 
     /// <summary>Agents opened after a look began reads the tools later than it, though that look may be told last.</summary>
     [Fact]
-    public async Task What_Agents_found_is_not_undone_by_a_look_that_began_before_it()
+    public Task What_Agents_found_is_not_undone_by_a_look_that_began_before_it() => HeadlessSession.On(async () =>
     {
         List<Action> posted = [];
         var holds = false;
@@ -177,12 +177,13 @@ public sealed class SuggestionsViewModelTests
             }
             else
             {
-                run();
+                UiThread.Post(run);
             }
         });
         await fixture.Shell.Recommendations.Checking;
         fixture.Shell.LookForSuggestions();
         await fixture.Shell.LookingForSuggestions;
+        WindowInput.Drain();
         Assert.Contains(SetUpKind.AITool, fixture.Kinds);
 
         holds = true;
@@ -194,12 +195,13 @@ public sealed class SuggestionsViewModelTests
         holds = false;
         fixture.Shell.Current = Destinations.Of(DestinationKind.AgentActivity);
         await Assert.IsType<AgentActivityViewModel>(fixture.Shell.Content).Looking;
+        WindowInput.Drain();
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
 
         earlier();
 
         Assert.DoesNotContain(SetUpKind.AITool, fixture.Kinds);
-    }
+    });
 
     [Fact]
     public async Task Import_opens_its_sheet_and_is_offered_only_to_a_vault_of_a_few_items()
