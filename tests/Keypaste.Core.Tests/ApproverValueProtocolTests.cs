@@ -167,6 +167,41 @@ public sealed class ApproverValueProtocolTests : IDisposable
         LogHoldsNo(_typed);
     }
 
+    /// <summary>S-0024: two items sharing a folder and title refused every request for a missing value, whatever it named.</summary>
+    [Theory]
+    [InlineData("work")]
+    [InlineData("env/acme")]
+    public async Task Two_items_sharing_a_name_never_stop_a_request_for_another_value(string group)
+    {
+        foreach (var user in new[] { "alice", "bob" })
+        {
+            _vault.AddEntry(new VaultEntry { GroupPath = group, Title = "Mail", Username = user });
+            var item = _vault.ReadEntries().Single(entry => entry.Username == user);
+            var name = EntryName.Of(item) with { Uuid = item.Uuid };
+
+            // Outside the project they could be linked for the value; inside it they are places to save it.
+            if (group == "work")
+            {
+                Assert.True(_vault.SetFields(name, [new FieldWrite("STRIPE_KEY", "SENTINEL-TWIN-" + user)]));
+            }
+            else
+            {
+                _vault.AddTag(name, "env:acme:dev");
+            }
+        }
+
+        _vault.Save();
+        Typing(ValueAction.Save, target: 0);
+
+        var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
+
+        Assert.Equal((AuditDecision.Granted, ValueOutcome.Saved), (reply.Decision, reply.Outcome));
+        var prompt = Assert.Single(_channel.ValuePrompts);
+        Assert.Equal(["Stripe (test)"], prompt.LinkTargets.Select(target => target.Title));
+        Assert.DoesNotContain(prompt.SaveTargets, target => target.Title == "Mail");
+        LogHoldsNo("SENTINEL-TWIN");
+    }
+
     [Fact]
     public async Task A_link_puts_an_item_that_holds_the_variable_in_the_stage_without_typing()
     {

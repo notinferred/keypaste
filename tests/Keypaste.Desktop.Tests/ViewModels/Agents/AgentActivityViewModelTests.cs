@@ -61,7 +61,8 @@ public sealed class AgentActivityViewModelTests
     [Fact]
     public async Task A_waiting_linked_set_is_listed_with_each_field()
     {
-        await using var app = await App.StartAsync();
+        await using var app = await App.StartAsync(vault =>
+            vault.UpdateEntry(new VaultEntry { Title = "example", Password = TempVault.ExamplePassword, Url = "https://example.com" }));
         app.Person.Hold = true;
 
         var pending = app.RequestSetAsync();

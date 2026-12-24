@@ -1,0 +1,46 @@
+namespace Keypaste.Core.Agents;
+
+/// <summary>
+/// What agents and terminals may do and see, as sentences: those the person wrote and the defaults under them. It decides nothing until
+/// <see cref="LinkedAccess.Read"/> has found what each sentence means in the open vault, which also adds one (<see cref="LinkedAccess.With(AccessSentence)"/>).
+/// </summary>
+/// <param name="Access">What they may do.</param>
+/// <param name="Seen">What they can see.</param>
+/// <param name="Suggestions">When agents may suggest a setting.</param>
+public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IReadOnlyList<SightSentence> Seen, IReadOnlyList<SuggestSentence> Suggestions)
+{
+    private const AccessActions _asked =
+        AccessActions.Read | AccessActions.Use | AccessActions.Save | AccessActions.Edit | AccessActions.Replace | AccessActions.DeleteForever;
+
+    /// <summary>
+    /// What holds before the person writes anything: every project is seen, every action asks, and the value of a private key, a passkey or
+    /// a setup key itself is not read. Making a secret has no default of its own, since it follows using that stage's keys.
+    /// </summary>
+    public static AccessSentences Defaults { get; } = new([.. DefaultsFor(Who.AllAgents, "default"), .. DefaultsFor(Who.Terminals, "default-terminals")], [DefaultSight(Who.AllAgents, "default"), DefaultSight(Who.Terminals, "default-terminals")], []);
+
+    /// <summary>Stages the person counts as production besides those named so, by name, in every project.</summary>
+    public IReadOnlyList<string> ProductionStages { get; init; } = [];
+
+    /// <summary>Kinds a field is judged as besides its own: those it had when a Block on the kind was carried over, so changing its type doesn't free it.</summary>
+    public IReadOnlyList<FieldKind> KeptKinds { get; init; } = [];
+
+    /// <summary>These without the sentences that have ended. keypaste calls it as it locks, and keeps no other sentences where a lock doesn't reach them.</summary>
+    /// <param name="now">The time.</param>
+    /// <param name="hasLocked">Whether keypaste locked, or was closed, since they were written.</param>
+    /// <returns>The sentences that still hold.</returns>
+    public AccessSentences Lasting(DateTimeOffset now, bool hasLocked)
+    {
+        return this with { Access = [.. Access.Where(Lasts)], Seen = [.. Seen.Where(Lasts)] };
+
+        bool Lasts(AccessStatement held) => held.End is not { } end || (end.Time is null ? !hasLocked : !end.HasPassed(now));
+    }
+
+    private static IEnumerable<AccessSentence> DefaultsFor(Who who, string id) =>
+    [
+        new($"{id}-ask", who, _asked, AccessPlace.Everywhere, null, AccessRule.Ask) { IsDefault = true },
+        .. RuledType.All.Where(kind => kind.NamedOnly)
+            .Select(kind => new AccessSentence($"{id}-read-{kind.Token}", who, AccessActions.Read, AccessPlace.Everywhere, kind, AccessRule.Block) { IsDefault = true }),
+    ];
+
+    private static SightSentence DefaultSight(Who who, string id) => new($"{id}-projects", who, new AccessPlace { Stages = StageKind.Any }, Sight.Shown) { IsDefault = true };
+}

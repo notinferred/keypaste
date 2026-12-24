@@ -106,6 +106,17 @@ public interface ICredentialSource
         return false;
     }
 
+    /// <summary>Whether an entry holds something in a field, read without its value, so a request for one it lacks or left empty is refused before a person is asked.</summary>
+    /// <param name="name">The entry, as <see cref="TryResolve"/> or <see cref="TryChoose"/> returned it.</param>
+    /// <param name="field">The field as the request names it.</param>
+    /// <param name="fields">The fields a listing names for the entry, when it lacks this one; otherwise empty.</param>
+    /// <returns><see langword="false"/> only when the entry was read and lacks the field; a vault that can't be read is left for the read to refuse.</returns>
+    bool Holds(EntryName name, string field, out IReadOnlyList<string> fields)
+    {
+        fields = [];
+        return true;
+    }
+
     /// <summary>Reads one field of one entry, with the entry's own placeholders filled in, or computes its current TOTP code.</summary>
     /// <param name="name">The entry, as returned by <see cref="TryResolve"/>, or one of <see cref="TryChoose"/>'s, which is read only while its UUID and its name still agree.</param>
     /// <param name="field">

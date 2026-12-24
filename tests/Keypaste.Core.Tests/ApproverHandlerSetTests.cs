@@ -29,6 +29,19 @@ public sealed class ApproverHandlerSetTests
     };
 
     [Fact]
+    public async Task AFieldAnItemLacks_RefusesTheSetUnasked()
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        fixture.Source.Lacks.Add("notes");
+
+        var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, "notes")), "conn-1", Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.InvalidRequest), (reply.Decision, reply.Method));
+        Assert.Equal(0, fixture.Channel.Asked);
+    }
+
+    [Fact]
     public async Task AnAllowedSet_ReleasesEveryField_InTheOrderAsked_AfterOnePrompt()
     {
         using var fixture = new ApproverFixture();

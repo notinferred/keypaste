@@ -178,7 +178,7 @@ public sealed class AgentsFirstLevelTests
     {
         await using var agents = await Agents.StartAsync();
         agents.Person.Hold = true;
-        var waiting = agents.RequestAsync("notes");
+        var waiting = agents.RequestAsync("password");
         await UntilAsync(() => agents.Authority.Activity.Waiting.Count == 1);
         agents.Settle();
         var show = Shown(agents.Window, "ShowPrompt");
@@ -214,7 +214,7 @@ public sealed class AgentsFirstLevelTests
         look(agents.Window);
 
         agents.Person.Hold = true;
-        var waiting = agents.RequestAsync("notes");
+        var waiting = agents.RequestAsync("password");
         await UntilAsync(() => agents.Authority.Activity.Waiting.Count == 1);
         agents.Settle();
         Assert.True(agents.Model.HasWaiting, "no request waiting");

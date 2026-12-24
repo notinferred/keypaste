@@ -250,6 +250,31 @@ public sealed class EntryExposure
         };
     }
 
+    /// <summary>Reads a pattern that names one project by its tag, so it can be kept by the project rather than by its name.</summary>
+    /// <param name="glob">A pattern <see cref="TryCreate"/> accepts.</param>
+    /// <param name="project">The project it names.</param>
+    /// <param name="stage">The one stage it names, or null.</param>
+    /// <param name="rest">What it reaches of that project: the same pattern for every project, with its stage where that holds a wildcard.</param>
+    /// <returns>Whether it names one project.</returns>
+    internal static bool TryReadProject(string glob, [NotNullWhen(true)] out string? project, out string? stage, out string rest)
+    {
+        (project, stage, rest) = (null, null, DefaultGlob);
+
+        if (!Selector.TryParse(glob, out var selector) || selector.Project.Contains(Wildcard, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        project = selector.Project;
+
+        if (selector.Environment is { } environment)
+        {
+            (stage, rest) = environment.Contains(Wildcard, StringComparison.Ordinal) ? (null, $"{DefaultGlob}:{environment}") : (environment, DefaultGlob);
+        }
+
+        return true;
+    }
+
     /// <summary>Whether a bridge, which cannot read tags, may forward a request for this field of this entry.</summary>
     /// <param name="name">The name as the agent wrote it.</param>
     /// <param name="field">The field asked for.</param>

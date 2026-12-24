@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
@@ -34,6 +35,9 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public sealed partial class ApproverHandler
 {
+    // Enough for a login or a project's item, without letting one item fill the agent's reply.
+    private const int _maximumFieldsNamed = 20;
+
     private readonly ICredentialSource _source;
     private readonly IEntryNameLister _lister;
     private readonly ApprovalGate _gate;
@@ -506,6 +510,30 @@ public sealed partial class ApproverHandler
     private bool Reaches(EntryExposure exposure, EntryName name, string field) =>
         EntryExposure.Permits(exposure.Reach(name, _source.Tags(name)), field);
 
+    /// <summary>Why a request for a field none of these items holds is refused before a person is asked, naming the fields the agent may ask for instead; null when one holds it.</summary>
+    private string? Lacking(EntryExposure exposure, IReadOnlyList<EntryName> names, string field)
+    {
+        List<string> others = [];
+
+        foreach (var name in names)
+        {
+            if (_source.Holds(name, field, out var fields))
+            {
+                return null;
+            }
+
+            var reach = exposure.Reach(name, _source.Tags(name));
+            others.AddRange(fields.Where(other => EntryExposure.Permits(reach, other)));
+        }
+
+        List<string> named = [.. others.Distinct(StringComparer.Ordinal).Select(other => EntryNameSanitizer.Sanitize(other, CredentialFields.MaximumFieldLength).Text)];
+        var more = named.Count > _maximumFieldsNamed ? string.Create(CultureInfo.InvariantCulture, $" and {named.Count - _maximumFieldsNamed} more") : string.Empty;
+
+        return named.Count == 0
+            ? "the item has no value in that field, and none this agent may ask for"
+            : $"the item has no value in that field; it has {string.Join(", ", named.Take(_maximumFieldsNamed))}{more}";
+    }
+
     /// <summary>Decides a request one item answers to, from the re-check of what the agent can see on.</summary>
     /// <remarks>
     /// A field whose whole value is a reference is decided as its source: the source's type and rule decide it and the source is read, as
@@ -576,6 +604,7 @@ public sealed partial class ApproverHandler
 
         var display = EntryName.Shown(name);
         var itemId = _source.ItemId(name);
+
         var subject = Subject(request);
         var agent = Named(request);
         var decided = Decide(rules, agent, name, subject);
@@ -590,6 +619,12 @@ public sealed partial class ApproverHandler
             var blocked = Blocked(decided);
             _narrate?.Invoke($"refused {display}: {blocked}");
             return Refused(AuditMethod.Blocked, blocked, display) with { Item = itemId, Typed = decided.Named };
+        }
+
+        // After a Block, whose refusal says nothing about whether the field is there.
+        if (referred is null && request.Attachment is null && Lacking(exposure, [name], request.Field) is { } lacking)
+        {
+            return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId };
         }
 
         var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(name), subject);
@@ -725,7 +760,7 @@ public sealed partial class ApproverHandler
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
-    /// there; when that leaves one, the request is decided as one naming it. Exactly the picked item's field is read, by its
+    /// there; when that leaves one, the request is decided as one naming it. Of those, the ones that hold the field are put to the person. Exactly the picked item's field is read, by its
     /// UUID, once the person allows it.
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
@@ -739,6 +774,7 @@ public sealed partial class ApproverHandler
         var agent = Named(request);
         var subject = Subject(request);
         List<AnsweringItem> seen = [.. items.Where(item => Reaches(exposure, item.Name, request.Field))];
+
         List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, subject).Rule != AccessRule.Block)];
 
         switch (offered.Count)
@@ -749,6 +785,21 @@ public sealed partial class ApproverHandler
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
             case 1:
                 return await DecideAsync(request, rules, exposure, offered[0].Name, connectionId, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (request.Attachment is null)
+        {
+            if (Lacking(exposure, [.. offered.Select(item => item.Name)], request.Field) is { } lacking)
+            {
+                return Refused(AuditMethod.InvalidRequest, lacking, EntryName.Shown(offered[0].Name));
+            }
+
+            // One left is still put to the person: the agent named several items, and a rule never settles which.
+            offered = [.. offered.Where(item => _source.Holds(item.Name, request.Field, out _))];
+        }
+
+        switch (offered.Count)
+        {
             case > ApprovalPrompt.MaximumCandidates:
                 return Refused(AuditMethod.OutOfScope, $"more than {ApprovalPrompt.MaximumCandidates} items this agent can see answer to that name, too many to pick from; a person can rename or move some");
         }

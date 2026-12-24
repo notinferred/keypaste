@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Keypaste.Core;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Web;
 using Keypaste.Mcp.Tools;
@@ -111,6 +112,45 @@ public sealed class FindAccessToolTests
     }
 
     /// <summary>An owner that named more than this bridge exposes is not believed, for an item or either end of a link.</summary>
+    /// <summary>S-0024: both rows showed the first item's username and website.</summary>
+    [Fact]
+    public async Task TwoItemsOfOneName_EachShowTheirOwnDetails()
+    {
+        await using var harness = new McpHarness();
+        harness.Approver.Found = Unlocked(
+            Item(_stripe, [], Origin("https://first.example.com"), "alice", new AccessLink(_stripe, "example.com", [])),
+            Item(_stripe, [], Origin("https://second.example.com"), "bob", new AccessLink(_stripe, "example.com", [])));
+        harness.Approver.StartApproving();
+        var client = await harness.StartAsync();
+
+        var rows = Rows(await FindAsync(client, new() { ["text"] = "stripe" }));
+
+        Assert.Equal(["alice", "bob"], rows.Select(row => row.GetProperty("username").GetString()));
+        Assert.Equal(["https://first.example.com:443", "https://second.example.com:443"], rows.Select(row => row.GetProperty("origin").GetString()));
+        Assert.All(rows, row => Assert.Equal(1, row.GetProperty("links").GetArrayLength()));
+    }
+
+    /// <summary>S-0024: the agent was told only that something went wrong.</summary>
+    [Fact]
+    public async Task AFieldTheItemLacks_TellsTheAgentWhatItHasInsideBanners()
+    {
+        const string Reason = "the item has no value in that field; it has password, username";
+        await using var harness = new McpHarness();
+        harness.Approver.StartRefusing(AuditMethod.InvalidRequest, Reason);
+        var client = await harness.StartAsync();
+
+        var result = await client.CallToolAsync(
+            ToolText.CredentialToolName,
+            new Dictionary<string, object?> { ["entry"] = "env/dev/STRIPE_KEY", ["field"] = "API_TOKEN", ["reason"] = "deploy billing" },
+            cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        var lines = TextOf(result).Split('\n').Select(line => line.TrimEnd('\r')).ToArray();
+        var at = Array.IndexOf(lines, Reason);
+        Assert.StartsWith("--- BEGIN UNTRUSTED REASON ", lines[at - 1], StringComparison.Ordinal);
+        Assert.StartsWith("--- END UNTRUSTED REASON ", lines[at + 1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ItemsAndLinksOutsideTheBridgesExposure_AreDropped()
     {

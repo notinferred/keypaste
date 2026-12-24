@@ -230,6 +230,23 @@ public sealed class ApproverHandlerTests
     }
 
     [Fact]
+    public async Task AFieldTheItemLacks_NamesOnlyWhatTheAgentReaches_OnOneLine()
+    {
+        using var fixture = new ApproverFixture();
+        fixture.Source.Lacks.Add("API_TOKEN");
+        fixture.Source.Tagged[new EntryName("env/dev", "STRIPE_KEY")] = ["env:billing"];
+
+        var whole = await fixture.Handler.RequestAsync(Request(field: "API_TOKEN"), "conn-1", Token);
+        var tagged = await fixture.Handler.RequestAsync(Request(field: "API_TOKEN", exposure: ["tag:env:billing"]), "conn-1", Token);
+
+        Assert.Equal((AuditMethod.InvalidRequest, AuditMethod.InvalidRequest), (whole.Method, tagged.Method));
+        Assert.Contains("password", whole.Reason, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', whole.Reason);
+        Assert.DoesNotContain("password", tagged.Reason, StringComparison.Ordinal);
+        Assert.Equal(0, fixture.Channel.Asked);
+    }
+
+    [Fact]
     public async Task ALockedVault_IsSaidToBeLockedRatherThanOutOfScope()
     {
         using var fixture = new ApproverFixture();

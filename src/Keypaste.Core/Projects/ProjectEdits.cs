@@ -47,6 +47,9 @@ public sealed class ProjectDeletion
     /// <summary>Those of <see cref="ToUntag"/> that then carry no protected stage's tag, so an agent's request for one need not be asked live.</summary>
     public IReadOnlyList<EntryName> Loosened { get; }
 
+    /// <summary>Whether deleting it writes to the vault. An empty project's record is marked as well, so a yes given for the project ends with it.</summary>
+    public bool ChangesVault { get; private init; }
+
     /// <summary>Reads what deleting <paramref name="project"/> does, writing nothing.</summary>
     /// <param name="vault">The open vault.</param>
     /// <param name="project">The environment.</param>
@@ -58,7 +61,10 @@ public sealed class ProjectDeletion
 
         var (trash, untag) = ProjectEdit.Part(vault, ProjectEdit.Members(vault, project), entry => IsOwn(vault, entry, project));
 
-        return new ProjectDeletion(project, trash, untag, ProjectEdit.Loosened(vault, untag), vault.RecyclesItems);
+        return new ProjectDeletion(project, trash, untag, ProjectEdit.Loosened(vault, untag), vault.RecyclesItems)
+        {
+            ChangesVault = trash.Count > 0 || untag.Count > 0 || ProjectRecords.Find(vault, project) is not null,
+        };
     }
 
     /// <summary>Deletes the environment as previewed, or nothing when the vault no longer holds what the preview read.</summary>
@@ -77,11 +83,13 @@ public sealed class ProjectDeletion
             return false;
         }
 
-        if (ToTrash.Count == 0 && ToUntag.Count == 0)
+        if (!now.ChangesVault)
         {
             problem = $"no item is in '{EntryNameSanitizer.Sanitize(Project).Text}'";
             return false;
         }
+
+        ProjectRecords.Retire(vault, Project);
 
         foreach (var kept in ToUntag)
         {
@@ -216,6 +224,9 @@ public sealed class ProjectRename
             problem = $"the group {EnvConvention.GroupPath(Project)} could not be renamed";
             return false;
         }
+
+        // An empty project that has the name already is deleted by this, so nothing said of it passes to this one.
+        ProjectRecords.Retire(vault, Renamed);
 
         foreach (var tagged in Retagged)
         {

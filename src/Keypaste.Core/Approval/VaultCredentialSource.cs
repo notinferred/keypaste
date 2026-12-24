@@ -297,6 +297,48 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
+    /// <remarks>A field a listing leaves out because its type never leaves is held, so its refusal stays the rules' to give.</remarks>
+    public bool Holds(EntryName name, string field, out IReadOnlyList<string> fields)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(field);
+
+        fields = [];
+
+        try
+        {
+            if (_unlockedVault() is not { } vault)
+            {
+                return true;
+            }
+
+            vault.ReadSavedIndex(showsUsername: false, showsLinkedHosts: false, out var index);
+            var listed = index?.FirstOrDefault(entry => entry.Listing.Name == name && (name.Uuid is null || string.Equals(entry.Listing.Name.Uuid, name.Uuid, StringComparison.Ordinal)))?.Listing;
+
+            if (listed is null)
+            {
+                return true;
+            }
+
+            var custom = vault.Fields(name)?.Any(held => string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
+
+            // A listing names a custom field that is empty, unlike a standard one.
+            if (custom ? !vault.IsFieldEmpty(name, field) : listed.Fields.Contains(field, StringComparer.Ordinal))
+            {
+                return true;
+            }
+
+            fields = [.. listed.Fields.Where(other => !string.Equals(other, field, StringComparison.Ordinal))];
+            return false;
+        }
+        catch (Exception)
+        {
+            // Whatever the vault throws, the read after this one refuses it with its own reason (law 7).
+            return true;
+        }
+    }
+
+    /// <inheritdoc/>
     public bool TryRead(
         EntryName name,
         string field,

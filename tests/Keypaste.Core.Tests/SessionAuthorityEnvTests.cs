@@ -507,7 +507,7 @@ public sealed class SessionAuthorityEnvTests : IDisposable
             new CredentialRequest
             {
                 Entry = "env/dev/variables",
-                Field = "password",
+                Field = "TOKEN",
                 Reason = "deploy",
                 Exposure = ["env/**"],
                 ClientLabel = ApproverFixture.Agent,

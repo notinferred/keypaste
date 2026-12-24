@@ -175,7 +175,8 @@ internal sealed class FindAccessTool(
     /// </remarks>
     private List<FoundAccess> Exposed(IReadOnlyList<FoundAccess> found)
     {
-        List<IndexedEntry> entries = [];
+        // Paired as they came, never by name: two items can share a folder and title, and each row must show its own.
+        List<(FoundAccess Item, IndexedEntry Entry)> reached = [];
 
         foreach (var item in found)
         {
@@ -183,24 +184,19 @@ internal sealed class FindAccessTool(
 
             if (reach != ExposureReach.None)
             {
-                entries.Add(item.Entry.Within(reach));
+                reached.Add((item, item.Entry.Within(reach)));
             }
         }
 
-        return
-        [
-            .. found
-                .Select(item => entries.FirstOrDefault(entry => entry.Listing.Name == item.Entry.Listing.Name) is { } entry
-                    ? new FoundAccess(entry, [.. item.Links.Select(link => Linked(entry, link, entries)).OfType<AccessLink>()])
-                    : null)
-                .OfType<FoundAccess>(),
-        ];
+        List<IndexedEntry> entries = [.. reached.Select(pair => pair.Entry)];
+
+        return [.. reached.Select(pair => new FoundAccess(pair.Entry, [.. pair.Item.Links.Select(link => Linked(pair.Entry, link, entries)).OfType<AccessLink>()]))];
     }
 
     private AccessLink? Linked(IndexedEntry entry, AccessLink link, List<IndexedEntry> entries)
     {
         List<string> projects = [.. link.Projects.Intersect(entry.Projects, StringComparer.Ordinal)];
-        var other = entries.FirstOrDefault(each => each.Listing.Name == link.Name);
+        var other = entries.FirstOrDefault(each => !ReferenceEquals(each, entry) && each.Listing.Name == link.Name);
 
         if (other is null && !options.Exposure.ReachesWithoutTags(link.Name, projects))
         {
