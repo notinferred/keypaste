@@ -17,6 +17,9 @@ public sealed record ListedEntry(EntryName Name, IReadOnlyList<string> Fields, I
     /// <summary>Its custom fields that hold nothing, ordinally, which a listing names as such and never offers to ask for.</summary>
     public IReadOnlyList<string> WithoutValue { get; init; } = [];
 
+    /// <summary>The item's UUID as hex, for the owner's audit log alone: no message carries it, and it is off <see cref="Name"/> so nothing addresses the item by it. Null where the entry came from a message.</summary>
+    internal string? Item { get; init; }
+
     /// <summary>Its own project tags as written, each one <see cref="ProjectTag"/> reads as a member.</summary>
     public IReadOnlyList<string> Tags
     {

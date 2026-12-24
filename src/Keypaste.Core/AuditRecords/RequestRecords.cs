@@ -104,7 +104,7 @@ public static class RequestRecords
     {
         ArgumentNullException.ThrowIfNull(names);
 
-        var items = AuditShown.Of([.. names.Select(entry => entry.Name)]);
+        var items = AuditShown.Of(names);
         var line = Listed(client, names.Count, exposure, session, vault);
 
         return locates

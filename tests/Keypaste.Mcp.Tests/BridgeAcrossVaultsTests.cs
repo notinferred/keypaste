@@ -365,7 +365,7 @@ public sealed class BridgeAcrossVaultsTests
 
         Assert.True(result.IsError);
         Assert.Equal(ToolText.AuditUnavailable, TextOf(result));
-        Assert.Contains("the vault's owner did not record this request", Assert.Single(harness.AuditLines()), StringComparison.Ordinal);
+        Assert.Equal(McpAudit.Unrecorded, JsonElement.Parse(Assert.Single(harness.AuditLines())).GetProperty("reason").GetString());
     }
 
     /// <summary>An item titled like another vault's handle leaves no doubt which vault holds that handle's item.</summary>

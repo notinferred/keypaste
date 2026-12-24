@@ -340,7 +340,7 @@ public sealed class AuditShownTests : IDisposable
     }
 
     private static ListedEntry[] Names(int count) =>
-        [.. Enumerable.Range(1, count).Select(each => new ListedEntry(new EntryName("work", $"item {each}") { Uuid = each.ToString("X32", CultureInfo.InvariantCulture) }, ["password"], []))];
+        [.. Enumerable.Range(1, count).Select(each => new ListedEntry(new EntryName("work", $"item {each}") { Uuid = each.ToString("X32", CultureInfo.InvariantCulture) }, ["password"], []) { Item = each.ToString("X32", CultureInfo.InvariantCulture) })];
 
     private static AuditRecord Listing(IReadOnlyList<ListedEntry> names) => RequestRecords.Listed(_client, names, ["**"], "session", _vault);
 

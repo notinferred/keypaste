@@ -18,7 +18,7 @@ public sealed record AuditShown(int Count)
     /// <summary>What a listing showed.</summary>
     /// <param name="names">Each item listed.</param>
     /// <returns>The items by ID.</returns>
-    internal static AuditShown Of(IReadOnlyList<EntryName> names) => new(names.Count) { Items = IdsOf(names) };
+    internal static AuditShown Of(IReadOnlyList<ListedEntry> names) => new(names.Count) { Items = IdsOf(names.Select(entry => entry.Item)) };
 
     /// <summary>What a search showed: the items found, then the ones it named only as linked to them.</summary>
     /// <param name="found">Each item found.</param>
@@ -27,7 +27,7 @@ public sealed record AuditShown(int Count)
     internal static AuditShown Of(IReadOnlyList<EntryName> found, IReadOnlyList<EntryName> linked)
     {
         List<EntryName> all = [.. found, .. linked];
-        var ids = IdsOf(all);
+        var ids = IdsOf(all.Select(name => name.Uuid));
 
         return new AuditShown(all.All(name => name.Uuid is not null) ? ids.Count : found.Count + linked.Except(found).Count()) { Items = ids };
     }
@@ -39,6 +39,6 @@ public sealed record AuditShown(int Count)
     /// <summary>Whether a text is an item's UUID as hex, the only thing a line's list may hold.</summary>
     internal static bool IsItem(string text) => text.Length == 32 && text.All(char.IsAsciiHexDigit);
 
-    private static List<string> IdsOf(IEnumerable<EntryName> names) =>
-        [.. names.Select(name => name.Uuid).OfType<string>().Distinct(StringComparer.Ordinal)];
+    private static List<string> IdsOf(IEnumerable<string?> items) =>
+        [.. items.OfType<string>().Distinct(StringComparer.Ordinal)];
 }
