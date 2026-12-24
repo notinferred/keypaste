@@ -126,9 +126,23 @@ public sealed class McpClientSetupTests : IDisposable
     [Fact]
     public void A_client_whose_version_cannot_be_started_is_not_installed()
     {
-        Plant("claude");
+        var command = Plant("claude");
 
-        Assert.False(McpClientSetup.Detect(Claude, Machine(), new RecordingRunner { Starts = false }).Found);
+        var detection = McpClientSetup.Detect(Claude, Machine(), new RecordingRunner { Starts = false });
+
+        Assert.False(detection.Found);
+        Assert.Equal(command, detection.Program?.FileName);
+        Assert.False(McpClientSetup.TryConnect(Claude, detection, Registration(), link: null, out _, out _));
+    }
+
+    /// <summary>Looking for a tool starts nothing, so one that would not start is found all the same.</summary>
+    [Fact]
+    public void Locating_a_client_finds_its_command_without_starting_it()
+    {
+        var command = Plant("claude");
+
+        Assert.Equal((true, command), (McpClientSetup.Locate(Claude, Machine()).Found, McpClientSetup.Locate(Claude, Machine()).Program?.FileName));
+        Assert.False(McpClientSetup.Locate(McpClientCatalog.Find("codex")!, Machine()).Found);
     }
 
     [Theory]

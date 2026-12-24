@@ -167,9 +167,10 @@
       <StaticResource x:Key="SystemAccentColorLight1" ResourceKey="KpBlue72" />
       <StaticResource x:Key="SystemAccentColorLight2" ResourceKey="KpBlue79" />
       <StaticResource x:Key="SystemAccentColorLight3" ResourceKey="KpBlue86" />
-      <SolidColorBrush x:Key="AccentButtonBackground" Color="{StaticResource KpBlue65}" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource KpBlue60}" />
-      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource KpBlue55}" />
+      <!-- The main button: a darker blue than the accent, so its white words read at 5:1, a step darker under the pointer and another when pressed. -->
+      <SolidColorBrush x:Key="AccentButtonBackground" Color="{StaticResource KpBlue51}" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="{StaticResource KpBlue47}" />
+      <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="{StaticResource KpBlue44}" />
       <SolidColorBrush x:Key="AccentButtonForeground" Color="{StaticResource KpWhite}" />
       <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="{StaticResource KpWhite}" />
       <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="{StaticResource KpWhite}" />

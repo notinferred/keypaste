@@ -63,7 +63,7 @@ public sealed class IconRailTests
     [InlineData(820)]
     public Task The_rail_is_56_wide_and_keeps_every_place_as_a_named_icon(int width) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-rail-places-");
+        using var shell = new RenderedShell("keypaste-rail-places-", vault => Assert.True(vault.AddTag(new EntryName(string.Empty, "github"), Favorites.Tag)));
         shell.Window.Width = width;
         shell.Frame();
         var rail = shell.Named<Border>("Rail");
@@ -109,7 +109,7 @@ public sealed class IconRailTests
         shell.Window.Width = 720;
         shell.Window.Height = 520;
         var before = Icons();
-        Assert.Equal(5, before.Length);
+        Assert.Equal(["layers", "trash", "box", "folder"], before.Select(row => row.Split(' ')[0]));
 
         for (var added = 1; added <= 3; added++)
         {

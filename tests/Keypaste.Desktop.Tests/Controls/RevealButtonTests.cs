@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
@@ -96,16 +97,26 @@ public sealed class RevealButtonTests
         using var screen = new Screen();
         screen.Button.ShowsWord = true;
         WindowInput.Drain();
-        var panel = Assert.IsType<StackPanel>(screen.Button.Content);
+        var panel = screen.Button.GetVisualDescendants().OfType<StackPanel>().Single();
         var icon = Assert.IsType<KpIcon>(panel.Children[0]);
         var word = Assert.IsAssignableFrom<TextBlock>(panel.Children[1]);
         Assert.Equal(("eye", "Reveal"), (icon.Icon, word.Text));
-        var width = screen.Button.DesiredSize.Width;
+        var (width, reveal) = (screen.Button.Bounds.Width, word.Bounds.Width);
+        AssertCentred();
 
         screen.Cell.BeginReveal();
         WindowInput.Drain();
         Assert.Equal(("eye-off", "Hide"), (icon.Icon, word.Text));
-        Assert.Equal(width, screen.Button.DesiredSize.Width);
+        Assert.True(word.Bounds.Width < reveal, $"Hide takes {word.Bounds.Width}, Reveal {reveal}");
+        Assert.Equal(width, screen.Button.Bounds.Width);
+        AssertCentred();
+
+        void AssertCentred()
+        {
+            var start = icon.TranslatePoint(default, screen.Button)!.Value.X;
+            var end = screen.Button.Bounds.Width - word.TranslatePoint(new Point(word.Bounds.Width, 0), screen.Button)!.Value.X;
+            Assert.Equal(start, end, tolerance: 1);
+        }
     });
 
     [Fact]

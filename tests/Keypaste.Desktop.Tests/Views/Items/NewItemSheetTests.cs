@@ -222,8 +222,8 @@ public sealed class NewItemSheetTests
                 var (menu, _) = shell.OpenMenu("NewButton");
                 Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(item => Equals(item.CommandParameter, ItemTemplate.Card)));
             }, ItemTemplate.Card),
-            (newItem.Run, ItemTemplate.Login),
-            (() => shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run(), ItemTemplate.Login),
+            (() => TakeLogin(newItem.Run), ItemTemplate.Login),
+            (() => TakeLogin(shell.Commands.ForChord(newItem.Keys[0].Key, newItem.Keys[0].KeyModifiers)!.Run), ItemTemplate.Login),
             (byKind[^1].Run, TemplateChoice.All[^1].Template),
         ];
 
@@ -241,6 +241,15 @@ public sealed class NewItemSheetTests
             items.CancelAddCommand.Execute(null);
             RenderedShell.Drain();
             Assert.False(sheet.IsEffectivelyVisible);
+        }
+
+        // New item… opens New's menu, where Login is the row chosen.
+        void TakeLogin(Action openMenu)
+        {
+            openMenu();
+            RenderedShell.Drain();
+            var menu = (MenuFlyout)shell.Named<Button>("NewButton").Flyout!;
+            Menus.Choose(menu, menu.Items.OfType<MenuItem>().Single(row => row.IsSelected));
         }
     });
 

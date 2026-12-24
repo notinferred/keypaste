@@ -45,7 +45,7 @@ public sealed class HoverActionsTests
         Assert.Equal(0, other.CopyButton.FindAncestorOfType<HoverActions>()!.Opacity);
         Assert.Equal(26, copy.Bounds.Height);
         Assert.Equal(26, eye.Bounds.Height);
-        Assert.Equal(eye.Bounds.Right + 2, copy.Bounds.Left);
+        Assert.Equal(eye.Bounds.Right + 4, copy.Bounds.Left);
         var glyph = copy.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Name == "CopyGlyph");
         Assert.Equal(14, glyph.Size);
         var word = Word(copy, Strings.Copy);

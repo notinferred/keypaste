@@ -95,11 +95,12 @@ public sealed class SidebarAddTests
         Assert.True(newButton.IsEffectivelyVisible && lockButton.IsEffectivelyVisible);
         Assert.True(Left(newButton) < Left(lockButton), "New comes before Lock");
         Assert.True(WindowChrome.ActionsAtStart ? Left(lockButton) < Left(search) : Left(newButton) > Left(search) + search.Bounds.Width);
-        Assert.All([newButton, lockButton], button => Assert.DoesNotContain("primary", button.Classes));
+        Assert.Equal(["primary"], newButton.Classes.Where(name => !name.StartsWith(':')));
+        Assert.DoesNotContain("primary", lockButton.Classes);
         Assert.Equal(Strings.NewLabel, AutomationProperties.GetName(newButton));
         Assert.Equal(Strings.LockNow, AutomationProperties.GetName(lockButton));
         Assert.Equal(30, newButton.Bounds.Height);
-        Assert.Equal(new Thickness(8, 0), newButton.Padding);
+        Assert.Equal(new Thickness(12, 0), newButton.Padding);
         Assert.Equal(7, Assert.IsType<StackPanel>(newButton.Content).Spacing);
         Assert.Equal(new Size(30, 30), lockButton.Bounds.Size);
         var icon = Assert.IsType<KpIcon>(lockButton.Content);
@@ -153,14 +154,14 @@ public sealed class SidebarAddTests
     });
 
     [Fact]
-    public Task Over_Projects_New_starts_a_project() => HeadlessSession.On(() =>
+    public Task Over_Projects_New_starts_a_project_from_its_row() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-new-projects-");
         var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
 
         var (menu, _) = shell.OpenMenu(_newName);
         var visible = menu.Items.OfType<MenuItem>().Where(row => row.IsVisible).ToList();
-        Assert.Contains(visible, row => row.Name == "NewProject" && row.InputGesture is not null);
+        Assert.Contains(visible, row => row.Name == "NewProject");
         Menus.Choose(menu, Menus.Item(menu, "NewProject"));
         RenderedShell.Drain();
         Assert.True(projects.IsAdding, "Project… should open the new project's form");
@@ -171,11 +172,9 @@ public sealed class SidebarAddTests
         shell.Window.KeyPressQwerty(PhysicalKey.N, command);
         shell.Window.KeyReleaseQwerty(PhysicalKey.N, command);
         RenderedShell.Drain();
-        Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
-        Assert.True(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).IsAdding, "⌘N over Projects should open the new project's form");
+        Assert.True(menu.IsOpen, "⌘N over Projects should open New's menu");
         Assert.Same(projects, shell.Shell.Content);
-        projects.CancelAddCommand.Execute(null);
-        RenderedShell.Drain();
+        Assert.False(projects.IsAdding);
     });
 
     /// <summary>What the removed toolbar held stays in reach: New's Project…, Folder…, Import… and Generate password, each the File menu's own command.</summary>

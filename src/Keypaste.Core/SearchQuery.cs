@@ -17,8 +17,8 @@ public sealed record SearchParts(IReadOnlyList<SearchTerm> Terms, IReadOnlyList<
 /// <c>tag:</c> for a whole tag; <c>kind:</c> for a kind; <c>folder:</c> for a folder and the folders inside it; <c>changed:</c> and
 /// <c>expires:</c> for a number of days, such as <c>7d</c>, and <c>changed:today</c> for a change since local midnight; <c>field:</c> for a field by name; <c>has:otp</c> and <c>has:attachment</c>
 /// for a one-time code or an attachment. A value holding a space is quoted, such as <c>folder:"Work / AWS"</c>. Each term narrows the
-/// search, and the rest is words, each found by <see cref="SearchMatcher"/> in an item's title, folder, username, website or tags; a
-/// name before a colon that is none of these, such as <c>foo:bar</c>, is a word. Only names are read, never a value.
+/// search, and the rest is words, each found by <see cref="SearchMatcher"/> in an item's title, folder, username, website or tags and, in the app, in what else its page shows unmasked; a
+/// name before a colon that is none of these, such as <c>foo:bar</c>, is a word. A hidden value is never read.
 /// </summary>
 public static class SearchQuery
 {
@@ -280,7 +280,7 @@ public static class SearchQuery
         };
     }
 
-    /// <summary>Whether a query finds an item, as <see cref="Vault.Search"/> finds it: the matcher by its names, and its other terms by the item's smart group conditions.</summary>
+    /// <summary>Whether a query finds an item, as <see cref="Vault.SearchShown"/> finds it: the matcher by its names, and its other terms by the item's smart group conditions.</summary>
     /// <param name="query">The query as typed.</param>
     /// <param name="item">The item, as a smart group's conditions read it.</param>
     /// <param name="now">The time <c>changed:</c> and <c>expires:</c> count from.</param>
@@ -295,7 +295,7 @@ public static class SearchQuery
         var filters = Filters(query);
 
         return (!text.IsBlank || filters.Count > 0)
-            && SearchMatcher.Match(text, SearchMatcher.PeopleNames(item.Name, item.Username, item.Url, item.Tags)) is not null
+            && SearchMatcher.Match(text, SearchMatcher.PeopleNames(item.Name, item.Username, item.Url, item.Tags), () => item.Shown) is not null
             && filters.All(condition => SmartGroups.Meets(condition, item, now, zone));
     }
 

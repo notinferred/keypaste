@@ -404,7 +404,19 @@ internal static partial class ScreenDrawing
         if (title == Keypaste.Desktop.Resources.Strings.ConnectAnAITool)
         {
             agents.StartConnectCommand.Execute(null);
-            Settle(agents.Opening);
+
+            foreach (var drawn in sample.Sheet.Tools?.Where(tool => tool.Chosen) ?? [])
+            {
+                agents.Sheet!.TickCommand.Execute(agents.Sheet.Choices.Single(choice => choice.Title == drawn.Name).Row);
+                Settle(agents.Opening);
+            }
+
+            // Done alone under tools none of which is ticked: Set it up by hand is open, with the name drawn.
+            if (!agents.Sheet!.IsChosen && sample.Sheet.Actions is [var only] && only == Keypaste.Desktop.Resources.Strings.Done)
+            {
+                agents.Sheet.SetsUpByHand = true;
+                agents.Sheet.Name = sample.Text.SkipWhile(run => run != Keypaste.Desktop.Resources.Strings.Name).Skip(1).FirstOrDefault() ?? string.Empty;
+            }
         }
         else if (row is not null && title == Keypaste.Desktop.Resources.UseText.VaultsCanReach(row.Title))
         {

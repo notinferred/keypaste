@@ -49,7 +49,7 @@ public sealed class ShortcutTextTests
         var (_, drawn) = shell.OpenMenu("NewButton");
 
         var keys = drawn.GetVisualDescendants().OfType<TextBlock>().Where(text => text is { Name: "PART_InputGestureText", Text.Length: > 0 }).Select(text => text.Text);
-        Assert.Equal(["Ctrl N"], keys);
+        Assert.Equal([ShortcutText.ReturnKey], keys);
     }));
 
     private static void As(string system, Action act)

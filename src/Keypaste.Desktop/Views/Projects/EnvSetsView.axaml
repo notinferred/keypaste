@@ -951,7 +951,7 @@
             <Border Classes="boxed-row" IsVisible="{Binding Folder.OffersFiles, FallbackValue=False}">
               <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
                 <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.File}" />
-                <ComboBox Name="ReviewFile" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.File}"
+                <ComboBox Name="ReviewFile" Grid.Column="1" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.File}"
                           ItemsSource="{Binding Folder.ReviewFiles, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewFileName, FallbackValue={x:Null}}">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="x:String">
@@ -964,7 +964,7 @@
             <Border Classes="boxed-row">
               <Grid Classes="sheets-row" ColumnDefinitions="Auto,*">
                 <TextBlock Classes="sheets-row-label label" Text="{x:Static res:Strings.Stage}" />
-                <ComboBox Name="ReviewStage" Grid.Column="1" Classes="quiet wide" AutomationProperties.Name="{x:Static res:Strings.Stage}"
+                <ComboBox Name="ReviewStage" Grid.Column="1" Classes="quiet" AutomationProperties.Name="{x:Static res:Strings.Stage}"
                           ItemsSource="{Binding Folder.ReviewStages, FallbackValue={x:Null}}" SelectedItem="{Binding Folder.ReviewStage, FallbackValue={x:Null}}">
                   <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="x:String">

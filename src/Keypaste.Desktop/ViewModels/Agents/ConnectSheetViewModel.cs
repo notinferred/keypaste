@@ -50,14 +50,18 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
     /// <summary>The tools found, each a row to tick; the sheet connects each one ticked.</summary>
     internal IReadOnlyList<ConnectChoice> Choices { get; }
 
-    /// <summary>The tools the sheet connects, the first it can when it opens.</summary>
+    /// <summary>The tools the sheet connects, none when it opens.</summary>
     internal IReadOnlyList<AgentRow> Chosen => [.. Choices.Where(choice => choice.IsChosen).Select(choice => choice.Row)];
 
     /// <summary>Whether a tool is ticked, in place of the entry set up by hand.</summary>
     internal bool IsChosen => Choices.Any(choice => choice.IsChosen);
 
+    /// <summary>Whether the sheet waits for a tool to be ticked: it can connect one, none is, and the entry set up by hand is closed.</summary>
+    internal bool AwaitsTick => !IsChosen && !SetsUpByHand && Choices.Any(choice => choice.CanChoose);
+
     /// <summary>Whether Set it up by hand is open: closed, unless a name was asked for or nothing else here connects a tool.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AwaitsTick))]
     internal partial bool SetsUpByHand { get; set; }
 
     /// <summary>The label the entry starts keypaste with.</summary>
@@ -144,15 +148,6 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
     /// <summary>Ticks a found tool or takes its tick away, and shows the part of each tool ticked under the list.</summary>
     internal RelayCommand<AgentRow> TickCommand { get; }
 
-    /// <summary>Ticks the first tool keypaste can connect, unless a name was asked for or there is none.</summary>
-    internal void ChooseFirst()
-    {
-        if (Name.Length == 0 && Choices.FirstOrDefault(choice => choice.CanChoose) is { } first)
-        {
-            Tick(first.Row);
-        }
-    }
-
     /// <summary>Takes the ticks of tools connected already, as another is ticked.</summary>
     internal void Leave(IEnumerable<AgentRow> connected)
     {
@@ -173,5 +168,6 @@ internal sealed partial class ConnectSheetViewModel : ObservableObject
         SetsUpByHand = false;
         _show(ticked.IsChosen ? ticked.Row : null);
         OnPropertyChanged(nameof(IsChosen));
+        OnPropertyChanged(nameof(AwaitsTick));
     }
 }

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Keypaste.Desktop.Controls;
@@ -41,8 +42,6 @@ internal static class NewItemMenu
 
     public static void SetOffersTemplates(MenuFlyout menu, bool value) => menu.SetValue(OffersTemplatesProperty, value);
 
-    private static KeyModifiers Command => DrawnSystem.IsMac ? KeyModifiers.Meta : KeyModifiers.Control;
-
     // Made before the menu first opens, as the app's other menus are.
     private static void Build(MenuFlyout menu)
     {
@@ -71,9 +70,23 @@ internal static class NewItemMenu
             Icon = new KpIcon { Icon = "wand-2" },
             InputGesture = DrawnSystem.IsMac ? new KeyGesture(Key.G, KeyModifiers.Meta | KeyModifiers.Alt) : null,
         });
+
+        foreach (var row in menu.Items.OfType<MenuItem>().Where(row => row.InputGesture is null))
+        {
+            row.PropertyChanged += SayReturn;
+        }
     }
 
-    /// <summary>Points the rows at the shell the menu opens over: its vault's heading, ⌘N on the row it makes, and the commands.</summary>
+    // The chosen row says the key that takes it, as the menu opens with its first row chosen.
+    private static void SayReturn(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (change.Property == SelectingItemsControl.IsSelectedProperty && sender is MenuItem row)
+        {
+            row.InputGesture = row.IsSelected ? new KeyGesture(Key.Enter) : null;
+        }
+    }
+
+    /// <summary>Points the rows at the shell the menu opens over: its vault's heading and the commands.</summary>
     private static void Point(MenuFlyout menu)
     {
         if (menu.Target?.DataContext is not ShellViewModel shell)
@@ -82,8 +95,6 @@ internal static class NewItemMenu
         }
 
         Popover.Place(menu, (double)menu.Target.FindResource("KpNewMenuGap")!);
-        var here = shell.KindHere.Template;
-        var onProjects = shell.NewStartsProject;
 
         foreach (var item in menu.Items.OfType<MenuItem>())
         {
@@ -95,10 +106,9 @@ internal static class NewItemMenu
                     break;
                 case "NewProject":
                     item.Command = shell.NewProjectCommand;
-                    item.InputGesture = onProjects ? new KeyGesture(Key.N, Command) : null;
                     break;
                 case "NewFolder":
-                    item.Command = shell.NewFolderInViewCommand;
+                    item.Command = shell.NewFolderCommand;
                     break;
                 case "Import":
                     item.Command = shell.ImportCommand;
@@ -108,7 +118,6 @@ internal static class NewItemMenu
                     break;
                 default:
                     item.Command = shell.NewItemOfKindCommand;
-                    item.InputGesture = !onProjects && Equals(item.CommandParameter, here) ? new KeyGesture(Key.N, Command) : null;
                     break;
             }
         }

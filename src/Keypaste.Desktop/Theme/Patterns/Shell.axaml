@@ -66,6 +66,15 @@
   <Style Selector="Border.side-pane.rail > DockPanel">
     <Setter Property="Margin" Value="{StaticResource KpRailMargin}" />
   </Style>
+  <!-- The line over the foot's places, which stays as the places above it scroll. -->
+  <Style Selector="Border.side-pane > DockPanel > Separator">
+    <Setter Property="Margin" Value="{DynamicResource KpSideRuleMargin}" />
+  </Style>
+  <Style Selector="Border.side-pane.rail > DockPanel > Separator">
+    <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="{StaticResource KpRailRuleMargin}" />
+  </Style>
 
   <Style Selector="Button.vault-heading">
     <Setter Property="Background" Value="Transparent" />

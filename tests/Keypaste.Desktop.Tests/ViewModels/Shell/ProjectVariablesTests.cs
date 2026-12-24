@@ -109,6 +109,25 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal("DATABASE_URL", Items(shell).Detail?.Title);
     }
 
+    /// <summary>A variable's one field has its own name, which the row already draws as the title.</summary>
+    [Fact]
+    public void A_variable_found_by_its_value_says_its_name_once()
+    {
+        Write(_personal, vault => new EnvStore(vault).Set("billing", "dev", "HOST_NAME", "north-7", type: FieldType.Text).Refusal is null);
+        using var shell = Shell();
+        shell.SearchBar.IsFocused = true;
+        shell.SearchBar.Text = "north-7";
+
+        var suggested = Assert.Single(shell.SearchBar.Suggestions, row => row.Kind == SuggestionKind.Item);
+        Assert.Equal(("HOST_NAME", "billing › dev"), (suggested.Text, suggested.Detail));
+
+        shell.SearchBar.Run("north-7");
+        var found = Assert.Single(Items(shell).Rows);
+        Assert.Equal(("HOST_NAME", "billing › dev", string.Empty, false), (found.DisplayTitle, found.BelowLine, found.Why, found.ShowsDetailAtEnd));
+        Assert.True(found.IsFoundInside);
+        Assert.Equal(2, found.ToString().Split("HOST_NAME").Length);
+    }
+
     /// <summary>With nothing typed the menu lists what was last used, a variable copied from among them.</summary>
     [Fact]
     public void The_search_menu_lists_a_starred_variable_with_nothing_typed()
