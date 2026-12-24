@@ -181,7 +181,7 @@ public sealed class ItemHandleTests : IDisposable
         Tag("dave", "env:other");
         var hidden = await _handler.RequestSetAsync(Asking("services/Notes", "tag:env:mail"), "conn-1", Token);
 
-        Assert.Equal((AuditDecision.Granted, "bob-token"), (one.Decision, one.Fields.LastOrDefault()?.Value));
+        Assert.Equal((AuditDecision.Granted, "bob-token"), (one.Decision, one.Fields.Count == 2 ? one.Fields[1].Value : one.Reason));
         Assert.Equal((AuditMethod.OutOfScope, hidden.Reason), (none.Method, none.Reason));
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
     }

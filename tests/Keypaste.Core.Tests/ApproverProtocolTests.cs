@@ -1334,7 +1334,8 @@ public sealed class ApproverProtocolTests
         var sent = decoded.Found[1].Entry;
         Assert.Equal(EntryHandle.For(huge.Entry.Listing.Name), EntryHandle.For(sent.Listing.Name));
         Assert.Equal((string.Empty, string.Empty, null, null), (sent.Listing.Name.GroupPath, sent.Listing.Name.Title, sent.Origin, sent.Username));
-        Assert.Empty([.. sent.Listing.Fields, .. sent.Listing.Tags]);
+        Assert.Empty(sent.Listing.Fields);
+        Assert.Empty(sent.Listing.Tags);
         Assert.Equal("last", decoded.Found[2].Entry.Listing.Name.Title);
     }
 

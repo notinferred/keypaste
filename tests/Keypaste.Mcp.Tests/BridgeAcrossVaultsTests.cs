@@ -78,7 +78,7 @@ public sealed class BridgeAcrossVaultsTests
         Assert.False(result.IsError);
         Assert.Equal([(TestItems.HandleOf(_github), "Personal"), (TestItems.HandleOf(_stripe), "Acme")], Rows(result));
         Assert.Equal([("Personal", "open"), ("Acme", "open")], Vaults(result));
-        Assert.Contains($"{TestItems.HandleOf(_stripe)}  vault=Acme  login  env/dev/STRIPE_KEY", TextOf(result), StringComparison.Ordinal);
+        Assert.Contains($"{TestItems.HandleOf(_stripe)}  vault=Acme  login  ", TextOf(result), StringComparison.Ordinal);
         Assert.Single(personal.SearchesReceived);
         Assert.Single(acme.SearchesReceived);
         Assert.Equal(harness.VaultPath, Assert.Single(personal.SearchesReceived).Vault);

@@ -483,7 +483,7 @@ public sealed class FindAccessToolTests
         var item = Item(_stripe, []);
         item = item with { Entry = item.Entry with { Listing = item.Entry.Listing with { Fields = ["password"], WithoutValue = ["STRIPE_WEBHOOK_SECRET"] } } };
         harness.Approver.Found = Unlocked(item);
-        harness.Approver.Names = new NamesReply(true, [item.Entry.Listing], string.Empty, true);
+        harness.Source.With("env/dev", "STRIPE_KEY", ["password"], [], withoutValue: ["STRIPE_WEBHOOK_SECRET"]);
         harness.Approver.Start();
         var client = await harness.StartAsync();
 
