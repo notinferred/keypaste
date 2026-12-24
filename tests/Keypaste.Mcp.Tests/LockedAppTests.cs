@@ -689,7 +689,7 @@ public sealed class LockedAppTests
     [InlineData("close", "vault-locked", null)]
     [InlineData("closed-log", null, "failed")]
     [InlineData("close-closed-log", null, "failed")]
-    [InlineData("blocked-app", null, "failed")]
+    [InlineData("blocked-app", "cancelled", null)]
     [InlineData("expired-closed-log", null, "failed")]
     public async Task AWaitEndingAcrossUnlockOrShutdown_HasOneRecord(string transition, string? appMethod, string? bridgeMethod)
     {
@@ -751,6 +751,14 @@ public sealed class LockedAppTests
         }
 
         Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
+        if (transition == "blocked-app")
+        {
+            // The bridge left the line to the app, which writes it once the log is free.
+            Assert.Empty(log.Lines());
+            blocked!.Dispose();
+            await Eventually.HoldsAsync(() => log.Lines().Count == 1, _wait, "the owed line was never written");
+        }
+
         var remaining = waiting.Waiting.Count;
         clock.Advance(WaitingToUnlock.Expiry);
         var appLines = log.Lines();
@@ -1559,7 +1567,8 @@ public sealed class LockedAppTests
 
         await Eventually.HoldsAsync(() => Volatile.Read(ref ends) == count, _wait, "missing wait completion");
         clock.Advance(WaitingToUnlock.Expiry);
-        Assert.Equal(count, Volatile.Read(ref attempts));
+        // Two writes at one moment make one of them try again, so only the lines are counted exactly.
+        Assert.InRange(Volatile.Read(ref attempts), count, int.MaxValue);
         Assert.Equal(Enumerable.Repeat("cancelled", failSecond ? count - 1 : count), log.Lines().Select(line => Text(line, "method")));
         Assert.Empty(waiting.Waiting);
     }
@@ -1596,8 +1605,76 @@ public sealed class LockedAppTests
         Assert.Equal(failWrite ? new[] { "failed" } : [], bridge.Select(row => Text(row, "method")));
     }
 
+    /// <summary>
+    /// Every request the app can hold, each through a bridge of its own, ends while the log is busy: no bridge's check goes unanswered long
+    /// enough for it to record a refusal beside the app's.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFullListEndingWhileTheAuditFileIsBusy_IsRecordedOnceEach(bool locks)
+    {
+        var home = Directory.CreateTempSubdirectory("keypaste-full-list-").FullName;
+        var vaultPath = Path.Combine(home, "vault.kdbx");
+        var noOwner = "keypaste-unheld-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        List<McpHarness> bridges = [];
+        using var log = new OwnerLog(Path.Combine(home, "owner"));
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock, () => log.Log);
+        var vault = VaultIdentity.Of(home, vaultPath);
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, _ => { }, _ => { });
+
+        try
+        {
+            List<Task<CallToolResult>> asking = [];
+            for (var i = 0; i < WaitingToUnlock.MostWaiting; i++)
+            {
+                bridges.Add(new McpHarness(noOwner, vaultPath) { SharedHome = home, Label = $"agent {i / WaitingToUnlock.MostPerRequester}" });
+                var client = await bridges[i].StartAsync();
+                asking.Add(client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask());
+                await Eventually.HoldsAsync(() => waiting.Waiting.Count == i + 1, _wait, $"request {i} was never held");
+            }
+
+            using (var locked = AuditLog.AcquireWriteLock(log.Path))
+            {
+                Assert.NotNull(locked);
+                var ending = Task.Run(() =>
+                {
+                    if (locks)
+                    {
+                        waiting.Lock();
+                    }
+                    else
+                    {
+                        clock.Advance(WaitingToUnlock.Expiry);
+                    }
+                }, Token);
+
+                await Task.WhenAny([.. asking, Task.Delay(TimeSpan.FromSeconds(20), Token)]);
+                Assert.Empty(bridges.SelectMany(bridge => bridge.AuditLines()).Select(line => Text(Line(line), "method")));
+                Assert.DoesNotContain(asking, call => call.IsCompleted);
+                Assert.Empty(log.Lines());
+                await ending.WaitAsync(_wait, Token);
+            }
+
+            Assert.All(await Task.WhenAll(asking).WaitAsync(_wait, Token), result => Assert.True(result.IsError));
+            Assert.Equal(Enumerable.Repeat(locks ? "vault-locked" : "timed-out", WaitingToUnlock.MostWaiting), log.Lines().Select(line => Text(line, "method")));
+            Assert.Empty(bridges.SelectMany(bridge => bridge.AuditLines()));
+        }
+        finally
+        {
+            foreach (var bridge in bridges)
+            {
+                await bridge.DisposeAsync();
+            }
+
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    /// <summary>The file stays busy until every write has failed and every bridge has stopped asking, so only the app is left to write the lines.</summary>
     [Fact]
-    public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_KeepConfirmedFailuresDistinct()
+    public async Task ConcurrentWithdrawals_WhenTheAuditFileIsBusy_AreEachRecordedOnceItIsFree()
     {
         await using var harness = WithNobodyHoldingTheVault();
         var channels = harness.Serve();
@@ -1629,7 +1706,7 @@ public sealed class LockedAppTests
                 await SendAsync(channels, new { jsonrpc = "2.0", method = "notifications/cancelled", @params = new { requestId = 11 + i } });
             }
 
-            await Eventually.HoldsAsync(() => harness.CallsEnded == count, _wait, "cancelled calls did not finish");
+            await Eventually.HoldsAsync(() => harness.CallsEnded == count && Volatile.Read(ref failures) == count, _wait, "cancelled calls did not finish");
         }
 
         clock.Advance(WaitingToUnlock.Expiry);
@@ -1639,7 +1716,7 @@ public sealed class LockedAppTests
         var observed = string.Join(", ", appMethods.Concat(bridgeMethods));
         Assert.True(appMethods.Length + bridgeMethods.Length == count, $"Observed {failures} failed writes and records {observed}");
         Assert.All(appMethods, method => Assert.Equal("app/cancelled", method));
-        Assert.All(bridgeMethods, method => Assert.Equal("bridge/failed", method));
+        Assert.Empty(bridgeMethods);
         Assert.Empty(waiting.Waiting);
     }
 }

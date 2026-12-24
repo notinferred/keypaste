@@ -2,6 +2,7 @@ using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
+using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
@@ -112,6 +113,14 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Single(log.Lines());
     }
 
+    /// <summary>Asks again until the wait has ended, as a bridge does while the app writes its line.</summary>
+    private static async Task<JsonObject> EndedAsync(Func<Task<JsonObject?>> ask)
+    {
+        JsonObject? reply = null;
+        await Eventually.HoldsAsync(async () => EndpointLines.Text((reply = await ask())!, "state") != nameof(UnlockWaitState.Waiting), _wait, "the wait never ended");
+        return reply!;
+    }
+
     [Fact]
     public async Task CancellingAnAgentWait_OnlyEndsThatVaultsAgentRow_AndAcknowledgesOneRecord()
     {
@@ -124,8 +133,7 @@ public sealed class LockedAppEndpointTests : IDisposable
 
         async Task<bool?> CancelAsync(string token)
         {
-            var reply = await EndpointLines.ExchangeAsync(_name, _wait, _wait, new JsonObject { ["kind"] = "cancel-wait", ["token"] = token }, Token);
-            Assert.NotNull(reply);
+            var reply = await EndedAsync(() => EndpointLines.ExchangeAsync(_name, _wait, _wait, new JsonObject { ["kind"] = "cancel-wait", ["token"] = token }, Token));
             Assert.Equal(nameof(UnlockWaitState.Gone), EndpointLines.Text(reply, "state"));
             Assert.True(reply.ContainsKey("recorded"));
             return reply["recorded"]?.GetValue<bool>();
@@ -185,7 +193,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Equal(3, waiting.Waiting.Count);
 
         // The first reply was never acknowledged. The receipt survives the loss of the vault's listener.
-        Assert.True((await AskAsync(_name, "cancel-wait", token))["recorded"]!.GetValue<bool>());
+        Assert.True((await EndedAsync(async () => await AskAsync(_name, "cancel-wait", token)))["recorded"]!.GetValue<bool>());
         first.Dispose();
         Assert.True((await AskAsync(_name, "cancel-wait", token, acknowledge: true))["recorded"]!.GetValue<bool>());
         Assert.Single(log.Lines());
@@ -234,8 +242,7 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.Single(waiting.Waiting);
         Assert.Empty(log.Lines());
 
-        var result = await EndpointLines.ExchangeAsync(_name, _wait, _wait, recovery, Token);
-        Assert.NotNull(result);
+        var result = await EndedAsync(() => EndpointLines.ExchangeAsync(_name, _wait, _wait, recovery, Token));
         Assert.True(result["recorded"]!.GetValue<bool>());
         Assert.Null(result["token"]);
         Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
@@ -300,6 +307,47 @@ public sealed class LockedAppEndpointTests : IDisposable
         Assert.True(waiting.AgentRecord(token, _vault.Key));
         _clock.Advance(WaitingToUnlock.Expiry);
         Assert.Single(log.Lines());
+    }
+
+    /// <summary>A receipt that ran out while the app still owed the line would send the bridge to write its own beside it.</summary>
+    [Fact]
+    public async Task AReceipt_OutlivesItsTimeWhileABusyLogKeepsTheLineOwed()
+    {
+        using var log = new OwnerLog(_home);
+        var waiting = new WaitingToUnlock(_clock, () => log.Log);
+        var refused = 0;
+        var owed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        log.Log.AppendFinished += failure => Volatile.Write(ref refused, failure is null ? 0 : 1);
+        waiting.Changed += (_, _) =>
+        {
+            if (Volatile.Read(ref refused) == 1)
+            {
+                owed.TrySetResult();
+            }
+        };
+
+        string? token;
+        string? receipts;
+        using (LockedAppEndpoint.Listen(_name, _vault, waiting, _ => { }, _ => { }))
+        {
+            (token, _, receipts) = await LockedAppEndpoint.WaitAsync(_name, UnlockWaitKind.Agent, "editor", "a value", AgentWaitReceipts.NewReference(), Token);
+        }
+
+        Assert.NotNull(token);
+        Assert.NotNull(receipts);
+
+        using (AuditLog.AcquireWriteLock(log.Path))
+        {
+            waiting.Refuse(token);
+            await owed.Task.WaitAsync(_wait, Token);
+            _clock.Advance(WaitingToUnlock.Expiry + WaitingToUnlock.UnlockedHeld + WaitingToUnlock.UnlockedHeld);
+
+            Assert.Equal((null, true), await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts));
+        }
+
+        await Eventually.HoldsAsync(() => waiting.AgentRecord(token, _vault.Key) is true, _wait, "the owed line was never written");
+        Assert.True((await LockedAppEndpoint.CancelAgentAsync(_name, token, receipts)).Recorded);
+        Assert.Equal("cancelled", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 
     [Fact]

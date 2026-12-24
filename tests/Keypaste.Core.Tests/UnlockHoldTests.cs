@@ -147,14 +147,22 @@ public sealed class UnlockHoldTests : IDisposable
         Assert.Single(log.Lines());
     }
 
+    /// <summary>The bridge left the line to the app, so a write that then fails is tried again rather than lost.</summary>
     [Fact]
     public async Task A_deadline_crossing_an_unfinished_write_is_neither_confirmation_nor_a_failed_write()
     {
+        using var log = new OwnerLog(_home);
+        var opened = 0;
         var bridgeClock = new ManualClock();
         var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var waiting = new WaitingToUnlock(_appClock, () =>
         {
+            if (Interlocked.Increment(ref opened) > 1)
+            {
+                return log.Log;
+            }
+
             writing.TrySetResult();
             if (!resume.Task.Wait(_wait))
             {
@@ -183,7 +191,8 @@ public sealed class UnlockHoldTests : IDisposable
             await expiring.WaitAsync(_wait, Token);
         }
 
-        Assert.False(waiting.AgentRecord(row.Token, _vault.Key));
+        await Eventually.HoldsAsync(() => waiting.AgentRecord(row.Token, _vault.Key) is true, _wait, "the owed line was never written");
+        Assert.Equal("timed-out", Assert.Single(log.Lines()).GetProperty("method").GetString());
     }
 
     [Theory]
