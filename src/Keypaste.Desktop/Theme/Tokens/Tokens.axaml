@@ -114,10 +114,11 @@
   <BoxShadows x:Key="KpNoShadow">none</BoxShadows>
   <BoxShadows x:Key="KpShadow">0 24 60 0 #99000000</BoxShadows>
 
-  <!-- Type. Gantari and JetBrains Mono are bundled, never fetched, and each weight the design draws is a file of its own;
-       a character Gantari lacks, such as a key symbol or an arrow, draws in JetBrains Mono (BundledFonts), then the system's. -->
+  <!-- Type. Gantari and JetBrains Mono NL are bundled, never fetched, and each weight the design draws is a file of its own;
+       a character Gantari lacks, such as a key symbol or an arrow, draws in JetBrains Mono (BundledFonts), then the system's.
+       NL is JetBrains Mono without joined signs, so != in a password or a command never reads as another character. -->
   <FontFamily x:Key="KpSans">avares://keypaste-app/Assets/Fonts#Gantari</FontFamily>
-  <FontFamily x:Key="KpMono">avares://keypaste-app/Assets/Fonts#JetBrains Mono</FontFamily>
+  <FontFamily x:Key="KpMono">avares://keypaste-app/Assets/Fonts#JetBrains Mono NL</FontFamily>
   <x:Double x:Key="KpFontSizeTitle">20</x:Double>
   <x:Double x:Key="KpFontSizeSheetTitle">16</x:Double>
   <x:Double x:Key="KpLineHeightSheetTitle">22.4</x:Double>
