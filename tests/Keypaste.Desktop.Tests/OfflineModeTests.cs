@@ -218,6 +218,38 @@ public sealed class OfflineModeTests
         Assert.Single(server.Requests);
     }
 
+    /// <summary>A report kept while Offline mode was on never goes once crash reports are off, though the file can't be read and the choice isn't saved.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Crash_reports_kept_while_it_was_on_never_go_once_they_are_turned_off(bool broken)
+    {
+        using var home = new TempHome();
+        var clock = new ManualClock(AppClock.Start);
+        using var server = new FakeCrashServer();
+        var preferences = new DesktopPreferences(home.Path);
+        using var crashes = new CrashReporting(home.Path, preferences, CrashSender.KeypasteApi, clock, () => new Lent(server));
+        crashes.Start();
+        preferences.Update(settings => settings with { OfflineMode = true });
+        Assert.True(crashes.Crash(new InvalidOperationException("SENTINEL-KEPT")));
+        var file = KeypasteHome.SettingsPath(home.Path);
+        var written = File.ReadAllText(file);
+
+        if (broken)
+        {
+            File.WriteAllText(file, "[[settings]\nhalf an edit");
+        }
+
+        Assert.Equal(broken ? DesktopPreferences.NotKeptUnread : null, crashes.SetSending(false));
+        Assert.Empty(crashes.Waiting());
+
+        File.WriteAllText(file, broken ? written : File.ReadAllText(file));
+        Assert.Null(preferences.Update(settings => settings with { OfflineMode = false }));
+        clock.Advance(TimeSpan.FromHours(3));
+        Assert.False(crashes.HasSender);
+        Assert.Empty(server.Requests);
+    }
+
     /// <summary>The server behind a handler the sender may dispose.</summary>
     private sealed class Lent(HttpMessageHandler inner) : HttpMessageHandler
     {

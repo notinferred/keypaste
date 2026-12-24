@@ -406,7 +406,9 @@ internal sealed partial class App : Application, IDisposable
     internal Func<string, InternetAccess, IAppUpdater?>? UpdaterFor { get; init; }
 
     /// <summary>The websites' icons an unlocked vault shows; the icon library's when <c>Program</c> starts the app, none unless a test gives them, so no test reaches icons.notinferred.com.</summary>
-    internal Func<DesktopPreferences, TimeProvider, Action<Action>, SiteIcons>? SiteIconsFor { get; init; }
+    internal Func<DesktopPreferences, SiteIconLimits, TimeProvider, Action<Action>, SiteIcons>? SiteIconsFor { get; init; }
+
+    private readonly SiteIconLimits _siteIconLimits = new();
 
     /// <summary>How the running copy was installed, which Settings names when it can't update itself; Core's when <c>Program</c> starts the app.</summary>
     internal Func<InstallRoute>? RouteFor { get; init; }
@@ -1813,7 +1815,7 @@ internal sealed partial class App : Application, IDisposable
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
-            SiteIcons = SiteIconsFor?.Invoke(_preferences!, Clock, action => Dispatcher.UIThread.Post(action)),
+            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, action => Dispatcher.UIThread.Post(action)),
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),

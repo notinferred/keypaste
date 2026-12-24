@@ -5,6 +5,7 @@ using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Session;
 using Keypaste.Desktop.ViewModels.Settings;
 using Xunit;
 
@@ -162,6 +163,96 @@ public sealed class SettingsViewModelTests
         var expected = AppSettings.Default with { IdleTimeoutSeconds = 900, LockOnSleep = false };
         Assert.Equal(expected, AppSettings.Load(file));
         Assert.Equal(expected, preferences.Current);
+        Assert.DoesNotContain("offline_mode", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.DoesNotContain("send_crash_reports", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    /// <summary>A file that breaks while the app runs can't keep it sending: turning Offline mode on, or a sender off, holds for the run and says it wasn't saved.</summary>
+    [Fact]
+    public void A_change_that_stops_sending_holds_for_the_run_when_app_toml_breaks_and_one_that_starts_it_is_refused()
+    {
+        const string Broken = "[[settings]\nhalf an edit";
+        const string NotKept = "keypaste can't read app.toml, its settings file, so that change will not survive a restart. Correct or delete the file, then change it again.";
+        using var fixture = new TempVault();
+        var file = KeypasteHome.SettingsPath(fixture.Home);
+        var preferences = new DesktopPreferences(fixture.Home);
+        File.WriteAllText(file, Broken);
+        var told = 0;
+        preferences.Changed += (_, _) => told++;
+
+        Assert.Equal(NotKept, preferences.Update(settings => settings with { SendCrashReports = false }));
+        Assert.Equal(NotKept, preferences.Update(settings => settings with { CheckForUpdates = false }));
+        Assert.Equal(NotKept, preferences.Update(settings => settings with { OfflineMode = true }));
+        var stopped = AppSettings.Default with { SendCrashReports = false, CheckForUpdates = false, OfflineMode = true };
+        Assert.Equal((stopped, 3), (preferences.Current, told));
+        Assert.True(preferences.Internet.IsOffline);
+
+        Assert.Equal(DesktopPreferences.NotRead, preferences.Update(settings => settings with { SendCrashReports = true }));
+        Assert.Equal(DesktopPreferences.NotRead, preferences.Update(settings => settings with { CheckForUpdates = true }));
+        Assert.Equal(DesktopPreferences.NotRead, preferences.Update(settings => settings with { OfflineMode = false }));
+        Assert.Equal(DesktopPreferences.NotRead, preferences.Update(settings => settings with { LockOnSleep = false }));
+        Assert.Equal((stopped, 3), (preferences.Current, told));
+        Assert.Equal(Broken, File.ReadAllText(file));
+    }
+
+    /// <summary>Deleting the file, as the notice says to, turns nothing the person stopped back on: what the app runs as is written again, whatever writes first.</summary>
+    [Theory]
+    [InlineData("change")]
+    [InlineData("record")]
+    [InlineData("settings opened")]
+    [InlineData("unlock")]
+    public void A_deleted_app_toml_is_written_again_with_what_the_app_runs_as(string writer)
+    {
+        using var fixture = new TempVault();
+        var file = KeypasteHome.SettingsPath(fixture.Home);
+        File.WriteAllText(file, "[[settings]]\nidle_timeout_seconds = 900\nsend_crash_reports = 0\n");
+        var preferences = new DesktopPreferences(fixture.Home);
+        File.WriteAllText(file, "[[settings]\nhalf an edit");
+        preferences.Update(settings => settings with { OfflineMode = true });
+        File.Delete(file);
+
+        switch (writer)
+        {
+            case "change":
+                Assert.Null(preferences.Update(settings => settings with { LockOnSleep = false }));
+                break;
+            case "record":
+                Assert.True(preferences.Record(settings => settings with { CloseAsked = true }));
+                break;
+            case "settings opened":
+                preferences.ReadAgain();
+                break;
+            default:
+                AppVaultSession NewSession() => new(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+#pragma warning disable CA2000 // The open vaults own the session.
+                using (var vaults = new OpenVaults(NewSession(), NewSession, (_, session) => new AppAuthority(session, approverOverride: null, () => new NobodyToAsk()), preferences: preferences))
+#pragma warning restore CA2000
+                using (var master = TempVault.Secret(TempVault.Password))
+                {
+                    Assert.Equal(UnlockOutcome.Opened, vaults.InView.Session.TryUnlock(fixture.Path_, master.Value));
+                }
+
+                Assert.Single(AppSettings.Load(file).AccountVaults);
+                break;
+        }
+
+        var next = AppSettings.Load(file);
+        Assert.Equal((true, false, 900), (next.OfflineMode, next.SendCrashReports, next.IdleTimeoutSeconds));
+    }
+
+    /// <summary>What was only assumed of a file never read isn't saved once the file is deleted either.</summary>
+    [Fact]
+    public void A_deleted_app_toml_that_never_read_leaves_the_defaults_and_the_change_alone()
+    {
+        using var fixture = new TempVault();
+        var file = KeypasteHome.SettingsPath(fixture.Home);
+        File.WriteAllText(file, "[[settings]]\nidle_timeout_seconds = ");
+        var preferences = new DesktopPreferences(fixture.Home);
+        File.Delete(file);
+
+        Assert.Null(preferences.Update(settings => settings with { LockOnSleep = false }));
+
+        Assert.Equal(AppSettings.Default with { LockOnSleep = false }, AppSettings.Load(file));
         Assert.DoesNotContain("offline_mode", File.ReadAllText(file), StringComparison.Ordinal);
         Assert.DoesNotContain("send_crash_reports", File.ReadAllText(file), StringComparison.Ordinal);
     }

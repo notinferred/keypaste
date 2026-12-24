@@ -29,11 +29,10 @@ internal sealed class SiteIcons : IDisposable
     /// <summary>The most requests in any minute: the library refuses past about 300 from one address, which other computers may share.</summary>
     internal const int PerMinute = 200;
 
-    private static readonly TimeSpan _minute = TimeSpan.FromMinutes(1);
-
     private readonly SiteIconClient _client;
     private readonly IDisposable? _transport;
     private readonly DesktopPreferences _preferences;
+    private readonly SiteIconLimits _limits;
     private readonly TimeProvider _clock;
     private readonly Action<Action> _post;
     private readonly CancellationTokenSource _closed = new();
@@ -46,25 +45,24 @@ internal sealed class SiteIcons : IDisposable
     private readonly List<Waiting> _waiting = [];
     private readonly HashSet<string> _underWay = new(StringComparer.Ordinal);
 
-    // When each request of the last minute was sent, the oldest first.
-    private readonly Queue<DateTimeOffset> _sent = new();
     // When a site that failed may be asked for again.
     private readonly Dictionary<string, DateTimeOffset> _failed = new(StringComparer.Ordinal);
     private int _locks;
-    private DateTimeOffset _notBefore = DateTimeOffset.MinValue;
     private bool _disposed;
 
     /// <summary>Asks one library, on the UI thread.</summary>
     /// <param name="client">The library.</param>
     /// <param name="preferences">The app's settings, whose Offline mode holds every request.</param>
+    /// <param name="limits">The app's count of what it asked, which outlives this.</param>
     /// <param name="clock">The clock the waits run on.</param>
     /// <param name="post">Runs an action on the UI thread.</param>
     /// <param name="transport">What the client sends over, disposed with this.</param>
-    internal SiteIcons(SiteIconClient client, DesktopPreferences preferences, TimeProvider clock, Action<Action> post, IDisposable? transport = null)
+    internal SiteIcons(SiteIconClient client, DesktopPreferences preferences, SiteIconLimits limits, TimeProvider clock, Action<Action> post, IDisposable? transport = null)
     {
         _client = client;
         _transport = transport;
         _preferences = preferences;
+        _limits = limits;
         _clock = clock;
         _post = post;
         _timer = clock.CreateTimer(_ => _post(Ask), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -78,10 +76,10 @@ internal sealed class SiteIcons : IDisposable
     internal static TimeSpan AfterFailure { get; } = TimeSpan.FromMinutes(5);
 
     /// <summary>The icons of the library itself, which only the program people run asks.</summary>
-    internal static SiteIcons FromLibrary(DesktopPreferences preferences, TimeProvider clock, Action<Action> post)
+    internal static SiteIcons FromLibrary(DesktopPreferences preferences, SiteIconLimits limits, TimeProvider clock, Action<Action> post)
     {
         var transport = SiteIconClient.CreateTransport(preferences.Internet);
-        return new SiteIcons(new SiteIconClient(transport, SiteIconClient.Library), preferences, clock, post, transport);
+        return new SiteIcons(new SiteIconClient(transport, SiteIconClient.Library), preferences, limits, clock, post, transport);
     }
 
     /// <summary>Shows the icon of an item's website, at once when it is known, else when it arrives.</summary>
@@ -144,13 +142,7 @@ internal sealed class SiteIcons : IDisposable
         }
 
         var now = _clock.GetUtcNow();
-
-        while (_sent.TryPeek(out var oldest) && now - oldest >= _minute)
-        {
-            _sent.Dequeue();
-        }
-
-        var free = now < _notBefore ? 0 : Math.Min(AtOnce - _underWay.Count, PerMinute - _sent.Count);
+        var free = Math.Min(AtOnce - _underWay.Count, _limits.Free(now));
 
         var ready = _waiting.Where(waiting => !_underWay.Contains(waiting.Asked.Site) && ReadyAt(waiting) <= now)
             .Select(waiting => waiting.Asked.Site)
@@ -160,7 +152,7 @@ internal sealed class SiteIcons : IDisposable
         foreach (var site in ready.Take(free).ToList())
         {
             _underWay.Add(site);
-            _sent.Enqueue(now);
+            _limits.Count(now);
             _ = AskAsync(site, _locks, _closed.Token);
         }
 
@@ -169,10 +161,8 @@ internal sealed class SiteIcons : IDisposable
             return;
         }
 
-        DateTimeOffset[] waits = [earliest, _notBefore, _sent.Count >= PerMinute ? _sent.Peek() + _minute : now];
-
         // With nothing to wait for but a place under way, the next answer asks.
-        if (waits.Max() is var next && next > now)
+        if ((earliest > _limits.Next ? earliest : _limits.Next) is var next && next > now)
         {
             _timer.Change(next - now, Timeout.InfiniteTimeSpan);
         }
@@ -228,7 +218,11 @@ internal sealed class SiteIcons : IDisposable
         if (answer is null)
         {
             var again = _clock.GetUtcNow() + AfterFailure;
-            _notBefore = away ? again : _notBefore;
+
+            if (away)
+            {
+                _limits.Hold(again);
+            }
 
             if (locks == _locks)
             {

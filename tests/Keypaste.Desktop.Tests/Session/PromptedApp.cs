@@ -5,6 +5,7 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -27,13 +28,14 @@ internal sealed class PromptedApp : IAsyncDisposable
         var notices = notifications is null ? null : new RequestNotices(notifications, Clock, inFront ?? (() => false));
 
         _fixture = fixture;
+        Preferences = new DesktopPreferences(fixture.Home);
         Vault = vault;
         Screen = screen ?? new SharedPromptScreen(Clock);
 
         // The authority owns the session, as it does at launch.
 #pragma warning disable CA2000
         Authority = new AppAuthority(
-            new AppVaultSession(CheapKeyDerivation.Policy, Clock, home: fixture.Home),
+            new AppVaultSession(CheapKeyDerivation.Policy, Clock, home: fixture.Home) { Internet = Preferences.Internet },
             null,
             () =>
             {
@@ -63,6 +65,9 @@ internal sealed class PromptedApp : IAsyncDisposable
     internal Func<Core.Ipc.PeerLineage?> ShellPeer { get; set; } = () => Core.Ipc.PipeCaller.Lineage;
 
     internal string Vault { get; }
+
+    /// <summary>The settings the app runs as.</summary>
+    internal DesktopPreferences Preferences { get; }
 
     /// <summary>The keypaste home the app's session reads <c>clients.toml</c> from.</summary>
     internal string Home => _fixture.Home;

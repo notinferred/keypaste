@@ -167,7 +167,9 @@ public sealed partial class BrowserPairingTests
 
         // Offline mode keeps keypaste from asking the extension to reach its browser's store.
         Assert.True((await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token))?.CheckForUpdate);
-        await File.WriteAllTextAsync(KeypasteHome.SettingsPath(app.Home), "[[internet]]\noffline_mode = 1\n", Token);
+        app.Preferences.Update(settings => settings with { OfflineMode = true });
+        // What the app runs as decides, not an edit of the file it takes at its next start.
+        await File.WriteAllTextAsync(KeypasteHome.SettingsPath(app.Home), "[[internet]]\noffline_mode = 0\n", Token);
         Assert.False((await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = older }, Token))?.CheckForUpdate);
         browserFill.UpdateCommand.Press(behind);
         await link.CheckAsync(Check(app, "work laptop") with { ExtensionVersion = expected }, Token);

@@ -556,6 +556,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
             Close(vault);
         }
 
+        _preferences?.PutBack();
         LocalAccount.Hold(session.Home, path);
         Opened?.Invoke(sender, e);
     }

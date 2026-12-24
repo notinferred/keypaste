@@ -824,7 +824,7 @@ internal sealed class SessionHost : IDisposable
                     Audit = audit.Open,
                     AuditPath = auditPath,
                     KeepLogDays = () => Core.Settings.LogRetention.KeptDays(session.Home),
-                    IsOffline = () => Core.Online.InternetAccess.ForHome(session.Home).IsOffline,
+                    IsOffline = () => session.Internet.IsOffline,
                     LockNow = requestLock,
                     Clock = session.Clock,
 

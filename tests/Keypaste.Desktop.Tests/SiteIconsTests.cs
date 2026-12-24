@@ -259,6 +259,58 @@ public sealed class SiteIconsTests
         Assert.Equal(["github.com", "github.com"], library.Asked);
     });
 
+    /// <summary>A lock ends the icons of its unlock, and the library still counts what the app asked before it.</summary>
+    [Fact]
+    public Task The_limit_of_a_minute_holds_across_a_lock() => HeadlessSession.On(() =>
+    {
+        using var home = new TempHome();
+        using var library = new FakeIconLibrary();
+        var preferences = new DesktopPreferences(home.Path);
+
+        using (var before = library.For(preferences))
+        {
+            AskFor(before, "before", SiteIcons.PerMinute);
+            library.Clock.Advance(SiteIcons.Settled);
+            Until(() => library.Asked.Count == SiteIcons.PerMinute && library.UnderWay == 0);
+        }
+
+        using var after = library.For(preferences);
+        AskFor(after, "after", 1);
+        library.Clock.Advance(TimeSpan.FromSeconds(30));
+        RenderedShell.Drain();
+        Assert.Equal(0, library.Limits.Free(library.Clock.GetUtcNow()));
+        Assert.DoesNotContain("after0.com", library.Asked);
+
+        library.Clock.Advance(TimeSpan.FromSeconds(30));
+        Until(() => library.Asked.Contains("after0.com"));
+        Assert.Equal(SiteIcons.PerMinute, library.MostInAMinute);
+    });
+
+    [Fact]
+    public Task The_wait_after_a_refusal_holds_across_a_lock() => HeadlessSession.On(() =>
+    {
+        using var home = new TempHome();
+        using var library = new FakeIconLibrary { Answer = _ => string.Empty, Failure = HttpStatusCode.TooManyRequests };
+        var preferences = new DesktopPreferences(home.Path);
+
+        using (var before = library.For(preferences))
+        {
+            AskFor(before, "before", 1);
+            library.Clock.Advance(SiteIcons.Settled);
+            Until(() => library.Limits.Free(library.Clock.GetUtcNow()) == 0);
+        }
+
+        using var after = library.For(preferences);
+        AskFor(after, "after", 1);
+        library.Clock.Advance(SiteIcons.AfterFailure - TimeSpan.FromSeconds(1));
+        RenderedShell.Drain();
+        Assert.Equal(["before0.com"], library.Asked);
+
+        library.Clock.Advance(TimeSpan.FromSeconds(1));
+        Until(() => library.Asked.Count == 2);
+        Assert.Equal(["before0.com", "after0.com"], library.Asked);
+    });
+
     /// <summary>A lock closes the transport while a request may not have reached it yet, which is no fault to report.</summary>
     [Fact]
     public Task A_request_that_meets_a_closed_transport_at_a_lock_ends_quietly() => HeadlessSession.On(() =>
@@ -358,6 +410,14 @@ public sealed class SiteIconsTests
         foreach (var beside in new Point[] { new(-2, half), new(icon.Size + 1, half), new(half, -2), new(half, icon.Size + 1) })
         {
             Assert.True(frame.LightAt(origin + beside) < 0.3, $"the icon is drawn at {beside}, outside its square");
+        }
+    }
+
+    private static void AskFor(SiteIcons icons, string name, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            icons.Show($"https://{name}{i}.com", _ => { });
         }
     }
 

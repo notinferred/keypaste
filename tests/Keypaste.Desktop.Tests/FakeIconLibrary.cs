@@ -54,11 +54,14 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
     /// <summary>The most requests that were under way at once.</summary>
     internal int MostAtOnce { get; private set; }
 
+    /// <summary>The app's count of what it asked, one for every unlock.</summary>
+    internal SiteIconLimits Limits { get; } = new();
+
     /// <summary>The app's icons asked of this library, through the app's own way to the internet.</summary>
     internal SiteIcons For(DesktopPreferences preferences)
     {
         var over = preferences.Internet.Over(this);
-        return new SiteIcons(new SiteIconClient(over, new Uri("https://icons.example.com/")), preferences, Clock, action => Dispatcher.UIThread.Post(action), over);
+        return new SiteIcons(new SiteIconClient(over, new Uri("https://icons.example.com/")), preferences, Limits, Clock, action => Dispatcher.UIThread.Post(action), over);
     }
 
     /// <summary>Leaves every request without its answer until <see cref="Release"/>.</summary>
