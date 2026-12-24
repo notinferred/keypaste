@@ -171,11 +171,14 @@ public sealed class RunSessionTests : IDisposable
         Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open", _harness.Err, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void With_the_vault_held_by_an_app_that_never_answers_the_run_never_says_no_app_has_it()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_an_app_that_never_answers_the_run_never_says_no_app_has_the_vault(bool holds)
     {
-        using var held = _harness.HoldAsTheApp();
-        using var app = new NamedPipeServerStream(LockedAppEndpoint.NameFor(held.Vault), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        using var held = holds ? _harness.HoldAsTheApp() : null;
+        var vault = VaultIdentity.Of(KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]), _harness.VaultPath);
+        using var app = new NamedPipeServerStream(LockedAppEndpoint.NameFor(vault), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
         _harness.AssertExit(ExitCode.InternalError, Run("dev"));
 

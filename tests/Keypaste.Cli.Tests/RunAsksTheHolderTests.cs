@@ -379,13 +379,15 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.Contains("can't reach the keypaste app", _harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>An app that takes the connection, says nothing and has the vault is no closed app, so the run asks for no password unless told to.</summary>
-    [Fact]
-    public void With_the_vault_held_by_an_app_that_never_answers_a_plain_run_says_so_and_asks_no_password_T7()
+    /// <summary>An app that takes the connection and says nothing is no closed app, whether or not it holds the vault, which a locked one doesn't, so the run asks for no password unless told to.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_an_app_that_never_answers_a_plain_run_says_so_and_asks_no_password_T7(bool holds)
     {
         _harness.Prompt.Enqueue(_master);
 
-        using (Hold(OwnerKind.DesktopApp))
+        using (holds ? Hold(OwnerKind.DesktopApp) : null)
         using (new NamedPipeServerStream(LockedName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
         {
             _harness.AssertExit(ExitCode.InternalError, Run());
@@ -415,8 +417,9 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
     }
 
+    /// <summary>An app that answers as locked and keeps the vault, listening for no wait, is open, so the run asks for no password unless told to.</summary>
     [Fact]
-    public async Task A_holder_with_the_vault_locked_leaves_a_plain_run_to_the_master_password()
+    public async Task A_holder_that_answers_as_locked_and_keeps_the_vault_refuses_a_plain_run_and_asks_no_password_T7()
     {
         await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
         owner.Lifetime.End();
@@ -424,11 +427,57 @@ public sealed class RunAsksTheHolderTests : IDisposable
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(0, Run());
+            _harness.AssertExit(ExitCode.InternalError, Run());
         }
 
-        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"the keypaste app still has {_harness.VaultPath}; unlock it there and run this again, or use --no-session to type the password here, so nothing was started", _harness.Err, StringComparison.Ordinal);
         Assert.Null(owner.Channel.Last);
+    }
+
+    /// <summary>Just after a lock the app still saves and may not listen for waits yet, so the run gives it a moment and then waits on its unlock screen.</summary>
+    [Fact]
+    public async Task A_holder_that_listens_a_moment_after_it_answers_as_locked_has_a_plain_run_wait_on_its_unlock_screen_T7()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        owner.Lifetime.End();
+        _harness.Prompt.Enqueue(_master);
+        var clock = new ManualClock();
+        var waiting = new WaitingToUnlock(clock);
+        using var held = Hold(OwnerKind.DesktopApp);
+
+        var running = Task.Run(Run0, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        Assert.False(running.IsCompleted, "the run ended before the app listened");
+        using var app = LockedApp(waiting, _ => clock.Advance(WaitingToUnlock.Expiry));
+
+        _harness.AssertExit(ExitCode.InternalError, await running);
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains("waiting up to 45 s", _harness.Err, StringComparison.Ordinal);
+
+        int Run0() => Run();
+    }
+
+    /// <summary>An app that answers as locked and then lets the vault go, listening nowhere, has quit, so the run asks for the password here.</summary>
+    [Fact]
+    public async Task A_holder_that_answers_as_locked_and_then_quits_leaves_a_plain_run_to_the_master_password()
+    {
+        await using var owner = Owner(ApprovalAnswer.ApprovedOnce);
+        owner.Lifetime.End();
+        _harness.Prompt.Enqueue(_master);
+        var held = Hold(OwnerKind.DesktopApp);
+
+        var running = Task.Run(Run0, TestContext.Current.CancellationToken);
+        await Task.Delay(700, TestContext.Current.CancellationToken);
+        held.Dispose();
+
+        _harness.AssertExit(0, await running);
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+
+        int Run0() => Run();
     }
 
     [Fact]
