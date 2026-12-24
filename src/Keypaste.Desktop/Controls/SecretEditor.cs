@@ -185,7 +185,7 @@ internal sealed class SecretEditor : Control
         paste.Click += (_, _) => Paste();
         var select = new MenuItem { Header = Strings.SelectAll };
         select.Click += (_, _) => SelectAll();
-        ContextMenu = new ContextMenu
+        var menu = new PointerMenu
         {
             Items =
             {
@@ -195,11 +195,12 @@ internal sealed class SecretEditor : Control
                 select,
             },
         };
-        ContextMenu.Opening += (_, _) =>
+        menu.Opening += (_, _) =>
         {
             paste.IsEnabled = CanPaste;
             select.IsEnabled = Length > 0;
         };
+        ContextFlyout = menu;
     }
 
     /// <summary>The person pressed Return: the row keeps the edit.</summary>

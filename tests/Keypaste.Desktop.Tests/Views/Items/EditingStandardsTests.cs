@@ -136,7 +136,7 @@ public sealed class EditingStandardsTests
         WindowInput.Type(shell.Window, "typed");
         RenderedShell.Drain();
 
-        var items = Assert.IsType<ContextMenu>(editor.ContextMenu).Items.OfType<MenuItem>().ToList();
+        var items = Assert.IsType<PointerMenu>(editor.ContextFlyout).Items.OfType<MenuItem>().ToList();
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Cut).IsEnabled);
         Assert.False(items.Single(item => (string?)item.Header == Resources.Strings.Copy).IsEnabled);
         Assert.Contains(items, item => (string?)item.Header == Resources.Strings.Paste);

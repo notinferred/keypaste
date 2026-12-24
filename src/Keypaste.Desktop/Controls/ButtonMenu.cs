@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
@@ -38,6 +39,7 @@ internal sealed class ButtonMenu : MenuFlyout
             presenter.ItemsSource = choices;
         }
 
-        Popover.Place(this, Gap);
+        // The gap is part of the page, so it grows with the zoom; Avalonia adds an offset as written.
+        VerticalOffset = Gap * (Target is { } button && TopLevel.GetTopLevel(button) is { } window && button.TransformToVisual(window) is { } drawn ? drawn.M22 : 1);
     }
 }

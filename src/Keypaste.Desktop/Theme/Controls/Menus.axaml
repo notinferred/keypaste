@@ -8,7 +8,7 @@
   <Styles.Resources>
     <!-- Grouped choices and tips use the same frame as the popups that leave the keyboard in an editor. -->
     <ControlTheme x:Key="{x:Type FlyoutPresenter}" TargetType="FlyoutPresenter" BasedOn="{StaticResource {x:Type FlyoutPresenter}}">
-      <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
+      <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
       <Setter Property="ClipToBounds" Value="False" />
       <Setter Property="Template">
         <ControlTemplate>
@@ -32,8 +32,7 @@
       <Style Selector="^">
         <Setter Property="CornerRadius" Value="{StaticResource KpRadiusCard}" />
         <Setter Property="MinWidth" Value="{StaticResource KpMenuBoxMinWidth}" />
-        <!-- Avalonia leaves a popup's margin out as it places it, so the menu stands where it would without the room its shadow takes. -->
-        <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />
+        <Setter Property="ctl:ShadowRoom.Of" Value="{StaticResource KpMenuShadowRoom}" />
         <Setter Property="ClipToBounds" Value="False" />
       </Style>
       <Style Selector="^ /template/ Border#LayoutRoot">
@@ -167,6 +166,10 @@
   <!-- A popup drawn in the window casts its shadow past its own box. -->
   <Style Selector="OverlayPopupHost, OverlayPopupHost /template/ LayoutTransformControl">
     <Setter Property="ClipToBounds" Value="False" />
+  </Style>
+  <!-- A popup's own window takes a press on the shadow's room only where it draws something, and that press closes the menu. -->
+  <Style Selector="PopupRoot">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
   <Style Selector="Border.popover">
     <Setter Property="Background" Value="{DynamicResource KpSurface}" />

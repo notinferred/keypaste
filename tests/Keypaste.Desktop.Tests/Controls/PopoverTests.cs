@@ -1,6 +1,8 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -156,49 +158,110 @@ public sealed class PopoverTests
         Assert.Empty(project.Paste.Rows);
     });
 
+    /// <summary>
+    /// At every zoom, in the middle and at each edge of the screen, a menu's box touches its button on the side it opens or the one it turns to
+    /// for want of room, lines up with an end or the middle of the button, covers none of it and stays on the screen.
+    /// </summary>
     [Theory]
-    [InlineData(100, PlacementMode.BottomEdgeAlignedLeft)]
-    [InlineData(200, PlacementMode.BottomEdgeAlignedLeft)]
-    [InlineData(200, PlacementMode.BottomEdgeAlignedRight)]
-    [InlineData(200, PlacementMode.LeftEdgeAlignedBottom)]
-    [InlineData(200, PlacementMode.Bottom)]
-    public Task A_flyout_stays_against_its_button_at_the_windows_zoom(int percent, PlacementMode placement) => HeadlessSession.On(() =>
-    {
-        InterfaceZoom.Set(percent);
-        var tip = new Popover { Placement = placement, Content = new TextBlock { Text = "Details" } };
-        var button = new Button { Content = "Learn more", Flyout = tip, Margin = new Thickness(300, 150, 0, 0) };
-        var window = new Window { Width = 1150, Height = 800, Content = new ZoomFrame(new Canvas { Children = { button } }) };
-        try
+    [MemberData(nameof(PlacementsAndZooms))]
+    public Task A_menu_stands_against_its_button_at_every_zoom(PlacementMode placement, int percent) => HeadlessSession.On(() =>
+        AtEverySpot(percent, (window, button, spot) =>
         {
-            window.Show();
+            var menu = new ButtonMenu { Placement = placement };
+            Fill(menu);
+            menu.ShowAt(button);
             WindowInput.Drain();
+            var card = OnScreen(Card(menu));
+            var anchor = OnScreen(button);
+            var screen = Limits(window);
+            var beside = placement is PlacementMode.RightEdgeAlignedTop or PlacementMode.LeftEdgeAlignedBottom;
+            var (first, second) = placement switch
+            {
+                PlacementMode.Top => (anchor.Y - card.Height, anchor.Bottom),
+                PlacementMode.RightEdgeAlignedTop => (anchor.Right, anchor.X - card.Width),
+                PlacementMode.LeftEdgeAlignedBottom => (anchor.X - card.Width, anchor.Right),
+                _ => (anchor.Bottom, anchor.Y - card.Height),
+            };
+            var fits = beside ? first >= screen.X && first + card.Width <= screen.Right : first >= screen.Y && first + card.Height <= screen.Bottom;
+            Near(fits ? first : second, beside ? card.X : card.Y, $"{spot} opens away from its button");
+            Assert.True(screen.Inflate(1).Contains(card), $"{spot} leaves the screen: {card}");
+            var (start, end, low, high) = beside ? (card.Y, card.Bottom, anchor.Y, anchor.Bottom) : (card.X, card.Right, anchor.X, anchor.Right);
+            var (least, most) = beside ? (screen.Y, screen.Bottom) : (screen.X, screen.Right);
+            Assert.True(
+                new[] { start - low, end - high, ((start + end) - (low + high)) / 2, start - least, end - most }.Any(off => Math.Abs(off) <= 1),
+                $"{spot} lines up with neither its button nor the screen: {card} at {anchor}");
+            menu.Hide();
+        }));
+
+    public static TheoryData<PlacementMode, int> PlacementsAndZooms()
+    {
+        var cases = new TheoryData<PlacementMode, int>();
+
+        foreach (var placement in new[] { PlacementMode.BottomEdgeAlignedLeft, PlacementMode.BottomEdgeAlignedRight, PlacementMode.Bottom, PlacementMode.Top, PlacementMode.RightEdgeAlignedTop, PlacementMode.LeftEdgeAlignedBottom })
+        {
+            foreach (var percent in new[] { 100, 150, 200 })
+            {
+                cases.Add(placement, percent);
+            }
+        }
+
+        return cases;
+    }
+
+    /// <summary>A menu's own window ends its box where the box is drawn: what lies round it is the shadow's room at the zoom, on every side.</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(200)]
+    public Task A_menu_keeps_its_shadows_room_on_every_side_at_every_zoom(int percent) => HeadlessSession.On(() =>
+        AtEverySpot(percent, (window, button, spot) =>
+        {
+            var tip = new Popover { Placement = PlacementMode.BottomEdgeAlignedLeft, Content = new TextBlock { Text = "Details" } };
             tip.ShowAt(button);
             WindowInput.Drain();
-            var card = Menus.Presenter(tip).GetVisualDescendants().OfType<Border>().Single(part => part.Name == "LayoutRoot");
-            var anchor = placement switch
-            {
-                PlacementMode.Bottom => button.Bounds.Width / 2,
-                PlacementMode.BottomEdgeAlignedRight => button.Bounds.Width,
-                _ => 0,
-            };
-            var edge = placement switch
-            {
-                PlacementMode.Bottom => new Point(card.Bounds.Width / 2, 0),
-                PlacementMode.BottomEdgeAlignedRight => new Point(card.Bounds.Width, 0),
-                PlacementMode.LeftEdgeAlignedBottom => new Point(card.Bounds.Width, card.Bounds.Height),
-                _ => default,
-            };
-            var under = button.PointToScreen(new Point(anchor, button.Bounds.Height));
-            var aligned = card.PointToScreen(edge);
-            Assert.InRange(aligned.X, under.X - 1, under.X + 1);
-            Assert.InRange(aligned.Y, under.Y - 1, under.Y + 1);
-        }
-        finally
+            var card = Card(tip);
+            Visual drawn = card.GetVisualAncestors().First(host => host is PopupRoot or OverlayPopupHost);
+            var box = new Rect(card.TranslatePoint(default, drawn)!.Value, card.Bounds.Size * (percent / 100d));
+            var room = (Thickness)button.FindResource("KpMenuShadowRoom")! * (percent / 100d);
+            Near(room.Left, box.X, spot);
+            Near(room.Top, box.Y, spot);
+            Near(room.Right, drawn.Bounds.Width - box.Right, spot);
+            Near(room.Bottom, drawn.Bounds.Height - box.Bottom, spot);
+            tip.Hide();
+        }));
+
+    /// <summary>The room round a menu is its own window, so a press on the shadow closes the menu as one anywhere else outside it does.</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    public Task A_press_on_a_menus_shadow_closes_it(int percent) => HeadlessSession.On(() =>
+        AtEverySpot(percent, (window, button, spot) =>
         {
-            window.Close();
-            InterfaceZoom.Set(100);
-        }
-    });
+            foreach (var side in new[] { new Vector(-20, 0), new Vector(0, -20), new Vector(1, 0), new Vector(0, 1) })
+            {
+                var menu = new ButtonMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
+                Fill(menu);
+                menu.ShowAt(button);
+                WindowInput.Drain();
+                var card = Card(menu);
+                var drawn = TopLevel.GetTopLevel(card)!;
+                var at = side.X < 0 || side.Y < 0
+                    ? new Point(card.Bounds.Width / 2 * (side.X < 0 ? 0 : 1), card.Bounds.Height / 2 * (side.Y < 0 ? 0 : 1)) + side
+                    : new Point(card.Bounds.Width * (side.X > 0 ? 1 : 0.5), card.Bounds.Height * (side.Y > 0 ? 1 : 0.5)) + (side * 20);
+                var pressed = card.TranslatePoint(at, drawn)!.Value;
+
+                // Drawn in the window, a menu at its edge has shadow no pointer reaches.
+                if (new Rect(drawn.ClientSize).Contains(pressed))
+                {
+                    drawn.MouseDown(pressed, MouseButton.Left);
+                    WindowInput.Drain();
+                    Menus.WaitOutTheExit(menu);
+                    Assert.False(menu.IsOpen, $"{spot} stays open at a press {side} off its box");
+                }
+
+                menu.Hide();
+            }
+        }));
 
     [Fact]
     public Task Nothing_cuts_a_menus_shadow() => HeadlessSession.On(() =>
@@ -218,35 +281,109 @@ public sealed class PopoverTests
                 $"{ancestor.GetType().Name} cuts the shadow"));
     });
 
+    /// <summary>A corner of a secondary click's menu is at the pointer wherever on the screen the click is.</summary>
     [Theory]
     [InlineData(100)]
+    [InlineData(150)]
     [InlineData(200)]
-    public Task A_secondary_clicks_menu_opens_at_the_pointer_at_the_windows_zoom(int percent) => HeadlessSession.On(() =>
-    {
-        InterfaceZoom.Set(percent);
-        var box = new Border { Background = Brushes.Black, Width = 200, Height = 40, Margin = new Thickness(20, 50, 0, 0), ContextFlyout = new PointerMenu { Items = { new MenuItem { Header = "Copy" } } } };
-        var window = new Window { Width = 1150, Height = 800, Content = new ZoomFrame(new Canvas { Children = { box } }) };
-        try
+    public Task A_secondary_clicks_menu_opens_at_the_pointer_at_every_zoom(int percent) => HeadlessSession.On(() =>
+        AtEverySpot(percent, (window, button, spot) =>
         {
-            window.Show();
-            WindowInput.Drain();
-            var at = box.TranslatePoint(new Point(50, 20), window)!.Value;
+            var menu = new PointerMenu();
+            Fill(menu);
+            button.ContextFlyout = menu;
+            var at = button.TranslatePoint(new Point(20, 15), window)!.Value;
             window.MouseDown(at, MouseButton.Right);
             window.MouseUp(at, MouseButton.Right);
             WindowInput.Drain();
-            var card = Menus.Presenter((MenuFlyout)box.ContextFlyout).GetVisualDescendants().OfType<Border>().Single(part => part.Name == "LayoutRoot");
-            var corner = card.PointToScreen(default);
+            var card = OnScreen(Card(menu));
             var pressed = window.PointToScreen(at);
-            Assert.InRange(corner.X, pressed.X - 2, pressed.X + 2);
-            Assert.InRange(corner.Y, pressed.Y - 2, pressed.Y + 2);
+            Assert.True(Math.Min(Math.Abs(card.X - pressed.X), Math.Abs(card.Right - pressed.X)) <= 2, $"{spot} opens beside the pointer: {card} at {pressed}");
+            Assert.True(Math.Min(Math.Abs(card.Y - pressed.Y), Math.Abs(card.Bottom - pressed.Y)) <= 2, $"{spot} opens off the pointer's line: {card} at {pressed}");
+            Assert.True(Limits(window).Inflate(1).Contains(card), $"{spot} leaves the screen: {card}");
+            menu.Hide();
+        }));
+
+    // A window as large as the screen, so its edges are the ones a menu turns at.
+    private static void AtEverySpot(int percent, Action<Window, Button, string> check)
+    {
+        InterfaceZoom.Set(percent);
+        try
+        {
+            var zoom = percent / 100d;
+            var probe = new Window();
+            var size = Limits(probe).Size / zoom;
+            foreach (var (spot, x, y) in new[]
+            {
+                ("mid", (size.Width / 2) - 20, (size.Height / 2) - 15),
+                ("top left", 4, 4),
+                ("top right", size.Width - 44, 4),
+                ("bottom left", 4, size.Height - 34),
+                ("bottom right", size.Width - 44, size.Height - 34),
+                ("low", size.Width / 2, size.Height - 150),
+            })
+            {
+                var button = new Button { Width = 40, Height = 30, Content = "x" };
+                Canvas.SetLeft(button, x);
+                Canvas.SetTop(button, y);
+                var window = new Window { Width = size.Width * zoom, Height = size.Height * zoom, Content = new ZoomFrame(new Canvas { Children = { button } }) };
+                window.Show();
+                WindowInput.Drain();
+                var platform = PopupOptions(window);
+
+                var usual = platform.OverlayPopups;
+                try
+                {
+                    // The app's menus are windows of their own; where a platform gives none, Avalonia draws them in the window.
+                    foreach (var drawnInWindow in new[] { false, true })
+                    {
+                        platform.OverlayPopups = drawnInWindow;
+                        check(window, button, drawnInWindow ? $"{spot}, in the window" : spot);
+                        WindowInput.Drain();
+                    }
+                }
+                finally
+                {
+                    platform.OverlayPopups = usual;
+                }
+
+                window.Close();
+                WindowInput.Drain();
+            }
         }
         finally
         {
-            box.ContextFlyout.Hide();
-            window.Close();
             InterfaceZoom.Set(100);
         }
-    });
+    }
+
+    // The headless platform keeps its options to itself, and every window of the run shares them.
+    private static AvaloniaHeadlessPlatformOptions PopupOptions(Window window)
+    {
+        var platform = typeof(TopLevel).GetProperty("PlatformImpl")!.GetValue(window)!;
+        return (AvaloniaHeadlessPlatformOptions)platform.GetType().GetField("_options", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(platform)!;
+    }
+
+    private static void Fill(MenuFlyout menu)
+    {
+        for (var choice = 1; choice <= 5; choice++)
+        {
+            menu.Items.Add(new MenuItem { Header = $"Choice number {choice}" });
+        }
+    }
+
+    private static Border Card(PopupFlyoutBase flyout) => Menus.Presenter(flyout).GetVisualDescendants().OfType<Border>().Single(part => part.Name == "LayoutRoot");
+
+    private static Rect Limits(Window window) => window.Screens.Primary!.WorkingArea.ToRect(1);
+
+    private static Rect OnScreen(Control control)
+    {
+        var from = control.PointToScreen(default);
+        var to = control.PointToScreen(new Point(control.Bounds.Width, control.Bounds.Height));
+        return new Rect(from.X, from.Y, to.X - from.X, to.Y - from.Y);
+    }
+
+    private static void Near(double wanted, double got, string what) => Assert.True(Math.Abs(wanted - got) <= 1, $"{what}: {got}, not {wanted}");
 
     private static Button Option(Control presenter, FieldType type) => presenter.GetVisualDescendants().OfType<Button>()
         .Single(button => button.DataContext is FieldTypeOption option && option.Type == type);
