@@ -926,8 +926,6 @@
   <!-- A field's row (ctl:FieldRow): its label in a fixed column, its value from one x after it, quiet actions and an optional detail under the label; the
        row's variants and states are classes and pseudo-classes in Theme/Patterns/Groups.axaml, where every screen's rows are described. -->
   <ControlTheme x:Key="{x:Type ctl:FieldRow}" TargetType="ctl:FieldRow">
-    <!-- The whole row takes the pointer, the space between its name and its value too. -->
-    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Margin" Value="{DynamicResource KpFieldRowMargin}" />
     <Setter Property="MinHeight" Value="{DynamicResource KpFieldHeight}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -936,7 +934,7 @@
       <ControlTemplate>
         <Border Name="Surface" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
         <Panel>
-        <Border Name="Fill" IsHitTestVisible="False" />
+        <Border Name="Fill" />
         <Border Name="ErrorFocus" IsHitTestVisible="False" />
         <Border Name="Rule" Height="{DynamicResource KpHairlineHeight}" VerticalAlignment="Top" Background="{DynamicResource KpLine}" IsVisible="False" />
         <Grid Name="Columns" RowDefinitions="Auto,Auto" Margin="{DynamicResource KpFieldRowColumnsMargin}">

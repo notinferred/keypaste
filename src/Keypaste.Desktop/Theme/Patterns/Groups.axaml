@@ -337,6 +337,9 @@
     <Setter Property="MinHeight" Value="{StaticResource KpRowButtonHeight}" />
     <Setter Property="Height" Value="{StaticResource KpRowButtonHeight}" />
   </Style>
+  <Style Selector="ctl|FieldRow.boxed.reveals-actions">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector="ctl|FieldRow.boxed.reveals-actions:pointerover">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>

@@ -228,6 +228,37 @@ public sealed class OneTimeCodeRowTests
         AutomationSurface.AssertNothingExposes(shell.Window, _fieldSetup);
     });
 
+    /// <summary>A click on the empty part of the row, or on the lit end past it, copies the code; a press that moves away is a drag, even one that comes back.</summary>
+    [Theory]
+    [InlineData(0.31, 0, false, 1)]
+    [InlineData(0.31, 3, false, 1)]
+    [InlineData(-0.01, 0, false, 1)]
+    [InlineData(1.01, 0, false, 1)]
+    [InlineData(0.31, 12, false, 0)]
+    [InlineData(0.31, 12, true, 0)]
+    public Task A_click_on_the_rows_empty_part_copies_and_a_drag_does_not(double share, double moved, bool back, int copies) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-code-drag-", Seed);
+        OpenBox(shell);
+        shell.Frame();
+        var row = Row(shell, Strings.TOTP);
+        var pressed = row.TranslatePoint(new Point(row.Bounds.Width * share, row.Bounds.Height / 2), shell.Window)!.Value;
+        var away = pressed + new Point(moved, 0);
+
+        shell.Window.MouseMove(pressed);
+        shell.Window.MouseDown(pressed, MouseButton.Left);
+        shell.Window.MouseMove(away);
+        if (back)
+        {
+            shell.Window.MouseMove(pressed);
+        }
+
+        shell.Window.MouseUp(back ? pressed : away, MouseButton.Left);
+        shell.Settle();
+
+        Assert.Equal(copies, shell.Clipboard.SetCount);
+    });
+
     private static (EntriesViewModel Entries, FieldRow Row) CopyItemCode(RenderedShell shell, bool hold)
     {
         var entries = OpenBox(shell);

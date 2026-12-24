@@ -84,13 +84,14 @@ public sealed class ItemPaneKeyboardTests
         var fill = row.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "Fill" && part.TemplatedParent == row);
         var hover = row.FindResource(row.ActualThemeVariant, "KpFillHover");
         WindowInput.Leave(shell.Window);
-        Assert.Null(fill.Background);
+        Assert.NotEqual(hover, fill.Background);
 
-        foreach (var share in new[] { 0.02, 0.2, 0.31, 0.5, 0.7 })
+        var width = row.Bounds.Width;
+        foreach (var x in new[] { -6, width * 0.02, width * 0.2, width * 0.31, width * 0.5, width * 0.7, width + 6 })
         {
             WindowInput.Leave(shell.Window);
-            shell.Window.MouseMove(row.TranslatePoint(new Point(row.Bounds.Width * share, row.Bounds.Height / 2), shell.Window)!.Value);
-            Assert.True(row.IsPointerOver, $"{share} of the way along, the row has no pointer");
+            shell.Window.MouseMove(row.TranslatePoint(new Point(x, row.Bounds.Height / 2), shell.Window)!.Value);
+            Assert.True(row.IsPointerOver, $"{x} along its {width}, the row has no pointer");
             Assert.Equal(hover, fill.Background);
         }
 
@@ -106,6 +107,43 @@ public sealed class ItemPaneKeyboardTests
         Assert.Equal(fill.CornerRadius, line.CornerRadius);
         Assert.Equal(1, line.BoxShadow.Count);
         Assert.Equal((1, true), (line.BoxShadow[0].Spread, line.BoxShadow[0].IsInset));
+    });
+
+    /// <summary>A press on the empty part of a row being typed in, an edited item's or New item's, leaves the keyboard in its field.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_press_beside_the_field_being_typed_in_leaves_the_keyboard_in_it(bool newItem) => HeadlessSession.On(() =>
+    {
+        using var shell = Open();
+        if (newItem)
+        {
+            ((EntriesViewModel)shell.Shell.Content!).BeginAddCommand.Execute(null);
+        }
+        else
+        {
+            Detail(shell).EditCommand.Press();
+        }
+
+        RenderedShell.Drain();
+        shell.Frame();
+
+        var row = Row(shell, "Username");
+        Assert.Contains(newItem ? "draft" : "editing", row.Classes);
+        var field = row.GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible);
+        WindowInput.Click(shell.Window, field);
+
+        var label = row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label");
+        var start = label.TranslatePoint(new Point(label.Bounds.Width, 0), row)!.Value.X;
+        var end = field.TranslatePoint(default, row)!.Value.X;
+        foreach (var x in new[] { -6, (start + end) / 2, row.Bounds.Width + 6 })
+        {
+            var at = row.TranslatePoint(new Point(x, row.Bounds.Height / 2), shell.Window)!.Value;
+            shell.Window.MouseDown(at, MouseButton.Left);
+            shell.Window.MouseUp(at, MouseButton.Left);
+            RenderedShell.Drain();
+            Assert.True(field.IsKeyboardFocusWithin, $"a press {x} along the row took the keyboard from its field");
+        }
     });
 
     private static RenderedShell Open()

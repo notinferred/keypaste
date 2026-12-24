@@ -365,6 +365,14 @@ public sealed class CopyableValueTests
                 Button[] buttons = opens ? [value.RevealToggle, value.OpenButton, value.CopyButton] : [value.RevealToggle, value.CopyButton];
                 Assert.All(buttons.Zip(buttons.Skip(1)), pair => Assert.Equal(4, Left(pair.Second) - Right(pair.First), 0.5));
                 Assert.Equal(end, Right(buttons[^1]), 0.5);
+
+                // With its word gone, a button holds its icon in the middle.
+                Assert.All(buttons.Where(button => !button.GetVisualDescendants().OfType<TextBlock>().Any(word => word.IsEffectivelyVisible)), button =>
+                {
+                    var icon = button.GetVisualDescendants().OfType<KpIcon>().Single(part => part.IsEffectivelyVisible);
+                    Assert.Equal(Left(icon) - Left(button), Right(button) - Right(icon), 0.5);
+                });
+                Assert.True(width > 1000 || buttons.All(button => button.Bounds.Width == 26), "the words fit in the smallest window, so no icon stood alone");
                 var secret = shell.Named<RevealedValue>("CurrentPassword");
                 Assert.True(Right(secret) <= Left(buttons[0]), $"{(shown ? "shown" : "masked")}, the value ends at {Right(secret)}, over the buttons at {Left(buttons[0])}");
             }

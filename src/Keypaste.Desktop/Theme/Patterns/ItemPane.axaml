@@ -169,6 +169,10 @@
     <Setter Property="Margin" Value="{DynamicResource KpFieldRowReach}" />
     <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
   </Style>
+  <!-- The whole lit shape takes the pointer. A row being typed in has none, since a press beside its field would take the keyboard from it. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft) /template/ Border#Fill">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Fill">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
   </Style>

@@ -45,9 +45,10 @@ public sealed class LabelledFieldsTests
     [InlineData("Expires", "Views", false)]
     [InlineData("Days", "Views", true)]
     [InlineData("Views", "Expires", true)]
-    public Task A_sheets_row_labels_the_choice_at_its_end_only_by_its_own_words(string first, string second, bool unlabelled) => HeadlessSession.On(() =>
+    [InlineData(null, "Views", true)]
+    public Task A_sheets_row_labels_the_choice_at_its_end_only_by_its_own_words(string? first, string second, bool unlabelled) => HeadlessSession.On(() =>
     {
-        static Border SheetRow(string label, string name)
+        static Border SheetRow(string label, string? name)
         {
             var choice = new ComboBox { Width = 120, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
             AutomationProperties.SetName(choice, name);
@@ -57,7 +58,7 @@ public sealed class LabelledFieldsTests
         var rows = new StackPanel { Children = { SheetRow("Expires", first), SheetRow("Views", second) } };
         var problems = Problems(new Window { Width = 800, Height = 200, Content = new BoxedTable { Content = rows } });
 
-        Assert.Equal(unlabelled, problems.Contains($"the field {first} has no label above it or beside it"));
+        Assert.Equal(unlabelled, problems.Contains($"the field {first ?? nameof(ComboBox)} has no label above it or beside it"));
     });
 
     [Fact]

@@ -33,6 +33,7 @@
     <Setter Property="Height" Value="{StaticResource KpHoverButtonSize}" />
     <Setter Property="MinHeight" Value="{StaticResource KpHoverButtonSize}" />
     <Setter Property="Padding" Value="{StaticResource KpButtonGhostPadding}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
   </Style>
