@@ -479,7 +479,8 @@ public sealed class FindAccessToolTests
             true,
             [new FoundAccess(new IndexedEntry(new ListedEntry(new EntryName("env/dev", hostile + filler), ["password", hostile], []), ItemKind.Login, null, hostile), [])],
             string.Empty,
-            true) { Matched = 1 };
+            true)
+        { Matched = 1 };
         harness.Approver.Start();
         var client = await harness.StartAsync();
 
