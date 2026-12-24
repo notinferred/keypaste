@@ -68,7 +68,7 @@ public sealed class FieldKitTests
     [MemberData(nameof(Fields))]
     public Task A_value_starts_at_one_place_and_its_row_keeps_its_height_at_rest_hovered_revealed_copied_and_edited(string label) => HeadlessSession.On(() =>
     {
-        var (shell, entries) = OnGithub(_long);
+        var (shell, entries) = OnGithub("Kp-9f3!a_secret");
         using var _ = shell;
         var rest = Measure(shell, label);
         Settle(shell);
@@ -101,11 +101,15 @@ public sealed class FieldKitTests
             ? shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(candidate => candidate.IsEffectivelyVisible && candidate.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" })
             : RowOf(shell, label);
         Assert.Equal(rest.Left, At(shell, CellOf(edited)).Left, 0.5);
-        Assert.Equal(rest.Height, edited.Bounds.Height, 0.5);
+
+        // Beside its type, a secret has less room than where it is read and may take another line.
+        var further = edited.GetVisualDescendants().OfType<SecretEditor>().SingleOrDefault(editor => editor.IsEffectivelyVisible)?.Bounds.Height - 18 ?? 0;
+        Assert.InRange(further, 0, label == "API_TOKEN" ? 18 : 0);
+        Assert.Equal(rest.Height + further, edited.Bounds.Height, 0.5);
     });
 
     [Fact]
-    public Task A_revealed_value_starts_where_its_mask_did_and_a_long_one_is_cut_on_one_line() => HeadlessSession.On(() =>
+    public Task A_revealed_value_starts_where_its_mask_did_and_a_long_one_wraps() => HeadlessSession.On(() =>
     {
         var (shell, _) = OnGithub(_long);
         using var _ = shell;
@@ -115,10 +119,9 @@ public sealed class FieldKitTests
         Settle(shell);
 
         Assert.True(cell.IsRevealed);
-        Assert.Equal(before, At(shell, cell));
-        Assert.True(cell.IsCut, "a value longer than its cell was not cut");
-        Assert.NotNull(ToolTip.GetTip(cell));
-        Assert.IsNotType<string>(ToolTip.GetTip(cell));
+        Assert.Equal(before.WithHeight(3 * 18), At(shell, cell));
+        Assert.False(cell.IsCut);
+        Assert.Null(ToolTip.GetTip(cell));
     });
 
     [Fact]

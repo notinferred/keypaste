@@ -79,8 +79,21 @@
                    ctl|FieldCell.in-place > ctl|ValueAndType > Panel > ctl|MaskedInput.bare">
     <Setter Property="Padding" Value="{StaticResource KpEyeRoom}" />
   </Style>
+  <!-- Its lines once shown, its eye beside the first. -->
+  <Style Selector="ctl|MaskedInput.lines">
+    <Setter Property="DrawsLines" Value="True" />
+  </Style>
+  <!-- Shown, it reads at the size it does in Edit. -->
+  <Style Selector="ctl|MaskedInput.lines:editing-reveal /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+  </Style>
+  <Style Selector="ctl|MaskedInput.lines /template/ Button#PART_Eye">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Height" Value="{StaticResource KpRowActionHeight}" />
+  </Style>
+  <!-- A value typed in the clear: six lines, then it scrolls. -->
   <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines,
-                   ctl|FieldCell.in-place > ctl|ValueAndType > Panel > TextBox.lines">
+                   ctl|FieldCell.in-place > ctl|ValueAndType > Panel > TextBox.lines, AutoCompleteBox.lines /template/ TextBox#PART_TextBox">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
     <Setter Property="VerticalContentAlignment" Value="Top" />

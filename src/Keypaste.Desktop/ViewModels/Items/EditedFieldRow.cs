@@ -57,6 +57,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         ArgumentNullException.ThrowIfNull(move);
         ArgumentNullException.ThrowIfNull(addPasted);
 
+        NamePaste = new OneLinePaste(clipboard);
         OpenedName = field?.Name;
         Preset = preset;
         Name = field?.Name ?? preset?.Name ?? string.Empty;
@@ -83,7 +84,6 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
             OnPropertyChanged(nameof(ShownNameProblem));
             OnPropertyChanged(nameof(HasNameProblem));
             OnPropertyChanged(nameof(IsChanged));
-            OnPropertyChanged(nameof(DrawsLines));
             changed();
         };
         PropertyChanged += (_, e) =>
@@ -126,7 +126,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(DrawsLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -254,15 +254,12 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
 
-    /// <summary>Whether its hidden value is drawn in lines while Edit shows it: a Note's, and any other that holds several.</summary>
-    internal bool DrawsLines => TakesLines || Value.HoldsLines;
+    /// <summary>Whether its value wraps to its lines, so its name sits level with the first.</summary>
+    internal bool HasLines => TakesText || TakesSecret;
 
     internal bool TakesDate => Type == FieldType.Date;
 
     internal bool TakesCheckbox => Type == FieldType.Checkbox;
-
-    /// <summary>Whether its text box takes lines.</summary>
-    internal bool IsMultiline => TakesLines;
 
     /// <summary>What its empty text box shows as an example, or null.</summary>
     internal string? Example => Preset?.Example is { Length: > 0 } example ? example : null;
@@ -325,6 +322,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     partial void OnNameChanged(string value)
     {
+        NamePaste.Forget();
         LooseningConfirmed = false;
         OnPropertyChanged(nameof(IsMachineName));
 
@@ -361,6 +359,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>What a paste into the field does, and its review while several lines wait.</summary>
     internal FieldPaste Paste { get; }
+
+    /// <summary>What a paste into its name does.</summary>
+    internal OneLinePaste NamePaste { get; }
 
     // Whether a pasted value is being put in place, so its name and value don't guess the type again.
     private bool _takingPaste;
@@ -545,6 +546,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         // Clearing the text and the name isn't typing, so neither guesses a type again.
         _opening = true;
         Paste.Dispose();
+        NamePaste.Dispose();
         Value.Dispose();
         _openedText = _openedText is null ? null : string.Empty;
         Text = string.Empty;

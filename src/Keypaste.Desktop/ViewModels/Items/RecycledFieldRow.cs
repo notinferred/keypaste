@@ -50,7 +50,7 @@ internal sealed partial class RecycledFieldRow : ObservableObject, IRevealSource
 
     internal bool IsMachineName { get; }
 
-    /// <summary>Whether a revealed value keeps its lines.</summary>
+    /// <summary>Whether it is a note, whose lines read as words once revealed.</summary>
     internal bool IsMultiline { get; }
 
     /// <summary>Whether its value shows in the clear, selected and copied as any text.</summary>
@@ -58,6 +58,9 @@ internal sealed partial class RecycledFieldRow : ObservableObject, IRevealSource
 
     /// <summary>Whether its eye shows the value the dots stand for.</summary>
     internal bool IsRevealable { get; }
+
+    /// <summary>Whether its value folds when it is long, so its label sits level with the first line.</summary>
+    internal bool HasLines => IsPlain || IsRevealable;
 
     /// <summary>What the row says in the clear, or null when it draws dots.</summary>
     internal string? DisplayValue { get; }
@@ -90,7 +93,6 @@ internal sealed partial class RecycledFieldRow : ObservableObject, IRevealSource
     {
         null => string.Empty,
         _ when type == FieldType.Date && FieldTypes.TryReadDate(value, out var date) => date.ToString("d MMM yyyy", CultureInfo.CurrentCulture),
-        _ when type == FieldType.Note => DisplayTextSanitizer.SanitizeWhole(value),
-        _ => DisplayTextSanitizer.Sanitize(value).Text,
+        _ => DisplayTextSanitizer.SanitizeWhole(value),
     };
 }

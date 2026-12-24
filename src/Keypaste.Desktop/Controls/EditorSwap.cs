@@ -33,13 +33,16 @@ internal sealed class EditorSwap : AvaloniaObject
     private static readonly AttachedProperty<int> _caretProperty =
         AvaloniaProperty.RegisterAttached<EditorSwap, TextBox, int>("Caret");
 
-    /// <summary>Run with an <see cref="IBoxPaste"/> in place of a paste into the panel's own text box, which then holds only what the command puts there.</summary>
+    /// <summary>
+    /// Run with an <see cref="IBoxPaste"/> in place of a paste into a text box, which then holds only what the command puts there. Set on the box, on
+    /// a control whose template holds it, or on the panel of editors it is one of.
+    /// </summary>
     public static readonly AttachedProperty<ICommand?> PasteProperty =
-        AvaloniaProperty.RegisterAttached<EditorSwap, Panel, ICommand?>("Paste");
+        AvaloniaProperty.RegisterAttached<EditorSwap, Control, ICommand?>("Paste");
 
     static EditorSwap()
     {
-        PasteProperty.Changed.AddClassHandler<Panel>((editors, change) =>
+        PasteProperty.Changed.AddClassHandler<Control>((editors, change) =>
         {
             editors.RemoveHandler(TextBox.PastingFromClipboardEvent, OnPasting);
 
@@ -94,14 +97,14 @@ internal sealed class EditorSwap : AvaloniaObject
 
     public static void SetSettle(Panel editors, ICommand? value) => editors.SetValue(SettleProperty, value);
 
-    public static ICommand? GetPaste(Panel editors) => editors.GetValue(PasteProperty);
+    public static ICommand? GetPaste(Control editors) => editors.GetValue(PasteProperty);
 
-    public static void SetPaste(Panel editors, ICommand? value) => editors.SetValue(PasteProperty, value);
+    public static void SetPaste(Control editors, ICommand? value) => editors.SetValue(PasteProperty, value);
 
     private static void OnPasting(object? sender, RoutedEventArgs e)
     {
         // A date picker's own text box is not the panel's.
-        if (sender is Panel editors && e.Source is TextBox { IsReadOnly: false } box && box.Parent == editors)
+        if (sender is Control editors && e.Source is TextBox { IsReadOnly: false } box && (box == editors || box.Parent == editors || box.TemplatedParent == editors))
         {
             e.Handled = true;
             GetPaste(editors)?.Execute(new BoxPaste(box));

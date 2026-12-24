@@ -94,6 +94,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
             _usernames = new UsernameSuggestions(read.Vault);
         }
 
+        TitlePaste = new OneLinePaste(clipboard);
+        UsernamePaste = new OneLinePaste(clipboard);
+        UrlPaste = new OneLinePaste(clipboard);
+        HostPaste = new OneLinePaste(clipboard);
+        KeyNamePaste = new OneLinePaste(clipboard);
         Password = new SecretField(clipboard);
         KeyValue = new SecretField(clipboard);
         OneTimeCode = new SecretField(clipboard);
@@ -675,9 +680,30 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         RefreshDatabaseUrl();
     }
 
-    partial void OnHostChanged(string value) => RefreshDatabaseUrl();
+    partial void OnHostChanged(string value)
+    {
+        HostPaste.Forget();
+        RefreshDatabaseUrl();
+    }
 
-    partial void OnUsernameChanged(string value) => RefreshDatabaseUrl();
+    partial void OnUsernameChanged(string value)
+    {
+        UsernamePaste.Forget();
+        RefreshDatabaseUrl();
+    }
+
+    partial void OnUrlChanged(string value) => UrlPaste.Forget();
+
+    /// <summary>What a paste into each box of one line does.</summary>
+    internal OneLinePaste TitlePaste { get; }
+
+    internal OneLinePaste UsernamePaste { get; }
+
+    internal OneLinePaste UrlPaste { get; }
+
+    internal OneLinePaste HostPaste { get; }
+
+    internal OneLinePaste KeyNamePaste { get; }
 
     /// <summary>
     /// Gives the DATABASE_URL field what Save writes there: placeholders that fill in from the item's own fields when the URL leaves
@@ -755,6 +781,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     {
         _titleRefused = false;
         _titleRefusal = null;
+        TitlePaste.Forget();
     }
 
     internal bool HasTitleProblem => TitleProblem is not null;
@@ -818,7 +845,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     internal string? KeyNameProblem =>
         (KeyName.Trim().Length > 0 || _keyNameRefused) && !EnvConvention.IsEnvNamedField(KeyName.Trim()) ? _keyNameRule : null;
 
-    partial void OnKeyNameChanged(string value) => _keyNameRefused = false;
+    partial void OnKeyNameChanged(string value)
+    {
+        _keyNameRefused = false;
+        KeyNamePaste.Forget();
+    }
 
     internal bool HasKeyNameProblem => KeyNameProblem is not null;
 
@@ -1141,6 +1172,11 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         KeyValue.Dispose();
         OneTimeCode.Dispose();
         ConnectionString.Dispose();
+        TitlePaste.Dispose();
+        UsernamePaste.Dispose();
+        UrlPaste.Dispose();
+        HostPaste.Dispose();
+        KeyNamePaste.Dispose();
 
         _secrets?.Dispose();
 

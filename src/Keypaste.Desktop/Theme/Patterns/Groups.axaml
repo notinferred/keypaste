@@ -250,6 +250,16 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
+  <!-- Beside a value that may run to lines, the label is level with the first, as in the item. -->
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.top-label:not(.in-cell) /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpBoxedLinesLabelMargin}" />
+  </Style>
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.top-label.in-cell /template/ TextBlock#Label,
+                   ctl|BoxedTable.received ctl|FieldRow.top-label /template/ TextBlock#Label">
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpCellLabelMargin}" />
+  </Style>
   <!-- Received fields use the sheet's own inset. -->
   <Style Selector="ctl|BoxedTable.received ctl|FieldRow /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpFieldRowColumnsMargin}" />

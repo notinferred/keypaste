@@ -615,7 +615,7 @@ public sealed class PasteIntoFieldTests
         Assert.Equal(_token.Length * 4, editor.Caret);
         form.NameBox.Focus();
         RenderedShell.Drain();
-        var at = editor.TranslatePoint(new Point(1, editor.Bounds.Height / 2), form.Shell.Window)!.Value;
+        var at = editor.TranslatePoint(new Point(1, 9), form.Shell.Window)!.Value;
         form.Shell.Window.MouseDown(at, MouseButton.Left);
         form.Shell.Window.MouseUp(at, MouseButton.Left);
 

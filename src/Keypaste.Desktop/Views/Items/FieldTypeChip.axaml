@@ -9,9 +9,8 @@
              x:Class="Keypaste.Desktop.Views.Items.FieldTypeChip"
              x:DataType="vm:ITypedField"
              HorizontalAlignment="Right"
-             VerticalAlignment="Center"
              IsVisible="{Binding OffersType}">
-  <Button x:Name="EditedFieldType" Classes="ghost sm type-chip" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}"
+  <Button x:Name="EditedFieldType" Classes="ghost sm type-chip" VerticalAlignment="Center" MinHeight="0" ClipToBounds="True" IsEnabled="{Binding IsWritable}"
           ToolTip.Tip="{Binding TypeSubject, StringFormat={x:Static res:Strings.FieldTypeOfValue}}">
     <AutomationProperties.Name>
       <MultiBinding Converter="{x:Static items:FieldTypeChip.Spoken}">

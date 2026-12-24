@@ -124,6 +124,10 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<bool> MaskedProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(Masked));
 
+    /// <summary>The room a line of the value leaves at its end for the scroll bar, which lies over the editor.</summary>
+    internal static readonly StyledProperty<double> BarRoomProperty =
+        AvaloniaProperty.Register<SecretEditor, double>(nameof(BarRoom));
+
     private static double CaretWidth => Token.Of<double>("KpCaretWidth");
 
     private int _anchor;
@@ -136,8 +140,7 @@ internal sealed class SecretEditor : Control
     private double _horizontalOffset;
     // Moves by the wheel, its thumb or the caret, and the lines drawn follow it a whole line at a time.
     private readonly ScrollBar _scrollBar = new() { Visibility = ScrollBarVisibility.Auto, Cursor = Cursor.Default };
-    private double _linesHeight;
-    private double _lineStep = 1;
+    private readonly WrappedLines _lines = new();
     private bool _followsCaret;
     private bool _caretPlaced;
     private bool _trailing;
@@ -163,7 +166,7 @@ internal sealed class SecretEditor : Control
             PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
             ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty, DrawsLinesProperty);
         AffectsMeasure<SecretEditor>(
-            FontFamilyProperty, FontSizeProperty, LineHeightProperty, AcceptsReturnProperty, DrawsLinesProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, IsEffectivelyEnabledProperty);
+            FontFamilyProperty, FontSizeProperty, LineHeightProperty, AcceptsReturnProperty, DrawsLinesProperty, BarRoomProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, IsEffectivelyEnabledProperty);
     }
 
     public SecretEditor()
@@ -333,6 +336,12 @@ internal sealed class SecretEditor : Control
         set => SetValue(DrawsLinesProperty, value);
     }
 
+    internal double BarRoom
+    {
+        get => GetValue(BarRoomProperty);
+        set => SetValue(BarRoomProperty, value);
+    }
+
     // Whether the caret moves, and the value is drawn, in wrapped lines.
     private bool InLines => AcceptsReturn || DrawsLines;
 
@@ -357,7 +366,7 @@ internal sealed class SecretEditor : Control
     /// <summary>
     /// Whether the field may show its value. A form's eye, the window and the editor's focus govern this independently of blinking.
     /// </summary>
-    internal bool ShowsValue => !Masked && (AlwaysMasked ? _eye?.IsRevealed == true && HasCaret : ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret);
+    internal bool ShowsValue => !Masked && (AlwaysMasked ? _eye?.IsRevealed == true && (HasCaret || DrawsLines) : ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret);
 
     internal void ShowFromEye(RevealedValue? eye)
     {
@@ -367,6 +376,12 @@ internal sealed class SecretEditor : Control
         }
 
         _eye = eye;
+
+        if (InLines)
+        {
+            InvalidateMeasure();
+        }
+
         RefreshCaret();
     }
 
@@ -676,7 +691,7 @@ internal sealed class SecretEditor : Control
         }
 
         _drawnFromStart = false;
-        if (e.ClickCount >= 3 || (e.ClickCount == 2 && (!InLines || !ShowsValue)))
+        if (e.ClickCount >= 3 || (e.ClickCount == 2 && !SelectsWords()))
         {
             SelectAll();
         }
@@ -698,6 +713,9 @@ internal sealed class SecretEditor : Control
 
         e.Handled = true;
     }
+
+    // Two presses take a word of a text in lines, and the whole of any other secret.
+    private bool SelectsWords() => InLines && ShownValue() is { } shown && (AcceptsReturn || SecretField.HasLines(shown));
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -1024,17 +1042,17 @@ internal sealed class SecretEditor : Control
     }
 
     /// <summary>How much of the wrapped lines is scrolled past the editor's top: whole lines, so none is cut there.</summary>
-    internal double LinesAbove => Math.Min(Math.Round(_scrollBar.Value / _lineStep) * _lineStep, _scrollBar.Maximum);
+    internal double LinesAbove => Math.Min(Math.Round(_scrollBar.Value / LineStep) * LineStep, _scrollBar.Maximum);
 
     // Layout rounds to the display's pixels, so lines that fit can pass the room by less than one.
     private void ScrollLines(Size room)
     {
         var shown = ShownValue();
-        var past = string.IsNullOrEmpty(shown) ? 0 : _linesHeight - room.Height;
+        var past = string.IsNullOrEmpty(shown) ? 0 : _lines.Height - room.Height;
         _scrollBar.Maximum = past > 0.5 ? past : 0;
         _scrollBar.ViewportSize = room.Height;
         _scrollBar.LargeChange = room.Height;
-        _scrollBar.SmallChange = _lineStep;
+        _scrollBar.SmallChange = LineStep;
 
         if (_followsCaret && _scrollBar.Maximum > 0)
         {
@@ -1044,9 +1062,8 @@ internal sealed class SecretEditor : Control
                 _anchor = _caret = 0;
             }
 
-            using var text = Lines(shown!, room.Width);
-            var caret = CaretLine(text, shown!.Length);
-            _scrollBar.Value = -Scroll(-LinesAbove, caret.Top, caret.Bottom, text.Height, room.Height);
+            var caret = _lines.Caret(shown!, LinesStyle, Caret, _trailing);
+            _scrollBar.Value = -Scroll(-LinesAbove, caret.Top, caret.Bottom, _lines.Height, room.Height);
         }
 
         _followsCaret = false;
@@ -1058,7 +1075,7 @@ internal sealed class SecretEditor : Control
         base.OnPointerWheelChanged(e);
 
         // At either end the wheel is the page's again.
-        var to = Math.Clamp(_scrollBar.Value - (e.Delta.Y * LineScroll.LinesPerNotch * _lineStep), 0, _scrollBar.Maximum);
+        var to = Math.Clamp(_scrollBar.Value - (e.Delta.Y * LineScroll.LinesPerNotch * LineStep), 0, _scrollBar.Maximum);
         if (!e.Handled && to != _scrollBar.Value)
         {
             _scrollBar.Value = to;
@@ -1082,15 +1099,15 @@ internal sealed class SecretEditor : Control
             _scrollBar.Measure(availableSize);
         }
 
-        var line = InLines && !double.IsNaN(LineHeight) ? LineHeight : Layout("•").Height;
+        // Whatever changed the value or how it wraps asks to be measured again.
+        _lines.Forget();
+        var line = InLines ? LineStep : Layout("•").Height;
 
         // Lines shown take their wrapped height; masked or empty, they take one line.
         if (InLines && ShownValue() is { Length: > 0 } shown && double.IsFinite(availableSize.Width))
         {
-            using var lines = Lines(shown, availableSize.Width);
-            _linesHeight = lines.Height;
-            _lineStep = lines.TextLines[0].Height;
-            return new Size(0, Math.Max(line, lines.Height));
+            PlaceLines(shown, availableSize.Width);
+            return new Size(0, Math.Max(line, _lines.Height));
         }
 
         return new Size(0, line);
@@ -1226,29 +1243,33 @@ internal sealed class SecretEditor : Control
     // Lines shown wrap to the editor's width from its top, the caret where the text puts its position, unless it is scrolled out of view.
     private void RenderLines(DrawingContext context, Rect bounds, string shown)
     {
-        using var text = Lines(shown, bounds.Width);
-        var caret = CaretLine(text, shown.Length);
+        PlaceLines(shown, bounds.Width);
+        var caret = _lines.Caret(shown, LinesStyle, Math.Min(Caret, shown.Length), _trailing);
         var offset = -LinesAbove;
 
         using (context.PushClip(bounds))
         {
-            if (HasCaret && SelectionLength > 0 && SelectionBrush is { } selection)
-            {
-                SecretSelection.Highlight(context, text, selection, SelectionStart, SelectionLength, new Vector(0, offset));
-            }
-
-            text.Draw(context, new Point(0, offset));
+            _lines.Draw(context, shown, LinesStyle, bounds, offset, HasCaret ? SelectionBrush : null, SelectionStart, SelectionLength);
 
             var top = offset + caret.Top;
             _caretBounds = top + caret.Height > 0 && top < bounds.Height ? new Rect(caret.Left, top, CaretWidth, caret.Height) : default;
         }
     }
 
+    // A note's digits and symbols read as its words do; any other secret's stand out, as where it is only read.
+    private LineStyle LinesStyle => new(FontFamily, FontSize, LineStep, Foreground, AcceptsReturn ? null : DigitBrush, AcceptsReturn ? null : SymbolBrush);
+
+    private double LineStep => double.IsNaN(LineHeight) ? Layout("•").Height : LineHeight;
+
+    private void PlaceLines(string shown, double width) => _lines.Measure(shown, LinesStyle, LineWidth(width), 0);
+
     private TextLayout SingleLine(string shown) => new(shown, new Typeface(FontFamily), FontSize, Foreground);
 
     // The value's lines wrapped to the editor's width, in its face, leaving room for the caret at a line's end.
     private TextLayout Lines(string shown, double width) =>
-        new(shown, new Typeface(FontFamily), FontSize, Foreground, TextAlignment.Left, TextWrapping.Wrap, maxWidth: Math.Max(1, width - CaretWidth), lineHeight: LineHeight);
+        LinesStyle.Layout(shown, LineWidth(width), 0);
+
+    private double LineWidth(double width) => Math.Max(1, width - Math.Max(CaretWidth, BarRoom));
 
     private FormattedText Layout(string drawn, IBrush? brush = null, bool sans = false) =>
         new(

@@ -249,6 +249,10 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     internal partial IReadOnlyList<ReceivedFieldRow> Fields { get; private set; } = [];
 
+    /// <summary>Whether its long fields show every line, all of them together.</summary>
+    [ObservableProperty]
+    internal partial bool ShowsAllLines { get; set; }
+
     /// <summary>
     /// Whether closing would lose what it shows for good: it opened and was not saved, the link will not open again, and the
     /// person has not already agreed to let it go.

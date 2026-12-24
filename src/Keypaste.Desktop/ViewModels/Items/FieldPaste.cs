@@ -124,15 +124,13 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
             return;
         }
 
-        // One line is pasted without the line end it was copied with, as a masked box takes it.
-        if (!box.TakesLines && !SecretField.HasLines(text.TrimEnd('\r', '\n')))
-        {
-            text = text.TrimEnd('\r', '\n');
-        }
-
-        if (box.TakesLines || !SecretField.HasLines(text))
+        if (box.TakesLines)
         {
             box.Insert(text);
+        }
+        else if (OneLinePaste.Insert(box, text))
+        {
+            return;
         }
         else if (_field.FollowsValue)
         {

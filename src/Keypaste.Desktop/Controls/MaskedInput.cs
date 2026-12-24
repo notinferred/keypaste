@@ -54,6 +54,10 @@ internal sealed class MaskedInput : TemplatedControl
     internal static readonly StyledProperty<bool> StaysMaskedProperty =
         AvaloniaProperty.Register<MaskedInput, bool>(nameof(StaysMasked));
 
+    /// <summary>Whether a shown value wraps to its lines, as a secret in Edit does, rather than staying on one.</summary>
+    internal static readonly StyledProperty<bool> DrawsLinesProperty =
+        SecretEditor.DrawsLinesProperty.AddOwner<MaskedInput>();
+
     private SecretEditor? _editor;
     private RevealedValue? _revealed;
     private RevealButton? _eye;
@@ -97,6 +101,12 @@ internal sealed class MaskedInput : TemplatedControl
     {
         get => GetValue(StaysMaskedProperty);
         set => SetValue(StaysMaskedProperty, value);
+    }
+
+    internal bool DrawsLines
+    {
+        get => GetValue(DrawsLinesProperty);
+        set => SetValue(DrawsLinesProperty, value);
     }
 
     /// <summary>The editor the characters are typed into.</summary>
@@ -229,8 +239,8 @@ internal sealed class MaskedInput : TemplatedControl
     private void OnShownChanged()
     {
         var shown = _revealed is not null && ReferenceEquals(RevealedValue.Shown, _revealed);
-        // The eye owns the reveal. While typing, the editor must draw the same glyphs it hit-tests.
-        var editing = shown && _editor is { IsFocused: true, Sink.Length: > 0 };
+        // The eye owns the reveal. While typing, the editor must draw the same glyphs it hit-tests, and only the editor draws lines.
+        var editing = shown && _editor is { Sink.Length: > 0 } editor && (editor.IsFocused || DrawsLines);
         _editor?.ShowFromEye(editing ? _revealed : null);
         PseudoClasses.Set(":revealed", shown && !editing);
         PseudoClasses.Set(":editing-reveal", editing);

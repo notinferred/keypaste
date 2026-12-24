@@ -371,6 +371,9 @@
   <!-- Makes a line of 24 px tags as tall as the 28 px input, so a wrapped row keeps the first line where one line has it. -->
   <Thickness x:Key="KpDraftTagsMargin">0,2</Thickness>
   <Thickness x:Key="KpCellLabelMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="KpBoxedLinesLabelMargin">0,1,0,0</Thickness>
+  <!-- Between a value's lines and the scroll bar over their end. -->
+  <x:Double x:Key="KpLinesBarRoom">6</x:Double>
   <!-- Above and below a note's lines, which puts the first where a one-line value sits. -->
   <Thickness x:Key="KpNoteLinesMargin">0,4</Thickness>
   <!-- Puts Show all's words 4 under the lines and 10 off the row's line, with its 20 target reaching past them on both sides. -->
