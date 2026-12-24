@@ -780,7 +780,7 @@
     </Style>
     <!-- At rest the placeholder starts right after the icon; the start's part takes its room only in use. -->
     <Style Selector="^:not(:active) /template/ ContentPresenter#PART_InnerLeftContent">
-      <Setter Property="IsVisible" Value="False" />
+      <Setter Property="MaxWidth" Value="0" />
     </Style>
     <Style Selector="^:not(:clearable) /template/ Button#PART_Clear">
       <Setter Property="IsVisible" Value="False" />
