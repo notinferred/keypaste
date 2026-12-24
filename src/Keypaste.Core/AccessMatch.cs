@@ -2,7 +2,7 @@ using Keypaste.Core.Web;
 
 namespace Keypaste.Core;
 
-/// <summary>Why a search found an item, the most telling reason first when compared downwards.</summary>
+/// <summary>Why a search found an item; a greater value comes first.</summary>
 public enum AccessMatchReason
 {
     /// <summary>It is of the kind, or in the project, the search names, which names nothing closer.</summary>

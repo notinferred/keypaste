@@ -43,7 +43,7 @@ public sealed record EntryName(string GroupPath, string Title)
     /// </remarks>
     public string? Uuid { get; init; }
 
-    /// <summary>The item's own <see cref="EntryHandle"/> as the vault's owner sent it to a bridge, which never learns the UUID; null everywhere else.</summary>
+    /// <summary>The item's own <see cref="EntryHandle"/> where whoever reads the name is never given its UUID: an agent's listing and what a bridge is sent; null elsewhere.</summary>
     public string? Handle { get; init; }
 
     /// <summary>Whether the two name one item: they read alike and, where both carry an item's identity, it is the same item's.</summary>

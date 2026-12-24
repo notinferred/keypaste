@@ -84,8 +84,12 @@ public static class EntryHandle
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return name.Handle ?? (name.Uuid is { } uuid ? ItemPrefix + Digest(Encoding.UTF8.GetBytes(InvariantUpper.Of(uuid))) : null);
+        return name.Handle ?? (name.Uuid is { } uuid ? OfUuid(uuid) : null);
     }
+
+    /// <summary>The handle of the item with a UUID.</summary>
+    /// <param name="uuid">The UUID as hex.</param>
+    internal static string OfUuid(string uuid) => ItemPrefix + Digest(Encoding.UTF8.GetBytes(InvariantUpper.Of(uuid)));
 
     /// <summary>The handle made from a name alone, as every handle was before items had their own.</summary>
     /// <param name="name">The real, unsanitized name.</param>

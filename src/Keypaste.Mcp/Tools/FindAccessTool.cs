@@ -152,9 +152,9 @@ internal sealed class FindAccessTool(
         }
 
         // A vault that did not answer keeps its place, so the next page asks it from where it was.
-        for (var vault = 0; vault < finds.Count; vault++)
+        for (var at = 0; at < finds.Count; at++)
         {
-            places[finds[vault].Route] = page.PlaceIn(vault);
+            places[finds[at].Route] = page.PlaceIn(at);
         }
 
         var next = page.Remaining == 0 ? null : FoundPage.Write(routes.Select(route => places[route]));

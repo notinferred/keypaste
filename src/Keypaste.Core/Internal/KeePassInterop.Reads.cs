@@ -335,7 +335,7 @@ internal sealed partial class KeePassInterop
     {
         foreach (PwEntry entry in group.Entries)
         {
-            listed.Add(Listed(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }));
+            listed.Add(Listed(entry, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Handle = EntryHandle.OfUuid(entry.Uuid.ToHexString()) }));
         }
 
         foreach (PwGroup child in group.Groups)
