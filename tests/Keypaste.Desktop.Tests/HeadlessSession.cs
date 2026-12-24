@@ -35,6 +35,9 @@ namespace Keypaste.Desktop.Tests;
 /// </remarks>
 internal static class HeadlessSession
 {
+    [ThreadStatic]
+    private static bool _isUIThread;
+
     internal static HeadlessUnitTestSession Instance { get; } =
         HeadlessUnitTestSession.StartNew(typeof(HeadlessSession));
 
@@ -61,6 +64,7 @@ internal static class HeadlessSession
         Instance.Dispatch(
             () =>
             {
+                _isUIThread = true;
                 using var windows = new MainWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Platform.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
@@ -97,6 +101,7 @@ internal static class HeadlessSession
             async () =>
             {
                 ArgumentNullException.ThrowIfNull(body);
+                _isUIThread = true;
                 using var windows = new MainWindows();
                 PlatformTheme.Set(Avalonia.Platform.PlatformThemeVariant.Dark);
                 Keypaste.Desktop.Platform.InterfaceZoom.Set(Core.Settings.WindowLayout.ActualSizePercent);
@@ -114,6 +119,10 @@ internal static class HeadlessSession
                 return true;
             },
             CancellationToken.None);
+
+    /// <summary>Fails a test that runs the window's queued work outside <see cref="On(Action)"/>: a job run on another thread is taken from the test it belongs to, and lost.</summary>
+    internal static void AssertOnUIThread() =>
+        Assert.True(_isUIThread, "only a test inside HeadlessSession.On can run the window's queued work");
 
     // A first-close prompt or a tray can keep a window and all its static event handlers alive across tests.
     private sealed class MainWindows : IDisposable
