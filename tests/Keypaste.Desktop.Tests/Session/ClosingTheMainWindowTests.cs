@@ -588,7 +588,7 @@ public sealed class ClosingTheMainWindowTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static NativeMenuItem Item(App app, string header) =>
+    internal static NativeMenuItem Item(App app, string header) =>
         app.Tray!.Menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == header);
 
     internal static void Unlock(App app, string vault)

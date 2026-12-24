@@ -86,6 +86,8 @@ internal sealed partial class App : Application, IDisposable
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
+    private int _ownReopens;
+    private long _openedAgainAt;
     private AppUpdates? _updates;
     private BrowserHostWatch? _browserWatch;
     private RaisedNotice? _browserTaken;
@@ -359,6 +361,7 @@ internal sealed partial class App : Application, IDisposable
             path => Dispatcher.UIThread.InvokeAsync(() =>
             {
                 OpenWindow();
+                ComeForwardForPerson();
 
                 if (path is not null && HandedLink.TryParse(path, out var link))
                 {
@@ -375,6 +378,12 @@ internal sealed partial class App : Application, IDisposable
         if (!forRequest && !StartsHidden(background, _preferences))
         {
             desktop.MainWindow = _window;
+
+            // A start at login is nobody's press.
+            if (!background)
+            {
+                _window.Opened += ComeForwardOnce;
+            }
         }
 
         DockIcon?.Invoke(desktop.MainWindow is not null);
@@ -491,8 +500,11 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Raises a window in front of the others without the keyboard, where the platform can, for a request waiting on a locked vault.</summary>
     internal Action<Window>? RaiseWithoutFocus { get; init; }
 
-    /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
-    internal Action? DockIconWithoutFocus { get; init; }
+    /// <summary>
+    /// Has the system open the running app again, which brings it in front of an app whose password box has the keyboard, and says whether it
+    /// was asked; set on macOS alone, and by a test. Only <see cref="ComeForwardForPerson"/> calls it.
+    /// </summary>
+    internal Func<bool>? OpenAgain { get; init; }
 
     /// <summary>Whether a window has the keyboard, and how the unlock card takes it over another app and gives it back.</summary>
     internal IWindowKeyboard WindowKeyboard { get; init; } = new SystemWindowKeyboard();
@@ -586,14 +598,57 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// Shows the window at an act of the person's own, a Dock click or the menu bar's or tray's Open, and where every vault is locked
+    /// Shows the window at an act of the person's own, such as the menu bar's or tray's Open, and where every vault is locked
     /// asks Windows Hello or Touch ID at once for a vault they can reopen.
     /// </summary>
     internal void OpenWindowAtPersonsAct()
     {
         OpenWindow();
+        ComeForwardForPerson();
+        WakeUnlock();
+    }
+
+    private void WakeUnlock()
+    {
         _unlock?.Wake();
         AskQuickUnlockAtOnce();
+    }
+
+    /// <summary>
+    /// Brings keypaste in front of whatever app is in use, a browser with the keyboard in a password box included. Only what the person asked
+    /// for may: Open, Generate and Settings in the menu bar's or tray's menu, the search shortcut, a second start, and a start that shows the
+    /// window. A request of an agent's or a browser's never does (THREATS.md T-7): it has the unlock card, a prompt, or the window without the
+    /// keyboard.
+    /// </summary>
+    private void ComeForwardForPerson()
+    {
+        if (OpenAgain?.Invoke() == true)
+        {
+            _ownReopens = _ownReopens > 0 && Clock.GetElapsedTime(_openedAgainAt) < ReopenComesWithin ? _ownReopens + 1 : 1;
+            _openedAgainAt = Clock.GetTimestamp();
+        }
+    }
+
+    private void ComeForwardOnce(object? sender, EventArgs e)
+    {
+        _window?.Opened -= ComeForwardOnce;
+        ComeForwardForPerson();
+    }
+
+    /// <summary>How long after <see cref="OpenAgain"/> the system's reopen message is taken as its echo and not as a Dock click.</summary>
+    internal static TimeSpan ReopenComesWithin { get; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Whether a reopen message only answers <see cref="ComeForwardForPerson"/>, whose caller has already opened what the person asked for.</summary>
+    private bool TakeOwnReopen()
+    {
+        if (_ownReopens == 0 || Clock.GetElapsedTime(_openedAgainAt) >= ReopenComesWithin)
+        {
+            _ownReopens = 0;
+            return false;
+        }
+
+        _ownReopens--;
+        return true;
     }
 
     /// <summary>
@@ -609,15 +664,16 @@ internal sealed partial class App : Application, IDisposable
         var fromKeypaste = _desktop?.Windows.Any(window => window is { IsVisible: true, IsActive: true }) == true;
         _windowWasShown = _window?.IsVisible == true && _window.WindowState != WindowState.Minimized;
 
-        // A Mac app pressed from the background is made active first, so what it shows comes in front of the app in use.
         DockIcon?.Invoke(true);
 
         if (_vaults?.ShowPrompt() == true)
         {
+            ComeForwardForPerson();
             return;
         }
 
         OpenWindow();
+        ComeForwardForPerson();
         _unlock?.Wake();
 
         if (_shell is null)
@@ -738,11 +794,16 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    private void OnActivated(object? sender, ActivatedEventArgs e)
+    internal void OnActivated(object? sender, ActivatedEventArgs e)
     {
         if (e.Kind == ActivationKind.Reopen)
         {
-            OpenWindowAtPersonsAct();
+            // A Dock click, or another program's open: macOS is bringing the app forward itself.
+            if (!TakeOwnReopen())
+            {
+                OpenWindow();
+                WakeUnlock();
+            }
         }
         else if (e is FileActivatedEventArgs { Files: [var file, ..] } && file.TryGetLocalPath() is { } path)
         {
@@ -1953,7 +2014,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _desktop.MainWindow ??= _window;
-        DockIconWithoutFocus?.Invoke();
+        DockIcon?.Invoke(true);
 
         if (!_window.IsVisible)
         {

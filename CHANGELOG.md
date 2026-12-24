@@ -286,6 +286,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Opening keypaste from a website's password box, on a Mac:** With the cursor in a password box in your browser, opening keypaste from the menu bar, with the search shortcut or by starting it again left its window behind the browser, and a master password typed next went into the web page. keypaste now comes in front.
 - **Typing over the lock screen:** While another keypaste window or a sheet is open over a locked vault, such as an agent's prompt, what you type there no longer goes into the master password's box. The box has the keyboard again once that closes.
 - **A password shared by thousands of items:** Unlocking and Security slowed down with the square of the items sharing one password. A vault where 3,000 items share one now unlocks as quickly as one where every password differs.
 - **A folder that holds Trash:** When another KeePass app keeps the vault's Trash inside a folder, deleting that folder is refused with "This folder holds the vault's Trash, so it can't be deleted." It said before that keypaste keeps the name for itself.

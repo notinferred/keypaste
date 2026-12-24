@@ -18,34 +18,15 @@ internal static class MacDock
     private const nint _regular = 0;
     private const nint _accessory = 1;
 
-    /// <summary>Shows the Dock icon and brings the app forward, or takes the icon away.</summary>
+    /// <summary>Shows the Dock icon, leaving the app in use in front, or takes the icon away.</summary>
     /// <param name="shown">Whether the main window is open.</param>
     internal static void Show(bool shown)
     {
         var app = Send(GetClass("NSApplication\0"u8.ToArray()), Selector("sharedApplication\0"u8.ToArray()));
 
-        if (app == IntPtr.Zero)
-        {
-            return;
-        }
-
-        _ = Send(app, Selector("setActivationPolicy:\0"u8.ToArray()), shown ? _regular : _accessory);
-
-        // A newly regular app is not active, so its menu bar would stay another app's until clicked.
-        if (shown)
-        {
-            _ = Send(app, Selector("activateIgnoringOtherApps:\0"u8.ToArray()), 1);
-        }
-    }
-
-    /// <summary>Shows the Dock icon and leaves the app in use in front, for a window raised without the keyboard.</summary>
-    internal static void ShowWithoutFocus()
-    {
-        var app = Send(GetClass("NSApplication\0"u8.ToArray()), Selector("sharedApplication\0"u8.ToArray()));
-
         if (app != IntPtr.Zero)
         {
-            _ = Send(app, Selector("setActivationPolicy:\0"u8.ToArray()), _regular);
+            _ = Send(app, Selector("setActivationPolicy:\0"u8.ToArray()), shown ? _regular : _accessory);
         }
     }
 
