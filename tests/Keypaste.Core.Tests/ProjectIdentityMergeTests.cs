@@ -392,6 +392,73 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         Assert.Equal(StageMembership.Left, ProjectMemberships.Read(merged).Of(Uuid(merged, "database"), Bank));
     }
 
+    [Fact]
+    public void An_item_with_no_link_left_is_reached_by_refusals_while_the_project_has_no_record()
+    {
+        string prod;
+        using (var vault = Open(Mine))
+        {
+            prod = Assert.Single(ProjectMemberships.Read(vault).StageIdsOf(Shop, "prod"));
+        }
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        ForeignEdit.InFile(Mine, _password, database =>
+        {
+            foreach (var record in database.RootGroup.GetEntries(true).Where(entry => entry.ParentGroup.Name == "projects").ToList())
+            {
+                record.ParentGroup.Entries.Remove(record);
+            }
+
+            foreach (var entry in database.RootGroup.GetEntries(true).Where(entry => entry.HasTag("env:shop:prod")))
+            {
+                // The other link was in question, so it doesn't make the record again.
+                if (entry.Strings.ReadSafe(PwDefs.TitleField) == "mail")
+                {
+                    entry.CustomData.Set("keypaste.identity", entry.CustomData.Get("keypaste.identity").Replace("\"member\"", "\"ask\"", StringComparison.Ordinal));
+                }
+                else
+                {
+                    KeePassXcModel.Edit(entry, _clock.GetUtcNow().UtcDateTime, keepsCustomData: false, KeePassXcModel.Wipe);
+                    entry.History.Clear();
+                }
+            }
+        });
+
+        using var reopened = Open(Mine);
+        var memberships = ProjectMemberships.Read(reopened);
+        Assert.True(memberships.Knows(Shop));
+        Assert.Equal(StageMembership.Asks, memberships.Of(Uuid(reopened, "database"), Shop, prod));
+        Assert.Equal(StageMembership.Asks, memberships.Of(Uuid(reopened, "database"), Shop));
+        Assert.Equal(StageMembership.NotIn, memberships.Of(Uuid(reopened, "ledger"), Shop));
+    }
+
+    [Fact]
+    public void Refusals_of_every_project_of_a_name_reach_an_item_put_back_from_before_its_tag()
+    {
+        Edit(Mine, vault => Add(vault, "my-login", "env:new"));
+        Edit(Theirs, vault => Add(vault, "their-login", "env:new"));
+        Merge(Mine, Theirs);
+        _clock.Advance(TimeSpan.FromHours(1));
+        ForeignEdit.InFile(Mine, _password, database =>
+        {
+            var entry = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == "their-login");
+            KeePassXcModel.Edit(entry, _clock.GetUtcNow().UtcDateTime, keepsCustomData: false, KeePassXcModel.Wipe);
+            _clock.Advance(TimeSpan.FromHours(1));
+            KeePassXcModel.Edit(entry, _clock.GetUtcNow().UtcDateTime, keepsCustomData: false, untagged => untagged.Tags = []);
+
+            foreach (var version in entry.History)
+            {
+                KeePassXcModel.Wipe(version);
+            }
+        });
+
+        Edit(Mine, _ => { });
+        using var reopened = Open(Mine);
+        var memberships = ProjectMemberships.Read(reopened);
+        Assert.Equal(2, memberships.IdsOf("new").Count);
+        Assert.All(memberships.IdsOf("new"), id => Assert.Equal(StageMembership.Left, memberships.Of(Uuid(reopened, "their-login"), id)));
+    }
+
     private void InBothOrders(Action<Vault> check)
     {
         var second = Copied(Theirs);

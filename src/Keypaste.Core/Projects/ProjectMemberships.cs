@@ -40,6 +40,7 @@ public sealed class ProjectMemberships
     private readonly ProjectPlaces _places;
     private readonly Lazy<Dictionary<string, IdentifiedItem>> _items;
     private readonly Lazy<HashSet<string>> _peopled;
+    private readonly Lazy<ILookup<string, (string Stage, ProjectMembership Named)>> _spelled;
 
     /// <param name="records">The vault's project records.</param>
     /// <param name="items">Reads its items, when first needed.</param>
@@ -51,6 +52,10 @@ public sealed class ProjectMemberships
             .SelectMany(item => (item.Identity?.Links ?? []).Where(link => OfLink(item, link) == StageMembership.Member))
             .Select(link => _places.KeyOf(link.Project))
             .ToHashSet(StringComparer.Ordinal));
+        _spelled = new(() => _items.Value.Values.SelectMany(item => (item.Identity?.Links ?? []).Concat(item.EarlierIdentities.SelectMany(earlier => earlier.Links)))
+            .Where(link => link.Named is not null)
+            .Select(link => (Project: _places.KeyOf(link.Project), Stage: _places.KeyOf(link.Stage), Named: link.Named!)).Distinct()
+            .ToLookup(link => link.Project, link => (link.Stage, link.Named), StringComparer.Ordinal));
     }
 
     /// <summary>The projects, by ID and by name.</summary>
@@ -243,7 +248,8 @@ public sealed class ProjectMemberships
             }
 
             links.AddRange(item.Named.Where(named => !links.Exists(link => link.Named == named)).Select(named => Link(named, TagFor(item, named), LinkState.Ask)).OfType<ItemLink>());
-            links.AddRange(item.Lost.Select(lost => Link(lost, $"{ProjectTag.Prefix}{lost}".Replace('/', ':'), LinkState.Left)).OfType<ItemLink>());
+            links.AddRange(item.Lost.SelectMany(lost => _places.LiveNamed(lost.Project).SelectMany(project => project.LiveStages(lost.Environment)
+                .Select(stage => new ItemLink(project.Id, stage.Id, $"{ProjectTag.Prefix}{lost}".Replace('/', ':'), LinkState.Left)))));
             ItemIdentity settled = new(item.Uuid, Math.Max(item.Identity?.Number ?? 0, item.EarlierNumber), links);
             return ItemIdentity.Same(item.Identity, settled) ? null : settled;
         }
@@ -291,7 +297,15 @@ public sealed class ProjectMemberships
             && (stage is null || (link.Stage.Length > 0 ? string.Equals(_places.KeyOf(link.Stage), stage, StringComparison.Ordinal) : link.Named is { } named && stagePlace?.Names.Contains(named.Environment, StringComparer.Ordinal) == true)))];
         var found = links.Select(link => OfLink(item, link)).Aggregate(StageMembership.NotIn, Strictest);
 
-        if (place is not { IsLive: true } || (stage is not null && stagePlace is not { IsLive: true }))
+        // With its record lost, a project or stage goes by the names other links to it spell, for an item whose own link is lost too.
+        if (place is null || (stage is not null && place.IsLive && stagePlace is null))
+        {
+            var names = _spelled.Value[project].Where(spelled => stage is null || string.Equals(spelled.Stage, stage, StringComparison.Ordinal)).Select(spelled => spelled.Named).ToHashSet();
+            return item.Named.Any(named => names.Contains(named) && !item.EveryLink.Any(link => link.Named == named)) ? StageMembership.Asks
+                : item.Lost.Any(names.Contains) ? Strictest(found, StageMembership.Left) : found;
+        }
+
+        if (!place.IsLive || (stage is not null && stagePlace is not { IsLive: true }))
         {
             return found;
         }

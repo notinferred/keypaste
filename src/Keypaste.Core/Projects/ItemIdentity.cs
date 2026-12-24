@@ -218,8 +218,9 @@ internal sealed record IdentifiedItem(string Uuid, IReadOnlyList<string> Tags, I
     public IReadOnlyList<ProjectMembership> EarlierNamed { get; init; } = [];
 
     /// <summary>
-    /// Each project and stage named by the tags of a version kept without its links after the last one that has them, or without any hidden data where neither the item nor a version has them, as KeePassXC 2.7
-    /// keeps the item it puts an old version back into, so where the item was until then is known by name alone.
+    /// Each project and stage named by the tags of a version kept without its links after the last one that has them, or without any hidden
+    /// data where neither the item nor a version has them, as KeePassXC 2.7 keeps the item it puts an old version back into. Where the item
+    /// was until then is known by name alone.
     /// </summary>
     public IReadOnlyList<ProjectMembership> UnlinkedNamed { get; init; } = [];
 

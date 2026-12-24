@@ -20,6 +20,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
     private readonly List<string> _steps = [];
     private readonly List<string> _titles = [];
     private readonly List<string> _values = [];
+    private readonly HashSet<string> _new = [];
 
     // Where each copy knows the person put each item in keypaste, and where one took it out again, after which a refusal need not reach it.
     private readonly Dictionary<string, HashSet<(string Item, string Project, string Stage)>> _put = [];
@@ -39,6 +40,66 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
     [InlineData(1009)]
     [InlineData(20261224)]
     [InlineData(31337)]
+    [InlineData(500)]
+    [InlineData(501)]
+    [InlineData(502)]
+    [InlineData(503)]
+    [InlineData(504)]
+    [InlineData(505)]
+    [InlineData(506)]
+    [InlineData(507)]
+    [InlineData(508)]
+    [InlineData(509)]
+    [InlineData(510)]
+    [InlineData(511)]
+    [InlineData(512)]
+    [InlineData(513)]
+    [InlineData(514)]
+    [InlineData(515)]
+    [InlineData(516)]
+    [InlineData(517)]
+    [InlineData(518)]
+    [InlineData(519)]
+    [InlineData(520)]
+    [InlineData(521)]
+    [InlineData(522)]
+    [InlineData(523)]
+    [InlineData(524)]
+    [InlineData(525)]
+    [InlineData(526)]
+    [InlineData(527)]
+    [InlineData(528)]
+    [InlineData(529)]
+    [InlineData(530)]
+    [InlineData(531)]
+    [InlineData(532)]
+    [InlineData(533)]
+    [InlineData(534)]
+    [InlineData(535)]
+    [InlineData(536)]
+    [InlineData(537)]
+    [InlineData(538)]
+    [InlineData(539)]
+    [InlineData(540)]
+    [InlineData(541)]
+    [InlineData(542)]
+    [InlineData(543)]
+    [InlineData(544)]
+    [InlineData(545)]
+    [InlineData(546)]
+    [InlineData(547)]
+    [InlineData(548)]
+    [InlineData(549)]
+    [InlineData(550)]
+    [InlineData(551)]
+    [InlineData(552)]
+    [InlineData(553)]
+    [InlineData(554)]
+    [InlineData(555)]
+    [InlineData(556)]
+    [InlineData(557)]
+    [InlineData(558)]
+    [InlineData(559)]
     public void Any_order_of_edits_and_merges_keeps_every_refusal_opens_no_project_and_loses_nothing(int seed)
     {
         // A fixed seed, so a run that fails fails again.
@@ -122,6 +183,13 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
                     Elsewhere(copy, title, entry =>
                     {
                         _titles.Add(string.Create(CultureInfo.InvariantCulture, $"item-{_titles.Count}"));
+
+                        // With its hidden data wiped before, a copy is what any new item another app tags is, and joins as one.
+                        if (entry.CustomData.Count == 0)
+                        {
+                            _new.Add(_titles[^1]);
+                        }
+
                         KeePassXcModel.Clone(entry, _titles[^1], Now);
                     });
                     break;
@@ -189,7 +257,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         {
             foreach (var place in memberships.PlacesOf(item).Where(place => place is { Membership: StageMembership.Member, ProjectId: not null, StageId: not null }))
             {
-                Assert.True(_put.Values.Any(known => known.Any(put => put.Item == item && IsOne(put.Project, place.ProjectId!) && IsOne(put.Stage, place.StageId!))), Shown($"{title} joined {place.Project}/{place.Stage} ({place.ProjectId}/{place.StageId}), where nobody put it", vault, item));
+                Assert.True(_new.Contains(title) || _put.Values.Any(known => known.Any(put => put.Item == item && IsOne(put.Project, place.ProjectId!) && IsOne(put.Stage, place.StageId!))), Shown($"{title} joined {place.Project}/{place.Stage} ({place.ProjectId}/{place.StageId}), where nobody put it", vault, item));
             }
         }
 
