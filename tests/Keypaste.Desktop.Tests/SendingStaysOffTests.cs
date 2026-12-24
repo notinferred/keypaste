@@ -12,7 +12,7 @@ namespace Keypaste.Desktop.Tests;
 [Trait("Level", "Integration")]
 public sealed class SendingStaysOffTests : IDisposable
 {
-    private const string Broken = "[[settings]\nhalf an edit";
+    private const string _broken = "[[settings]\nhalf an edit";
 
     private readonly TempVault _fixture = new();
 
@@ -29,7 +29,7 @@ public sealed class SendingStaysOffTests : IDisposable
     {
         File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\nsend_crash_reports = 0\n");
         var preferences = new DesktopPreferences(_fixture.Home);
-        File.WriteAllText(SettingsFile, Broken);
+        File.WriteAllText(SettingsFile, _broken);
         preferences.Update(settings => settings with { OfflineMode = true });
         File.Delete(SettingsFile);
 
@@ -84,7 +84,7 @@ public sealed class SendingStaysOffTests : IDisposable
         var whole = answered ? "[[settings]]\nsend_crash_reports = 1\n[[updates]]\ncheck_automatically = 1\n[[internet]]\noffline_mode = 0\n" : "[[settings]]\nidle_timeout_seconds = 900\n";
         File.WriteAllText(SettingsFile, whole);
         var preferences = new DesktopPreferences(_fixture.Home);
-        File.WriteAllText(SettingsFile, Broken);
+        File.WriteAllText(SettingsFile, _broken);
         preferences.Update(settings => settings with { SendCrashReports = false });
         preferences.Update(settings => settings with { CheckForUpdates = false });
         preferences.Update(settings => settings with { OfflineMode = true });
@@ -104,7 +104,7 @@ public sealed class SendingStaysOffTests : IDisposable
     {
         File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n");
         var preferences = new DesktopPreferences(_fixture.Home);
-        File.WriteAllText(SettingsFile, Broken);
+        File.WriteAllText(SettingsFile, _broken);
         preferences.Update(settings => settings with { OfflineMode = true });
         File.WriteAllText(SettingsFile, "[[internet]]\noffline_mode = 0\n");
 
@@ -118,7 +118,7 @@ public sealed class SendingStaysOffTests : IDisposable
     [MemberData(nameof(Moments))]
     public void Nothing_assumed_of_a_file_never_read_is_written(string moment)
     {
-        File.WriteAllText(SettingsFile, Broken);
+        File.WriteAllText(SettingsFile, _broken);
         var preferences = new DesktopPreferences(_fixture.Home);
         File.Delete(SettingsFile);
         ChosenVault.Choose(_fixture.Home, _fixture.Path_, onlyIfNone: false);
