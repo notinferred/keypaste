@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -84,6 +85,8 @@ internal sealed partial class ShellView : UserControl
         this.FindControl<ItemsControl>("LostChange")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<Grid>("ContentColumn")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("FootStrips")!.SizeChanged += (_, _) => PlaceNotices();
+        // A sheet that opens or closes can keep its size, so no size change would tell.
+        LayoutUpdated += (_, _) => PlaceToasts();
 
         AddHandler(GotFocusEvent, (_, e) => _lastFocused = e.Source as Visual);
         AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Bubble);
@@ -788,6 +791,22 @@ internal sealed partial class ShellView : UserControl
         toasts.Margin = new Thickness(foot.Left, foot.Top, foot.Right, underToasts + strips);
         ToastClearance.SetFoot(this.FindControl<Border>("ContentArea")!, reach);
     }
+
+    /// <summary>Stands the toasts below the title bar while a sheet reaches their place at the foot, since there they would cover its buttons.</summary>
+    private void PlaceToasts()
+    {
+        var toasts = this.FindControl<StackPanel>("ToastStack")!;
+
+        if (toasts.Bounds.Height > 0)
+        {
+            toasts.VerticalAlignment = SheetFoot() is { } sheet && sheet > Bounds.Height - toasts.Margin.Bottom - toasts.Bounds.Height ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+        }
+    }
+
+    /// <summary>Where the lowest sheet in view ends, or null with none.</summary>
+    private double? SheetFoot() => this.GetVisualDescendants().OfType<SheetBox>()
+        .Where(sheet => sheet.Classes.Contains("sheet") && sheet.IsEffectivelyVisible)
+        .Max(sheet => sheet.TranslatePoint(new Point(0, sheet.Bounds.Height), this)?.Y);
 
     /// <summary>Centres the search on the window, at its width, while the title bar's ends leave room for it; a narrower window gives it the room between them.</summary>
     private void CentreSearch()
