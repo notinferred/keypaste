@@ -360,6 +360,7 @@
     </Style>
     <Style Selector="^:site:not(.row-kind)">
       <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+      <Setter Property="Size" Value="{DynamicResource KpTileSiteIconSize}" />
     </Style>
     <Style Selector="^.start">
       <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />

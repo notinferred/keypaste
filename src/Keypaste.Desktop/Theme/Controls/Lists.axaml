@@ -180,6 +180,9 @@
       <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
       <Setter Property="ctl:ListRow.IsHeading" Value="{ReflectionBinding IsHeading}" />
       <Setter Property="ctl:ListRow.HasDivider" Value="{ReflectionBinding StartsGroup}" />
+      <Style Selector="^:nth-child(1):not(.heading)">
+        <Setter Property="Margin" Value="{StaticResource KpPlaceRowFirstMargin}" />
+      </Style>
     </ControlTheme>
 
     <!-- Items' headings fold with the keyboard, so they keep focus and give the whole row to the button. -->
