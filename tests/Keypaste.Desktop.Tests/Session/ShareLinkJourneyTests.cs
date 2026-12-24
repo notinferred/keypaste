@@ -442,9 +442,35 @@ public sealed class ShareLinkJourneyTests : IDisposable
         Press(window, Visible<Button>(window, "OpenReceived"));
         await Until(() => Shows(window, "ReceivedFields"));
         Assert.Equal("It opens 2 more times. Copy what you need or add it to a vault.", Visible<TextBlock>(window, "ReceivedViewsLeft").Text);
+        Assert.False(Shows(window, "ReceivedUsedUp"));
 
         Press(window, Visible<Button>(window, "CloseReceived"));
         Assert.False(shell.HasReceived);
+        window.Close();
+    });
+
+    /// <summary>A spent link's share says what closing loses, below the fields however many there are, until Close asks the same.</summary>
+    [Theory]
+    [InlineData("password", FieldType.Secret, "The link is used up. Close without saving and this login is gone.")]
+    [InlineData("API_KEY", FieldType.Secret, "The link is used up. Close without saving and this item is gone.")]
+    public Task A_spent_links_share_says_that_closing_without_saving_loses_it(string field, FieldType type, string warning) => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        var many = Enumerable.Range(1, 40).Select(number => new ShareField($"Field {number}", "value", FieldType.Text));
+        await OpenReadyAsync(shell, window, Plant(new SharePayload("Shared", [new ShareField(field, "the-shared-value", type), .. many], AppClock.Start)));
+
+        var said = Visible<TextBlock>(window, "ReceivedUsedUp");
+        Assert.Equal(warning, said.Text);
+        Assert.Null(said.FindAncestorOfType<ScrollViewer>());
+        Assert.True(said.TranslatePoint(new Point(0, said.Bounds.Height), window)!.Value.Y < Visible<Button>(window, "CloseReceived").TranslatePoint(default, window)!.Value.Y);
+
+        Press(window, Visible<Button>(window, "CloseReceived"));
+        Assert.True(Shows(window, "ReceiveLeaveQuestion"));
+        Assert.False(Shows(window, "ReceivedUsedUp"));
+
+        Press(window, Visible<Button>(window, "KeepReceived"));
+        Assert.True(Shows(window, "ReceivedUsedUp"));
         window.Close();
     });
 

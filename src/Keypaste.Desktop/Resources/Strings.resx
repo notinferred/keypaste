@@ -718,7 +718,9 @@
   <data name="ShareNotOpenedYet" xml:space="preserve"><value>Not opened yet</value></data>
   <data name="ShareOpenedByValueOnValue" xml:space="preserve"><value>Opened by {0} · {1}</value></data>
   <data name="ShareOpenedNotSignedInOnValue" xml:space="preserve"><value>Opened (not signed in) · {0}</value></data>
-  <data name="ShareOpenedLastView" xml:space="preserve"><value>This link won&apos;t open again. Copy what you need or add it to a vault.</value></data>
+  <data name="ShareOpenedLastView" xml:space="preserve"><value>Opened from a keypaste link. This was its last view.</value></data>
+  <data name="ShareUsedUpLogin" xml:space="preserve"><value>The link is used up. Close without saving and this login is gone.</value></data>
+  <data name="ShareUsedUpItem" xml:space="preserve"><value>The link is used up. Close without saving and this item is gone.</value></data>
   <data name="ShareOpenedOneMore" xml:space="preserve"><value>It opens once more. Copy what you need or add it to a vault.</value></data>
   <data name="ShareOpenedValueMore" xml:space="preserve"><value>It opens {0} more times. Copy what you need or add it to a vault.</value></data>
   <data name="AskWhoeverSentItForANewLink" xml:space="preserve"><value>Ask whoever sent it for a new link.</value></data>
