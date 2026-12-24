@@ -10,8 +10,8 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// A value the file keeps as plain text comes back from XML with <c>\n</c> for <c>\r\n</c> and a lone <c>\r</c>, so keypaste gives it those line
-/// ends as it saves. A value the file protects keeps its own.
+/// A value the file keeps as plain text comes back from KeePass's and KeePassXC's own saves with <c>\n</c> for <c>\r\n</c> and a lone <c>\r</c>,
+/// so keypaste gives it those line ends as it saves. A value the file protects keeps its own.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class LineEndTests : IDisposable

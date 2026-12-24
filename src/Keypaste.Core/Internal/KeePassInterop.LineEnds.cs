@@ -9,9 +9,10 @@ namespace Keypaste.Core.Internal;
 internal sealed partial class KeePassInterop
 {
     /// <summary>
-    /// Gives each value the file keeps as plain text the line ends it is read back with. A KDBX file is XML, which reads <c>\r\n</c> and a
-    /// lone <c>\r</c> as <c>\n</c>, so a value holding one, as a paste on Windows does, would not be the value the file holds. A value the
-    /// file protects is written as bytes and keeps its own. It changes no line's words and moves no modification time.
+    /// Gives each value the file keeps as plain text the line ends every program keeps. KeePass and KeePassXC write a carriage return as it is,
+    /// which XML then reads as <c>\n</c>, so their next save would change a value holding one, as a paste on Windows does: its stored type and
+    /// marks would stop holding, and a merge would see a change nobody made. A value the file protects is written as bytes and keeps its own.
+    /// It changes no line's words and moves no modification time.
     /// </summary>
     private void GiveLineEndsTheFileKeeps()
     {
