@@ -153,6 +153,9 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
         && string.Equals(Username, other.Username, StringComparison.Ordinal)
         && string.Equals(Url, other.Url, StringComparison.Ordinal)
         && Kind == other.Kind
+        && CertificateDaysLeft == other.CertificateDaysLeft
+        && CertificateWarnDays == other.CertificateWarnDays
+        && CertificateIsForTls == other.CertificateIsForTls
         && string.Equals(SharedNameTell, other.SharedNameTell, StringComparison.Ordinal)
         && string.Equals(Variable, other.Variable, StringComparison.Ordinal)
         && string.Equals(StageLine, other.StageLine, StringComparison.Ordinal)
@@ -236,7 +239,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
     /// <returns>The row's columns, as it draws them, which hold no secret.</returns>
     public override string ToString() =>
-        string.Join(", ", new[] { DisplayTitle, StageLine, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, VaultName, ChangedText, HasAgentMark ? UseText.AgentUsedIt(LastUsedText) : LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
+        string.Join(", ", new[] { DisplayTitle, StageLine, Why, FolderReason, DisplayUsername, DisplayUrl, KindLabel, ExpirySpoken, VaultName, ChangedText, HasAgentMark ? UseText.AgentUsedIt(LastUsedText) : LastUsedText, NeedsAttention ? Resources.Strings.NeedsReview : null }.Where(column => !string.IsNullOrEmpty(column)));
 
     /// <summary>The entry's username, as the vault holds it. Never drawn; see <see cref="DisplayUsername"/>.</summary>
     internal string Username { get; init; } = string.Empty;
@@ -421,11 +424,29 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     /// <summary>What sort of entry this is, read from which fields are filled in.</summary>
     internal EntryKind Kind { get; init; }
 
-    /// <summary>The icon the row draws for its kind.</summary>
-    internal string Icon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind);
+    /// <summary>The days before the certificate the item is for expires, negative once it has, or null for any other item.</summary>
+    internal int? CertificateDaysLeft { get; init; }
+
+    /// <summary>Whether that certificate is for a server or client connection, or null for any other item.</summary>
+    internal bool? CertificateIsForTls { get; init; }
+
+    /// <summary>How many days before a certificate expires its row says so; 0 for never.</summary>
+    internal int CertificateWarnDays { get; init; }
+
+    /// <summary>Whether the item's certificate expires inside the warning window, which its row says at its end.</summary>
+    internal bool ExpiresSoon => !IsVariable && CertificateDaysLeft is { } days && CertificateWarnDays > 0 && days <= CertificateWarnDays;
+
+    /// <summary>The days left as the row draws them, such as "20 days", or "Expired".</summary>
+    internal string ExpiryText => ExpiresSoon ? UseText.DaysLeft(CertificateDaysLeft!.Value) : string.Empty;
+
+    /// <summary>The same in full, such as "expires in 20 days", for the row's tip and a screen reader.</summary>
+    internal string ExpirySpoken => ExpiresSoon ? UseText.CertificateExpiresIn(CertificateDaysLeft!.Value) : string.Empty;
+
+    /// <summary>The icon the row draws for its kind, or for its certificate.</summary>
+    internal string Icon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind, !IsVariable && CertificateDaysLeft is not null);
 
     /// <summary>The kind column: login, note and so on.</summary>
-    internal string KindLabel => IsVariable ? Resources.Strings.Variable : EntryKinds.Label(Kind);
+    internal string KindLabel => IsVariable ? Resources.Strings.Variable : EntryKinds.Label(Kind, CertificateIsForTls);
 
     /// <summary>Whether a word of the search was found only inside the item, in a field, an attachment's name or the notes.</summary>
     internal bool IsFoundInside => (Fields & (MatchedFields.FieldName | MatchedFields.FieldValue | MatchedFields.Notes | MatchedFields.Attachment)) != 0;

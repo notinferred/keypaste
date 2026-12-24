@@ -68,6 +68,19 @@ internal static class EntryKinds
     /// <summary>A kind as a smart group's or the search filter's kind is names it, where an item with no kind reads as such rather than by what it holds.</summary>
     internal static string ChoiceLabel(EntryKind kind) => kind == EntryKind.None ? "No kind" : Label(kind);
 
+    /// <summary>What an item is, where it may be a certificate's (<see cref="Vault.ReadCertificateItems"/>), which the file keeps no kind for.</summary>
+    /// <param name="kind">Its kind.</param>
+    /// <param name="isForTls"><see cref="CertificateFacts.IsForTls"/> of the certificate it is for, or null for any other item.</param>
+    internal static string Label(EntryKind kind, bool? isForTls) => isForTls switch
+    {
+        true => Strings.TlsCertificate,
+        false => Strings.FieldTypeCertificate,
+        null => Label(kind),
+    };
+
+    /// <summary>Its icon, the one its Certificate field's chip draws, by the same rule as <see cref="Label(EntryKind, bool?)"/>.</summary>
+    internal static string Icon(EntryKind kind, bool isCertificate) => isCertificate ? "shield-check" : Icon(kind);
+
     internal static string Label(EntryKind kind) => kind switch
     {
         EntryKind.Login => Strings.Login,

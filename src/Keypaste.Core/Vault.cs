@@ -2540,6 +2540,34 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>What each certificate's item outside the recycle bin and keypaste's own groups holds, by its UUID as hex: its certificate's own public facts, never the field's value.</summary>
+    /// <remarks>An item is a certificate's when it holds one in a Certificate field, no password, and is of no kind or a note with nothing written in it. Nothing marks it as one in the file.</remarks>
+    public IReadOnlyDictionary<string, CertificateFacts> ReadCertificateItems()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadCertificateItems();
+        }
+    }
+
+    /// <summary>The certificate an item is the item of, as <see cref="ReadCertificateItems"/> tells it, or null for any other item.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The certificate that expires first among its fields.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public CertificateFacts? ReadCertificateItem(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadCertificateItem(name);
+        }
+    }
+
     /// <summary>When the person last used each item outside the recycle bin and keypaste's own groups and how often, by its UUID as hex, for each used at all; no field is read.</summary>
     public IReadOnlyDictionary<string, PersonUse> ReadUses()
     {

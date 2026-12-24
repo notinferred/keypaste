@@ -24,7 +24,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class EntryDetailViewModel
 {
     /// <summary>The kind's icon, which the header's tile draws.</summary>
-    internal string KindIcon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind);
+    internal string KindIcon => EntryKinds.Icon(IsVariable ? EntryKind.Project : Kind, !IsVariable && ItemCertificate is not null);
 
     /// <inheritdoc/>
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
@@ -154,8 +154,8 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool ShowsCodeRow => ShowsTotp || ShowsTotpProblem;
 
-    /// <summary>A Note has a body even while empty. On other items, offer to add the first note alongside Add field.</summary>
-    internal bool ShowsNotesRow => Kind == EntryKind.Note || ShowsNotes || (IsEditing && _asksNotes);
+    /// <summary>A Note has a body even while empty, unless it is only a certificate's item. On other items, offer to add the first note alongside Add field.</summary>
+    internal bool ShowsNotesRow => (Kind == EntryKind.Note && ItemCertificate is null) || ShowsNotes || (IsEditing && _asksNotes);
 
     internal bool ShowsAddNote => !ShowsNotesRow && !IsReadOnlyVault;
 

@@ -968,6 +968,12 @@ internal static class UseText
     /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
     internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
 
+    /// <summary>The days a certificate has left at its row's end: "20 days", "Under a day" or "Expired".</summary>
+    internal static string DaysLeft(int days) => days < 0 ? Strings.Expired : days == 0 ? Strings.UnderADay : Days(days);
+
+    /// <summary>The same in full, for the row's tip and a screen reader: "expires in 20 days", "expires in under a day" or "Expired".</summary>
+    internal static string CertificateExpiresIn(int days) => days == 0 ? Strings.ExpiresInUnderADay : ExpiresIn(days);
+
     /// <summary>How far off a day is: "in 20 days", "in 1 day", or "expired 3 days ago" once past.</summary>
     internal static string InDays(int days) => days switch
     {

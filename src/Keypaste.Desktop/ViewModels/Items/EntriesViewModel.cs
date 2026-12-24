@@ -113,6 +113,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>How many days before a certificate expires its row warns, as Settings › General sets it.</summary>
     internal Func<int>? CertificateWarningDays { get; init; }
 
+    private int WarnDays => CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays;
+
     /// <summary>Which of the vault's places the list shows: every item, one kind of them, a folder's or a smart group's.</summary>
     internal ItemPlace Place
     {
@@ -955,6 +957,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         HashSet<(string, string)> shared;
         Dictionary<(string Uuid, EntryName Name), VariableItem> variables;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
+        IReadOnlyDictionary<string, CertificateFacts> certificates;
 
         try
         {
@@ -963,6 +966,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             used = vault.ReadUses();
             tags = TagsByName(vault);
             variables = VariablesByItem(vault);
+            certificates = vault.ReadCertificateItems();
             favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
             shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
@@ -976,6 +980,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var titleTells = SameNameTells.OfTitles(entries);
         HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
         var vaultName = NamesVaults ? _titleOf(session) : string.Empty;
+        var now = session.Clock.GetUtcNow();
 
         return [.. entries
             .Select(entry => new EntryRow(entry.Title, entry.GroupPath)
@@ -987,6 +992,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
+                CertificateDaysLeft = certificates.TryGetValue(entry.Uuid!, out var certificate) ? FieldFacts.DaysLeft(certificate, now) : null,
+                CertificateIsForTls = certificate?.IsForTls,
+                CertificateWarnDays = WarnDays,
                 Variable = variables.GetValueOrDefault((entry.Uuid!, EntryName.Of(entry))) is var variable ? variable?.Variable : null,
                 StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where),
                 Username = entry.Username,
@@ -1163,7 +1171,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = NamesVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = NamesVaults ? _titleOf(session) : null, CertificateWarnDays = WarnDays };
         Connect(detail, session);
         TellPaneAboutItsName(detail);
         return detail;
