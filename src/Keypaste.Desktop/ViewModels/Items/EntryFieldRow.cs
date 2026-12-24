@@ -52,6 +52,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         IsReadOnly = field.IsReadOnly;
         StoredType = field.Type;
         IsTypeGuessed = field.IsTypeGuessed;
+        IsMarkedHidden = field.IsMarkedHidden;
         var shownAs = field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
         StartsHidden = IsMultiline ? FieldTypes.StartsHidden(field, owner.Layout.Kind) : FieldTypes.Of(Type).StartsHidden;
@@ -113,6 +114,9 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     /// <summary>Whether keypaste guessed the type and the person has not confirmed it.</summary>
     internal bool IsTypeGuessed { get; }
+
+    /// <summary>Whether the person hid it.</summary>
+    internal bool IsMarkedHidden { get; }
 
     /// <summary>How the field shows: its stored type, or what its protection and name say when it has none.</summary>
     internal override FieldType Type { get; }

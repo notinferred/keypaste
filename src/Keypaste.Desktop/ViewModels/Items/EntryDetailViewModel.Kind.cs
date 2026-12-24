@@ -241,7 +241,7 @@ internal sealed partial class EntryDetailViewModel
 
     private EditedFieldRow OpenedEditedRow(EntryFieldRow row, PresetField? preset) =>
         NewEditedField(
-            new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType, IsTypeGuessed = row.IsTypeGuessed },
+            new EntryField(row.Name, row.IsProtected, row.IsReadOnly) { Type = row.StoredType, IsTypeGuessed = row.IsTypeGuessed, IsMarkedHidden = row.IsMarkedHidden },
             preset,
             // A Note's lines, as every secret, load into the drawn editor when Edit opens, never as text.
             row.Type switch

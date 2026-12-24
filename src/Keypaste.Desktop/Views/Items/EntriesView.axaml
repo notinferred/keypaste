@@ -42,6 +42,7 @@
                                 DrawsLines="True"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
+                                ReadsAtRest="{Binding ReadsAtRest}"
                                 IsVisible="{Binding TakesSecret}"
                                 Sink="{Binding Value}"
                                 MaskedLength="{Binding Value.MaskedLength}"
@@ -117,6 +118,7 @@
                                 DrawsLines="True"
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
+                                ReadsAtRest="{Binding ReadsAtRest}"
                                 IsVisible="{Binding TakesSecret}"
                                 PlaceholderText="{Binding ValuePlaceholder}"
                                 Sink="{Binding Value}"
@@ -460,12 +462,13 @@
       <items:ItemFieldTemplate.NotesEditor>
         <DataTemplate x:DataType="itemsvm:BuiltInField">
           <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" IsVisible="{Binding Owner.IsEditing}" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
-            <!-- Drawn, never held by a text control, as every secret in Edit is: Return adds a line, and it masks with them. -->
+            <!-- Drawn, never held by a text control, as every secret in Edit is: Return adds a line, and it masks with them once the person hid it. -->
             <ctl:SecretEditor x:Name="DraftNotes"
                               Classes="in-place notes-editor no-actions"
                               AcceptsReturn="True"
                               ShowsWhileInFront="True"
                               Masked="{Binding Owner.IsEditMasked}"
+                              ReadsAtRest="{Binding !Owner.NotesStartHidden}"
                               Sink="{Binding Owner.NewNotes}"
                               MaskedLength="{Binding Owner.NewNotes.MaskedLength}"
                               AutomationProperties.Name="{x:Static res:Strings.Notes}" />
