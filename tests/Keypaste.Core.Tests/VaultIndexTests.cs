@@ -101,6 +101,23 @@ public sealed class VaultIndexTests : IDisposable
     }
 
     [Fact]
+    public void A_field_that_holds_nothing_is_not_listed()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "empty.kdbx"), _master);
+        var name = new EntryName("Ops", "Database");
+        vault.AddEntry(new VaultEntry { Title = name.Title, GroupPath = name.GroupPath, Password = "pw" });
+        vault.SetFields(name, [new FieldWrite("DATABASE_URL", "postgres://x"), new FieldWrite("SPARE_TOKEN", string.Empty, Protect: true), new FieldWrite("Region", string.Empty)]);
+        vault.Save();
+
+        Assert.Equal(["password", "DATABASE_URL"], Assert.Single(Index(vault, showsUsername: true)).Listing.Fields);
+
+        vault.SetFields(name, [new FieldWrite("SPARE_TOKEN", "held now", Protect: true)]);
+        vault.Save();
+
+        Assert.Equal(["password", "DATABASE_URL", "SPARE_TOKEN"], Assert.Single(Index(vault, showsUsername: true)).Listing.Fields);
+    }
+
+    [Fact]
     public void Keypastes_own_groups_and_the_bin_are_left_out()
     {
         using var vault = Saved(
