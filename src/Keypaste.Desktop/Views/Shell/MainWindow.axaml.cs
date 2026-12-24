@@ -87,6 +87,7 @@ internal sealed partial class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
+        _ = new TitleBarZoom(this);
         _macButtons = MacWindowButtons.Of(this);
         ApplyZoom();
         InterfaceZoom.Changed += ApplyZoom;
