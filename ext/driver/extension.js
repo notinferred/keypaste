@@ -46,9 +46,9 @@ async function all() {
     await debug('node-js-trace');
     return;
   }
-  if (phase === 'standins' || phase === 'served') {
+  if (phase === 'standins' || phase.startsWith('served')) {
     const cwd = path.join(folder.uri.fsPath, 'node'), log = path.join(process.env.EE_HOME, 'asks.jsonl');
-    const who = label => { const a = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; fs.rmSync(log, { force: true }); note({ phase, case: 'asked during: ' + label, got: a.map(q => q.who.split(' < ').slice(0, 5).join(' < ') + (q.readers > 1 ? ' [several]' : '')) }); };
+    const who = label => { const a = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; fs.rmSync(log, { force: true }); note({ phase, case: 'asked during: ' + label, count: a.length, got: Object.entries(a.reduce((k, q) => { const w = q.who.split(' < ').slice(0, 5).join(' < ') + (q.readers > 1 ? ' [several]' : ''); k[w] = (k[w] ?? 0) + 1; return k; }, {})).map(([w, c]) => c + ' x ' + w) }); };
     await sleep(5000); who('opening the folder');
     for (const n of ['node', 'node-terminal']) { await debug(n); who(n); }
     await debug('node', { label: 'node noDebug', noDebug: true }); who('node noDebug');

@@ -81,9 +81,9 @@ for (const which of process.argv.slice(2)) {
     Object.assign(process.env, { NODE_OPTIONS: `--require ${at('start', 'hook.cjs').replaceAll('\\', '/')}`, EE_HOOK_MODE: 'set', EE_HOOK_LOG: at('hooklog') });
   }
   let helper;
-  if (which === 'standins' || which === 'served') {
+  if (which === 'standins' || which.startsWith('served')) {
     fs.rmSync(at('kh'), { recursive: true, force: true }); fs.mkdirSync(at('kh')); fs.writeFileSync(at('kh', 'linked.txt'), at('ws') + '\n'); const kp = at(win ? 'kp.exe' : 'kp'); sh(`go build -o "${kp}" .`, path.join(here, 'kp')); Object.assign(process.env, { EE_HOME: at('kh'), EE_POLICY: 'all' });
-    helper = cp.spawn(kp, which === 'served' ? ['serve', at('ws', '.env'), 'swap'] : ['vault'], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => helper.stdout.once('data', r));
+    helper = cp.spawn(kp, which.startsWith('served') ? ['serve', at('ws', '.env'), ...(which === 'served' ? ['swap'] : [])] : ['vault'], { stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => helper.stdout.once('data', r));
     if (which === 'standins') { fs.mkdirSync(at('standins'), { recursive: true }); for (const n of ['node', 'npm', 'npx', 'python', 'python3', 'dotnet']) win ? fs.linkSync(kp, at('standins', n + '.exe')) : fs.symlinkSync(kp, at('standins', n)); profile = `export PATH="${at('standins')}:$PATH"\n`; if (win) { const k = Object.keys(process.env).find(k => k.toUpperCase() === 'PATH'); process.env[k] = at('standins') + ';' + process.env[k]; } }
   }
   if (which.startsWith('node-')) {

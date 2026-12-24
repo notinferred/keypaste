@@ -66,6 +66,9 @@ func allowed(c []proc) bool {
 			return false
 		}
 	}
+	if k := os.Getenv("EE_KNOWN"); k != "" && !strings.Contains(names(c), k) {
+		return false // nothing known started it
+	}
 	n := strings.TrimSuffix(c[0].Name, ".exe")
 	for _, a := range []string{"node", "npm", "npx", "pnpm", "yarn", "python", "docker", "app-reader", "dotnet", "kp", "MainThread"} {
 		if strings.HasPrefix(n, a) {
@@ -169,6 +172,11 @@ func standin(name string) {
 
 func main() {
 	name := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe")
+	if name == "app-reader" {
+		b, _ := os.ReadFile(os.Args[1])
+		os.Stdout.Write(b)
+		return
+	}
 	if name != "kp" && !strings.HasPrefix(name, "fake-agent") {
 		standin(name)
 		return

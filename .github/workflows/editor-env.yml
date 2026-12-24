@@ -10,7 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15, phases: standins served }
+          - { os: ubuntu-24.04, phases: served-same }
+          - { os: macos-15, phases: standins served served-same }
+          - { os: windows-2025, phases: standins }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -25,6 +27,11 @@ jobs:
           node-version: 22
       - name: Tools
         run: npm install --prefix run --no-save --ignore-scripts --no-audit --no-fund @vscode/test-electron@2.5.2 @vscode/vsce@3.6.0
+      - name: Go on macOS
+        if: runner.os == 'macOS'
+        run: |
+          curl -sSfL "https://go.dev/dl/$(curl -s 'https://go.dev/VERSION?m=text' | head -1).darwin-$(uname -m | sed s/x86_64/amd64/).tar.gz" | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
       - name: Served file
         if: runner.os != 'Windows'
         timeout-minutes: 12

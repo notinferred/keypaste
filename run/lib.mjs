@@ -25,7 +25,7 @@ export function prepare() {
   write('app/dot.py', "import os\ntry:\n  from dotenv import load_dotenv; load_dotenv()\nexcept ImportError: pass\nprint('RESULT ' + os.environ.get('FAKE_SETTING', 'missing'))");
   write('app/compose.yaml', 'services:\n  a:\n    image: busybox\n    command: ["sh", "-c", "echo RESULT $$FAKE_SETTING"]\n    environment:\n      - FAKE_SETTING=${FAKE_SETTING:-missing}\n');
   write('app/compose-file.yaml', 'services:\n  a:\n    image: busybox\n    command: ["sh", "-c", "echo RESULT $$FAKE_SETTING"]\n    env_file: .env\n');
-  const i = win ? cp.spawnSync('npm install --no-audit --no-fund dotenv vite@7 next@16 react@19 react-dom@19', { cwd: app, shell: true, encoding: 'utf8' }) : cp.spawnSync('npm', ['install', '--no-audit', '--no-fund', 'dotenv', 'vite@7', 'next@16', 'react@19', 'react-dom@19'], { cwd: app, encoding: 'utf8' });
+  const i = win ? cp.spawnSync('npm install --no-audit --no-fund dotenv vite@8 vite7@npm:vite@7 next@16 react@19 react-dom@19', { cwd: app, shell: true, encoding: 'utf8' }) : cp.spawnSync('npm', ['install', '--no-audit', '--no-fund', 'dotenv', 'vite@8', 'vite7@npm:vite@7', 'next@16', 'react@19', 'react-dom@19'], { cwd: app, encoding: 'utf8' });
   if (i.status !== 0) console.log(i.stdout, i.stderr);
 }
 export const server = (args, seconds, url, extra = {}) => { const f = at('server.txt'), o = fs.openSync(f, 'w'); const p = cp.spawn(node, args, { cwd: app, env: { ...env0, ...extra }, stdio: ['ignore', o, o], detached: !win }); let page = '';
