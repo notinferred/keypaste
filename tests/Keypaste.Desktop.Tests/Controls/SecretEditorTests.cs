@@ -265,7 +265,7 @@ public sealed class SecretEditorTests
     {
         using var shell = new RenderedShell();
         var (detail, _) = EditPassword(shell);
-        var notes = shell.Named<SecretEditor>("DraftNotes");
+        var notes = NotesEditor(shell, detail);
         detail.NewNotes.Replace("one");
         shell.Settle();
         var single = notes.DesiredSize;
@@ -294,7 +294,7 @@ public sealed class SecretEditorTests
     {
         using var shell = new RenderedShell();
         var (detail, password) = EditPassword(shell);
-        var editor = multiline ? shell.Named<SecretEditor>("DraftNotes") : password;
+        var editor = multiline ? NotesEditor(shell, detail) : password;
         var value = multiline ? string.Join('\n', Enumerable.Repeat("line", 60)) : new string('a', 360);
         var buffer = multiline ? detail.NewNotes : detail.NewPassword;
         buffer.Replace(value);
@@ -329,7 +329,7 @@ public sealed class SecretEditorTests
         const string joined = "\U0001F469\u200D\U0001F4BB";
         using var shell = new RenderedShell();
         var (detail, password) = EditPassword(shell);
-        var editor = notes ? shell.Named<SecretEditor>("DraftNotes") : password;
+        var editor = notes ? NotesEditor(shell, detail) : password;
         var buffer = notes ? detail.NewNotes : detail.NewPassword;
         buffer.Replace(first + accented + joined);
         shell.Settle();
@@ -364,7 +364,7 @@ public sealed class SecretEditorTests
     {
         using var shell = new RenderedShell();
         var (detail, _) = EditPassword(shell);
-        var notes = shell.Named<SecretEditor>("DraftNotes");
+        var notes = NotesEditor(shell, detail);
         detail.NewNotes.Replace("aaaa\nb\naaaa");
         shell.Settle();
         Assert.True(notes.Focus());
@@ -395,6 +395,17 @@ public sealed class SecretEditorTests
         shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
         shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
         RenderedShell.Drain();
+    }
+
+    // The item's note is empty, so its row shows once Add a note asked for it; the keyboard goes back to where it was.
+    private static SecretEditor NotesEditor(RenderedShell shell, EntryDetailViewModel detail)
+    {
+        var held = Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
+        detail.AddNoteCommand.Press();
+        shell.Settle();
+        held.Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        return shell.Named<SecretEditor>("DraftNotes");
     }
 
     private static (EntryDetailViewModel Detail, SecretEditor Editor) EditPassword(RenderedShell shell, bool open = true)

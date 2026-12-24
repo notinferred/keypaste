@@ -61,6 +61,9 @@ public sealed class ItemPaneKeyboardTests
             .First(row => row.Name == "EditedField" && row.IsEffectivelyVisible && row.DataContext is EditedFieldRow { OpenedName: "API_TOKEN" });
         Control In(string name) => edited.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name);
 
+        Assert.DoesNotContain(edited.GetVisualDescendants().OfType<Button>(), button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
+        ((EditedFieldRow)edited.DataContext!).ChangeTypeCommand.Press();
+        shell.Settle();
         Assert.Equal("Type of API_TOKEN: guessed Secret", Spoken(In("EditedFieldType")));
         Assert.Equal(Resources.Strings.MoreForValue.Replace("{0}", "API_TOKEN", StringComparison.Ordinal), Spoken(In("EditedFieldMenu")));
     });

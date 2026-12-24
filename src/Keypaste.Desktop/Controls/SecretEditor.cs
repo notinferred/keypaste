@@ -157,6 +157,7 @@ internal sealed class SecretEditor : Control
     private Window? _window;
     private IRevealSource? _source;
     private RevealedValue? _eye;
+    private bool _measuredShown;
 
     static SecretEditor()
     {
@@ -542,8 +543,6 @@ internal sealed class SecretEditor : Control
         {
             _window = window;
             window.AddHandler(GotFocusEvent, OnWindowFocused, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
-            window.Activated += OnWindowChanged;
-            window.Deactivated += OnWindowChanged;
             window.PropertyChanged += OnWindowPropertyChanged;
             WatchValue(Sink?.RevealEntered());
             RefreshCaret();
@@ -567,8 +566,6 @@ internal sealed class SecretEditor : Control
         if (_window is { } window)
         {
             window.RemoveHandler(GotFocusEvent, OnWindowFocused);
-            window.Activated -= OnWindowChanged;
-            window.Deactivated -= OnWindowChanged;
             window.PropertyChanged -= OnWindowPropertyChanged;
             _window = null;
         }
@@ -592,8 +589,6 @@ internal sealed class SecretEditor : Control
         }
     }
 
-    private void OnWindowChanged(object? sender, EventArgs e) => RefreshCaret();
-
     private void OnWindowFocused(object? sender, FocusChangedEventArgs e)
     {
         if (_typing && e.Source is Visual focused && !ReferenceEquals(focused, this) && !this.IsVisualAncestorOf(focused))
@@ -605,7 +600,8 @@ internal sealed class SecretEditor : Control
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == Window.WindowStateProperty || change.Property == IsVisibleProperty)
+        // The window's Activated comes before it says it is active, too early to lay out a value that shows.
+        if (change.Property == WindowBase.IsActiveProperty || change.Property == Window.WindowStateProperty || change.Property == IsVisibleProperty)
         {
             RefreshCaret();
         }
@@ -639,6 +635,13 @@ internal sealed class SecretEditor : Control
         _blinkOff = false;
         InvalidateVisual();
         _caretLayer.InvalidateVisual();
+
+        // Measured while hidden, as in a window that was not in front, it has one line's height.
+        if (InLines && ShowsValue && !_measuredShown)
+        {
+            InvalidateMeasure();
+        }
+
         if (!HasCaret)
         {
             _drag?.Capture(null);
@@ -1103,6 +1106,7 @@ internal sealed class SecretEditor : Control
 
         // Whatever changed the value or how it wraps asks to be measured again.
         _lines.Forget();
+        _measuredShown = ShowsValue;
         var line = InLines ? LineStep : Layout("•").Height;
 
         // Lines shown take their wrapped height; masked or empty, they take one line.

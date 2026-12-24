@@ -52,6 +52,9 @@ internal sealed partial class RecycledItemViewModel : ObservableObject, IDisposa
     /// <summary>The fields it holds something in, in the item pane's order; empty once closed.</summary>
     internal IReadOnlyList<RecycledFieldRow> Fields { get; private set; }
 
+    /// <summary>Whether its hidden values' dots are the monospace's width, as the item pane decides it.</summary>
+    internal bool DotsInMonospace => Fields.All(row => row.IsMachineName || !(row.IsRevealable || row.IsSealed));
+
     internal ClipboardCountdown Clipboard { get; }
 
     /// <summary>Whether its long fields show every line, all of them together.</summary>

@@ -166,7 +166,7 @@
   <Style Selector="ctl|SecretEditor">
     <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
   </Style>
-  <!-- A shown secret is in the monospace wherever it is, so 0 never reads as O nor I as l, while its dots keep their row's face. A note reads as words. -->
+  <!-- A shown secret is in the monospace wherever it is, so 0 never reads as O nor I as l, while its dots keep their item's face. A note reads as words. -->
   <Style Selector=":is(ctl|RevealedValue)">
     <Setter Property="ShownFontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeMono}" />

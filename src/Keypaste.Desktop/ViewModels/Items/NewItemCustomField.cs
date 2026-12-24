@@ -176,10 +176,14 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
 
     /// <summary>What its empty input shows as an example, or empty for none.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValuePlaceholder))]
     internal partial string Example { get; private set; } = string.Empty;
 
     /// <summary>Shows <paramref name="example"/> in its empty input, or its template's own when that is empty or null.</summary>
     internal void ShowExample(string? example) => Example = example is { Length: > 0 } ? example : _presetExample;
+
+    /// <summary>What its empty input says: its template's example, or what to do in a field the person adds.</summary>
+    internal string ValuePlaceholder => IsPreset ? Example : Resources.Strings.PasteOrTypeTheValue;
 
     /// <summary>Whether its input takes lines.</summary>
     internal bool IsMultiline { get; }
@@ -256,6 +260,9 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     internal partial string? Problem { get; private set; }
 
     internal bool HasProblem => Problem is not null;
+
+    /// <summary>Whether what is refused is its value rather than its name.</summary>
+    internal bool IsValueRefused => Problem == TotpSetup.CodeRefusal;
 
     /// <summary>Checks the name Save would write against KeePass's rules and the names <paramref name="taken"/>, adding it to them, and that a one-time code holds its setup, and says whether the field is refused.</summary>
     internal bool Refuses(ISet<string> taken)

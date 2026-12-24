@@ -8,7 +8,7 @@
       TextBlock.item-sub       the line under the title, the kind and folder or a project's name; mono for a project's
       Grid.variable-line       the line under a project variable's title: its kind, then a link (Button.link.stage) to the stage it is in, or how many it is in
       Border.fields            the item's rows: plain text on the pane, split by hairlines, no card behind them
-      ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace
+      ctl:FieldRow.item-field  a field's row, 38 high, its name in the 220 name column; mono-value sets a machine name's value in the monospace, mono-dots its hidden value's dots
       Grid.health              the password's health line under the rows: its icon, words and the one way to change it
       StackPanel.details       Details: its label (TextBlock.table-label) above the boxed table of where the item is, agents, projects and times
       ctl:Note                 a one-line note in the pane, one ink step up
@@ -145,6 +145,11 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource KpAccentText}" />
   </Style>
+  <!-- Off, it only dims: a disabled button's line would touch its words. -->
+  <Style Selector="Button.field-add:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+  </Style>
   <!-- The row's hover fill reaches into the pane margin. Only the scroll viewport should clip it. -->
   <Style Selector="Border.fields ctl|GroupedRows > ContentControl,
                    Border.fields ctl|GroupedRows > ItemsControl,
@@ -194,6 +199,13 @@
   <Style Selector="ctl|FieldRow.item-field.top-label ctl|ValueAndType > :is(UserControl)">
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.item-field.top-label.editing ctl|ValueAndType > :is(UserControl)">
+    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
+  </Style>
+  <!-- An edited row's own actions show while it is pointed at or typed in, and leave the others as plain as they read. -->
+  <Style Selector="ctl|FieldRow.item-field.editing ctl|FieldCell.in-place /template/ ctl|HoverActions#Slot:not(:revealed)">
+    <Setter Property="Opacity" Value="0" />
   </Style>
   <!-- Folded, no more lines are laid out than tell whether there are enough to fold. -->
   <Style Selector="ctl|FoldedLines SelectableTextBlock.value.lines">
@@ -276,12 +288,12 @@
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
   </Style>
-  <!-- A hidden value in its row's face, words or a machine name's monospace, at the 14px a masked value never goes under, its dots spaced as
+  <!-- A hidden value's dots at one width in the whole item: the monospace's where only variables are hidden, the sans's beside any other value, at the 14px a masked value never goes under, its dots spaced as
        every mask's (KpLetterSpacingMask). -->
   <Style Selector="ctl|FieldRow.item-field ctl|FieldCell ctl|RevealedValue:not(#PART_Revealed)">
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
   </Style>
-  <Style Selector="ctl|FieldRow.mono-value ctl|FieldCell ctl|RevealedValue">
+  <Style Selector="ctl|FieldRow.mono-dots ctl|FieldCell ctl|RevealedValue">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
   </Style>
   <Style Selector=":is(TextBlock).value.placeholder">
@@ -412,10 +424,11 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
-  <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words. -->
+  <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words, and the words 16 from the next button, clear of its focus ring. -->
   <Style Selector="StackPanel.item-save-state">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemSaveStateSpacing}" />
+    <Setter Property="Margin" Value="{StaticResource KpItemSaveStateGap}" />
     <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
   </Style>
   <!-- A read-only vault's note across the pane, above the column: its lock 10 from its words. -->
@@ -547,6 +560,9 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Height" Value="{StaticResource KpTypeChipHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpTypeChipPad}" />
+  </Style>
+  <Style Selector="Button.type-chip:not(:pointerover):not(:pressed):not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
   </Style>
   <Style Selector="Button.type-chip :is(Control).chip-lead">
     <Setter Property="Margin" Value="{StaticResource KpTypeChipLeadMargin}" />

@@ -20,6 +20,45 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class NewItemKeyboardTests
 {
+    /// <summary>Save gives the keyboard to the part it refuses, wherever that is.</summary>
+    [Theory]
+    [InlineData("an altered title", "NewItemTitle")]
+    [InlineData("no key name", "NewItemKeyName")]
+    [InlineData("no key value", "NewItemKeyValue")]
+    [InlineData("an unnamed field", "")]
+    public Task Save_on_a_new_item_puts_the_keyboard_where_it_is_refused(string why, string input) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-refused-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.BeginAddOfKindCommand.Press(why.Contains("key", StringComparison.Ordinal) ? ItemTemplate.ApiKey : ItemTemplate.Login);
+        shell.Settle();
+        var form = entries.NewItem!;
+        form.Title = why == "an altered title" ? "a\u202Eb" : "fresh";
+        if (why == "no key value")
+        {
+            form.KeyName = "LIVE_NAME";
+        }
+
+        if (why == "an unnamed field")
+        {
+            form.AddFieldCommand.Press();
+            shell.Settle();
+            form.CustomFields[^1].Secret.Replace("value");
+            form.CustomFields[^1].Value = form.CustomFields[^1].TakesSecret ? string.Empty : "value";
+        }
+
+        shell.Settle();
+        var save = shell.Named<Button>("CreateItem");
+        save.Focus(NavigationMethod.Tab);
+        shell.Tap(save);
+        shell.Settle();
+        Assert.True(entries.IsAdding, "it saved");
+        var refused = input.Length > 0
+            ? shell.Named<Control>(input)
+            : shell.Window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Classes.Contains("field-name") && ReferenceEquals(box.DataContext, form.CustomFields[^1]));
+        Assert.True(refused.IsKeyboardFocusWithin, $"refused for {why}, the keyboard did not reach it");
+    });
+
     [Fact]
     public Task Tab_walks_the_header_then_each_row_in_reading_order_every_stop_named() => HeadlessSession.On(() =>
     {

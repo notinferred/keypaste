@@ -89,6 +89,18 @@ public sealed class ButtonStatesTests
             Assert.Equal(Application.Current!.FindResource(Application.Current!.ActualThemeVariant, "KpFocus"), ring.BoxShadow);
         });
 
+    /// <summary>Add field's words fill its whole width, so a line round it would touch them.</summary>
+    [Fact]
+    public Task Add_field_only_dims_while_it_is_off() =>
+        Draw("field-add", (_, button, face) =>
+        {
+            AssertFace(face, null, "KpMuted");
+            button.IsEnabled = false;
+            WindowInput.Drain();
+            AssertFace(face, null, "KpDim");
+            Assert.Equal(0, face.BoxShadow.Count);
+        });
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
