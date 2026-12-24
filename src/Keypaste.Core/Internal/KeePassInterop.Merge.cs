@@ -565,7 +565,7 @@ internal sealed partial class KeePassInterop
         }
 
         /// <summary>
-        /// The hidden notes of two copies that are equal but for a mark a save wrote, or that both changed: one marked in either copy, unless the
+        /// The hidden notes of two copies that are equal but for their mark, as when one was hidden in the second of its last edit, or that both changed: one marked in either copy, unless the
         /// other holds it readable and the latest version both keep had it hidden, so that copy showed it since. A note the other copy renamed
         /// stays hidden under its new name. A mark this version can't read is kept as it is.
         /// </summary>

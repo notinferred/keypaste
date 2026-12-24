@@ -95,8 +95,6 @@ public sealed record FieldTypeDescriptor(FieldType Type, string Token, FieldMenu
 /// <summary>The field types, how each is stored and shown, and the fixed types of standard fields.</summary>
 public static class FieldTypes
 {
-    private const string _ownNotes = "Notes";
-
     private static readonly FieldTypeDescriptor[] _all =
     [
         new(FieldType.Text, "text", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
@@ -207,17 +205,16 @@ public static class FieldTypes
     /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/> named <c>Notes</c>.</param>
     /// <param name="kind">The item's kind.</param>
     /// <returns>
-    /// <see langword="true"/> for a note marked hidden and a field the file protects, and otherwise what the type says. A custom field stored as a Note
-    /// is the exception: keypaste protects every one it writes, so its protection doesn't say that a person hid it, and only the mark hides it.
+    /// For a note, whether the person hid it and nothing else; for any other field, <see langword="true"/> when the file protects it, and otherwise
+    /// what the type says.
     /// </returns>
     public static bool StartsHidden(EntryField field, ItemKind kind)
     {
         ArgumentNullException.ThrowIfNull(field);
 
         var drawn = DrawnAs(field, kind);
-        var isCustomNote = field.Type == FieldType.Note && field.Name != _ownNotes;
 
-        return (drawn == FieldType.Note && field.IsMarkedHidden) || (field.IsProtected && !isCustomNote) || Of(drawn).StartsHidden;
+        return drawn == FieldType.Note ? field.IsMarkedHidden : field.IsProtected || Of(drawn).StartsHidden;
     }
 
     /// <summary>Whether the item's page shows a field's stored value with nothing pressed, which is what search may read of it.</summary>

@@ -275,7 +275,7 @@ internal sealed partial class EntryDetailViewModel
 
     private NotesReveal? _notesShown;
 
-    /// <summary>Whether the item's own notes start hidden: the person hid them, or another app protected them. Hidden until they are read.</summary>
+    /// <summary>Whether the person hid the item's own notes. Hidden until that is read.</summary>
     [ObservableProperty]
     internal partial bool NotesStartHidden { get; private set; } = true;
 

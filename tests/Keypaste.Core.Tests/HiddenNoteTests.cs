@@ -138,63 +138,48 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.Equal(mark, MarkIn(OtherPath));
     }
 
+    /// <summary>Another program's protection of the item's own Notes hides them nowhere, before a save or after it, and a save writes no mark for it.</summary>
     [Fact]
-    public void OnlyTheItemsOwnNotes_StartHidden_WhenAnotherAppProtectedThem()
+    public void NotesAnotherAppProtected_AreReadable_EverywhereAndAfterASave()
     {
         ProtectOwnNotes(VaultPath);
-        using var vault = Open();
-
-        Assert.Equal((true, false), Hidden(vault));
-        Assert.False(vault.NotesField(_item)!.IsMarkedHidden);
-    }
-
-    /// <summary>Opening and closing a vault that holds protected Notes writes nothing, byte for byte.</summary>
-    [Fact]
-    public void OpeningAndClosing_AVaultWithProtectedNotes_LeavesTheFileAsItWas()
-    {
-        ProtectOwnNotes(VaultPath);
-        var before = File.ReadAllBytes(VaultPath);
+        File.Copy(VaultPath, OtherPath);
 
         using (var vault = Open())
         {
-            Assert.True(FieldTypes.StartsHidden(vault.NotesField(_item)!, ItemKind.Login));
-            Assert.False(vault.SaveUses());
-        }
-
-        Assert.Equal(before, File.ReadAllBytes(VaultPath));
-    }
-
-    /// <summary>KeePassLib's writer drops the flag at any save, so the save marks the note in its place, and dates nothing.</summary>
-    [Fact]
-    public void ASaveMadeForAnotherReason_KeepsProtectedNotesHidden_AndDatesNothing()
-    {
-        ProtectOwnNotes(VaultPath);
-        DateTime modified = default;
-        uint versions = 0;
-        Read(VaultPath, entry => (modified, versions) = (entry.LastModificationTime, entry.History.UCount));
-
-        using (var vault = Open())
-        {
-            vault.AddEntry(new VaultEntry { GroupPath = "work", Title = "other" });
+            Assert.Equal((false, false), Hidden(vault));
+            Assert.Single(vault.SearchShown("SENTINEL-OWN-NOTES-7a1c"));
+            vault.EditItem(_item, new ItemEdit { Username = "kim" });
+            Assert.False(FieldTypes.StartsHidden(vault.ReadHistory(_item)![0].Notes, ItemKind.Login));
             vault.Save();
-            Assert.Equal((true, false), Hidden(vault));
         }
 
-        using (var vault = Open())
-        {
-            Assert.Equal((true, false), Hidden(vault));
-        }
+        Assert.Null(MarkIn(VaultPath));
 
-        Read(VaultPath, entry => Assert.Equal((modified, versions), (entry.LastModificationTime, entry.History.UCount)));
+        using var here = Open();
+        using var there = Open(OtherPath);
+        Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out var report));
+        Assert.Empty(report!.Conflicts);
+        Assert.Equal((false, false), Hidden(there));
+        Assert.Equal(DeletionOutcome.Recycled, there.RemoveEntry(_item));
+        Assert.False(FieldTypes.StartsHidden(there.FindRecycled(Assert.Single(there.ReadRecycled()).Id)!.Notes, ItemKind.Login));
     }
 
+    /// <summary>Notes another app protected are hidden and shown by the person as any others are.</summary>
     [Fact]
-    public void ShowingNotesAnotherAppProtected_KeepsThemReadableAfterASave()
+    public void HidingNotesAnotherAppProtected_IsKept_AndShowingThemAgainRemovesTheMark()
     {
         ProtectOwnNotes(VaultPath);
 
         using (var vault = Open())
         {
+            Assert.True(vault.SetNoteHidden(_item, PwDefs.NotesField, hidden: true));
+            vault.Save();
+        }
+
+        using (var vault = Open())
+        {
+            Assert.Equal((true, false), Hidden(vault));
             Assert.True(vault.SetNoteHidden(_item, PwDefs.NotesField, hidden: false));
             vault.Save();
         }
@@ -382,7 +367,7 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.False(FieldTypes.StartsHidden(there.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
     }
 
-    /// <summary>Another program's rename leaves the field without a type, and its protection keeps it masked before and after keypaste types it.</summary>
+    /// <summary>Another program's rename leaves the field without a type, and its protection has keypaste type it a Secret, which is masked.</summary>
     [Fact]
     public void AHiddenNote_AnotherProgramRenamed_StaysMasked()
     {
@@ -455,11 +440,11 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.Equal((false, false), Hidden(there));
     }
 
-    /// <summary>A mark one copy's save wrote for protected Notes is no change to the item, so it joins without a conflict, in either order.</summary>
+    /// <summary>Two copies equal but for the mark, as one hidden in the second of its last edit is, join it without a conflict, in either order.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AMerge_KeepsAMarkASaveWrote(bool markedHere)
+    public void AMerge_JoinsAMarkThatIsAllTwoCopiesDifferIn(bool markedHere)
     {
         File.Copy(VaultPath, OtherPath);
         InFile(markedHere ? VaultPath : OtherPath, entry => entry.CustomData.Set(_mark, "[\"Notes\"]"));

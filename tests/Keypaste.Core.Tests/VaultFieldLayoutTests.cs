@@ -369,9 +369,8 @@ public sealed class VaultFieldLayoutTests : IDisposable
         using var vault = ClaimedVault.Open(path, _master);
         Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Secret, IsTypeGuessed = true }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
 
-        // The build that wrote the token masked a value changed since, so a Note of one is hidden.
         Upgrades.VaultUpgrade.Run(vault);
-        Assert.Equal(new EntryField("Region", false, false) { Type = type, IsMarkedHidden = type == FieldType.Note }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
+        Assert.Equal(new EntryField("Region", false, false) { Type = type }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
     }
 
     /// <summary>Only an attachment is a File, so a text field stored as one is a Secret; opening it or adding a tag leaves that type stored, and an edit of its fields writes the one it counts as.</summary>

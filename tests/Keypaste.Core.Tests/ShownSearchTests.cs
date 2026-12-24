@@ -126,9 +126,9 @@ public sealed class ShownSearchTests : IDisposable
         }
     }
 
-    /// <summary>The item's own notes the file protects, a protected field with no type kept, and one whose type this version doesn't know.</summary>
+    /// <summary>A protected field with no type kept and one whose type this version doesn't know are never found; the item's own notes are, though the file protects them.</summary>
     [Fact]
-    public void Protected_notes_and_a_protected_field_not_known_to_be_a_note_are_never_found()
+    public void A_protected_field_not_known_to_be_a_note_is_never_found_and_protected_notes_are()
     {
         using (var vault = Seeded())
         {
@@ -150,7 +150,9 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Single(reopened.SearchShown("Kept"));
         Assert.Contains(PwDefs.NotesField, ProtectedIn(reopened).Keys);
 
-        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-notes", "SENTINEL-elsewhere" })
+        Assert.Single(reopened.SearchShown("SENTINEL-notes"));
+
+        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-elsewhere" })
         {
             AssertNeverFound(reopened, hidden);
         }
