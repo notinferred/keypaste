@@ -165,7 +165,7 @@ internal static partial class ScreenDrawing
 
             foreach (var (window, _, unlockClock) in cards)
             {
-                CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{id}: {problem}"));
+                CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).Select(problem => $"{id}: {problem}"));
 
                 if (check is not null)
                 {

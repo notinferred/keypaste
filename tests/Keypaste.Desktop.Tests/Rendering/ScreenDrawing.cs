@@ -87,7 +87,7 @@ internal static partial class ScreenDrawing
     // A keyboard check needs the original render and every assertion, with no files for an export.
     internal const string NoExport = "";
 
-    /// <summary>Set while a test walks frames for reach, for <see cref="Save"/> to add what each cuts off instead of writing it.</summary>
+    /// <summary>Set while a test walks frames for reach, for <see cref="Save"/> to add what is wrong in each, such as a control cut off, instead of writing it.</summary>
     internal static List<string>? CutOff { get; set; }
 
     /// <summary>Set while a test walks frames, for <see cref="Save"/> to hand it each frame's window and name after drawing it.</summary>
@@ -3719,7 +3719,7 @@ internal static partial class ScreenDrawing
         if (!sheet)
         {
             AccentElements.AssertOnePerForm(window, frame, $"{Path.GetFileName(output)}/{name}");
-            CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Select(problem => $"{name}: {problem}"));
+            CutOff?.AddRange(ReachableControls.Problems(window).Concat(LabelledFields.Problems(window)).Concat(RepeatedViews.Problems(window)).Select(problem => $"{name}: {problem}"));
             EachFrame?.Invoke(window, name);
         }
     }
