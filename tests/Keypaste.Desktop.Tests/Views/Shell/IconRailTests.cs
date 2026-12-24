@@ -344,9 +344,16 @@ public sealed class IconRailTests
         var row = view.FindControl<ListBox>("Nav")!.ContainerFromItem(billing)!;
         Assert.True(row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("agent-mark")).IsEffectivelyVisible);
 
+        // The rail folds the projects into one icon, which carries their mark.
+        agents.Window.Width = 800;
+        RenderedShell.Drain();
+        var mark = view.FindControl<ListBox>("RailNav")!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailProjectsMark" && border.DataContext is SectionRow { IsPlace: true });
+        Assert.True(mark.IsEffectivelyVisible);
+
         shell.AccessStrip.EndCommand.Execute(null);
         RenderedShell.Drain();
         Assert.Empty(Marked());
+        Assert.DoesNotContain(shell.RailRows.OfType<SectionRow>(), section => section.HasAgentMark);
     });
 
     [Fact]

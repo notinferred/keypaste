@@ -141,7 +141,7 @@ internal static partial class ScreenDrawing
 
             var drawing = new Drawing(sample, window, shell, session, clipboard, clock, directory);
             steps?.Show?.Invoke(drawing);
-            ShowStrip(shell, sample);
+            ShowStrip(shell, session, sample);
             ShowSampleCounts(window, shell, sample);
             var over = drawing.Over;
 

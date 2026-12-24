@@ -360,7 +360,10 @@
                   <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:SectionRow">
-                  <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
+                  <Panel Classes="rail-tile">
+                    <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
+                    <Border Name="RailProjectsMark" Classes="agent-mark rail-mark" IsVisible="{Binding HasAgentMark}" />
+                  </Panel>
                 </DataTemplate>
               </ListBox.DataTemplates>
             </ListBox>

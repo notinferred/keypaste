@@ -162,12 +162,17 @@ internal sealed partial class ShellViewModel
             PlaceRow place => place with { Count = string.Empty },
             ProjectRow project => project with { Count = 0, HasAgentMark = false },
             FolderRow folder => folder with { Items = 0 },
+            SectionRow section => section with { HasAgentMark = false },
             _ => row,
         };
     }
 
     /// <summary>The rows the rail draws: each place, and each group's label standing for the projects or folders under it.</summary>
-    internal IReadOnlyList<object> RailRows => [.. SidebarRows.Where(row => row is PlaceRow or SectionRow)];
+    internal IReadOnlyList<object> RailRows =>
+    [
+        .. SidebarRows.Where(row => row is PlaceRow or SectionRow)
+            .Select(row => row is SectionRow { IsPlace: true } projects ? projects with { HasAgentMark = Projects.Any(project => project.HasAgentMark) } : row),
+    ];
 
     /// <summary>The vault's projects, by name, with how many entries each holds.</summary>
     internal IReadOnlyList<ProjectRow> Projects
@@ -280,9 +285,9 @@ internal sealed partial class ShellViewModel
     {
         get => SelectedSidebarRow switch
         {
-            ProjectRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
-            null when _current.Kind == DestinationKind.EnvSets && ShowsItemsPlace => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
-            FolderRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => !row.IsPlace),
+            ProjectRow => RailRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
+            null when _current.Kind == DestinationKind.EnvSets && ShowsItemsPlace => RailRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
+            FolderRow => RailRows.OfType<SectionRow>().FirstOrDefault(row => !row.IsPlace),
             var row => row,
         };
         set

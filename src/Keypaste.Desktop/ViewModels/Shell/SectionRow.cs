@@ -21,5 +21,8 @@ internal sealed record SectionRow(ItemPlace Place)
 
     internal string AutomationId => Place == ItemPlace.Environments ? "PlaceEnvironments" : "Folders";
 
-    public override string ToString() => Title;
+    /// <summary>Whether an agent holds access to an item of one of the projects it stands for, where the rail folds them into its icon.</summary>
+    internal bool HasAgentMark { get; init; }
+
+    public override string ToString() => HasAgentMark ? $"{Title}, {Strings.AnAgentHasAccess}" : Title;
 }
