@@ -179,7 +179,7 @@
   <Style Selector="DockPanel.item-form.editing StackPanel.item-toolbar">
     <Setter Property="KeyboardNavigation.TabIndex" Value="4" />
   </Style>
-  <Style Selector="DockPanel.item-form.editing ctl|FieldRow.item-field, DockPanel.item-form.editing Button.stage">
+  <Style Selector="ctl|FieldRow.item-field.editing, DockPanel.item-form.editing ctl|FieldRow.item-field, DockPanel.item-form.editing Button.stage">
     <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />
   </Style>
   <Style Selector="DockPanel.item-form.editing ctl|CopyableValue,
@@ -191,10 +191,6 @@
   </Style>
   <Style Selector="ctl|FieldRow.item-field.editing:not(.pasted-line) Button.type-chip, ctl|FieldRow.item-field.draft Button.type-chip">
     <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
-  </Style>
-  <Style Selector="ctl|FieldRow.item-field.draft ctl|MaskedInput /template/ Button#PART_Eye">
-    <Setter Property="ctl:BoxMenu.IsAction" Value="True" />
-    <Setter Property="ctl:BoxMenu.Leads" Value="True" />
   </Style>
   <Style Selector="ctl|FieldRow.item-field.editing CheckBox, ctl|FieldRow.item-field.draft CheckBox, ctl|FieldRow.item-field.draft ComboBox">
     <Setter Property="ContextFlyout" Value="{StaticResource KpChoiceMenu}" />
