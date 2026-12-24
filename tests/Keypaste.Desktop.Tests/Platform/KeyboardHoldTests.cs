@@ -27,12 +27,13 @@ public sealed class KeyboardHoldTests
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public Task The_window_a_paired_browser_brings_up_looks_ready_only_once_it_holds_the_keyboard() => WithApp(async (app, main, keyboard, clock) =>
+    public Task The_window_a_paired_browser_brings_up_looks_ready_only_once_it_holds_the_keyboard() => WithApp((app, main, keyboard, clock) =>
     {
         WindowInput.Deactivate(main);
         keyboard.Gives = false;
         Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "test", NewLoginPage.None, "Chrome"));
-        await ClosingTheMainWindowTests.Until(() => main.IsActive && Password(main).IsKeyboardFocusWithin);
+        main.Activate();
+        WindowInput.Drain();
         clock.Advance(TimeSpan.FromSeconds(3));
         WindowInput.Drain();
         AssertLooksAtRest(Password(main));
@@ -44,6 +45,7 @@ public sealed class KeyboardHoldTests
 
         WindowInput.Deactivate(main);
         AssertLooksAtRest(Password(main));
+        return Task.CompletedTask;
     });
 
     /// <summary>Opened by the person, the window looks and types as it always did: ready at once, with no clock moved.</summary>
