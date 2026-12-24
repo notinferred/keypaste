@@ -164,6 +164,32 @@
    ],
    "console": "internalConsole",
    "trace": true
+  },
+  {
+   "name": "node-args",
+   "type": "node",
+   "request": "launch",
+   "program": "${workspaceFolder}/node/app.js",
+   "args": [
+    "node-args"
+   ],
+   "console": "internalConsole",
+   "runtimeArgs": [
+    "--require",
+    "HOOK"
+   ]
+  },
+  {
+   "name": "node-npm",
+   "type": "node",
+   "request": "launch",
+   "runtimeExecutable": "npm",
+   "runtimeArgs": [
+    "run",
+    "app"
+   ],
+   "cwd": "${workspaceFolder}/node",
+   "console": "internalConsole"
   }
  ]
 }

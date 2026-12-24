@@ -15,7 +15,7 @@ async function idle() { for (let i = 0; i < 60 && vscode.debug.activeDebugSessio
 async function press(label, name, go, { ms = 15000, live = false, restart = false } = {}) {
   clear(name); hold(live || restart);
   const t0 = Date.now(), started = limit(go(), ms + 3000), r = await result(name, ms);
-  note({ phase, case: label, got: r?.got ?? 'program did not run', ms: r && r.tp - t0, started: await limit(started, 4000) });
+  note({ phase, case: label, got: r?.got ?? 'program did not run', ms: r && r.tp - t0, started: ((x) => typeof x === 'object' ? 'finished' : x)(await limit(started, 4000)) });
   if (r && live) note({ phase, case: label + ' [while running]', files: scan.files(roots), commandLines: scan.commands() });
   if (r && restart) { clear(name); await limit(vscode.commands.executeCommand('workbench.action.debug.restart'), 5000); note({ phase, case: label + ' [Restart button]', got: (await result(name, 10000))?.got ?? 'program did not run' }); }
   hold(false); await idle();
@@ -44,6 +44,14 @@ async function all() {
     await debug('cs', { ms: 45000 }); await debug('cs-terminal', { ms: 45000 });
     await sleep(2000); note({ phase, case: 'before js trace', files: scan.files(roots) });
     await debug('node-js-trace');
+    return;
+  }
+  if (phase.startsWith('node-')) {
+    for (const n of phase === 'node-project' ? ['node', 'node-args', 'node-npm', 'node-terminal'] : ['node', 'node-terminal']) await debug(n);
+    await debug('node', { label: 'node noDebug', noDebug: true });
+    await task('task-shell'); await task('task-process');
+    await vscode.window.showTextDocument(vscode.Uri.joinPath(folder.uri, 'vt/sample.test.js')); await sleep(4000);
+    for (const k of ['run', 'debug']) await command(k + ' test vitest', 'vitest', 'testing.' + k + 'CurrentFile', [], { ms: 20000 });
     return;
   }
   if (phase === 'start') {

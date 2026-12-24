@@ -29,6 +29,7 @@ for (const n of ['addon', 'observer', 'driver']) {
 install('ms-python.python', 'ms-dotnettools.csharp', 'vitest.explorer', at('observer.vsix'), at('driver.vsix'));
 
 const lines = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
+let profile = '';
 async function phase(name, extra = [], bashrc) {
   step(`phase: ${name}`);
   for (const d of ['u', 'h', 't', 'out']) { fs.rmSync(at(d), { recursive: true, force: true }); fs.mkdirSync(at(d)); }
@@ -40,6 +41,7 @@ async function phase(name, extra = [], bashrc) {
     if (process.platform === 'darwin') env.SHELL = '/bin/zsh';
     if (process.platform === 'linux') { env.SHELL = '/bin/bash'; fs.writeFileSync(at('h', '.bashrc'), bashrc ?? fs.readFileSync('/etc/skel/.bashrc')); }
   }
+  if (!win && profile) fs.writeFileSync(at('h', '.profile'), profile);
   const roots = win ? [at('u'), at('ws'), process.env.TEMP, process.env.APPDATA] : [at('u'), at('h'), at('t'), at('ws')];
   env.EE_ROOTS = JSON.stringify(roots);
   const args = [at('ws'), `--user-data-dir=${at('u')}`, `--extensions-dir=${at('e')}`, '--no-sandbox', '--disable-gpu', '--password-store=basic', '--use-inmemory-secretstorage', '--disable-workspace-trust', '--skip-welcome', '--skip-release-notes', '--disable-updates', ...extra];
@@ -78,8 +80,17 @@ for (const which of process.argv.slice(2)) {
     const f = at('ws', '.vscode', 'settings.json'), j = JSON.parse(fs.readFileSync(f)); j['python.defaultInterpreterPath'] = py; fs.writeFileSync(f, JSON.stringify(j));
     Object.assign(process.env, { NODE_OPTIONS: `--require ${at('start', 'hook.cjs').replaceAll('\\', '/')}`, EE_HOOK_MODE: 'set', EE_HOOK_LOG: at('hooklog') });
   }
+  if (which.startsWith('node-')) {
+    fs.cpSync(path.join(here, 'start'), at('start'), { recursive: true }); fs.rmSync(at('hooklog'), { recursive: true, force: true }); fs.mkdirSync(at('hooklog')); Object.assign(process.env, { EE_HOOK_MODE: 'set', EE_HOOK_LOG: at('hooklog') });
+    const h = at('start', 'hook.cjs').replaceAll('\\', '/'), v = `--require ${h}`; profile = which === 'node-shell' ? `export NODE_OPTIONS="${v}"\n` : '';
+    if (which === 'node-project') {
+      const f = at('ws', '.vscode', 'launch.json'), j = JSON.parse(fs.readFileSync(f)); for (const c of j.configurations) { if (c.name === 'node') c.env = { NODE_OPTIONS: v }; if (c.name === 'node-args') c.runtimeArgs[1] = h; } fs.writeFileSync(f, JSON.stringify(j));
+      const g = at('ws', '.vscode', 'settings.json'), k = JSON.parse(fs.readFileSync(g)); for (const o of ['linux', 'osx', 'windows']) k['terminal.integrated.env.' + o] = { NODE_OPTIONS: v }; k['vitest.nodeEnv'] = { NODE_OPTIONS: v }; fs.writeFileSync(g, JSON.stringify(k));
+      fs.writeFileSync(at('ws', 'node', '.npmrc'), `node-options=${v}\n`);
+    }
+  }
   await phase(which);
-  if (which === 'start') { const n = {}; for (const f of fs.readdirSync(at('hooklog'))) { const k = fs.readFileSync(at('hooklog', f), 'utf8'); n[k] = (n[k] ?? 0) + 1; } console.log('-- processes the hooks ran in', n); }
+  if (which === 'start' || which.startsWith('node-')) { const n = {}; for (const f of fs.readdirSync(at('hooklog'))) { const k = fs.readFileSync(at('hooklog', f), 'utf8'); n[k] = (n[k] ?? 0) + 1; } console.log('-- processes the hooks ran in', n); }
   delete process.env.NODE_OPTIONS; delete process.env.EE_HOOK_LOG;
   delete process.env.DOTNET_STARTUP_HOOKS;
 }

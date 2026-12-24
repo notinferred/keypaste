@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: editor-env-${{ github.ref }}
+  group: editor-env-node-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   system:
@@ -13,9 +13,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, phases: start hook-project }
-          - { os: windows-2025, phases: start }
-          - { os: macos-15, phases: '' }
+          - { os: ubuntu-24.04, phases: node-shell node-project }
+          - { os: windows-2025, phases: node-project }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -34,14 +33,9 @@ jobs:
           $(command -v python || command -v python3) -m pip install --quiet --target "$RUNNER_TEMP/pytest" pytest
           echo "PYTHONPATH=$RUNNER_TEMP/pytest" >> "$GITHUB_ENV"
           npm install --prefix run --no-save --ignore-scripts --no-audit --no-fund @vscode/test-electron@2.5.2 @vscode/vsce@3.6.0
-      - name: Variables at login
-        run: node run/login.mjs
       - name: Node and Python
-        if: always()
+        if: runner.os == 'Windows'
         run: node run/start.mjs
-      - name: .NET project file
-        if: always()
-        run: node run/hook.mjs project
       - name: VS Code
         if: always() && matrix.phases != ''
         shell: bash

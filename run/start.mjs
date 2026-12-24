@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 const win = process.platform === 'win32', here = path.resolve(import.meta.dirname, '..'), base = win ? 'C:\\st' : '/tmp/st', at = (...p) => path.join(base, ...p);
-fs.mkdirSync(base, { recursive: true }); fs.cpSync(path.join(here, 'start'), base, { recursive: true });
+fs.cpSync(path.join(here, 'start'), base, { recursive: true });
 const env0 = { ...process.env, NEXT_TELEMETRY_DISABLED: '1', npm_config_update_notifier: 'false' };
 const go = (cmd, args, env = {}, cwd = at('app')) => { const t = performance.now(), shell = win && /^(npm|npx)$/.test(cmd), r = cp.spawnSync(cmd, args, { cwd, shell, env: { ...env0, ...env }, encoding: 'utf8', timeout: 180000, maxBuffer: 1e8 }); return { ms: Math.round(performance.now() - t), code: r.status ?? r.signal ?? String(r.error), out: (r.stdout ?? '') + (r.stderr ?? '') }; };
 const says = r => /RESULT \S+/.exec(r.out)?.[0] ?? `no result, exit ${r.code}: ${r.out.trim().replace(/\s+/g, ' ').slice(0, 250)}`;
