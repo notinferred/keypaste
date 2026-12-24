@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using System.Security.Cryptography;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
@@ -376,6 +377,23 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.Empty(_harness.Prompt.PromptsSeen);
         Assert.Empty(_harness.ProcessLauncher.Started);
         Assert.Contains("can't reach the keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An app that takes the connection, says nothing and has the vault is no closed app, so the run asks for no password unless told to.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_that_never_answers_a_plain_run_says_so_and_asks_no_password_T7()
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        using (Hold(OwnerKind.DesktopApp))
+        using (new NamedPipeServerStream(LockedName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly))
+        {
+            _harness.AssertExit(ExitCode.InternalError, Run());
+        }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session", _harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>A killed app leaves its name behind and its claim is let go of, so it is no holder.</summary>

@@ -95,6 +95,12 @@ internal static class LockedVault
                     context.Prompt.IsInteractive && context.ClosedApp(Home(context)) is { } closed ? new ClosedAppStart(closed, vaultPath) : null,
                     interrupted.Token);
 
+                // An app that has the vault, takes the connection and never answers is there, so the command must not go on as with keypaste closed.
+                if (outcome == UnlockHoldOutcome.NoApp && VaultClaim.AppMayHold(Home(context), vaultPath) && await AppAnswersAsync(vaultPath, context, interrupted.Token))
+                {
+                    return (UnlockHoldOutcome.OutOfReach, string.Empty);
+                }
+
                 // Why nothing was started, as when keypaste was uninstalled; the command then goes on as with keypaste closed.
                 if (outcome == UnlockHoldOutcome.NoApp && refusal.Length > 0)
                 {
