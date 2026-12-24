@@ -138,27 +138,7 @@
                      ShouldUseOverlayLayer="True">
                 <Border Classes="popover field-picker"
                         AutomationProperties.Name="{x:Static res:Strings.LinkToAField}">
-                  <StackPanel>
-                    <ItemsControl ItemsSource="{Binding PickOptions}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="itemsvm:FieldPick">
-                          <Button Classes="menu-row"
-                                  Command="{Binding $parent[ItemsControl].((itemsvm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
-                                  AutomationProperties.Name="{Binding Shown}">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                              <ctl:KpIcon Icon="{Binding Icon}" />
-                              <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel Classes="mark-words picker-note">
-                      <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
-                      <TextBlock Classes="caption" Text="{x:Static res:Strings.AgentsGetWhatItsFieldGives}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </StackPanel>
+                  <items:FieldPicks />
                 </Border>
               </Popup>
               <CheckBox x:Name="EditedFieldCheck"

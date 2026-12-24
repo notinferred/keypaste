@@ -73,6 +73,9 @@ public enum EnvProblemKind
 
     /// <summary>Several items hold it with different values and the person picked none.</summary>
     OnSeveralItems = 3,
+
+    /// <summary>It is a reference that leads to no value keypaste gives.</summary>
+    Reference = 4,
 }
 
 /// <summary>A variable a set names that its stage does not hold, which the person may be asked to type. Holds no value.</summary>
@@ -247,11 +250,16 @@ public sealed class EnvResolved
     /// <summary>Each variable on more than one item that resolved to one item, by equal values or a pick.</summary>
     public IReadOnlyList<EnvSettled> Settled { get; private init; } = [];
 
+    /// <summary>Whether a run asks which item gives the variable <paramref name="name"/>, so what is wrong with one of them stops nothing by itself.</summary>
+    /// <param name="name">The name the set gives the variable.</param>
+    /// <returns><see langword="true"/> when it is one of <see cref="Clashes"/>.</returns>
+    public bool AsksWhichItem(string name) => Clashes.Any(clash => string.Equals(clash.Name, name, StringComparison.Ordinal));
+
     /// <summary>Whether nothing but clashes and missing variables refused the set, so the person's picks, and then typing, are all it lacks.</summary>
     public bool LacksOnlyPicks =>
         Clashes.Count > 0
         && Outcome == EnvOutcome.Unusable
-        && Problems.All(problem => Clashes.Any(clash => string.Equals(clash.Name, problem.Key, StringComparison.Ordinal))
+        && Problems.All(problem => AsksWhichItem(problem.Key)
             || Missing.Any(gap => string.Equals(gap.Name, problem.Key, StringComparison.Ordinal)));
 
     /// <summary>Whether nothing but clashes refused the set, so the person's picks are all it lacks, with nothing to type.</summary>
@@ -870,7 +878,12 @@ public static class EnvResolution
 
     /// <summary>Why a member's value cannot leave, naming its entry and never a value.</summary>
     private static EnvProblem Unfilled(EnvMember member, PlaceholderFill fill) =>
-        new(member.Key, $"{fill.Refusal} ({Where([member])})") { Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder : EnvProblemKind.Other };
+        new(member.Key, $"{fill.Refusal} ({Where([member])})")
+        {
+            Kind = fill.IsPlaceholder ? EnvProblemKind.Placeholder
+                : !member.IsFile && member.Entry.References.ContainsKey(member.Field) ? EnvProblemKind.Reference
+                : EnvProblemKind.Other,
+        };
 
     /// <summary>That a member's entry expired at or before now, naming it, or null when it has not.</summary>
     private static EnvProblem? Expired(EnvMember member, DateTimeOffset now) =>

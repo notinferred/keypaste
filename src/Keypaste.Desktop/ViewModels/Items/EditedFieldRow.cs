@@ -16,7 +16,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// field made plain keeps its value until a new one is typed, and is shown in the clear once saved.
 /// </para>
 /// </remarks>
-internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IPastedField, IDisposable
+internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IPastedField, IPicksFields, IDisposable
 {
     private readonly bool _openedProtected;
     private readonly FieldType _openedType;
@@ -287,7 +287,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     internal bool IsPicking => PickQuery is not null;
 
     /// <summary>The fields the picker offers for what was typed after <c>@</c>.</summary>
-    internal IReadOnlyList<FieldPick> PickOptions => PickQuery is { } query ? Picks!(query) : [];
+    public IReadOnlyList<FieldPick> PickOptions => PickQuery is { } query ? Picks!(query) : [];
 
     /// <summary>Links the field to the picked one: its value becomes a reference, and its type Reference.</summary>
     internal RelayCommand<FieldPick> ChoosePickCommand => _choosePick ??= new RelayCommand<FieldPick>(pick =>
@@ -298,6 +298,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         Linked = pick.Shown;
         OnPropertyChanged(nameof(IsTypeGuessed));
     });
+
+    System.Windows.Input.ICommand IPicksFields.ChoosePickCommand => ChoosePickCommand;
 
     private RelayCommand<FieldPick>? _choosePick;
 

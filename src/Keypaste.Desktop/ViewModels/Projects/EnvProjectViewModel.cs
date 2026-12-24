@@ -85,6 +85,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             Setup = Setup,
         };
         Paste.PropertyChanged += OnPasteChanged;
+        Link = new VariableLinkViewModel(session, report, row => ReadBy(row.Source.HeldBy), Mended);
         ReplacementValue = new SecretField(clipboard);
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
         OpenGeneratorCommand = new RelayCommand<SecretField>(OpenGeneratorFor);
@@ -155,6 +156,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>The last row of the selected stage: a line typed or a <c>.env</c> pasted, previewed before it is saved.</summary>
     internal EnvPasteViewModel Paste { get; }
+
+    /// <summary>The picker that links a variable to another item's field.</summary>
+    internal VariableLinkViewModel Link { get; }
 
     /// <summary>What the selected stage copies or exports.</summary>
     internal EnvCopyMenu Copy { get; }
@@ -577,9 +581,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     internal partial IReadOnlyList<EnvEnvironmentEntries> Environments { get; private set; } = [];
 
-    /// <summary>Reads the project again.</summary>
+    /// <summary>Reads the project again; one left while a change was being saved stays empty.</summary>
     internal void Reload()
     {
+        if (_left)
+        {
+            return;
+        }
+
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)
@@ -588,6 +597,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             _catalog = null;
             Environments = [];
             CloseEntryForms();
+            Link.Close();
             Copy.Refresh([]);
             Seal.Refresh();
             Removal = null;
@@ -624,16 +634,26 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             .Select(key => key.Key)
             .ToHashSet(StringComparer.Ordinal);
 
+        var broken = matrix.Rows
+            .Where(row => row.Cells.Any(cell => string.Equals(cell.Profile, SelectedProfile, StringComparison.Ordinal) && cell.Problems.Any(problem => problem.Kind == EnvProblemKind.Reference)))
+            .Select(row => row.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Read only for a link whose item is gone.
+        var trash = new Lazy<IReadOnlyList<RecycledEntry>>(vault.ReadRecycled);
+
         Variables =
         [
             .. listing.Variables
                 .Zip(listing.Sources)
                 .Where(pair => single.Contains(pair.Second.Key))
-                .Select(pair => (pair.First, pair.Second, Follows: Followed(vault, pair.Second)))
+                .Select(pair => (pair.First, pair.Second, Followed: Followed(vault, pair.Second)))
                 .Select(found => new EnvVariableRow(this, found.Second, found.First.Value.Length, SelectedProfile, ids.GetValueOrDefault(found.Second.Key))
                 {
-                    Follows = found.Follows,
-                    ItemIcon = IconOf(vault, found.Follows?.Item ?? found.Second.HeldBy),
+                    Followed = found.Followed,
+                    IsBroken = broken.Contains(found.Second.Key),
+                    Deleted = found.Followed?.Missing is { } missing ? InTrash(trash.Value, missing) : null,
+                    ItemIcon = IconOf(vault, found.Followed?.Source ?? found.Second.HeldBy),
                 }),
         ];
 
@@ -679,6 +699,12 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Reads the project again, and the screen's project list, since a write may have made this project or emptied it.</summary>
     private void ReloadWithProjects()
     {
+        if (_left)
+        {
+            ChangedElsewhere?.Invoke();
+            return;
+        }
+
         Reload();
         _projectsChanged();
     }
@@ -780,6 +806,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 Also = sources is [var only] ? Elsewhere(only, profile) : [],
                 IsOwn = sources.Count > 0 && sources.All(IsOwn),
                 Picked = known?.Picked ?? false,
+                Clashes = known?.AsksWhichItem ?? false,
                 Holders = known is { Holders: { Count: > 1 } holders }
                     ? [.. holders.Select((holder, index) => new EnvPickChoice(
                         TitleOf(holder.Source.Entry),
@@ -1222,6 +1249,15 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         }
 
         ReplaceProblem = null;
+
+        if (row.Followed is not null)
+        {
+            // A link given a value of its own leads nowhere any more, which only its row made again says.
+            Replacing = null;
+            ReplacementValue.Clear();
+            Reload();
+            return;
+        }
 
         // The one length that changed, rather than Reload, which reads every value in the project
         // back out of the vault to recompute lengths it already knows.

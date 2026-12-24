@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
@@ -17,8 +18,8 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>Says an outcome with a button that takes it back.</summary>
     internal Action<string, ToastAction>? OfferUndo { get; init; }
 
-    /// <inheritdoc cref="ProjectConnections.UndoneElsewhere"/>
-    internal Action? UndoneElsewhere { get; init; }
+    /// <inheritdoc cref="ProjectConnections.ChangedElsewhere"/>
+    internal Action? ChangedElsewhere { get; init; }
 
     /// <summary>Whether this project was left, so nothing of the vault is read back into it.</summary>
     private bool _left;
@@ -28,11 +29,11 @@ internal sealed partial class EnvProjectViewModel
 
     private static string IconOf(Vault vault, EntryName item) => EntryKinds.Icon(vault.Find(item) is { } entry ? EntryKinds.Of(entry) : default);
 
-    private static ReferenceSource? Followed(Vault vault, EnvSource source)
+    private static FollowedReference? Followed(Vault vault, EnvSource source)
     {
         try
         {
-            return vault.FollowReference(source.HeldBy, source.Field)?.Reached;
+            return vault.FollowReference(source.HeldBy, source.Field);
         }
         catch (VaultException)
         {
@@ -40,19 +41,70 @@ internal sealed partial class EnvProjectViewModel
         }
     }
 
+    /// <summary>The one deleted item a link names, by its UUID or by the name and folder it had; null when Trash holds none, or several of that name.</summary>
+    private static RecycledEntry? InTrash(IReadOnlyList<RecycledEntry> trash, ReferenceTarget missing) =>
+        trash.Where(deleted => missing.Item is { } item
+            ? string.Equals(deleted.Id.ToString(), item, StringComparison.OrdinalIgnoreCase)
+            : missing.Name is { } name && string.Equals(deleted.Title, name.Title, StringComparison.Ordinal) && string.Equals(deleted.OriginalGroupPath, name.GroupPath, StringComparison.Ordinal))
+            .Take(2).ToList() is [var only] ? only : null;
+
+    private BrokenLink BrokenLinkOf(EnvKeyRow row, EnvVariableRow variable)
+    {
+        var deleted = variable.Deleted;
+        var reason = variable.Followed is { Refusal: not null } followed ? UseText.LinkRefused(followed, deleted?.Title) : new LinkReason(string.Empty, row.Selected.Note, string.Empty);
+
+        return new BrokenLink(reason, new RelayCommand(() => LeaveRow(Paste.Draft() ?? ReplaceDraft(), () =>
+        {
+            CloseKeyForms();
+            CloseEntryForms();
+            Link.Open(variable);
+        })))
+        {
+            IsMissing = variable.Followed is { Problem: ReferenceProblem.ItemGone or ReferenceProblem.FieldGone },
+            LinkName = UseText.LinkVariable(row.DisplayKey),
+            Restore = deleted is null ? null : new AsyncRelayCommand(() => RestoreAsync(variable, deleted)),
+            RestoreLabel = deleted is null ? string.Empty : UseText.RestoreNamed(EntryNameSanitizer.Sanitize(deleted.Title).Text),
+        };
+    }
+
+    /// <summary>Puts a deleted item a link needs back from Trash, as Trash does.</summary>
+    private async Task RestoreAsync(EnvVariableRow variable, RecycledEntry deleted)
+    {
+        var restored = await TrashRestore.RunAsync(_session, new TrashRow(deleted, _session.Clock.GetUtcNow())).ConfigureAwait(true);
+        _report(restored.Problem);
+
+        if (restored.Said is { } said)
+        {
+            _announce(said, ToastTone.Success);
+        }
+
+        Mended(variable);
+    }
+
+    /// <summary>The variable whose row was made again as its Link or Restore was used, which the keyboard goes back to.</summary>
+    internal string? MendedKey { get; private set; }
+
+    private void Mended(EnvVariableRow variable)
+    {
+        ReloadWithProjects();
+        MendedKey = variable.Key;
+        OnPropertyChanged(nameof(MendedKey));
+    }
+
     /// <summary>Gives a row where its value comes from and what its menu does about it.</summary>
     private EnvKeyRow Sourced(EnvKeyRow row)
     {
-        var follows = row.Variable?.Follows;
+        var follows = row.Variable?.Followed?.Reached;
         var held = row.Selected.IsOwn ? null : row.Variable?.Source.HeldBy;
         var opens = follows?.Item ?? held;
 
         return row with
         {
-            Follows = follows is null ? null : $"{TitleOf(follows.Item)} › {EntryNameSanitizer.Sanitize(follows.Field).Text}",
+            Follows = follows is null ? null : UseText.LinkedField(follows.Item.Title, follows.Field),
             Open = opens is null ? null : new RelayCommand(() => OpenItem?.Invoke(opens)),
             OpenLabel = opens is null ? string.Empty : UseText.OpenNamed(TitleOf(opens)),
             OpenIcon = row.Variable?.ItemIcon,
+            Broken = row.Variable is { IsBroken: true } variable ? BrokenLinkOf(row, variable) : null,
             TakeOut = held is null ? null : new AsyncRelayCommand(() => TakeOutAsync(held, SelectedProfile)),
         };
     }
@@ -276,7 +328,7 @@ internal sealed partial class EnvProjectViewModel
 
             if (_left)
             {
-                UndoneElsewhere?.Invoke();
+                ChangedElsewhere?.Invoke();
             }
             else
             {

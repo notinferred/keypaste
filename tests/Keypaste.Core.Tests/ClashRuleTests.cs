@@ -138,6 +138,33 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick).GetProperty("actor").GetString());
     }
 
+    /// <summary>One of the two gives no value: the run asks all the same, and the other one answers.</summary>
+    [Theory]
+    [InlineData("deleted")]
+    [InlineData("expired")]
+    public async Task A_terminal_run_asks_though_one_of_the_two_gives_no_value(string cause)
+    {
+        var home = ProjectVariables.Home("acme", "dev");
+
+        if (cause == "expired")
+        {
+            _vault.SetExpiryUnchecked(home, new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        }
+        else
+        {
+            Assert.True(_vault.SetFields(home, [new FieldWrite("STRIPE_KEY", "kp:///work/Gone#KEY")]));
+        }
+
+        _vault.Save();
+        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title == "Payments"));
+
+        var run = await ReleaseEnvAsync();
+
+        Assert.Single(_channel.ClashPrompts);
+        Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
+        Assert.Equal(_other, Assert.Single(run.Set.Variables).Value);
+    }
+
     [Fact]
     public async Task A_denied_pick_starts_nothing_and_writes_nothing()
     {

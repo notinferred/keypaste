@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -37,7 +38,8 @@ internal sealed record EnvProfileCell(
     internal bool Picked { get; init; }
 
     /// <summary>Whether items hold it with different values and nobody picked one yet.</summary>
-    internal bool Clashes => Holders.Count > 1 && State == EnvCellState.Unusable && Problems is [{ Kind: EnvProblemKind.OnSeveralItems }, ..];
+    /// <remarks>A run asks which one to use, whatever is wrong with one of them.</remarks>
+    internal bool Clashes { get; init; }
 
     /// <summary>Where the value lives: its item, and the other stages that item serves.</summary>
     internal string FullSourceNote => Sources.Count == 0
@@ -52,17 +54,18 @@ internal sealed record EnvProfileCell(
     /// <summary>The cell in words: a stored value's mask, or that the variable is missing.</summary>
     internal string Label => IsMissing ? "missing" : Presentation.Mask.Stored;
 
-    /// <summary>What run refuses in the value, or empty.</summary>
-    internal string Note => State switch
+    /// <summary>The first thing that stops a run using the value; null for a usable one, and where the person only has to pick an item, which a run asks.</summary>
+    internal EnvProblem? Refusal => State == EnvCellState.Unusable && !Clashes && Problems is [var first, ..] ? first : null;
+
+    /// <summary>Why a run refuses the value, as its row says it; the tip has the rest. Empty for a value no run refuses.</summary>
+    internal string Note => Refusal switch
     {
-        EnvCellState.Unusable => ShortProblem,
-        _ => string.Empty,
+        null => string.Empty,
+        { Kind: EnvProblemKind.Expired } => Strings.Expired,
+        var refused => UseText.Capitalized(DisplayTextSanitizer.Sanitize(refused.Reason).Text),
     };
 
-    /// <summary>The first thing wrong with an unusable value, short enough for a cell; the tip has the rest.</summary>
-    private string ShortProblem => Shorten(Problems.Count > 0 ? Problems[0] : null);
-
-    /// <summary>One of <see cref="EnvResolution"/>'s problems, short enough for a cell or a line.</summary>
+    /// <summary>One of <see cref="EnvResolution"/>'s problems, short enough for a line that lists several.</summary>
     /// <param name="problem">The problem, or null when none was given.</param>
     /// <returns>A word or two for the common kinds, the sanitized reason otherwise.</returns>
     internal static string Shorten(EnvProblem? problem) => problem switch
@@ -78,6 +81,7 @@ internal sealed record EnvProfileCell(
     internal string? Tip => State switch
     {
         EnvCellState.Missing => $"Not set in {Profile}. Click to add it.",
+        EnvCellState.Unusable when Clashes => $"{UseText.HeldWithDifferentValues(Holders.Count)}.{From}",
         EnvCellState.Unusable => DisplayTextSanitizer.Sanitize($"keypaste run refuses this value: {string.Join("; ", Problems.Select(problem => problem.Reason))}.{From}").Text,
         _ => Sources.Count > 0 ? From.TrimStart() : null,
     };

@@ -537,7 +537,8 @@ internal static class UseText
     /// <summary>A reason Core words for a line of its own, as the sentence a screen says.</summary>
     internal static string AsSentence(string reason) => Capitalized(reason) + ".";
 
-    private static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
+    /// <summary>Words that complete a sentence, standing as one of their own.</summary>
+    internal static string Capitalized(string words) => words.Length == 0 ? words : char.ToUpper(words[0], CultureInfo.CurrentCulture) + words[1..];
 
     /// <summary>How many whole days ago a time was: "today", "1 day ago" or "22 days ago".</summary>
     internal static string DaysAgo(DateTimeOffset at, DateTimeOffset now) => (int)(now - at).TotalDays switch
@@ -780,6 +781,66 @@ internal static class UseText
 
     /// <summary>"2 items hold it with different values", where no run can use the variable until one is picked.</summary>
     internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
+
+    /// <summary>"1 value is missing.", "3 values can't be used."</summary>
+    internal static string ValuesRefused(int count, bool allMissing) => allMissing
+        ? Plural(count, Strings.ValueMissingOne, Strings.ValuesMissing)
+        : Plural(count, Strings.ValueUnusableOne, Strings.ValuesUnusable);
+
+    /// <summary>Why a variable's link gives no value: "Missing: Sentry › DSN was deleted" while Trash holds the item, otherwise what the link lacks.</summary>
+    internal static LinkReason LinkRefused(FollowedReference followed, string? deleted) => followed switch
+    {
+        { Problem: ReferenceProblem.ItemGone, Missing: { } missing } when deleted is not null => Around(Strings.MissingWasDeleted, LinkedField(deleted, missing.Field)),
+        { Problem: ReferenceProblem.ItemGone, Missing: { Name: { } name } missing } => Around(Strings.MissingNotInThisVault, LinkedField(name.Title, missing.Field)),
+        { Problem: ReferenceProblem.ItemGone } => Whole(Strings.MissingItsItem),
+        { Problem: ReferenceProblem.FieldGone, Missing: { } missing, Lacking: { } item } => Around(Strings.MissingField, EntryNameSanitizer.Sanitize(item.Title).Text, FieldLabel(missing.Field)),
+        { Problem: ReferenceProblem.SeveralItems } => Whole(Strings.LinkNamesSeveral),
+        { Problem: ReferenceProblem.Loop } => Whole(Strings.LinkLoops),
+        { Problem: ReferenceProblem.TooLong } => Whole(string.Format(CultureInfo.CurrentCulture, Strings.LinkTooLong, FieldReferences.MaximumDepth)),
+        _ => Whole(Strings.LinkNotFollowed),
+    };
+
+    private static LinkReason Whole(string sentence) => new(string.Empty, sentence, string.Empty);
+
+    // Every language's sentence holds the name as {0}, wherever that falls in it.
+    private static LinkReason Around(string sentence, string name, string field = "")
+    {
+        const string place = "{0}";
+        var at = sentence.IndexOf(place, StringComparison.Ordinal);
+
+        return new LinkReason(Filled(sentence[..at]), name, Filled(sentence[(at + place.Length)..]));
+
+        string Filled(string part) => string.Format(CultureInfo.CurrentCulture, part, string.Empty, field);
+    }
+
+    /// <summary>"Links API_KEY on services/Stripe, which billing/dev and billing/prod read.", over the fields a link may lead to.</summary>
+    /// <param name="variable">The variable's name.</param>
+    /// <param name="item">The item whose field is linked.</param>
+    /// <param name="stages">", which billing/dev and billing/prod read".</param>
+    internal static string LinksFieldReadBy(string variable, string item, string stages) => string.Format(CultureInfo.CurrentCulture, Strings.LinksFieldReadBy, variable, item, stages);
+
+    /// <summary>"Resend › Test key", the item and field a link leads to.</summary>
+    internal static string LinkedField(string title, string field) => $"{EntryNameSanitizer.Sanitize(title).Text} › {FieldLabel(field)}";
+
+    /// <summary>A field a reference names, as its item's row labels it.</summary>
+    private static string FieldLabel(string field) => field switch
+    {
+        "title" => Strings.Title,
+        "username" => Strings.Username,
+        "password" => Strings.Password,
+        "url" => Strings.URL,
+        "notes" => Strings.Notes,
+        _ => EntryNameSanitizer.Sanitize(field).Text,
+    };
+
+    /// <summary>"Link SENTRY_DSN to a field", what a screen reader calls a row's Link.</summary>
+    internal static string LinkVariable(string name) => string.Format(CultureInfo.CurrentCulture, Strings.LinkValueToAField, name);
+
+    /// <summary>"Restore Sentry".</summary>
+    internal static string RestoreNamed(string title) => string.Format(CultureInfo.CurrentCulture, Strings.RestoreValue, title);
+
+    /// <summary>Why a pick linked nothing: the variable's field no longer holds the link its row drew.</summary>
+    internal static string ChangedSinceSoNotLinked(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedSinceSoNotLinked, name);
 
     /// <summary>"Took Resend out of dev. The item and its fields stay."</summary>
     internal static string TookOut(string item, string stage) => string.Format(CultureInfo.CurrentCulture, Strings.TookOutValue, item, stage);
