@@ -756,6 +756,36 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public async Task Generate_password_carries_the_person_s_choices_and_what_was_used_only_to_an_owner_that_decides_them()
+    {
+        var chosen = new JsonObject { ["url"] = "https://shop.example/", ["settings"] = "password length=20 lower" };
+        await using var olderRig = await RelayRig.KeyedAsync();
+        await CheckAsync(olderRig, Key());
+        var older = olderRig.Owner.Asked.Count;
+
+        Assert.Equal("6", (await olderRig.Browser.RequestAsync("generate-password", chosen.DeepClone().AsObject(), Token)).ErrorCode);
+        Assert.Equal("6", (await olderRig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token)).ErrorCode);
+        Assert.Equal(older, olderRig.Owner.Asked.Count);
+
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = [BrowserFeatures.Generator];
+        rig.Owner.GenerateReply = new BrowserGenerateReply(BrowserOutcome.Done, string.Empty) { Password = "held-pw", Generated = "g", Bits = 94, Limits = "max=16 lower" };
+        await CheckAsync(rig, Key());
+
+        var held = await rig.Browser.RequestAsync("generate-password", chosen.DeepClone().AsObject(), Token);
+        Assert.Equal("password length=20 lower", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Settings);
+        Assert.Equal(("held-pw", "94", "max=16 lower"), ((string?)held.Message!["password"], (string?)held.Message["bits"], (string?)held.Message["limits"]));
+
+        await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token);
+        Assert.Equal("g", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Used);
+
+        var asked = rig.Owner.Asked.Count;
+        chosen["used"] = "g";
+        Assert.Equal("6", (await rig.Browser.RequestAsync("generate-password", chosen, Token)).ErrorCode);
+        Assert.Equal(asked, rig.Owner.Asked.Count);
+    }
+
+    [Fact]
     public async Task Generate_password_with_a_length_that_is_not_a_number_or_before_a_check_reaches_no_owner()
     {
         await using var rig = await RelayRig.KeyedAsync();

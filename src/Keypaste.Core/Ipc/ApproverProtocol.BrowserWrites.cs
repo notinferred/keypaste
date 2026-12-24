@@ -92,7 +92,10 @@ public static partial class ApproverProtocol
             || !TryString(root, "pattern", out var pattern)
             || pattern.Length > LongestPageRule
             || !TryOptionalLength(root, "min_length", out var minimum)
-            || !TryOptionalLength(root, "max_length", out var maximum))
+            || !TryOptionalLength(root, "max_length", out var maximum)
+            || !TryOptionalText(root, "settings", BrowserGeneratorSettings.LongestText, out var settings)
+            || !TryOptionalText(root, "used", AttachClient.MaximumLength, out var used)
+            || (settings is not null && used is not null))
         {
             return false;
         }
@@ -103,6 +106,8 @@ public static partial class ApproverProtocol
             MinLength = minimum,
             MaxLength = maximum,
             Pattern = pattern,
+            Settings = settings,
+            Used = used,
             Vault = vault,
             Session = session,
         };
@@ -131,12 +136,14 @@ public static partial class ApproverProtocol
                 || !TryString(root, "reason", out var reason)
                 || !TryString(root, "password", out var password)
                 || !TryString(root, "generated", out var generated)
-                || (outcome != BrowserOutcome.Done && (password.Length > 0 || generated.Length > 0)))
+                || (outcome != BrowserOutcome.Done && (password.Length > 0 || generated.Length > 0))
+                || !TryOptionalLength(root, "bits", out var bits)
+                || !TryOptionalText(root, "limits", BrowserGeneratorSettings.LongestText, out var limits))
             {
                 return false;
             }
 
-            reply = new BrowserGenerateReply(outcome, reason) { Password = password, Generated = generated };
+            reply = new BrowserGenerateReply(outcome, reason) { Password = password, Generated = generated, Bits = (uint?)bits, Limits = limits };
             return true;
         }
     }
@@ -277,6 +284,18 @@ public static partial class ApproverProtocol
     }
 
     /// <summary>A length a page's field may state: absent or null for none, otherwise a number from 1 to 4096.</summary>
+    private static bool TryOptionalText(JsonElement root, string name, int longest, out string? text)
+    {
+        text = null;
+
+        if (!root.TryGetProperty(name, out var element) || element.ValueKind == JsonValueKind.Null)
+        {
+            return true;
+        }
+
+        return TryString(root, name, out text) && text.Length <= longest;
+    }
+
     private static bool TryOptionalLength(JsonElement root, string name, out int? length)
     {
         length = null;
