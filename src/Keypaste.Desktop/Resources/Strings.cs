@@ -942,6 +942,7 @@ public static class Strings
     public static string NoKeysFoundInNotesNoWeakX50d3ee => Manager.GetString("NoKeysFoundInNotesNoWeakX50d3ee", CultureInfo.CurrentUICulture)!;
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
     public static string NoLongerGivesValue => Manager.GetString("NoLongerGivesValue", CultureInfo.CurrentUICulture)!;
+    public static string NoLongerGivesValueWhileTyping => Manager.GetString("NoLongerGivesValueWhileTyping", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInProjects => Manager.GetString("NoProjectYetCreateOneInProjects", CultureInfo.CurrentUICulture)!;

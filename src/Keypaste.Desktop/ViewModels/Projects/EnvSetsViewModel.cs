@@ -316,6 +316,19 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         }
     }
 
+    /// <summary>Reads the vault again after a change this project didn't make; with something half typed, only the project list, so what is typed stays.</summary>
+    internal void ShowChangeFromElsewhere()
+    {
+        if (UnsavedDraft is null)
+        {
+            Reload();
+        }
+        else
+        {
+            RefreshProjects();
+        }
+    }
+
     private void ReadCatalog(Vault vault)
     {
         var catalog = ProjectCatalog.Read(vault);
