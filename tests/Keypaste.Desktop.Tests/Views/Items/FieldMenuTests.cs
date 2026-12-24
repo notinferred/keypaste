@@ -1,0 +1,351 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Platform;
+using Keypaste.Desktop.Tests.Controls;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Items;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Items;
+
+/// <summary>
+/// The menu of an open item's field: headed by the field's name, holding what its row can do with the keys that do it there. It shows and copies as the
+/// row's own buttons do, and never holds the value.
+/// </summary>
+[Trait("Level", "UI")]
+public sealed class FieldMenuTests
+{
+    private const string _codeSetup = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+
+    private static readonly KeyModifiers _shown = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+
+    private static void Seed(Vault vault)
+    {
+        var box = new EntryName(string.Empty, "box");
+        vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = RenderedShell.Current, Url = "https://box.example", Notes = "Rotate in June." });
+        Assert.True(vault.SetTotp(box, _codeSetup));
+        vault.SetFields(box, [new FieldWrite("RESEND_API_KEY", RenderedShell.FieldValue), new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("Active", "true", Type: FieldType.Checkbox)]);
+        vault.AddEntry(new VaultEntry { Title = "bare" });
+    }
+
+    private static EntriesViewModel Open(RenderedShell shell, string title = "box")
+    {
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == title);
+        shell.Settle();
+        return entries;
+    }
+
+    private static FieldRow Row(RenderedShell shell, string label)
+    {
+        var row = shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.IsEffectivelyVisible && row.Label == label && row.DataContext is ItemField);
+        row.BringIntoView();
+        shell.Settle();
+        return row;
+    }
+
+    private static MenuFlyout RightClick(RenderedShell shell, FieldRow row)
+    {
+        var at = row.TranslatePoint(new Point(20, 14), shell.Window)!.Value;
+        shell.Window.MouseDown(at, MouseButton.Right);
+        shell.Window.MouseUp(at, MouseButton.Right);
+        RenderedShell.Drain();
+        return Opened(row);
+    }
+
+    private static MenuFlyout Opened(FieldRow row) =>
+        Assert.Single(row.GetSelfAndVisualDescendants().Concat(row.GetVisualAncestors()).OfType<Control>().Select(FlyoutBase.GetAttachedFlyout).OfType<MenuFlyout>(), menu => menu.IsOpen);
+
+    private static void Choose(MenuFlyout menu, string header)
+    {
+        menu.Items.OfType<MenuItem>().Single(item => item.Header as string == header).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Hide();
+        RenderedShell.Drain();
+    }
+
+    private static IEnumerable<string> Headers(MenuFlyout menu) => menu.Items.Select(item => item is MenuItem { Header: string header } ? header : "-");
+
+    private static void Press(RenderedShell shell, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        shell.Window.KeyPressQwerty(key, modifiers);
+        shell.Window.KeyReleaseQwerty(key, modifiers);
+        RenderedShell.Drain();
+    }
+
+    private static RevealedValue Hidden(FieldRow row) => row.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.IsEffectivelyVisible);
+
+    private static void Copied(RenderedShell shell, int before) =>
+        Eventually.Holds(() => { RenderedShell.Drain(); return shell.Clipboard.SetCount > before; }, TimeSpan.FromSeconds(10), "nothing was copied");
+
+    /// <summary>Only what a row can do is listed, so no menu holds a row that is off, and a field with nothing more ends without a line.</summary>
+    [Theory]
+    [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Remove field")]
+    [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
+    [InlineData("Active", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
+    [InlineData("Username", "Copy", "Edit", "Copy name")]
+    [InlineData("Password", "Copy", "Reveal", "Edit", "Copy name")]
+    [InlineData("Website", "Copy", "Edit", "Copy name")]
+    [InlineData("One-time code", "Copy", "Edit", "Copy name")]
+    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type and rules…")]
+    public Task A_right_click_on_a_field_opens_that_fields_menu_under_its_name(string field, params string[] offered) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-", Seed);
+        Open(shell);
+
+        var menu = RightClick(shell, Row(shell, field));
+
+        Assert.Equal([field, .. offered], Headers(menu));
+        var rows = menu.Items.OfType<MenuItem>().ToList();
+        Assert.False(rows[0].Focusable);
+        Assert.All(rows.Skip(1), row => Assert.True(row.IsEffectivelyEnabled, $"{row.Header} is off"));
+        Assert.Equal(
+            new[] { ("Copy", new KeyGesture(Key.Enter)), ("Reveal", new KeyGesture(Key.R, _shown)), ("Edit", new KeyGesture(Key.E, _shown)) }.Where(key => offered.Contains(key.Item1)),
+            rows.Where(row => row.InputGesture is not null).Select(row => ((string)row.Header!, row.InputGesture!)));
+    });
+
+    /// <summary>Each system's own keys are shown: ⌘ on a Mac, Ctrl elsewhere.</summary>
+    [Theory]
+    [InlineData(true, KeyModifiers.Meta)]
+    [InlineData(false, KeyModifiers.Control)]
+    public Task The_menu_shows_the_keys_of_the_system_it_is_on(bool mac, KeyModifiers command) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-system-", Seed);
+        var entries = Open(shell);
+        var commands = new AppCommands(new AppCommandHost { Session = shell.Session, Shell = () => shell.Shell, Unlock = () => null, Window = () => shell.Window }, mac);
+
+        var menu = commands.ContextMenu(entries.Detail!.Fields.Single(field => field.Name == "RESEND_API_KEY"))!.OfType<AppCommand>().ToList();
+
+        Assert.Equal(new KeyGesture(Key.R, command), menu.Single(row => row.Header == "Reveal").Shown);
+        Assert.Equal(new KeyGesture(Key.E, command), menu.Single(row => row.Header == "Edit").Shown);
+        Assert.Null(menu.Single(row => row.Header == "Copy name").Shown);
+        Assert.Null(menu.Single(row => row.Header == "Copy name").Tip);
+    });
+
+    /// <summary>A long name is cut in its heading rather than widening the menu past the window.</summary>
+    [Fact]
+    public Task A_long_name_is_cut_in_the_heading() => HeadlessSession.On(() =>
+    {
+        var name = new string('N', 200);
+        using var shell = new RenderedShell("keypaste-field-menu-long-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "box" });
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite(name, RenderedShell.FieldValue)]);
+        });
+        Open(shell);
+
+        var menu = RightClick(shell, shell.Window.GetVisualDescendants().OfType<FieldRow>().Single(row => row.Label?.StartsWith("NNN", StringComparison.Ordinal) == true));
+        var heading = menu.Items.OfType<MenuItem>().First();
+
+        Assert.True(heading.Bounds.Width < shell.Window.Bounds.Width / 2, $"the heading is {heading.Bounds.Width} wide");
+        Assert.True(Assert.Single(heading.GetVisualDescendants().OfType<TextBlock>()).TextLayout.TextLines[0].HasCollapsed);
+        menu.Hide();
+    });
+
+    /// <summary>
+    /// At the design's width the focused row's buttons show their words and keys, the row's Edit key giving way to them; in a narrow window they
+    /// are icons, and the room they decide by is the same whatever the value holds.
+    /// </summary>
+    [Theory]
+    [InlineData(DesktopSystem.MacOS)]
+    [InlineData(DesktopSystem.Windows)]
+    [InlineData(DesktopSystem.Linux)]
+    public Task The_focused_rows_buttons_show_their_keys_where_they_fit(object system) => HeadlessSession.On(() =>
+    {
+        using var restore = new Drawing((DesktopSystem)system);
+        using var shell = new RenderedShell("keypaste-field-menu-room-", vault =>
+        {
+            Seed(vault);
+            vault.SetFields(new EntryName(string.Empty, "box"), [new FieldWrite("SHORT", "x"), new FieldWrite("LONG", new string('y', 120))]);
+        });
+        Open(shell);
+
+        foreach (var (width, words) in new[] { (1280d, true), (720d, false), (1280d, true) })
+        {
+            shell.Window.Width = width;
+            shell.Settle();
+
+            foreach (var name in new[] { "SHORT", "LONG", "RESEND_API_KEY" })
+            {
+                var row = Row(shell, name);
+                row.Focus(NavigationMethod.Tab);
+                shell.Settle();
+                var cell = row.GetVisualDescendants().OfType<CopyableValue>().Single();
+                var shown = cell.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text).ToList();
+                Assert.Equal(words, shown.Contains(ShortcutText.Chord("R")));
+                Assert.Equal(words, shown.Contains("Reveal"));
+                Assert.Equal(words, cell.CopyButton.GetVisualDescendants().OfType<KpIcon>().Any(icon => icon.Icon == "return" && icon.IsEffectivelyVisible));
+                Assert.DoesNotContain(ShortcutText.EditHint, shown);
+            }
+        }
+    });
+
+    /// <summary>The menu key and Shift+F10 open the focused row's menu, and once it closes the keys it showed do what it said on that row.</summary>
+    [Fact]
+    public Task The_menu_opens_from_the_keyboard_and_its_keys_work_on_the_row_it_leaves() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-keys-", Seed);
+        var entries = Open(shell);
+        var row = Row(shell, "RESEND_API_KEY");
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        RenderedShell.Drain();
+        var cell = row.GetVisualDescendants().OfType<CopyableValue>().Single();
+        Assert.True(cell.KeyHints, "the focused row's buttons show no keys");
+        Assert.Equal(ShortcutText.Chord("R"), cell.RevealToggle.KeyHint);
+        Assert.Contains(cell.CopyButton.GetVisualDescendants().OfType<KpIcon>(), hint => hint.Classes.Contains("key-hint") && hint.Icon == "return");
+
+        foreach (var (key, modifiers) in new[] { (PhysicalKey.F10, RawInputModifiers.Shift), (PhysicalKey.ContextMenu, RawInputModifiers.None) })
+        {
+            Press(shell, key, modifiers);
+            var menu = Opened(row);
+            Assert.Equal("RESEND_API_KEY", Headers(menu).First());
+            Assert.True(cell.KeyHints, "the row lost its keys under its menu");
+            menu.Hide();
+            RenderedShell.Drain();
+        }
+
+        var command = (RawInputModifiers)Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
+        // A right-click gives the row the keyboard too, wherever it was.
+        shell.Named<ListBox>("Rows").Focus();
+        RightClick(shell, row).Hide();
+        RenderedShell.Drain();
+        Assert.True(row.IsFocused, "the row the menu was about does not hold the keyboard");
+        Assert.True(cell.KeyHints);
+
+        Press(shell, PhysicalKey.R, command);
+        Assert.True(Hidden(row).IsRevealed);
+        Press(shell, PhysicalKey.R, command);
+        Assert.False(Hidden(row).IsRevealed);
+        var sets = shell.Clipboard.SetCount;
+        Press(shell, PhysicalKey.Enter);
+        Copied(shell, sets);
+        Assert.Equal(RenderedShell.FieldValue, shell.Clipboard.Content);
+        Press(shell, PhysicalKey.E, command);
+        Assert.True(entries.Detail!.IsEditing);
+    });
+
+    /// <summary>Reveal draws the value in its row as the eye does, and nothing the menu or the window publishes holds it, shown or hidden.</summary>
+    [Theory]
+    [InlineData("RESEND_API_KEY", RenderedShell.FieldValue)]
+    [InlineData("Password", RenderedShell.Current)]
+    public Task Reveal_shows_the_value_in_its_row_alone(string field, string value) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-reveal-", Seed);
+        Open(shell);
+        var row = Row(shell, field);
+
+        var menu = RightClick(shell, row);
+        Assert.False(Hidden(row).IsRevealed);
+        AutomationSurface.AssertNothingExposes((Control)TopLevel.GetTopLevel(menu.Items.OfType<MenuItem>().First())!, value);
+        Choose(menu, "Reveal");
+
+        Assert.True(Hidden(row).IsRevealed, "Reveal showed nothing");
+        Assert.Equal(value, Hidden(row).Rendered);
+        AutomationSurface.AssertNothingExposes(shell.Window, value);
+
+        // A menu never lies over a shown value, so the next one hides it and offers Reveal again.
+        menu = RightClick(shell, row);
+        Assert.False(Hidden(row).IsRevealed);
+        Assert.Contains("Reveal", Headers(menu));
+        menu.Hide();
+    });
+
+    /// <summary>Copy goes through the row's own copy: a secret on the clipboard, counted as a use and cleared when its time is up.</summary>
+    [Theory]
+    [InlineData("RESEND_API_KEY", RenderedShell.FieldValue)]
+    [InlineData("Password", RenderedShell.Current)]
+    [InlineData("One-time code", null)]
+    public Task Copy_counts_and_clears_as_the_button_does(string field, string? value) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-copy-", Seed);
+        Open(shell);
+
+        Choose(RightClick(shell, Row(shell, field)), "Copy");
+        Copied(shell, 0);
+
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.True(shell.Shell.Clipboard.IsCounting, "the copied value is not counting down");
+        if (value is null)
+        {
+            Assert.Matches("^[0-9]{6}$", shell.Clipboard.Content);
+        }
+        else
+        {
+            Assert.Equal(value, shell.Clipboard.Content);
+        }
+
+        Assert.Equal(1, Uses(shell));
+        shell.Clock.Advance(TimeSpan.FromMinutes(5));
+        Eventually.Holds(() => { RenderedShell.Drain(); return string.IsNullOrEmpty(shell.Clipboard.Content); }, TimeSpan.FromSeconds(10), "the copied value stayed on the clipboard");
+    });
+
+    /// <summary>A name is no secret: Copy name copies it as text the clipboard keeps, and counts no use of the item.</summary>
+    [Fact]
+    public Task Copy_name_copies_the_name_alone() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-name-", Seed);
+        Open(shell);
+
+        Choose(RightClick(shell, Row(shell, "RESEND_API_KEY")), "Copy name");
+        Copied(shell, 0);
+
+        Assert.Equal("RESEND_API_KEY", shell.Clipboard.Content);
+        Assert.False(shell.Clipboard.ContentWasSetAsASecret);
+        Assert.False(shell.Shell.Clipboard.IsCounting);
+        Assert.Equal(0, Uses(shell));
+    });
+
+    /// <summary>Edit opens the item in the row the menu was opened on, though the keyboard was elsewhere.</summary>
+    [Theory]
+    [InlineData("Region")]
+    [InlineData("Website")]
+    public Task Edit_opens_on_the_menus_field(string field) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-edit-", Seed);
+        var entries = Open(shell);
+        shell.Named<ListBox>("Rows").Focus();
+        var row = Row(shell, field);
+
+        Choose(RightClick(shell, row), "Edit");
+        shell.Settle();
+
+        Assert.True(entries.Detail!.IsEditing);
+        var focused = Assert.IsAssignableFrom<Visual>(shell.Window.FocusManager?.GetFocusedElement());
+        Assert.True(row.IsVisualAncestorOf(focused) || ((Visual)row.GetVisualParent()!).IsVisualAncestorOf(focused) && field == "Region", $"{focused} is not in {field}'s row");
+    });
+
+    /// <summary>A row with no value, and every row while the item is edited, keeps the item's menu.</summary>
+    [Fact]
+    public Task An_empty_row_keeps_the_items_menu() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-empty-", Seed);
+        Open(shell, "bare");
+
+        Assert.False(AppCommands.HasContextMenu(Row(shell, "Username").DataContext));
+        var entries = Open(shell);
+        var username = Row(shell, "Username").DataContext;
+        Assert.True(AppCommands.HasContextMenu(username));
+        entries.Detail!.EditCommand.Execute(null);
+        Assert.False(AppCommands.HasContextMenu(username));
+    });
+
+    /// <summary>Draws the app as another system's until disposed.</summary>
+    private sealed class Drawing : IDisposable
+    {
+        private readonly DesktopSystem _before = DrawnSystem.Current;
+
+        internal Drawing(DesktopSystem system) => DrawnSystem.Current = system;
+
+        public void Dispose() => DrawnSystem.Current = _before;
+    }
+
+    private static int Uses(RenderedShell shell) => shell.Session.Unlocked!.ReadUses().Values.Sum(use => (int)use.Count);
+}

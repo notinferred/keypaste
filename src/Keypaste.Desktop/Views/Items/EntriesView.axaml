@@ -736,7 +736,7 @@
                                        PlaceholderText="{Binding MoveTitle}"
                                        AutomationProperties.Name="{Binding MoveTitle}" />
                       <TextBlock Classes="section-heading menu-heading" Text="{x:Static res:Strings.Folders}" />
-                      <!-- No folder first, then the folders; where the item is already is checked. -->
+                      <!-- No folder first, then the folders with their counts; where the item is already is checked. -->
                       <ItemsControl x:Name="MoveMatches" ItemsSource="{Binding MoveMatches}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="itemsvm:ListOrderChoice">
@@ -745,6 +745,7 @@
                               <Grid ColumnDefinitions="Auto,*,Auto">
                                 <ctl:KpIcon Icon="{Binding Mark}" />
                                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding Count}" IsVisible="{Binding ShowsCount}" />
                                 <ctl:KpIcon Grid.Column="2" Classes="current" Icon="check" IsVisible="{Binding IsCurrent}" />
                               </Grid>
                             </Button>

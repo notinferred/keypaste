@@ -78,7 +78,7 @@ internal class FieldCell : ContentControl
         {
             // A secret takes fixed room, even in the clear, so the actions never publish its length.
             var secret = (Content as Control)?.GetSelfAndVisualDescendants().OfType<RevealedValue>().FirstOrDefault(part => part.IsVisible);
-            var value = secret?.RoomForASecret ?? _plainWidth;
+            var value = secret?.RoomForASecret(KeyHints) ?? _plainWidth;
             var inset = cell.Padding.Left + cell.Padding.Right + cell.BorderThickness.Left + cell.BorderThickness.Right;
             slot.Fit(finalSize.Width - value - _besideWidth - inset - grid.ColumnSpacing, slot.DesiredSize.Width);
         }

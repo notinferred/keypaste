@@ -32,6 +32,9 @@ internal sealed class RowKeys : AvaloniaObject
     private static readonly AttachedProperty<ReturnPress> _returnProperty =
         AvaloniaProperty.RegisterAttached<RowKeys, Control, ReturnPress>("ReturnPress");
 
+    // Set while the row's own menu is open, for its style to keep the ring.
+    private const string _underMenu = ":under-menu";
+
     private enum ReturnPress
     {
         None,
@@ -65,6 +68,22 @@ internal sealed class RowKeys : AvaloniaObject
     public static bool GetReads(Control control) => control.GetValue(ReadsProperty);
 
     public static void SetReads(Control control, bool value) => control.SetValue(ReadsProperty, value);
+
+    /// <summary>Whether Return on the row has a value to copy.</summary>
+    internal static bool CanCopy(Control row) => Copies(row) is { Command: { } copy } && copy.CanExecute(null);
+
+    /// <summary>Copies the row's value as its Copy button does.</summary>
+    internal static void Copy(Control row) => Copies(row)?.Copy();
+
+    /// <summary>Whether ⌘R on the row has a hidden value to show.</summary>
+    internal static bool CanReveal(Control row) => Eye(row) is not null;
+
+    /// <summary>Shows the row's hidden value, or hides it, as its Reveal button does.</summary>
+    internal static void Reveal(Control row) => Eye(row)?.Toggle();
+
+    private static CopyableValue? Copies(Control row) => row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible);
+
+    private static RevealButton? Eye(Control row) => row.GetVisualDescendants().OfType<RevealButton>().FirstOrDefault(eye => eye.IsEffectivelyVisible && eye.IsEffectivelyEnabled);
 
     /// <summary>Opens Edit from the row, as ⌘E does; for a test and for the menus.</summary>
     internal static bool Begin(Control row)
@@ -107,7 +126,26 @@ internal sealed class RowKeys : AvaloniaObject
         if (sender is Control row)
         {
             row.ClearValue(_returnProperty);
-            ShowKeys(row, false);
+            ShowKeys(row, row.Classes.Contains(_underMenu));
+        }
+    }
+
+    /// <summary>Gives the row the keyboard, for the keys its menu shows to work there once it closes, and keeps its ring and keys drawn while the menu has it.</summary>
+    internal static void HoldUnder(Control row, FlyoutBase menu)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(menu);
+
+        row.Focus(NavigationMethod.Directional);
+        ((IPseudoClasses)row.Classes).Set(_underMenu, true);
+        ShowKeys(row, true);
+        menu.Closed += OnMenuClosed;
+
+        void OnMenuClosed(object? sender, EventArgs e)
+        {
+            menu.Closed -= OnMenuClosed;
+            ((IPseudoClasses)row.Classes).Set(_underMenu, false);
+            ShowKeys(row, row.IsFocused);
         }
     }
 
@@ -231,7 +269,7 @@ internal sealed class RowKeys : AvaloniaObject
                     e.Handled = true;
                     Begin(row);
                 }
-                else if (row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault(cell => cell.IsEffectivelyVisible) is { } copies)
+                else if (Copies(row) is { } copies)
                 {
                     WaitForRelease(row);
                     row.SetValue(_returnProperty, ReturnPress.Held);
@@ -242,7 +280,7 @@ internal sealed class RowKeys : AvaloniaObject
                 break;
 
             case Key.R when e.KeyModifiers == command:
-                if (row.GetVisualDescendants().OfType<RevealButton>().FirstOrDefault(eye => eye.IsEffectivelyVisible && eye.IsEffectivelyEnabled) is { } eye)
+                if (Eye(row) is { } eye)
                 {
                     WaitForRelease(row, Key.R);
                     eye.Toggle();

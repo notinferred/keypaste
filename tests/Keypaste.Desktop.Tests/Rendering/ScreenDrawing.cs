@@ -1562,7 +1562,7 @@ internal static partial class ScreenDrawing
         var clipboard = new FakeClipboard();
         using var shell = new ShellViewModel(authority.Session, demo.Home, authority, clipboard: clipboard, clock: clock);
         var window = new MainWindow { Width = _width, Height = _height };
-        var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null });
+        var commands = new AppCommands(new AppCommandHost { Session = authority.Session, Shell = () => shell, Unlock = () => null, Window = () => window });
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell, Commands = commands };
         window.Show();
 
@@ -1590,6 +1590,13 @@ internal static partial class ScreenDrawing
         Save(TopLevel.GetTopLevel(opened.Items.OfType<MenuItem>().First())!, output, "11a-secrets-field-menu-popup");
         opened.Hide();
         WindowInput.Drain();
+        window.Width = 720 * InterfaceZoom.Factor;
+        WindowInput.Drain();
+        field.RaiseEvent(new ContextRequestedEventArgs());
+        Save(window, output, "11c-secrets-field-menu-720");
+        FlyoutBase.GetAttachedFlyout(field)!.Hide();
+        WindowInput.Drain();
+        window.Width = _width;
 
         WindowInput.Drain();
         SaveMenu(window, "EntryMenu", output, "12-secrets-menu");
@@ -1598,6 +1605,13 @@ internal static partial class ScreenDrawing
         WindowInput.Drain();
         Save(window, output, "12j-secrets-move-popover");
         entries.CloseMoveCommand.Execute(null);
+        window.Width = 720 * InterfaceZoom.Factor;
+        WindowInput.Drain();
+        entries.BeginMoveCommand.Execute(null);
+        WindowInput.Drain();
+        Save(window, output, "12l-secrets-move-popover-720");
+        entries.CloseMoveCommand.Execute(null);
+        window.Width = _width;
         WindowInput.Drain();
         // The title bar's New pointed at, and its menu open.
         WindowInput.Hover(window, window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "NewButton"));
@@ -2589,7 +2603,7 @@ internal static partial class ScreenDrawing
 #pragma warning restore CA2000
     }
 
-    /// <summary>The trash with two deleted entries in it; drawn last, because it changes the demo vault.</summary>
+    /// <summary>The trash with four deleted entries in it; drawn last, because it changes the demo vault.</summary>
     private static void DrawTrashWithRows(DemoVault demo, string output)
     {
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
@@ -2601,6 +2615,9 @@ internal static partial class ScreenDrawing
 
         session.Unlocked!.RemoveEntry(new EntryName("Personal", "home wifi"));
         session.Unlocked.RemoveEntry(_openAi);
+        session.Unlocked.RemoveEntry(new EntryName("Work", "github"));
+        session.Unlocked.AddEntry(new VaultEntry { Title = "deploy-key" });
+        session.Unlocked.RemoveEntry(new EntryName(string.Empty, "deploy-key"));
         session.Unlocked.Save();
 
         using var search = TakenSearch(demo.Home);
@@ -2635,6 +2652,18 @@ internal static partial class ScreenDrawing
 
         trash.PurgeCommand.Press();
         Save(window, output, "94-trash-confirm");
+        trash.CancelConfirmCommand.Execute(null);
+
+        // Every row chosen, and the question about them all, which names three and counts the rest.
+        trash.Rows.Where(row => !trash.SelectedRows.Contains(row)).ToList().ForEach(trash.SelectedRows.Add);
+        Save(window, output, "93b-trash-several");
+        trash.PurgeCommand.Press();
+        Save(window, output, "94b-trash-confirm-several");
+        trash.CancelConfirmCommand.Execute(null);
+        window.Width = 720 * InterfaceZoom.Factor;
+        Save(window, output, "93c-trash-several-720");
+        trash.PurgeCommand.Press();
+        Save(window, output, "94c-trash-confirm-several-720");
 
         window.Close();
     }

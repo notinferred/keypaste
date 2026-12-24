@@ -951,7 +951,7 @@ internal static class UseText
     /// <summary>What Trash asks before deleting the chosen items: "Delete 1 item forever?".</summary>
     internal static string DeleteItemsForeverQuestion(int count) => Plural(count, Strings.DeleteItemsForeverQuestionOne, Strings.DeleteItemsForeverQuestion);
 
-    /// <summary>The button that empties Trash: "Delete forever" for one item, "Delete 4 items forever" for more.</summary>
+    /// <summary>The button that deletes from Trash for good: "Delete forever" for one item, "Delete 4 items forever" for more.</summary>
     internal static string DeleteItemsForever(int count) => Plural(count, Strings.DeleteForever, Strings.DeleteItemsForeverValue);
 
     /// <summary>What Trash says once items were restored: "1 item is back.".</summary>
@@ -1045,8 +1045,15 @@ internal static class UseText
     /// <summary>An item's history heading: "History · 1 earlier version".</summary>
     internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryEarlierVersionsOne, Strings.HistoryEarlierVersions);
 
-    /// <summary>What deleting from Trash erases, for one item or several.</summary>
-    internal static string ErasedForever(int count) => Form(count, Strings.ErasedForeverOne, Strings.ErasedForever);
+    /// <summary>What deleting from Trash erases, for one item or several, and the vault it leaves.</summary>
+    internal static string ErasedForever(int count, string vault) =>
+        string.Format(CultureInfo.CurrentCulture, Form(count, Strings.ErasedForeverOne, Strings.ErasedForever), vault);
+
+    /// <summary>What Trash says once several items were deleted for good.</summary>
+    internal static string ItemsGoneForever(int count) => Plural(count, Strings.ItemsGoneForeverOne, Strings.ItemsGoneForever);
+
+    /// <summary>What Trash's detail says while several items are chosen: "3 items selected".</summary>
+    internal static string ItemsSelected(int count) => Plural(count, Strings.ItemsSelectedOne, Strings.ItemsSelected);
 
     /// <summary>Diagnostics' line on the crash reports waiting: "2 crash reports are waiting to be sent.".</summary>
     internal static string CrashReportsWaiting(int count) => Plural(count, Strings.CrashReportsWaitingOne, Strings.CrashReportsWaiting);

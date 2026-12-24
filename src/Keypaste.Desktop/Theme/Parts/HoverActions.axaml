@@ -6,7 +6,7 @@
   <Style Selector="ctl|FieldRow, :is(Control).action-row, ListBox.history > ListBoxItem">
     <Setter Property="ctl:HoverActions.Active" Value="False" />
   </Style>
-  <Style Selector="ctl|FieldRow:pointerover, ctl|FieldRow:focus-within, ctl|FieldRow.menu-open,
+  <Style Selector="ctl|FieldRow:pointerover, ctl|FieldRow:focus-within, ctl|FieldRow.menu-open, ctl|FieldRow:under-menu,
                    ctl|FieldCell:pointerover, ctl|FieldCell:focus-within, ctl|FieldCell:copied,
                    :is(Control).action-row:pointerover, :is(Control).action-row:focus-within,
                    ListBox.history > ListBoxItem:pointerover, ListBox.history > ListBoxItem:focus-within,

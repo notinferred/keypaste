@@ -326,8 +326,11 @@ internal class RevealedValue : Control
     /// </summary>
     internal const int SecretRoom = 28;
 
-    /// <summary>The width <see cref="SecretRoom"/> characters take in this cell's face, the same whatever the value holds.</summary>
-    internal double RoomForASecret => Layout(new string('0', SecretRoom)).WidthIncludingTrailingWhitespace;
+    /// <summary><see cref="SecretRoom"/> while the buttons show their keys too, on Windows and Linux Ctrl R, the widest.</summary>
+    internal const int SecretRoomBesideKeys = 23;
+
+    /// <summary>The width a long secret is given in this cell's face, the same whatever the value holds.</summary>
+    internal double RoomForASecret(bool besideKeys) => Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom)).WidthIncludingTrailingWhitespace;
 
     /// <summary>
     /// What is on screen: the value while shown, otherwise dots.

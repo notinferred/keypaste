@@ -55,7 +55,7 @@ public sealed class ItemFieldTemplateTests
             {
                 var cell = Copy(row);
                 var target = cell.GetSelfAndVisualAncestors().OfType<Control>().Select(control => control.DataContext).First(AppCommands.HasContextMenu);
-                Assert.Same(row == other ? custom : type == FieldType.Note ? builtIn : detail, target);
+                Assert.Same(row.DataContext, target);
                 Assert.Equal(row.Label, cell.Subject);
                 Assert.Equal(row.Label, ControlAutomationPeer.CreatePeerForElement(row).GetName());
                 var hasReveal = type == FieldType.Secret;

@@ -17,4 +17,9 @@ internal sealed record ListOrderChoice(string Name, string Spoken, string? Mark,
 
     /// <summary>Whether it is where the chosen items already are, which a choice of place checks.</summary>
     internal bool IsCurrent { get; init; }
+
+    /// <summary>How many items a folder holds, as the sidebar counts it beside the same folder; none for an empty one and for any other row.</summary>
+    internal string Count { get; init; } = string.Empty;
+
+    internal bool ShowsCount => Count.Length > 0 && !IsCurrent;
 }

@@ -13,6 +13,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Theme.Tokens;
+using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Items;
 using Keypaste.Desktop.Views.Search;
@@ -453,6 +454,11 @@ internal sealed partial class ShellView : UserControl
         }
 
         var menu = AppMenu.Context(entries);
+
+        if (row is ItemField && source.FindAncestorOfType<FieldRow>(includeSelf: true) is { } field)
+        {
+            RowKeys.HoldUnder(field, menu);
+        }
 
         // Attached, not set as the row's ContextFlyout, which would open itself at the next request.
         FlyoutBase.SetAttachedFlyout(anchor, menu);

@@ -43,7 +43,7 @@
 
     <!-- A caption starts at the row's inset, clear of the menu's shared icon column. -->
     <ControlTemplate x:Key="MenuHeading" TargetType="MenuItem">
-      <TextBlock Classes="section-heading menu-heading" Text="{TemplateBinding Header}" />
+      <TextBlock Classes="section-heading menu-heading" Text="{TemplateBinding Header}" TextTrimming="CharacterEllipsis" />
     </ControlTemplate>
 
     <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -175,6 +175,7 @@
 
   <Style Selector="TextBlock.menu-heading">
     <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpMenuHeadingMaxWidth}" />
   </Style>
   <!-- Menus and popovers share the row. A search can keep typing while its active suggestion shows keyboard focus. -->
   <Style Selector="MenuItem[Focusable=True], Button.menu-row">

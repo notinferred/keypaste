@@ -74,14 +74,13 @@ public sealed class EachFactOnceTests
         Assert.Equal("protected", ToolTip.GetTip(row));
 
         var menu = PressMenu(FieldMenu(shell, "API_TOKEN"));
-        Assert.Equal(["Copy value", "Generate value…", "Type and rules…", "-", "Remove field"], Headers(menu));
+        Assert.Equal(["API_TOKEN", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Remove field"], Headers(menu));
         Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.True(item.IsEffectivelyEnabled, $"{item.Header} is off"));
         menu.Hide();
         RenderedShell.Drain();
 
         menu = PressMenu(FieldMenu(shell, "Region"));
-        Assert.Equal(["Copy value", "Generate value…", "Type and rules…", "-", "Remove field"], Headers(menu));
-        Assert.False(menu.Items.OfType<MenuItem>().Single(item => item.Header as string == "Generate value…").IsEffectivelyEnabled, "a plain field offers Generate");
+        Assert.Equal(["Region", "Copy", "Reveal", "Edit", "Copy name", "-", "Type and rules…", "Remove field"], Headers(menu));
         menu.Hide();
     });
 

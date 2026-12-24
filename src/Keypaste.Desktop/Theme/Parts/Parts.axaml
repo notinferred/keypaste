@@ -180,6 +180,10 @@
       <Setter Property="MaxWidth" Value="{StaticResource KpEmptyStateMaxWidth}" />
       <Setter Property="Margin" Value="{StaticResource KpEmptyStateMargin}" />
     </Style>
+    <!-- Buttons for what is chosen, set apart from the line that counts it. -->
+    <Style Selector="^.buttons /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Margin" Value="{StaticResource KpEmptyStateButtonsMargin}" />
+    </Style>
     <Style Selector="^.raised">
       <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
     </Style>
@@ -1042,7 +1046,7 @@
     <Style Selector="^:revealed, ^.persistent">
       <Setter Property="Opacity" Value="{StaticResource KpOpacityRest}" />
     </Style>
-    <Style Selector="^:not(:keys) /template/ TextBlock#EditHint, ^:tight /template/ TextBlock#EditHint">
+    <Style Selector="^:not(:keys) /template/ TextBlock#EditHint, ^:buttons-only /template/ TextBlock#EditHint">
       <Setter Property="IsVisible" Value="False" />
     </Style>
   </ControlTheme>
