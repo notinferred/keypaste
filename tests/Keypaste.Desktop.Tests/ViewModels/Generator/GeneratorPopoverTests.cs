@@ -434,6 +434,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.False(safe.Generator.Symbols);
         Assert.False(safe.Generator.UseWords);
         Assert.All(safe.Reveal()!, c => Assert.True(char.IsAsciiLetterOrDigit(c)));
+        Assert.Equal((".", false), (safe.Generator.Separator, safe.Generator.HasOtherSeparator));
         safe.CancelCommand.Execute(null);
         Assert.False(database.Password.HasValue);
         Assert.Equal(options, shell.Shell.Preferences.Current.Generator);

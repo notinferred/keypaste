@@ -194,6 +194,9 @@ internal static class UseText
     /// <summary>An open icon's name: Open and the field's label.</summary>
     internal static string Open(string label) => string.Format(CultureInfo.CurrentCulture, Strings.OpenValue, label);
 
+    /// <summary>Why a length is too short for the rules an item keeps, worded as Core's reasons are.</summary>
+    internal static string SavedRulesNeedLength(int needed) => string.Format(CultureInfo.CurrentCulture, Strings.SavedRulesNeedLength, needed);
+
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
 

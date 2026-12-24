@@ -1203,6 +1203,8 @@ public static class Strings
     public static string SavedLoginsThatMatchThisSite => Manager.GetString("SavedLoginsThatMatchThisSite", CultureInfo.CurrentUICulture)!;
     public static string SavedOneVariableInValue => Manager.GetString("SavedOneVariableInValue", CultureInfo.CurrentUICulture)!;
     public static string SavedRule => Manager.GetString("SavedRule", CultureInfo.CurrentUICulture)!;
+    public static string SavedRulesNeedLength => Manager.GetString("SavedRulesNeedLength", CultureInfo.CurrentUICulture)!;
+    public static string SavedRulesNotMet => Manager.GetString("SavedRulesNotMet", CultureInfo.CurrentUICulture)!;
     public static string SavedRulesValue => Manager.GetString("SavedRulesValue", CultureInfo.CurrentUICulture)!;
     public static string SavedSearchChangedInBothCopies => Manager.GetString("SavedSearchChangedInBothCopies", CultureInfo.CurrentUICulture)!;
     public static string SavedSearches => Manager.GetString("SavedSearches", CultureInfo.CurrentUICulture)!;

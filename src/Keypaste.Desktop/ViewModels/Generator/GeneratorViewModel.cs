@@ -5,8 +5,7 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
-/// The generator's settings: a password's length, its four kinds of character, whether it avoids look-alikes and always holds a
-/// number and a symbol, or a passphrase's words, separator, capitals and number.
+/// The generator's settings: a password's length, its four kinds of character, whether it avoids look-alikes, or a passphrase's words, separator, capitals and number.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -91,6 +90,16 @@ internal sealed partial class GeneratorViewModel : ObservableObject
 
     /// <summary>Makes letters and digits alone, since a database's password fills into its DATABASE_URL unencoded.</summary>
     internal void LeaveOutSymbolsForDatabase() => Symbols = false;
+
+    /// <summary>Takes the separators this device remembers back to the ones a DATABASE_URL holds as they are.</summary>
+    internal void LeaveOutOtherSeparatorForDatabase()
+    {
+        if (HasOtherSeparator)
+        {
+            Separator = OtherBetween || _separator.Length != 1 ? PasswordGenerator.DefaultSeparator.ToString() : _separator;
+            OtherSeparator = null;
+        }
+    }
 
     /// <summary>Draws symbols again, as a new generator does, once the item is no longer a database.</summary>
     internal void TakeBackSymbols() => Symbols = _symbolsByDefault;
@@ -221,7 +230,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     /// <summary>The choices on screen without an item's own rules, which is all this device remembers.</summary>
     internal SecretRecipe? Choices => Recipe is not { Kind: SecretRecipeKind.Characters, Characters: var characters }
         ? Recipe
-        : SecretRecipe.For(PasswordRecipe.Default with { Length = characters.Length, Alphabet = characters.Alphabet, ExcludeLookalikes = characters.ExcludeLookalikes });
+        : SecretRecipe.For(WithoutRules(characters));
 
     private bool Between(string separator) => string.Equals(_separator, separator, StringComparison.Ordinal);
 
@@ -234,6 +243,9 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         }
     }
 
+    private static PasswordRecipe WithoutRules(PasswordRecipe recipe) =>
+        PasswordRecipe.Default with { Length = recipe.Length, Alphabet = recipe.Alphabet, ExcludeLookalikes = recipe.ExcludeLookalikes };
+
     private PasswordRecipe CharacterRecipe => new()
     {
         Length = Length,
@@ -242,13 +254,26 @@ internal sealed partial class GeneratorViewModel : ObservableObject
             | (Digits ? PasswordAlphabet.Digits : PasswordAlphabet.None)
             | (Symbols ? PasswordAlphabet.Symbols : PasswordAlphabet.None),
         ExcludeLookalikes = AvoidsLookalikes,
-        SymbolSet = Symbols ? _rules.SymbolSet : null,
+        SymbolSet = _rules.SymbolSet,
         Excluded = string.IsNullOrEmpty(_rules.Excluded) ? null : _rules.Excluded,
         MinimumDigits = Digits ? _rules.MinimumDigits : 0,
         MinimumSymbols = Symbols ? _rules.MinimumSymbols : 0,
         MaximumRepeating = _rules.MaximumRepeating,
         MaximumSequential = _rules.MaximumSequential,
     };
+
+    // Where only the item's saved rules stand in the way, which no control shows, the reason names them and what to change.
+    private string? SavedRuleRefusal()
+    {
+        var recipe = CharacterRecipe;
+
+        if (!WithoutRules(recipe).TryValidate(out _))
+        {
+            return null;
+        }
+
+        return recipe.LengthMinimumsNeed > recipe.Length ? UseText.SavedRulesNeedLength(recipe.LengthMinimumsNeed) : Strings.SavedRulesNotMet;
+    }
 
     private PassphraseRecipe WordRecipe => new()
     {
@@ -262,7 +287,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     {
         if (!UseWords)
         {
-            return CharacterRecipe.TryValidate(out var refusal) ? string.Empty : refusal;
+            return CharacterRecipe.TryValidate(out var refusal) ? string.Empty : SavedRuleRefusal() ?? refusal;
         }
 
         if (_separator.Length != 1)

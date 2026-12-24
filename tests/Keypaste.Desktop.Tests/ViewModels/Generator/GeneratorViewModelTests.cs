@@ -136,6 +136,35 @@ public sealed class GeneratorViewModelTests
         Assert.Equal(words, generator.Recipe);
     }
 
+    /// <summary>No control shows a saved rule, so a refusal that comes from one says so and what to change.</summary>
+    [Fact]
+    public void A_refusal_from_a_saved_rule_names_the_rules_and_the_way_past_them()
+    {
+        var generator = new GeneratorViewModel();
+        generator.TakeRecipe(SecretRecipe.For(PasswordRecipe.Default with { Length = 24, Alphabet = PasswordAlphabet.Default & ~PasswordAlphabet.Digits, SymbolSet = "!#$%&*+-=?@^_", MinimumSymbols = 7, Excluded = "0123456789" }));
+        Assert.Null(generator.Error);
+
+        generator.Length = 8;
+        Assert.Equal("The rules saved on this login need at least 9 characters.", generator.Error);
+
+        generator.Length = 24;
+        generator.Digits = true;
+        Assert.Equal("The rules saved on this login can't be met with these settings; change the length or the kinds of character.", generator.Error);
+
+        generator.Digits = false;
+        Assert.Null(generator.Error);
+
+        // Turned off and on again, a kind keeps its rules, and what is saved in between still names the symbols.
+        generator.Symbols = false;
+        Assert.Equal("!#$%&*+-=?@^_", generator.Recipe!.Value.Characters.SymbolSet);
+        generator.Symbols = true;
+        Assert.Equal(7, generator.Recipe!.Value.Characters.MinimumSymbols);
+
+        // The person's own settings keep their own reason.
+        generator.Uppercase = generator.Lowercase = generator.Symbols = false;
+        Assert.Equal("A generated password needs at least one kind of character.", generator.Error);
+    }
+
     [Theory]
     [InlineData(true, false, false, false)]
     [InlineData(false, true, false, false)]

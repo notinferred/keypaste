@@ -119,6 +119,12 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
             Generator.TakeChoicesFrom(choices);
         }
 
+        // The device's separator was chosen for other passwords; one saved on the item stays, as its own choice.
+        if (!target.IsGenerated && database)
+        {
+            Generator.LeaveOutOtherSeparatorForDatabase();
+        }
+
         if (!target.IsGenerated && saved is { } recipe)
         {
             Generator.TakeRecipe(recipe);

@@ -1110,6 +1110,8 @@
   <data name="GeneratorHistory" xml:space="preserve"><value>Generator history</value></data>
   <data name="GeneratorHistoryEmpty" xml:space="preserve"><value>Nothing generated yet.</value></data>
   <data name="ClearHistory" xml:space="preserve"><value>Clear history</value></data>
+  <data name="SavedRulesNeedLength" xml:space="preserve"><value>the rules saved on this login need at least {0} characters</value></data>
+  <data name="SavedRulesNotMet" xml:space="preserve"><value>the rules saved on this login can't be met with these settings; change the length or the kinds of character</value></data>
   <data name="GeneratedValueName" xml:space="preserve"><value>Generated password</value></data>
   <data name="GeneratorHistoryMenuLabel" xml:space="preserve"><value>Generator history…</value></data>
   <data name="DeleteValue" xml:space="preserve"><value>Delete {0}</value></data>
