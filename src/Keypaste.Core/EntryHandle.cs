@@ -140,5 +140,5 @@ public static class EntryHandle
     private static bool HasShape(string value, string prefix) =>
         value.Length == Length
         && value.StartsWith(prefix, StringComparison.Ordinal)
-        && value.AsSpan(prefix.Length).IndexOfAnyExcept("0123456789abcdef") < 0;
+        && value.Skip(prefix.Length).All(char.IsAsciiHexDigitLower);
 }
