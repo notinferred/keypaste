@@ -232,14 +232,40 @@ public sealed class SiteIconsTests
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         shell.Frame();
         var tiles = OnScreen(shell.Named<ListBox>("Rows"));
-        Settle(shell, library, () => library.Asked.Contains("site0.com") && library.UnderWay == 0);
-        RenderedShell.Drain();
+        Settle(shell, library, () => Refused(library));
         Assert.True(tiles.Count(tile => tile.SiteIcon is null) > 1);
 
         library.Clock.Advance(SiteIcons.AfterFailure);
         Until(() => tiles.Count(tile => tile.SiteIcon is null) == 1 && library.Asked.Count(site => site == "site0.com") == 2);
         // The last few are asked for at once, in no order.
         Assert.Contains("site0.com", library.Asked.TakeLast(SiteIcons.AtOnce));
+    });
+
+    /// <summary>The wait runs from when the refusal came, however late that was, and then every icon comes by itself.</summary>
+    [Fact]
+    public Task A_refusal_that_comes_late_still_ends_in_every_icon() => HeadlessSession.On(() =>
+    {
+        using var library = new FakeIconLibrary { Answer = site => site == "site0.com" ? string.Empty : $"{site} {FakeIconLibrary.Square}\n", Failure = HttpStatusCode.TooManyRequests };
+        using var shell = new RenderedShell("keypaste-site-icons-late-", vault => AddSites(vault, 30), siteIcons: library.For);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Frame();
+        var tiles = OnScreen(shell.Named<ListBox>("Rows"));
+        library.Hold();
+        Settle(shell, library, () => library.UnderWay == SiteIcons.AtOnce);
+        Assert.Contains("site0.com", library.Asked);
+
+        library.Clock.Advance(SiteIcons.AfterFailure);
+        library.Release();
+        Until(() => Refused(library));
+        library.Answer = site => $"{site} {FakeIconLibrary.Square}\n";
+
+        library.Clock.Advance(SiteIcons.AfterFailure - TimeSpan.FromSeconds(1));
+        RenderedShell.Drain();
+        Assert.Single(library.Asked, site => site == "site0.com");
+
+        library.Clock.Advance(TimeSpan.FromSeconds(1));
+        Until(() => tiles.All(tile => tile.SiteIcon is not null));
+        Assert.Equal(2, library.Asked.Count(site => site == "site0.com"));
     });
 
     /// <summary>A lock of any vault forgets every site, so none is remembered for a vault that is locked; a row still on screen keeps its icon.</summary>
@@ -465,6 +491,9 @@ public sealed class SiteIconsTests
         Until(done);
         shell.Window.UpdateLayout();
     }
+
+    // The library has answered before the app has taken the answer, and the wait runs from when the app takes it.
+    private static bool Refused(FakeIconLibrary library) => library.Limits.Free(library.Clock.GetUtcNow()) == 0;
 
     private static void Until(Func<bool> done)
     {
