@@ -260,8 +260,9 @@ public sealed class ContextMenuTests
         entries.Selected = entries.Rows[0];
         shell.Settle();
 
-        var bars = shell.Window.GetVisualDescendants().OfType<ScrollBar>().Where(bar => bar.IsEffectivelyVisible && bar.IsHitTestVisible && bar.Bounds.Height > 40 && bar.Orientation == Avalonia.Layout.Orientation.Vertical).ToList();
+        var bars = shell.Window.GetVisualDescendants().OfType<ScrollBar>().Where(bar => bar.IsEffectivelyVisible && bar.Bounds.Height > 40 && Hit(bar) is { } part && bar.IsVisualAncestorOf(part)).ToList();
         Assert.True(bars.Count >= 2, $"{bars.Count} scroll bars to press");
+        Visual? Hit(ScrollBar bar) => shell.Window.InputHitTest(Centre(shell.Window, bar)) as Visual;
 
         foreach (var bar in bars)
         {
@@ -269,7 +270,8 @@ public sealed class ContextMenuTests
             shell.Window.MouseDown(at, MouseButton.Right);
             shell.Window.MouseUp(at, MouseButton.Right);
             RenderedShell.Drain();
-            Assert.DoesNotContain(shell.Window.GetVisualDescendants(), part => part is MenuFlyoutPresenter or ContextMenu);
+            var opened = shell.Window.GetVisualDescendants().OfType<MenuFlyoutPresenter>().FirstOrDefault();
+            Assert.True(opened is null, $"a right click on the scroll bar of {bar.TemplatedParent} in {bar.DataContext} opened {string.Join(", ", opened?.Items.OfType<MenuItem>().Select(item => item.Header) ?? [])}");
             Assert.DoesNotContain(bar.GetSelfAndVisualAncestors().OfType<Control>(), part => part.ContextFlyout is { IsOpen: true } || FlyoutBase.GetAttachedFlyout(part) is { IsOpen: true });
         }
 

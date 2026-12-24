@@ -1307,7 +1307,7 @@
                                    IsVisible="{Binding ShowsAgentAccessSummary}"
                                    Text="{Binding AgentAccessSummary}"
                                    TextWrapping="Wrap" />
-                        <ItemsControl Classes="agent-lines" ItemsSource="{Binding AgentLines}" IsVisible="{Binding AgentLines.Count}">
+                        <ItemsControl ItemsSource="{Binding AgentLines}" IsVisible="{Binding AgentLines.Count}">
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                               <DockPanel Classes="agent-line">
