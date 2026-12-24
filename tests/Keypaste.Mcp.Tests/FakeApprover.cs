@@ -110,6 +110,12 @@ internal sealed class FakeApprover : IAsyncDisposable
     /// <summary>Every search that reached the approver, in the order it arrived.</summary>
     internal ConcurrentQueue<FindRequest> SearchesReceived { get; } = [];
 
+    /// <summary>What each search's answer to the agent named, as the bridge told the approver.</summary>
+    internal ConcurrentQueue<ShownRequest> ShownReceived { get; } = [];
+
+    /// <summary>Whether a search's reply names its request when asked to, as an owner's does. True by default.</summary>
+    internal bool NamesRequests { get; set; } = true;
+
     /// <summary>Every request that reached the approver, in the order it arrived.</summary>
     internal ConcurrentBag<CredentialRequest> Received { get; } = [];
 
@@ -314,8 +320,15 @@ internal sealed class FakeApprover : IAsyncDisposable
                 Found = [.. reply.Found.Select(Identified)],
                 Matched = Math.Max(reply.Matched, reply.Passed + reply.Found.Count),
                 Session = approver.Session,
+                Request = request.Confirms && approver.NamesRequests ? "0123456789abcdef" : null,
                 Recorded = approver.Records,
             });
+        }
+
+        public ValueTask<ShownReply> ShownAsync(ShownRequest request, string connectionId, CancellationToken cancellationToken)
+        {
+            approver.ShownReceived.Enqueue(request);
+            return ValueTask.FromResult(new ShownReply(true, string.Empty));
         }
 
         // An owner always sends each item's handle, so an item a test gives no identity gets one.

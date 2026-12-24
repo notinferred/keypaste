@@ -326,6 +326,48 @@ public sealed class BridgeAcrossVaultsTests
         Assert.Equal(JsonValueKind.Null, second.StructuredContent!.Value.GetProperty("after").ValueKind);
     }
 
+    /// <summary>One vault's owner recorded exactly what the agent gets, so a search of one vault asks it once.</summary>
+    [Fact]
+    public async Task Only_a_search_of_several_vaults_tells_each_owner_which_of_its_items_the_answer_names()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.Found = Found(_github);
+        acme.Found = Found();
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync();
+
+        await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e", ["vault"] = "Personal" });
+        Assert.False(Assert.Single(personal.SearchesReceived).Confirms);
+        Assert.Empty(personal.ShownReceived);
+
+        await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
+        Assert.Equal([TestItems.HandleOf(_github)], Assert.Single(personal.ShownReceived).Handles);
+        Assert.Empty(acme.ShownReceived);
+    }
+
+    [Fact]
+    public async Task An_owner_that_cannot_be_told_what_the_answer_names_leaves_the_agent_without_one()
+    {
+        await using var harness = McpHarness.OfVaults("Personal", "Acme");
+        var personal = harness.OwnerOf("Personal");
+        var acme = harness.OwnerOf("Acme");
+        personal.Found = Found(_github);
+        acme.Found = Found(_stripe);
+        acme.NamesRequests = false;
+        personal.StartApproving();
+        acme.StartApproving();
+        var client = await harness.StartAsync();
+
+        var result = await CallAsync(client, ToolText.FindToolName, new() { ["text"] = "e" });
+
+        Assert.True(result.IsError);
+        Assert.Equal(ToolText.AuditUnavailable, TextOf(result));
+        Assert.Contains("the vault's owner did not record this request", Assert.Single(harness.AuditLines()), StringComparison.Ordinal);
+    }
+
     /// <summary>An item titled like another vault's handle leaves no doubt which vault holds that handle's item.</summary>
     [Fact]
     public async Task An_item_titled_like_another_vaults_handle_is_not_taken_for_it()

@@ -267,6 +267,24 @@ public sealed class ApproverProtocolTests
         Assert.Null(unlabeled.ClientLabel);
     }
 
+    [Fact]
+    public void WhatAnAnswerNames_RoundTrips_AndMoreOrOtherThanHandlesIsNoMessage()
+    {
+        const string handle = "k2_0123456789abcdef";
+        var told = new ShownRequest("0123456789abcdef", [handle]) { Vault = "/v.kdbx", Session = "session-one" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(told), out ShownRequest? decoded));
+        Assert.Equal((told.Request, told.Vault, told.Session, handle), (decoded.Request, decoded.Vault, decoded.Session, Assert.Single(decoded.Handles)));
+        Assert.Equal(ApproverMessageKind.Shown, ApproverProtocol.KindOf(ApproverProtocol.Encode(told)));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(told with { Handles = [] }), out ShownRequest? _));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(new ShownReply(true, string.Empty)), out ShownReply? reply));
+        Assert.True(reply.Recorded);
+
+        Assert.All(
+            [told with { Request = "0123" }, told with { Handles = ["work/Stripe"] }, told with { Handles = [.. Enumerable.Repeat(handle, ShownRequest.MaximumHandles + 1)] }],
+            wrong => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(wrong), out ShownRequest? _)));
+    }
+
     /// <summary>Said only when it is so, so an app or a bridge that doesn't know it exchanges the bytes it always did.</summary>
     [Fact]
     public void ANamesRequestSaysThatItLocates_OnlyWhenItDoes()

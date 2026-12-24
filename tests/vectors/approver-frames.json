@@ -29,6 +29,22 @@
       "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":false,\"reason\":\"the vault is locked\",\"complete\":false,\"session\":\"c2Vzc2lvbi0wMDAx\",\"method\":0,\"recorded\":true,\"matched\":0,\"passed\":0,\"found\":[],\"projects\":[]}"
     },
     {
+      "name": "FindRequestFrame.confirms",
+      "frame": "{\"v\":3,\"kind\":\"find\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"exposure\":[\"Work/**\"],\"text\":\"github\",\"confirms\":true}"
+    },
+    {
+      "name": "FindReplyFrame.request",
+      "frame": "{\"v\":3,\"kind\":\"find\",\"unlocked\":true,\"reason\":\"\",\"complete\":true,\"session\":\"c2Vzc2lvbi0wMDAx\",\"request\":\"0123456789abcdef\",\"recorded\":true,\"matched\":0,\"passed\":0,\"found\":[],\"projects\":[]}"
+    },
+    {
+      "name": "ShownRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"shown\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"request\":\"0123456789abcdef\",\"handles\":[\"k2_0123456789abcdef\"]}"
+    },
+    {
+      "name": "ShownReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"shown\",\"recorded\":false,\"reason\":\"the audit log could not be written\"}"
+    },
+    {
       "name": "AttachRequestFrame",
       "frame": "{\"v\":3,\"kind\":\"attach\",\"vault\":\"/vaults/personal.kdbx\",\"client_name\":\"claude-code\",\"client_version\":\"1.0.40\",\"client_label\":\"terminal-1\",\"client_folder\":\"/home/dev/api\",\"exposure\":[\"Work/**\"],\"hears_places\":true}"
     },

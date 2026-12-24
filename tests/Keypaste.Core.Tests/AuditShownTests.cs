@@ -253,6 +253,35 @@ public sealed class AuditShownTests : IDisposable
         Assert.Equal([new AuditFoldCount(AuditTools.List, AuditDecision.Granted, 2)], Assert.Single(Read(), entry => entry.Summary is not null).Summary!.Counts);
     }
 
+    /// <summary>A search of several vaults has two lines, and is one search that showed what the second says.</summary>
+    [Fact]
+    public void A_search_and_what_its_answer_named_fold_to_one_search_and_those_items()
+    {
+        var search = Listing(Names(5)) with { Tool = AuditTools.Find };
+        var alone = Listing(Names(4)) with { Tool = AuditTools.Find };
+        Write(_today.AddDays(-40), search, RequestRecords.Answered(search, [Names(2)[1].Name.Uuid!]), alone);
+        Write(_today, Release());
+
+        var answered = Read()[1];
+        Assert.Equal((search.Request, null, 1), (answered.Request, answered.Shown, answered.Answered!.Count));
+        Assert.Equal([Names(2)[1].Name.Uuid], answered.Answered.Items);
+
+        Assert.Equal(AuditCompactionOutcome.Compacted, Compact().Outcome);
+        Assert.Equal([new AuditFoldCount(AuditTools.Find, AuditDecision.Granted, 2, 5)], Assert.Single(Read(), entry => entry.Summary is not null).Summary!.Counts);
+        Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(LogPath, checkpoints: _key).Verdict);
+    }
+
+    /// <summary>An item too large for a message is sent as its handle alone, so its links reach nobody.</summary>
+    [Fact]
+    public void An_item_too_large_to_send_records_no_link()
+    {
+        var names = Names(2);
+        var found = new FoundAccess(new IndexedEntry(names[0], ItemKind.None, null, null), [new AccessLink(names[1].Name, "example.com", [])]);
+
+        Assert.Equal(2, RequestRecords.Found(_client, new AccessQuery("a"), [found], ["**"], null, _vault).Shown!.Count);
+        Assert.Equal([names[0].Name.Uuid], RequestRecords.Found(_client, new AccessQuery("a"), [found with { IsTooLarge = true }], ["**"], null, _vault).Shown!.Items);
+    }
+
     [Theory]
     [InlineData(AuditMethod.Picked, AuditDeciderKind.Person)]
     [InlineData(AuditMethod.Continued, AuditDeciderKind.Person)]

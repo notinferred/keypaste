@@ -156,6 +156,83 @@ public sealed class ShownItemsTests : IDisposable
         Assert.Equal(IdsOf([_stripe]), ShownBy(Assert.Single(Lines())));
     }
 
+    /// <summary>A bridge serving several vaults gives the agent the best of them all, so only it knows which of one vault's items are left.</summary>
+    [Fact]
+    public async Task A_bridge_that_says_which_items_its_answer_names_adds_a_line_with_the_searchs_ID_and_only_those()
+    {
+        Add(new EntryName("work", "Stripe test"));
+        _vault.Save();
+        await using var owner = Serve();
+        await using var client = await AttachedAsync(owner);
+        await using var another = await AttachedAsync(owner);
+
+        var reply = await client.FindAsync(Search("stripe") with { Confirms = true }, Token);
+        Assert.All(reply!.Found, item => Assert.Null(item.Entry.Listing.Name.Uuid));
+        var told = Told(reply, HandleOf(_stripe));
+        Assert.True((await another.ShownAsync(told, Token))!.Recorded);
+
+        var lines = Lines();
+        Assert.Equal((2, 2), (lines.Count, ShownBy(lines[0]).Count));
+        Assert.Equal([reply.Request, reply.Request], lines.Select(line => line.GetProperty("request").GetString()));
+        Assert.Equal(IdsOf([_stripe]), Listed(lines[1], "answered"));
+        Assert.False(lines[1].TryGetProperty("shown", out _));
+        Assert.All([HandleOf(_stripe), "Stripe live", _value, _username], text => Assert.DoesNotContain(text, Text(), StringComparison.Ordinal));
+
+        Assert.False((await client.ShownAsync(told, Token))!.Recorded);
+        Assert.Equal(("denied", "invalid-request"), (Lines()[2].GetProperty("decision").GetString(), Lines()[2].GetProperty("method").GetString()));
+    }
+
+    [Fact]
+    public async Task A_bridge_that_names_an_item_its_search_was_not_sent_is_refused_and_recorded_as_that()
+    {
+        await using var owner = Serve();
+        await using var client = await AttachedAsync(owner);
+
+        var reply = await client.FindAsync(Search("stripe") with { Confirms = true }, Token);
+        Assert.False((await client.ShownAsync(Told(reply!, HandleOf(_stripe), HandleOf(_github)), Token))!.Recorded);
+        Assert.False((await client.ShownAsync(Told(reply!, HandleOf(_stripe)), Token))!.Recorded);
+
+        var lines = Lines();
+        Assert.Equal(["granted", "denied", "denied"], lines.Select(line => line.GetProperty("decision").GetString()));
+        Assert.All(lines, line => Assert.False(line.TryGetProperty("answered", out _)));
+        Assert.DoesNotContain(_vault.EntryUuid(_github)!, Text(), StringComparison.Ordinal);
+    }
+
+    /// <summary>The search's own line stands, listing every item sent, and what is kept for the bridge is bounded.</summary>
+    [Fact]
+    public async Task A_bridge_that_never_says_which_items_its_answer_names_leaves_each_line_listing_all_it_was_sent()
+    {
+        await using var owner = Serve();
+        await using var client = await AttachedAsync(owner);
+        List<FindReply> replies = [];
+
+        for (var each = 0; each <= SentSearches.Maximum; each++)
+        {
+            replies.Add((await client.FindAsync(Search("stripe") with { Confirms = true }, Token))!);
+        }
+
+        Assert.All(Lines(), line => Assert.Equal(IdsOf([_stripe]), ShownBy(line)));
+        Assert.Equal(SentSearches.Maximum + 1, Lines().Count);
+        Assert.False((await client.ShownAsync(Told(replies[0], HandleOf(_stripe)), Token))!.Recorded);
+        Assert.True((await client.ShownAsync(Told(replies[1], HandleOf(_stripe)), Token))!.Recorded);
+        Assert.Null((await client.FindAsync(Search("stripe"), Token))!.Request);
+    }
+
+    [Fact]
+    public async Task What_an_answer_names_is_not_confirmed_when_the_log_cannot_record_it()
+    {
+        await using var owner = Serve();
+        await using var client = await AttachedAsync(owner);
+        var reply = await client.FindAsync(Search("stripe") with { Confirms = true }, Token);
+
+        using (new FileStream(LogPath + ".lock", FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            Assert.False((await client.ShownAsync(Told(reply!, HandleOf(_stripe)), Token))!.Recorded);
+        }
+
+        Assert.Equal(IdsOf([_stripe]), ShownBy(Assert.Single(Lines())));
+    }
+
     [Fact]
     public async Task Each_line_names_its_request_and_what_settled_it()
     {
@@ -276,8 +353,14 @@ public sealed class ShownItemsTests : IDisposable
 
     private List<string> IdsOf(IEnumerable<EntryName> names) => [.. names.Select(name => _vault.EntryUuid(name)!)];
 
-    private static List<string> ShownBy(JsonElement line) =>
-        [.. line.GetProperty("shown").GetProperty("items").EnumerateArray().Select(item => item.GetString()!)];
+    private static List<string> ShownBy(JsonElement line) => Listed(line, "shown");
+
+    private static List<string> Listed(JsonElement line, string list) =>
+        [.. line.GetProperty(list).GetProperty("items").EnumerateArray().Select(item => item.GetString()!)];
+
+    private string HandleOf(EntryName name) => TestItems.HandleIn(_vault, name);
+
+    private ShownRequest Told(FindReply reply, params string[] handles) => new(reply.Request!, handles) { Vault = VaultPath, Session = "session-one" };
 
     private NamesRequest Listing() => new(["work/**"]) { ClientLabel = _agent, Vault = VaultPath, Session = "session-one" };
 

@@ -65,6 +65,14 @@ public sealed class ApproverFrameBytesTests
         new("FindReplyFrame.refused", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
             new FindReply(false, [], "the vault is locked", false) { Session = _session, Refusal = AuditMethod.VaultLocked, Recorded = true })),
 
+        new("FindRequestFrame.confirms", typeof(FindRequestFrame), () => ApproverProtocol.Encode(
+            new FindRequest(["Work/**"], "github", null, null, null) { Vault = _vault, Session = _session, Confirms = true })),
+        new("FindReplyFrame.request", typeof(FindReplyFrame), () => ApproverProtocol.Encode(
+            new FindReply(true, [], string.Empty, true) { Session = _session, Request = "0123456789abcdef", Recorded = true })),
+        new("ShownRequestFrame", typeof(ShownRequestFrame), () => ApproverProtocol.Encode(
+            new ShownRequest("0123456789abcdef", ["k2_0123456789abcdef"]) { Vault = _vault, Session = _session })),
+        new("ShownReplyFrame", typeof(ShownReplyFrame), () => ApproverProtocol.Encode(new ShownReply(false, "the audit log could not be written"))),
+
         new("AttachRequestFrame", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
             new AttachRequest(_vault) { Client = new AttachClient("claude-code", "1.0.40", "terminal-1") { Folder = "/home/dev/api" }, Exposure = ["Work/**"] })),
         new("AttachRequestFrame.browser", typeof(AttachRequestFrame), () => ApproverProtocol.Encode(
