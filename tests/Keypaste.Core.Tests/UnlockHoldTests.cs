@@ -61,6 +61,27 @@ public sealed class UnlockHoldTests : IDisposable
     }
 
     [Fact]
+    public async Task An_app_that_turns_the_requester_away_is_out_of_reach_and_none_is_started()
+    {
+        var home = Directory.CreateTempSubdirectory("keypaste-hold-reach-").FullName;
+
+        try
+        {
+            using var starter = new FakeAppStarter(() => null);
+            var closed = new ClosedAppStart(new ClosedApp(starter, home, TimeProvider.System), "vault.kdbx");
+            using var app = new RefusingPipe(_name);
+
+            var (outcome, refusal) = await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, closed, Token);
+
+            Assert.Equal(("OutOfReach", string.Empty, 0), (outcome.ToString(), refusal, starter.Starts));
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task A_requester_the_app_holds_no_more_of_is_refused_unrecorded_there_and_none_listening_is_no_app_T81()
     {
         Assert.Equal((UnlockHoldOutcome.NoApp, string.Empty), await UnlockHold.WaitAsync(_name, UnlockWaitKind.Agent, "claude-code", "a value", TimeProvider.System, null, null, Token));

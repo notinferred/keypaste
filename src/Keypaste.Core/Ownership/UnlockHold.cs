@@ -23,6 +23,9 @@ public enum UnlockHoldOutcome
 
     /// <summary>The app is still writing the refusal. It retains the request and the bridge denies without claiming a result.</summary>
     Recording = 6,
+
+    /// <summary>An app is there and the requester could not reach it: nothing was asked or started, and whether it has the vault open is unknown.</summary>
+    OutOfReach = 7,
 }
 
 /// <summary>
@@ -90,12 +93,13 @@ public static class UnlockHold
         cancellationToken.ThrowIfCancellationRequested();
         var reference = confirmWithdrawal ? AgentWaitReceipts.NewReference() : null;
         var sent = false;
+        var outOfReach = false;
         Task<(string? Token, string Refusal, string? Receipts)> AskAsync() =>
-            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, reference, cancellationToken, confirmWithdrawal ? () => sent = true : null);
+            LockedAppEndpoint.WaitAsync(name, kind, requester, asked, reference, cancellationToken, confirmWithdrawal ? () => sent = true : null, outOfReach: () => outOfReach = true);
 
         var (token, refusal, receipts) = await AskAsync().ConfigureAwait(false);
 
-        if (!sent && token is null && refusal.Length == 0 && closed is not null && !cancellationToken.IsCancellationRequested)
+        if (!sent && !outOfReach && token is null && refusal.Length == 0 && closed is not null && !cancellationToken.IsCancellationRequested)
         {
             var (started, reason) = await closed.App.StartAsync([name], $"{kind}:{name}", closed.Vault, cancellationToken).ConfigureAwait(false);
 
@@ -109,6 +113,12 @@ public static class UnlockHold
                     (token, refusal, receipts) = await AskAsync().ConfigureAwait(false);
                     break;
             }
+        }
+
+        if (outOfReach && token is null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return (UnlockHoldOutcome.OutOfReach, string.Empty);
         }
 
         // A wait that reached the app may already have been withdrawn. Never start or send it a second time.

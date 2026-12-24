@@ -11,6 +11,7 @@ using Keypaste.Core.Install;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Settings;
+using Keypaste.Core.Tests;
 using Keypaste.Infrastructure;
 using Xunit;
 
@@ -66,7 +67,9 @@ public sealed class StatusTests : IDisposable
         Assert.Equal(2, vault.Count);
         AssertShows(_harness.VaultPath, vault[0]);
         Assert.Equal("chosen in the app or with keypaste use", vault[1]);
-        Assert.Equal("nothing", Said("open in"));
+        const string before = $"nothing using {KeypasteHome.EnvironmentVariable}=";
+        Assert.StartsWith(before, Said("open in"), StringComparison.Ordinal);
+        AssertShows(_harness.Environment[KeypasteHome.EnvironmentVariable]!, Said("open in")[before.Length..]);
         Assert.Equal("Cursor connected", Said("AI tools"));
         Assert.Equal("› open the keypaste app and unlock your vault", Step());
         Assert.Empty(_harness.Err);
@@ -138,6 +141,33 @@ public sealed class StatusTests : IDisposable
         _harness.AssertExit(ExitCode.Success, _harness.Run());
 
         Assert.Equal("Claude Code connected · Cursor not connected · VS Code unknown", Said("AI tools"));
+    }
+
+    [Fact]
+    public void A_vault_held_by_an_app_that_is_not_listening_is_never_said_to_be_open_in_nothing()
+    {
+        Healthy();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
+
+        Assert.Equal("cannot tell: can't reach the keypaste app", Said("open in"));
+    }
+
+    [Fact]
+    public void An_app_out_of_reach_is_never_said_to_have_nothing_open()
+    {
+        Healthy();
+        Register(McpConfigLocation.Cursor, This, "mcp");
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var app = new RefusingPipe(pipe);
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
+
+        Assert.Equal("cannot tell: can't reach the keypaste app", Said("open in"));
+        Assert.Equal("› run `keypaste doctor` to see what to fix", Step());
     }
 
     [Theory]
@@ -249,6 +279,24 @@ public sealed class StatusTests : IDisposable
         var shown = Pieces("vault")[0];
         Assert.Contains("…", shown, StringComparison.Ordinal);
         AssertShows(path, shown);
+    }
+
+    [Fact]
+    public void A_long_home_keeps_its_start_and_end_within_eighty_columns()
+    {
+        Healthy();
+        var home = Path.Combine(_harness.Directory, new string('h', 120));
+        _harness.Environment[KeypasteHome.EnvironmentVariable] = home;
+        _harness.Environment[VaultLocation.EnvironmentVariable] = _harness.VaultPath;
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
+
+        Assert.All(_harness.Out.Split(Environment.NewLine), line => Assert.True(line.Length <= 80, $"{line.Length} columns: {line}"));
+        const string before = $"nothing using {KeypasteHome.EnvironmentVariable}=";
+        var shown = Said("open in");
+        Assert.StartsWith(before, shown, StringComparison.Ordinal);
+        Assert.Contains("…", shown, StringComparison.Ordinal);
+        AssertShows(home, shown[before.Length..]);
     }
 
     [Fact]

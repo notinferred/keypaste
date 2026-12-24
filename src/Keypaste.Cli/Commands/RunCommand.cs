@@ -662,7 +662,8 @@ internal static class RunCommand
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
-        if (VaultClaim.HolderOf(home, vaultPath)?.Kind is not (OwnerKind.DesktopApp))
+        // The name as well as the lock, since a container can hide the lock of an app this run can still ask.
+        if (VaultClaim.HolderOf(home, vaultPath)?.Kind is not OwnerKind.DesktopApp && !VaultClaim.AppMayHold(home, vaultPath))
         {
             return null;
         }
@@ -722,8 +723,18 @@ internal static class RunCommand
             return ExitCode.InternalError;
         }
 
+        if (held == UnlockHoldOutcome.OutOfReach)
+        {
+            context.Refuse($"keypaste run: {NotStarted(OutOfReach(vaultPath))}");
+            return ExitCode.InternalError;
+        }
+
         return held == UnlockHoldOutcome.Unlocked ? FromHolder(vaultPath, set, command, context) : null;
     }
+
+    /// <summary>Why a run that could not reach the app was refused, and the way to type the password here instead, which only the person may choose while the app may have the vault.</summary>
+    private static string OutOfReach(string vaultPath) =>
+        $"{ApproverEndpoint.OutOfReach}, which may have {OneLine(vaultPath)} open; run this again with --no-session to type the password here";
 
     /// <summary>Why a run that started keypaste for its vault was refused, and the way to type the password here instead.</summary>
     private static string StartFailed(string reason) =>
@@ -864,16 +875,17 @@ internal static class RunCommand
     {
         using var bound = new CancellationTokenSource(_answerBound);
         LineWaits.Extend(bound);
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
-        var client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
+        var (client, outOfReach) = await VaultConnection.ConnectAsync(pipe, home, vaultPath, TimeSpan.FromMilliseconds(500), bound.Token);
 
         if (client is null && ApproverEndpoint.SocketPathProblem(pipe) is { } problem)
         {
-            return (null, NotStarted($"keypaste can't reach the keypaste app: {problem}"));
+            return (null, NotStarted($"keypaste {ApproverEndpoint.OutOfReach}: {problem}"));
         }
 
         // A run from a terminal waits on the locked app's unlock screen; Run pressed in the app carries a pass its unlock ended, so it does not.
-        if (client is null && request.Launch is null)
+        if (client is null && !outOfReach && request.Launch is null)
         {
             var (held, refusal) = await LockedVault.WaitAsync(
                 vaultPath,
@@ -892,18 +904,25 @@ internal static class RunCommand
                 return (null, NotStarted(StartFailed(refusal)));
             }
 
+            outOfReach = held == UnlockHoldOutcome.OutOfReach;
+
             for (var attempt = 0; held == UnlockHoldOutcome.Unlocked && client is null && attempt < 4; attempt++)
             {
-                client = await ApproverClient.TryConnectAsync(pipe, TimeSpan.FromMilliseconds(500), bound.Token);
+                (client, outOfReach) = await VaultConnection.ConnectAsync(pipe, home, vaultPath, TimeSpan.FromMilliseconds(500), bound.Token);
             }
         }
 
         await using var connected = client;
 
+        if (client is null && outOfReach)
+        {
+            return (null, NotStarted(request.Launch is null ? OutOfReach(vaultPath) : ApproverEndpoint.OutOfReach));
+        }
+
         if (client is null)
         {
             return (null, request.Launch is null
-                ? NotStarted($"the keypaste app does not have {OneLine(vaultPath)} unlocked; open keypaste and unlock it")
+                ? NotStarted($"{KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), $"{OneLine(vaultPath)} unlocked")}; open keypaste and unlock it")
                 : "the keypaste app locked or quit before this window could start, so nothing was started. Press Run in the app again.");
         }
 
@@ -918,7 +937,7 @@ internal static class RunCommand
     }
 
     /// <summary>Asks the process whose claim holds the vault, as <see cref="AskAsync"/> does, unless it does not hold it unlocked.</summary>
-    /// <returns>Whether it holds the vault unlocked and was asked, and if so its reply, or null with the reason ready to print.</returns>
+    /// <returns>Whether the run ends with it, as it holds the vault unlocked or could not be reached, and if so its reply, or null with the reason ready to print.</returns>
     /// <remarks>Nothing listening and a locked vault both mean nothing holds it unlocked, as <c>keypaste lock</c> reads them.</remarks>
     private static async Task<(bool Attached, EnvReply? Reply, string Refusal)> AskHolderAsync(
         string pipe,
@@ -929,11 +948,16 @@ internal static class RunCommand
         using var bound = new CancellationTokenSource(_answerBound);
         LineWaits.Extend(bound);
 
-        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, bound.Token);
+        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, context, bound.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
-            return attachment.Refusal is { } refusal ? (true, null, NotStarted(Shown(refusal))) : (false, null, string.Empty);
+            return attachment switch
+            {
+                { Refusal: { } refusal } => (true, null, NotStarted(Shown(refusal))),
+                { OutOfReach: true } => (true, null, NotStarted(OutOfReach(vaultPath))),
+                _ => (false, null, string.Empty),
+            };
         }
 
         var (reply, unanswered) = await ReleaseAsync(client, session, vaultPath, request, context, bound);

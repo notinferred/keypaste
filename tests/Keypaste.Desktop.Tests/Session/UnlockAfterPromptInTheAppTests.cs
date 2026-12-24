@@ -216,7 +216,7 @@ public sealed class UnlockAfterPromptInTheAppTests
         Assert.Equal(beside, running.Session.IsUnlocked);
 
         // With nothing asking there is nothing to lock, as before.
-        Assert.Equal((0, $"  nothing to lock: the keypaste app does not have {path} unlocked"), await LockFromTerminalAsync(running, path));
+        Assert.Equal((0, $"  nothing to lock: no keypaste app using {KeypasteHome.EnvironmentVariable}={running.App.Vaults!.Home} has {path} unlocked"), await LockFromTerminalAsync(running, path));
     });
 
     /// <summary>A request for a vault whose unlock already asks puts up no second form for it, whose own prompt would ask twice.</summary>

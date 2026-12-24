@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Mcp.Tools;
@@ -471,13 +472,38 @@ internal static class ToolText
         again. This call was recorded in the audit log as denied.
         """;
 
+    /// <summary>Why a call was refused when the app is there and this bridge could not reach it.</summary>
+    /// <remarks>It names no cause: the agent can do nothing about one, and what the person can do is the same for each.</remarks>
+    internal const string AppOutOfReach = $"""
+        keypaste: DENIED. Nobody can approve this right now: this bridge {ApproverEndpoint.OutOfReach},
+        so keypaste releases nothing, whatever this agent's settings say.
+
+        Ask the person you are working with to quit keypaste, open it again and unlock this vault, and
+        then try again. This call was recorded in the audit log as denied.
+        """;
+
+    /// <summary>Why a listing was refused when the app is there and this bridge could not reach it.</summary>
+    internal const string AppOutOfReachForListing = $"""
+        keypaste: this bridge {ApproverEndpoint.OutOfReach}, so no item names were read.
+
+        Ask the person you are working with to quit keypaste, open it again and unlock this vault, and
+        then try again. This call was recorded in the audit log as denied.
+        """;
+
+    /// <summary>What the bridge's line records of a call no owner answered.</summary>
+    /// <param name="outcome">What became of the exchange.</param>
+    /// <returns>The reason, never saying the app lacks the vault when it could not be reached.</returns>
+    internal static string UnansweredReason(ApproverOutcome outcome) =>
+        outcome == ApproverOutcome.OutOfReach ? $"the bridge {ApproverEndpoint.OutOfReach}" : "the keypaste app does not have the vault unlocked";
+
     /// <summary>What a call no owner answered is told, beyond the app not having the vault open: null for that.</summary>
     /// <param name="outcome">What became of the exchange.</param>
-    /// <returns><see cref="AppLocked"/>, <see cref="AppNotStarted"/>, or null for <see cref="NoApprover"/>.</returns>
+    /// <returns><see cref="AppLocked"/>, <see cref="AppNotStarted"/>, <see cref="AppOutOfReach"/>, or null for <see cref="NoApprover"/>.</returns>
     internal static string? Unanswered(ApproverOutcome outcome) => outcome switch
     {
         ApproverOutcome.LockedFull => AppLocked,
         ApproverOutcome.NotStarted => AppNotStarted,
+        ApproverOutcome.OutOfReach => AppOutOfReach,
         _ => null,
     };
 
@@ -643,7 +669,8 @@ internal static class ToolText
     /// <summary>Why a call was refused while the app was still writing its line.</summary>
     internal const string AuditPending = """
         keypaste: DENIED. The app was still recording this request when the bridge stopped waiting.
-        The bridge could not confirm the audit entry. Nothing was released or changed.
+        The bridge could not confirm that this request is in the audit log. Nothing was released or
+        changed.
         """;
 
     /// <summary>Why a call was refused when the log could not be written.</summary>

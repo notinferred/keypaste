@@ -54,8 +54,33 @@ public sealed class LockVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, Lock());
 
-        Assert.Equal($"  nothing to lock: the keypaste app does not have {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
+        Assert.Equal($"  nothing to lock: no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
         Assert.Empty(_harness.Prompt.PromptsSeen);
+    }
+
+    /// <summary>An app of another home, such as one opened from the Dock while the terminal has KEYPASTE_HOME set, may have the vault open, so each command speaks for its own home alone.</summary>
+    [Fact]
+    public async Task With_the_vault_open_in_an_app_of_another_home_each_command_says_which_home_it_means()
+    {
+        var home = _harness.Environment[KeypasteHome.EnvironmentVariable]!;
+        var other = Directory.CreateDirectory(Path.Combine(home, "another-home")).FullName;
+        await using var owner = SessionOwner.Start(_harness, SessionOwner.LockKind.KeepsListening, pipe: ApproverEndpoint.Prefix + VaultIdentity.Of(home, _harness.VaultPath).Key);
+        _harness.Environment.Remove(ApproverEndpoint.EnvironmentVariable);
+        _harness.Environment[KeypasteHome.EnvironmentVariable] = other;
+
+        _harness.AssertExit(ExitCode.Success, Lock());
+        Assert.Equal($"  nothing to lock: no keypaste app using KEYPASTE_HOME={other} has {_harness.VaultPath} unlocked" + Environment.NewLine, _harness.Err);
+
+        _harness.Run("doctor", "--vault", _harness.VaultPath);
+        Assert.Contains($"no keypaste app using KEYPASTE_HOME={other} has the vault open; agents that use it are refused", _harness.Out, StringComparison.Ordinal);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "on", "--vault", _harness.VaultPath));
+        Assert.Contains($"no keypaste app using KEYPASTE_HOME={other} has the vault unlocked, and only the app can seal", _harness.Err, StringComparison.Ordinal);
+        Assert.True(owner.Lifetime.IsLive);
+
+        _harness.Environment[KeypasteHome.EnvironmentVariable] = home;
+        _harness.AssertExit(ExitCode.Success, Lock());
+        Assert.False(owner.Lifetime.IsLive);
     }
 
     /// <summary>The app locked on the vault answers whether an unlock was waiting for Touch ID or Windows Hello, which the command then says it locked.</summary>
@@ -70,7 +95,7 @@ public sealed class LockVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, Lock());
 
-        var said = waiting ? $"  ✓ locked {_harness.VaultPath} · agents paused" : $"  nothing to lock: the keypaste app does not have {_harness.VaultPath} unlocked";
+        var said = waiting ? $"  ✓ locked {_harness.VaultPath} · agents paused" : $"  nothing to lock: no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has {_harness.VaultPath} unlocked";
         Assert.Equal(said + Environment.NewLine, _harness.Err);
     }
 
@@ -236,6 +261,19 @@ public sealed class LockVerbTests : IDisposable
             await framer.WriteAsync(ApproverProtocol.Encode(AttachReply.Refused(AuditMethod.VaultLocked, "the vault is locked")), token);
             await Task.Delay(afterItsAnswer, token);
         }
+    }
+
+    /// <summary>An app that answers as locked and never gives the claim back was reached, so the command says what it still has rather than that it can't reach it.</summary>
+    [Fact]
+    public void Lock_WhenTheLockedAppAnswersAndKeepsTheVault_FailsAndSaysTheAppStillHasIt()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = "keypaste-tests-" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+        using var held = Claimed(OwnerKind.DesktopApp);
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(held.Vault), held.Vault, new WaitingToUnlock(TimeProvider.System), _ => { }, _ => { }, TimeProvider.System, () => false);
+
+        _harness.AssertExit(ExitCode.InternalError, Lock());
+
+        Assert.Equal("keypaste lock: the keypaste app still has this vault, so it may still be open; check it in the app" + Environment.NewLine, _harness.Err);
     }
 
     private VaultClaim Claimed(OwnerKind kind)

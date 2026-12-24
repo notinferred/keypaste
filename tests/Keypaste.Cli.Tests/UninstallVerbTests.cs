@@ -371,6 +371,31 @@ public sealed class UninstallVerbTests : IDisposable
         Assert.Equal((0, 0), (_link.Unlinks, _login.Disables));
     }
 
+    /// <summary>A claim it may not write can't say whether an app runs, and one that does would set the browsers up again and lose its folder under it.</summary>
+    [Fact]
+    public void When_it_cannot_tell_whether_the_app_runs_it_stops_with_the_reason_and_changes_nothing()
+    {
+        SetUpEverything();
+        Assert.SkipWhen(!OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess, "a file's mode refuses root nothing");
+        Assert.True(AppClaim.TryAcquire(Home, out var earlier));
+        earlier.Dispose();
+        var folder = Path.Combine(Home, VaultClaim.DirectoryName);
+        var claim = new FileInfo(Path.Combine(folder, AppClaim.FileName)) { IsReadOnly = true };
+
+        try
+        {
+            _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall", "--yes"));
+        }
+        finally
+        {
+            claim.IsReadOnly = false;
+        }
+
+        Assert.Contains($"keypaste uninstall: can't tell whether the keypaste app is running, since {folder} can't be written. Give yourself write access to it, then run this again. Nothing was changed.", _harness.Err, StringComparison.Ordinal);
+        Assert.True(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
+        Assert.Equal((0, 0), (_link.Unlinks, _login.Disables));
+    }
+
     [Fact]
     public void What_it_could_not_remove_is_said_with_the_next_step_and_the_rest_is_removed()
     {

@@ -212,6 +212,70 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("not loaded", line, StringComparison.Ordinal);
     }
 
+    /// <summary>An app that is there and turns the hook away is not a closed or a locked one: it says so once a folder and starts no second app.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_it_says_so_once_and_starts_no_app(bool unlocked)
+    {
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var app = new RefusingPipe(unlocked ? pipe : LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath)));
+
+        _harness.AssertExit(0, Export());
+
+        Assert.DoesNotContain("export ", _harness.Out, StringComparison.Ordinal);
+        var line = Assert.Single(_harness.Err.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("not loaded: can't reach the keypaste app; `keypaste doctor` says what to do", line, StringComparison.Ordinal);
+        Assert.Equal(0, starter.Starts);
+
+        var state = StateAfter();
+        Clear();
+        _harness.AssertExit(0, Export(state));
+
+        Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+        Assert.Equal(0, starter.Starts);
+    }
+
+    [Fact]
+    public void With_no_app_in_the_home_the_variable_names_what_was_loaded_unloads_naming_that_home()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Contains($"unloaded API_TOKEN: no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has the vault unlocked", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_the_vault_held_by_an_app_that_is_not_listening_it_says_so_and_starts_no_app()
+    {
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var held = _harness.HoldAsTheApp();
+
+        _harness.AssertExit(0, Export());
+
+        Assert.Contains("not loaded: can't reach the keypaste app; `keypaste doctor` says what to do", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(0, starter.Starts);
+    }
+
+    [Fact]
+    public void With_the_app_out_of_reach_what_was_loaded_unloads_saying_why()
+    {
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var app = new RefusingPipe(pipe);
+
+        _harness.AssertExit(0, Export(LoadedState(_folder, _harness.VaultPath, "API_TOKEN")));
+
+        Assert.Contains("unset API_TOKEN", _harness.Out, StringComparison.Ordinal);
+        Assert.Contains("unloaded API_TOKEN: can't reach the keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void With_keypaste_closed_entering_the_folder_starts_the_app_beside_it_once_and_returns_at_once_S0008c()
     {

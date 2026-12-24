@@ -118,13 +118,14 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <param name="requester">Who asks, as it names itself.</param>
     /// <param name="asked">A short plain description of what it asked.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <param name="outOfReach">Told when an app is there and this process could not reach it, so nothing was asked.</param>
     /// <returns>
     /// The token it is held under and empty; null and why not; or null and empty when no app answered, never an exception, as when
     /// nothing listens, the runtime refuses the endpoint, or <paramref name="cancellationToken"/> was cancelled.
     /// </returns>
-    public static async Task<(string? Token, string Refusal)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, CancellationToken cancellationToken)
+    public static async Task<(string? Token, string Refusal)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, CancellationToken cancellationToken, Action? outOfReach = null)
     {
-        var (token, refusal, _) = await WaitAsync(name, kind, requester, asked, reference: null, cancellationToken).ConfigureAwait(false);
+        var (token, refusal, _) = await WaitAsync(name, kind, requester, asked, reference: null, cancellationToken, outOfReach: outOfReach).ConfigureAwait(false);
         return (token, refusal);
     }
 
@@ -164,7 +165,7 @@ public sealed class LockedAppEndpoint : IDisposable
         return state is UnlockWaitState.Gone or UnlockWaitState.Unlocked ? null : new LookupNotice(name, token, receipts, byReference: false);
     }
 
-    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null, bool notice = false)
+    internal static async Task<(string? Token, string Refusal, string? Receipts)> WaitAsync(string name, UnlockWaitKind kind, string requester, string asked, string? reference, CancellationToken cancellationToken, Action? sent = null, bool notice = false, Action? outOfReach = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(asked);
@@ -189,7 +190,7 @@ public sealed class LockedAppEndpoint : IDisposable
             return (null, string.Empty, null);
         }
 
-        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken, finishOnceSent: reference is not null, sent: sent).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, request, cancellationToken, finishOnceSent: reference is not null, sent: sent, outOfReach: outOfReach).ConfigureAwait(false);
 
         if (reply is null)
         {

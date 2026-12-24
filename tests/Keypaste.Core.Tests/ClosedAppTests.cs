@@ -364,9 +364,21 @@ public sealed class ClosedAppTests : IDisposable
             "4: FLOCK  ADVISORY  READ  1234 08:02:1234 0 EOF",
         ];
 
-        Assert.False(ClaimLook.Holds(locks, 8, 2, 1234));
-        Assert.True(ClaimLook.Holds([.. locks, "5: FLOCK  ADVISORY  WRITE 1234 08:02:1234 0 EOF"], 8, 2, 1234));
-        Assert.False(ClaimLook.Holds(["5: FLOCK  ADVISORY  WRITE 1234 08:03:1234 0 EOF"], 8, 2, 1234));
+        Assert.Equal(ClaimState.Free, ClaimLook.StateIn(locks, 8, 2, 1234));
+        Assert.Equal(ClaimState.Held, ClaimLook.StateIn([.. locks, "5: FLOCK  ADVISORY  WRITE 1234 08:02:1234 0 EOF"], 8, 2, 1234));
+    }
+
+    /// <summary>btrfs, Fedora's default, gives stat a device of its own for each subvolume, and the lock list names the file system's.</summary>
+    [Fact]
+    public void A_lock_on_the_claims_inode_under_another_device_leaves_it_unknown_never_free()
+    {
+        const string other = "5: FLOCK  ADVISORY  WRITE 1234 00:1e:1234 0 EOF";
+        const string own = "6: FLOCK  ADVISORY  WRITE 1234 00:21:1234 0 EOF";
+
+        Assert.Equal(ClaimState.Unknown, ClaimLook.StateIn([other], 0, 0x21, 1234));
+        Assert.Equal(ClaimState.Held, ClaimLook.StateIn([other, own], 0, 0x21, 1234));
+        Assert.Equal(ClaimState.Unknown, ClaimLook.StateInReads(new Queue<string[]>([[], [other], [], []]).Dequeue, 0, 0x21, 1234));
+        Assert.Equal(ClaimState.Held, ClaimLook.StateInReads(new Queue<string[]>([[other], [own], [], []]).Dequeue, 0, 0x21, 1234));
     }
 
     [Fact]
@@ -376,8 +388,8 @@ public sealed class ClosedAppTests : IDisposable
         string[] missed = ["1: FLOCK  ADVISORY  WRITE 1234 08:02:999 0 EOF"];
         var reads = new Queue<string[]>([missed, missed, [held], [held]]);
 
-        Assert.True(ClaimLook.HeldInAnyRead(reads.Dequeue, 8, 2, 1234), "a lock one read showed read as free");
-        Assert.False(ClaimLook.HeldInAnyRead(() => missed, 8, 2, 1234), "a lock no read showed read as held");
+        Assert.Equal(ClaimState.Held, ClaimLook.StateInReads(reads.Dequeue, 8, 2, 1234));
+        Assert.Equal(ClaimState.Free, ClaimLook.StateInReads(() => missed, 8, 2, 1234));
     }
 
     // The wait for a claim's holder starts again, with a new deadline, at each read that finds the claim not taken (run 48592842157).

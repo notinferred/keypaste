@@ -260,6 +260,11 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 return new EntryNameListing(VaultAvailability.Failed, [], ToolText.ApproverFailed, true);
             }
 
+            if (outcome == ApproverOutcome.OutOfReach)
+            {
+                return new EntryNameListing(VaultAvailability.NoApprover, [], ToolText.AppOutOfReachForListing, true);
+            }
+
             // The app's line for the wait is this listing's one record (law 3).
             if (outcome == ApproverOutcome.StayedLocked)
             {

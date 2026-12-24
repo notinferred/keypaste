@@ -165,7 +165,7 @@ internal static class ShareOpenCommand
 
         using (var attaching = new CancellationTokenSource(_attachBound))
         {
-            attachment = await SessionPipe.AttachAsync(pipe, path, attaching.Token);
+            attachment = await SessionPipe.AttachAsync(pipe, path, context, attaching.Token);
         }
 
         await using (attachment)

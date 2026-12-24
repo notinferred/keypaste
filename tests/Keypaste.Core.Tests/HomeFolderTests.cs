@@ -36,4 +36,15 @@ public sealed class HomeFolderTests
 
         Assert.Equal(OperatingSystem.IsLinux() ? cased : "~" + Path.DirectorySeparatorChar + "Main.kdbx", HomeFolder.Shorten(cased, _home));
     }
+
+    /// <summary>Only a home the variable chose is named, as an app opened without it uses another.</summary>
+    [Fact]
+    public void Having_no_app_names_the_home_only_when_the_variable_chose_it()
+    {
+        var chosen = Path.Combine(Path.GetTempPath(), "another-home");
+
+        Assert.Equal("the keypaste app does not have the vault open", KeypasteHome.NoApp(null, "the vault open"));
+        Assert.Equal("the keypaste app does not have the vault open", KeypasteHome.NoApp(string.Empty, "the vault open"));
+        Assert.Equal($"no keypaste app using KEYPASTE_HOME={chosen} has the vault open", KeypasteHome.NoApp(chosen, "the vault open"));
+    }
 }

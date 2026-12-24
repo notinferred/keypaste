@@ -58,7 +58,9 @@ internal static class UninstallCommand
         }
 
         // The running app sets each browser up again within seconds, so removing beneath it would not hold.
-        if (!AppClaim.TryAcquire(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), out var claim))
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+
+        if (!AppClaim.TryAcquire(home, out var claim))
         {
             context.Refuse($"{_verb}: the keypaste app is running; quit it, or use Help › Uninstall keypaste… there. Nothing was changed.");
             return ExitCode.UsageError;
@@ -66,6 +68,12 @@ internal static class UninstallCommand
 
         using (claim)
         {
+            if (!claim.HoldsHome)
+            {
+                context.Refuse($"{_verb}: can't tell whether the keypaste app is running, since {DoctorCommand.Shown(Path.Combine(home, VaultClaim.DirectoryName))} can't be written. Give yourself write access to it, then run this again. Nothing was changed.");
+                return ExitCode.InternalError;
+            }
+
             return Remove(context, assumeYes, new Kept(line.GetValue(_keepSettings), line.GetValue(_keepLog)));
         }
     }

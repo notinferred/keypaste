@@ -109,7 +109,7 @@ The [desktop guide](desktop.md) describes what the person sees.
 
 ### keypaste run
 
-It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app and it attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does. A locked or closed app is waited on through `Cli/LockedVault.cs`; in a terminal, a closed one is started first through `CliContext.ClosedApp`, and the shell hook only starts it (`LockedVault.StartApp`).
+It opens the vault, reads a stage's variables, closes the vault and starts the child through `Core/Launch/EnvLaunch.cs`. It takes no claim. While the vault's claim names the app and it attaches with the vault unlocked, it opens nothing and sends a request for them to the owner, which asks the person and records it, as `--session` does. A locked or closed app is waited on through `Cli/LockedVault.cs`; in a terminal, a closed one is started first through `CliContext.ClosedApp`, and the shell hook only starts it (`LockedVault.StartApp`). An app that is there and can't be reached (`VaultConnection.ConnectAsync`) ends the run: neither opens the vault nor starts an app then.
 
 | Flag | What it does instead |
 |---|---|

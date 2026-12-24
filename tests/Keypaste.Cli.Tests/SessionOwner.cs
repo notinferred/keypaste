@@ -25,9 +25,9 @@ internal sealed class SessionOwner : IAsyncDisposable
     private readonly ServedOwner _served;
     private readonly AuditLog? _log;
 
-    private SessionOwner(CliHarness harness, LockKind locking, bool records)
+    private SessionOwner(CliHarness harness, LockKind locking, bool records, string? pipe)
     {
-        var pipe = ServedOwner.NewPipeName();
+        pipe ??= ServedOwner.NewPipeName();
         harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
 
         if (records && !AuditLog.TryOpen(KeypasteHome.AuditPath(harness.Environment[KeypasteHome.EnvironmentVariable]), TimeProvider.System, out _log, out var error))
@@ -86,7 +86,7 @@ internal sealed class SessionOwner : IAsyncDisposable
     /// <summary>Stops listening once the lifetime has ended and the listener has wound down.</summary>
     internal Task Stopped => _served.Stopped;
 
-    internal static SessionOwner Start(CliHarness harness, LockKind locking = LockKind.None, bool records = false) => new(harness, locking, records);
+    internal static SessionOwner Start(CliHarness harness, LockKind locking = LockKind.None, bool records = false, string? pipe = null) => new(harness, locking, records, pipe);
 
     private void StopListening()
     {

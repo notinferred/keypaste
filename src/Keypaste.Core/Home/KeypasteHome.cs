@@ -47,6 +47,19 @@ public static class KeypasteHome
         return Path.GetFullPath(Path.Combine(profile, DirectoryName));
     }
 
+    /// <summary>What a command says of a vault no app has open that it can see: with the variable set, an app opened without it uses another home, and may have the vault open.</summary>
+    /// <param name="fromEnvironment">The variable's value.</param>
+    /// <param name="claim">What the app does not have, such as <c>the vault open</c>.</param>
+    /// <returns>The sentence, naming the home when the variable chose it.</returns>
+    public static string NoApp(string? fromEnvironment, string claim) =>
+        Using(fromEnvironment) is { } home ? $"no keypaste app {home} has {claim}" : $"the keypaste app does not have {claim}";
+
+    /// <summary>Which home a command looked in, when the variable chose it.</summary>
+    /// <param name="fromEnvironment">The variable's value.</param>
+    /// <returns>Such as <c>using KEYPASTE_HOME=/tmp/home</c>, or null when the variable is unset or empty.</returns>
+    public static string? Using(string? fromEnvironment) =>
+        string.IsNullOrEmpty(fromEnvironment) ? null : $"using {EnvironmentVariable}={DisplayTextSanitizer.Sanitize(Resolve(fromEnvironment), 1024).Text}";
+
     /// <summary>Resolves the audit log's path. The file is not created.</summary>
     public static string AuditPath(string? fromEnvironment) =>
         Path.Combine(Resolve(fromEnvironment), AuditFileName);

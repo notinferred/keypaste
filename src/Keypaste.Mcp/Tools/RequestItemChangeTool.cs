@@ -160,7 +160,7 @@ internal sealed class RequestItemChangeTool(ServerOptions options, BridgeVaults 
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
-                    "the keypaste app does not have the vault unlocked",
+                    ToolText.UnansweredReason(outcome),
                     ToolText.Unanswered(outcome)),
             };
         }
