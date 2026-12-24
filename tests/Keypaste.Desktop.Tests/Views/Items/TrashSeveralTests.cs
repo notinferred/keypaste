@@ -105,6 +105,29 @@ public sealed class TrashSeveralTests
         Assert.Contains(Shown<TextBlock>(form), text => text.Text == "Delete 5 items forever");
     });
 
+    /// <summary>A width that swaps the list for the detail, and back, leaves the keyboard on the question asked over both.</summary>
+    [Fact]
+    public Task Resizing_the_window_leaves_the_keyboard_in_the_question() => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        Click(shell, trash.Rows[0]);
+        shell.Tap(shell.Named<Button>("PurgeButton"));
+        shell.Settle();
+
+        foreach (var (width, showsBack) in new[] { (720d, true), (1280d, false) })
+        {
+            shell.Window.Width = width;
+            shell.Settle();
+            Assert.Equal(showsBack, shell.Named<ListDetail>("Split").ShowsBack);
+            Assert.True(shell.Named<Button>("CancelTrashConfirmation").IsFocused, $"the keyboard left the question at {width}");
+        }
+
+        WindowInput.Escape(shell.Window);
+        shell.Settle();
+        Assert.False(trash.IsConfirming);
+    });
+
     /// <summary>A save that fails leaves the question open with every item still in Trash, and the notice saying why clear of its buttons.</summary>
     [Fact]
     public Task A_save_that_fails_says_so_over_the_question() => HeadlessSession.On(() =>
@@ -138,6 +161,81 @@ public sealed class TrashSeveralTests
         Eventually.Holds(() => { RenderedShell.Drain(); return trash.Rows.Count == 2; }, TimeSpan.FromSeconds(10), "the answer could not be given again");
     });
 
+    /// <summary>A lock takes the question away with the vault: its answer, given late, deletes nothing.</summary>
+    [Fact]
+    public Task A_lock_with_the_question_open_deletes_nothing() => HeadlessSession.On(() =>
+    {
+        using var shell = WithTrash();
+        var trash = Choose(shell, 3);
+        var path = shell.Session.VaultPath!;
+        shell.Tap(shell.Named<Button>("PurgeSeveral"));
+        shell.Settle();
+        Assert.True(trash.IsConfirming);
+
+        shell.PressLock();
+        Assert.False(trash.IsConfirming);
+        Assert.False(trash.ConfirmPurgeCommand.CanExecute(null));
+        trash.ConfirmPurgeCommand.Execute(null);
+        RenderedShell.Drain();
+
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Equal(5, reopened.ReadRecycled().Count);
+    });
+
+    /// <summary>With two vaults open, the answer reaches only the vault that was asked about, and only while the question about it shows.</summary>
+    [Theory]
+    [InlineData("the other locks", 2)]
+    [InlineData("the other is chosen", 5)]
+    [InlineData("this one locks", 5)]
+    public Task A_second_vault_never_changes_what_the_question_deletes(string meanwhile, int left) => HeadlessSession.On(async () =>
+    {
+        static void Fill(Vault vault)
+        {
+            foreach (var title in new[] { "one", "two", "three", "four", "five" })
+            {
+                vault.AddEntry(new VaultEntry { Title = title, Password = RenderedShell.Current });
+                vault.RemoveEntry(new EntryName(string.Empty, title));
+            }
+        }
+
+        using var shell = new RenderedShell("keypaste-trash-two-vaults-", Fill, secondVault: "other", seedSecond: Fill);
+        var trash = Choose(shell, 3);
+        var path = shell.Session.VaultPath!;
+        var asked = trash.SelectedRows.OfType<TrashRow>().Select(row => row.Title).ToList();
+        shell.Tap(shell.Named<Button>("PurgeSeveral"));
+        shell.Settle();
+
+        var other = shell.Shell.VaultMenuRows.Single(row => row.Title == "other");
+        var mine = shell.Shell.VaultMenuRows.Single(row => row.Title != "other");
+
+        switch (meanwhile)
+        {
+            case "the other locks":
+                await shell.Shell.LockAloneAsync(other.Vault);
+                break;
+            case "the other is chosen":
+                shell.Shell.ShowVaultFromMenuCommand.Execute(other);
+                break;
+            default:
+                await shell.Shell.LockAloneAsync(mine.Vault);
+                break;
+        }
+
+        shell.Settle();
+        Assert.Equal(left == 2, trash.IsConfirming && shell.Window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "ConfirmTrashConfirmation" && button.IsEffectivelyVisible));
+        trash.ConfirmPurgeCommand.Execute(null);
+        shell.Settle();
+
+        using (var first = ClaimedVault.Open(path, RenderedShell.Master))
+        {
+            Assert.Equal(left, first.ReadRecycled().Count);
+            Assert.Equal(left == 5, asked.TrueForAll(title => first.ReadRecycled().Any(row => row.Title == title)));
+        }
+
+        using var second = ClaimedVault.Open(Path.Combine(shell.Home, "other.kdbx"), RenderedShell.Master);
+        Assert.Equal(5, second.ReadRecycled().Count);
+    });
+
     /// <summary>A right-click on a chosen row keeps them all chosen, and one on another row chooses that row alone.</summary>
     [Fact]
     public Task A_chosen_rows_menu_acts_on_every_chosen_row() => HeadlessSession.On(() =>
@@ -147,7 +245,7 @@ public sealed class TrashSeveralTests
 
         Click(shell, trash.Rows[1], MouseButton.Right);
         Assert.Equal(3, trash.SelectedRows.Count);
-        Pick(shell, "Delete for good");
+        Pick(shell, "Delete forever");
         Assert.Equal("Delete 3 items forever?", trash.ConfirmTitle);
         trash.CancelConfirmCommand.Execute(null);
         shell.Settle();
@@ -159,7 +257,7 @@ public sealed class TrashSeveralTests
 
         Click(shell, trash.Rows[0]);
         Click(shell, trash.Rows[1], MouseButton.Right);
-        Pick(shell, "Delete for good");
+        Pick(shell, "Delete forever");
         Assert.Equal([trash.Rows[1]], trash.ConfirmRows);
     });
 

@@ -32,6 +32,10 @@ internal sealed class RowKeys : AvaloniaObject
     private static readonly AttachedProperty<ReturnPress> _returnProperty =
         AvaloniaProperty.RegisterAttached<RowKeys, Control, ReturnPress>("ReturnPress");
 
+    // The keys that act on a row and are down in its window now, wherever they were pressed.
+    private static readonly AttachedProperty<HashSet<Key>?> _heldProperty =
+        AvaloniaProperty.RegisterAttached<RowKeys, Window, HashSet<Key>?>("Held");
+
     // Set while the row's own menu is open, for its style to keep the ring.
     private const string _underMenu = ":under-menu";
 
@@ -47,6 +51,11 @@ internal sealed class RowKeys : AvaloniaObject
         EditProperty.Changed.AddClassHandler<Control>(Listen);
         DeleteProperty.Changed.AddClassHandler<Control>(Listen);
         ReadsProperty.Changed.AddClassHandler<Control>(Listen);
+        // On every element, since a menu's keys never pass through the window it opened over.
+        InputElement.KeyDownEvent.AddClassHandler<InputElement>(NoteDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.KeyUpEvent.AddClassHandler<InputElement>(NoteUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+        // A key let go in another window sends its release there.
+        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((window, _) => window.ClearValue(_heldProperty));
     }
 
     private RowKeys()
@@ -115,10 +124,55 @@ internal sealed class RowKeys : AvaloniaObject
     // A row the keyboard reached shows its buttons with their keys; a click leaves them as hover draws them.
     private static void OnRowFocused(object? sender, FocusChangedEventArgs e)
     {
-        if (sender is Control row && ReferenceEquals(e.Source, row) && e.NavigationMethod != NavigationMethod.Pointer)
+        if (sender is not Control row || !ReferenceEquals(e.Source, row))
+        {
+            return;
+        }
+
+        if (e.NavigationMethod != NavigationMethod.Pointer)
         {
             ShowKeys(row, true);
         }
+
+        // A key held since a menu, a question or another row chose something is not a press on this one.
+        foreach (var held in (TopLevel.GetTopLevel(row) as Window)?.GetValue(_heldProperty)?.ToArray() ?? [])
+        {
+            WaitForRelease(row, held);
+        }
+    }
+
+    private static void NoteDown(InputElement element, KeyEventArgs e)
+    {
+        if (ReferenceEquals(element, e.Source) && e.Key is Key.Enter or Key.Space or Key.Delete or Key.Back && Holder(element) is { } window)
+        {
+            if (window.GetValue(_heldProperty) is not { } held)
+            {
+                window.SetValue(_heldProperty, held = []);
+            }
+
+            held.Add(e.Key);
+        }
+    }
+
+    private static void NoteUp(InputElement element, KeyEventArgs e)
+    {
+        if (ReferenceEquals(element, e.Source))
+        {
+            Holder(element)?.GetValue(_heldProperty)?.Remove(e.Key);
+        }
+    }
+
+    // A menu or picker drawn in a popup of its own belongs to the window it opened over.
+    private static Window? Holder(Visual element)
+    {
+        var top = TopLevel.GetTopLevel(element);
+
+        while (top is PopupRoot popup)
+        {
+            top = popup.ParentTopLevel;
+        }
+
+        return top as Window;
     }
 
     private static void OnRowLeft(object? sender, RoutedEventArgs e)

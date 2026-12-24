@@ -487,7 +487,7 @@ public sealed class ProjectVariablesTests : IDisposable
         {
             items.Selected = items.Rows.Single(row => row.Title == title);
             Assert.Equal($"Move {title} (2 stages in billing) to…", items.MoveTitle);
-            Assert.Equal($"Delete {title} (2 stages in billing) for good?", items.DeletePrompt);
+            Assert.Equal($"Delete {title} (2 stages in billing) forever?", items.DeletePrompt);
         }
     }
 
@@ -620,7 +620,7 @@ public sealed class ProjectVariablesTests : IDisposable
             items.Selected = items.Rows.Single(row => row.Title == title);
             Assert.Equal(title, items.Detail!.DisplayTitle);
             Assert.Equal($"Move {title} (billing › dev) to…", items.MoveTitle);
-            Assert.Equal($"Delete {title} (billing › dev) for good?", items.DeletePrompt);
+            Assert.Equal($"Delete {title} (billing › dev) forever?", items.DeletePrompt);
         }
 
         await items.DeleteCommand.ExecuteAsync(null);

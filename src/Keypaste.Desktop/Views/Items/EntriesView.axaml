@@ -830,7 +830,7 @@
                             <TextBlock Text="{Binding DeletePrompt}" TextWrapping="Wrap" Classes="primary size-13" />
                             <StackPanel Classes="form-buttons">
                               <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelDeleteCommand}" />
-                              <Button Classes="danger" Content="{x:Static res:Strings.DeleteForGood}" Command="{Binding ConfirmDeleteCommand}" />
+                              <Button Classes="danger" Content="{x:Static res:Strings.DeleteForever}" Command="{Binding ConfirmDeleteCommand}" />
                             </StackPanel>
                           </StackPanel>
                         </ctl:Card>

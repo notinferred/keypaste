@@ -208,6 +208,10 @@ public sealed class FieldMenuTests
             var menu = Opened(row);
             Assert.Equal("RESEND_API_KEY", Headers(menu).First());
             Assert.True(cell.KeyHints, "the row lost its keys under its menu");
+            // The row's Copy button is right above the menu's Copy, so the two show one sign for Return.
+            var copy = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == "Copy");
+            var sign = Assert.Single(copy.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_InputGestureText").GetVisualDescendants().OfType<KpIcon>());
+            Assert.Equal((ShortcutText.ReturnIcon, cell.CopyButton.GetVisualDescendants().OfType<KpIcon>().Single(icon => icon.Classes.Contains("key-hint")).Size), (sign.Icon, sign.Size));
             menu.Hide();
             RenderedShell.Drain();
         }
@@ -230,6 +234,80 @@ public sealed class FieldMenuTests
         Assert.Equal(RenderedShell.FieldValue, shell.Clipboard.Content);
         Press(shell, PhysicalKey.E, command);
         Assert.True(entries.Detail!.IsEditing);
+    });
+
+    /// <summary>
+    /// Return held on a menu row chooses it once: its repeats are no press on the field's row that takes the keyboard back, so Copy name leaves the
+    /// name on the clipboard, Reveal copies nothing and Edit stays open. Once let go, Return works on the row again.
+    /// </summary>
+    [Theory]
+    [InlineData("Copy")]
+    [InlineData("Copy name")]
+    [InlineData("Reveal")]
+    [InlineData("Edit")]
+    public Task Return_held_on_a_menu_row_does_not_act_on_the_field_once_the_menu_closes(string choice) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-held-", Seed);
+        var entries = Open(shell);
+        var row = Row(shell, "RESEND_API_KEY");
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Press(shell, PhysicalKey.F10, RawInputModifiers.Shift);
+        var menu = Opened(row);
+        var item = menu.Items.OfType<MenuItem>().Single(item => item.Header as string == choice);
+        for (var step = 0; !item.IsSelected; step++)
+        {
+            Assert.True(step < menu.Items.Count, $"the arrows never reach {choice}");
+            Press(shell, PhysicalKey.ArrowDown);
+        }
+
+        for (var press = 0; press < 5; press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.False(menu.IsOpen);
+        Assert.Equal(choice.StartsWith("Copy", StringComparison.Ordinal) ? 1 : 0, shell.Clipboard.SetCount);
+        Assert.Equal(choice switch { "Copy" => RenderedShell.FieldValue, "Copy name" => "RESEND_API_KEY", _ => null }, shell.Clipboard.Content);
+        Assert.Equal(choice == "Edit", entries.Detail!.IsEditing);
+
+        if (choice != "Edit")
+        {
+            Assert.Equal(choice == "Reveal", Hidden(row).IsRevealed);
+            Assert.True(row.IsFocused);
+            var sets = shell.Clipboard.SetCount;
+            Press(shell, PhysicalKey.Enter);
+            Copied(shell, sets);
+            Assert.Equal(RenderedShell.FieldValue, shell.Clipboard.Content);
+        }
+    });
+
+    /// <summary>Nor do the repeats of a Return that answered a question over the page, which gives the row its keyboard back.</summary>
+    [Fact]
+    public Task Return_held_on_a_questions_button_does_not_act_on_the_field_behind_it() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-field-menu-held-question-", Seed);
+        Open(shell);
+        var row = Row(shell, "RESEND_API_KEY");
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        shell.Shell.AskDiscard("this edit", () => { });
+        shell.Settle();
+        shell.Named<Button>("KeepDraft").Focus(NavigationMethod.Tab);
+
+        for (var press = 0; press < 5; press++)
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+        Assert.False(shell.Shell.HasDiscardPrompt);
+        Assert.True(row.IsFocused);
+        Assert.Equal(0, shell.Clipboard.SetCount);
     });
 
     /// <summary>Reveal draws the value in its row as the eye does, and nothing the menu or the window publishes holds it, shown or hidden.</summary>

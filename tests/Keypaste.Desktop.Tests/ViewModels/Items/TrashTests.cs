@@ -979,6 +979,40 @@ public sealed class TrashTests : IDisposable
         Assert.NotNull(context.Session.Unlocked!.Find("servers/a"));
     }
 
+    /// <summary>What another program did to the file while the question was open stands: an item it restored stays restored, and one it put in Trash was never asked about.</summary>
+    [Fact]
+    public void Delete_forever_keeps_what_another_program_restored_or_added_while_it_asked()
+    {
+        using (var context = new UnlockedScreens(_vaultPath, _master, home: _directory))
+        using (new AppAuthority(context.Session, null, () => new Tests.Session.NobodyToAsk()))
+        {
+            foreach (var path in new[] { "servers/a", "servers/b", "servers/c" })
+            {
+                Add(context, path);
+            }
+
+            context.Entries.Reload();
+            Delete(context, "servers/a");
+            Delete(context, "servers/b");
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
+            Choose(trash, "a", "b");
+            trash.PurgeCommand.Press();
+
+            using (var other = ClaimedVault.Open(_vaultPath, _master))
+            {
+                Assert.Equal(RestoreOutcome.Restored, other.RestoreRecycled(other.ReadRecycled().Single(row => row.Title == "a").Id));
+                other.RemoveEntry(new EntryName("servers", "c"));
+                other.Save();
+            }
+
+            trash.ConfirmPurgeCommand.Press();
+        }
+
+        using var reopened = ClaimedVault.Open(_vaultPath, _master);
+        Assert.NotNull(reopened.Find("servers/a"));
+        Assert.Equal(["c"], reopened.ReadRecycled().Select(row => row.Title));
+    }
+
     /// <summary>Another program's save, made with the items still in its Trash, is merged and brings none of them back; nor does merging that program's copy later.</summary>
     [Fact]
     public void A_merge_brings_back_nothing_deleted_forever()

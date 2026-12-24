@@ -31,7 +31,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 {
     internal const string RecycledNote =
-        "Deleted items wait here until you delete them for good, and KeePassXC shows them as its Recycle Bin.";
+        "Deleted items wait here until you delete them forever, and KeePassXC shows them as its Recycle Bin.";
 
     internal const string NoBinNote =
         "This vault's Trash is switched off in KeePassXC, so deleting removes an item and "
@@ -478,7 +478,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             erased => erased.Contains(true),
             DroppedEdit.Of(_session.Identity, asked is [var only] ? only.DisplayTitle : UseText.Items(asked.Count))).ConfigureAwait(true);
 
-        if (write.Problem(asked.Count == 1 ? "delete this for good again" : "delete these for good again") is { } problem)
+        if (write.Problem(asked.Count == 1 ? "delete this forever again" : "delete these forever again") is { } problem)
         {
             Report(null, problem);
             return;

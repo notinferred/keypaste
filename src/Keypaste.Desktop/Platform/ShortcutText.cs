@@ -36,9 +36,9 @@ internal static partial class ShortcutText
         string? Named(ChordModifiers modifier, string mark, string? name) => !chord.Modifiers.HasFlag(modifier) ? null : mac ? mark : name;
     }
 
-    /// <summary>A menu row's keys: on a Mac its marks run together, as in ⌘⌫, and Return is ↩; elsewhere it is Avalonia's names for them, joined with a space; a + that is itself the key stays.</summary>
+    /// <summary>A menu row's keys: on a Mac its marks run together, as in ⌘⌫; elsewhere it is Avalonia's names for them, joined with a space; a + that is itself the key stays.</summary>
     public static string Menu(KeyGesture? keys) =>
-        keys is null ? string.Empty : keys is { Key: Key.Enter, KeyModifiers: KeyModifiers.None } ? ReturnKey : DrawnSystem.IsMac ? Marks(keys) : NameJoin().Replace(keys.ToString("p", null), " ");
+        keys is null ? string.Empty : DrawnSystem.IsMac ? Marks(keys) : NameJoin().Replace(keys.ToString("p", null), " ");
 
     private static string Marks(KeyGesture keys)
     {
@@ -50,8 +50,11 @@ internal static partial class ShortcutText
     [GeneratedRegex(@"(?<=\w)\+(?=.)")]
     private static partial Regex NameJoin();
 
-    /// <summary>The Return key, by the name its keyboard gives it.</summary>
-    public static string ReturnKey => DrawnSystem.IsMac ? "↩" : "Enter";
+    /// <summary>The Return key inside a sentence, by the name its keyboard gives it.</summary>
+    public static string ReturnKey => DrawnSystem.IsMac ? "↵" : "Enter";
+
+    /// <summary>The library icon every button and menu row shows for Return on every system, since neither bundled typeface has the character.</summary>
+    public const string ReturnIcon = "return";
 
     /// <summary>How a field that holds the keyboard is edited, after its Reveal and Copy hints.</summary>
     public static string EditHint => $"{Strings.Edit} {Chord("E")}";

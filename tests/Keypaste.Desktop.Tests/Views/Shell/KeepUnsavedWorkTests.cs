@@ -44,7 +44,7 @@ public sealed class KeepUnsavedWorkTests
     public static TheoryData<string> InPlaceEdits => ["add field", "edit"];
 
     public static TheoryData<string> DangerForms =>
-        ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete for good", "empty trash", "import env"];
+        ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete forever", "empty trash", "import env"];
 
     private static void Seed(Vault vault)
     {
@@ -72,7 +72,7 @@ public sealed class KeepUnsavedWorkTests
     {
         switch (name)
         {
-            case "delete for good":
+            case "delete forever":
                 var seeding = shell.Show<EntriesViewModel>(DestinationKind.Entries);
                 seeding.Selected = seeding.Rows.Single(row => row.Title == "spare");
                 seeding.DeleteCommand.Press();
@@ -471,7 +471,7 @@ public sealed class KeepUnsavedWorkTests
     // Only a vault with no Trash asks, and what its question costs is named on the button.
     [Theory]
     [InlineData("delete item")]
-    public Task A_delete_with_no_Trash_says_for_good_on_its_button(string name) => HeadlessSession.On(() =>
+    public Task A_delete_with_no_Trash_says_forever_on_its_button(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: SeedFor(name));
         Open(shell, name);
@@ -479,7 +479,7 @@ public sealed class KeepUnsavedWorkTests
 
         var danger = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Classes.Contains("danger"));
 
-        Assert.Equal("Delete for good", danger.Content);
+        Assert.Equal("Delete forever", danger.Content);
     });
 
     [Fact]

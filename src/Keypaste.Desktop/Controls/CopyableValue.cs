@@ -102,8 +102,7 @@ internal sealed class CopyableValue : FieldCell
     private readonly TextBlock _openWord = new() { Text = Strings.Open, Classes = { "gives-way" } };
     private readonly TextBlock _copyWord = new() { Text = Strings.Copy, Classes = { "gives-way" } };
 
-    // The icon library draws Return consistently across systems.
-    private readonly KpIcon _copyHint = new() { Classes = { "key-hint" }, Icon = "return" };
+    private readonly KpIcon _copyHint = new() { Classes = { "key-hint" }, Icon = Platform.ShortcutText.ReturnIcon };
 
     public CopyableValue()
     {
