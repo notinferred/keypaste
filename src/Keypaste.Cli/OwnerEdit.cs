@@ -158,7 +158,7 @@ internal static class OwnerEdit
         }
 
         // A script written for a vault opened here pipes the master password first, which is then never sent.
-        if (await PipedInput.RefusesMoreAsync(context, verb, "nothing was sent", route.ForMoreInput is { } instead ? $"{instead} {_noMasterPassword}" : _noMasterPassword))
+        if (await WholeInput.RefusesMoreAsync(context, verb, "nothing was sent", route.ForMoreInput is { } instead ? $"{instead} {_noMasterPassword}" : _noMasterPassword))
         {
             return ExitCode.UsageError;
         }

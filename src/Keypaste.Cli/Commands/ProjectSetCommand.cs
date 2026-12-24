@@ -17,7 +17,7 @@ namespace Keypaste.Cli.Commands;
 /// <para>
 /// With a bare <c>KEY</c> the value is read the way every other secret is — hidden, or one line of
 /// stdin when piped, after the master password — and <c>--value-file</c> takes it whole from a file. Lines piped beyond the one
-/// read are refused (<see cref="PipedInput"/>). The <c>KEY=value</c> form is accepted for
+/// read are refused (<see cref="WholeInput"/>). The <c>KEY=value</c> form is accepted for
 /// scripting; it puts the value in <c>argv</c>, where it is visible in the process list and in
 /// shell history, and it says so once on stderr. The warning is one line and names no value: it
 /// exists to be read the first time someone types this, not to be scrolled past.
@@ -138,6 +138,27 @@ internal static class ProjectSetCommand
         var edit = new EnvSetKey(project, profile, key, line.GetValue(CliOptions.Entry), null, type);
         var json = line.GetValue(CliOptions.Json);
 
+        var guessesPrivateKey = false;
+
+        EnvSetKey Given(string value)
+        {
+            guessesPrivateKey = type is null && FieldTypeGuesser.Guess(key, value, isProtected: false) == FieldType.PrivateKey;
+            return edit with { Value = NewSecret.Of(value) };
+        }
+
+        // Said here because the guess is made where the vault is, and `run` then refuses the whole project.
+        int Say(EditDone done, string into, string detail, CliContext asked)
+        {
+            var exit = Done(done, into, profile, recipe, detail, asked);
+
+            if (guessesPrivateKey && done.Keys[0].Change == EnvWriteChange.New)
+            {
+                asked.Stderr.WriteLine($"note: {key} holds a private key, so it is typed private-key and keypaste run refuses the project. If a command needs it, set it again with --type secret.");
+            }
+
+            return exit;
+        }
+
         EnvSetKey? Read(CliContext asked)
         {
             if (inlineValue is not null)
@@ -145,7 +166,7 @@ internal static class ProjectSetCommand
                 // Said once, where it happened, without the value in it.
                 asked.Stderr.WriteLine(
                     "warning: the value came from the command line, where your shell records it");
-                return edit with { Value = NewSecret.Of(inlineValue) };
+                return Given(inlineValue);
             }
 
             if (recipe is { } wanted)
@@ -155,12 +176,17 @@ internal static class ProjectSetCommand
 
             if (fromFile is not null)
             {
-                return edit with { Value = NewSecret.Of(new string(fromFile.Value)) };
+                return Given(new string(fromFile.Value));
             }
 
             // Prompted after the vault is reached, so the piped protocol stays one line per prompt, in
             // the order they are asked: the master password first, then the value.
-            using var secret = asked.Prompt.ReadSecret($"Value for {key}: ");
+            if (!WholeInput.TryRead(asked, "project set", $"Value for {key}: ", ValueFile.ForSeveralLines, out var typed))
+            {
+                return null;
+            }
+
+            using var secret = typed;
 
             if (secret is null)
             {
@@ -168,14 +194,14 @@ internal static class ProjectSetCommand
                 return null;
             }
 
-            return edit with { Value = NewSecret.Of(new string(secret.Value)) };
+            return Given(new string(secret.Value));
         }
 
         var folder = string.Empty;
         var route = new OwnerRoute(
             "project set",
             Read,
-            (done, asked) => EditJson.Write(asked, json, done, Done(done, done.Project ?? project, profile, recipe, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
+            (done, asked) => EditJson.Write(asked, json, done, Say(done, done.Project ?? project, ProjectCommand.FolderDetail(asked, folderFile, done.Project ?? project, profile), asked), done.Project ?? project, profile))
         {
             Folder = folderFile,
             ForMoreInput = readsValue ? ValueFile.ForSeveralLines : null,
@@ -202,7 +228,7 @@ internal static class ProjectSetCommand
                 return ExitCode.UsageError;
             }
 
-            if (PipedInput.RefusesMore(context, "project set", readsValue ? ValueFile.ForSeveralLines : ValueFile.OnlyTheMasterPassword))
+            if (WholeInput.RefusesMore(context, "project set", readsValue ? ValueFile.ForSeveralLines : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }
@@ -218,7 +244,7 @@ internal static class ProjectSetCommand
                 vault.Save();
             }
 
-            return EditJson.Write(context, json, result.Done, Done(result.Done, project, profile, recipe, folder, context), project, profile);
+            return EditJson.Write(context, json, result.Done, Say(result.Done, project, folder, context), project, profile);
         });
     }
 

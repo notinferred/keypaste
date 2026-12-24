@@ -43,13 +43,14 @@ internal static class InitCommand
 
         return VaultSession.Held(path, context, claim =>
         {
-            using var master = VaultSession.ReadNewMasterPassword(context);
+            using var master = VaultSession.ReadNewMasterPassword(context, "init", out var unread);
             if (master is null)
             {
-                return ExitCode.AuthFailed;
+                return unread;
             }
 
-            if (PipedInput.RefusesMore(context, "init", VaultSession.OneLineMasterPassword))
+            // An empty password is refused as one below, whatever follows it.
+            if (master.Password.Length > 0 && WholeInput.RefusesMore(context, "init", VaultSession.OneLineMasterPassword))
             {
                 return ExitCode.UsageError;
             }

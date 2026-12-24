@@ -581,12 +581,22 @@ internal static class VaultSession
     /// a fact about the prompt rather than about the vault.
     /// </para>
     /// </remarks>
-    internal static NewMasterPassword? ReadNewMasterPassword(CliContext context)
+    /// <param name="context">Where it is read from and prompts go.</param>
+    /// <param name="verb">The verb, as a person types it after <c>keypaste</c>.</param>
+    /// <param name="exit">The exit code when none was read.</param>
+    internal static NewMasterPassword? ReadNewMasterPassword(CliContext context, string verb, out int exit)
     {
-        var first = context.Prompt.ReadSecret("New master password: ");
+        exit = ExitCode.UsageError;
+
+        if (!WholeInput.TryRead(context, verb, "New master password: ", OneLineMasterPassword, out var first))
+        {
+            return null;
+        }
+
         if (first is null)
         {
             context.Stderr.WriteLine("keypaste: no master password given");
+            exit = ExitCode.AuthFailed;
             return null;
         }
 
@@ -604,9 +614,13 @@ internal static class VaultSession
 
         // A confirmation that never arrived is one that does not match, which is the conclusion
         // VaultCreation draws from an empty buffer.
-        var second = context.Prompt.ReadSecret("Confirm master password: ") ?? new SecretBuffer();
+        if (!WholeInput.TryRead(context, verb, "Confirm master password: ", OneLineMasterPassword, out var second))
+        {
+            first.Dispose();
+            return null;
+        }
 
-        return new NewMasterPassword(first, second);
+        return new NewMasterPassword(first, second ?? new SecretBuffer());
 #pragma warning restore CA2000
     }
 }

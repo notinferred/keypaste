@@ -246,6 +246,9 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
 
     internal bool Interactive { get => IsInteractive; set => IsInteractive = value; }
 
+    /// <summary>The end of the prompt at which several lines are pasted, or null for none.</summary>
+    internal string? PastesLinesAt { get; set; }
+
     /// <summary>Every prompt string the CLI passed in, in order.</summary>
     internal List<string> PromptsSeen { get; } = [];
 
@@ -285,6 +288,20 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
     }
 
     public SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken) => ReadSecret(prompt);
+
+    public SecretBuffer? ReadNewSecret(string prompt, out SecretProblem problem)
+    {
+        var read = ReadSecret(prompt);
+        problem = PastesLinesAt is { } at && prompt.EndsWith(at, StringComparison.Ordinal) ? SecretProblem.SeveralLines : SecretProblem.None;
+
+        if (problem == SecretProblem.None)
+        {
+            return read;
+        }
+
+        read?.Dispose();
+        return null;
+    }
 
     public SecretBuffer? ReadSecret(string prompt)
     {

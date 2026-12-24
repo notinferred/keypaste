@@ -14,7 +14,7 @@ namespace Keypaste.Cli.Commands;
 /// With no part named it creates the item, or replaces the password of the one there, whose old password stays in its
 /// KeePass history. A value is never an argument, because it would land in the shell's history and in the process list:
 /// it is prompted for, read as one line from stdin, read whole from the file <c>--value-file</c> names, or generated, and it is
-/// never printed. Lines piped beyond the one read are refused (<see cref="PipedInput"/>).
+/// never printed. Lines piped beyond the one read are refused (<see cref="WholeInput"/>).
 /// </para>
 /// <para>
 /// <c>--username</c>, <c>--url</c> and <c>--notes</c> create the item or set those of the one there, in one edit with
@@ -60,7 +60,7 @@ internal static class SetCommand
             + "creates the item, or replaces the password of the one already there; the old password stays in its "
             + "history. the password is asked for, read as one line from stdin, or generated, and never printed; --value-file "
             + "takes it, or one --field's value, whole from a file, such as a key of several lines. --username, --url "
-            + "and --notes set those; a new item asks for its password too, and one already there only with --password. "
+            + "and --notes set those; a new item asks for its password too, or with input piped needs --password or --generate, and one already there only with --password. "
             + "--generate makes the password instead, and changes the vault only; change the password at the site or "
             + "provider too. --field sets custom fields of an existing item, asking for each value in turn; a new field "
             + "takes the type --type names, or one guessed from its name and value. --attach adds a file to the item, "
@@ -187,6 +187,13 @@ internal static class SetCommand
         // A new item is never made without a password, so details alone on one that is not there ask for it, as add did.
         TerminalEdit? ReadNewItem(CliContext asked)
         {
+            // Never read unasked from a pipe: a script written for a vault opened here pipes the master password as its first line.
+            if (!asked.Prompt.IsInteractive)
+            {
+                asked.Refuse($"keypaste set: '{EditLines.Shown(entryPath)}' is a new item, so it needs a password too; nothing was saved. Add --password to pipe one, or --generate to make one.");
+                return null;
+            }
+
             asked.Stderr.WriteLine($"keypaste set: '{EditLines.Shown(entryPath)}' is a new item, so it needs a password too; --generate makes one");
             return ReadDetailsAndPassword(asked);
         }
@@ -224,7 +231,7 @@ internal static class SetCommand
                 return ExitCode.UsageError;
             }
 
-            if (PipedInput.RefusesMore(context, "set", readsValue ? ValueFile.ForSeveralLines : ValueFile.OnlyTheMasterPassword))
+            if (WholeInput.RefusesMore(context, "set", readsValue ? ValueFile.ForSeveralLines : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }
@@ -378,7 +385,10 @@ internal static class SetCommand
     /// <summary>Reads the value from a hidden prompt, twice when a person is typing, or once from stdin.</summary>
     private static SecretBuffer? ReadValue(CliContext context, string prompt = "Value: ", string confirm = "Confirm value: ")
     {
-        var first = context.Prompt.ReadSecret(prompt);
+        if (!WholeInput.TryRead(context, "set", prompt, ValueFile.ForSeveralLines, out var first))
+        {
+            return null;
+        }
 
         if (first is null)
         {
@@ -391,7 +401,13 @@ internal static class SetCommand
             return first;
         }
 
-        using var confirmation = context.Prompt.ReadSecret(confirm);
+        if (!WholeInput.TryRead(context, "set", confirm, ValueFile.ForSeveralLines, out var second))
+        {
+            first.Dispose();
+            return null;
+        }
+
+        using var confirmation = second;
 
         if (confirmation is not null && first.Value.SequenceEqual(confirmation.Value))
         {
@@ -447,7 +463,7 @@ internal static class SetCommand
                     return EditLines.Refuse(context, "set", refused);
                 }
 
-                if (PipedInput.RefusesMore(context, "set", ValueFile.OnlyTheMasterPassword))
+                if (WholeInput.RefusesMore(context, "set", ValueFile.OnlyTheMasterPassword))
                 {
                     return ExitCode.UsageError;
                 }

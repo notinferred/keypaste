@@ -66,20 +66,22 @@ internal static partial class ValueFile
 
     private static (int Exit, string? Problem) ReadInto(string path, SecretBuffer value)
     {
+        var shown = DisplayTextSanitizer.SanitizeLine(path);
+
         // Read as the file, it would give the master password's line as part of the value.
         if (IsStandardInput(path))
         {
-            return (ExitCode.UsageError, $"'{path}' is standard input, which is where the master password is read from. Give --value-file the file itself.");
+            return (ExitCode.UsageError, $"'{shown}' is standard input, which is where the master password is read from. Give --value-file the file itself.");
         }
 
         if (Directory.Exists(path))
         {
-            return (ExitCode.NotFound, $"'{path}' is a folder, not a file");
+            return (ExitCode.NotFound, $"'{shown}' is a folder, not a file");
         }
 
         if (!File.Exists(path))
         {
-            return (ExitCode.NotFound, $"no file at '{path}'");
+            return (ExitCode.NotFound, $"no file at '{shown}'");
         }
 
         try
@@ -89,14 +91,14 @@ internal static partial class ValueFile
             return Accept(stream, value) switch
             {
                 PasteOutcome.Pasted => (ExitCode.Success, null),
-                PasteOutcome.Empty => (ExitCode.UsageError, $"'{path}' holds no value"),
-                PasteOutcome.Refused => (ExitCode.UsageError, $"'{path}' is not UTF-8 text, so it can't be a value. Save it as UTF-8, or attach it with keypaste set --attach."),
-                _ => (ExitCode.UsageError, $"'{path}' is larger than {MaximumBytes / 1024} KiB, the most --value-file takes. Attach it with keypaste set --attach."),
+                PasteOutcome.Empty => (ExitCode.UsageError, $"'{shown}' holds no value"),
+                PasteOutcome.Refused => (ExitCode.UsageError, $"'{shown}' is not UTF-8 text, so it can't be a value. Save it as UTF-8, or attach it with keypaste set --attach."),
+                _ => (ExitCode.UsageError, $"'{shown}' is larger than {MaximumBytes / 1024} KiB, the most --value-file takes. Attach it with keypaste set --attach."),
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (ExitCode.NotFound, $"could not read '{path}': {ex.Message}");
+            return (ExitCode.NotFound, $"could not read '{shown}': {DisplayTextSanitizer.SanitizeLine(ex.Message)}");
         }
     }
 

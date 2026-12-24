@@ -291,7 +291,7 @@ internal static class ShareCommand
                 return ExitCode.UsageError;
             }
 
-            if (PipedInput.RefusesMore(context, "share", typesPassphrase ? _oneLinePassphrase : ValueFile.OnlyTheMasterPassword))
+            if (WholeInput.RefusesMore(context, "share", typesPassphrase ? _oneLinePassphrase : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }
@@ -445,7 +445,11 @@ internal static class ShareCommand
 
     private static SecretBuffer? ReadPassphrase(CliContext context)
     {
-        var first = context.Prompt.ReadSecret("Passphrase: ");
+        if (!WholeInput.TryRead(context, "share", "Passphrase: ", _oneLinePassphrase, out var first))
+        {
+            return null;
+        }
+
         if (first is null || first.Length == 0)
         {
             first?.Dispose();
@@ -465,7 +469,13 @@ internal static class ShareCommand
             return first;
         }
 
-        using var second = context.Prompt.ReadSecret("Repeat passphrase: ");
+        if (!WholeInput.TryRead(context, "share", "Repeat passphrase: ", _oneLinePassphrase, out var repeated))
+        {
+            first.Dispose();
+            return null;
+        }
+
+        using var second = repeated;
         if (second is null || !first.ValueEquals(second))
         {
             first.Dispose();

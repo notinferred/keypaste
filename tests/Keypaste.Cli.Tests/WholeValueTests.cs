@@ -116,9 +116,12 @@ public sealed class WholeValueTests : IDisposable
 
     /// <summary>Runs a verb with <paramref name="piped"/> on its standard input, after the master password when nothing holds the vault.</summary>
     /// <returns>The exit code, and what the person was asked.</returns>
-    private Task<(int Exit, IReadOnlyList<string> Asked)> RunAsync(bool appOpen, string piped, params string[] args)
+    private Task<(int Exit, IReadOnlyList<string> Asked)> RunAsync(bool appOpen, string piped, params string[] args) =>
+        RunAsync(appOpen, Encoding.UTF8.GetBytes(piped), args);
+
+    private Task<(int Exit, IReadOnlyList<string> Asked)> RunAsync(bool appOpen, byte[] piped, params string[] args)
     {
-        Pipe(new MemoryStream(Encoding.UTF8.GetBytes((appOpen ? string.Empty : _master + "\n") + piped)));
+        Pipe(new MemoryStream([.. Encoding.UTF8.GetBytes(appOpen ? string.Empty : _master + "\n"), .. piped]));
         return OnInputAsync(appOpen, args);
     }
 
@@ -158,7 +161,7 @@ public sealed class WholeValueTests : IDisposable
     public async Task Several_lines_piped_write_nothing_and_name_the_file_option(string write, bool appOpen)
     {
         var before = File.ReadAllBytes(_harness.VaultPath);
-        string[] args = write == "set --username" ? [.. Verb(write), "--password"] : Verb(write);
+        string[] args = write.EndsWith("--username", StringComparison.Ordinal) ? [.. Verb(write), "--password"] : Verb(write);
 
         var (exit, asked) = await RunAsync(appOpen, Key(), args);
 
@@ -483,6 +486,135 @@ public sealed class WholeValueTests : IDisposable
         Assert.NotEqual(before, File.ReadAllBytes(_harness.VaultPath));
         Assert.Equal("server-before", Saved("set"));
         Assert.Equal("deploy-before", Saved("project set"));
+    }
+
+    /// <summary>
+    /// Details alone on a new item never read its password from a pipe: with the app open the first line may be the master password a
+    /// script pipes, and the run that opens the vault itself refuses the same.
+    /// </summary>
+    [Theory]
+    [InlineData(true, _master + "\n")]
+    [InlineData(false, "")]
+    [InlineData(false, "new-password\n")]
+    public async Task Details_piped_for_a_new_item_ask_for_the_password_option(bool appOpen, string piped)
+    {
+        var before = File.ReadAllBytes(_harness.VaultPath);
+
+        var (exit, asked) = await RunAsync(appOpen, piped, "set", "Work/new", "--username", "alex");
+
+        _harness.AssertExit(ExitCode.UsageError, exit);
+        Assert.Contains("'Work/new' is a new item", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains("--password", _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(asked);
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Details_and_a_password_piped_for_a_new_item_are_saved(bool appOpen)
+    {
+        var (exit, _) = await RunAsync(appOpen, "new-password\n", "set", "Work/new", "--username", "alex", "--password");
+
+        _harness.AssertExit(ExitCode.Success, exit);
+        Assert.Equal("new-password", Saved("set new"));
+    }
+
+    /// <summary>Bytes that are no UTF-8 are refused, where they were saved as other characters.</summary>
+    [Theory]
+    [InlineData("set", true)]
+    [InlineData("set", false)]
+    [InlineData("set --field", true)]
+    [InlineData("set --field", false)]
+    [InlineData("project set", true)]
+    [InlineData("project set", false)]
+    public async Task A_piped_value_that_is_not_text_writes_nothing(string write, bool appOpen)
+    {
+        var before = File.ReadAllBytes(_harness.VaultPath);
+
+        foreach (var piped in new byte[][] { [0x70, 0xE4, 0x73, 0x0A], [0x70, 0xC3, 0x0A], [0x70, 0xC3] })
+        {
+            var (exit, asked) = await RunAsync(appOpen, piped, Verb(write));
+
+            _harness.AssertExit(ExitCode.UsageError, exit);
+            Assert.Contains("UTF-8", _harness.Err, StringComparison.Ordinal);
+            Assert.Empty(asked);
+        }
+
+        Assert.Equal(before, File.ReadAllBytes(_harness.VaultPath));
+    }
+
+    [Theory]
+    [InlineData("set", true)]
+    [InlineData("set", false)]
+    [InlineData("project set", true)]
+    [InlineData("project set", false)]
+    public async Task A_piped_values_byte_order_mark_is_no_part_of_it(string write, bool appOpen)
+    {
+        var (exit, _) = await RunAsync(appOpen, "\uFEFFpässwörd\uFEFF\n", Verb(write));
+
+        _harness.AssertExit(ExitCode.Success, exit);
+        Assert.Equal("pässwörd\uFEFF", Saved(write));
+    }
+
+    [Fact]
+    public void A_new_master_password_that_is_not_text_makes_no_vault()
+    {
+        var made = Path.Combine(_harness.Directory, "made.kdbx");
+        Pipe(new MemoryStream([0x70, 0xE4, 0x0A, 0x70, 0xE4, 0x0A]));
+
+        _harness.AssertExit(ExitCode.UsageError, _harness.Run("init", made));
+
+        Assert.Contains("UTF-8", _harness.Err, StringComparison.Ordinal);
+        Assert.False(File.Exists(made));
+    }
+
+    /// <summary>A vault made when such bytes became U+FFFD still opens with the bytes that made it.</summary>
+    [Fact]
+    public void A_vault_made_with_a_password_that_was_not_text_still_opens()
+    {
+        var made = Path.Combine(_harness.Directory, "made.kdbx");
+        _harness.Prompt.Enqueue("p\uFFFD", "p\uFFFD");
+        _harness.AssertExit(ExitCode.Success, _harness.Run("init", made));
+        Pipe(new MemoryStream([0x70, 0xE4, 0x0A]));
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("ls", "--vault", made));
+    }
+
+    /// <summary>A new variable guessed a private key says that <c>run</c> will refuse it, and one given a type or already there says nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_variable_guessed_a_private_key_says_run_refuses_it(bool appOpen)
+    {
+        const string says = "--type secret";
+        var file = FileOf(Key());
+
+        var (exit, _) = await RunAsync(appOpen, string.Empty, "project", "set", "shop", "TLS_KEY", "--value-file", file);
+        _harness.AssertExit(ExitCode.Success, exit);
+        Assert.Contains("private key", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains(says, _harness.Err, StringComparison.Ordinal);
+
+        (exit, _) = await RunAsync(appOpen, string.Empty, "project", "set", "shop", "OTHER_KEY", "--type", "secret", "--value-file", file);
+        _harness.AssertExit(ExitCode.Success, exit);
+        Assert.DoesNotContain(says, _harness.Err, StringComparison.Ordinal);
+
+        (exit, _) = await RunAsync(appOpen, string.Empty, "project", "set", "shop", "DEPLOY_KEY", "--value-file", file);
+        _harness.AssertExit(ExitCode.Success, exit);
+        Assert.DoesNotContain(says, _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_paths_control_characters_never_reach_the_terminal()
+    {
+        foreach (var name in new[] { "a\u001B[2Jb", "a\nb" })
+        {
+            var (exit, _) = await RunAsync(appOpen: false, string.Empty, "set", "Work/server", "--value-file", name);
+
+            _harness.AssertExit(ExitCode.NotFound, exit);
+            Assert.DoesNotContain(name, _harness.Err, StringComparison.Ordinal);
+            Assert.DoesNotContain('\u001B', _harness.Err);
+        }
     }
 
     /// <summary>A pipe its writer leaves open and silent holds nothing more, so the value read from it is saved.</summary>
