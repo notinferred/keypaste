@@ -106,6 +106,9 @@ public sealed class ShownItemsTests : IDisposable
         Assert.InRange(reply.Names.Count, 200, 1500);
         Assert.Equal(reply.Names.Count, line.GetProperty("shown").GetProperty("count").GetInt32());
         Assert.Equal(IdsOf(reply.Names.Select(entry => entry.Name)), ShownBy(line));
+        var unsent = _vault.ReadEntries().Select(entry => entry.Uuid).Except(ShownBy(line)).ToList();
+        Assert.Equal(1502 - reply.Names.Count, unsent.Count);
+        Assert.All(unsent, item => Assert.DoesNotContain(item!, Text(), StringComparison.Ordinal));
         Assert.InRange(Text().Length, 1, AuditLog.MaximumRecordBytes);
         Assert.DoesNotContain("SERVICE_ACCOUNT", Text(), StringComparison.Ordinal);
     }
@@ -132,6 +135,25 @@ public sealed class ShownItemsTests : IDisposable
 
         var reply = await client.ListAsync(Listing(), Token);
         Assert.Equal(IdsOf(reply!.Names.Select(entry => entry.Name)), ShownBy(Assert.Single(Lines())));
+    }
+
+    [Fact]
+    public async Task A_search_the_log_cannot_record_sends_no_item_and_the_next_one_is_recorded_whole()
+    {
+        await using var owner = Serve();
+        await using var client = await AttachedAsync(owner);
+
+        using (new FileStream(LogPath + ".lock", FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            var refused = await client.FindAsync(Search("stripe"), Token);
+            Assert.Equal((0, false, false), (refused!.Found.Count, refused.VaultUnlocked, refused.Recorded));
+        }
+
+        Assert.Empty(Lines());
+
+        var reply = await client.FindAsync(Search("stripe"), Token);
+        Assert.Single(reply!.Found);
+        Assert.Equal(IdsOf([_stripe]), ShownBy(Assert.Single(Lines())));
     }
 
     [Fact]
@@ -202,6 +224,7 @@ public sealed class ShownItemsTests : IDisposable
 
         await client.RequestAsync(Credential("password"), Token);
         Assert.Equal(1, Assert.Single(Activity().Access(item, byItem: true).Clients).Releases);
+        Assert.Equal((_clock.GetUtcNow(), _clock.GetUtcNow()), (Activity().Use(item).LastUsed, Activity().Use(item, byItem: true).LastUsed));
     }
 
     /// <summary>The clocks of central Europe went back on 2026-10-25, between the lookups and the day they are folded.</summary>
