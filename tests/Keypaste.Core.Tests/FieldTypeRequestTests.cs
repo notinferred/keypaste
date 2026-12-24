@@ -670,12 +670,15 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().Last().GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
+    /// <summary>Another keypaste can strip a variable's type from the file, and the rules remember the stricter one they saw.</summary>
     [Fact]
     public async Task A_run_is_refused_a_type_it_never_receives_by_default_even_under_an_Allow()
     {
-        Assert.True(_vault.SetFields(new EntryName("env/acme-api", "variables"), [new FieldWrite("SIGNING_KEY", "SENTINEL-RUN-KEY", Protect: true, FieldType.PrivateKey)]));
-        _vault.Save();
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true).Setting(Every(FieldType.PrivateKey), AccessRule.Allow, confirmed: true);
+        var variable = AgentRules.RecordKey(_vault.EntryUuid(new EntryName("env/acme-api", "variables"))!, "DATABASE_URL");
+        _rules.Rules = AgentRules.Defaults
+            .Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [variable] = FieldType.PrivateKey })
+            .WithRun(_agent, run: true)
+            .Setting(Every(FieldType.PrivateKey), AccessRule.Allow, confirmed: true);
 
         var reply = await RunAsync();
 
