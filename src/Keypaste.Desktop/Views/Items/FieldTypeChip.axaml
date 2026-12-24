@@ -28,7 +28,7 @@
       <ctl:KpIcon Classes="small chip-trail" Icon="chevron-down" VerticalAlignment="Center" />
     </ctl:ChipWords>
     <Button.Flyout>
-      <ctl:Popover Placement="BottomEdgeAlignedRight">
+      <ctl:Popover>
         <items:FieldTypeMenuView DataContext="{Binding TypeChooser}" />
       </ctl:Popover>
     </Button.Flyout>

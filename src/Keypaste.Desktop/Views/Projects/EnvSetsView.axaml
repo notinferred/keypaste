@@ -15,8 +15,9 @@
 
   <!-- A row action keeps its word as its content, for the accessibility name, and draws its icon. -->
   <UserControl.Resources>
+    <!-- Its menu opens to the chip's left, so a review's buttons under it stay in view. -->
     <DataTemplate x:Key="TypeChip" x:DataType="itemsvm:FieldTypeChip">
-      <items:FieldTypeChip />
+      <items:FieldTypeChip MenuPlacement="LeftEdgeAlignedBottom" />
     </DataTemplate>
 
     <!-- One line of a review: its tick, its whole name, what saving does to it and the other stages it changes, Link to, its type and, under them, what

@@ -34,6 +34,7 @@ public sealed class SameRowsTests
             var chips = Shown<Button>(window).Where(button => button.Classes.Contains("type-chip")).ToList();
             Assert.NotEmpty(chips);
             Assert.All(chips, chip => Assert.NotNull(chip.FindAncestorOfType<FieldTypeChip>()));
+            MenuLeavesInView(window, chips[^1], "ConfirmMove");
         },
         ["9a-export-preview"] = window => Assert.All(Shown<ItemsControl>(window).Single(list => list.Name == "ExportKinds").GetVisualDescendants().OfType<FieldRow>().Concat(BoxedRows(window, 1, "ExportHeld")), BoxedRow),
         ["95-import-blocked"] = window =>
@@ -149,6 +150,20 @@ public sealed class SameRowsTests
         [.. Shown<FieldRow>(window).Where(row => row.GetVisualDescendants().OfType<Control>().Any(part => names.Contains(part.Name)))];
 
     private static TextBlock When(ListBoxItem row) => row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("revision-when"));
+
+    private static void MenuLeavesInView(TopLevel window, Button chip, string name)
+    {
+        var button = Shown<Button>(window).Single(button => button.Name == name);
+        var menu = Assert.IsType<Popover>(chip.Flyout);
+        menu.ShowAt(chip);
+        WindowInput.Drain();
+        var presenter = Menus.Presenter(menu);
+        var drawn = TopLevel.GetTopLevel(presenter)!;
+        var over = In(drawn, presenter).Translate(ScreenDrawing.OffsetIn(window, drawn));
+        menu.Hide();
+        WindowInput.Drain();
+        Assert.False(over.Intersects(In(window, button)), $"the type menu at {over} covers {name} at {In(window, button)}");
+    }
 
     private static bool SameColor(object? expected, object? actual) => expected is ISolidColorBrush a && actual is ISolidColorBrush b && a.Color == b.Color;
 
