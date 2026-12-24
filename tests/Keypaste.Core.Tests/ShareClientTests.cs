@@ -151,6 +151,18 @@ public sealed class ShareClientTests : IDisposable
         Assert.Equal(ShareFailure.Network, await Client.RevokeAsync(_id, "token", CancellationToken.None));
     }
 
+    /// <summary>A front end that closes its transport while a share is under way gets a failure it can say, never an exception.</summary>
+    [Fact]
+    public async Task AClosedTransport_IsNetwork()
+    {
+        var closed = ShareClient.CreateTransport(new InternetAccess(() => false));
+        closed.Dispose();
+        var client = new ShareClient(closed, ShareEndpoint.Default);
+
+        Assert.Equal(ShareFailure.Network, (await client.CreateAsync(Envelope(), 1, 300, _hash, null, CancellationToken.None)).Failure);
+        Assert.Equal(ShareFailure.Network, await client.RevokeAsync(_id, "token", CancellationToken.None));
+    }
+
     [Fact]
     public async Task ABodyThatNeverEnds_IsNetwork_WithinTheTimeout()
     {

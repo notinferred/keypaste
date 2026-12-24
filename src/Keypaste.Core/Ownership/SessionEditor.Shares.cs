@@ -15,6 +15,7 @@ public sealed partial class SessionEditor
     /// <param name="shares">Makes the share service that saves through the save it is given.</param>
     /// <param name="record">Writes the line of a request about to be made, answering whether it was written.</param>
     /// <param name="waiting">The lifetime's <see cref="SessionLifetime.Waiting"/> as the request began.</param>
+    /// <param name="terminal">Cancelled once the terminal stops waiting, and by nothing else, so a link made as the vault is reloaded still reaches it.</param>
     /// <param name="cancellationToken">Withdraws the question when the terminal stops waiting, the vault is locked or it is reloaded.</param>
     /// <returns>What became of it, and whether its line is already written; a link made carries its link and any generated passphrase back.</returns>
     /// <remarks>The line is written before the service is asked, so no link is made or ended without one; one the service did not make or end is answered as not made.</remarks>
@@ -24,6 +25,7 @@ public sealed partial class SessionEditor
         Func<Func<Action<Vault>, string?>, ShareService> shares,
         Func<EditReply, bool> record,
         CancellationToken waiting,
+        CancellationToken terminal,
         CancellationToken cancellationToken)
     {
         var edit = request.Edit;
@@ -72,11 +74,9 @@ public sealed partial class SessionEditor
             return Refused(AuditMethod.Failed, LoggedWrite.Unrecorded);
         }
 
-        var service = ServiceFor(lifetime, shares);
-
         var reply = edit is CreateShare create
-            ? await CreateAsync(service, vault, create, check.Preview!.Entry!, cancellationToken).ConfigureAwait(false)
-            : await RevokeAsync(service, vault, (RevokeShare)edit).ConfigureAwait(false);
+            ? await CreateAsync(lifetime, shares, vault, create, check.Preview!.Entry!, terminal).ConfigureAwait(false)
+            : await RevokeAsync(ServiceFor(lifetime, shares), vault, (RevokeShare)edit).ConfigureAwait(false);
 
         if (reply.Done is { } done)
         {
@@ -144,7 +144,8 @@ public sealed partial class SessionEditor
         };
     }
 
-    private async Task<EditReply> CreateAsync(ShareService service, Vault vault, CreateShare create, EntryName item, CancellationToken terminal)
+    private async Task<EditReply> CreateAsync(
+        SessionLifetime lifetime, Func<Func<Action<Vault>, string?>, ShareService> shares, Vault vault, CreateShare create, EntryName item, CancellationToken terminal)
     {
         using var passphrase = create.Seal switch
         {
@@ -153,6 +154,7 @@ public sealed partial class SessionEditor
             _ => null,
         };
 
+        var service = ServiceFor(lifetime, shares);
         var outcome = await service.CreateAsync(vault, new ShareRequest(item, ShareContents.OfWord(create.Field), create.Ttl, create.Views, passphrase, create.Recipient), CancellationToken.None)
             .ConfigureAwait(false);
 
@@ -166,25 +168,34 @@ public sealed partial class SessionEditor
 
         var info = outcome.Info!;
 
+        // A locked vault hands out nothing more, as the window neither shows nor copies a link made then.
+        if (!lifetime.IsLive)
+        {
+            var opens = await service.WithdrawAsync(info.Id, outcome.RevokeToken!).ConfigureAwait(false);
+            _narrate?.Invoke(opens is null
+                ? $"ended share {info.Id}: the vault was locked before its link reached the terminal"
+                : $"share {info.Id}'s link never reached its terminal and stays open, since it could not be ended ({opens}); end it in Security › Shared links");
+            return Refused(AuditMethod.VaultLocked, opens is null
+                ? "the vault was locked before the link reached the terminal, so the link was ended"
+                : $"the vault was locked before the link reached the terminal, and the link could not be ended ({opens}); end it in Security › Shared links");
+        }
+
         // A terminal that stopped waiting while the link was made would never be handed it, so it is ended rather than left open.
         if (terminal.IsCancellationRequested)
         {
-            var ended = await service.RevokeAsync(vault, info.Id, CancellationToken.None).ConfigureAwait(false);
-            _narrate?.Invoke($"ended share {info.Id}: the terminal that asked for it had gone");
-            return Refused(AuditMethod.Cancelled, ended.Ok
+            return Refused(AuditMethod.Cancelled, await EndUndeliveredAsync(lifetime, shares, info.Id).ConfigureAwait(false)
                 ? "the terminal stopped waiting before the link reached it, so the link was ended"
-                : $"the terminal stopped waiting before the link reached it, and the link could not be ended ({ended.Message}); end it in Security › Shared links");
+                : "the terminal stopped waiting before the link reached it, and the link could not be ended; end it in Security › Shared links");
         }
 
         var generated = create.Seal == ShareSeal.Generated ? new string(passphrase!.Value) : null;
-        var revokeToken = new ShareStore(vault).TryGetRevokeToken(info.Id, out var token) ? token : null;
 
         return new EditReply(AuditDecision.Granted, AuditMethod.Prompt, "a person allowed it, and the link was made")
         {
             Done = new EditDone(EditAction.CreateShare, EditOutcome.ShareCreated, info.What)
             {
                 Names = [info.Id],
-                Handover = new ShareHandover(outcome.Link!, generated, info.Expires, info.Item) { RevokeToken = revokeToken },
+                Handover = new ShareHandover(outcome.Link!, generated, info.Expires, info.Item) { RevokeToken = outcome.RevokeToken },
             },
             Recorded = true,
         };

@@ -1492,7 +1492,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SelectedSidebarRow));
     }
 
-    /// <summary>How share links reach their server; the shell makes one when none is given.</summary>
+    /// <summary>How share links reach their server; the app's own transport when none is given.</summary>
     /// <remarks>Redirects are never followed, so an envelope reaches only the origin the link names.</remarks>
     internal HttpMessageHandler? ShareTransport { get; init; }
 
@@ -1603,7 +1603,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     private readonly CrashReporting? _crashes;
-    private HttpMessageHandler? _serviceTransport;
     private AppVaultSession? _shareVault;
 
     private SharingViewModel Sharing(AppVaultSession vault, EntryName? what = null, Action? cancel = null)
@@ -1666,15 +1665,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>The websites' icons for the items on screen, forgotten at any vault's lock; null where nothing is asked.</summary>
     internal SiteIcons? SiteIcons { get; init; }
 
-    /// <summary>A transport to keypaste's services, for the caller to dispose.</summary>
+    /// <summary>The app's transport to keypaste's services, which outlives the shell and is not the caller's to dispose.</summary>
     /// <param name="internet">The app's way to the internet.</param>
     /// <param name="given">A transport to send over in place of the internet, which stays its owner's; none outside a test.</param>
 #pragma warning disable RS0030 // The one transport the shell's service clients share.
-    internal static HttpMessageHandler NewServiceTransport(InternetAccess internet, HttpMessageHandler? given = null) =>
-        given is null ? ShareClient.CreateTransport(internet) : internet.Over(given);
+    internal static HttpMessageHandler ServiceTransportOver(InternetAccess internet, HttpMessageHandler? given = null) =>
+        given is null ? SessionHost.ServiceTransport(internet) : internet.Over(given);
 #pragma warning restore RS0030
 
-    private HttpMessageHandler ServiceTransport => _serviceTransport ??= NewServiceTransport(Preferences.Internet, ShareTransport);
+    private HttpMessageHandler ServiceTransport => ServiceTransportOver(Preferences.Internet, ShareTransport);
 
     /// <summary>Generate password…, as the generator's popover under the title bar's New, over whatever screen is showing.</summary>
     [ObservableProperty]
@@ -2881,9 +2880,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         (Content as IDisposable)?.Dispose();
         Content = null;
         CloseFormsOffScreen();
-#pragma warning disable RS0030 // The share service's client's transport.
-        _serviceTransport?.Dispose();
-#pragma warning restore RS0030
 
         // A clipboard secret came from the open vault, so the lock clears it, unless the person has
         // copied something else since.

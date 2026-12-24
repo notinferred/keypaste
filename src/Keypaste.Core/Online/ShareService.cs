@@ -22,6 +22,9 @@ public sealed record ShareRequest(EntryName Entry, ShareContents Contents, TimeS
 /// <param name="Message">What went wrong, or empty.</param>
 public sealed record ShareOutcome(bool Ok, string? Link, ShareInfo? Info, ShareFailure Failure, string Message)
 {
+    /// <summary>What ends the link at the service, on a successful share, so nobody reads it back from a vault a lock or a reload may have closed.</summary>
+    public string? RevokeToken { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() =>
         $"ShareOutcome {{ Ok = {Ok}, Link = {(Link is null ? "null" : "(redacted)")}, Info = {Info}, Failure = {Failure}, Message = {Message} }}";
@@ -237,19 +240,36 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         var store = new ShareStore(vault);
         if (!TryWrite(vault, open => new ShareStore(open).Add(info, revokeToken), out var unsaved))
         {
-            await _client.RevokeAsync(info.Id, revokeToken, CancellationToken.None).ConfigureAwait(false);
+            var opens = await WithdrawAsync(info.Id, revokeToken).ConfigureAwait(false);
             TryForget(vault, store, info.Id, save: false);
-            return Refused($"the vault could not be saved ({unsaved}), so the link was withdrawn");
+            return Refused(opens is null
+                ? $"the vault could not be saved ({unsaved}), so the link was withdrawn"
+                : $"the vault could not be saved ({unsaved}) and the link could not be withdrawn ({opens}), so it stays open until it expires; nobody was given it");
         }
 
         if (!TryAudit(vault, AuditMethod.ShareCreated, info, ShareAuditReason.Created(info)))
         {
-            await _client.RevokeAsync(info.Id, revokeToken, CancellationToken.None).ConfigureAwait(false);
+            if (await WithdrawAsync(info.Id, revokeToken).ConfigureAwait(false) is { } opens)
+            {
+                // The record stays, since only its revoke token can still end the link.
+                return Refused($"the audit log could not be written and the link could not be withdrawn ({opens}), so it still opens; revoke it from your shared links");
+            }
+
             TryForget(vault, store, info.Id, save: true);
             return Refused("the audit log could not be written, so the link was withdrawn");
         }
 
-        return new ShareOutcome(true, _client.LinkTo(info.Id, sealedShare.Key), info, ShareFailure.None, string.Empty);
+        return new ShareOutcome(true, _client.LinkTo(info.Id, sealedShare.Key), info, ShareFailure.None, string.Empty) { RevokeToken = revokeToken };
+    }
+
+    /// <summary>Ends a link just made that nobody was handed, leaving the vault's record as it is.</summary>
+    /// <param name="id">The link's id.</param>
+    /// <param name="revokeToken">What ends it.</param>
+    /// <returns>Why the link still opens, or null once it does not.</returns>
+    internal async Task<string?> WithdrawAsync(string id, string revokeToken)
+    {
+        var failure = await _client.RevokeAsync(id, revokeToken, CancellationToken.None).ConfigureAwait(false);
+        return failure == ShareFailure.None ? null : _client.Describe(failure);
     }
 
     /// <summary>Revokes the one share whose id starts with <paramref name="idPrefix"/> and forgets it.</summary>

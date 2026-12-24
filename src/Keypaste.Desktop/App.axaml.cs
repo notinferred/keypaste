@@ -1053,8 +1053,7 @@ internal sealed partial class App : Application, IDisposable
 
     private async Task SignOutAsync(string home)
     {
-        using var transport = ShellViewModel.NewServiceTransport(_preferences!.Internet, ShareTransport);
-        var signIn = ShellViewModel.AccountSignInOver(transport, home, TimeProvider.System);
+        var signIn = ShellViewModel.AccountSignInOver(ShellViewModel.ServiceTransportOver(_preferences!.Internet, ShareTransport), home, TimeProvider.System);
         await signIn.EndForRemovalAsync(signIn.Current).ConfigureAwait(true);
     }
 
