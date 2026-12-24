@@ -193,6 +193,34 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Single(ProjectRecords.Find(_vault, "acme")!.Picks);
     }
 
+    /// <summary>What a screen shows and copies for a variable several items hold is what a run releases, or nothing.</summary>
+    [Fact]
+    public void The_item_that_answers_is_the_one_a_run_takes_the_value_from()
+    {
+        ProjectVariables.Set(_vault, "acme", "dev", "PORT", "8080");
+        var held = EnvResolution.List(_vault, "acme", "dev").Sources;
+        var clash = Assert.Single(Resolved().Clashes);
+        Assert.Equal("PORT", Assert.Single(Answers()).Key);
+
+        foreach (var index in new[] { 0, 1 })
+        {
+            Assert.True(ProjectRecords.Pick(_vault, clash, index));
+            AssertAsARun();
+            Assert.Single(held, clash.Holders[index].Source.IsSameField);
+            Assert.True(clash.Holders[index].Source.IsSameField(Answers().Single(answer => answer.Key == "STRIPE_KEY")));
+            Assert.False(clash.Holders[1 - index].Source.IsSameField(Answers().Single(answer => answer.Key == "STRIPE_KEY")));
+        }
+
+        Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _mine)]));
+        AssertAsARun();
+
+        EnvResolved Resolved() => EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow());
+        IReadOnlyList<EnvSource> Answers() => EnvResolution.Answering(_vault, "acme", "dev");
+        void AssertAsARun() => Assert.Equal(
+            Resolved().Sources.Select(source => (source.Key, source.Item)).Order(),
+            Answers().Select(source => (source.Key, source.Item)).Order());
+    }
+
     /// <summary>S-0001j: picks were read back one per variable, so the same item picked in a second stage dropped the first stage's pick.</summary>
     [Fact]
     public void One_item_picked_in_two_stages_keeps_both_picks()

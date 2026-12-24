@@ -53,7 +53,8 @@ public sealed class BrokenVariableTests
         Assert.Equal(restores ? ["LinkVariable", "RestoreSource"] : ["LinkVariable"], Shown<Button>(row).Select(button => button.Name));
         Assert.Equal("Link SENTRY_DSN to a field", AutomationProperties.GetName(Shown<Button>(row)[0]));
         Assert.Equal($"1 value {counted}.|keypaste run stops before it starts.", Line(shell));
-        Assert.StartsWith("keypaste run refuses this value: ", Row(project, "SENTRY_DSN").Selected.Tip, StringComparison.Ordinal);
+        Assert.StartsWith("SENTRY_DSN is ", Row(project, "SENTRY_DSN").Selected.Tip, StringComparison.Ordinal);
+        Assert.EndsWith("). keypaste run refuses it.", Row(project, "SENTRY_DSN").Selected.Tip, StringComparison.Ordinal);
     });
 
     /// <summary>A variable not set is a choice and one two items hold is asked about, so neither is counted; without a refused value the label is Variables.</summary>

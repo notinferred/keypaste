@@ -936,6 +936,7 @@ public static class Strings
     public static string NoKeyFile => Manager.GetString("NoKeyFile", CultureInfo.CurrentUICulture)!;
     public static string NoKeysFoundInNotesNoWeakX50d3ee => Manager.GetString("NoKeysFoundInNotesNoWeakX50d3ee", CultureInfo.CurrentUICulture)!;
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
+    public static string NoLongerGivesValue => Manager.GetString("NoLongerGivesValue", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInProjects => Manager.GetString("NoProjectYetCreateOneInProjects", CultureInfo.CurrentUICulture)!;
@@ -1086,6 +1087,7 @@ public static class Strings
     public static string ReadingFolderValue => Manager.GetString("ReadingFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ReadingKeptLiteral => Manager.GetString("ReadingKeptLiteral", CultureInfo.CurrentUICulture)!;
     public static string ReadingLeftOutComment => Manager.GetString("ReadingLeftOutComment", CultureInfo.CurrentUICulture)!;
+    public static string ReasonThenReason => Manager.GetString("ReasonThenReason", CultureInfo.CurrentUICulture)!;
     public static string Recent => Manager.GetString("Recent", CultureInfo.CurrentUICulture)!;
     public static string RecentSearches => Manager.GetString("RecentSearches", CultureInfo.CurrentUICulture)!;
     public static string RecentUse => Manager.GetString("RecentUse", CultureInfo.CurrentUICulture)!;
@@ -1194,6 +1196,7 @@ public static class Strings
     public static string Rotated => Manager.GetString("Rotated", CultureInfo.CurrentUICulture)!;
     public static string Rule => Manager.GetString("Rule", CultureInfo.CurrentUICulture)!;
     public static string RunCommandCopiedButATerminalCantFindKeypaste => Manager.GetString("RunCommandCopiedButATerminalCantFindKeypaste", CultureInfo.CurrentUICulture)!;
+    public static string RunRefuses => Manager.GetString("RunRefuses", CultureInfo.CurrentUICulture)!;
     public static string RunWithProjectVariables => Manager.GetString("RunWithProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string RunningIn => Manager.GetString("RunningIn", CultureInfo.CurrentUICulture)!;
     public static string SaidByTheAgentNotVerified => Manager.GetString("SaidByTheAgentNotVerified", CultureInfo.CurrentUICulture)!;

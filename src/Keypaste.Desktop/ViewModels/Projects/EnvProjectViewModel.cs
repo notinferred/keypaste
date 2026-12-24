@@ -629,14 +629,13 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         var listing = EnvResolution.List(vault, Name, SelectedProfile);
         IReadOnlyList<string> referenceKeys = [.. listing.Variables.Select(variable => variable.Key).Distinct(StringComparer.Ordinal)];
-        var ids = ProjectRecords.IdsOf(vault, Name, listing.Sources);
+        var held = listing.Sources.ToLookup(source => source.Key, StringComparer.Ordinal);
 
-        // A key two entries hold has no one value to copy, replace or remove; its cell says so,
-        // and the entry pane edits each copy.
-        var single = listing.Sources.GroupBy(source => source.Key, StringComparer.Ordinal)
-            .Where(key => key.Count() == 1)
-            .Select(key => key.Key)
-            .ToHashSet(StringComparer.Ordinal);
+        // Where items hold one with different values and nobody picked, there is no one value to show, copy, replace or remove; its row says so.
+        var answering = EnvResolution.Answering(vault, Name, SelectedProfile)
+            .Where(answer => held[answer.Key].Count(answer.IsSameField) == 1)
+            .ToDictionary(answer => answer.Key, StringComparer.Ordinal);
+        var ids = ProjectRecords.IdsOf(vault, Name, [.. answering.Values]);
 
         var broken = matrix.Rows
             .Where(row => row.Cells.Any(cell => string.Equals(cell.Profile, SelectedProfile, StringComparison.Ordinal) && cell.Problems.Any(problem => problem.Kind == EnvProblemKind.Reference)))
@@ -650,14 +649,16 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         [
             .. listing.Variables
                 .Zip(listing.Sources)
-                .Where(pair => single.Contains(pair.Second.Key))
-                .Select(pair => (pair.First, pair.Second, Followed: Followed(vault, pair.Second)))
+                .Where(pair => answering.TryGetValue(pair.Second.Key, out var answer) && answer.IsSameField(pair.Second))
+                .Select(pair => (pair.First, pair.Second, Followed: Followed(vault, pair.Second), Item: VaultItem(pair.Second, held[pair.Second.Key], matrix)))
                 .Select(found => new EnvVariableRow(this, found.Second, found.First.Value.Length, SelectedProfile, ids.GetValueOrDefault(found.Second.Key))
                 {
                     Followed = found.Followed,
                     IsBroken = broken.Contains(found.Second.Key),
                     Deleted = found.Followed?.Missing is { } missing ? InTrash(trash.Value, missing) : null,
-                    ItemIcon = IconOf(vault, found.Followed?.Source ?? found.Second.HeldBy),
+                    Item = found.Item,
+                    IsOnSeveral = held[found.Second.Key].Skip(1).Any(),
+                    ItemIcon = IconOf(vault, found.Followed?.Source ?? found.Item ?? found.Second.HeldBy),
                 }),
         ];
 
@@ -796,7 +797,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             var isSelected = string.Equals(profile, SelectedProfile, StringComparison.Ordinal);
             var variable = isSelected ? selected.GetValueOrDefault(key) : null;
             var state = known?.State ?? (variable is null ? EnvCellState.Missing : EnvCellState.Set);
-            var sources = known?.Sources ?? [];
+            var sources = known is null ? [] : Agree(known) ? [.. known.Holders.Select(holder => holder.Source.HeldBy)] : known.Sources;
 
             return new EnvProfileCell(
                 profile,
@@ -848,6 +849,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             picked => picked).ConfigureAwait(true);
         _report(unrecorded ? "The pick wasn't kept: keypaste couldn't record it in its audit log." : write.Outcome == WriteOutcome.Saved ? null : write.Problem("pick it again"));
         Reload();
+        ReturnTo(clash.Key);
     }
 
     private void Act(string key, string profile, EnvCellState state) =>
@@ -1073,6 +1075,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>Hands a row its value, and takes it away from whichever row had it.</summary>
     internal string? Reveal(EnvVariableRow row)
     {
+        if (!StillAnswers(row))
+        {
+            return null;
+        }
+
         Revealed = row;
         return Read(row);
     }
@@ -1116,6 +1123,11 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <returns>The value, or null once what went wrong was reported.</returns>
     internal string? ReadFilled(EnvVariableRow row)
     {
+        if (!StillAnswers(row))
+        {
+            return null;
+        }
+
         if (Read(row) is not { } value)
         {
             _report("That value could not be read. The vault may have locked: unlock it, then try again.");
@@ -1254,9 +1266,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
         ReplaceProblem = null;
 
-        if (row.Followed is not null)
+        if (row.Followed is not null || row.IsOnSeveral)
         {
-            // A link given a value of its own leads nowhere any more, which only its row made again says.
+            // A link given a value of its own leads nowhere any more, and items that held one value now differ, which only a row made again says.
             Replacing = null;
             ReplacementValue.Clear();
             Reload();

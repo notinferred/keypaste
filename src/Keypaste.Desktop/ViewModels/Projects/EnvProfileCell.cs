@@ -82,7 +82,7 @@ internal sealed record EnvProfileCell(
     {
         EnvCellState.Missing => $"Not set in {Profile}. Click to add it.",
         EnvCellState.Unusable when Clashes => $"{UseText.HeldWithDifferentValues(Holders.Count)}.{From}",
-        EnvCellState.Unusable => DisplayTextSanitizer.Sanitize($"keypaste run refuses this value: {string.Join("; ", Problems.Select(problem => problem.Reason))}.{From}").Text,
+        EnvCellState.Unusable => DisplayTextSanitizer.Sanitize(UseText.RunRefuses(Problems)).Text,
         _ => Sources.Count > 0 ? From.TrimStart() : null,
     };
 

@@ -1712,11 +1712,14 @@
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
   <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
+  <data name="NoLongerGivesValue" xml:space="preserve"><value>{0} no longer gives {1} in this stage, so nothing was shown or copied. Check the list, then try again.</value></data>
   <data name="ValueMissingOne" xml:space="preserve"><value>{0} value is missing.</value></data>
   <data name="ValuesMissing" xml:space="preserve"><value>{0} values are missing.</value></data>
   <data name="ValueUnusableOne" xml:space="preserve"><value>{0} value can't be used.</value></data>
   <data name="ValuesUnusable" xml:space="preserve"><value>{0} values can't be used.</value></data>
   <data name="KeypasteRunStopsBeforeItStarts" xml:space="preserve"><value>keypaste run stops before it starts.</value></data>
+  <data name="RunRefuses" xml:space="preserve"><value>{0}. keypaste run refuses it.</value></data>
+  <data name="ReasonThenReason" xml:space="preserve"><value>{0}. It {1}</value></data>
   <data name="LinksFieldReadBy" xml:space="preserve"><value>Links {0} on {1}{2}.</value></data>
   <data name="MissingWasDeleted" xml:space="preserve"><value>Missing: {0} was deleted</value></data>
   <data name="MissingNotInThisVault" xml:space="preserve"><value>Missing: {0} isn't in this vault</value></data>

@@ -55,6 +55,12 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     /// <summary>The deleted item its link needs back, while Trash holds it.</summary>
     internal RecycledEntry? Deleted { get; init; }
 
+    /// <summary>The item of the vault its value comes from; null for a value typed in the project.</summary>
+    internal EntryName? Item { get; init; }
+
+    /// <summary>Whether other items hold the variable too, so which one answers can change.</summary>
+    internal bool IsOnSeveral { get; init; }
+
     /// <summary>The icon of the item its value comes from.</summary>
     internal string ItemIcon { get; init; } = string.Empty;
 
