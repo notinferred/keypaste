@@ -500,7 +500,7 @@
                               <DataTemplate x:DataType="vm:EnvKeyRow">
                                 <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}">
                                   <Panel VerticalAlignment="Center" ToolTip.Tip="{Binding Selected.Tip}">
-                                    <ContentControl Content="{Binding Variable}" IsVisible="{Binding HasVariable}">
+                                    <ContentControl Content="{Binding Variable}" IsVisible="{Binding HasVariable}" ClipToBounds="False">
                                       <ContentControl.ContentTemplate>
                                         <DataTemplate x:DataType="vm:EnvVariableRow">
                                           <Panel>
