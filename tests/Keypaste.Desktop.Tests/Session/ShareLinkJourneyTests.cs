@@ -883,12 +883,13 @@ public sealed class ShareLinkJourneyTests : IDisposable
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
         ClosingTheMainWindowTests.Attach(lifetime);
         var quits = 0;
+        var came = 0;
         lifetime.ShutdownRequested += (_, e) =>
         {
             quits++;
             e.Cancel = true;
         };
-        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link) };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), OpenAgain = _ => { came++; return true; } };
         app.Launch(lifetime);
         var main = lifetime.MainWindow!;
         main.Show();
@@ -915,6 +916,16 @@ public sealed class ShareLinkJourneyTests : IDisposable
         WindowInput.Drain();
         Assert.Equal("This link won't open again. Quit anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
         Assert.Equal(0, quits);
+        Press(main, Visible<Button>(main, "KeepReceived"));
+
+        // The icon's Lock is pressed over another app, so its question comes in front of that.
+        main.Hide();
+        came = 0;
+        ClosingTheMainWindowTests.Item(app, AppTray.LockHeader).Command!.Press();
+        WindowInput.Drain();
+        Assert.True(main.IsVisible);
+        Assert.Equal("This link won't open again. Lock anyway?", Visible<TextBlock>(main, "ReceiveLeaveQuestion").Text);
+        Assert.Equal(1, came);
         Press(main, Visible<Button>(main, "KeepReceived"));
 
         await app.Vaults!.LockAllAsync(VaultLockReason.Idle);

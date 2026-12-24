@@ -297,6 +297,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Opening keypaste from a website's password box, on a Mac:** With the cursor in a password box in your browser, opening keypaste from the menu bar, with the search shortcut or by starting it again left its window behind the browser, and a master password typed next went into the web page. keypaste now comes in front.
+- **Open at login on a Mac:** keypaste showed its window at each login. It now starts in the menu bar with no window, as on Windows and Linux.
 - **Return held down:** Return held to choose from a menu, answer a question or pick a type stops there. It no longer goes on to copy or edit the field the keyboard returns to, which could put a password on the clipboard after Copy name.
 - **A narrower window under a question:** Narrowing the window over Trash's question or a sheet in Agents leaves the keyboard in it, where it went to the page behind.
 - **Typing over the lock screen:** While another keypaste window or a sheet is open over a locked vault, such as an agent's prompt, what you type there no longer goes into the master password's box. The box has the keyboard again once that closes.

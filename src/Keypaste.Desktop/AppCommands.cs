@@ -52,6 +52,9 @@ internal sealed class AppCommandHost
 
     internal Action? OpenWindow { get; init; }
 
+    /// <summary>Brings keypaste in front of the app in use, for what the person picks while another app has the keyboard.</summary>
+    internal Action? ComeForward { get; init; }
+
     /// <summary>Brings a waiting prompt forward through its own disarming path; false when none waits.</summary>
     internal Func<bool>? ShowPrompt { get; init; }
 
@@ -647,6 +650,7 @@ internal sealed class AppCommands : IShellMenus
 
     private void OpenVaultFromDock()
     {
+        _host.ComeForward?.Invoke();
         _host.OpenWindow?.Invoke();
         OpenVault(null);
     }

@@ -224,6 +224,59 @@ public sealed class SearchShortcutHandBackTests
             Assert.True(bar.HandsBack);
         });
 
+    /// <summary>macOS answers keypaste coming forward with the message a Dock click sends, which must not open the window over what was asked for.</summary>
+    [Fact]
+    public Task The_systems_answer_to_coming_forward_leaves_the_search_its_keyboard_and_a_Dock_click_still_opens() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var running = await Running.UnlockedAsync(fixture);
+            running.System.Press();
+            var bar = await BarAsync(running);
+            Assert.Equal(1, running.OpenedAgain);
+
+            running.Reopen();
+            WindowInput.Type(running.Main, "git");
+            Assert.Equal("git", bar.Text);
+            Assert.True(bar.HandsBack);
+
+            running.Main.Close();
+            running.Reopen();
+            Assert.True(running.Main.IsVisible, "a Dock click after the answer did not open the window");
+            Assert.Equal(1, running.OpenedAgain);
+        });
+
+    [Fact]
+    public Task Open_in_the_menu_bar_asks_Touch_ID_once_and_a_Dock_click_later_asks_again() =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
+            var clock = new ManualClock();
+            using var running = await Running.UnlockedAsync(fixture, keys: keys, options: new Options { Clock = clock });
+            await running.LockAsync();
+            running.Main.Close();
+            keys.Response = KeyOutcome.Cancelled;
+            var asked = keys.Asked;
+
+            running.App.OpenWindowAtPersonsAct();
+            await Until(() => keys.Asked == asked + 1 && !running.UnlockScreen.Busy);
+            running.Reopen();
+            WindowInput.Drain();
+            Assert.False(running.UnlockScreen.Busy);
+            Assert.Equal(asked + 1, keys.Asked);
+
+            running.Reopen();
+            await Until(() => keys.Asked == asked + 2 && !running.UnlockScreen.Busy);
+
+            // An answer that never came is not waited for.
+            running.App.OpenWindowAtPersonsAct();
+            await Until(() => keys.Asked == asked + 3 && !running.UnlockScreen.Busy);
+            clock.Advance(App.ReopenComesWithin);
+            running.Reopen();
+            await Until(() => keys.Asked == asked + 4 && !running.UnlockScreen.Busy);
+        });
+
     [Fact]
     public Task A_waiting_request_comes_forward_instead_of_the_search() =>
         HeadlessSession.On(async () =>
@@ -238,6 +291,9 @@ public sealed class SearchShortcutHandBackTests
             WindowInput.Drain();
 
             Assert.False(running.Main.IsVisible, "the search came forward over a waiting request");
+            Assert.Equal(1, running.OpenedAgain);
+            running.Reopen();
+            Assert.False(running.Main.IsVisible, "the system's answer to keypaste coming forward opened the window over the waiting request");
             AssertNothingFocused(prompt, "the prompt came forward with a control focused");
             await Until(() => IsArmed(prompt));
             Click(prompt, "Deny");
@@ -375,6 +431,11 @@ public sealed class SearchShortcutHandBackTests
                 HideApp = options.Mac ? HideCounted : null,
                 SendBehind = options.Mac ? null : _ => SentBehind++,
                 Clock = options.Clock ?? TimeProvider.System,
+                OpenAgain = _ =>
+                {
+                    OpenedAgain++;
+                    return true;
+                },
             };
             App.Launch(Lifetime);
             Lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
@@ -394,6 +455,12 @@ public sealed class SearchShortcutHandBackTests
         internal FakeClipboard Clipboard { get; } = new();
 
         internal int Hidden { get; private set; }
+
+        /// <summary>How many times keypaste had the system bring it forward.</summary>
+        internal int OpenedAgain { get; private set; }
+
+        /// <summary>The message macOS sends for a Dock click, and as its answer to keypaste coming forward.</summary>
+        internal void Reopen() => App.OnActivated(null, new ActivatedEventArgs(ActivationKind.Reopen));
 
         private void HideCounted()
         {

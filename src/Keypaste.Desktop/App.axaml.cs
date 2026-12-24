@@ -86,6 +86,8 @@ internal sealed partial class App : Application, IDisposable
     private IClassicDesktopStyleApplicationLifetime? _desktop;
     private AppTray? _tray;
     private SearchShortcut? _searchShortcut;
+    private int _ownReopens;
+    private long _openedAgainAt;
     private AppUpdates? _updates;
     private BrowserHostWatch? _browserWatch;
     private RaisedNotice? _browserTaken;
@@ -360,6 +362,7 @@ internal sealed partial class App : Application, IDisposable
         _reopen = Claim?.Listen(
             path => Dispatcher.UIThread.InvokeAsync(() =>
             {
+                ComeForwardForPerson();
                 OpenWindow();
 
                 if (path is not null && HandedLink.TryParse(path, out var link))
@@ -373,13 +376,21 @@ internal sealed partial class App : Application, IDisposable
             }).GetTask(),
             reason => Console.Error.WriteLine($"keypaste: another start of keypaste cannot reach this one: {reason}"));
 
-        // The lifetime shows its main window when it starts, so a start at login names none until Open.
-        if (!forRequest && !StartsHidden(background, _preferences))
+        // Where the system says only later what started the app, the window waits for that; Open at login passes no flag there.
+        if (!forRequest && !background && FollowStart is { } follow)
         {
-            desktop.MainWindow = _window;
+            follow(by => Dispatcher.UIThread.Post(() => ShowAtStart(by)));
         }
+        else
+        {
+            // The lifetime shows its main window when it starts, so a start at login names none until Open.
+            if (!forRequest && !StartsHidden(background, _preferences))
+            {
+                desktop.MainWindow = _window;
+            }
 
-        DockIcon?.Invoke(desktop.MainWindow is not null);
+            DockIcon?.Invoke(desktop.MainWindow is not null);
+        }
 
         // Nobody here pressed anything, so the window comes forward as for a waiting request, asking nothing (THREATS.md T-7).
         if (forRequest)
@@ -493,8 +504,15 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>Raises a window in front of the others without the keyboard, where the platform can, for a request waiting on a locked vault.</summary>
     internal Action<Window>? RaiseWithoutFocus { get; init; }
 
-    /// <summary>Gives the app its Dock icon without making it the active app; set on macOS alone, and by a test.</summary>
-    internal Action? DockIconWithoutFocus { get; init; }
+    /// <summary>
+    /// Has the system open the running app again, which brings it in front of an app whose password box has the keyboard, and says whether it
+    /// was asked; what it is given runs if the system then refuses. Set on macOS alone, and by a test. Only <see cref="ComeForwardForPerson"/>
+    /// calls it.
+    /// </summary>
+    internal Func<Action, bool>? OpenAgain { get; init; }
+
+    /// <summary>Says, once the app runs, what started it; set on macOS alone, and by a test. Elsewhere the login entry's flag says it at once.</summary>
+    internal Action<Action<StartedBy>>? FollowStart { get; init; }
 
     /// <summary>Whether a window has the keyboard, and how the unlock card takes it over another app and gives it back.</summary>
     internal IWindowKeyboard WindowKeyboard { get; init; } = new SystemWindowKeyboard();
@@ -588,14 +606,90 @@ internal sealed partial class App : Application, IDisposable
     }
 
     /// <summary>
-    /// Shows the window at an act of the person's own, a Dock click or the menu bar's or tray's Open, and where every vault is locked
+    /// Shows the window at an act of the person's own, such as the menu bar's or tray's Open, and where every vault is locked
     /// asks Windows Hello or Touch ID at once for a vault they can reopen.
     /// </summary>
     internal void OpenWindowAtPersonsAct()
     {
+        ComeForwardForPerson();
         OpenWindow();
+        WakeUnlock();
+    }
+
+    private void WakeUnlock()
+    {
         _unlock?.Wake();
         AskQuickUnlockAtOnce();
+    }
+
+    /// <summary>
+    /// Brings keypaste in front of whatever app is in use, a browser with the keyboard in a password box included. Only what the person asked
+    /// for may: Open, Generate and Settings in the menu bar's or tray's menu, its Lock and Quit when they ask a question first, the Dock's Open
+    /// vault…, the search shortcut, a second start, and a start by a person's or a script's open. A start at login never does, nor a request of
+    /// an agent's or a browser's (THREATS.md T-7), which has the unlock card, a prompt, or the window without the keyboard.
+    /// </summary>
+    /// <remarks>Asked before the window shows, since keys go to the app in use until keypaste is in front and the first showing takes far longer than the switch.</remarks>
+    private void ComeForwardForPerson()
+    {
+        if (OpenAgain is not { } openAgain)
+        {
+            return;
+        }
+
+        // Before the switch, so the Dock icon and the app's menus come with it.
+        DockIcon?.Invoke(true);
+
+        if (openAgain(() => UiThread.Post(() => _ownReopens = 0)))
+        {
+            _ownReopens = _ownReopens > 0 && Clock.GetElapsedTime(_openedAgainAt) < ReopenComesWithin ? _ownReopens + 1 : 1;
+            _openedAgainAt = Clock.GetTimestamp();
+        }
+    }
+
+    /// <summary>Shows the window once the system has said what started the app: in front only for a person's or a script's open, and not at all at a login that leaves keypaste in the menu bar.</summary>
+    private void ShowAtStart(StartedBy by)
+    {
+        if (_window is null || _desktop is null || _preferences is null)
+        {
+            return;
+        }
+
+        if (by == StartedBy.Open)
+        {
+            ComeForwardForPerson();
+        }
+
+        // A file or a link macOS handed over first has opened the window already.
+        if (!_window.IsVisible)
+        {
+            if (StartsHidden(by == StartedBy.Login, _preferences))
+            {
+                DockIcon?.Invoke(false);
+                return;
+            }
+
+            _desktop.MainWindow = _window;
+            DockIcon?.Invoke(true);
+            _window.ShowActivated = by == StartedBy.Open;
+            _window.Show();
+            _window.ShowActivated = true;
+        }
+    }
+
+    /// <summary>How long after <see cref="OpenAgain"/> the system's reopen message is taken as its echo and not as a Dock click.</summary>
+    internal static TimeSpan ReopenComesWithin { get; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Whether a reopen message only answers <see cref="ComeForwardForPerson"/>, whose caller has already opened what the person asked for.</summary>
+    private bool TakeOwnReopen()
+    {
+        if (_ownReopens == 0 || Clock.GetElapsedTime(_openedAgainAt) >= ReopenComesWithin)
+        {
+            _ownReopens = 0;
+            return false;
+        }
+
+        _ownReopens--;
+        return true;
     }
 
     /// <summary>
@@ -611,8 +705,7 @@ internal sealed partial class App : Application, IDisposable
         var fromKeypaste = _desktop?.Windows.Any(window => window is { IsVisible: true, IsActive: true }) == true;
         _windowWasShown = _window?.IsVisible == true && _window.WindowState != WindowState.Minimized;
 
-        // A Mac app pressed from the background is made active first, so what it shows comes in front of the app in use.
-        DockIcon?.Invoke(true);
+        ComeForwardForPerson();
 
         if (_vaults?.ShowPrompt() == true)
         {
@@ -740,11 +833,16 @@ internal sealed partial class App : Application, IDisposable
         }
     }
 
-    private void OnActivated(object? sender, ActivatedEventArgs e)
+    internal void OnActivated(object? sender, ActivatedEventArgs e)
     {
         if (e.Kind == ActivationKind.Reopen)
         {
-            OpenWindowAtPersonsAct();
+            // A Dock click, or another program's open: macOS is bringing the app forward itself.
+            if (!TakeOwnReopen())
+            {
+                OpenWindow();
+                WakeUnlock();
+            }
         }
         else if (e is FileActivatedEventArgs { Files: [var file, ..] } && file.TryGetLocalPath() is { } path)
         {
@@ -927,6 +1025,7 @@ internal sealed partial class App : Application, IDisposable
             Quit = Quit,
             OpenAnother = OpenAnother,
             OpenWindow = OpenWindow,
+            ComeForward = ComeForwardForPerson,
             ShowPrompt = () => _vaults?.ShowPrompt() == true,
             OpenWeb = OpenWeb,
             Hide = mac ? MacDock.Hide : null,
@@ -984,6 +1083,7 @@ internal sealed partial class App : Application, IDisposable
             // The tray's Quit can find the window hidden, and an app that could not be removed says so there.
             if (removal.IsUnfinished)
             {
+                ComeForwardForPerson();
                 OpenWindow();
             }
 
@@ -992,6 +1092,7 @@ internal sealed partial class App : Application, IDisposable
 
         if (AskedBeforeQuitting(QuitNow))
         {
+            ComeForwardForPerson();
             return;
         }
 
@@ -1158,10 +1259,13 @@ internal sealed partial class App : Application, IDisposable
     private void LockAtPersonsAct()
     {
         void Lock() => _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
-        if (!AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
+        if (AskedBeforeDroppingShare(ShareLeave.Lock, Lock))
         {
-            Lock();
+            ComeForwardForPerson();
+            return;
         }
+
+        Lock();
     }
 
     // The question is in the receive sheet, so the window comes forward to show it.
@@ -1413,6 +1517,12 @@ internal sealed partial class App : Application, IDisposable
         // A quit the system asked for, such as the Dock's, asks about a received share, a new item and an edit as Quit does; the person's Quit already asked.
         if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow))
         {
+            // A logout or a restart, which nobody may be there for, only opens the window.
+            if (AskedByPerson(e))
+            {
+                ComeForwardForPerson();
+            }
+
             e.Cancel = true;
             return;
         }
@@ -1955,7 +2065,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _desktop.MainWindow ??= _window;
-        DockIconWithoutFocus?.Invoke();
+        DockIcon?.Invoke(true);
 
         if (!_window.IsVisible)
         {
