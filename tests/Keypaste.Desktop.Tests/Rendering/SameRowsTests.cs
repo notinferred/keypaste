@@ -85,7 +85,8 @@ public sealed class SameRowsTests
             var rows = PoppedUp(window).SelectMany(Shown<Button>).Where(row => row.Classes.Contains("two")).ToList();
             Assert.Contains(rows, row => Shown<TextBlock>(row).Any(text => text.Classes.Contains("mono")));
             Assert.Contains(rows, row => !Shown<TextBlock>(row).Any(text => text.Classes.Contains("mono")));
-            Assert.All(rows, row => Assert.Equal(42, row.Bounds.Height));
+            // Lines of 18.2 and 16.8, each drawn on whole pixels, 1 apart with 5 above and below.
+            Assert.All(rows, row => Assert.Equal(5 + 19 + 1 + 17 + 5, row.Bounds.Height));
         },
         ["94-trash-confirm"] = window =>
         {
