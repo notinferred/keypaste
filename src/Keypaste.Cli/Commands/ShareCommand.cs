@@ -174,7 +174,6 @@ internal static class ShareCommand
         var print = line.GetValue(Reveal) || line.GetValue(FormerPrint);
         var json = line.GetValue(CliOptions.Json);
         var copied = false;
-        byte[]? baseline = null;
 
         // Copies or prints the link and says what was made, whether this keypaste made it or the app holding the vault did.
         int Handed(string link, ShareInfo info, ReadOnlySpan<char> generated, Func<string, string> uncopied)
@@ -187,7 +186,7 @@ internal static class ShareCommand
                     context.Stdout.WriteLine(link);
                 }
             }
-            else if (context.Clipboard.TrySet(link, out var clipboardError) != ClipboardStatus.Ok)
+            else if (context.Clipboard.TrySet(link, clearedLater: true, out var clipboardError) != ClipboardStatus.Ok)
             {
                 context.Refuse(uncopied(clipboardError));
                 return ExitCode.InternalError;
@@ -195,7 +194,6 @@ internal static class ShareCommand
             else
             {
                 copied = true;
-                baseline = ClipboardBaseline.Take(context.Clipboard);
             }
 
             Announce(context, info, endpoint, print, generated);
@@ -315,7 +313,8 @@ internal static class ShareCommand
 
         if (copied)
         {
-            context.ClipboardClear.ClearAfter(context.Clipboard, baseline, TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds), context.Stderr);
+            // A copy left behind is said, not failed: the link is made, and a script that tried again would make a second one.
+            context.ClearCopyAfter("share", TimeSpan.FromSeconds(GetCommand.DefaultTimeoutSeconds));
         }
 
         return exit;

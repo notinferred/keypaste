@@ -8,83 +8,140 @@ namespace Keypaste.Cli.Tests;
 /// The CLI's real clipboard clear, run against the fake clipboard with a clock whose deadline passes at once.
 /// </summary>
 [Trait("Level", "Unit")]
-public sealed class BlockingClearStrategyTests
+public sealed class BlockingClearStrategyTests : IDisposable
 {
+    private const string _secret = "the-copied-secret";
+
     private static readonly TimeSpan _delay = TimeSpan.FromSeconds(20);
 
-    /// <summary>Whatever the person copied while keypaste waited is theirs, and the deadline leaves it alone.</summary>
-    [Fact]
-    public void A_clipboard_the_person_replaced_during_the_wait_is_left_alone_at_the_deadline()
+    private readonly FakeClipboard _clipboard = new();
+    private readonly StringWriter _status = new(CultureInfo.InvariantCulture);
+
+    public BlockingClearStrategyTests() => _clipboard.TrySet(_secret, clearedLater: true, out _);
+
+    /// <summary>Whether the wait ends at its deadline or on Ctrl+C, which decide alike.</summary>
+    public static TheoryData<bool> Endings { get; } = [false, true];
+
+    [Theory]
+    [MemberData(nameof(Endings))]
+    public void A_clipboard_still_holding_the_secret_is_cleared(bool interrupted)
     {
-        var clipboard = new FakeClipboard();
-        Assert.Equal(ClipboardStatus.Ok, clipboard.TrySet("the-copied-secret", out _));
-        var clock = new DeadlineClock { BeforeDeadline = () => clipboard.ReplaceExternally("what-the-person-copied") };
-        using var status = new StringWriter(CultureInfo.InvariantCulture);
+        Assert.Null(Clear(interrupted));
 
-        var baseline = ClipboardBaseline.Take(clipboard);
-        new BlockingClearStrategy(clock).ClearAfter(clipboard, baseline, _delay, status);
+        Assert.Null(_clipboard.Content);
+        Assert.Equal(1, _clipboard.ClearCount);
+        Assert.Contains("Clipboard cleared.", _status.ToString(), StringComparison.Ordinal);
+    }
 
-        Assert.Equal(_delay, clock.DueTime);
-        Assert.Equal("what-the-person-copied", clipboard.Content);
-        Assert.Equal(0, clipboard.ClearCount);
-        Assert.Contains("Clipboard changed since the copy; leaving it alone.", status.ToString(), StringComparison.Ordinal);
+    /// <summary>Whatever was copied while keypaste waited stays, the same text included, since that is another copy.</summary>
+    [Theory]
+    [InlineData("what-the-person-copied", false)]
+    [InlineData("what-the-person-copied", true)]
+    [InlineData(_secret, false)]
+    [InlineData(_secret, true)]
+    public void Something_copied_during_the_wait_is_left_alone(string copied, bool interrupted)
+    {
+        Assert.Null(Clear(interrupted, () => _clipboard.ReplaceExternally(copied)));
+
+        Assert.Equal(copied, _clipboard.Content);
+        Assert.Equal(0, _clipboard.ClearCount);
+        Assert.Contains("Clipboard changed since the copy; leaving it alone.", _status.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Endings))]
+    public void A_clipboard_the_system_cannot_judge_is_cleared(bool interrupted)
+    {
+        _clipboard.CannotSay = true;
+
+        Assert.Null(Clear(interrupted));
+
+        Assert.Null(_clipboard.Content);
     }
 
     [Fact]
-    public void A_clipboard_still_holding_the_secret_is_cleared_at_the_deadline()
+    public void A_refused_clear_is_tried_again()
     {
-        var clipboard = new FakeClipboard();
-        Assert.Equal(ClipboardStatus.Ok, clipboard.TrySet("the-copied-secret", out _));
-        var clock = new DeadlineClock();
-        using var status = new StringWriter(CultureInfo.InvariantCulture);
+        _clipboard.RefusedClears = 3;
 
-        var baseline = ClipboardBaseline.Take(clipboard);
-        new BlockingClearStrategy(clock).ClearAfter(clipboard, baseline, _delay, status);
+        Assert.Null(Clear());
 
-        Assert.NotNull(baseline);
-        Assert.Null(clipboard.Content);
-        Assert.Equal(1, clipboard.ClearCount);
-        Assert.Contains("Clipboard cleared.", status.ToString(), StringComparison.Ordinal);
+        Assert.Null(_clipboard.Content);
+        Assert.Contains("Clipboard cleared.", _status.ToString(), StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// A read-back that failed straight after the copy leaves no baseline, and the deadline's check clears anyway
-    /// rather than leaving the secret on the clipboard.
-    /// </summary>
     [Fact]
-    public void A_copy_whose_first_read_back_failed_is_cleared_at_the_deadline()
+    public void Something_copied_between_two_tries_is_left_alone()
     {
-        var clipboard = new FakeClipboard();
-        Assert.Equal(ClipboardStatus.Ok, clipboard.TrySet("the-copied-secret", out _));
-        clipboard.FailingReads = 1;
-        var counted = new ReadCountingClipboard(clipboard);
-        using var status = new StringWriter(CultureInfo.InvariantCulture);
+        _clipboard.RefusedClears = 1;
+        _clipboard.OnRefusedClear = () => _clipboard.ReplaceExternally("what-the-person-copied");
 
-        var baseline = ClipboardBaseline.Take(counted);
-        new BlockingClearStrategy(new DeadlineClock()).ClearAfter(counted, baseline, _delay, status);
+        Assert.Null(Clear());
 
-        Assert.Null(baseline);
-        Assert.Equal(2, counted.Reads);
-        Assert.Null(clipboard.Content);
-        Assert.Equal(1, clipboard.ClearCount);
-        Assert.Contains("Clipboard cleared.", status.ToString(), StringComparison.Ordinal);
+        Assert.Equal("what-the-person-copied", _clipboard.Content);
     }
 
-    /// <summary>A clock whose timers fire as soon as they are made, so the wait ends at its deadline and never on an interrupt.</summary>
+    /// <summary>The tries end, and a clear that never worked is never reported as done.</summary>
+    [Fact]
+    public void A_clear_refused_every_time_gives_its_reason()
+    {
+        _clipboard.RefusedClears = int.MaxValue;
+
+        Assert.Equal("another program is holding the clipboard", Clear());
+
+        Assert.Equal(_secret, _clipboard.Content);
+        Assert.Equal(int.MaxValue - 10, _clipboard.RefusedClears);
+        Assert.DoesNotContain("cleared", _status.ToString(), StringComparison.Ordinal);
+    }
+
+    public void Dispose() => _status.Dispose();
+
+    private string? Clear(bool interrupted = false, Action? duringTheWait = null)
+    {
+        var clock = new DeadlineClock { BeforeDeadline = duringTheWait, Held = interrupted };
+        var strategy = new BlockingClearStrategy(clock, interrupt =>
+        {
+            clock.OnHeld = interrupt;
+            return new StringWriter(CultureInfo.InvariantCulture);
+        });
+
+        var failure = strategy.ClearAfter(_clipboard, _delay, _status);
+
+        Assert.Equal(_delay, clock.FirstDueTime);
+        return failure;
+    }
+
+    /// <summary>A clock whose timers fire as soon as they are made, or whose first never does and is interrupted instead.</summary>
     private sealed class DeadlineClock : TimeProvider
     {
-        /// <summary>Runs during the wait, before the deadline fires, so a test can change the clipboard underneath.</summary>
+        /// <summary>Runs during the wait, before it ends, so a test can change the clipboard underneath.</summary>
         internal Action? BeforeDeadline { get; init; }
 
-        /// <summary>The delay the last timer was made with.</summary>
-        internal TimeSpan? DueTime { get; private set; }
+        /// <summary>Whether the first timer never fires.</summary>
+        internal bool Held { get; init; }
+
+        /// <summary>What interrupts the wait the held timer counts.</summary>
+        internal Action? OnHeld { get; set; }
+
+        /// <summary>The delay the first timer was made with.</summary>
+        internal TimeSpan? FirstDueTime { get; private set; }
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
             ArgumentNullException.ThrowIfNull(callback);
 
-            DueTime = dueTime;
-            BeforeDeadline?.Invoke();
+            if (FirstDueTime is null)
+            {
+                FirstDueTime = dueTime;
+                BeforeDeadline?.Invoke();
+
+                if (Held)
+                {
+                    OnHeld!();
+                    return new FiredTimer();
+                }
+            }
+
             callback(state);
             return new FiredTimer();
         }
@@ -99,21 +156,5 @@ public sealed class BlockingClearStrategyTests
 
             public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         }
-    }
-
-    /// <summary>Counts read-backs, so a test can tell the deadline's check ran rather than an unconditional clear.</summary>
-    private sealed class ReadCountingClipboard(FakeClipboard inner) : IClipboard
-    {
-        internal int Reads { get; private set; }
-
-        public ClipboardStatus TrySet(string text, out string error) => inner.TrySet(text, out error);
-
-        public ClipboardStatus TryReadHash(out byte[] sha256, out string error)
-        {
-            Reads++;
-            return inner.TryReadHash(out sha256, out error);
-        }
-
-        public ClipboardStatus TryClear(out string error) => inner.TryClear(out error);
     }
 }

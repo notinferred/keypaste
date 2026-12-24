@@ -227,6 +227,7 @@ Paths are in `src/Keypaste.Core/`.
 | Concern | Files |
 |---|---|
 | CLI verbs, one class each | `Cli/Commands/` |
+| A terminal's copy and its clear: one `IClipboard` a system, deciding by Core's `ClipboardClear` | `Cli/Clipboard/` |
 | Verb tree, dispatch | `Cli/CliApp.cs` |
 | Exit codes, the numbers scripts branch on | `Cli/ExitCode.cs` |
 | Resolving the vault | `Cli/VaultLocator.cs` |

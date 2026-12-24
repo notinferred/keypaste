@@ -5,7 +5,7 @@ using Keypaste.Core.Clipboard;
 namespace Keypaste.Cli.Clipboard;
 
 /// <summary>
-/// Waits in the foreground, then clears the clipboard if it still holds our secret.
+/// Waits in the foreground, then clears the clipboard if it still holds keypaste's copy.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,138 +17,146 @@ namespace Keypaste.Cli.Clipboard;
 /// </para>
 /// <para>
 /// <b>What no design here survives: SIGKILL.</b> <c>kill -9</c>, End Task, a power cut or an OOM
-/// kill leaves the password on the clipboard until something overwrites it. Two further gaps
-/// belong in the same breath: on X11 and Wayland the secret also lives in the forked
-/// <c>wl-copy</c>/<c>xclip</c> daemon, because those clipboards are owner-served; and Windows
-/// clipboard history keeps a copy that clearing does not remove.
+/// kill leaves the password on the clipboard until something overwrites it.
 /// </para>
 /// </remarks>
 internal sealed class BlockingClearStrategy : IClipboardClearStrategy
 {
-    private readonly TimeProvider _clock;
+    private const int _tries = 10;
 
-    internal BlockingClearStrategy(TimeProvider clock)
+    // Windows gives a program about five seconds once its terminal closes.
+    private static readonly TimeSpan _closingLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan _betweenTries = TimeSpan.FromMilliseconds(200);
+
+    private readonly TimeProvider _clock;
+    private readonly Func<Action, IDisposable> _onInterrupt;
+
+    /// <param name="clock">Counts the wait.</param>
+    /// <param name="onInterrupt">Calls an action on Ctrl+C and whatever else ends a command, until disposed; a test interrupts by itself.</param>
+    internal BlockingClearStrategy(TimeProvider clock, Func<Action, IDisposable>? onInterrupt = null)
     {
         _clock = clock;
+        _onInterrupt = onInterrupt ?? (interrupted => new Interrupts(interrupted));
     }
 
     /// <inheritdoc/>
-    public void ClearAfter(
-        IClipboard clipboard,
-        byte[]? expectedHash,
-        TimeSpan delay,
-        TextWriter status)
+    public string? ClearAfter(IClipboard clipboard, TimeSpan delay, TextWriter status)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(status);
 
-        using var interrupted = new ManualResetEventSlim(false);
+        using var over = new ManualResetEventSlim(false);
+        using var interrupts = _onInterrupt(over.Set);
 
-        // Both routes, because neither covers everything: CancelKeyPress catches Ctrl+C and
-        // Ctrl+Break, the POSIX registrations add kill, container stop, systemd, the terminal
-        // closing and SSH dropping. Handlers only set the event — spawning a subprocess from a
-        // signal handler races a teardown keypaste does not control.
-        void OnCancel(object? sender, ConsoleCancelEventArgs e)
+        status.WriteLine(string.Format(
+            CultureInfo.InvariantCulture,
+            "Copied to clipboard. Clearing in {0}s (Ctrl+C to clear now).",
+            (int)delay.TotalSeconds));
+
+        Wait(delay, over);
+        return TakeBack(clipboard, status);
+    }
+
+    /// <summary>Clears keypaste's copy, trying again while the system refuses, and leaves anything copied since.</summary>
+    private string? TakeBack(IClipboard clipboard, TextWriter status)
+    {
+        var began = _clock.GetTimestamp();
+
+        for (var tried = 1; ; tried++)
         {
-            e.Cancel = true;
-            interrupted.Set();
-        }
-
-        Console.CancelKeyPress += OnCancel;
-        var signals = RegisterSignals(interrupted);
-
-        try
-        {
-            status.WriteLine(string.Format(
-                CultureInfo.InvariantCulture,
-                "Copied to clipboard. Clearing in {0}s (Ctrl+C to clear now).",
-                (int)delay.TotalSeconds));
-
-            var deadlinePassed = WaitForDeadline(delay, interrupted);
-
-            // On the interrupt path the read-back is skipped and the clear is unconditional: a
-            // Windows console control handler gets only a couple of seconds before the process
-            // is killed anyway, and "cleared something the user copied since" beats "left a
-            // password on the clipboard".
-            Clear(clipboard, expectedHash, verify: deadlinePassed, status);
-        }
-        finally
-        {
-            Console.CancelKeyPress -= OnCancel;
-            foreach (var registration in signals)
+            // Asked again before each try, since something can be copied between two.
+            if (!ClipboardClear.Should(clipboard.IsStillOurs()))
             {
-                registration.Dispose();
+                status.WriteLine("Clipboard changed since the copy; leaving it alone.");
+                return null;
             }
+
+            if (clipboard.TryClear(out var error) == ClipboardStatus.Ok)
+            {
+                status.WriteLine("Clipboard cleared.");
+                return null;
+            }
+
+            if (tried == _tries || _clock.GetElapsedTime(began) >= _closingLimit)
+            {
+                return error;
+            }
+
+            using var next = new ManualResetEventSlim(false);
+            Wait(_betweenTries, next);
         }
     }
 
-    /// <summary>Waits until the delay runs out or an interrupt arrives.</summary>
-    /// <returns><see langword="true"/> when the delay ran out, <see langword="false"/> when an interrupt ended the wait.</returns>
-    private bool WaitForDeadline(TimeSpan delay, ManualResetEventSlim interrupted)
+    /// <summary>Waits until <paramref name="delay"/> has passed or <paramref name="over"/> is set.</summary>
+    private void Wait(TimeSpan delay, ManualResetEventSlim over)
     {
-        var deadlinePassed = false;
-
         // TimeProvider rather than Thread.Sleep, so a fake clock makes the wait instant in tests.
         using var timer = _clock.CreateTimer(
-            _ =>
-            {
-                deadlinePassed = true;
-                interrupted.Set();
-            },
+            _ => over.Set(),
             null,
             delay,
             System.Threading.Timeout.InfiniteTimeSpan);
 
-        interrupted.Wait();
-        return deadlinePassed;
+        over.Wait();
     }
 
-    private static void Clear(
-        IClipboard clipboard,
-        byte[]? expectedHash,
-        bool verify,
-        TextWriter status)
+    /// <summary>Everything that asks a waiting command to end, turned into an early clear.</summary>
+    /// <remarks>
+    /// Both routes, because neither covers everything: CancelKeyPress catches Ctrl+C and Ctrl+Break, the POSIX registrations
+    /// add kill, container stop, systemd, the terminal closing and SSH dropping. A handler only says so, and the clear runs
+    /// on the command's own thread.
+    /// </remarks>
+    private sealed class Interrupts : IDisposable
     {
-        if (verify)
+        private readonly Action _interrupted;
+        private readonly List<PosixSignalRegistration> _signals = [];
+        private readonly TaskCompletionSource _cleared = new();
+
+        internal Interrupts(Action interrupted)
         {
-            var read = clipboard.TryReadHash(out var current, out _);
+            _interrupted = interrupted;
+            Console.CancelKeyPress += OnCancel;
 
-            // The decision is Keypaste.Core.Clipboard.ClipboardClear.Should, not a copy of it: the
-            // desktop app waits entirely differently and must still reach the same conclusion.
-            // A baseline that could not be read is a failed read-back too, so it clears anyway.
-            if (!ClipboardClear.Should(read == ClipboardStatus.Ok && expectedHash is not null, current, expectedHash ?? []))
+            foreach (var signal in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP })
             {
-                status.WriteLine("Clipboard changed since the copy; leaving it alone.");
-                return;
-            }
-        }
-
-        var cleared = clipboard.TryClear(out var error);
-        status.WriteLine(cleared == ClipboardStatus.Ok
-            ? "Clipboard cleared."
-            : $"Could not clear the clipboard: {error}");
-    }
-
-    private static List<PosixSignalRegistration> RegisterSignals(ManualResetEventSlim interrupted)
-    {
-        List<PosixSignalRegistration> registrations = [];
-
-        foreach (var signal in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP })
-        {
-            try
-            {
-                registrations.Add(PosixSignalRegistration.Create(signal, context =>
+                try
                 {
-                    context.Cancel = true;
-                    interrupted.Set();
-                }));
-            }
-            catch (PlatformNotSupportedException)
-            {
-                // One fewer route to the same handler is not an error.
+                    _signals.Add(PosixSignalRegistration.Create(signal, OnSignal));
+                }
+                catch (PlatformNotSupportedException)
+                {
+                    // One fewer route to the same handler is not an error.
+                }
             }
         }
 
-        return registrations;
+        public void Dispose()
+        {
+            _cleared.SetResult();
+            Console.CancelKeyPress -= OnCancel;
+
+            foreach (var registration in _signals)
+            {
+                registration.Dispose();
+            }
+        }
+
+        private void OnCancel(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            _interrupted();
+        }
+
+        private void OnSignal(PosixSignalContext context)
+        {
+            context.Cancel = true;
+            _interrupted();
+
+            // Windows ends the program as soon as a handler for its closing terminal returns, cancelled or not.
+            if (OperatingSystem.IsWindows() && context.Signal is not PosixSignal.SIGINT)
+            {
+                _cleared.Task.Wait(_closingLimit);
+            }
+        }
     }
 }

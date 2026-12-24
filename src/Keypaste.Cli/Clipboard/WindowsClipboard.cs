@@ -1,10 +1,11 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Keypaste.Cli.Clipboard;
 
 /// <summary>
-/// Writes to the Windows clipboard with the formats that opt a value out of Clipboard History
-/// and Cloud Clipboard.
+/// The Windows clipboard, written with the formats that opt a value out of Clipboard History and Cloud Clipboard,
+/// and with a mark that tells this copy from every other.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -30,7 +31,7 @@ namespace Keypaste.Cli.Clipboard;
 /// peer machine nothing here can reach.
 /// </para>
 /// </remarks>
-internal sealed class WindowsClipboardWriter
+internal sealed class WindowsClipboard : IClipboard
 {
     /// <summary>Unicode text. The only format here a paste target actually reads.</summary>
     private const uint _cfUnicodeText = 13;
@@ -50,37 +51,50 @@ internal sealed class WindowsClipboardWriter
         "CanUploadToCloudClipboard",
     ];
 
-    private readonly IWin32Clipboard _win32;
+    /// <summary>The format that holds a number of this copy's own, which any later copy takes away with the rest.</summary>
+    /// <remarks>
+    /// Not the clipboard's sequence number: that also moves when a program first asks for a format Windows or the owner has yet
+    /// to render, and a paste mistaken for a new copy would leave the secret behind.
+    /// </remarks>
+    internal const string CopyMarkName = "keypaste.Copy";
 
-    internal WindowsClipboardWriter(IWin32Clipboard win32)
+    private const string _held = "another program is holding the clipboard";
+
+    private readonly IWin32Clipboard _win32;
+    private uint _markFormat;
+    private byte[]? _mark;
+
+    internal WindowsClipboard(IWin32Clipboard win32)
     {
         _win32 = win32;
     }
 
-    /// <summary>Puts <paramref name="text"/> on the clipboard, opted out of history.</summary>
-    internal bool TrySet(string text, out string error)
+    /// <inheritdoc/>
+    public ClipboardStatus TrySet(string text, bool clearedLater, out string error)
     {
         ArgumentNullException.ThrowIfNull(text);
         error = string.Empty;
+        _mark = null;
 
         // Registration happens before the clipboard is opened. It does not need the clipboard,
         // and doing it inside would hold the clipboard open across calls that can fail for
         // reasons having nothing to do with us.
-        var formats = new uint[OptOutFormatNames.Length];
-        for (var i = 0; i < OptOutFormatNames.Length; i++)
+        string[] names = [.. OptOutFormatNames, CopyMarkName];
+        var formats = new uint[names.Length];
+        for (var i = 0; i < names.Length; i++)
         {
-            formats[i] = _win32.RegisterFormat(OptOutFormatNames[i]);
+            formats[i] = _win32.RegisterFormat(names[i]);
             if (formats[i] == 0)
             {
-                error = $"could not register the clipboard format {OptOutFormatNames[i]}";
-                return false;
+                error = $"could not register the clipboard format {names[i]}";
+                return ClipboardStatus.Failed;
             }
         }
 
         if (!_win32.Open())
         {
-            error = "another program is holding the clipboard";
-            return false;
+            error = _held;
+            return ClipboardStatus.Failed;
         }
 
         try
@@ -88,7 +102,7 @@ internal sealed class WindowsClipboardWriter
             if (!_win32.Empty())
             {
                 error = "could not empty the clipboard";
-                return false;
+                return ClipboardStatus.Failed;
             }
 
             // Null-terminated UTF-16, which is what CF_UNICODETEXT means by a string.
@@ -96,24 +110,32 @@ internal sealed class WindowsClipboardWriter
             if (!_win32.SetData(_cfUnicodeText, bytes))
             {
                 error = "could not write the text to the clipboard";
-                return false;
+                return ClipboardStatus.Failed;
             }
 
+            // The text is on the clipboard before its marks. If one fails, empty it rather than leave a password that
+            // Win+V records or that no clear would know as keypaste's: a failed copy is only an inconvenience.
             // A DWORD 1 for the exclusion, DWORD 0 for the two opt-outs. Microsoft's contract is
             // presence for the first and a zero value for the others.
             if (!_win32.SetData(formats[0], BitConverter.GetBytes(1u))
                 || !_win32.SetData(formats[1], BitConverter.GetBytes(0u))
                 || !_win32.SetData(formats[2], BitConverter.GetBytes(0u)))
             {
-                // The text is already on the clipboard and the markers are not. Empty it rather
-                // than leaving a recordable password behind: a failed copy is an inconvenience,
-                // and a copy that lands in Win+V is the defect this class exists to prevent.
                 _win32.Empty();
                 error = "could not mark the clipboard value as excluded from history";
-                return false;
+                return ClipboardStatus.Failed;
             }
 
-            return true;
+            var mark = RandomNumberGenerator.GetBytes(16);
+            if (!_win32.SetData(formats[3], mark))
+            {
+                _win32.Empty();
+                error = "could not mark the clipboard value as keypaste's copy";
+                return ClipboardStatus.Failed;
+            }
+
+            (_markFormat, _mark) = (formats[3], mark);
+            return ClipboardStatus.Ok;
         }
         finally
         {
@@ -124,20 +146,51 @@ internal sealed class WindowsClipboardWriter
         }
     }
 
-    /// <summary>Empties the clipboard.</summary>
+    /// <inheritdoc/>
+    public bool? IsStillOurs()
+    {
+        if (_mark is null)
+        {
+            return null;
+        }
+
+        if (_win32.HasFormat(_markFormat) is not true and var absent)
+        {
+            return absent;
+        }
+
+        if (!_win32.Open())
+        {
+            return null;
+        }
+
+        try
+        {
+            // Windows may round a block up, so only the mark's own length is compared.
+            return _win32.GetData(_markFormat) is { } found && found.Length >= _mark.Length
+                ? found.AsSpan(0, _mark.Length).SequenceEqual(_mark)
+                : null;
+        }
+        finally
+        {
+            _win32.Close();
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>
     /// Emptying rather than overwriting with a blank value, which is what KeePassXC changed to in
     /// 2.7.5. Overwriting puts a new entry on the clipboard, and on a machine with history that
     /// is one more thing to have recorded.
     /// </remarks>
-    internal bool TryClear(out string error)
+    public ClipboardStatus TryClear(out string error)
     {
         error = string.Empty;
 
         if (!_win32.Open())
         {
-            error = "another program is holding the clipboard";
-            return false;
+            error = _held;
+            return ClipboardStatus.Failed;
         }
 
         try
@@ -145,10 +198,10 @@ internal sealed class WindowsClipboardWriter
             if (!_win32.Empty())
             {
                 error = "could not empty the clipboard";
-                return false;
+                return ClipboardStatus.Failed;
             }
 
-            return true;
+            return ClipboardStatus.Ok;
         }
         finally
         {

@@ -214,18 +214,18 @@ public sealed class VerbTests
 
         Assert.Equal(ExitCode.Success, exit);
         Assert.Null(harness.ClearStrategy.RequestedDelay);
+        Assert.False(harness.Clipboard.ClearedLater);
     }
 
     /// <summary>
-    /// A clipboard that could not be read back straight after the copy has no baseline to compare,
-    /// and is cleared anyway rather than left holding the secret.
+    /// A clipboard whose system can't say whether it still holds the copy is cleared rather than left holding the secret.
     /// </summary>
     [Fact]
-    public void Get_AClipboardThatCouldNotBeReadBackAfterTheCopy_IsStillCleared()
+    public void Get_WhenTheSystemCannotSayWhatTheClipboardHolds_IsStillCleared()
     {
         using var harness = new CliHarness();
         harness.SeedVault(Master, ("solo", "solo-secret"));
-        harness.Clipboard.FailingReads = 1;
+        harness.Clipboard.CannotSay = true;
 
         harness.Prompt.Enqueue(Master);
         var exit = harness.Run("get", "solo", "--vault", harness.VaultPath);
@@ -233,6 +233,23 @@ public sealed class VerbTests
         Assert.Equal(ExitCode.Success, exit);
         Assert.True(harness.ClearStrategy.Cleared);
         Assert.Null(harness.Clipboard.Content);
+    }
+
+    /// <summary>A secret that may still be on the clipboard is said and fails the command, never reported as cleared.</summary>
+    [Fact]
+    public void Get_AClipboardThatCouldNotBeCleared_FailsAndSaysTheCopyMayStillBeThere()
+    {
+        using var harness = new CliHarness();
+        harness.SeedVault(Master, ("solo", "solo-secret"));
+        harness.Clipboard.RefusedClears = 1;
+
+        harness.Prompt.Enqueue(Master);
+        var exit = harness.Run("get", "solo", "--vault", harness.VaultPath);
+
+        Assert.Equal(ExitCode.InternalError, exit);
+        Assert.Contains("keypaste get: could not clear the clipboard: another program is holding the clipboard. The copy may still be on it", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("Clipboard cleared", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("solo-secret", harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>The clipboard wait holds only the copied value: the vault is closed and the master password zeroed before it starts.</summary>

@@ -157,16 +157,27 @@ public sealed class ShareVerbTests : IDisposable
         Assert.DoesNotContain(key, Audit(), StringComparison.Ordinal);
     }
 
-    /// <summary>The link carries the key, so a clipboard that could not be read back straight after the copy is cleared anyway.</summary>
+    /// <summary>The link carries the key, so a clipboard whose system cannot say whether it still holds the link is cleared anyway.</summary>
     [Fact]
-    public void Share_ALinkWhoseClipboardCouldNotBeReadBack_IsStillCleared()
+    public void Share_WhenTheSystemCannotSayWhatTheClipboardHolds_TheLinkIsStillCleared()
     {
-        _cli.Clipboard.FailingReads = 1;
+        _cli.Clipboard.CannotSay = true;
 
         _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY"));
 
         Assert.True(_cli.ClearStrategy.Cleared);
         Assert.Null(_cli.Clipboard.Content);
+    }
+
+    [Fact]
+    public void Share_ALinkThatCouldNotBeCleared_IsStillMadeAndSaysTheCopyMayStillBeThere()
+    {
+        _cli.Clipboard.RefusedClears = 1;
+
+        _cli.AssertExit(ExitCode.Success, Share("env/acme-api/STRIPE_KEY"));
+
+        Assert.Contains("keypaste share: could not clear the clipboard", _cli.Err, StringComparison.Ordinal);
+        Assert.Contains("The copy may still be on it", _cli.Err, StringComparison.Ordinal);
     }
 
     [Fact]
