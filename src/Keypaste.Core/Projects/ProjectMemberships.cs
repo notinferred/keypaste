@@ -109,7 +109,7 @@ public sealed class ProjectMemberships
         return !_items.Value.TryGetValue(item, out var held) || !held.Named.Any(named => string.Equals(named.Project, project, StringComparison.Ordinal)
                 && (stage is null || string.Equals(named.Environment, stage, StringComparison.Ordinal)))
             ? StageMembership.NotIn
-            : IsNew(held) ? StageMembership.Member : StageMembership.Asks;
+            : held.IsNew ? StageMembership.Member : StageMembership.Asks;
     }
 
     /// <summary>
@@ -186,7 +186,7 @@ public sealed class ProjectMemberships
 
             if (projects.Count == 0 && !held.EveryLink.Any(link => link.Named == named))
             {
-                Add(string.Empty, named.ToString(), new ItemPlace(null, null, named.Project, named.Environment, IsNew(held) ? StageMembership.Member : StageMembership.Asks));
+                Add(string.Empty, named.ToString(), new ItemPlace(null, null, named.Project, named.Environment, held.IsNew ? StageMembership.Member : StageMembership.Asks));
             }
 
             foreach (var project in projects)
@@ -201,6 +201,17 @@ public sealed class ProjectMemberships
                 if (stages.Count == 0)
                 {
                     Add(project.Key, named.Environment, new ItemPlace(project.Id, null, named.Project, named.Environment, OfNewTag(held, named)));
+                }
+            }
+        }
+
+        foreach (var lost in held.Lost)
+        {
+            foreach (var project in _places.LiveNamed(lost.Project))
+            {
+                foreach (var stage in project.LiveStages(lost.Environment))
+                {
+                    Add(project.Key, stage.Key, new ItemPlace(project.Id, stage.Id, lost.Project, lost.Environment, StageMembership.Left));
                 }
             }
         }
@@ -231,8 +242,10 @@ public sealed class ProjectMemberships
                 links.Add(link with { State = IsTagged(item, link) ? LinkState.Ask : LinkState.Left });
             }
 
-            links.AddRange(item.Named.Where(named => !links.Exists(link => link.Named == named)).Select(named => Link(item, named, LinkState.Ask)).OfType<ItemLink>());
-            return new ItemIdentity(item.Uuid, Math.Max(item.Identity?.Number ?? 0, item.EarlierNumber), links);
+            links.AddRange(item.Named.Where(named => !links.Exists(link => link.Named == named)).Select(named => Link(named, TagFor(item, named), LinkState.Ask)).OfType<ItemLink>());
+            links.AddRange(item.Lost.Select(lost => Link(lost, $"{ProjectTag.Prefix}{lost}".Replace('/', ':'), LinkState.Left)).OfType<ItemLink>());
+            ItemIdentity settled = new(item.Uuid, Math.Max(item.Identity?.Number ?? 0, item.EarlierNumber), links);
+            return ItemIdentity.Same(item.Identity, settled) ? null : settled;
         }
 
         if (item.Identity is not null)
@@ -245,7 +258,7 @@ public sealed class ProjectMemberships
             var joins = OfNewTag(item, named, founding) == StageMembership.Member;
 
             // While two projects share the name the question stays open by itself, and answers itself once one is renamed.
-            if (_places.LiveNamed(named.Project).Count == 1 && Link(item, named, joins ? LinkState.Member : LinkState.Ask) is { } link && (!joins || link.Stage.Length > 0))
+            if (_places.LiveNamed(named.Project).Count == 1 && Link(named, TagFor(item, named), joins ? LinkState.Member : LinkState.Ask) is { } link && (!joins || link.Stage.Length > 0))
             {
                 links.Add(link);
             }
@@ -260,9 +273,9 @@ public sealed class ProjectMemberships
             ? project.Stages.FirstOrDefault(stage => string.Equals(stage.Key, _places.KeyOf(link.Stage), StringComparison.Ordinal))
             : link.Named is { } named && project.LiveStages(named.Environment) is [var only, ..] ? only : null;
 
-    private ItemLink? Link(IdentifiedItem item, ProjectMembership named, LinkState state) =>
+    private ItemLink? Link(ProjectMembership named, string tag, LinkState state) =>
         _places.LiveNamed(named.Project) is [var project, ..]
-            ? new ItemLink(project.Id, project.LiveStages(named.Environment) is [var stage, ..] ? stage.Id : string.Empty, TagFor(item, named), state)
+            ? new ItemLink(project.Id, project.LiveStages(named.Environment) is [var stage, ..] ? stage.Id : string.Empty, tag, state)
             : null;
 
     /// <summary>The tag of an item that names a project's stage, as the item spells it.</summary>
@@ -281,6 +294,11 @@ public sealed class ProjectMemberships
         if (place is not { IsLive: true } || (stage is not null && stagePlace is not { IsLive: true }))
         {
             return found;
+        }
+
+        if (item.Lost.Any(lost => place.IsNamed(lost.Project) && (stagePlace is null || stagePlace.Names.Contains(lost.Environment, StringComparer.Ordinal))))
+        {
+            found = Strictest(found, StageMembership.Left);
         }
 
         return item.Named
@@ -315,15 +333,12 @@ public sealed class ProjectMemberships
 
     /// <summary>What a tag no link explains makes the item: a member of a project that has members, when nothing suggests a link was lost.</summary>
     private StageMembership OfNewTag(IdentifiedItem item, ProjectMembership named, IReadOnlySet<string>? founding = null) =>
-        IsNew(item)
+        item.IsNew
         && _places.LiveNamed(named.Project) is [var project]
         && project.LiveStages(named.Environment).Count <= 1
         && (founding?.Contains(project.Key) == true || _peopled.Value.Contains(project.Key))
             ? StageMembership.Member
             : StageMembership.Asks;
-
-    /// <summary>Whether an item never held a link, as far as it can tell: no version keeps one, and another app editing it left keypaste's other hidden data in place.</summary>
-    private static bool IsNew(IdentifiedItem item) => item.Identity is null && item.EarlierIdentities.Count == 0 && (!item.HasHistory || item.HoldsKeypasteData);
 
     private static bool IsTagged(IdentifiedItem item, ItemLink link) => link.Named is { } named && item.Named.Contains(named);
 

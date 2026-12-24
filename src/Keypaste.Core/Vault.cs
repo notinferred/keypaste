@@ -601,7 +601,10 @@ public sealed class Vault : IDisposable
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
                 var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
 
-                if (report is { TookFromOpenCopy: true } || converted)
+                // Then what the merged records and links leave to be joined or asked, before a save writes over the signs of it.
+                var settled = outcome == VaultMergeOutcome.Merged && file._interop.SettleProjects();
+
+                if (report is { TookFromOpenCopy: true } || converted || settled)
                 {
                     file._pending = true;
                     file._changes++;
@@ -1914,7 +1917,7 @@ public sealed class Vault : IDisposable
 
                 if (removed && item is not null)
                 {
-                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, [(field, null)], _interop.WriteProjectRecord);
+                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, [(field, null)], Clock.GetUtcNow(), _interop.WriteProjectRecord);
                 }
 
                 return removed;
@@ -1968,7 +1971,7 @@ public sealed class Vault : IDisposable
 
                 if (result.Outcome == ItemEditOutcome.Edited && item is not null && fields.Count > 0)
                 {
-                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, _interop.WriteProjectRecord);
+                    Projects.ProjectRecords.FollowFieldEdits(_interop.ReadProjectRecords(), item, fields, Clock.GetUtcNow(), _interop.WriteProjectRecord);
                 }
 
                 return result;

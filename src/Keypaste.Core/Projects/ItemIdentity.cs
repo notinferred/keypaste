@@ -23,6 +23,10 @@ internal enum LinkState
 /// <param name="State">What the link says.</param>
 internal sealed record ItemLink(string Project, string Stage, string Tag, LinkState State)
 {
+    /// <summary>Whether another link is to the same stage by the same tag, whatever either says.</summary>
+    internal bool IsAt(ItemLink other) =>
+        string.Equals(Project, other.Project, StringComparison.Ordinal) && string.Equals(Stage, other.Stage, StringComparison.Ordinal) && string.Equals(Tag, other.Tag, StringComparison.Ordinal);
+
     /// <summary>The project and stage the tag names, or null when it is no project tag.</summary>
     internal ProjectMembership? Named { get; } =
         ProjectTag.Read(Tag) is { Kind: ProjectTagKind.Member } read ? new ProjectMembership(read.Project!, read.Environment!) : null;
@@ -121,6 +125,69 @@ internal sealed record ItemIdentity(string Item, long Number, IReadOnlyList<Item
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
+    /// <summary>
+    /// The links of an item both copies of a vault hold, whichever is merged into which. The higher number wins where only one copy's
+    /// links changed since <paramref name="shared"/>, and links equal but for undated ones are joined; a link the copies state
+    /// differently asks. A number that went down where one copy descends from the other shows links another app put back or wiped, so
+    /// they ask too.
+    /// </summary>
+    /// <param name="chosen">The item in the copy whose tags the merge took, as that copy held it.</param>
+    /// <param name="other">The item in the other copy.</param>
+    /// <param name="tags">The merged item's tags.</param>
+    /// <param name="bothChanged">Whether both copies changed the item.</param>
+    /// <param name="shared">The number of the latest version both copies hold, or -1 for none.</param>
+    /// <returns>The merged links, or null when neither copy keeps any.</returns>
+    internal static ItemIdentity? Merged(IdentifiedItem chosen, IdentifiedItem other, IReadOnlyList<string> tags, bool bothChanged, long shared)
+    {
+        if (other.Identity is not { } theirs)
+        {
+            return chosen.Identity;
+        }
+
+        if (chosen.Identity is not { } mine)
+        {
+            return chosen.IsNew ? theirs : Questioned([], theirs);
+        }
+
+        var number = Math.Max(mine.Number, theirs.Number);
+        var sameTags = chosen.Named.ToHashSet().SetEquals(other.Named);
+
+        if (!bothChanged || sameTags)
+        {
+            return mine.Number == theirs.Number ? Joined(chosen.Uuid, mine, theirs, number)
+                : mine.Number < theirs.Number ? bothChanged && mine.Number <= shared ? theirs : bothChanged ? Joined(chosen.Uuid, mine, theirs, number) : Questioned(mine.Links, theirs)
+                : !bothChanged || theirs.Number <= shared ? mine : Joined(chosen.Uuid, mine, theirs, number);
+        }
+
+        return mine with
+        {
+            Number = number + 1,
+            Links =
+            [
+                .. mine.Links.Select(link => theirs.Links.FirstOrDefault(link.IsAt) is { } same && same.State != link.State && theirs.Number > shared ? link with { State = LinkState.Ask } : link),
+                .. theirs.Links.Where(link => !mine.Links.Any(link.IsAt)).Select(link => link with { State = LinkState.Left }),
+            ],
+        };
+
+        ItemIdentity Questioned(IReadOnlyList<ItemLink> links, ItemIdentity later)
+        {
+            var tagged = tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new ProjectMembership(tag.Project!, tag.Environment!)).ToHashSet();
+            return later with
+            {
+                Item = chosen.Uuid,
+                Links = [.. links.Concat(later.Links.Where(link => !links.Any(link.IsAt))).Select(link => link with { State = link.Named is { } named && tagged.Contains(named) ? LinkState.Ask : LinkState.Left })],
+            };
+        }
+    }
+
+    private static ItemIdentity Joined(string item, ItemIdentity one, ItemIdentity other, long number) => new(
+        string.Equals(one.Item, item, StringComparison.OrdinalIgnoreCase) ? other.Item : one.Item,
+        number,
+        [
+            .. one.Links.Select(link => other.Links.FirstOrDefault(link.IsAt) is { } same && same.State != link.State ? link with { State = LinkState.Ask } : link),
+            .. other.Links.Where(link => !one.Links.Any(link.IsAt)),
+        ]);
+
     /// <summary>Whether two hold the same thing, their links in any order.</summary>
     internal static bool Same(ItemIdentity? one, ItemIdentity? other) =>
         one is null || other is null ? ReferenceEquals(one, other) : string.Equals(one.Written(), other.Written(), StringComparison.Ordinal);
@@ -150,6 +217,12 @@ internal sealed record IdentifiedItem(string Uuid, IReadOnlyList<string> Tags, I
     /// <summary>Each project and stage a tag of an earlier version names.</summary>
     public IReadOnlyList<ProjectMembership> EarlierNamed { get; init; } = [];
 
+    /// <summary>
+    /// Each project and stage named by the tags of a version kept without its links after the last one that has them, as KeePassXC 2.7
+    /// keeps the item it puts an old version back into, so where the item was until then is known by name alone.
+    /// </summary>
+    public IReadOnlyList<ProjectMembership> UnlinkedNamed { get; init; } = [];
+
     /// <summary>Each project and stage one of its tags names, once.</summary>
     public IReadOnlyList<ProjectMembership> Named { get; } =
         [.. Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new ProjectMembership(tag.Project!, tag.Environment!)).Distinct()];
@@ -157,9 +230,15 @@ internal sealed record IdentifiedItem(string Uuid, IReadOnlyList<string> Tags, I
     /// <summary>The highest number an earlier version's links carry, or -1 when none keeps any.</summary>
     internal long EarlierNumber => EarlierIdentities.Count == 0 ? -1 : EarlierIdentities.Max(earlier => earlier.Number);
 
-    /// <summary>Whether the links can't be taken at their word: written for another item, or older than, or gone from, what an earlier version keeps.</summary>
+    /// <summary>Whether an item never held a link, as far as it can tell: no version keeps one or was in another project, and another app editing it left keypaste's other hidden data in place.</summary>
+    internal bool IsNew => Identity is null && EarlierIdentities.Count == 0 && (!HasHistory || HoldsKeypasteData) && !EarlierNamed.Except(Named).Any();
+
+    /// <summary>Each place of <see cref="UnlinkedNamed"/> that neither a tag nor a link of the item names now.</summary>
+    internal IEnumerable<ProjectMembership> Lost => UnlinkedNamed.Except(Named).Except((Identity?.Links ?? []).Select(link => link.Named).OfType<ProjectMembership>());
+
+    /// <summary>Whether the links can't be taken at their word: written for another item, or older than, or gone from, what an earlier version shows.</summary>
     internal bool IsUnclear =>
-        (Identity is { } held && !string.Equals(held.Item, Uuid, StringComparison.OrdinalIgnoreCase)) || EarlierNumber > (Identity?.Number ?? -1);
+        Lost.Any() || (Identity is { } held && !string.Equals(held.Item, Uuid, StringComparison.OrdinalIgnoreCase)) || EarlierNumber > (Identity?.Number ?? -1);
 
     /// <summary>Every link that still says something of the item: its own, and while they are unclear those of the latest earlier versions.</summary>
     internal IEnumerable<ItemLink> EveryLink =>

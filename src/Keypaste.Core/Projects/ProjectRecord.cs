@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Globalization;
 using System.Text.Json;
 
 namespace Keypaste.Core.Projects;
@@ -89,7 +90,18 @@ public sealed record ProjectVariableId(string Id, string Item, string Field)
 /// <summary>The person's pick of which item answers for a variable in one stage, where two items hold it with different values.</summary>
 /// <param name="Stage">The stage's ID.</param>
 /// <param name="Variable">The ID of the variable that wins: one item's field.</param>
-public sealed record ProjectPick(string Stage, string Variable);
+public sealed record ProjectPick(string Stage, string Variable)
+{
+    /// <summary>When it was picked, or null for one an earlier keypaste kept, which is older than any with a time.</summary>
+    public DateTimeOffset? At { get; init; }
+}
+
+/// <summary>The person's word that a stage does or does not need a variable other stages of the project have.</summary>
+/// <param name="Stage">The stage's ID.</param>
+/// <param name="Name">The variable's name, since the stage has no item of its own holding it.</param>
+/// <param name="Unneeded">Whether the stage can do without it; false once the person took that back, kept so a merge can't bring it back.</param>
+/// <param name="At">When the person said so.</param>
+internal sealed record ProjectUnneeded(string Stage, string Name, bool Unneeded, DateTimeOffset? At);
 
 /// <summary>A project's record: its ID, its name, and the IDs of its stages and variables.</summary>
 /// <param name="Id">The project's ID.</param>
@@ -104,6 +116,9 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
     /// <summary>When the record entry was created, which orders two records of one project.</summary>
     internal DateTime Created { get; init; }
 
+    /// <summary>When the record entry last changed, which settles two names of one project.</summary>
+    internal DateTime Modified { get; init; }
+
     /// <summary>The IDs of variables removed from the project, kept so a reference carrying one is refused rather than resolved by its name.</summary>
     public IReadOnlyList<string> Removed { get; init; } = [];
 
@@ -112,6 +127,9 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
 
     /// <summary>Each stage's picks between two items holding one variable with different values.</summary>
     public IReadOnlyList<ProjectPick> Picks { get; init; } = [];
+
+    /// <summary>Which variables each stage can do without, as the person said, with each word taken back.</summary>
+    internal IReadOnlyList<ProjectUnneeded> Unneeded { get; init; } = [];
 
     /// <summary>Other IDs of the same project or of one of its stages, as another copy of the vault gave them; everything follows them.</summary>
     internal IReadOnlyList<ProjectAlias> Same { get; init; } = [];
@@ -130,6 +148,9 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
 /// <summary>A project record entry as the vault holds it: its UUID, its creation time and its <c>keypaste.</c> fields.</summary>
 internal sealed record StoredProjectRecord(Guid Entry, DateTime Created, IReadOnlyDictionary<string, string> Fields)
 {
+    /// <summary>When the entry last changed.</summary>
+    public DateTime Modified { get; init; }
+
     /// <summary>The <c>keypaste.</c> fields of each of the entry's history versions, which hold IDs a merge of two edits may have dropped.</summary>
     public IReadOnlyList<IReadOnlyDictionary<string, string>> History { get; init; } = [];
 }
@@ -237,8 +258,13 @@ public static class ProjectRecords
     /// <summary>IDs the project and its stages no longer go by as JSON, <c>[{"id":"…","is":"…"}]</c>, an empty <c>is</c> for one deleted.</summary>
     internal const string EarlierField = "keypaste.earlier";
 
-    /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;"}]</c>.</summary>
+    /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;","at":"…"}]</c>.</summary>
     internal const string PicksField = "keypaste.picks";
+
+    /// <summary>The variables stages can do without as JSON, <c>[{"stage":"&lt;stage ID&gt;","name":"KEY","unneeded":true,"at":"…"}]</c>.</summary>
+    internal const string UnneededField = "keypaste.unneeded";
+
+    private const string _time = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
     /// <summary>Every project record in the vault, oldest first; a record keypaste cannot read is skipped.</summary>
     /// <param name="vault">The open vault.</param>
@@ -431,13 +457,79 @@ public static class ProjectRecords
 
         // Every other variable of the same name keeps no pick in this stage, so exactly one item answers.
         var sameName = record.Variables.Where(variable => string.Equals(variable.Field, field, StringComparison.Ordinal)).Select(variable => variable.Id).ToHashSet(StringComparer.Ordinal);
-        var updated = record with
-        {
-            Picks = [.. record.Picks.Where(pick => !(string.Equals(pick.Stage, stageId, StringComparison.Ordinal) && sameName.Contains(pick.Variable))), new ProjectPick(stageId, variableId)],
-        };
+        var earlier = record.Picks.Where(pick => string.Equals(pick.Stage, stageId, StringComparison.Ordinal) && sameName.Contains(pick.Variable)).ToList();
 
-        return vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated)) || updated.Picks.SequenceEqual(record.Picks);
+        if (earlier is [var only] && string.Equals(only.Variable, variableId, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var updated = record with { Picks = [.. record.Picks.Except(earlier), new ProjectPick(stageId, variableId) { At = Later(vault.Clock.GetUtcNow(), earlier.Max(pick => pick.At)) }] };
+        return vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
     }
+
+    /// <summary>
+    /// Records the person's word that a stage does or does not need a variable the project's other stages have, giving the project and its
+    /// stages IDs first where they have none. The caller saves.
+    /// </summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="name">The variable's name.</param>
+    /// <param name="unneeded">Whether the stage can do without it.</param>
+    /// <returns>Whether anything changed; false for a stage the project doesn't have.</returns>
+    public static bool SetUnneeded(Vault vault, string project, string stage, string name, bool unneeded)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (IsUnneeded(vault, project, stage, name) == unneeded || Ensure(vault, project).Record is null)
+        {
+            return false;
+        }
+
+        foreach (var record in Group(Read(vault), project))
+        {
+            if (record.Stages.FirstOrDefault(held => string.Equals(held.Name, stage, StringComparison.Ordinal))?.Id is { } id)
+            {
+                var before = record.Unneeded.FirstOrDefault(mark => string.Equals(mark.Stage, id, StringComparison.Ordinal) && string.Equals(mark.Name, name, StringComparison.Ordinal))?.At;
+                var updated = record with { Unneeded = Latest(record.Unneeded.Append(new ProjectUnneeded(id, name, unneeded, Later(vault.Clock.GetUtcNow(), before)))) };
+                return vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the person said a stage can do without a variable the project's other stages have.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project.</param>
+    /// <param name="stage">The stage.</param>
+    /// <param name="name">The variable's name.</param>
+    /// <returns>True while the latest word is that it can.</returns>
+    public static bool IsUnneeded(Vault vault, string project, string stage, string name)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(stage);
+        ArgumentNullException.ThrowIfNull(name);
+
+        ProjectPlaces places = new(Read(vault));
+        var live = places.LiveNamed(project);
+        var stages = live.SelectMany(place => place.LiveStages(stage)).Select(place => place.Key).ToHashSet(StringComparer.Ordinal);
+        return Latest(live.SelectMany(place => place.Records).SelectMany(record => record.Unneeded)
+                .Where(mark => string.Equals(mark.Name, name, StringComparison.Ordinal) && stages.Contains(places.KeyOf(mark.Stage)))
+                .Select(mark => mark with { Stage = string.Empty })) is [{ Unneeded: true }];
+    }
+
+    // A second after what it replaces, whatever a clock that is behind says, since a merge keeps the later of the two.
+    private static DateTimeOffset Later(DateTimeOffset now, DateTimeOffset? replaced) =>
+        replaced is { } at && now < at.AddSeconds(1) ? at.AddSeconds(1) : now;
+
+    // The latest word of each stage and name; of two in one second, the one that asks for the variable.
+    private static IReadOnlyList<ProjectUnneeded> Latest(IEnumerable<ProjectUnneeded> marks) =>
+        [.. marks.GroupBy(mark => (mark.Stage, mark.Name)).Select(same => same.OrderByDescending(mark => mark.At ?? DateTimeOffset.MinValue).ThenBy(mark => mark.Unneeded).First())];
 
     /// <summary>Records the person's pick of one of a clash's holders, as <see cref="Pick(Vault, string, string, EntryName, string)"/> does. The caller saves.</summary>
     /// <param name="vault">The open vault.</param>
@@ -460,17 +552,16 @@ public static class ProjectRecords
     /// <returns>The picked item's UUID and field, or null when nobody picked.</returns>
     internal static (string Item, string Field)? Picked(IReadOnlyList<ProjectRecord> records, string project, string stage, string field)
     {
-        foreach (var record in Group(records, project))
-        {
-            var stageIds = record.Stages.Where(held => string.Equals(held.Name, stage, StringComparison.Ordinal)).Select(held => held.Id).ToHashSet(StringComparer.Ordinal);
+        ProjectPlaces places = new(records);
+        var group = Group(records, project);
+        var stages = places.LiveNamed(project).SelectMany(place => place.LiveStages(stage)).Select(place => place.Key).ToHashSet(StringComparer.Ordinal);
 
-            foreach (var pick in record.Picks.Where(pick => stageIds.Contains(pick.Stage)))
+        foreach (var pick in group.SelectMany(record => record.Picks).Where(pick => stages.Contains(places.KeyOf(pick.Stage))).OrderByDescending(pick => pick.At ?? DateTimeOffset.MinValue))
+        {
+            if (group.SelectMany(record => record.Variables).FirstOrDefault(variable => string.Equals(variable.Id, pick.Variable, StringComparison.Ordinal)) is { } variable
+                && string.Equals(variable.Field, field, StringComparison.Ordinal))
             {
-                if (record.Variables.FirstOrDefault(variable => string.Equals(variable.Id, pick.Variable, StringComparison.Ordinal)) is { } variable
-                    && string.Equals(variable.Field, field, StringComparison.Ordinal))
-                {
-                    return (variable.Item, variable.Field);
-                }
+                return (variable.Item, variable.Field);
             }
         }
 
@@ -517,12 +608,28 @@ public static class ProjectRecords
     /// <param name="stored">The records as the vault holds them.</param>
     /// <param name="item">The item's UUID.</param>
     /// <param name="renames">Each field edited, from its old name to its new one, or to null for a removal.</param>
+    /// <param name="now">The time a stage's word on a renamed variable moves at.</param>
     /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
     internal static void FollowFieldEdits(
-        IReadOnlyList<StoredProjectRecord> stored, string item, IReadOnlyList<(string From, string? To)> renames, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+        IReadOnlyList<StoredProjectRecord> stored,
+        string item,
+        IReadOnlyList<(string From, string? To)> renames,
+        DateTimeOffset now,
+        Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
     {
-        foreach (var record in Parse(stored))
+        var records = Parse(stored);
+        ProjectPlaces places = new(records);
+
+        foreach (var record in records)
         {
+            // A stage's word on a variable follows its rename, unless another item of the project still goes by the old name.
+            var group = places.Find(places.KeyOf(record.Id))!.Records.SelectMany(held => held.Variables).ToList();
+            var followed = renames.Where(rename => rename.To is not null && !string.Equals(rename.From, rename.To, StringComparison.Ordinal)
+                && group.Exists(variable => variable.Names(item, rename.From))
+                && !group.Exists(variable => string.Equals(variable.Field, rename.From, StringComparison.Ordinal) && !variable.Names(item, rename.From))).ToList();
+            var marks = Latest(record.Unneeded.Concat(record.Unneeded.Where(mark => mark.Unneeded).SelectMany(mark =>
+                followed.Where(rename => string.Equals(rename.From, mark.Name, StringComparison.Ordinal))
+                    .SelectMany(rename => new[] { mark with { Unneeded = false, At = Later(now, mark.At) }, mark with { Name = rename.To!, At = Later(now, mark.At) } }))));
             List<ProjectVariableId> variables = [];
             List<string> removed = [.. record.Removed];
 
@@ -544,9 +651,9 @@ public static class ProjectRecords
                 }
             }
 
-            if (!variables.SequenceEqual(record.Variables))
+            if (!variables.SequenceEqual(record.Variables) || !marks.SequenceEqual(record.Unneeded))
             {
-                var updated = record with { Variables = variables, Removed = removed };
+                var updated = record with { Variables = variables, Removed = removed, Unneeded = marks };
                 write(updated.Entry, updated.Name, Encode(updated));
             }
         }
@@ -589,7 +696,7 @@ public static class ProjectRecords
 
         var live = entries();
         var records = Parse(stored);
-        var restored = Restore(stored, records, live);
+        var restored = OneName(Restore(stored, records, live));
         Dictionary<Guid, ProjectRecord> changed = [];
 
         foreach (var (record, before) in restored.Zip(records).Where(pair => !ReferenceEquals(pair.First, pair.Second)))
@@ -629,6 +736,7 @@ public static class ProjectRecords
             List<ProjectVariableId> variables = [.. record.Variables];
             List<string> removed = [.. record.Removed];
             List<string> formerly = [.. record.Formerly];
+            List<ProjectRecord> versions = [];
             var group = Group(records, record.Name);
 
             foreach (var version in history.Reverse())
@@ -652,16 +760,115 @@ public static class ProjectRecords
                     }
                 }
 
+                versions.Add(old);
                 removed.AddRange(old.Removed.Where(id => !current.Contains(id) && !removed.Contains(id, StringComparer.Ordinal)));
                 formerly.AddRange(old.Formerly.Where(name => !string.Equals(name, record.Name, StringComparison.Ordinal) && !formerly.Contains(name, StringComparer.Ordinal)));
             }
 
-            restored.Add(variables.Count == record.Variables.Count && removed.Count == record.Removed.Count && formerly.Count == record.Formerly.Count
-                ? record
-                : record with { Variables = variables, Removed = removed, Formerly = formerly });
+            var joined = record with
+            {
+                Variables = variables,
+                Removed = removed,
+                Formerly = formerly,
+                Stages = [.. record.Stages.Concat(versions.SelectMany(old => old.Stages)).DistinctBy(stage => stage.Id, StringComparer.Ordinal)],
+                Same = [.. record.Same.Concat(versions.SelectMany(old => old.Same)).Distinct()],
+                Earlier = [.. record.Earlier.Concat(versions.SelectMany(old => old.Earlier)).Distinct()],
+                Picks = LatestPicks([record, .. versions], variables),
+                Unneeded = Latest(record.Unneeded.Concat(versions.SelectMany(old => old.Unneeded))),
+            };
+
+            // The rename a newer edit of the other copy replaced: its name is the project's, unless this version came after it.
+            if (versions.Find(old => old.Formerly.Contains(record.Name, StringComparer.Ordinal) && !record.Formerly.Contains(old.Name, StringComparer.Ordinal)) is { } later)
+            {
+                joined = Renamed(joined, later.Name);
+            }
+
+            restored.Add(Encode(joined).Count == Encode(record).Count && Encode(joined).All(field => string.Equals(Encode(record).GetValueOrDefault(field.Key), field.Value, StringComparison.Ordinal)) ? record : joined);
         }
 
         return restored;
+    }
+
+    /// <summary>The latest pick of each stage and variable name, the record's own before an older version's of the same time.</summary>
+    private static IReadOnlyList<ProjectPick> LatestPicks(IReadOnlyList<ProjectRecord> versions, IReadOnlyList<ProjectVariableId> variables)
+    {
+        Dictionary<string, string> names = new(StringComparer.Ordinal);
+
+        foreach (var variable in variables.Concat(versions.SelectMany(version => version.Variables)))
+        {
+            names.TryAdd(variable.Id, variable.Field);
+        }
+
+        return
+        [
+            .. versions.SelectMany(version => version.Picks)
+                .GroupBy(pick => (pick.Stage, names.GetValueOrDefault(pick.Variable, pick.Variable)))
+                .Select(same => same.OrderByDescending(pick => pick.At ?? DateTimeOffset.MinValue).First()),
+        ];
+    }
+
+    /// <summary>Each record with the one name its project goes by now: two copies' records of one project differ in it once one copy renamed the project.</summary>
+    private static IReadOnlyList<ProjectRecord> OneName(IReadOnlyList<ProjectRecord> records)
+    {
+        ProjectPlaces places = new(records);
+
+        return
+        [
+            .. records.Select(record =>
+            {
+                var group = places.Find(places.KeyOf(record.Id))!.Records;
+                var newest = group.OrderByDescending(held => held.Modified).ThenBy(held => held.Name, StringComparer.Ordinal).ToList();
+                var name = (newest.Find(held => !group.Any(other => Replaced(held, other))) ?? newest[0]).Name;
+                return string.Equals(record.Name, name, StringComparison.Ordinal) ? record : Renamed(record, name);
+            }),
+        ];
+
+        // A name another record of the project had before is an earlier one, unless each had the other's.
+        static bool Replaced(ProjectRecord held, ProjectRecord other) =>
+            other.Formerly.Contains(held.Name, StringComparer.Ordinal) && !held.Formerly.Contains(other.Name, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Makes again what the items' links show and no record holds: a project whose record was lost, and a stage a merge dropped, each under
+    /// its own ID and the name most of its items' tags spell.
+    /// </summary>
+    /// <param name="stored">The records as the vault holds them.</param>
+    /// <param name="items">The vault's items.</param>
+    /// <param name="write">Writes one record.</param>
+    internal static void Rebuild(
+        IReadOnlyList<StoredProjectRecord> stored, IReadOnlyList<IdentifiedItem> items, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+    {
+        ProjectPlaces places = new(Parse(stored));
+        var links = items.Where(item => !item.InTrash && !item.IsUnclear)
+            .SelectMany(item => (item.Identity?.Links ?? []).Where(link => link.State == LinkState.Member && link.Stage.Length > 0 && link.Named is { } named && item.Named.Contains(named)))
+            .ToList();
+
+        foreach (var project in links.GroupBy(link => places.KeyOf(link.Project), StringComparer.Ordinal))
+        {
+            var held = places.Find(project.Key);
+
+            if (held is null ? places.Knows(project.Key) : !held.IsLive)
+            {
+                continue;
+            }
+
+            List<ProjectStageId> missing =
+            [
+                .. project.GroupBy(link => places.KeyOf(link.Stage), StringComparer.Ordinal)
+                    .Where(stage => !places.Knows(stage.Key))
+                    .Select(stage => new ProjectStageId(stage.Key, Commonest(stage.Select(link => link.Named!.Environment))))
+                    .OrderBy(stage => stage.Name, StringComparer.Ordinal),
+            ];
+
+            if (held is null || missing.Count > 0)
+            {
+                var record = held?.Records[0] ?? new ProjectRecord(project.Key, Commonest(project.Select(link => link.Named!.Project)), [], []);
+                write(record.Entry, record.Name, Encode(record with { Stages = [.. record.Stages, .. missing] }));
+            }
+        }
+
+        static string Commonest(IEnumerable<string> names) =>
+            names.GroupBy(name => name, StringComparer.Ordinal).OrderByDescending(same => same.Count()).ThenBy(same => same.Key, StringComparer.Ordinal).First().Key;
     }
 
     /// <summary>
@@ -1002,11 +1209,25 @@ public static class ProjectRecords
             Formerly = [.. Strings(stored.Fields.GetValueOrDefault(FormerlyField)).Where(former => former.Length > 0 && !string.Equals(former, name, StringComparison.Ordinal)).Distinct(StringComparer.Ordinal)],
             Picks = [.. Objects(stored.Fields.GetValueOrDefault(PicksField))
                 .Where(item => Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
-                .Select(item => new ProjectPick(item["stage"], item["variable"]))
+                .Select(item => new ProjectPick(item["stage"], item["variable"]) { At = Time(Text(item, "at")) })
                 .Distinct()],
+            Modified = stored.Modified,
+            Unneeded = Marks(),
             Same = Aliases(SameField, deleted: false),
             Earlier = Aliases(EarlierField, deleted: true),
         };
+
+        IReadOnlyList<ProjectUnneeded> Marks() => Latest(Elements(stored.Fields.GetValueOrDefault(UnneededField), JsonValueKind.Object, element =>
+            Member(element, "stage") is { } stage && ProjectIds.IsValid(stage) && Member(element, "name") is { Length: > 0 } variable
+            && element.TryGetProperty("unneeded", out var unneeded) && unneeded.ValueKind is JsonValueKind.True or JsonValueKind.False
+                ? new ProjectUnneeded(stage, variable, unneeded.ValueKind == JsonValueKind.True, Time(Member(element, "at")))
+                : null).OfType<ProjectUnneeded>());
+
+        static string? Member(JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+        static DateTimeOffset? Time(string? text) =>
+            DateTimeOffset.TryParseExact(text, _time, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
 
         IReadOnlyList<ProjectAlias> Aliases(string field, bool deleted) =>
         [
@@ -1070,6 +1291,23 @@ public static class ProjectRecords
                     writer.WriteStartObject();
                     writer.WriteString("stage", pick.Stage);
                     writer.WriteString("variable", pick.Variable);
+                    WriteTime(writer, pick.At);
+                    writer.WriteEndObject();
+                }
+            });
+        }
+
+        if (record.Unneeded.Count > 0)
+        {
+            fields[UnneededField] = Json(writer =>
+            {
+                foreach (var mark in record.Unneeded)
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("stage", mark.Stage);
+                    writer.WriteString("name", mark.Name);
+                    writer.WriteBoolean("unneeded", mark.Unneeded);
+                    WriteTime(writer, mark.At);
                     writer.WriteEndObject();
                 }
             });
@@ -1078,6 +1316,14 @@ public static class ProjectRecords
         WriteAliases(SameField, record.Same);
         WriteAliases(EarlierField, record.Earlier);
         return fields;
+
+        static void WriteTime(Utf8JsonWriter writer, DateTimeOffset? at)
+        {
+            if (at is { } time)
+            {
+                writer.WriteString("at", time.UtcDateTime.ToString(_time, CultureInfo.InvariantCulture));
+            }
+        }
 
         void WriteAliases(string field, IReadOnlyList<ProjectAlias> aliases)
         {

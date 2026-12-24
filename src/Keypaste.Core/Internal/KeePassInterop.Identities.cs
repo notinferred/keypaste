@@ -2,6 +2,7 @@ extern alias KeePass;
 
 using KeePass::KeePassLib;
 using Keypaste.Core.Projects;
+using Keypaste.Core.Upgrades;
 
 namespace Keypaste.Core.Internal;
 
@@ -17,6 +18,34 @@ internal sealed partial class KeePassInterop
 
     /// <summary>What says which projects each item outside keypaste's own groups is in, the recycle bin's among them.</summary>
     internal IReadOnlyList<IdentifiedItem> ReadIdentifiedItems() => [.. ItemEntries().Select(Identify)];
+
+    /// <summary>
+    /// Joins what a merge left of the project records, matches back what another app renamed, makes again a record or stage only the items'
+    /// links still name, and then settles the links, in memory, once the vault is in the current format.
+    /// </summary>
+    /// <returns>Whether anything changed.</returns>
+    internal bool SettleProjects()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var changed = false;
+        ProjectRecords.Repair(ReadProjectRecords(), () => ReadEnvEntries(), Write);
+
+        if (FormatVersion < VaultFormat.Current)
+        {
+            return changed;
+        }
+
+        ProjectRecords.Rebuild(ReadProjectRecords(), ReadIdentifiedItems(), Write);
+        return SettleMemberships() || changed;
+
+        bool Write(Guid? entry, string title, IReadOnlyDictionary<string, string> fields)
+        {
+            var written = WriteProjectRecord(entry, title, fields);
+            changed |= written;
+            return written;
+        }
+    }
 
     /// <summary>
     /// Writes down what the items' links leave to be worked out (<see cref="ProjectMemberships.Settled"/>), in memory and without a new
@@ -188,8 +217,16 @@ internal sealed partial class KeePassInterop
         HasHistory = entry.History.UCount > 0,
         HoldsKeypasteData = entry.CustomData.Exists(ItemKinds.CustomDataKey) || entry.CustomData.Exists(_fieldLayout),
         EarlierIdentities = [.. entry.History.Select(ReadIdentity).OfType<ItemIdentity>()],
+        UnlinkedNamed = Unlinked(entry),
         EarlierNamed = [.. entry.History.SelectMany(version => Memberships(TagsOf(version))).Distinct().Select(named => new ProjectMembership(named.Project, named.Environment))],
     };
+
+    private static IReadOnlyList<ProjectMembership> Unlinked(PwEntry entry)
+    {
+        List<PwEntry> versions = [.. entry.History.OrderBy(version => version.LastModificationTime)];
+        var last = versions.FindLastIndex(version => version.CustomData.Exists(ItemIdentity.CustomDataKey));
+        return last < 0 ? [] : [.. versions.Skip(last + 1).SelectMany(version => Memberships(TagsOf(version))).Distinct().Select(named => new ProjectMembership(named.Project, named.Environment))];
+    }
 
     private static ItemIdentity? ReadIdentity(PwEntry entry) => ItemIdentity.Read(entry.CustomData.Get(ItemIdentity.CustomDataKey));
 

@@ -3,6 +3,7 @@ extern alias KeePass;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Interfaces;
 using KeePass::KeePassLib.Security;
+using Keypaste.Core.Projects;
 
 namespace Keypaste.Core.Internal;
 
@@ -469,6 +470,9 @@ internal sealed partial class KeePassInterop
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
 
+            IdentifiedItem myLinks = _open.Identify(mine);
+            IdentifiedItem theirLinks = _file.Identify(theirs);
+            long sharedNumber = byTime && LatestSharedVersion(mine, theirs) is { } sharedVersion ? ReadIdentity(sharedVersion)?.Number ?? -1 : -1;
             HiddenNotes? hiddenNotes = equal || byTime ? MergedHiddenNotes(mine, theirs) : null;
 
             // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
@@ -481,6 +485,7 @@ internal sealed partial class KeePassInterop
                 if (shared >= 0)
                 {
                     at = shared + 1;
+                    KeepLaterLinks(history[shared].Entry, version);
                 }
                 else if (Hold(history, version, copy: true, kept: false, at))
                 {
@@ -513,6 +518,13 @@ internal sealed partial class KeePassInterop
             if (mineCurrent || combination is not null || history.Count != theirCount)
             {
                 SetHistory(theirs, history);
+            }
+
+            bool myTags = combination is { Tags: true } ? !mineCurrent : mineCurrent;
+
+            if (ItemIdentity.Merged(myTags ? myLinks : theirLinks, myTags ? theirLinks : myLinks, TagsOf(theirs), byTime, sharedNumber) is { } links)
+            {
+                WriteIdentity(theirs, links);
             }
 
             KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
@@ -827,6 +839,7 @@ internal sealed partial class KeePassInterop
             copy.CustomData.Remove(_keePassXcStamp);
             copy.CustomData.Remove(ItemKinds.CustomDataKey);
             copy.CustomData.Remove(_hiddenNotes);
+            copy.CustomData.Remove(ItemIdentity.CustomDataKey);
             return copy;
         }
 
@@ -902,8 +915,9 @@ internal sealed partial class KeePassInterop
         {
             byte[] digest = DigestOfVersion(version);
 
-            if (HeldIn(history, digest))
+            if (history.Find(held => Same(held.Digest, digest)) is { } same)
             {
+                KeepLaterLinks(same.Entry, version);
                 return false;
             }
 
@@ -918,6 +932,15 @@ internal sealed partial class KeePassInterop
 
             history.Insert(at ?? history.Count, new HistoryVersion(held, digest, held.IsKeptVersion));
             return true;
+        }
+
+        /// <summary>Gives a version both copies keep the later of the links either kept with it, since KeePassXC 2.7 keeps none and they tell a later reader what the item was in.</summary>
+        private static void KeepLaterLinks(PwEntry held, PwEntry version)
+        {
+            if (ReadIdentity(version) is { } links && links.Number > (ReadIdentity(held)?.Number ?? -1))
+            {
+                WriteIdentity(held, links);
+            }
         }
 
         private HistoryVersion Held(PwEntry version) => new(version, DigestOfVersion(version), version.IsKeptVersion);
@@ -1118,10 +1141,12 @@ internal sealed partial class KeePassInterop
                 currentDigests?.Add(entry, digest);
                 AppendPlace(state, entry);
                 state.AppendData(digest);
+                AppendLinks(state, entry);
                 AppendNumber(state, entry.History.UCount);
 
                 foreach (PwEntry version in entry.History)
                 {
+                    AppendLinks(state, version);
                     state.AppendData(DigestOfVersion(version));
                 }
             }
@@ -1148,6 +1173,13 @@ internal sealed partial class KeePassInterop
             state.AppendData((item.ParentGroup?.Uuid ?? PwUuid.Zero).UuidBytes);
             AppendNumber(state, Second(item.LocationChanged));
             state.AppendData(item.PreviousParentGroup.UuidBytes);
+        }
+
+        private static void AppendLinks(IncrementalHash state, PwEntry entry)
+        {
+            byte[] links = Encoding.UTF8.GetBytes(entry.CustomData.Get(ItemIdentity.CustomDataKey) ?? string.Empty);
+            AppendNumber(state, links.Length);
+            state.AppendData(links);
         }
 
         private static void AppendNumber(IncrementalHash state, long value)
