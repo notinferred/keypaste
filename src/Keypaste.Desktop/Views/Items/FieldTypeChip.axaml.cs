@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 
@@ -18,6 +20,10 @@ internal sealed partial class FieldTypeChip : UserControl
     public static readonly StyledProperty<PlacementMode> MenuPlacementProperty =
         AvaloniaProperty.Register<FieldTypeChip, PlacementMode>(nameof(MenuPlacement), PlacementMode.BottomEdgeAlignedRight);
 
+    /// <summary>Goes up as something else asks for the type menu, such as Change type… in the field's menu.</summary>
+    public static readonly StyledProperty<int> MenuRequestsProperty =
+        AvaloniaProperty.Register<FieldTypeChip, int>(nameof(MenuRequests));
+
     private readonly Popover _menu;
 
     public FieldTypeChip()
@@ -33,6 +39,12 @@ internal sealed partial class FieldTypeChip : UserControl
         set => SetValue(MenuPlacementProperty, value);
     }
 
+    public int MenuRequests
+    {
+        get => GetValue(MenuRequestsProperty);
+        set => SetValue(MenuRequestsProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -40,6 +52,20 @@ internal sealed partial class FieldTypeChip : UserControl
         if (change.Property == MenuPlacementProperty)
         {
             _menu.Placement = MenuPlacement;
+        }
+        else if (change.Property == MenuRequestsProperty && change.GetNewValue<int>() > change.GetOldValue<int>())
+        {
+            // Below the closing menu's own handoff, which returns the keyboard to its button.
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (this.FindControl<Button>("EditedFieldType") is { IsEffectivelyVisible: true } chip)
+                    {
+                        chip.Focus(NavigationMethod.Tab);
+                        _menu.ShowAt(chip);
+                    }
+                },
+                DispatcherPriority.Background);
         }
     }
 }

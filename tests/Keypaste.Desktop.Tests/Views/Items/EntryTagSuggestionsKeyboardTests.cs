@@ -90,6 +90,7 @@ public sealed class EntryTagSuggestionsKeyboardTests
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         RenderedShell.Drain();
         entries.Detail!.EditCommand.Press();
+        entries.Detail.AddFirstTagCommand.Press();
         RenderedShell.Drain();
         var box = shell.Named<AutoCompleteBox>("EditTag");
         box.GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);

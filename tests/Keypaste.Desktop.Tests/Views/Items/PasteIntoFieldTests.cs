@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Totp;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
@@ -86,6 +87,7 @@ public sealed class PasteIntoFieldTests
         {
             items.Selected = items.Rows.Single(row => row.Title == title);
             items.Detail!.EditCommand.Press();
+            items.Detail.AddNoteCommand.Press();
             shell.Settle();
             notes = shell.Named<SecretEditor>("DraftNotes");
         }
@@ -462,18 +464,31 @@ public sealed class PasteIntoFieldTests
         Assert.Null(form.Paste.Problem);
     });
 
-    /// <summary>The notice of a refused save goes once the draft no longer has that problem, and stays while it has.</summary>
-    [Theory]
-    [InlineData("name")]
-    [InlineData("remove")]
-    public Task A_refusals_notice_goes_with_its_reason(string how) => HeadlessSession.On(() =>
+    /// <summary>A name Save refuses is said in its own row, with no notice as well, until it is typed.</summary>
+    [Fact]
+    public Task A_missing_name_is_said_in_its_row() => HeadlessSession.On(() =>
     {
         using var form = new AddedField(edit: true);
         WindowInput.Type(form.Shell.Window, "value");
         form.Save();
-        Assert.Equal("A field needs a name.", form.Items.Error);
-        WindowInput.Type(form.Shell.Window, "s");
-        Assert.Equal("A field needs a name.", form.Items.Error);
+        form.Shell.Settle();
+
+        Assert.True(form.Says("A field needs a name."));
+        Assert.Null(form.Items.Error);
+        form.Edited.Name = "Host";
+        Assert.False(form.Edited.HasNameProblem);
+    });
+
+    /// <summary>The notice of a refused save goes once the draft no longer has that problem, and stays while it has.</summary>
+    [Theory]
+    [InlineData("type")]
+    [InlineData("remove")]
+    public Task A_refusals_notice_goes_with_its_reason(string how) => HeadlessSession.On(() =>
+    {
+        using var form = new AddedField(edit: true);
+        RefuseACode(form);
+        form.Edited.Name = "Other";
+        Assert.Equal(TotpSetup.CodeRefusal, form.Items.Error);
 
         if (how == "remove")
         {
@@ -481,7 +496,7 @@ public sealed class PasteIntoFieldTests
         }
         else
         {
-            form.Edited.Name = "Host";
+            form.Edited.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
         }
 
         Assert.Null(form.Items.Error);
@@ -492,13 +507,22 @@ public sealed class PasteIntoFieldTests
     public Task A_later_notice_outlives_the_refusal() => HeadlessSession.On(() =>
     {
         using var form = new AddedField(edit: true);
-        WindowInput.Type(form.Shell.Window, "value");
-        form.Save();
+        RefuseACode(form);
         form.Items.Detail!.Report("Another notice.");
-        form.Edited.Name = "Host";
+        form.Edited.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
 
         Assert.Equal("Another notice.", form.Items.Error);
     });
+
+    // A code typed where its setup key belongs is refused in a notice.
+    private static void RefuseACode(AddedField form)
+    {
+        form.Edited.Name = "Setup";
+        form.Edited.TypeChoice = FieldTypeChoice.Of(FieldType.OneTimeCode);
+        form.Edited.Value.Replace("123456");
+        form.Save();
+        Assert.Equal(TotpSetup.CodeRefusal, form.Items.Error);
+    }
 
     /// <summary>Each refused Save brings the review's line back into view, also after the page was scrolled away from it.</summary>
     [Fact]
@@ -530,7 +554,7 @@ public sealed class PasteIntoFieldTests
     [InlineData(false, 720, _lines, "guessed Secret")]
     [InlineData(true, 1280, _key, "guessed Private key")]
     [InlineData(false, 1280, _key, "guessed Private key")]
-    [InlineData(true, 720, _key, "Private key")]
+    [InlineData(true, 720, _key, "guessed Private key")]
     [InlineData(false, 720, _key, "Private key")]
     public Task A_chip_says_its_type_whole(bool edit, int width, string text, string says) => HeadlessSession.On(async () =>
     {

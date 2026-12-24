@@ -79,7 +79,9 @@ public sealed class FocusWalkTests
     public Task Moving_from_an_item_row_to_its_editor_needs_a_visible_edit_line(bool removeLine) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-focus-line-");
-        shell.OpenPane().EditCommand.Press();
+        var pane = shell.OpenPane();
+        pane.EditCommand.Press();
+        pane.AddNoteCommand.Press();
         RenderedShell.Drain();
         var notes = shell.Named<SecretEditor>("DraftNotes");
         var row = notes.FindAncestorOfType<FieldRow>()!;

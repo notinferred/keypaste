@@ -128,11 +128,18 @@ public sealed class LongValueTests
         var key = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
         Assert.Equal(6 * _line, key.Bounds.Height, 1);
         Assert.True(key.GetVisualChildren().OfType<ScrollBar>().Single().IsVisible);
+        Assert.Equal(6 * _line, shell.Named<SecretEditor>("ReplacementPassword").Bounds.Height, 1);
         var (keyRow, region) = (EditedRow(shell, "Signing key"), EditedRow(shell, "Region"));
+        foreach (var row in new[] { keyRow, region })
+        {
+            Assert.IsType<EditedFieldRow>(row.DataContext).ChangeTypeCommand.Press();
+            shell.Settle();
+            row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "EditedFieldType").Flyout!.Hide();
+            shell.Settle();
+        }
+
         Assert.Equal(Level<FieldTypeChip>(region), Level<FieldTypeChip>(keyRow));
         Assert.Equal(Level<HoverActions>(region), Level<HoverActions>(keyRow));
-        var password = shell.Named<SecretEditor>("ReplacementPassword");
-        Assert.Equal(6 * _line, password.Bounds.Height, 1);
         AutomationSurface.AssertNothingExposes(shell.Window, "SENTINELKEYLINE");
 
         static double Level<T>(FieldRow row) where T : Control

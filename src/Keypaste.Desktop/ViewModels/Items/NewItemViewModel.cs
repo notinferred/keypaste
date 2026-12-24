@@ -777,6 +777,10 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 ? $"That is not a name keypaste will create. Try '{sanitized.Text}'."
                 : _titleRefusal;
 
+    /// <summary>Goes up as Save is pressed without a title, which gives the title the keyboard.</summary>
+    [ObservableProperty]
+    internal partial int TitleRequests { get; private set; }
+
     partial void OnTitleChanged(string value)
     {
         _titleRefused = false;
@@ -786,8 +790,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
 
     internal bool HasTitleProblem => TitleProblem is not null;
 
-    /// <summary>Whether Save can go on: it waits for a title.</summary>
-    internal bool HasTitle => Title.Trim().Length > 0;
+    private bool HasTitle => Title.Trim().Length > 0;
 
     /// <summary>
     /// What leaving would lose: anything typed, or the whole item once a save of it failed, and never what the template or the browser's page
@@ -959,6 +962,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         if (title.Length == 0)
         {
             _titleRefused = true;
+            TitleRequests++;
             OnPropertyChanged(nameof(TitleProblem));
             OnPropertyChanged(nameof(HasTitleProblem));
             return null;

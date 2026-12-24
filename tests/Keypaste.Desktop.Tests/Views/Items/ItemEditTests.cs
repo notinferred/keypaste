@@ -46,6 +46,8 @@ public sealed class ItemEditTests
 
         var detail = entries.Detail!;
         Assert.True(detail.IsEditing);
+        detail.AddNoteCommand.Press();
+        shell.Settle();
         foreach (var input in new[] { "DraftTitle", "DraftUsername", "ReplacementPassword", "DraftUrl", "DraftNotes" })
         {
             Assert.True(shell.Named<Control>(input).IsEffectivelyVisible, $"{input} is not open in Edit");
@@ -233,6 +235,7 @@ public sealed class ItemEditTests
         var entries = OpenGithub(shell);
         var detail = entries.Detail!;
         detail.EditCommand.Press();
+        detail.AddNoteCommand.Press();
         shell.Settle();
         var password = shell.Named<SecretEditor>("ReplacementPassword");
         var token = SecretEditorOf(shell, "API_TOKEN");
@@ -253,6 +256,12 @@ public sealed class ItemEditTests
                 shell.Window.Hide();
                 break;
             case "chip flyout":
+                shell.Named<Button>("AddEditedField").Command!.Execute(null);
+                shell.Settle();
+                // Adding a field draws the rows of the others again.
+                token = SecretEditorOf(shell, "API_TOKEN");
+                password.Focus(NavigationMethod.Tab);
+                RenderedShell.Drain();
                 var chip = shell.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
                 chip.Flyout!.ShowAt(chip);
                 close = () => chip.Flyout!.Hide();
@@ -480,7 +489,7 @@ public sealed class ItemEditTests
     });
 
     [Fact]
-    public Task An_item_with_no_tags_shows_no_Tags_row_and_Edit_takes_the_first() => HeadlessSession.On(() =>
+    public Task An_item_with_no_tags_shows_no_Tags_row_until_Add_tag_asks_for_one() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-edit-first-tag-");
         var entries = OpenGithub(shell);
@@ -488,7 +497,11 @@ public sealed class ItemEditTests
         Assert.False(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "an item with no tags showed a Tags row");
         entries.Detail!.EditCommand.Press();
         shell.Settle();
-        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Edit did not show the Tags row");
+        Assert.False(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Edit showed an empty Tags row nobody asked for");
+        entries.Detail.AddFirstTagCommand.Press();
+        shell.Settle();
+        Assert.True(shell.Named<Control>("TagsRow").IsEffectivelyVisible, "Add tag did not show the Tags row in Edit");
+        Assert.True(shell.Named<AutoCompleteBox>("EditTag").IsKeyboardFocusWithin);
 
         shell.Named<AutoCompleteBox>("EditTag").GetVisualDescendants().OfType<TextBox>().First().Focus(NavigationMethod.Tab);
         RenderedShell.Drain();
@@ -848,6 +861,27 @@ public sealed class ItemEditTests
         Assert.Equal((type, true, typed), (added.Type, added.IsTypeGuessed, added.ToEdit()!.Value));
     });
 
+    [Fact]
+    public Task An_empty_new_field_says_it_starts_hidden_and_only_a_value_makes_its_type_a_guess() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-empty-");
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        detail.AddEditedFieldCommand.Press();
+        shell.Settle();
+        var added = detail.EditedFields[^1];
+        added.Name = "Live key";
+        shell.Settle();
+
+        Assert.Equal((FieldType.Secret, false, true), (added.Type, added.IsTypeGuessed, added.SaysStartsHidden));
+        Assert.True(added.ToEdit()!.TypeGuessed);
+
+        added.Value.Type('r');
+        shell.Settle();
+
+        Assert.Equal((true, false), (added.IsTypeGuessed, added.SaysStartsHidden));
+    });
+
     /// <summary>A pasted value stays in its box, where typing can go on, and its type is guessed once the keyboard leaves it.</summary>
     [Theory]
     [InlineData("2026-12-01", FieldType.Date)]
@@ -1056,6 +1090,79 @@ public sealed class ItemEditTests
         option.Command.Execute(option);
         RenderedShell.Drain();
         Assert.True(note.IsEffectivelyVisible, "a protected field made plain says nothing before it is kept");
+    });
+
+    /// <summary>An empty note takes no row in Edit until Add a note asks for it, which gives it the keyboard with the edit still open.</summary>
+    [Fact]
+    public Task Add_a_note_shows_the_notes_row_in_Edit_with_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-first-note-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = string.Empty }));
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Control>(), control => control.Name == "NotesRow" && control.IsEffectivelyVisible);
+
+        PressButton(shell, "AddItemNote");
+        shell.Settle();
+        Assert.True(shell.Named<SecretEditor>("DraftNotes").IsFocused);
+        Assert.False(shell.Named<Control>("AddItemNote").IsEffectivelyVisible);
+        WindowInput.Type(shell.Window, "note");
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+
+        Assert.False(entries.Detail!.IsEditing, entries.Error);
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.Equal("note", file.Find(_github)!.Notes);
+    });
+
+    /// <summary>A field the item has shows no type in Edit; its menu's Change type… shows it and opens the types on it.</summary>
+    [Fact]
+    public Task Change_type_opens_the_type_menu_on_a_field_the_item_has() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-change-type-");
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        IEnumerable<Button> Chips() => shell.Window.GetVisualDescendants().OfType<Button>().Where(button => button.Name == "EditedFieldType" && button.IsEffectivelyVisible);
+        Assert.Empty(Chips());
+
+        entries.Detail.EditorOf("API_TOKEN").ChangeTypeCommand.Press();
+        shell.Settle();
+
+        var chip = Assert.Single(Chips());
+        Assert.Equal("API_TOKEN", Assert.IsType<EditedFieldRow>(chip.DataContext).OpenedName);
+        Assert.True(chip.Flyout!.IsOpen, "Change type… did not open the types");
+        chip.Flyout.Hide();
+    });
+
+    /// <summary>A new field with a value and no name yet is refused only once the person leaves its row, not while the value is typed.</summary>
+    [Fact]
+    public Task A_new_field_with_no_name_is_refused_once_its_row_is_left() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-name-due-");
+        var entries = OpenGithub(shell);
+        entries.Detail!.EditCommand.Press();
+        shell.Settle();
+        PressButton(shell, "AddEditedField");
+        shell.Settle();
+        var row = entries.Detail.EditedFields[^1];
+        Control In(string name) => shell.Window.GetVisualDescendants().OfType<Control>().Single(control => control.Name == name && ReferenceEquals(control.DataContext, row));
+
+        In("EditedFieldValue").Focus(NavigationMethod.Tab);
+        WindowInput.Type(shell.Window, "value");
+        RenderedShell.Drain();
+        Assert.False(row.HasNameProblem, "the name was refused while the value was typed");
+        In("EditedFieldName").Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        Assert.False(row.HasNameProblem, "the name was refused as the keyboard reached it");
+
+        shell.Named<TextBox>("DraftUrl").Focus(NavigationMethod.Tab);
+        RenderedShell.Drain();
+        Assert.True(row.HasNameProblem, "a missing name was not said once the row was left");
+
+        entries.Detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.True(In("EditedFieldName").IsKeyboardFocusWithin, "Save did not give the missing name the keyboard");
     });
 
     /// <summary>Move down, from the field's menu while it is edited, writes the item's field order when kept.</summary>

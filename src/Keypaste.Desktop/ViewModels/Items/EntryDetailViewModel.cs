@@ -2453,6 +2453,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised with a row the person moved, so the view keeps the keyboard on it.</summary>
     internal event Action<EditedFieldRow>? EditedFieldMoved;
 
+    /// <summary>Raised with the row Save refused for its name, so the view gives the name the keyboard.</summary>
+    internal event Action<EditedFieldRow>? EditedFieldRefused;
+
     private void AddEditedField()
     {
         var row = NewEditedField(null);
@@ -2624,6 +2627,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         if (AllEditedFields.Any(row => row.Paste.Refuses()))
         {
             Report(null);
+            return;
+        }
+
+        // A name is refused in its own row, which takes the keyboard.
+        if (TitleProblem is null && AllEditedFields.FirstOrDefault(row => row.NameProblem is not null) is { } unnamed)
+        {
+            Report(null);
+
+            foreach (var row in AllEditedFields)
+            {
+                row.NameIsDue();
+            }
+
+            EditedFieldRefused?.Invoke(unnamed);
             return;
         }
 

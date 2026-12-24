@@ -26,6 +26,7 @@ public sealed class TagEditorTests
         using var screens = new UnlockedScreens(file.Path_, TempVault.Password, home: file.Home);
         var next = screens.Open(new EntryName(string.Empty, "example"));
         next.EditCommand.Execute(null);
+        next.AddFirstTagCommand.Execute(null);
         next.DraftTag = "env:billing:prod";
         next.AddTagCommand.Execute(null);
 
@@ -121,6 +122,7 @@ public sealed class TagEditorTests
         items.Selected = items.Rows.Single(row => row.Title == "github");
         var item = items.Detail!;
         item.EditCommand.Execute(null);
+        item.AddFirstTagCommand.Execute(null);
         item.DraftTag = new string('a', 120);
         item.AddTagCommand.Execute(null);
         item.DraftTag = new string('b', 120);
@@ -161,6 +163,7 @@ public sealed class TagEditorTests
         items.Selected = github;
         var item = items.Detail!;
         item.EditCommand.Execute(null);
+        item.AddFirstTagCommand.Execute(null);
         shell.Settle();
         var input = shell.Named<AutoCompleteBox>("EditTag");
         Assert.True(Input(input).Focus(NavigationMethod.Tab));
@@ -191,6 +194,7 @@ public sealed class TagEditorTests
         items.Selected = items.Rows.Single(row => row.Title == "github");
         var item = items.Detail!;
         item.EditCommand.Execute(null);
+        item.AddFirstTagCommand.Execute(null);
         shell.Settle();
         var input = shell.Named<AutoCompleteBox>("EditTag");
         var editor = input.FindAncestorOfType<TagEditor>()!;
@@ -342,6 +346,7 @@ public sealed class TagEditorTests
         item.CancelCommand.Execute(null);
         shell.Settle();
         item.EditCommand.Execute(null);
+        item.AddFirstTagCommand.Execute(null);
         shell.Settle();
         var kept = Tags(item);
         FocusBox(shell);
@@ -390,6 +395,7 @@ public sealed class TagEditorTests
         items.Selected = items.Rows.Single(row => row.Title == "github");
         var item = items.Detail!;
         item.EditCommand.Execute(null);
+        item.AddFirstTagCommand.Execute(null);
         foreach (var tag in tags)
         {
             item.DraftTag = tag;

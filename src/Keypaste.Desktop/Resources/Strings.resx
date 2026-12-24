@@ -1397,6 +1397,9 @@
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
+  <data name="ChangeTypeEllipsis" xml:space="preserve"><value>Change type…</value></data>
+  <data name="ChangeTypeOfValue" xml:space="preserve"><value>Change the type of {0}</value></data>
+  <data name="StartsHiddenOnceYouSave" xml:space="preserve"><value>Starts hidden once you save.</value></data>
   <data name="AddAValue" xml:space="preserve"><value>Add</value></data>
   <data name="UsernameOrEmail" xml:space="preserve"><value>Username or email</value></data>
   <data name="TypeOrGenerateOne" xml:space="preserve"><value>Type, or generate one</value></data>

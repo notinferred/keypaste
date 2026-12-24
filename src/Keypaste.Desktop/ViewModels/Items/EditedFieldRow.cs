@@ -83,6 +83,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         {
             OnPropertyChanged(nameof(ShownNameProblem));
             OnPropertyChanged(nameof(HasNameProblem));
+            OnPropertyChanged(nameof(SaysStartsHidden));
+            OnPropertyChanged(nameof(IsTypeGuessed));
             OnPropertyChanged(nameof(IsChanged));
             changed();
         };
@@ -96,6 +98,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         };
         RemoveCommand = new RelayCommand(() => remove(this), () => !IsReadOnly);
         GenerateCommand = new RelayCommand(() => generate(Value), () => !IsReadOnly);
+        ChangeTypeCommand = new RelayCommand(ChangeType, () => !IsReadOnly);
         MoveUpCommand = new RelayCommand(() => move(this, -1));
         MoveDownCommand = new RelayCommand(() => move(this, 1));
         _opening = false;
@@ -126,7 +129,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>The field's type: how it shows, and whether it is protected.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed))]
+    [NotifyPropertyChangedFor(nameof(ShowsTextBox), nameof(TakesSecret), nameof(TakesText), nameof(TakesLine), nameof(TakesLines), nameof(HasLines), nameof(TakesDate), nameof(TakesCheckbox), nameof(CanGenerate), nameof(TypeChoice), nameof(ValuePlaceholder), nameof(TypeChooser), nameof(TypeName), nameof(TypeStartsHidden), nameof(IsTypeGuessed), nameof(SaysStartsHidden))]
     internal partial FieldType Type { get; set; }
 
     partial void OnTypeChanged(FieldType oldValue, FieldType newValue)
@@ -243,13 +246,36 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     public bool TypeStartsHidden => FieldTypes.Of(Type).StartsHidden;
 
     /// <inheritdoc/>
-    public bool IsTypeGuessed => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
+    /// <remarks>A new field that holds no value yet shows the type it starts with, which nothing was guessed from.</remarks>
+    public bool IsTypeGuessed => TypeIsGuess && !(IsNew && IsEmpty);
+
+    private bool TypeIsGuess => IsNamed && !_typeChosen && _openedGuessed && (IsNew || Type == _openedType);
+
+    private bool IsEmpty => !Value.HasValue && Text.Length == 0;
 
     /// <inheritdoc/>
     public string TypeSubject => DisplayName;
 
     /// <inheritdoc/>
-    public bool OffersType => IsNamed;
+    public bool OffersType => IsNamed && (IsNew || AsksType);
+
+    // A field the item has shows its type only once its menu asked to change it.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersType))]
+    private partial bool AsksType { get; set; }
+
+    /// <summary>Goes up as Change type… is chosen, which opens the type menu.</summary>
+    [ObservableProperty]
+    internal partial int TypeRequests { get; private set; }
+
+    private void ChangeType()
+    {
+        AsksType = true;
+        TypeRequests++;
+    }
+
+    /// <summary>Whether the empty row says what its type does with the value once saved.</summary>
+    internal bool SaysStartsHidden => IsNew && IsNamed && TypeStartsHidden && IsEmpty;
 
     /// <summary>Whether its value takes lines, as an Access or an Address does.</summary>
     internal bool TakesLines => Type == FieldType.Note;
@@ -432,7 +458,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
 
     /// <summary>The value of a field whose row takes text, a date or a checkbox; ignored on a masked row.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShownNameProblem), nameof(HasNameProblem), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
+    [NotifyPropertyChangedFor(nameof(ShownNameProblem), nameof(HasNameProblem), nameof(SaysStartsHidden), nameof(IsTypeGuessed), nameof(Date), nameof(IsChecked), nameof(IsPicking), nameof(PickOptions))]
     internal partial string Text { get; set; }
 
     /// <summary>The date a date field holds, or null; written as its text in <see cref="FieldTypes.DateFormat"/>.</summary>
@@ -461,8 +487,10 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     /// <summary>Whether <paramref name="field"/> is this row's value, as the generator's target is named.</summary>
     internal bool Holds(SecretField? field) => ReferenceEquals(Value, field);
 
-    /// <summary>An empty text box can show an example. Hidden fields have no placeholder.</summary>
-    internal string? ValuePlaceholder => !TakesSecret && (IsNew || _openedText is not null) ? Example : null;
+    /// <summary>What its empty editor says: what to do in a new field's, a template's example in a text box, and nothing in a hidden field's the item has.</summary>
+    internal string? ValuePlaceholder =>
+        IsNew && IsNamed ? Resources.Strings.PasteOrTypeTheValue
+        : !TakesSecret && (IsNew || _openedText is not null) ? Example : null;
 
     /// <summary>Whether the name typed is a machine name, such as a variable's, which its box sets in the monospace as the row shows it.</summary>
     internal bool IsMachineName => EntryRow.IsMachineTitle(Name.Trim());
@@ -477,8 +505,26 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         : !FieldNameRules.IsWritable(name, out var error) ? string.Concat(char.ToUpperInvariant(error[0]).ToString(), error.AsSpan(1), ".")
         : null;
 
-    /// <summary><see cref="NameProblem"/> once it is the person's to fix, which it isn't while the lines of a paste wait to name the field.</summary>
-    internal string? ShownNameProblem => Paste.IsOffered ? null : NameProblem;
+    /// <summary>
+    /// <see cref="NameProblem"/> once it is the person's to fix, which it isn't while the lines of a paste wait to name the field, nor, for a name
+    /// not typed yet, while the person is still in the row.
+    /// </summary>
+    internal string? ShownNameProblem => Paste.IsOffered || (!_nameDue && Name.Trim().Length == 0) ? null : NameProblem;
+
+    private bool _nameDue;
+
+    /// <summary>The keyboard left the row, or Save was pressed: a name still missing is said from now on.</summary>
+    internal void NameIsDue()
+    {
+        if (_nameDue || Paste.IsOffered)
+        {
+            return;
+        }
+
+        _nameDue = true;
+        OnPropertyChanged(nameof(ShownNameProblem));
+        OnPropertyChanged(nameof(HasNameProblem));
+    }
 
     internal bool HasNameProblem => ShownNameProblem is not null;
 
@@ -519,6 +565,9 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     /// <summary>Generate, beside the value: the generator, whose Apply puts its value in this field.</summary>
     internal RelayCommand GenerateCommand { get; }
 
+    /// <summary>Change type…, for a field the item has: shows its type chip and opens the type menu on it.</summary>
+    internal RelayCommand ChangeTypeCommand { get; }
+
     internal RelayCommand MoveUpCommand { get; }
 
     internal RelayCommand MoveDownCommand { get; }
@@ -535,7 +584,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         var value = ComposeValue() ?? (IsNew ? string.Empty : null);
         var protect = IsNew || IsProtected != _openedProtected ? IsProtected : (bool?)null;
 
-        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged || (_typeChosen && _openedGuessed)) ? Type : null, IsTypeGuessed);
+        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged || (_typeChosen && _openedGuessed)) ? Type : null, TypeIsGuess);
     }
 
     private string? ComposeValue() => !HoldsValue || HiddenReplacement ? null : WritesText ? Text : Value.Compose();

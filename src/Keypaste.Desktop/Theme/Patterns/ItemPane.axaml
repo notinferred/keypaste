@@ -192,6 +192,17 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="MinHeight" Value="{StaticResource KpBareInputHeight}" />
   </Style>
+  <Style Selector="ctl|FieldRow.item-field.top-label.editing ctl|ValueAndType > :is(UserControl)">
+    <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
+  </Style>
+  <!-- An edited row's own actions show while it is pointed at or typed in, and leave the others as plain as they read. -->
+  <Style Selector="ctl|FieldRow.item-field.editing ctl|FieldCell.in-place /template/ ctl|HoverActions#Slot:not(:revealed)">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <!-- What a new field's type does with the value, said while the person is in its row. -->
+  <Style Selector="StackPanel.edited-field:not(:focus-within) ContentControl#EditedFieldStartsHidden">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
   <!-- Folded, no more lines are laid out than tell whether there are enough to fold. -->
   <Style Selector="ctl|FoldedLines SelectableTextBlock.value.lines">
     <Setter Property="MaxLines" Value="{Binding $parent[ctl:FoldedLines].LinesNeeded}" />
@@ -544,6 +555,9 @@
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="Height" Value="{StaticResource KpTypeChipHeight}" />
     <Setter Property="Padding" Value="{StaticResource KpTypeChipPad}" />
+  </Style>
+  <Style Selector="Button.type-chip:not(:pointerover):not(:pressed):not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
   </Style>
   <Style Selector="Button.type-chip :is(Control).chip-lead">
     <Setter Property="Margin" Value="{StaticResource KpTypeChipLeadMargin}" />

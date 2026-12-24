@@ -296,6 +296,7 @@ public sealed class ItemReadsAsPasswordsTests
         var entries = Open(shell, "github");
 
         entries.Detail!.EditCommand.Press();
+        entries.Detail.AddNoteCommand.Press();
         RenderedShell.Drain();
         entries.Detail.NewNotes.Replace("typed then dropped");
         Key(shell, PhysicalKey.Escape);
@@ -305,6 +306,7 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.Equal(string.Empty, shell.Session.Unlocked!.Find(new EntryName(string.Empty, "github"))!.Notes);
 
         entries.Detail!.EditCommand.Press();
+        entries.Detail.AddNoteCommand.Press();
         RenderedShell.Drain();
         entries.Detail.NewNotes.Replace("two-factor on");
         entries.Detail.SaveCommand.Press();
@@ -344,6 +346,7 @@ public sealed class ItemReadsAsPasswordsTests
         using var shell = new RenderedShell("keypaste-passwords-conflict-");
         var entries = Open(shell, "github");
         entries.Detail!.EditCommand.Press();
+        entries.Detail.AddNoteCommand.Press();
         RenderedShell.Drain();
         entries.Detail.NewNotes.Replace("mine");
 

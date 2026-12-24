@@ -48,6 +48,8 @@ internal sealed partial class EntriesView : UserControl
         // The title an edit starts with is taken whole when the keyboard reaches it, so typing replaces it.
         AddHandler(GotFocusEvent, OnFieldGotFocus, RoutingStrategies.Bubble);
 
+        AddHandler(LostFocusEvent, OnEditedFieldLeft, RoutingStrategies.Bubble, handledEventsToo: true);
+
         // Edit's keys in the item pane: ⌘E or Return opens it, ⌘S saves and Esc cancels, once an editor has not taken the key itself.
         AddHandler(KeyDownEvent, OnPaneKeyDown, RoutingStrategies.Bubble);
 
@@ -573,6 +575,8 @@ internal sealed partial class EntriesView : UserControl
             _detail.EmptyFieldClicked -= ShowEmptyEdit;
             _detail.FieldRebuilt -= FocusField;
             _detail.EditedFieldAdded -= FocusEditedFieldName;
+            _detail.EditedFieldRefused -= FocusEditedFieldName;
+            _detail.EditRowAsked -= FocusAskedRow;
             _detail.EditedFieldMoved -= FocusMovedField;
             _detail.PropertyChanged -= OnDetailChanged;
             _detail.Redrawing -= HoldKeyboard;
@@ -590,6 +594,8 @@ internal sealed partial class EntriesView : UserControl
             _detail.EmptyFieldClicked += ShowEmptyEdit;
             _detail.FieldRebuilt += FocusField;
             _detail.EditedFieldAdded += FocusEditedFieldName;
+            _detail.EditedFieldRefused += FocusEditedFieldName;
+            _detail.EditRowAsked += FocusAskedRow;
             _detail.EditedFieldMoved += FocusMovedField;
             _detail.PropertyChanged += OnDetailChanged;
             _detail.Redrawing += HoldKeyboard;
@@ -598,6 +604,26 @@ internal sealed partial class EntriesView : UserControl
 
     // Below Loaded, so it runs after the handoffs that opening Edit and closing a menu post at Loaded, which take the title.
     private void FocusEditedFieldName(EditedFieldRow added) => FocusInRow(added, "EditedFieldName");
+
+    private void FocusAskedRow()
+    {
+        if (_detail is { } detail)
+        {
+            FocusEditFrom(detail, null);
+        }
+    }
+
+    // A name still missing is refused once the keyboard goes elsewhere in the window; a menu or the window behind another is still the row's.
+    private static void OnEditedFieldLeft(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is Visual left && left.FindAncestorOfType<FieldRow>(includeSelf: true) is { DataContext: EditedFieldRow row } field
+            && e.NewFocusedElement is Visual next && !field.IsVisualAncestorOf(next) && next != field
+            && next.FindAncestorOfType<Popup>() is null && next.FindAncestorOfType<FlyoutPresenter>(includeSelf: true) is null
+            && next.FindAncestorOfType<MenuFlyoutPresenter>(includeSelf: true) is null)
+        {
+            row.NameIsDue();
+        }
+    }
 
     // The row moved under the keyboard, so the keyboard follows it to its new place on the menu that moved it.
     private void FocusMovedField(EditedFieldRow moved) => FocusInRow(moved, "EditedFieldMenu");

@@ -82,7 +82,7 @@
     <!-- A person's own field while the item is in Edit: its name typed in the label's place, its value in the cell its type takes where the item shows it,
          and its eye and menu in the slot, the menu holding Generate, its type, Move up and down, and Remove. A hidden value not read here is kept unless typed over. -->
     <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
-      <StackPanel>
+      <StackPanel Classes="edited-field">
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
       <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding HasLines}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
@@ -92,13 +92,14 @@
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
                    ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}"
-                   PlaceholderText="{x:Static res:Strings.FieldName}"
+                   PlaceholderText="{x:Static res:Strings.Name}"
                    ctl:FocusOn.Requests="{Binding Paste.NameRequests}"
                    AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <StackPanel>
+          <!-- The type chip ends the row; the menu's place before it stays empty until the row is pointed at or typed in. -->
+          <ctl:ValueAndType>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
-            <ctl:ValueAndType>
             <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="EditedFieldText"
                        Classes="bare lines"
@@ -116,6 +117,7 @@
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
+                                PlaceholderText="{Binding ValuePlaceholder}"
                                 Sink="{Binding Value}"
                                 MaskedLength="{Binding Value.MaskedLength}"
                                 AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
@@ -166,8 +168,6 @@
                         IsChecked="{Binding IsChecked}"
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
-                <items:FieldTypeChip />
-            </ctl:ValueAndType>
             <ctl:FieldCell.Actions>
               <Grid Classes="cell-actions">
                 <Grid.ColumnDefinitions>
@@ -184,6 +184,10 @@
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                       <MenuItem x:Name="EditedFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="EditedFieldChangeType" Header="{x:Static res:Strings.ChangeTypeEllipsis}" IsVisible="{Binding !OffersType}" Command="{Binding ChangeTypeCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.ChangeTypeOfValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="EditedFieldUp" Header="{x:Static res:Strings.MoveUp}" Command="{Binding MoveUpCommand}"
                                 AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueUp}}">
@@ -204,6 +208,8 @@
               </Grid>
             </ctl:FieldCell.Actions>
           </ctl:FieldCell>
+          <items:FieldTypeChip MenuRequests="{Binding TypeRequests}" />
+          </ctl:ValueAndType>
           <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
           <TextBlock x:Name="LosesProtection"
                      Classes="caption field-note"
@@ -217,6 +223,10 @@
       </ctl:FieldRow>
       <ContentControl Classes="item-field-problem" IsVisible="{Binding HasNameProblem}"
                       ctl:Announcer.Says="{Binding ShownNameProblem}" Content="{Binding ShownNameProblem}" />
+      <!-- Said only while the person is in the row, under it. -->
+      <Panel IsVisible="{Binding SaysStartsHidden}">
+        <ContentControl x:Name="EditedFieldStartsHidden" Classes="item-field-problem help" IsHitTestVisible="False" Content="{x:Static res:Strings.StartsHiddenOnceYouSave}" />
+      </Panel>
       </StackPanel>
     </DataTemplate>
 
@@ -958,7 +968,7 @@
                               </StackPanel>
                             </Button>
                             <ctl:FieldActionButton x:Name="AddItemNote" Classes="field-add" DataContext="{Binding NotesField}" x:DataType="itemsvm:BuiltInField"
-                                    IsVisible="{Binding Owner.ShowsAddNote}" Command="{Binding RowCommand}" AutomationProperties.Name="{x:Static res:Strings.AddANote}">
+                                    IsVisible="{Binding Owner.ShowsAddNote}" Command="{Binding Owner.AddNoteCommand}" AutomationProperties.Name="{x:Static res:Strings.AddANote}">
                               <StackPanel>
                                 <ctl:KpIcon Classes="small" Icon="plus" />
                                 <TextBlock Text="{x:Static res:Strings.AddANote}" />
