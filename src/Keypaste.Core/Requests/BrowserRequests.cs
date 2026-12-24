@@ -367,7 +367,7 @@ public enum BrowserWrite
     /// <summary>Undo: the last save or update this pairing made on the site is taken back.</summary>
     Undo = 5,
 
-    /// <summary>A new login saved with no answer: the site moved on after the person sent it. Never one that would stand beside a login of that username.</summary>
+    /// <summary>A new login saved with no answer: the page showed that it worked. Never one that would stand beside a login of that username.</summary>
     Automatic = 6,
 }
 

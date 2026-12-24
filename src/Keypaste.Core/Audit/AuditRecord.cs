@@ -225,7 +225,7 @@ public enum AuditMethod
     /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
     Continued = 50,
 
-    /// <summary>A new login saved from a browser with no answer of the person's, once the site moved on after they sent it.</summary>
+    /// <summary>A new login saved from a browser with no answer of the person's, once the page showed that it worked.</summary>
     /// <remarks>That the person sent it is the extension's word (THREATS.md T-68).</remarks>
     SavedUnasked = 51,
 }

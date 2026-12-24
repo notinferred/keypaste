@@ -84,7 +84,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `prompt` | You answered |
 | `picked` | A login filled at your pick in keypaste's list in the page |
 | `continued` | The part left of a login you picked, its password or one-time code, filled by your next click on keypaste's key icon or its fill shortcut, on the same site, within two minutes |
-| `saved-unasked` | Unreleased: a new login saved from your browser by itself, once the site moved on after you sent it; Activity shows it as Saved by itself |
+| `saved-unasked` | Unreleased: a new login saved from your browser by itself, once the page showed that it worked; Activity shows it as Saved by itself |
 | `pressed` | A run started with the app's own Run or Open terminal, read in logs written while the app had them; the app no longer writes it |
 | `shell-grant` | A stage loaded again into a terminal you allowed, unasked ([shell loads](approvals.md#shell-loads)) |
 | `protected` / `unbound` | A shell load refused unasked: a protected stage, or not from the interactive shell it named |
