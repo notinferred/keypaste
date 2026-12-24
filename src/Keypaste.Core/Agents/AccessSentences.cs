@@ -16,11 +16,7 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     public static AccessSentences Defaults { get; } = new(
         [
             Default("ask", _asked, null, AccessRule.Ask),
-            .. RuledType.All.Where(kind => kind.NamedOnly).SelectMany(kind => new[]
-            {
-                Default($"read-{kind.Token}", AccessActions.Read, kind, AccessRule.Block),
-                Default($"ask-{kind.Token}", _asked & ~AccessActions.Read, kind, AccessRule.Ask),
-            }),
+            .. RuledType.All.Where(kind => kind.NamedOnly).Select(kind => Default($"read-{kind.Token}", AccessActions.Read, kind, AccessRule.Block)),
         ],
         [new SightSentence("default-projects", null, new AccessPlace { Stages = StageKind.Any }, Sight.Shown) { IsDefault = true }],
         []);

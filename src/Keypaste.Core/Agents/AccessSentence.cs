@@ -181,7 +181,7 @@ public abstract record AccessStatement(string Id, string? Agent, AccessPlace Pla
 /// <param name="Agent">The agent it is an override for, or null for all agents.</param>
 /// <param name="Actions">What it is about.</param>
 /// <param name="Place">Where.</param>
-/// <param name="Kind">The kind of value, or null for every kind; a yes or an ask reaches a <see cref="RuledType.NamedOnly"/> kind only by naming it.</param>
+/// <param name="Kind">The kind of value, or null for every kind; a yes reaches a <see cref="RuledType.NamedOnly"/> kind only by naming it.</param>
 /// <param name="Answer"><see cref="AccessRule.Allow"/> is without asking, and <see cref="AccessRule.Block"/> is never.</param>
 public sealed record AccessSentence(string Id, string? Agent, AccessActions Actions, AccessPlace Place, RuledType? Kind, AccessRule Answer)
     : AccessStatement(Id, Agent, Place);

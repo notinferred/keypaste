@@ -163,6 +163,22 @@ public sealed class AccessSentencesTests
         Assert.Equal(AccessRule.Allow, Decide([field, field with { Id = "named", Kind = _private }], _inDev, _dev, _private, AccessActions.Read));
     }
 
+    /// <summary>Only a yes needs a private key, passkey or setup key named.</summary>
+    [Fact]
+    public void AnAskOrANeverOnEverything_CoversAPrivateKey_AndAYesDoesNot()
+    {
+        Assert.All(RuledType.All.Where(kind => kind.NamedOnly), kind => Assert.All(new[] { AccessActions.Read, AccessActions.Commands, AccessActions.WebRequests, AccessActions.Replace }, action =>
+        {
+            var free = Says(null, action, _everywhere, AccessRule.Allow, kind);
+            var mine = Says(_claude, action, _everywhere, AccessRule.Ask);
+
+            Assert.Equal(AccessRule.Allow, Decide([free], _inDev, _dev, kind, action));
+            Assert.Equal(AccessRule.Ask, Decide([free, mine], _inDev, _dev, kind, action));
+            Assert.Equal(AccessRule.Block, Decide([free, mine with { Answer = AccessRule.Block }], _inDev, _dev, kind, action));
+            Assert.Equal(action == AccessActions.Read ? AccessRule.Block : AccessRule.Ask, Decide([mine with { Answer = AccessRule.Allow }], _inDev, _dev, kind, action));
+        }));
+    }
+
     [Fact]
     public void AFolder_CoversTheFoldersInsideIt_AndTheInnerOneIsMoreExact()
     {

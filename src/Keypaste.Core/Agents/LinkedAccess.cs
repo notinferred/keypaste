@@ -67,8 +67,8 @@ internal sealed record PlacedSentence(AccessStatement Sentence, PlaceState State
 /// <para>What the person wrote beats a default. An agent's own sentence beats one for all agents, except a never for all agents that the
 /// agent's sentence names neither the place of nor one inside it. A more exact sentence beats a wider one, and of those left the
 /// strictest decides.</para>
-/// <para>A yes or an ask covers a setup key, private key or passkey only by naming that kind, so an answer about a one-time code never
-/// reaches its setup key. A never always covers them.</para>
+/// <para>A yes covers a setup key, private key or passkey only by naming that kind, so one about a one-time code never releases its setup
+/// key. An ask and a never cover them unnamed.</para>
 /// </remarks>
 public sealed class LinkedAccess
 {
@@ -238,7 +238,7 @@ public sealed class LinkedAccess
     private static bool IsAbout(PlacedSentence placed, AccessRequest request, AccessActions action) =>
         (placed.Sentence.Agent is null || string.Equals(placed.Sentence.Agent, request.Agent, StringComparison.Ordinal))
         && (placed.Actions & action) == action
-        && (placed.Kind is { } kind ? kind == request.Kind : placed.Answer == AccessRule.Block || !request.Kind.NamedOnly);
+        && (placed.Kind is { } kind ? kind == request.Kind : placed.Answer != AccessRule.Allow || !request.Kind.NamedOnly);
 
     private static bool Covers(PlacedSentence placed, AccessRequest request, KeyStage? stage, AccessActions action)
     {
