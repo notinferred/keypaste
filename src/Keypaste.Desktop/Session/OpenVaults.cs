@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Browser;
@@ -49,13 +50,15 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <param name="preferences">The preferences whose idle timeout every vault follows as it changes, or null.</param>
     /// <param name="turns">The one prompt queue every open vault's gate takes its turn from, which the prompt on screen counts behind it, or null for one of its own.</param>
     /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.ShowAsync"/> says, or null where nothing has a window.</param>
+    /// <param name="showLoginForBrowser">Brings keypaste forward with one item shown, by its vault's path, or null where nothing has a window.</param>
     internal OpenVaults(
         AppVaultSession inView,
         Func<AppVaultSession> newSession,
         Func<OpenVaults, AppVaultSession, AppAuthority> serve,
         DesktopPreferences? preferences = null,
         PromptTurns? turns = null,
-        Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? showForBrowser = null)
+        Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? showForBrowser = null,
+        Func<string, EntryName, CancellationToken, Task<string?>>? showLoginForBrowser = null)
     {
         ArgumentNullException.ThrowIfNull(inView);
         ArgumentNullException.ThrowIfNull(newSession);
@@ -65,7 +68,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
         _serve = serve;
         _preferences = preferences;
         Turns = turns ?? new PromptTurns();
-        Pairings = new OwnerPairings(BrowserPairings.In(inView.Home), PairingVaults, LockedNames, showForBrowser);
+        Pairings = new OwnerPairings(BrowserPairings.In(inView.Home), PairingVaults, LockedNames, showForBrowser, showLoginForBrowser);
         InView = Place(inView);
 
         if (_preferences is not null)

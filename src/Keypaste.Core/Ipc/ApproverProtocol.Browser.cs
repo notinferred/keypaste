@@ -222,12 +222,14 @@ public static partial class ApproverProtocol
             || !Enum.IsDefined((BrowserShow)what)
             || !TryString(root, "vault_name", out var vaultName)
             || vaultName.Length > AttachClient.MaximumLength
-            || !TryString(root, "url", out var url))
+            || !TryString(root, "url", out var url)
+            || !TryOptionalText(root, "uuid", AttachClient.MaximumLength, out var uuid)
+            || (uuid is not null) != ((BrowserShow)what == BrowserShow.Login))
         {
             return false;
         }
 
-        request = new BrowserShowRequest((BrowserShow)what) { VaultName = vaultName, Url = url, Vault = vault, Session = session };
+        request = new BrowserShowRequest((BrowserShow)what) { VaultName = vaultName, Url = url, Uuid = uuid, Vault = vault, Session = session };
         return true;
     }
 

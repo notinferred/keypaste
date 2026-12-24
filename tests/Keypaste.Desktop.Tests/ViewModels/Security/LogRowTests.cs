@@ -123,6 +123,7 @@ public sealed class LogRowTests
     [InlineData("code", "picked", "Filled a one-time code", "You picked it in the page")]
     [InlineData("generate", "answered", "Generated a password", "You answered in the page")]
     [InlineData("save", "answered", "Saved a login", "You answered in the page")]
+    [InlineData("save", "saved-unasked", "Saved a login", "Saved by itself")]
     [InlineData("save", "prompt", "Saved a login", "Allowed once")]
     [InlineData("update", "answered", "Updated a password", "You answered in the page")]
     [InlineData("draft", "answered", "Kept a draft login", "You answered in the page")]

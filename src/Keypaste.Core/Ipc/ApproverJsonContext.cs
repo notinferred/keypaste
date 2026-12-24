@@ -749,6 +749,9 @@ internal sealed class BrowserShowRequestFrame(BrowserShowRequest request)
     public int What => (int)request.What;
     public string VaultName => request.VaultName;
     public string Url => request.Url;
+
+    // Written only when named, so every other request is the frame it always was.
+    public string? Uuid => request.Uuid;
 }
 
 internal sealed class BrowserReplyFrame(BrowserReply reply)

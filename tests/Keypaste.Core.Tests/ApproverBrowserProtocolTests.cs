@@ -103,6 +103,27 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void A_login_to_show_and_a_save_nobody_answered_round_trip_and_a_login_is_named_only_when_it_is_what_to_show()
+    {
+        var show = new BrowserShowRequest(BrowserShow.Login) { Url = "https://github.com/login", Uuid = "0123456789abcdef0123456789abcdef", Vault = "/v.kdbx", Session = "s" };
+        var save = new BrowserSaveRequest("laptop", _key, "https://github.com/login", BrowserWrite.Automatic) { Username = "ada", Password = "hunter2", Vault = "/v.kdbx", Session = "s" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(show), out BrowserShowRequest? decodedShow));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(save), out BrowserSaveRequest? decodedSave));
+        Assert.Equal((show, save), (decodedShow, decodedSave));
+
+        BrowserShowRequest[] refused =
+        [
+            show with { Uuid = null },
+            show with { Uuid = new string('u', AttachClient.MaximumLength + 1) },
+            show with { What = BrowserShow.Open },
+            show with { What = BrowserShow.NewLogin },
+            show with { What = BrowserShow.Unlock },
+        ];
+        Assert.All(refused, request => Assert.False(ApproverProtocol.TryDecode(ApproverProtocol.Encode(request), out BrowserShowRequest? _)));
+    }
+
+    [Fact]
     public void A_pairing_key_item_or_vault_name_out_of_bounds_is_refused()
     {
         var tooLong = new string('k', AttachClient.MaximumLength + 1);
