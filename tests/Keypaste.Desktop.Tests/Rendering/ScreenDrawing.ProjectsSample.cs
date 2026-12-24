@@ -29,7 +29,6 @@ internal static partial class ScreenDrawing
         ["1113-reference"] = "a stage's value takes no @ search of other items' fields; only an item's own field does",
         ["1116b-type-rules-variable"] = "a stage's variable offers no Type and rules; only an item's own field does",
         ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
-        ["A73-stage-rename--taken"] = "it renames dev, the stage every project starts with, whose name the app keeps",
     };
 
     // A variable the chosen stage lacks, as the sample draws its value: "Not set", and "set in prod" where another stage holds it.
@@ -44,6 +43,7 @@ internal static partial class ScreenDrawing
         ["422c-rename-project"] = "newsletter-services",
         ["A73-stage-rename--renaming"] = "staging-eu",
         ["A73-stage-rename--drops-protection"] = "release",
+        ["A73-stage-rename--taken"] = "prod",
     };
 
     // The lines the paste's review draws, whose names, changes and types the sample doesn't record.
@@ -98,7 +98,9 @@ internal static partial class ScreenDrawing
         : sample with
         {
             Sidebar = [.. sample.Sidebar!.Select(place => place.Place == typed ? place with { Place = sample.List!.Title! } : place)],
-            List = sample.List! with { Rows = [.. sample.List.Rows!.Select(row => row.Name == typed ? row with { Name = sample.Item!.Title, Selected = true } : row)] },
+            // A list that has the open stage already draws no typed name: the one typed is another stage's.
+            List = sample.List!.Rows!.Any(row => row.Name == sample.Item!.Title) ? sample.List
+                : sample.List with { Rows = [.. sample.List.Rows!.Select(row => row.Name == typed ? row with { Name = sample.Item!.Title, Selected = true } : row)] },
         };
 
     /// <summary>Why the seeder can't show a project's state from its sample, or null when it can.</summary>
@@ -443,7 +445,7 @@ internal static partial class ScreenDrawing
                 WindowInput.Drain();
                 WindowInput.Type(window, name);
 
-                if (sample.Sheet is not null)
+                if (sample.Sheet is not null || id == "A73-stage-rename--taken")
                 {
                     WindowInput.Enter(window);
                 }
