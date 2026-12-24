@@ -52,6 +52,8 @@
       ItemsControl.finding-keys   the keys a finding names, under it, 32 in
       ComboBox.finding-stage      the stage a key moves to, at least 200 wide
       ctl:FieldRow.wide           a finding as a row with no name column, its actions shown while pointed at or holding the keyboard
+    Suggestions:
+      ctl:FieldRow.suggestion     a thing to set up, 58 high; StackPanel.suggestion-actions its button and ×, 16 apart, the × 4 from the table's edge
     Shared links (202):
       Border.share-row            a link: 52 high at least, 14 in, under a hairline; its Remove shows while pointed at or holding the keyboard
       Grid.share-cells            what was shared, its state and its action, 12 apart; confirming for the revoke question's, 8 apart
@@ -404,6 +406,16 @@
     <Setter Property="Margin" Value="0" />
     <Setter Property="Grid.Column" Value="0" />
     <Setter Property="Grid.ColumnSpan" Value="2" />
+  </Style>
+  <Style Selector="ctl|FieldRow.suggestion">
+    <Setter Property="MinHeight" Value="{StaticResource KpSuggestionRowHeight}" />
+  </Style>
+  <Style Selector="ctl|FieldRow.suggestion /template/ Grid#Columns">
+    <Setter Property="Margin" Value="{StaticResource KpSuggestionRowInset}" />
+  </Style>
+  <Style Selector="StackPanel.suggestion-actions">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="{StaticResource KpSuggestionActionsGap}" />
   </Style>
   <Style Selector="Border.share-row">
     <Setter Property="Background" Value="Transparent" />

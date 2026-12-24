@@ -525,10 +525,10 @@ internal static class ToolText
         saved, or the vault was reloaded or merged with another program's save while this call
         waited. Nothing was read or released.
 
-        Try once more in a moment: the keypaste app merges another program's save by itself. If you
-        are refused again, ask the person you are working with to read why keypaste could not merge
-        it, in the app's notice, which offers Reload, and then try again. This call was recorded in
-        the audit log as denied.
+        Try once more: a call waits a short while for the keypaste app to merge another program's
+        save by itself. If you are refused again, ask the person you are working with to read why
+        keypaste could not merge it, in the app's notice, which offers Reload, and then try again.
+        This call was recorded in the audit log as denied.
         """;
 
     /// <summary>Why a call was refused when this server names no vault.</summary>

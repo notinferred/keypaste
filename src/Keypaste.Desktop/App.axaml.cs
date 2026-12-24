@@ -41,6 +41,7 @@ using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Sheets;
@@ -66,6 +67,7 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private HiddenSuggestions? _hiddenSuggestions;
     private readonly CaptureWarning _captureWarning = new();
     private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
@@ -174,6 +176,7 @@ internal sealed partial class App : Application, IDisposable
         var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
 
         _preferences = Preferences ?? new DesktopPreferences(home);
+        _hiddenSuggestions = new HiddenSuggestions(_preferences);
         var preferences = _preferences;
 
         // Before any window shows, so the first one is followed too.
@@ -190,6 +193,7 @@ internal sealed partial class App : Application, IDisposable
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
         var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning, Keyboard = WindowKeyboard };
+        var waiting = new WaitingToUnlock(Clock, () => _vaults is { } open ? OpenWaitingLog(open.Home) : null);
 
         // Each vault is served on its own pipe, every vault's prompts share one screen and one queue, and they lock together.
 #pragma warning disable CA2000 // The open vaults own the session in view, and the authority each composes owns its session.
@@ -213,7 +217,8 @@ internal sealed partial class App : Application, IDisposable
                 prompts,
                 () => vaults.KeysBesides(session),
                 vaults.Pairings,
-                () => vaults.UnlockedBesides(session)),
+                () => vaults.UnlockedBesides(session),
+                line: waiting),
             preferences,
             turns,
 
@@ -225,7 +230,7 @@ internal sealed partial class App : Application, IDisposable
 
         // While a vault is locked, the app that holds its home lists the requests waiting for its unlock.
         _requested = RequestedUnlockFor(_vaults);
-        _waitingList = Claim is null ? null : WaitingListFor(_vaults, _requested);
+        _waitingList = Claim is null ? null : WaitingListFor(_vaults, _requested, waiting);
         _vaults.Locked += OnLocked;
 
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
@@ -1777,6 +1782,7 @@ internal sealed partial class App : Application, IDisposable
             Updates = _updates,
             Terms = _terms,
             DroppedEdits = _droppedEdits,
+            HiddenSuggestions = _hiddenSuggestions!,
             Vaults = _vaults,
         };
 
@@ -1784,6 +1790,7 @@ internal sealed partial class App : Application, IDisposable
             new ShellView { DataContext = _shell, Commands = _commands };
 
         _shell.ShowDroppedEdits();
+        _shell.LookForSuggestions();
 
         if (_heldLink is { } held)
         {
@@ -1951,16 +1958,15 @@ internal sealed partial class App : Application, IDisposable
         AskQuickUnlockAtOnce();
     }
 
+    /// <summary>This home's audit log, where a request to a locked vault that is refused or expires is recorded.</summary>
+    private Core.Audit.AuditLog? OpenWaitingLog(string home) =>
+        _waitingLog ??= Core.Audit.AuditLog.TryOpen(KeypasteHome.AuditPath(home), Clock, out var log, out _) ? log : null;
+
     /// <summary>
-    /// The list a request to a locked vault waits in, recorded in this home's audit log when it is refused or expires, with a browser's
-    /// requests held in it too.
+    /// The list a request to a locked vault waits in, with a browser's requests held in it too.
     /// </summary>
-    private WaitingList WaitingListFor(OpenVaults vaults, RequestedUnlock requested)
+    private WaitingList WaitingListFor(OpenVaults vaults, RequestedUnlock requested, WaitingToUnlock waiting)
     {
-        var auditPath = KeypasteHome.AuditPath(vaults.Home);
-        var waiting = new WaitingToUnlock(
-            Clock,
-            () => _waitingLog ??= Core.Audit.AuditLog.TryOpen(auditPath, Clock, out var log, out _) ? log : null);
         var unlocks = new Core.Browser.BrowserUnlocks(vaults.Pairings.File, waiting, Clock, () => vaults.Unlocked.Count == 0);
         var list = new WaitingList(
             vaults,

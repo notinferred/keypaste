@@ -115,6 +115,9 @@ public sealed class ApprovalGate : IDisposable
     /// <summary>How many requests wait for the person in the line this gate asks through, every vault's that shares it.</summary>
     public int InLine => _turns.Requests;
 
+    /// <summary>Whether any card is up, one kept after its request ended included, which refuses a request that never waits.</summary>
+    internal bool HasCard => _turns.Current is not null;
+
     /// <summary>The request a person is being asked about now, or null when nobody is being asked.</summary>
     public WaitingRequest? Waiting =>
         _asking is { Listed.Prompt: { } prompt } asking ? new WaitingRequest(prompt, asking.Window.Remaining(_clock)) : null;

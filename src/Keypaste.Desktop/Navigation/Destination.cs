@@ -30,6 +30,9 @@ internal enum DestinationKind
 
     /// <summary>Security: keys left in notes, dropped project tags, weak passwords and reminders to review.</summary>
     Recommendations = 11,
+
+    /// <summary>What isn't set up yet and can be on this computer, at the sidebar's foot only while it lists something.</summary>
+    Suggestions = 12,
 }
 
 /// <summary>
@@ -42,29 +45,31 @@ internal enum DestinationKind
 /// Whether the screen draws its own title and padding; for one that does not, the shell draws an h1
 /// with its title above it.
 /// </param>
-/// <param name="Parent">The screen a screen sits under, or null for one of the four places the digits reach.</param>
+/// <param name="Parent">The screen a screen sits under, or null for a place of the sidebar's own.</param>
 /// <param name="InSidebar">Whether the screen is reached from its place's own list, a vault's sidebar or Settings' sections, rather than by Back.</param>
+/// <param name="ComesAndGoes">Whether the sidebar shows the place only at times, so no digit or menu reaches it.</param>
 internal sealed record Destination(
     DestinationKind Kind,
     Func<string> Says,
     string Icon,
     bool OwnsHeader = false,
     DestinationKind? Parent = null,
-    bool InSidebar = false)
+    bool InSidebar = false,
+    bool ComesAndGoes = false)
 {
     internal string Title => Says();
 
-    /// <summary>The digit that reaches it with the platform's command modifier, or 0 for a screen under a place.</summary>
+    /// <summary>The digit that reaches it with the platform's command modifier, or 0 for a screen under a place and a place that comes and goes.</summary>
     internal int Shortcut => Destinations.ShortcutOf(this);
 
-    /// <summary>Whether it is one of the four places the digits reach: All items, Agents, Security and Settings.</summary>
+    /// <summary>Whether it is a place of the sidebar's own rather than a screen under one.</summary>
     internal bool IsPlace => Parent is null;
 
     /// <summary>Whether Back leaves it: a screen under a place that the sidebar does not list.</summary>
     internal bool HasBack => !IsPlace && !InSidebar;
 }
 
-/// <summary>The screens: the four places in the digits' order, then the screens under them.</summary>
+/// <summary>The screens: the four places in the digits' order, Suggestions, then the screens under them.</summary>
 internal static class Destinations
 {
     /// <summary>Every screen the app has.</summary>
@@ -74,6 +79,7 @@ internal static class Destinations
         new(DestinationKind.AgentActivity, () => Strings.Agents, "shield", OwnsHeader: true),
         new(DestinationKind.Recommendations, () => Strings.Security, "scan", OwnsHeader: true),
         new(DestinationKind.Settings, () => Strings.Settings, "settings", OwnsHeader: true),
+        new(DestinationKind.Suggestions, () => Strings.Suggestions, "info", OwnsHeader: true, ComesAndGoes: true),
         new(DestinationKind.EnvSets, () => Strings.Projects, "braces", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Trash, () => Strings.Trash, "trash", OwnsHeader: true, Parent: DestinationKind.Entries, InSidebar: true),
         new(DestinationKind.Log, () => Strings.ActivityLog, "activity", OwnsHeader: true, Parent: DestinationKind.Recommendations, InSidebar: true),
@@ -81,8 +87,8 @@ internal static class Destinations
         new(DestinationKind.Diagnostics, () => Strings.Diagnostics, "bug", OwnsHeader: true, Parent: DestinationKind.Settings, InSidebar: true),
     ];
 
-    /// <summary>The four places, in the order the digits count.</summary>
-    internal static IReadOnlyList<Destination> Places { get; } = [.. All.Where(d => d.IsPlace)];
+    /// <summary>The four places always there, in the order the digits count.</summary>
+    internal static IReadOnlyList<Destination> Places { get; } = [.. All.Where(d => d.IsPlace && !d.ComesAndGoes)];
 
     internal static Destination Of(DestinationKind kind) => All.Single(d => d.Kind == kind);
 

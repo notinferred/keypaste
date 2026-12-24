@@ -54,6 +54,9 @@ public enum UnlockWaitEnd
 
     /// <summary>The app stopped listening for the vault. The bridge took the request back before it was recorded.</summary>
     Released = 6,
+
+    /// <summary>The vault it waited for was reloaded, or merged, with another program's save.</summary>
+    Reloaded = 7,
 }
 
 /// <summary>A request to a locked vault waiting for its unlock, every word of it sanitized for display.</summary>
@@ -72,6 +75,9 @@ public sealed record UnlockWait(string Token, UnlockWaitKind Kind, string Reques
     /// <summary>A mixed lookup already has an answer. This row is informational unless the lookup is cancelled.</summary>
     internal bool IsNotice { get; init; }
 
+    /// <summary>How the wait of a request to an unlocked vault that another program saved ends; null for a request to a locked vault.</summary>
+    internal TaskCompletionSource<UnlockWaitEnd>? Reload { get; init; }
+
     /// <summary>Whether its row wakes the unlock at once: only a browser's, which the person's own click made (THREATS.md T-7, T-69).</summary>
     public bool WakesTheUnlock => Kind == UnlockWaitKind.Browser;
 }
@@ -87,6 +93,10 @@ public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 /// that it is gone (SECURITY.md law 3).
 /// </summary>
 /// <remarks>
+/// <para>
+/// A request to an unlocked vault that another program saved waits here too, for the reload, under the same limits and expiry. It is
+/// on no unlock screen, no unlock ends it, and the vault's owner, which holds it, records what became of it.
+/// </para>
 /// <para>
 /// What a requester says of itself and of what it asked is untrusted text that goes on the unlock screen, so it is sanitized as an
 /// item's title is (THREATS.md T-1) and capped at <see cref="LongestRequester"/> and <see cref="LongestAsked"/>. A row asks nothing:
@@ -130,6 +140,18 @@ public sealed class WaitingToUnlock
     private readonly Dictionary<string, Ending> _ending = new(StringComparer.Ordinal);
     private bool _closing;
 
+    /// <summary>Whether keypaste is closing, which let every request go.</summary>
+    internal bool IsClosing
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _closing;
+            }
+        }
+    }
+
     private sealed class Ending(UnlockWaitEnd outcome)
     {
         internal UnlockWaitEnd Outcome { get; } = outcome;
@@ -156,17 +178,19 @@ public sealed class WaitingToUnlock
     /// <summary>Raised, on whichever thread ended it, once a request ends, after any line about it is recorded.</summary>
     public event EventHandler<UnlockWaitEnded>? Ended;
 
-    /// <summary>The requests waiting now, oldest first.</summary>
-    public IReadOnlyList<UnlockWait> Waiting
-    {
-        get
-        {
-            ExpireDue();
+    /// <summary>The requests waiting for an unlock now, oldest first.</summary>
+    public IReadOnlyList<UnlockWait> Waiting => Held(forReload: false);
 
-            lock (_gate)
-            {
-                return [.. _waiting.Where(request => !_ending.ContainsKey(request.Token))];
-            }
+    /// <summary>The requests waiting for a reload now, oldest first.</summary>
+    internal IReadOnlyList<UnlockWait> WaitingForReload => Held(forReload: true);
+
+    private IReadOnlyList<UnlockWait> Held(bool forReload)
+    {
+        ExpireDue();
+
+        lock (_gate)
+        {
+            return [.. _waiting.Where(request => !_ending.ContainsKey(request.Token) && request.Reload is not null == forReload)];
         }
     }
 
@@ -180,8 +204,23 @@ public sealed class WaitingToUnlock
     public UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, out string refusal) =>
         TryAdd(kind, requester, vault, asked, null, out refusal);
 
+    /// <summary>Holds a request to an unlocked vault that another program saved until the vault is reloaded, or says why not.</summary>
+    /// <param name="kind">Who asked.</param>
+    /// <param name="requester">The requester as it names itself; untrusted.</param>
+    /// <param name="vault">The vault that waits to be reloaded.</param>
+    /// <param name="until">When it is let go, no later than <see cref="Expiry"/> from now.</param>
+    /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
+    /// <returns>The request held, whose <see cref="UnlockWait.Reload"/> says how its wait ends, or null.</returns>
+    internal UnlockWait? TryAddForReload(UnlockWaitKind kind, string requester, VaultIdentity vault, DateTimeOffset until, out string refusal) =>
+        TryAdd(kind, requester, vault, string.Empty, null, out refusal, reloadBy: until);
+
+    /// <summary>Ends a request's wait for a reload; one that ended already keeps its outcome.</summary>
+    /// <param name="request">The request <see cref="TryAddForReload"/> held.</param>
+    /// <param name="end">How it ended.</param>
+    internal void EndForReload(UnlockWait request, UnlockWaitEnd end) => End(held => ReferenceEquals(held, request), end);
+
     /// <summary>Holds a browser's details or reserves a receipt for a bridge before admitting its request.</summary>
-    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null, bool notice = false)
+    internal UnlockWait? TryAdd(UnlockWaitKind kind, string requester, VaultIdentity vault, string asked, BrowserUnlockHeld? forBrowser, out string refusal, Func<UnlockWait, bool>? reserve = null, bool notice = false, DateTimeOffset? reloadBy = null)
     {
         ArgumentNullException.ThrowIfNull(requester);
         ArgumentNullException.ThrowIfNull(vault);
@@ -202,18 +241,26 @@ public sealed class WaitingToUnlock
 
             if (_waiting.Count >= MostWaiting)
             {
-                refusal = "too many requests are waiting for keypaste to be unlocked; ask again once it is";
+                refusal = $"too many requests are waiting for {(reloadBy is null ? "keypaste to be unlocked" : "the vault to be reloaded")}; ask again once it is";
                 return null;
             }
 
             if (_waiting.Count(request => request.Kind == kind && string.Equals(request.Requester, name, StringComparison.Ordinal)) >= MostPerRequester)
             {
-                refusal = "this requester already has as many requests waiting as keypaste holds for one; ask again once it is unlocked";
+                refusal = $"this requester already has as many requests waiting as keypaste holds for one; ask again once it is {(reloadBy is null ? "unlocked" : "reloaded")}";
                 return null;
             }
 
             var token = forBrowser?.Token ?? Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-            held = new UnlockWait(token, kind, name, vault.Path, vault.Key, what, _clock.GetUtcNow() + Expiry) { ForBrowser = forBrowser, IsNotice = notice };
+            var now = _clock.GetUtcNow();
+            var expires = reloadBy is { } by && by < now + Expiry ? by : now + Expiry;
+            held = new UnlockWait(token, kind, name, vault.Path, vault.Key, what, expires)
+            {
+                ForBrowser = forBrowser,
+                IsNotice = notice,
+                Reload = reloadBy is null ? null : new(TaskCreationOptions.RunContinuationsAsynchronously),
+            };
+
             // Never display or acknowledge a wait whose bridge would lose the result on a change of vault.
             if (reserve is not null && !reserve(held))
             {
@@ -222,11 +269,11 @@ public sealed class WaitingToUnlock
             }
 
             _waiting.Add(held);
-            _expiries[token] = _clock.CreateTimer(_ => ExpireDue(), null, Expiry, Timeout.InfiniteTimeSpan);
+            _expiries[token] = _clock.CreateTimer(_ => ExpireDue(), null, expires > now ? expires - now : TimeSpan.Zero, Timeout.InfiniteTimeSpan);
         }
 
         refusal = string.Empty;
-        if (!notice)
+        if (!notice && held.Reload is null)
         {
             Changed?.Invoke(this, EventArgs.Empty);
         }
@@ -274,7 +321,7 @@ public sealed class WaitingToUnlock
         ArgumentNullException.ThrowIfNull(vault);
 
         ExpireDue();
-        End(request => request.ForBrowser is not null || PathIdentity.SameFile(request.Vault, vault), UnlockWaitEnd.Unlocked);
+        End(request => request.Reload is null && (request.ForBrowser is not null || PathIdentity.SameFile(request.Vault, vault)), UnlockWaitEnd.Unlocked);
     }
 
     /// <summary>The person refused the request a token names: it is recorded and let go at once.</summary>
@@ -442,7 +489,7 @@ public sealed class WaitingToUnlock
         bool? recorded = NeedsRecord(request, outcome) ? Record(request, outcome) : null;
         lock (_gate)
         {
-            if (request.Kind == UnlockWaitKind.Agent)
+            if (request.Kind == UnlockWaitKind.Agent && request.Reload is null)
             {
                 AgentReceipts.Finished(request, recorded);
             }
@@ -460,11 +507,14 @@ public sealed class WaitingToUnlock
             }
         }
 
+        request.Reload?.TrySetResult(outcome);
         return new UnlockWaitEnded(request, outcome);
     }
 
     private void Notify(List<UnlockWaitEnded> finished)
     {
+        finished.RemoveAll(result => result.Request.Reload is not null);
+
         foreach (var result in finished)
         {
             Ended?.Invoke(this, result);
@@ -476,9 +526,9 @@ public sealed class WaitingToUnlock
         }
     }
 
-    // For a completed mixed lookup the bridge already records the locked vault's refusal.
+    // For a completed mixed lookup the bridge already records the locked vault's refusal, and a vault's owner the request it held for a reload.
     private static bool NeedsRecord(UnlockWait request, UnlockWaitEnd end) =>
-        request.IsNotice ? end == UnlockWaitEnd.Cancelled : end is not (UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released);
+        request.Reload is null && (request.IsNotice ? end == UnlockWaitEnd.Cancelled : end is not (UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released));
 
     private bool Record(UnlockWait request, UnlockWaitEnd end)
     {

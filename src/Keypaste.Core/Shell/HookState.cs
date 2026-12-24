@@ -56,6 +56,9 @@ public sealed record HookState
     /// <summary>Whether the shell was told once that nothing could load here, so it is not told at every prompt.</summary>
     public bool Noted { get; init; }
 
+    /// <summary>Why the last load here was put off, as the shell was told it, so it is told again only once the reason changes; null when none was.</summary>
+    public string? Held { get; init; }
+
     /// <summary>The state as one word of letters, digits, <c>.</c>, <c>-</c> and <c>_</c>, which needs no quoting in any shell.</summary>
     /// <returns>The encoded state.</returns>
     public string Encode()
@@ -71,6 +74,7 @@ public sealed record HookState
             Write(writer, "stage", Stage);
             Write(writer, "chosen", Chosen);
             Write(writer, "file", File);
+            Write(writer, "held", Held);
             writer.WriteStartArray("loaded");
 
             foreach (var name in Loaded)
@@ -113,6 +117,7 @@ public sealed record HookState
                 Stage = Read(root, "stage"),
                 Chosen = Read(root, "chosen"),
                 File = Read(root, "file"),
+                Held = Read(root, "held"),
                 Loaded = root.TryGetProperty("loaded", out var loaded) && loaded.ValueKind == JsonValueKind.Array
                     ? [.. loaded.EnumerateArray().Where(name => name.ValueKind == JsonValueKind.String).Select(name => name.GetString()!)
                         .Where(name => !ShellExport.IsRefused(name, out _))]

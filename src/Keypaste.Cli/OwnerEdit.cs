@@ -247,6 +247,9 @@ internal static class OwnerEdit
         string pipe, string vaultPath, EntryName item, CliContext context, VaultOwner holder, string verb, string refusal)
     {
         using var asking = new CancellationTokenSource(_attachBound);
+
+        // A vault another program saved is looked in once it is reloaded, which the holder says as the lookup starts to wait.
+        LineWaits.Extend(asking);
         await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, asking.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })

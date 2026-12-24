@@ -6,7 +6,7 @@ using Xunit;
 namespace Keypaste.Core.Tests;
 
 /// <summary>
-/// The one list of requests waiting for a locked vault (S-0008a): each held up to 45 seconds with its requester's words sanitized
+/// The one list of requests waiting for a locked vault (S-0008a), or for the reload of an unlocked one another program saved: each held up to 45 seconds with its requester's words sanitized
 /// (THREATS.md T-1), bounded in all and per requester (T-81), finished by its vault's unlock, and recorded before it reads as gone (law 3).
 /// </summary>
 [Trait("Level", "Integration")]
@@ -56,6 +56,52 @@ public sealed class WaitingToUnlockTests : IDisposable
         Assert.DoesNotContain('\u0007', held.Asked);
         Assert.DoesNotContain('​', held.Asked);
         Assert.True(held.Asked.Length <= WaitingToUnlock.LongestAsked, $"what it asked was {held.Asked.Length} long");
+    }
+
+    /// <summary>A request waiting for a reload counts against the same limits, is on no unlock screen and is ended by no unlock.</summary>
+    [Fact]
+    public async Task A_request_waiting_for_a_reload_shares_the_limits_and_is_no_unlock_request()
+    {
+        var waiting = new WaitingToUnlock(_clock, () => throw new InvalidOperationException("the vault's owner records it"));
+        var told = 0;
+        waiting.Changed += (_, _) => told++;
+        var until = _clock.GetUtcNow() + TimeSpan.FromMinutes(5);
+
+        var first = waiting.TryAddForReload(UnlockWaitKind.Agent, "claude-code", _vault, until, out _)!;
+        var second = waiting.TryAddForReload(UnlockWaitKind.Agent, "claude-code", _vault, _clock.GetUtcNow() + TimeSpan.FromSeconds(5), out _)!;
+
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal([first, second], waiting.WaitingForReload);
+        Assert.Equal(0, told);
+        Assert.Equal(_clock.GetUtcNow() + WaitingToUnlock.Expiry, first.Expires);
+
+        var locked = waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _);
+        Assert.NotNull(locked);
+        Assert.Null(waiting.TryAdd(UnlockWaitKind.Agent, "claude-code", _vault, "a value", out _));
+
+        waiting.Unlocked(_vault.Path);
+        Assert.Empty(waiting.Waiting);
+        Assert.Equal([first, second], waiting.WaitingForReload);
+
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(UnlockWaitEnd.Expired, await second.Reload!.Task);
+        waiting.EndForReload(first, UnlockWaitEnd.Reloaded);
+        waiting.EndForReload(first, UnlockWaitEnd.Cancelled);
+        Assert.Equal(UnlockWaitEnd.Reloaded, await first.Reload!.Task);
+        Assert.Empty(waiting.WaitingForReload);
+    }
+
+    [Fact]
+    public async Task Closing_ends_a_wait_for_a_reload()
+    {
+        var waiting = new WaitingToUnlock(_clock);
+        var held = waiting.TryAddForReload(UnlockWaitKind.Terminal, "terminal", _vault, _clock.GetUtcNow() + WaitingToUnlock.Expiry, out _)!;
+
+        waiting.Close();
+
+        Assert.True(waiting.IsClosing);
+        Assert.Equal(UnlockWaitEnd.Locked, await held.Reload!.Task);
+        Assert.Null(waiting.TryAddForReload(UnlockWaitKind.Terminal, "terminal", _vault, _clock.GetUtcNow() + WaitingToUnlock.Expiry, out _));
     }
 
     /// <summary>A Windows command keeps its backslashes on the row, whose words only the person reads, so its name is the program's path.</summary>

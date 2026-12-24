@@ -109,7 +109,7 @@ public sealed record ApprovalPrompt
     /// <summary>Whether the person is offered Always allow: only for a named agent while keypaste has room to remember.</summary>
     public bool OffersAlways { get; init; }
 
-    /// <summary>How long the lasting answer lasts, which names its button: Allow until locked, or Always allow.</summary>
+    /// <summary>How long an Always allow lasts, which the line under the answers says.</summary>
     public Agents.AlwaysAllowLasts AlwaysLasts { get; init; }
 
     /// <summary>The UUID of the one item asked about, as hex, or null when the prompt is a picker or the UUID could not be read.</summary>

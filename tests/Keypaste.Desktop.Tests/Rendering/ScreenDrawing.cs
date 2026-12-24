@@ -49,6 +49,7 @@ using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Search;
@@ -752,7 +753,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "61-title-file-unreadable");
 
         Words("changed on disk", StatusTone.Danger);
-        SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx. Agents are refused until you reload it.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), UseText.ChangedElsewhere("acme.kdbx"));
         Save(window, output, "61-title-changed-on-disk");
 
 
@@ -761,7 +762,7 @@ internal static partial class ScreenDrawing
         Save(window, output, "61-title-changed-on-disk-720");
         window.Width = width;
 
-        SetDrawnState(shell, nameof(shell.VaultChanged), "Another program saved acme.kdbx, and keypaste could not merge it: the file uses an older KeePass format, which keypaste does not merge; choose the newer format in KeePassXC's database settings. Agents are refused until you reload it.");
+        SetDrawnState(shell, nameof(shell.VaultChanged), $"{UseText.ChangedElsewhere("acme.kdbx")} Reloading failed: another program has the file open.");
         Save(window, output, "61-reload-banner-merge-refused");
         SetDrawnState(shell, nameof(shell.VaultChanged), null);
 
@@ -2835,6 +2836,7 @@ internal static partial class ScreenDrawing
         var window = new MainWindow { Width = _width, Height = _height };
         window.FindControl<ContentControl>("Root")!.Content = new ShellView { DataContext = shell };
         window.Show();
+        shell.Suggestions.List(EverySuggestion());
 
         foreach (var destination in Destinations.All)
         {
@@ -3297,6 +3299,16 @@ internal static partial class ScreenDrawing
         signingIn.CancelCommand.Press();
         TestAccount.SignIn(home);
     }
+
+    // Every line at its longest, so its place stands in the sidebar of every screen drawn here.
+    private static Suggestion[] EverySuggestion() =>
+    [
+        new(SetUpKind.QuickUnlock, "fingerprint", Strings.UnlockWithWindowsHello, Strings.OpenThisVaultWithWindowsHelloAfterItLocks, Strings.TurnOn, () => Task.CompletedTask),
+        new(SetUpKind.Browser, "globe", Strings.FillLoginsInYourBrowser, Strings.InstallOrConnectTheKeypasteExtension, Strings.Connect, () => Task.CompletedTask),
+        new(SetUpKind.AITool, "shield", UseText.LetAsk("Claude Desktop"), Strings.ItAsksYouEachTimeUnlessYouAllowMore, Strings.Connect, () => Task.CompletedTask),
+        new(SetUpKind.Import, "download", Strings.BringInYourPasswords, Strings.FromOtherAppsOrAFile, Strings.Import, () => Task.CompletedTask),
+        new(SetUpKind.NoteKeys, "file-text", UseText.KeysLeftIn(1234), Strings.MoveThemIntoHiddenFields, Strings.Review, () => Task.CompletedTask),
+    ];
 
     /// <summary>A place is named by its digit; a screen under one by its place's digit and both names.</summary>
     private static string ScreenName(Destination destination) =>

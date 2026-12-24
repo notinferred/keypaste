@@ -92,6 +92,35 @@ public sealed class FailedSaveTests : IDisposable
         Assert.Equal(["example", "gitlab"], OnDisk().Select(entry => entry.Title).Order(StringComparer.Ordinal));
     }
 
+    /// <summary>A star whose save fails is put back, and the sidebar lists Favorites only while it did before.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_star_that_could_not_be_saved_leaves_the_star_and_the_sidebar_as_they_were(bool starred)
+    {
+        if (starred)
+        {
+            Assert.Equal(WriteOutcome.Saved, _session.Write(vault => vault.AddTag(_example, Favorites.Tag), added => added).Outcome);
+            _session.Lock(VaultLockReason.Manual);
+            Unlock();
+            Directory.Delete(Backups, recursive: true);
+        }
+
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new FakeClipboard());
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = Assert.Single(entries.Rows);
+        Assert.Equal(starred, ListsFavorites());
+        Break();
+
+        await entries.Detail!.ToggleFavoriteCommand.ExecuteAsync(null);
+
+        Assert.NotNull(entries.Error);
+        Assert.Equal(starred, entries.Detail.IsFavorite);
+        Assert.Equal(starred, ListsFavorites());
+
+        bool ListsFavorites() => shell.SidebarRows.Any(row => row is PlaceRow { Place: ItemPlace.Favorites });
+    }
+
     [Fact]
     public void A_new_items_changed_title_after_a_failed_save_makes_one_item()
     {

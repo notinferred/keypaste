@@ -152,18 +152,18 @@ internal interface IEntryNameSource
 /// <param name="approver">The link to the vault's owner.</param>
 /// <param name="options">What the bridge was started with.</param>
 /// <param name="vault">The vault, whose locked app is told when nothing holds it, or null without one.</param>
-/// <param name="waits">Whether a listing or search finding the vault locked in the app waits on its unlock screen.</param>
+/// <param name="waits">Whether a listing or search finding the vault locked in the app waits on its unlock screen, and one finding another program's save waits for its reload.</param>
 internal sealed class ApproverEntryNameSource(ApproverConnection approver, ServerOptions options, BridgeVault? vault, bool waits = false)
     : IEntryNameSource
 {
-    /// <summary>This vault's names, asked so that a listing or search finding it locked in the app waits on its unlock screen (S-0008b).</summary>
+    /// <summary>This vault's names, asked so that a listing or search waits on its unlock screen or for its reload (S-0008b).</summary>
     internal IEntryNameSource Waiting() => new ApproverEntryNameSource(approver, options, vault, waits: true);
 
     /// <inheritdoc/>
     public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
     {
         var (reply, outcome, refusal) = await approver
-            .ListAsync(new NamesRequest(options.Exposure.Globs) { ClientLabel = options.ClientLabel }, cancellationToken, waits)
+            .ListAsync(new NamesRequest(options.Exposure.Globs) { ClientLabel = options.ClientLabel, Waits = waits }, cancellationToken, waits)
             .ConfigureAwait(false);
 
         var answer = reply is null ? (Answer?)null : new Answer(reply.VaultUnlocked, reply.Refusal, reply.Session, reply.Recorded);
@@ -187,6 +187,7 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 {
                     ClientLabel = options.ClientLabel,
                     Project = query.Project,
+                    Waits = waits,
                 },
                 cancellationToken,
                 waits)

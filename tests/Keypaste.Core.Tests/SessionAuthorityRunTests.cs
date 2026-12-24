@@ -29,7 +29,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-authority-run-").FullName;
     private readonly ApproverFixture _fixture = new();
-    private readonly Vault _vault;
+    private Vault _vault;
     private readonly List<string> _narration = [];
     private readonly OwnerLog _log;
     private SessionLifetime? _lifetime = new("session-one");
@@ -625,7 +625,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangedOnDisk_IsVaultChanged_AndEndsTheRunGrants()
+    public async Task ChangedOnDisk_WaitsForTheReload_AndIsAskedAboutTheReloadedSet()
     {
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner();
@@ -638,10 +638,19 @@ public sealed class SessionAuthorityRunTests : IDisposable
             other.Save();
         }
 
-        var reply = await client.ReleaseRunAsync(Run(), Token);
+        var waiting = client.ReleaseRunAsync(Run(), Token).AsTask();
+        await Eventually.HoldsAsync(() => owner.Authority.Line.WaitingForReload.Count == 1, _wait, "the run never waited for the reload");
+        Assert.Equal(1, _fixture.Channel.Asked);
 
-        AssertNothingReleased(reply);
-        Assert.Equal(AuditMethod.VaultChanged, reply!.Method);
+        var reloaded = _vault.Reload(Token);
+        _vault.Dispose();
+        _vault = reloaded;
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+        var reply = await waiting.WaitAsync(_wait, Token);
+
+        Assert.Equal((AuditMethod.Prompt, EnvOutcome.Resolved), (reply!.Method, reply.Set.Outcome));
+        Assert.Contains(reply.Set.Variables, variable => variable.Key == "NEW_KEY");
+        Assert.Equal(2, _fixture.Channel.Asked);
     }
 
     [Fact]

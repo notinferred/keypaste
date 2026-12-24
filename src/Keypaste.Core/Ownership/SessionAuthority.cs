@@ -32,6 +32,10 @@ namespace Keypaste.Core.Ownership;
 /// nothing a person approved of the copy it replaced leaves from the copy it read in.
 /// </para>
 /// <para>
+/// While another program's save waits to be reloaded, a request waits in <see cref="Line"/> until it is, then is judged from the
+/// start against the reloaded vault (THREATS.md T-11).
+/// </para>
+/// <para>
 /// An env set for <c>keypaste run --session</c> is admitted the same way and resolved under the
 /// lifetime the runner attached to, never a later one, with the person asked through the owner's
 /// own gate and nothing else answers it
@@ -150,6 +154,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         _browsers = browsers;
         _lockNow = lockNow;
         _clock = clock ?? TimeProvider.System;
+        Line = new WaitingToUnlock(_clock);
         _inner.UntilLockedEnding += (_, ending) => RecordEnded(ending);
     }
 
@@ -415,13 +420,19 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Ended);
+        static NamesReply Refused(AuditMethod method, string reason) => new(false, [], reason, true) { Refusal = method };
 
-        var reply = await Decided(
-            token => _inner.ListAsync(request, connectionId, token),
-            lifetime,
-            (method, reason) => new NamesReply(false, [], reason, true) { Refusal = method },
-            lifetime.Ended,
-            withdrawn.Token).ConfigureAwait(false);
+        ValueTask<NamesReply> Judge() => Decided(token => _inner.ListAsync(request, connectionId, token), lifetime, Refused, lifetime.Ended, withdrawn.Token);
+
+        var reply = request.Waits
+            ? await JudgedAsync(
+                Requester.Agent(attachment?.Client?.Label, attachment?.Client?.Name),
+                lifetime,
+                Refused,
+                judged => judged.Refusal == AuditMethod.VaultChanged,
+                Judge,
+                cancellationToken).ConfigureAwait(false)
+            : await Judge().ConfigureAwait(false);
 
         if (!lifetime.TryCommit())
         {
@@ -462,13 +473,19 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lifetime.Ended);
+        static FindReply Refused(AuditMethod method, string reason) => new(false, [], reason, true) { Refusal = method };
 
-        var reply = await Decided(
-            token => _inner.FindAsync(request, connectionId, token),
-            lifetime,
-            (method, reason) => new FindReply(false, [], reason, true) { Refusal = method },
-            lifetime.Ended,
-            withdrawn.Token).ConfigureAwait(false);
+        ValueTask<FindReply> Judge() => Decided(token => _inner.FindAsync(request, connectionId, token), lifetime, Refused, lifetime.Ended, withdrawn.Token);
+
+        var reply = request.Waits
+            ? await JudgedAsync(
+                Requester.Agent(attachment?.Client?.Label, attachment?.Client?.Name),
+                lifetime,
+                Refused,
+                judged => judged.Refusal == AuditMethod.VaultChanged,
+                Judge,
+                cancellationToken).ConfigureAwait(false)
+            : await Judge().ConfigureAwait(false);
 
         if (!lifetime.TryCommit())
         {
@@ -486,17 +503,19 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        return await RequestThroughAsync(request, connectionId, token => _inner.RequestAsync(request, connectionId, token), cancellationToken).ConfigureAwait(false);
+        return await RequestThroughAsync(request, connectionId, token => _inner.RequestAsync(request, connectionId, token), waits: true, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Admits, decides, commits and records a request for one field as <see cref="RequestAsync"/> does, with <paramref name="decide"/>
     /// deciding it: the owner's handler asking under the rules, or releasing a field the person already chose in a value prompt.
+    /// <paramref name="waits"/> is false for a field found while deciding another request, which is judged again whole or not at all.
     /// </summary>
     private async ValueTask<CredentialReply> RequestThroughAsync(
         CredentialRequest request,
         string connectionId,
         Func<CancellationToken, ValueTask<CredentialReply>> decide,
+        bool waits,
         CancellationToken cancellationToken)
     {
         CredentialReply Answer(CredentialReply reply) => _recorder.Recorded(
@@ -524,27 +543,36 @@ public sealed partial class SessionAuthority : IApproverHandler
         _untilLockedSession = lifetime.Id;
         _inner.ServeUntilLocked(lifetime);
 
-        var waiting = lifetime.Waiting;
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-        Withdrawals.AddOwner(waiting);
+        var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
-        var reply = await Decided(
-            decide,
-            lifetime,
-            CredentialRefused,
-            waiting,
-            withdrawn.Token).ConfigureAwait(false);
-
-        if (!lifetime.TryCommitAfter(waiting) && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
+        async ValueTask<CredentialReply> Judge()
         {
-            // The released string is dropped here, never sent: the lock or the reload came before the release.
-            var (method, reason) = WithdrawnBy(lifetime, reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
-            reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
+            var waiting = lifetime.Waiting;
+            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            Withdrawals.AddOwner(waiting);
+
+            var reply = await Decided(
+                decide,
+                lifetime,
+                CredentialRefused,
+                waiting,
+                withdrawn.Token).ConfigureAwait(false);
+
+            if (!lifetime.TryCommitAfter(waiting) && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
+            {
+                // The released string is dropped here, never sent: the lock or the reload came before the release.
+                var (method, reason) = WithdrawnBy(lifetime, reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
+                reply = CredentialRefused(method, reason) with { Entry = reply.Entry, Item = reply.Item };
+            }
+
+            return reply;
         }
 
-        var delivered = Deliverable(reply with { Session = request.Session });
+        var judged = waits
+            ? await JudgedAsync(new Requester(UnlockWaitKind.Agent, client), lifetime, CredentialRefused, reply => reply.Method == AuditMethod.VaultChanged, Judge, cancellationToken).ConfigureAwait(false)
+            : await Judge().ConfigureAwait(false);
+        var delivered = Deliverable(judged with { Session = request.Session });
         var answered = Answer(delivered);
-        var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
         if (answered is { Decision: AuditDecision.Granted, Entry: { } entry })
         {
@@ -581,23 +609,36 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(SetRefused(refusal.Method, refusal.Reason, []));
         }
 
-        var waiting = lifetime.Waiting;
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-        Withdrawals.AddOwner(waiting);
+        async ValueTask<SetReply> Judge()
+        {
+            var waiting = lifetime.Waiting;
+            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            Withdrawals.AddOwner(waiting);
 
-        var reply = await Decided(
-            token => _inner.RequestSetAsync(request, connectionId, token),
+            var judged = await Decided(
+                token => _inner.RequestSetAsync(request, connectionId, token),
+                lifetime,
+                (method, reason) => SetRefused(method, reason, []),
+                waiting,
+                withdrawn.Token).ConfigureAwait(false);
+
+            if (!lifetime.TryCommitAfter(waiting) && (judged.Decision == AuditDecision.Granted || judged.Method == AuditMethod.Cancelled))
+            {
+                // The released strings are dropped here, never sent: the lock or the reload came before the release.
+                var (method, reason) = WithdrawnBy(lifetime, judged.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
+                judged = SetRefused(method, reason, judged.Entries);
+            }
+
+            return judged;
+        }
+
+        var reply = await JudgedAsync(
+            Requester.Agent(request.ClientLabel, request.ClientName),
             lifetime,
             (method, reason) => SetRefused(method, reason, []),
-            waiting,
-            withdrawn.Token).ConfigureAwait(false);
-
-        if (!lifetime.TryCommitAfter(waiting) && (reply.Decision == AuditDecision.Granted || reply.Method == AuditMethod.Cancelled))
-        {
-            // The released strings are dropped here, never sent: the lock or the reload came before the release.
-            var (method, reason) = WithdrawnBy(lifetime, reply.Decision == AuditDecision.Granted ? "this was released" : "anybody answered");
-            reply = SetRefused(method, reason, reply.Entries);
-        }
+            judged => judged.Method == AuditMethod.VaultChanged,
+            Judge,
+            cancellationToken).ConfigureAwait(false);
 
         reply = reply with { Session = request.Session };
 
@@ -854,47 +895,62 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits));
         }
 
-        var waiting = lifetime.Waiting;
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-        Withdrawals.AddOwner(waiting);
-        string? folderProject = null;
+        var asked = request;
 
-        // A folder's file chooses the project only once its seal and the folder's Yes hold, as for a run, and only in the vault the edit asked.
-        if (request is { Folder: { } folder, SealedFile: { } sealedBytes })
+        async ValueTask<EditReply> Judge()
         {
-            var fileProject = Projects.SealedEnvFile.TryRead(sealedBytes, out var frame, out _) == Projects.SealedEnvFileRead.Read ? frame!.ProjectId : string.Empty;
-            var admission = await AdmitFolderAsync(
-                lifetime, folder, sealedBytes, fileProject, request.Edit.StageNamed ?? EnvProfileNames.Default, RequesterIdentity.Current($"keypaste {request.Edit.Verb}"), withdrawn.Token).ConfigureAwait(false);
+            var waiting = lifetime.Waiting;
+            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            Withdrawals.AddOwner(waiting);
+            string? folderProject = null;
 
-            if (admission.File is null)
+            var request = asked;
+
+            // A folder's file chooses the project only once its seal and the folder's Yes hold, as for a run, and only in the vault the edit asked.
+            if (request is { Folder: { } folder, SealedFile: { } sealedBytes })
             {
-                return Answer(new EditReply(AuditDecision.Denied, admission.Method, admission.Refusal));
+                var fileProject = Projects.SealedEnvFile.TryRead(sealedBytes, out var frame, out _) == Projects.SealedEnvFileRead.Read ? frame!.ProjectId : string.Empty;
+                var admission = await AdmitFolderAsync(
+                    lifetime, folder, sealedBytes, fileProject, request.Edit.StageNamed ?? EnvProfileNames.Default, RequesterIdentity.Current($"keypaste {request.Edit.Verb}"), withdrawn.Token).ConfigureAwait(false);
+
+                if (admission.File is null)
+                {
+                    return new EditReply(AuditDecision.Denied, admission.Method, admission.Refusal);
+                }
+
+                if (admission.ReleasedFrom is { } other)
+                {
+                    return new EditReply(
+                        AuditDecision.Denied,
+                        AuditMethod.OutOfScope,
+                        $"this folder's project is in {ShownLine(other.Name)}, not in the vault this change was asked of; name that vault with --vault");
+                }
+
+                folderProject = admission.Project;
+                request = request with { Edit = request.Edit.ForProject(admission.Project) };
             }
 
-            if (admission.ReleasedFrom is { } other)
-            {
-                return Answer(new EditReply(
-                    AuditDecision.Denied,
-                    AuditMethod.OutOfScope,
-                    $"this folder's project is in {ShownLine(other.Name)}, not in the vault this change was asked of; name that vault with --vault"));
-            }
+            var decided = await Decided(
+                token => request.Edit is RevokeShare or CreateShare
+                    ? Shares is { } shares
+                        ? _editor.ShareAsync(request, lifetime, shares, made => _recorder.Recorded(LineOf(made)), waiting, token)
+                        : ValueTask.FromResult(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, TakesNoShareRevokes))
+                    : _editor.DecideAsync(request, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                lifetime,
+                (method, reason) => new EditReply(AuditDecision.Denied, method, reason),
+                waiting,
+                withdrawn.Token).ConfigureAwait(false);
 
-            folderProject = admission.Project;
-            request = request with { Edit = request.Edit.ForProject(admission.Project) };
+            return folderProject is not null && decided.Done is { } done ? decided with { Done = done with { Project = folderProject } } : decided;
         }
 
-        var decided = await Decided(
-            token => request.Edit is RevokeShare or CreateShare
-                ? Shares is { } shares
-                    ? _editor.ShareAsync(request, lifetime, shares, made => _recorder.Recorded(LineOf(made)), waiting, token)
-                    : ValueTask.FromResult(new EditReply(AuditDecision.Denied, AuditMethod.NoSession, TakesNoShareRevokes))
-                : _editor.DecideAsync(request, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+        var answered = Answer(await JudgedAsync(
+            Requester.Terminal,
             lifetime,
             (method, reason) => new EditReply(AuditDecision.Denied, method, reason),
-            waiting,
-            withdrawn.Token).ConfigureAwait(false);
-
-        var answered = Answer(folderProject is not null && decided.Done is { } done ? decided with { Done = done with { Project = folderProject } } : decided);
+            reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
+            Judge,
+            cancellationToken).ConfigureAwait(false));
         AwaitReceipt(connectionId, request, answered);
         return answered;
     }
@@ -905,7 +961,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// typed names an item, which an edit's own refusal would tell it too. Recorded as every request is, before the reply; an
     /// answer whose line cannot be written is not given.
     /// </remarks>
-    public ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken)
+    public async ValueTask<ItemExistsReply> ItemExistsAsync(ItemExistsRequest request, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(connectionId);
@@ -914,11 +970,17 @@ public sealed partial class SessionAuthority : IApproverHandler
             ? new ItemExistsReply(null, refusal.Method, refusal.Reason)
             : _editor is null
                 ? new ItemExistsReply(null, AuditMethod.NoSession, IApproverHandler.TakesNoTerminalEdits)
-                : _editor.Exists(request.Name, lifetime);
+                : await JudgedAsync(
+                    Requester.Terminal,
+                    lifetime,
+                    (method, reason) => new ItemExistsReply(null, method, reason),
+                    _ => false,
+                    () => ValueTask.FromResult(_editor.Exists(request.Name, lifetime)),
+                    cancellationToken).ConfigureAwait(false);
 
         var line = RequestRecords.ItemLookup(AuditClient.Of(AuditActor.Terminal, "keypaste", CoreInfo.Version, null), request.Name, reply, request.Session, VaultNamed(request.Vault));
 
-        return ValueTask.FromResult(_recorder.Recorded(reply, line));
+        return _recorder.Recorded(reply, line);
     }
 
     /// <inheritdoc/>
@@ -948,16 +1010,29 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(new SaveReply(AuditDecision.Denied, AuditMethod.NoSession, "this keypaste process does not save values agents ask for"));
         }
 
-        var waiting = lifetime.Waiting;
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-        Withdrawals.AddOwner(waiting);
+        static SaveReply Refused(AuditMethod method, string reason) => new(AuditDecision.Denied, method, reason);
 
-        var decided = await Decided(
-            token => _saver.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+        async ValueTask<SaveReply> Judge()
+        {
+            var waiting = lifetime.Waiting;
+            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            Withdrawals.AddOwner(waiting);
+
+            return await Decided(
+                token => _saver.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                lifetime,
+                Refused,
+                waiting,
+                withdrawn.Token).ConfigureAwait(false);
+        }
+
+        var decided = await JudgedAsync(
+            Requester.Agent(request.ClientLabel, request.ClientName),
             lifetime,
-            (method, reason) => new SaveReply(AuditDecision.Denied, method, reason),
-            waiting,
-            withdrawn.Token).ConfigureAwait(false);
+            Refused,
+            reply => reply is { Method: AuditMethod.VaultChanged, Recorded: false },
+            Judge,
+            cancellationToken).ConfigureAwait(false);
 
         return Answer(decided with { Session = lifetime.Id });
     }
@@ -994,16 +1069,29 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Answer(new(new ItemChangeReply(AuditDecision.Denied, AuditMethod.NoSession, "this keypaste process does not change items agents ask about")));
         }
 
-        var waiting = lifetime.Waiting;
-        using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
-        Withdrawals.AddOwner(waiting);
+        static SessionItemChanger.Decided Refused(AuditMethod method, string reason) => new(new ItemChangeReply(AuditDecision.Denied, method, reason));
 
-        var decided = await Decided(
-            token => _changer.DecideAsync(request, connectionId, lifetime, decided => _recorder.Recorded(LineOf(decided)), waiting, token),
+        async ValueTask<SessionItemChanger.Decided> Judge()
+        {
+            var waiting = lifetime.Waiting;
+            using var withdrawn = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waiting);
+            Withdrawals.AddOwner(waiting);
+
+            return await Decided(
+                token => _changer.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                lifetime,
+                Refused,
+                waiting,
+                withdrawn.Token).ConfigureAwait(false);
+        }
+
+        var decided = await JudgedAsync(
+            Requester.Agent(request.ClientLabel, request.ClientName),
             lifetime,
-            (method, reason) => new SessionItemChanger.Decided(new ItemChangeReply(AuditDecision.Denied, method, reason)),
-            waiting,
-            withdrawn.Token).ConfigureAwait(false);
+            Refused,
+            judged => judged is { Reply.Method: AuditMethod.VaultChanged, Recorded: false },
+            Judge,
+            cancellationToken).ConfigureAwait(false);
 
         return Answer(decided with { Reply = decided.Reply with { Session = lifetime.Id } });
     }
@@ -1018,9 +1106,9 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// on meanwhile; the caller holds its edit gate across this call and owns a copy it puts in place.
     /// </param>
     /// <param name="surface">The owner, as the merge's line records it, such as <c>keypaste app</c>.</param>
-    /// <returns>What became of the merge; after a refusal agents stay refused, the open copy still differing from its file.</returns>
+    /// <returns>What became of the merge; after a refusal requests go on waiting for a reload, the open copy still differing from its file.</returns>
     /// <remarks>
-    /// Agents are refused from the detection to the merged copy's save, because the open copy no longer matches its file. The
+    /// Requests wait from the detection to the merged copy, because the open copy no longer matches its file. The
     /// withdrawal at the start answers each request waiting on a person as
     /// the vault having been merged; afterwards a request is answered from the merged copy and asked again unless its rule is Allow. A merge
     /// the owner saved is recorded on one line naming items and agents, never a value; one that took nothing writes none.
@@ -1041,6 +1129,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             return new VaultMergeSave(VaultMergeSaveOutcome.Locked, "The vault is locked.");
         }
 
+        _unmerged = null;
         lifetime.Withdraw(SessionWithdrawal.Merge);
 
         VaultMergeSave merged;
@@ -1052,6 +1141,11 @@ public sealed partial class SessionAuthority : IApproverHandler
         catch (ObjectDisposedException) when (!lifetime.IsLive)
         {
             return new VaultMergeSave(VaultMergeSaveOutcome.Locked, "The vault was locked during the merge.");
+        }
+
+        if (merged.Outcome is not (VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated or VaultMergeSaveOutcome.Unchanged or VaultMergeSaveOutcome.Locked))
+        {
+            _unmerged = open;
         }
 
         if (merged is { Outcome: VaultMergeSaveOutcome.Saved, Report: { } report })
@@ -1094,12 +1188,30 @@ public sealed partial class SessionAuthority : IApproverHandler
         }
 
         string? releasedFrom = null;
-        var (method, decided, launch) = await Decided(
-            token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
+        (AuditMethod, EnvReply, LaunchClaim?) Unanswered(AuditMethod how, string reason) =>
+            (how, Refused(request.Project, request.Profile, OutcomeOf(how), reason), null);
+
+        // A vault named by a judgement before a reload released nothing, so the line names only the last one's.
+        ValueTask<(AuditMethod, EnvReply, LaunchClaim?)> Judge()
+        {
+            releasedFrom = null;
+            return Decided(
+                token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
+                admitted,
+                Unanswered,
+                CancellationToken.None,
+                cancellationToken);
+        }
+
+        // A launch pass is spent once the run is judged, so a run that carried one is judged once.
+        var (method, decided, launch) = await JudgedAsync(
+            Requester.Terminal,
             admitted,
-            (how, reason) => (how, Refused(request.Project, request.Profile, OutcomeOf(how), reason), (LaunchClaim?)null),
-            CancellationToken.None,
-            cancellationToken).ConfigureAwait(false);
+            Unanswered,
+            judged => judged is (AuditMethod.VaultChanged, _, null),
+            Judge,
+            cancellationToken,
+            SourceOf(request.SealedFile, admitted)).ConfigureAwait(false);
 
         // As the shell's load says it, so the terminal tells a person's Deny from a failure.
         if (decided.Set.Outcome != EnvOutcome.Resolved)
@@ -1400,11 +1512,21 @@ public sealed partial class SessionAuthority : IApproverHandler
 
         var client = ConnectedClient.Named(request.ClientLabel, request.ClientName);
 
-        var decided = await Decided(
-            token => DecideRunAsync(request, asked, connectionId, admitted, token),
+        RunReply Unanswered(AuditMethod method, string reason) => RunRefused(request, OutcomeOf(method), method, reason);
+
+        // A value typed for this agent's next run is gone once a run is judged with it, so that run is judged once.
+        var tookTyped = false;
+        var decided = await JudgedAsync(
+            new Requester(UnlockWaitKind.Agent, client),
             admitted,
-            (method, reason) => RunRefused(request, OutcomeOf(method), method, reason),
-            CancellationToken.None,
+            Unanswered,
+            reply => reply.Method == AuditMethod.VaultChanged && !tookTyped,
+            () => Decided(
+                token => DecideRunAsync(request, asked, connectionId, admitted, () => tookTyped = true, token),
+                admitted,
+                Unanswered,
+                CancellationToken.None,
+                cancellationToken),
             cancellationToken).ConfigureAwait(false);
 
         var delivered = Deliverable(asked, decided with { Session = request.Session });
@@ -1429,6 +1551,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         RunArguments arguments,
         string connectionId,
         SessionLifetime admitted,
+        Action tookTyped,
         CancellationToken cancellationToken)
     {
         RunReply Refuse(EnvOutcome outcome, AuditMethod method, string reason, IReadOnlyList<string>? entries = null) =>
@@ -1495,6 +1618,11 @@ public sealed partial class SessionAuthority : IApproverHandler
             : [];
         var typedNames = new HashSet<string>(typed.Select(value => value.Key), StringComparer.Ordinal);
         string? typedLine = null;
+
+        if (typed.Count > 0)
+        {
+            tookTyped();
+        }
 
         async ValueTask<bool> Confirm(EnvPreview preview, CancellationToken withdrawn)
         {
@@ -1816,6 +1944,7 @@ public sealed partial class SessionAuthority : IApproverHandler
     {
         AuditMethod.VaultLocked => EnvOutcome.Locked,
         AuditMethod.Cancelled => EnvOutcome.Declined,
+        AuditMethod.VaultChanged => EnvOutcome.ChangedOnDisk,
         _ => EnvOutcome.Unreadable,
     };
 
@@ -1956,7 +2085,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.PairAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserReply(outcome, reason),
             admitted: null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            new BrowserWait(BrowserAct.Pair, null, null)).ConfigureAwait(false);
 
         Bind(connectionId, request.Session, reply);
         return reply;
@@ -2035,7 +2165,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.ListAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserListReply(outcome, reason),
             admitted: null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            new BrowserWait(BrowserAct.List, request.Pairing, request.Url)).ConfigureAwait(false);
 
         return reply.Outcome == BrowserOutcome.Done ? reply : reply with { Names = [] };
     }
@@ -2062,7 +2193,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.ReleaseAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserFillReply(outcome, reason),
             (lifetime, wait) => (admitted, waiting) = (lifetime, wait),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            new BrowserWait(BrowserAct.Fill, request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
 
         if (reply.Outcome != BrowserOutcome.Done)
         {
@@ -2117,7 +2249,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.GenerateAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserGenerateReply(outcome, reason),
             admitted: null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            new BrowserWait(BrowserAct.Generate, request.Pairing, request.Url)).ConfigureAwait(false);
 
         return reply.Outcome == BrowserOutcome.Done ? reply : reply with { Password = string.Empty, Generated = string.Empty };
     }
@@ -2140,7 +2273,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.SaveAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserSaveReply(outcome, reason),
             admitted: null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            new BrowserWait(ActOf(request.Write), request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -2165,7 +2299,8 @@ public sealed partial class SessionAuthority : IApproverHandler
             (browsers, browser, token) => browsers.CodeAsync(request, browser, connectionId, token),
             static (outcome, reason) => new BrowserCodeReply(outcome, reason),
             (lifetime, wait) => (admitted, waiting) = (lifetime, wait),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            new BrowserWait(BrowserAct.Code, request.Pairing, request.Url, request.Uuid)).ConfigureAwait(false);
 
         if (reply.Outcome != BrowserOutcome.Done)
         {
@@ -2192,7 +2327,10 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <summary>
     /// Admits a browser's pairing, pairing check, list, release or show on a browser's attachment to the live session and has
     /// <see cref="_browsers"/> decide it, withdrawn by a lock or a reload as a person's question is; <paramref name="admitted"/>
-    /// is told the lifetime it was admitted to and the wait a release must commit after.
+    /// is told the lifetime it was admitted to and the wait a release must commit after. One that reads or writes the vault carries
+    /// <paramref name="waits"/> and waits for a reload first; a check, a show and a lock read no item and are answered at once.
+    /// One a reload overtakes after that wait is refused, not judged again as <see cref="JudgedAsync"/> does, since its decision is
+    /// recorded as it is made and a one-time code or a continued fill is spent by it.
     /// </summary>
     private async ValueTask<T> DecideBrowserAsync<T>(
         string vault,
@@ -2201,7 +2339,8 @@ public sealed partial class SessionAuthority : IApproverHandler
         Func<IBrowserRequests, BrowserIdentity, CancellationToken, ValueTask<T>> decide,
         Func<BrowserOutcome, string, T> refused,
         Action<SessionLifetime, CancellationToken>? admitted,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        BrowserWait? waits = null)
     {
         ArgumentNullException.ThrowIfNull(connectionId);
 
@@ -2213,6 +2352,19 @@ public sealed partial class SessionAuthority : IApproverHandler
         if (_browsers is not { } browsers || !_attached.TryGetValue(connectionId, out var attachment) || attachment.Browser is not { } browser)
         {
             return refused(BrowserOutcome.Refused, "this keypaste process does not pair browsers or fill logins in them");
+        }
+
+        if (waits is { } wait)
+        {
+            // A browser no pairing names waits as an agent does.
+            var requester = wait.Pairing is { } named ? new Requester(UnlockWaitKind.Browser, named) : new Requester(UnlockWaitKind.Agent, "browser");
+            var until = _clock.GetUtcNow() + WaitingToUnlock.Expiry;
+
+            if (await HoldAsync(requester, lifetime, () => browsers.Awaited(wait.Act, wait.Uuid) ?? _environments?.VaultFor(lifetime), until, cancellationToken).ConfigureAwait(false) is { } ended)
+            {
+                RecordUnreloaded(browser, wait, ended.Method, ended.Reason, lifetime);
+                return refused(BrowserRefusal(ended.Method), ended.Reason);
+            }
         }
 
         var waiting = lifetime.Waiting;

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
@@ -97,11 +98,11 @@ internal sealed partial class ShellViewModel
     /// <summary>View › Hide sidebar and Show sidebar: the sidebar folds to the icon rail, or opens again where the window has room for it.</summary>
     internal void ToggleSidebar() => SidebarHidden = !SidebarHidden;
 
-    /// <summary>The order of the places at the sidebar's foot.</summary>
+    /// <summary>The order of the places always at the sidebar's foot.</summary>
     private static readonly DestinationKind[] _footOrder = [DestinationKind.Recommendations, DestinationKind.AgentActivity, DestinationKind.Settings];
 
-    /// <summary>The places at the sidebar's foot, in order: Security, Agents and Settings.</summary>
-    internal IReadOnlyList<NavItem> FootPlaces { get; }
+    /// <summary>The places at the sidebar's foot, in order: Suggestions while it lists something, then Security, Agents and Settings.</summary>
+    internal ObservableCollection<NavItem> FootPlaces { get; }
 
     /// <summary>Security at the sidebar's foot, whose count says how many findings need review.</summary>
     internal NavItem SecurityPlace => FootPlaces.Single(item => item.Destination.Kind == DestinationKind.Recommendations);
@@ -145,7 +146,7 @@ internal sealed partial class ShellViewModel
     [NotifyPropertyChangedFor(nameof(RailRows))]
     internal partial IReadOnlyList<object> SidebarRows { get; private set; } = [];
 
-    /// <summary>Raised before <see cref="SidebarRows"/> changes, which draws every row again and would leave the keyboard on nothing.</summary>
+    /// <summary>Raised before <see cref="SidebarRows"/> changes, which draws every row again, and before a place leaves <see cref="FootPlaces"/>, either of which would leave the keyboard on nothing.</summary>
     internal event Action? SidebarRedrawing;
 
     partial void OnSidebarRowsChanging(IReadOnlyList<object> value) => SidebarRedrawing?.Invoke();
@@ -833,6 +834,7 @@ internal sealed partial class ShellViewModel
     {
         var needsReview = Recommendations.NeedsReview + _scans.Values.Sum(scan => scan.NeedsReview);
         SecurityPlace.Count = needsReview > 0 ? needsReview.ToString(CultureInfo.InvariantCulture) : string.Empty;
+        ListSuggestions();
     }
 
     /// <summary>Replaces the sidebar's rows when they differ, keeping the list from writing back the row it had.</summary>

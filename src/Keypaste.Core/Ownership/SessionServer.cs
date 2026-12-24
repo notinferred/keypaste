@@ -33,6 +33,9 @@ public sealed record SessionServerOptions
     /// <summary>The prompt queue this owner shares with the other vaults' owners asking the same person, or null for one of its own (THREATS.md T-11).</summary>
     public PromptTurns? Turns { get; init; }
 
+    /// <summary>The line this process's requests to a locked vault wait in, where a request waits for the vault's reload too; null is one of this vault's own.</summary>
+    public WaitingToUnlock? Line { get; init; }
+
     /// <summary>
     /// The audit keys of the other vaults this process holds unlocked, which write to the same audit log, so a
     /// compaction can check what their owners signed and sealed: fresh copies, which it zeroes once done; none by default.
@@ -215,6 +218,7 @@ public sealed class SessionServer : IDisposable
                 values)
             {
                 Unexpected = options.Unexpected,
+                Line = options.Line ?? new WaitingToUnlock(options.Clock),
                 Staging = options.Turns?.Files ?? new AttachmentStaging(),
                 Shares = options.Shares,
             };

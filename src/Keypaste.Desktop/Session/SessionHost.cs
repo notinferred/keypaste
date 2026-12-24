@@ -65,6 +65,7 @@ internal sealed class SessionHost : IDisposable
     private readonly Func<IReadOnlyList<AuditCheckpointKey>>? _otherKeys;
     private readonly Func<IReadOnlyList<UnlockedVault>>? _otherVaults;
     private readonly Action<SessionAuthority>? _started;
+    private readonly WaitingToUnlock? _line;
     private readonly Lock _gate = new();
     private Hosted? _hosted;
     private int _auditFailureTold;
@@ -82,6 +83,7 @@ internal sealed class SessionHost : IDisposable
     /// <param name="pairings">This computer's browser pairings as every vault open in this app serves them, or null for this vault's alone.</param>
     /// <param name="otherVaults">The other vaults unlocked in this app, where a folder's project ID may be found, or null for none.</param>
     /// <param name="started">What a test does to each unlock's authority as it starts; nothing unless a test gives one.</param>
+    /// <param name="line">The line this app's requests to a locked vault wait in, where a request waits for a reload too, or null for one of this vault's own.</param>
     internal SessionHost(
         AppVaultSession session,
         string? approverOverride,
@@ -94,7 +96,8 @@ internal sealed class SessionHost : IDisposable
         Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys = null,
         OwnerPairings? pairings = null,
         Func<IReadOnlyList<UnlockedVault>>? otherVaults = null,
-        Action<SessionAuthority>? started = null)
+        Action<SessionAuthority>? started = null,
+        WaitingToUnlock? line = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(approvals);
@@ -109,6 +112,7 @@ internal sealed class SessionHost : IDisposable
         _otherKeys = otherKeys;
         _otherVaults = otherVaults;
         _started = started;
+        _line = line;
         _pairings = pairings ?? new OwnerPairings(BrowserPairings.In(session.Home));
         _pairings.Changed += OnPairingsChanged;
         _launchName = servesLaunches ? LaunchEndpoint.NewName() : null;
@@ -559,7 +563,7 @@ internal sealed class SessionHost : IDisposable
                 return;
             }
 
-            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
+            var hosted = Hosted.Start(vault, _session, lifetime, _approvals(), _requestLock, _pairings, _approverOverride, _launchName, done => TerminalEdited?.Invoke(this, done), () => Volatile.Write(ref _auditFailureTold, 0), _unexpected, _turns, _otherKeys, _otherVaults, _started, _line, () => UntilLockedChanged?.Invoke(this, EventArgs.Empty));
             _hosted = hosted;
 
             // The authority answering agents merges another program's save, so its withdrawal and its line are the merge's.
@@ -765,6 +769,7 @@ internal sealed class SessionHost : IDisposable
             Func<IReadOnlyList<AuditCheckpointKey>>? otherKeys,
             Func<IReadOnlyList<UnlockedVault>>? otherVaults,
             Action<SessionAuthority>? started,
+            WaitingToUnlock? line,
             Action? untilLockedChanged = null)
         {
             var auditPath = KeypasteHome.AuditPath(session.Home);
@@ -782,6 +787,7 @@ internal sealed class SessionHost : IDisposable
                     UnlockedFor = session.UnlockedFor,
                     Channel = channel,
                     Turns = turns,
+                    Line = line,
                     OtherCheckpointKeys = otherKeys ?? (() => []),
                     Rules = new SealedAgentRules(
                         AgentRulesFile.For(session.Home, vault),

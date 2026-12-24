@@ -24,6 +24,7 @@ using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
@@ -148,7 +149,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
             authority.UntilLockedChanged += OnUntilLockedChanged;
+            authority.PairingsChanged += OnSetUpChanged;
         }
+
+        HiddenSuggestions = new HiddenSuggestions(Preferences);
+        Suggestions = new SuggestionsViewModel(() => HiddenSuggestions);
+        Suggestions.Listed += (_, _) => PlaceSuggestions();
 
         AccessStrip = new AccessStripViewModel(
             () => Authority?.UntilLockedHeld() ?? [],
@@ -613,6 +619,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _agentsServing, value))
             {
                 ShowAgentsStatus();
+                ListSuggestions();
             }
         }
     }
@@ -990,6 +997,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(EntriesInView), nameof(ProjectsInView), nameof(ShowsSaveSearch), nameof(DrawsOwnPanes), nameof(ShowsVaultActions))]
     internal partial object? Content { get; private set; }
 
+    /// <summary>Raised before <see cref="Content"/> changes, since a page that goes takes the keyboard with it.</summary>
+    internal event Action? PageChanging;
+
+    partial void OnContentChanging(object? value) => PageChanging?.Invoke();
+
     partial void OnContentChanged(object? value)
     {
         if (FootPlaces is not null)
@@ -1150,10 +1162,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
             DestinationKind.Diagnostics => new DiagnosticsViewModel(_session, Home, _crashes, Authority, Clipboard) { Toast = ShowToast },
             DestinationKind.Recommendations => SecurityInView,
+            DestinationKind.Suggestions => Suggestions,
             _ => null,
         };
 
         _contentVaults = ContentVaults();
+
+        if (Content is SuggestionsViewModel && _looked)
+        {
+            LookForSuggestions();
+        }
 
         if (Content is EnvSetsViewModel projects)
         {
@@ -1409,6 +1427,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         return new(authority, Home, _clock, _post, authority is null ? null : Tools(), ShowToast, () => Current = Destinations.Of(DestinationKind.Log), Clipboard, _web)
         {
+            Found = TakeToolsFound,
             VaultChoices = authority is null ? [] : VaultChoices(withAll: false),
             ShowVault = choice => ShowAnother(choice, chosen => _agentsVault = chosen, null),
         };
@@ -2049,6 +2068,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 session.WritingChanged += OnWritingChanged;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
+                session.QuickUnlockChanged += OnSetUpChanged;
                 session.Locked += ForgetRecentSearches;
             }
 
@@ -2067,6 +2087,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         session.WritingChanged -= OnWritingChanged;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
+        session.QuickUnlockChanged -= OnSetUpChanged;
         session.Locked -= ForgetRecentSearches;
         _recentSearches.Remove(session);
 
@@ -2301,6 +2322,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
                 Say(said, stays: MergeNotice.NamesAConflict(merged) || merged.LeftBehind is not null || merged.Unflushed, merge: true, MergeNotice.MachineNames(merged));
             }
+            else
+            {
+                SaySaveNotices(merged.LeftBehind, merged.Unflushed);
+            }
 
             Count();
 
@@ -2503,6 +2528,21 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Show(_current);
         ScanOf(session).Check();
         ReadVaultStatus();
+        SaySaveNotices(session.TakeLeftBehind(), session.TakeUnflushedSave());
+    }
+
+    /// <summary>Says, until dismissed, what a save could not carry over with where the copy holding it is, and that the system did not flush the save.</summary>
+    private void SaySaveNotices(VaultLeftBehind? leftBehind, bool unflushed)
+    {
+        if (leftBehind is not null)
+        {
+            Say(leftBehind.Text, stays: true);
+        }
+
+        if (unflushed)
+        {
+            Say(Vault.UnflushedText, stays: true);
+        }
     }
 
     private void OnSaved(object? sender, EventArgs e) => Post(() =>
@@ -2512,15 +2552,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             _updatedAt.Remove(session);
             ReadVaultStatus();
 
-            if (session.TakeLeftBehind() is { } leftBehind)
-            {
-                Say(leftBehind.Text, stays: true);
-            }
-
-            if (session.TakeUnflushedSave())
-            {
-                Say(Vault.UnflushedText, stays: true);
-            }
+            SaySaveNotices(session.TakeLeftBehind(), session.TakeUnflushedSave());
 
             if (session.IsUnlocked)
             {
@@ -2727,6 +2759,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
             Authority.UntilLockedChanged -= OnUntilLockedChanged;
+            Authority.PairingsChanged -= OnSetUpChanged;
         }
 
         Recommendations.Dispose();

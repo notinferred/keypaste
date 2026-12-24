@@ -1,3 +1,4 @@
+using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Requests;
 
 namespace Keypaste.Core.Browser;
@@ -11,6 +12,12 @@ public interface IBrowserRequests
     /// <summary>The database hash the extension files this computer's pairing under, which a browser's attachment is told, or null while locked.</summary>
     /// <returns>The hash in lowercase hex, or null.</returns>
     string? DatabaseHash();
+
+    /// <summary>The vault whose reload a browser's request waits for, or null for the vault it is attached to.</summary>
+    /// <param name="act">What the request does.</param>
+    /// <param name="uuid">The item it names, which another open vault may hold, or empty.</param>
+    /// <returns>That vault's open copy, or null.</returns>
+    Vault? Awaited(BrowserAct act, string uuid) => null;
 
     /// <summary>Decides a pairing.</summary>
     /// <param name="request">The extension's identification key.</param>

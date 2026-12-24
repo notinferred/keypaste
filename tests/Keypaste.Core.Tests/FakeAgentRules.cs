@@ -11,6 +11,9 @@ internal sealed class FakeAgentRules : IAgentRules
     /// <summary>When set, the rules cannot be read, for this reason.</summary>
     internal string? Unreadable { get; set; }
 
+    /// <summary>Run once, as the rules are next read, for what happens while a request is being decided.</summary>
+    internal Action? NextRead { get; set; }
+
     public bool TryChange(Func<AgentRules, AgentRules> change, out string problem)
     {
         Rules = change(Rules);
@@ -20,6 +23,9 @@ internal sealed class FakeAgentRules : IAgentRules
 
     public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem)
     {
+        var next = NextRead;
+        NextRead = null;
+        next?.Invoke();
         rules = Unreadable is null ? Rules : null;
         problem = Unreadable ?? string.Empty;
         return rules is not null;

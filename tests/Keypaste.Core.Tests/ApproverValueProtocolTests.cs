@@ -101,6 +101,21 @@ public sealed class ApproverValueProtocolTests : IDisposable
         LogHoldsNo(_typed);
     }
 
+    /// <summary>A typed value goes to one judgement of one run: overtaken by another program's save, that run is refused and the value is gone.</summary>
+    [Fact]
+    public async Task A_run_that_took_a_typed_value_when_another_program_saves_is_judged_once()
+    {
+        Typing(ValueAction.UseOnce);
+        await AskAsync("acme", "dev", "STRIPE_KEY");
+        _rules.NextRead = () => ForeignEdit.InFile(VaultPath, _master, database => database.RootGroup.Notes = "saved elsewhere");
+
+        var run = await RunAsync(["STRIPE_KEY", "DATABASE_URL"]).WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        Assert.Equal((AuditMethod.VaultChanged, 0), (run.Method, run.Set.Variables.Count));
+        Assert.Empty(_authority.Line.WaitingForReload);
+        LogHoldsNo(_typed);
+    }
+
     [Fact]
     public async Task A_use_once_value_waits_only_for_its_window_and_only_for_its_agent()
     {
