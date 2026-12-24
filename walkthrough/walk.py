@@ -7,7 +7,7 @@ ONLY = set(os.environ.get("ONLY", "").split())
 WIN, MAC = os.name == "nt", sys.platform == "darwin"
 FIX = Path(__file__).parent / "fixtures"
 HOME = Path(os.environ["RUNNER_TEMP"]) / "devhome"
-KP_HOME = HOME / ".keypaste"
+KP_HOME = (Path.home() if os.name == "nt" else HOME) / ".keypaste"  # Windows takes the profile, not a variable
 VAULT = HOME / "vault.kdbx"
 MASTER = "FAKE-master-password-1"
 if WIN:
@@ -22,6 +22,7 @@ QUESTIONS = [
     ("yes or no", re.compile(r"\[y/N\] ?$"), "y"),
     ("use, save or link", re.compile(r"\[U/s/l\] ?$"), "U"),
     ("a missing value", re.compile(r"\(hidden\): ?$"), "FAKE_typed_when_asked"),
+    ("end the batch job", re.compile(r"Terminate batch job \(Y/N\)\? ?$"), "Y"),
     ("a value", re.compile(r"Value for \w+: ?$"), "FAKE_changed"),
 ]
 BASE = {k: v for k, v in os.environ.items() if k not in ("CI", "GITHUB_ACTIONS", "KEYPASTE_HOME", "PSModulePath", "TERM", "ONLY") and not k.startswith(("GITHUB_", "RUNNER_", "ACTIONS_", "INPUT_"))}
@@ -342,6 +343,36 @@ def _():
     APP = App("launch"); t = Term(n); t.run("npm start"); t.run("keypaste run -- npm start", timeout=60)
     print("   unlocked while keypaste run waits:"); t.start("keypaste run -- npm start"); time.sleep(4); APP.say("unlock " + str(VAULT), "screen shell"); t.finish(timeout=60); t.close(); APP.quit()
     print("   keypaste not installed:"); t = Term(n, path=CLEANPATH); t.run("npm start"); t.run("keypaste run -- npm start"); t.close()
+
+@section("10", "Follow-up")
+def _():
+    global APP
+    n = CODE / "node"; d = n / "mini"; d.mkdir(); sh("git init -q", d)
+    (d / ".env").write_text("APP_NAME=FAKE_shop\nEXPAND=FAKE_${APP_NAME}\n", newline="\n")
+    (d / "d.mjs").write_text("import 'dotenv/config'; console.log('dotenv', process.env.EXPAND)")
+    (d / "v.mjs").write_text("import { loadEnv } from 'vite'; console.log('vite', loadEnv('development', process.cwd(), '').EXPAND)")
+    (d / "p.py").write_text("import os; from dotenv import load_dotenv; load_dotenv(); print('python-dotenv', os.environ.get('EXPAND'))")
+    t = Term(d, hook=False)
+    for c in ("node d.mjs", "node v.mjs", "python p.py"): t.run(c)
+    t.run("keypaste project import mini --yes --delete-source"); t.run("keypaste project use mini")
+    for c in ("node d.mjs", "node v.mjs", "python p.py"): t.run("keypaste run -- " + c)
+    print("   a private key in the .env, as a cloud account's file holds:")
+    (d / "key.env").write_text('SIGNING_KEY="-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----"\n', newline="\n")
+    t.run("keypaste project import mini ./key.env --yes --delete-source"); t.run("keypaste run -- node d.mjs")
+    t.close(); global_app()
+    t = Term(d); t.run("node d.mjs"); t.close(); APP.quit()
+    t = Term(d, hook=False); t.run("keypaste project show mini"); t.close()
+    global_app()
+    pj = json.loads((n / "package.json").read_text()); pj["scripts"]["both"] = pj["scripts"]["both"].replace("run --stage", "run --session --stage"); (n / "package.json").write_text(json.dumps(pj))
+    t = Term(n, hook=False); print("   side by side with --session:"); t.run("npm run both", timeout=25); t.close()
+    if WIN:
+        print("   ways around, hook off then on:"); t = Term(n, hook=False)
+        for c in ("keypaste run -- npm.cmd start", "keypaste run -- cmd /c npm start", "keypaste run -- npx --version"): t.run(c)
+        t.close(); t = Term(n)
+        for c in ("keypaste run -- node index.js", "keypaste run '--' node index.js", "keypaste.exe run -- node index.js", "Write-Output $LASTEXITCODE"): t.run(c)
+        t.close()
+    else:
+        print("   a value the shell already has:"); t = Term(HOME); t.run("export API_TOKEN=FAKE_from_shell"); t.run("cd " + str(n)); t.run("npm start"); t.run("keypaste run -- npm start"); t.close()
 
 if APP: APP.quit()
 print("\nthe walk is finished")

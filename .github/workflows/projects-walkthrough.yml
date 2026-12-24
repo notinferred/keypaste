@@ -5,12 +5,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: projects-walkthrough
+  group: projects-walkthrough-2
   cancel-in-progress: true
 env:
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   MSBUILDDISABLENODEREUSE: '1'
+  PYTHONUTF8: '1'
 jobs:
   walk:
     name: ${{ matrix.version }} ${{ matrix.os }}
@@ -20,8 +21,8 @@ jobs:
         include:
           - { os: ubuntu-24.04, version: '1.0.2' }
           - { os: ubuntu-24.04, version: today }
-          - { os: macos-15, version: today }
           - { os: windows-2025, version: today }
+          - { os: windows-2025, version: '1.0.2' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
