@@ -304,6 +304,7 @@ internal sealed partial class ShellViewModel
         GroupOutcome.DestinationUnchanged => "That is already its name. Type another, or cancel.",
         GroupOutcome.NameReserved => "keypaste keeps that name for itself. Choose another name.",
         GroupOutcome.NameRefused => "That is not a name keypaste will use. Choose another.",
+        GroupOutcome.HoldsRecycleBin => Strings.ThisFolderHoldsTheTrash,
         GroupOutcome.NotEmpty => "This vault keeps no Trash, so only an empty folder can be deleted. Move its items out first.",
         GroupOutcome.DestinationAmbiguous => "That would leave two items answering to one path. Choose another name.",
         _ => "That folder is not in this vault any more.",

@@ -1395,6 +1395,7 @@ public static class Strings
     public static string ThisExportHasNoItems => Manager.GetString("ThisExportHasNoItems", CultureInfo.CurrentUICulture)!;
     public static string ThisFieldKeepsOneLine => Manager.GetString("ThisFieldKeepsOneLine", CultureInfo.CurrentUICulture)!;
     public static string ThisFolder => Manager.GetString("ThisFolder", CultureInfo.CurrentUICulture)!;
+    public static string ThisFolderHoldsTheTrash => Manager.GetString("ThisFolderHoldsTheTrash", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoOneTimeCode => Manager.GetString("ThisItemHasNoOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoPasswordToCopy => Manager.GetString("ThisItemHasNoPasswordToCopy", CultureInfo.CurrentUICulture)!;
     public static string ThisItemHasNoUsernameToCopy => Manager.GetString("ThisItemHasNoUsernameToCopy", CultureInfo.CurrentUICulture)!;

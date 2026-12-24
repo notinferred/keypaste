@@ -207,9 +207,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
     /// <summary>Each password several logins share, as one finding over those logins.</summary>
     private IReadOnlyList<ReusedPassword> Reused() =>
     [
-        .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Reused)
-            // One password's holders by their identifiers, so two passwords on items of the same names stay two findings.
-            .GroupBy(row => string.Join(',', row.Finding.SharedWithUuids.Append(row.Finding.EntryUuid).Order(StringComparer.Ordinal)), StringComparer.Ordinal)
+        .. Passwords.Where(row => row.Finding.Shared is not null)
+            .GroupBy(row => row.Finding.Shared)
             .Select(cluster => new ReusedPassword([.. cluster])),
     ];
 
@@ -681,8 +680,10 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .OrderBy(row => row.IsDismissed)
             .ThenBy(row => row.Entry, StringComparer.Ordinal)
             .ThenBy(row => row.Tag, StringComparer.Ordinal)];
+        var sharers = _weakReusedExpired.Select(finding => finding.Shared).OfType<SharedPassword>().Distinct()
+            .ToDictionary(shared => shared, shared => new SharerNames(shared, Named));
         Passwords = [.. _weakReusedExpired
-            .Select(finding => new PasswordRow(this, finding, IsDismissed(vaultKey, key, finding)))
+            .Select(finding => new PasswordRow(this, finding, IsDismissed(vaultKey, key, finding), finding.Shared is { } shared ? sharers[shared] : null))
             .OrderBy(row => row.IsDismissed)
             .ThenBy(row => row.Entry, StringComparer.Ordinal)
             .ThenBy(row => row.Finding.Problem)];

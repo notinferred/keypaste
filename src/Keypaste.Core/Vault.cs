@@ -3967,8 +3967,8 @@ public sealed class Vault : IDisposable
     /// <para>
     /// Without a recycle bin only an empty group is deleted; one holding an item or a group is
     /// <see cref="GroupOutcome.NotEmpty"/>. Only a group <see cref="VaultFolders.IsFolder"/> calls a folder is deleted:
-    /// keypaste's own groups, the env root, a project's group and a group holding the recycle bin are
-    /// <see cref="GroupOutcome.NameReserved"/>, and the bin itself is not a group this reaches.
+    /// keypaste's own groups, the env root and a project's group are <see cref="GroupOutcome.NameReserved"/>. A folder
+    /// holding the recycle bin is <see cref="GroupOutcome.HoldsRecycleBin"/>, and the bin itself is not a group this reaches.
     /// </para>
     /// </remarks>
     public GroupOutcome DeleteGroup(string groupPath, out DeletedGroup? deleted)

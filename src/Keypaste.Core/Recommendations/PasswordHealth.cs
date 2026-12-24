@@ -19,17 +19,17 @@ public enum PasswordProblem
 /// <param name="Entry">The item.</param>
 /// <param name="EntryUuid">The item's KDBX identifier as hex, which survives a rename.</param>
 /// <param name="Problem">What is wrong.</param>
-/// <param name="SharedWith">The other items holding the same password, for <see cref="PasswordProblem.Reused"/>; otherwise empty.</param>
+/// <param name="Shared">The items holding the same password, this one among them, for <see cref="PasswordProblem.Reused"/>; otherwise null.</param>
 /// <param name="ExpiredUtc">When the item expired, for <see cref="PasswordProblem.Expired"/>; otherwise null.</param>
 public sealed record PasswordFinding(
     EntryName Entry,
     string EntryUuid,
     PasswordProblem Problem,
-    IReadOnlyList<EntryName> SharedWith,
+    SharedPassword? Shared,
     DateTimeOffset? ExpiredUtc)
 {
-    /// <summary>The other items' KDBX identifiers as hex, in the order of <see cref="SharedWith"/>, for <see cref="PasswordProblem.Reused"/>; otherwise empty.</summary>
-    public IReadOnlyList<string> SharedWithUuids { get; init; } = [];
+    /// <summary>This item among <see cref="Shared"/>'s holders, told apart by reference since a file can hold two items under one UUID.</summary>
+    public CheckedItem? Holder { get; init; }
 
     /// <summary>What a dismissal remembers: the problem, and for an expiry when it was, so a new expiry that passes is listed again.</summary>
     public string Key => Problem switch
@@ -38,6 +38,16 @@ public sealed record PasswordFinding(
         PasswordProblem.Reused => "reused",
         _ => string.Create(CultureInfo.InvariantCulture, $"expired@{ExpiredUtc?.UtcDateTime:O}"),
     };
+}
+
+/// <summary>One password several items hold, by the items alone: never the value, nor a digest of it.</summary>
+/// <remarks>One instance stands for one password in one check, and every item's finding refers to it, so their number grows with the items and not with its square.</remarks>
+public sealed class SharedPassword
+{
+    internal SharedPassword(IReadOnlyList<CheckedItem> holders) => Holders = holders;
+
+    /// <summary>Every item holding it, left out of the checks or not, in tree order.</summary>
+    public IReadOnlyList<CheckedItem> Holders { get; }
 }
 
 /// <summary>Finds weak, reused and expired passwords in the process holding the vault, with no network request.</summary>
@@ -74,29 +84,29 @@ public static class PasswordHealthCheck
         ArgumentNullException.ThrowIfNull(vault);
 
         var items = vault.ReadPasswordHealth();
-        var holders = items.Where(item => item.Digest is not null).ToLookup(item => item.Digest!, StringComparer.Ordinal);
+        List<(EntryPasswordHealth Read, CheckedItem Checked)> every = [.. items.Select(item => (item, new CheckedItem(item.Entry, item.Uuid, item.Excluded)))];
+        var shared = every.Where(item => item.Read.Digest is not null)
+            .GroupBy(item => item.Read.Digest!, item => item.Checked, StringComparer.Ordinal)
+            .Where(holders => holders.Skip(1).Any())
+            .ToDictionary(holders => holders.Key, holders => new SharedPassword([.. holders]), StringComparer.Ordinal);
         List<PasswordFinding> findings = [];
         HashSet<string> strong = new(StringComparer.Ordinal);
 
-        foreach (var item in items.Where(item => !item.Excluded))
+        foreach (var (item, holder) in every.Where(item => !item.Read.Excluded))
         {
             if (item.Bits < StrongBits)
             {
-                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Weak, [], null));
+                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Weak, null, null));
             }
 
-            if (item.Digest is { } digest
-                && holders[digest].Where(other => !ReferenceEquals(other, item)).ToList() is { Count: > 0 } others)
+            if (item.Digest is { } digest && shared.TryGetValue(digest, out var password))
             {
-                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Reused, [.. others.Select(other => other.Entry)], null)
-                {
-                    SharedWithUuids = [.. others.Select(other => other.Uuid)],
-                });
+                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Reused, password, null) { Holder = holder });
             }
 
             if (item.Expires is { } expires && expires <= now)
             {
-                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Expired, [], expires));
+                findings.Add(new PasswordFinding(item.Entry, item.Uuid, PasswordProblem.Expired, null, expires));
             }
 
             if (item.Bits >= StrongBits && (findings.Count == 0 || findings[^1].EntryUuid != item.Uuid))
@@ -107,7 +117,7 @@ public static class PasswordHealthCheck
 
         return new PasswordHealthReport(findings, strong)
         {
-            Items = [.. items.Select(item => new CheckedItem(item.Entry, item.Uuid, item.Excluded))],
+            Items = [.. every.Select(item => item.Checked)],
         };
     }
 }

@@ -55,13 +55,13 @@ public sealed class PasswordHealthCheckTests : IDisposable
         Assert.Equal(
             [(_mail, PasswordProblem.Weak), (_forum, PasswordProblem.Reused), (_shop, PasswordProblem.Reused), (_wiki, PasswordProblem.Reused), (_cloud, PasswordProblem.Expired)],
             findings.Select(finding => (finding.Entry, finding.Problem)));
-        Assert.Equal([_shop, _wiki], findings[1].SharedWith);
-        Assert.Equal([_forum, _wiki], findings[2].SharedWith);
-        Assert.Equal([_forum, _shop], findings[3].SharedWith);
+        Assert.Equal([_shop, _wiki], Others(findings[1]));
+        Assert.Equal([_forum, _wiki], Others(findings[2]));
+        Assert.Equal([_forum, _shop], Others(findings[3]));
         // The same holders by their identifiers, so a password's finding is told apart from another's on items of the same names.
-        Assert.All(findings.Where(finding => finding.Problem == PasswordProblem.Reused), finding => Assert.Equal([.. finding.SharedWith.Select(name => vault.EntryUuid(name)!)], finding.SharedWithUuids));
-        Assert.Empty(findings[0].SharedWithUuids);
-        Assert.Empty(findings[0].SharedWith);
+        Assert.All(findings.Where(finding => finding.Problem == PasswordProblem.Reused), finding => Assert.Equal([.. Others(finding).Select(name => vault.EntryUuid(name)!)], OtherUuids(finding)));
+        Assert.Empty(OtherUuids(findings[0]));
+        Assert.Empty(Others(findings[0]));
         Assert.Equal(_now.AddDays(-1), findings[4].ExpiredUtc);
         Assert.Equal(["weak", "reused", "reused", "reused", "expired@2029-12-31T09:00:00.0000000Z"], findings.Select(finding => finding.Key));
         Assert.All(findings, finding => Assert.Equal(vault.EntryUuid(finding.Entry), finding.EntryUuid));
@@ -190,7 +190,7 @@ public sealed class PasswordHealthCheckTests : IDisposable
 
         var reused = Assert.Single(PasswordHealthCheck.Scan(vault, _now));
         Assert.Equal((_shop, PasswordProblem.Reused), (reused.Entry, reused.Problem));
-        Assert.Equal([_forum], reused.SharedWith);
+        Assert.Equal([_forum], Others(reused));
     }
 
     /// <summary>The item pane says Strong only of what the check rated, so an item it left out, or found a problem on, is not strong.</summary>
@@ -255,6 +255,43 @@ public sealed class PasswordHealthCheckTests : IDisposable
         Assert.Equal("Forum", first[0].ToString());
     }
 
+    /// <summary>One list of holders stands for a password however many items share it, so the findings of 200 items hold 200 holders and not 200 lists of 199.</summary>
+    [Fact]
+    public void Every_item_sharing_a_password_refers_to_one_list_of_its_holders()
+    {
+        const int items = 200;
+        Seed(created =>
+        {
+            for (var i = 0; i < items; i++)
+            {
+                Add(created, new EntryName("services", $"Item {i}"), _shared);
+            }
+
+            Add(created, _mail, _alsoStrong);
+            Add(created, _forum, _alsoStrong);
+        });
+
+        using var vault = ClaimedVault.Open(VaultPath, _master);
+        var findings = PasswordHealthCheck.Scan(vault, _now);
+
+        Assert.Equal(items + 2, findings.Count);
+        Assert.Equal([items, 2], findings.Select(finding => finding.Shared).Distinct(ReferenceEqualityComparer.Instance).Cast<SharedPassword>().Select(shared => shared.Holders.Count));
+        Assert.All(findings, finding => Assert.DoesNotContain(finding.Entry, Others(finding)));
+    }
+
+    /// <summary>A file can hold two items under one identifier; each still names the other.</summary>
+    [Fact]
+    public void Two_items_under_one_identifier_share_a_password_with_each_other()
+    {
+        Seed(created => Add(created, _forum, _shared));
+        ForeignEdit.CloneKeepingItsUuid(VaultPath, _master, _forum.Title, _shop.Title, _shared);
+
+        using var vault = ClaimedVault.Open(VaultPath, _master);
+        var findings = PasswordHealthCheck.Scan(vault, _now);
+
+        Assert.Equal([(_forum, _shop), (_shop, _forum)], findings.Select(finding => (finding.Entry, Assert.Single(Others(finding)))));
+    }
+
     [Fact]
     public void A_finding_holds_no_value_in_any_public_member_or_its_text()
     {
@@ -278,12 +315,20 @@ public sealed class PasswordHealthCheckTests : IDisposable
             var shown = typeof(PasswordFinding)
                 .GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Select(property => property.GetValue(finding)?.ToString() ?? string.Empty)
-                .Concat(finding.SharedWith.Select(name => name.ToString()))
+                .Concat(Others(finding).Select(name => name.ToString()))
+                .Concat(finding.Shared?.Holders.Select(holder => holder.ToString()) ?? [])
                 .Append(finding.ToString());
 
             Assert.All(shown, text => Assert.DoesNotContain(values, value => text.Contains(value, StringComparison.Ordinal)));
         }
     }
+
+    /// <summary>The other items holding a finding's password.</summary>
+    private static IReadOnlyList<EntryName> Others(PasswordFinding finding) => [.. Beside(finding).Select(other => other.Entry)];
+
+    private static IReadOnlyList<string> OtherUuids(PasswordFinding finding) => [.. Beside(finding).Select(other => other.Uuid)];
+
+    private static IEnumerable<CheckedItem> Beside(PasswordFinding finding) => finding.Shared?.Holders.Where(holder => !ReferenceEquals(holder, finding.Holder)) ?? [];
 
     private void Seed(Action<Vault> fill)
     {
