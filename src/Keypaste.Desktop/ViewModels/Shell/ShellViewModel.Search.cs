@@ -16,7 +16,26 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     private (ItemPlace, string?, string?) _finderPlace;
 
     /// <summary>The title bar's search, the app's one.</summary>
-    internal SearchBarViewModel SearchBar => _searchBar ??= new SearchBarViewModel(this);
+    internal SearchBarViewModel SearchBar => _searchBar ??= NewSearchBar();
+
+    private SearchBarViewModel NewSearchBar()
+    {
+        var bar = new SearchBarViewModel(this);
+        bar.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SearchBarViewModel.Scope))
+            {
+                bar.Placeholder = SearchPlaceholder;
+                OnPropertyChanged(nameof(SearchPlaceholder));
+
+                if (_allAccounts && Content is EntriesViewModel entries)
+                {
+                    entries.Scope = bar.Scope;
+                }
+            }
+        };
+        return bar;
+    }
 
     /// <summary>Hides keypaste so the app the search shortcut was pressed in is in front again; the app's.</summary>
     internal Action? HandBackFromSearch { get; init; }
@@ -36,6 +55,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     /// <summary>Whether any vault's recent searches are held in memory.</summary>
     internal bool HoldsRecentSearches => _recentSearches.Values.Any(recent => recent.Count > 0);
+
+    /// <summary>The vaults whose items the search's dropdown holds in memory.</summary>
+    internal IReadOnlyList<AppVaultSession> VaultsHeldForSearch => _finder?.Vaults ?? [];
 
     void ISearchBarHost.RememberSearch(string query)
     {
@@ -66,13 +88,31 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     private void ForgetRecentSearches(object? sender, VaultLockReason reason) => _recentSearches.Clear();
 
     /// <summary>Why Save search cannot keep exactly what the list shows, or null: a smart group belongs to one vault, so a search of every vault cannot be one.</summary>
-    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults || _allAccounts ? Strings.CannotSaveEveryVaultsSearch : null;
+    internal string? SaveSearchProblem => SearchBar.Scope == SearchScope.AllVaults ? Strings.CannotSaveEveryVaultsSearch : null;
 
-    (string Place, string Vault) ISearchBarHost.ScopeNames => (_allAccounts ? Strings.AllAccounts : PlaceName(), _itemsVault.IsLocked ? string.Empty : _itemsVault.Title);
+    string ISearchBarHost.ScopeDetail(SearchScope scope) =>
+        scope == SearchScope.AllVaults ? UseText.VaultsOpen(UnlockedSections.Count) : UseText.Items(CountIn(scope));
+
+    /// <summary>How many items the folder in view holds with the folders inside it, which a search of it takes in, or its saved search, or how many a search can find in the vault in view or in every open one.</summary>
+    private int CountIn(SearchScope scope) => scope switch
+    {
+        SearchScope.ThisFolder => _place switch
+        {
+            ItemPlace.Folder => _itemsVault.Folders.Where(folder => VaultFolders.Holds(_folder ?? string.Empty, folder.GroupPath, StringComparison.Ordinal)).Sum(folder => folder.Count),
+            ItemPlace.Smart => _itemsVault.SmartGroups.Where(smart => string.Equals(smart.Group.Id, _smartGroup?.Id, StringComparison.Ordinal)).Sum(smart => smart.Count),
+            _ => 0,
+        },
+        SearchScope.AllVaults => UnlockedSections.Sum(vault => vault.SearchableCount),
+        _ => _itemsVault.SearchableCount,
+    };
 
     bool ISearchBarHost.FolderInView => !_allAccounts && _place is ItemPlace.Folder or ItemPlace.Smart;
 
     bool ISearchBarHost.SeveralVaultsUnlocked => UnlockedSections.Count > 1;
+
+    ItemPlace? ISearchBarHost.SpanningPlace => _allAccounts ? _place : null;
+
+    bool ISearchBarHost.OnlyOtherVaultsOpen => _allAccounts && _itemsVault.IsLocked && UnlockedSections.Count > 0;
 
     private string PlaceName() => _place switch
     {
@@ -83,7 +123,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     /// <summary>The vaults a scope searches: every unlocked one, or the one in view.</summary>
     private IReadOnlyList<VaultSection> VaultsIn(SearchScope scope) =>
-        scope == SearchScope.AllVaults || _allAccounts ? UnlockedSections : _itemsVault.IsLocked ? [] : [_itemsVault];
+        scope == SearchScope.AllVaults ? UnlockedSections : _itemsVault.IsLocked ? [] : [_itemsVault];
 
     IReadOnlyList<EntryRow> ISearchBarHost.Find(string query, SearchScope scope)
     {
@@ -172,9 +212,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
     {
         var searching = query.Length > 0;
 
-        if (Content is EntriesViewModel shown && shown.ListsSeveralVaults != (_allAccounts || (searching && scope == SearchScope.AllVaults && UnlockedSections.Count > 1)))
+        if (Content is EntriesViewModel shown && !shown.Vaults.ToHashSet().SetEquals([VaultForItems.Session, .. OthersListed(VaultForItems)]))
         {
-            // The list holds other vaults' items only while it spans them, so a search of every vault builds it again.
+            // The list holds the vaults it was built over, so a search of others, or of one that opened since, builds it again.
             _search = query;
             Show(_current);
             OnPropertyChanged(nameof(Search));
@@ -292,6 +332,18 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         var name = SearchBar.Query;
         BeginSmartGroup(_itemsVault, null, SmartGroups.New(name.Length > SmartGroups.MaximumNameLength ? name[..SmartGroups.MaximumNameLength].TrimEnd() : name, conditions));
+    }
+
+    /// <summary>A vault opened, locked or closed: the search keeps nothing read from one that is gone, and the empty list offers what is open now.</summary>
+    private void SearchOpenVaults()
+    {
+        if (_finderVaults.Any(session => !UnlockedSections.Any(open => ReferenceEquals(open.Session, session))))
+        {
+            DisposeFinder();
+        }
+
+        SearchBar.VaultsChanged();
+        EntriesInView?.OpenVaultsChanged();
     }
 
     /// <summary>The search shortcut and Find leave a finder built over vaults that may since have locked.</summary>

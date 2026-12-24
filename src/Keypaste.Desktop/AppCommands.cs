@@ -241,7 +241,7 @@ internal sealed class AppCommands : IShellMenus
                 Mac ? [new(Key.F, command), new(Key.F, command | KeyModifiers.Alt), new(Key.K, command)] : [new(Key.F, command), new(Key.K, command)],
                 () => Unmodal() is not null,
                 () => Unmodal()?.FocusSearch()),
-            Routed(Strings.ClearSearch, () => Items() is { ListEmptyOffersClearSearch: true } items ? items : null, items => items.ClearSearchCommand),
+            Routed(Strings.ClearSearch, () => Items() is { IsSearching: true } items ? items : null, items => items.ClearSearchCommand),
             _line,
             Routed(Strings.ClearTheClipboardNow, () => Unmodal()?.Clipboard is { IsCounting: true } clipboard ? clipboard : null, clipboard => clipboard.ClearNowCommand),
         ]);

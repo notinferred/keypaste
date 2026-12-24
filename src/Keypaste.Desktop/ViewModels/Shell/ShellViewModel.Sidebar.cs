@@ -659,8 +659,12 @@ internal sealed partial class ShellViewModel
         return Content as EntriesViewModel;
     }
 
-    /// <summary>What the title bar's search says while empty: how many items it can find in the vault in view, its name while that holds none, or Search while it is locked.</summary>
-    internal string SearchPlaceholder => _itemsVault.IsLocked ? Strings.Search : _itemsVault.SearchableCount is > 0 and var count ? UseText.SearchItems(count) : UseText.SearchVault(_itemsVault.Title);
+    /// <summary>What the title bar's search says while empty: how many items its scope holds, the name of the place in view while that holds none, or Search while no vault it would search is open.</summary>
+    internal string SearchPlaceholder =>
+        VaultsIn(SearchBar.Scope).Count == 0 ? Strings.Search
+        : CountIn(SearchBar.Scope) is > 0 and var count ? UseText.SearchItems(count)
+        : SearchBar.Scope == SearchScope.AllVaults ? Strings.SearchAllVaults
+        : UseText.SearchVault(SearchBar.Scope == SearchScope.ThisFolder ? PlaceName() : _itemsVault.Title);
 
     /// <summary>What the list's header says under its title: the vault in view, or All vaults while the list spans several.</summary>
     private string ListSubtitle() =>
@@ -700,6 +704,7 @@ internal sealed partial class ShellViewModel
         _folder = folder;
         _smartGroup = smartGroup;
         _allAccounts = allAccounts;
+        SearchBar.PlaceChanged();
 
         if (switched && _current.Kind == DestinationKind.Entries)
         {
@@ -733,6 +738,7 @@ internal sealed partial class ShellViewModel
         _folder = null;
         _smartGroup = null;
         _allAccounts = false;
+        SearchBar.PlaceChanged();
 
         if (switched && _current.Kind == DestinationKind.Entries)
         {
@@ -760,6 +766,7 @@ internal sealed partial class ShellViewModel
         var switched = vault != _itemsVault;
         _itemsVault = vault;
         _allAccounts = false;
+        SearchBar.PlaceChanged();
 
         if (switched && _current.Kind == kind)
         {
@@ -829,6 +836,7 @@ internal sealed partial class ShellViewModel
         {
             _place = ItemPlace.All;
             _allAccounts = false;
+            SearchBar.PlaceChanged();
             RebuildSidebar();
         }
     }
@@ -909,11 +917,18 @@ internal sealed partial class ShellViewModel
             section.Count();
         }
 
-        _lockStates = LockStates(sections);
+        var lockStates = LockStates(sections);
+        var changed = !string.Equals(lockStates, _lockStates, StringComparison.Ordinal);
+        _lockStates = lockStates;
 
         if (!sections.SequenceEqual(Account.Vaults))
         {
             Account = Account with { Vaults = sections };
+        }
+
+        if (changed)
+        {
+            SearchOpenVaults();
         }
 
         Toasts.KeepReportsFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
@@ -985,6 +1000,13 @@ internal sealed partial class ShellViewModel
         {
             shown.ListBeside(OthersUnlocked(_itemsVault));
             shown.ListSubtitle = ListSubtitle();
+            _contentVaults = ContentVaults();
+        }
+        else if (stale && !contentLocked && EntriesInView is { } beside && ReferenceEquals(beside.Home, VaultForItems.Session))
+        {
+            // A vault that opened only adds its items, so the item in the pane stays open.
+            beside.ListBeside(OthersUnlocked(VaultForItems));
+            beside.ListSubtitle = ListSubtitle();
             _contentVaults = ContentVaults();
         }
         else if (stale && typing.Items?.HandOver() is { } handed)

@@ -5,6 +5,7 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Items;
@@ -300,7 +301,7 @@ public sealed class SecretHygieneTests
         var row = Assert.Single(entries.Rows);
         Assert.Equal(SentinelTitle, row.Title);
         Assert.Equal(string.Empty, row.Why);
-        Assert.Equal(row.DisplayUsername, row.SecondLine);
+        Assert.Equal(UseText.MatchedUsername(row.DisplayUsername), row.SecondLine);
 
         AssertNoSecret(Surface(entries));
     }

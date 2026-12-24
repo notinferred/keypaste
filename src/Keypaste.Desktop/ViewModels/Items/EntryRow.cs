@@ -214,7 +214,7 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal string DisplayName => SameNameTells.WithTell(DisplayTitle, SharedNameTell);
 
     /// <summary>The item as a sentence away from its row names it: <see cref="DisplayName"/>, or a variable with its stages, such as "API_TOKEN (billing › prod)".</summary>
-    internal string SentenceName => IsVariable ? SameNameTells.WithTell(DisplayTitle, BelowLine) : DisplayName;
+    internal string SentenceName => IsVariable ? SameNameTells.WithTell(DisplayTitle, StagesTelling) : DisplayName;
 
     /// <summary>The entry's full path, as a person reads and types it.</summary>
     /// <remarks>
@@ -267,23 +267,21 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     internal bool ShowsDetail => Why.Length > 0 || FolderReason.Length > 0 || SharedNameTell is { Length: > 0 } || SharedTitleTell is { Length: > 0 } || (Fields & MatchedFields.Username) != 0;
 
     /// <summary>
-    /// Whether a line under the name says what tells the row from another of its title (A11) or which stages a variable is in, rather than why a
-    /// search found it, drawn at the row's end (A13).
+    /// Whether a line under the name says why a search found the row (A13), what tells it from another of its title (A11) or which stages a variable is in.
     /// </summary>
-    internal bool TellsBelow => IsVariable || (ShowsDetail && !SaysWhyFound);
+    internal bool TellsBelow => IsVariable || ShowsDetail;
 
-    /// <summary>Whether the detail is why a search found the row, at its end.</summary>
-    internal bool ShowsDetailAtEnd => ShowsDetail && SaysWhyFound;
-
-    private bool SaysWhyFound => Why.Length > 0 || FolderReason.Length > 0 || (Fields & MatchedFields.Username) != 0;
-
-    /// <summary>The line under the name: a variable's stages, and its tell where another item has its path too, or what tells any other item from one of its title.</summary>
-    internal string BelowLine => !IsVariable ? SecondLine
-        : SharedNameTell is { Length: > 0 } tell ? StageLine + UseText.DetailSeparator + tell
-        : StageLine;
+    /// <summary>The line under the name: a variable's stages and why a search found it beyond them, or any other item's detail.</summary>
+    internal string BelowLine => !IsVariable ? SecondLine : StagesReason + Why;
 
     /// <summary>Where the search found its words in <see cref="BelowLine"/>; none in a variable's stages, which the search reads as tags.</summary>
-    internal IReadOnlyList<TextSpan> BelowLineMarks => IsVariable ? [] : SecondLineMarks;
+    internal IReadOnlyList<TextSpan> BelowLineMarks => !IsVariable ? SecondLineMarks : [.. Moved(WhyFound.Marks, StagesReason.Length)];
+
+    /// <summary>What a variable's line says before why a search found it.</summary>
+    private string StagesReason => Why.Length > 0 ? StagesTelling + UseText.DetailSeparator : StagesTelling;
+
+    /// <summary>A variable's stages, and its tell where another item has its path too.</summary>
+    private string StagesTelling => SharedNameTell is { Length: > 0 } tell ? StageLine + UseText.DetailSeparator + tell : StageLine;
 
     /// <summary>
     /// Whether the title is a machine name, drawn in the monospace: one word with no space that holds a dot, a dash, an underscore or a slash, as
@@ -307,15 +305,24 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
     }
 
     internal string SecondLine => Why.Length > 0 ? UsernameBeforeWhy + Why
-        : FolderReason.Length > 0 ? Telling + UseText.DetailSeparator + FolderReason
+        : FolderReason.Length > 0 ? TellBeforeFolder + FolderReason
         : Telling;
 
+    /// <summary>What tells the item from another of its title, before the folder a search found it by.</summary>
+    private string TellBeforeFolder => SharedNameTell is { Length: > 0 } || SharedTitleTell is { Length: > 0 } ? Telling + UseText.DetailSeparator : string.Empty;
+
     /// <summary>The username, before why a search found the item, when some of its words are in the username and the rest inside the item.</summary>
-    private string UsernameBeforeWhy => (Fields & MatchedFields.Username) != 0 && DisplayUsername.Length > 0 ? DisplayUsername + UseText.DetailSeparator : string.Empty;
+    private string UsernameBeforeWhy => UsernameFound.Text is { Length: > 0 } username ? username + UseText.DetailSeparator : string.Empty;
+
+    /// <summary>The username a search found the item by, such as "username hostmaster"; nothing when it found none of its words there.</summary>
+    private FoundReason UsernameFound => (Fields & MatchedFields.Username) != 0 && DisplayUsername.Length > 0
+        ? FoundReason.Naming(names => UseText.MatchedUsername(names[0]), [(DisplayUsername, UsernameMarks)])
+        : FoundReason.None;
 
     private string Telling =>
         SharedNameTell is { Length: > 0 } tell ? tell
         : SharedTitleTell is { Length: > 0 } titleTell ? titleTell
+        : UsernameFound.Text.Length > 0 ? UsernameFound.Text
         : DisplayUsername.Length > 0 ? DisplayUsername
         : KindLabel;
 
@@ -383,10 +390,13 @@ internal sealed record EntryRow(string Title, string GroupPath, MatchedFields Fi
 
     /// <summary>Where the search found its words in the second line: its username, the tags, fields and attachments its reason names, or the folder it was found by.</summary>
     internal IReadOnlyList<TextSpan> SecondLineMarks =>
-        Why.Length > 0 ? [.. UsernameBeforeWhy.Length > 0 ? UsernameMarks : [], .. WhyFound.Marks.Select(span => span with { Start = span.Start + UsernameBeforeWhy.Length })]
-        : FolderReason.Length > 0 ? [.. FolderReasonMarks.Select(span => span with { Start = span.Start + SecondLine.Length - FolderReason.Length })]
+        Why.Length > 0 ? [.. UsernameFound.Marks, .. Moved(WhyFound.Marks, UsernameBeforeWhy.Length)]
+        : FolderReason.Length > 0 ? [.. Moved(FolderReasonMarks, TellBeforeFolder.Length)]
+        : string.Equals(SecondLine, UsernameFound.Text, StringComparison.Ordinal) ? UsernameFound.Marks
         : string.Equals(SecondLine, DisplayUsername, StringComparison.Ordinal) ? UsernameMarks
         : [];
+
+    private static IEnumerable<TextSpan> Moved(IEnumerable<TextSpan> marks, int by) => marks.Select(mark => mark with { Start = mark.Start + by });
 
     /// <summary>The tags a search found the item by, such as "tag work", each marked where its words lie.</summary>
     /// <param name="tags">The tags to name, as the vault holds them.</param>

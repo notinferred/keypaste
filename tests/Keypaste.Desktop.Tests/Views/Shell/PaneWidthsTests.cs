@@ -472,7 +472,7 @@ public sealed class PaneWidthsTests
             Assert.InRange(Math.Abs((width / 2d) - field.Center.X), 0, 0.5);
             var place = $"at {width}, field {field}, menu {menu}";
             Assert.True(Math.Abs(field.Left - SearchBarView.MenuReach - menu.Left) < 0.01, place);
-            Assert.True(Math.Abs(field.Right + SearchBarView.MenuReach - menu.Right) < 0.01, place);
+            Assert.True(Math.Abs(Math.Min(SearchBarView.MenuWidth, field.Width + (2 * SearchBarView.MenuReach)) - menu.Width) < 0.01, place);
         }
     });
 

@@ -301,7 +301,7 @@ public sealed class EntriesOrganizeTests : IDisposable
     }
 
     [Fact]
-    public void A_row_matched_on_its_username_shows_the_username_and_names_no_field()
+    public void A_row_matched_on_its_username_says_so_under_its_name()
     {
         using var context = New();
         var entries = context.Entries;
@@ -310,7 +310,7 @@ public sealed class EntriesOrganizeTests : IDisposable
 
         var row = Assert.Single(entries.Rows);
         Assert.Empty(row.Why);
-        Assert.Equal("dba@example.test", row.SecondLine);
+        Assert.Equal("username dba@example.test", row.SecondLine);
     }
 
     [Fact]

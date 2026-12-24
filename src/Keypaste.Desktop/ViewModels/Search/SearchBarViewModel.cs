@@ -27,6 +27,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private const int _topItems = 3;
 
     private readonly ISearchBarHost _host;
+
+    // The place listing every open vault that the scope was last set for, and whether the person chose the scope there.
+    private ItemPlace? _spanningPlace;
+    private bool _choseScope;
     private readonly List<SearchTerm> _keptTerms = [];
     private bool _settingText;
 
@@ -116,8 +120,8 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     internal IReadOnlyList<SearchScope> OfferedScopes =>
     [
         .. _host.FolderInView ? [SearchScope.ThisFolder] : Array.Empty<SearchScope>(),
-        SearchScope.ThisVault,
-        .. _host.SeveralVaultsUnlocked ? [SearchScope.AllVaults] : Array.Empty<SearchScope>(),
+        .. _host.OnlyOtherVaultsOpen ? Array.Empty<SearchScope>() : [SearchScope.ThisVault],
+        .. _host.SeveralVaultsUnlocked || _host.OnlyOtherVaultsOpen ? [SearchScope.AllVaults] : Array.Empty<SearchScope>(),
     ];
 
     /// <summary>Whether the pill has a choice to offer; with This vault alone it only names the scope, and its menu does not open.</summary>
@@ -125,7 +129,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     internal IReadOnlyList<SearchScopeChoice> ScopeChoices =>
     [
-        .. OfferedScopes.Select(scope => new SearchScopeChoice(scope, Label(scope), ScopeDetail(scope), scope == Scope, ChooseScopeCommand)),
+        .. OfferedScopes.Select(scope => new SearchScopeChoice(scope, Label(scope), _host.ScopeDetail(scope), scope == Scope, ChooseScopeCommand)),
     ];
 
     /// <summary>The form's Changed: Any, or within a day, a week, a month or a year.</summary>
@@ -332,13 +336,6 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private SearchSuggestion? Active => Suggestions.FirstOrDefault(row => row.IsActive);
 
-    private string ScopeDetail(SearchScope scope) => scope switch
-    {
-        SearchScope.ThisFolder => _host.ScopeNames.Place,
-        SearchScope.ThisVault => _host.ScopeNames.Vault,
-        _ => string.Empty,
-    };
-
     private static string Label(SearchScope scope) => scope switch
     {
         SearchScope.ThisFolder => Strings.ThisFolder,
@@ -363,17 +360,76 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>
     /// The place in view or the vaults unlocked changed, so the scopes offered and the names they give may have; a scope no longer offered
-    /// falls back to This vault.
+    /// falls back to the place's own.
     /// </summary>
     internal void ScopesChanged()
     {
         OnPropertyChanged(nameof(ScopeChoices));
         OnPropertyChanged(nameof(HasScopeChoice));
 
-        if (!OfferedScopes.Contains(Scope))
+        var spans = _host.SpanningPlace is not null;
+        var scope = ScopeOfPlace();
+
+        if (spans)
         {
-            ChooseScope(SearchScope.ThisVault);
+            // Its list already holds every open vault, so nothing is searched again and no unsaved work is asked about.
+            Scope = scope;
         }
+        else
+        {
+            SearchIn(scope);
+        }
+    }
+
+    /// <summary>The window is about to show another place: one that lists every open vault starts, and leaves, with its own scope, before its list is made.</summary>
+    internal void PlaceChanged()
+    {
+        if (_host.SpanningPlace != _spanningPlace)
+        {
+            Scope = ScopeOfPlace();
+        }
+    }
+
+    /// <summary>The scope in force for the place in view: the one chosen there while it is offered, else its default, All vaults where the place lists them and This vault elsewhere.</summary>
+    private SearchScope ScopeOfPlace()
+    {
+        var arrived = _host.SpanningPlace != _spanningPlace;
+        _spanningPlace = _host.SpanningPlace;
+        _choseScope &= !arrived;
+
+        return !arrived && (_choseScope || _spanningPlace is null) && OfferedScopes.Contains(Scope) ? Scope
+            : _spanningPlace is not null && OfferedScopes.Contains(SearchScope.AllVaults) ? SearchScope.AllVaults
+            : SearchScope.ThisVault;
+    }
+
+    /// <summary>
+    /// A vault opened, locked or closed, so the suggestions are read again from those open now. The item chosen stays chosen, so Return
+    /// never copies another in its place, and the dropdown neither opens nor, unless it has nothing left to list, closes. Focus reads them again.
+    /// </summary>
+    internal void VaultsChanged()
+    {
+        if (!IsFocused)
+        {
+            Suggestions = [];
+            return;
+        }
+
+        var wasOpen = IsDropdownOpen;
+        var chosen = Active?.Item;
+        Refresh();
+
+        if (chosen is not null && Suggestions.FirstOrDefault(row => row.Item is { } item && item.Uuid == chosen.Uuid && ReferenceEquals(item.Vault, chosen.Vault) && item.Is(chosen.Name)) is { IsActive: false } still)
+        {
+            foreach (var row in Suggestions)
+            {
+                row.IsActive = false;
+            }
+
+            still.IsActive = true;
+            Announcement = still.ToString();
+        }
+
+        IsDropdownOpen &= wasOpen;
     }
 
     partial void OnTextChanged(string value)
@@ -772,6 +828,12 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     [RelayCommand]
     private void ChooseScope(SearchScope scope)
+    {
+        _choseScope = true;
+        SearchIn(scope);
+    }
+
+    private void SearchIn(SearchScope scope)
     {
         if (scope == Scope || !OfferedScopes.Contains(scope))
         {
