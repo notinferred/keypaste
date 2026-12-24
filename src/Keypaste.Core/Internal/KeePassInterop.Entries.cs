@@ -1,5 +1,6 @@
 extern alias KeePass;
 
+using System.Collections.Frozen;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
 
@@ -79,7 +80,7 @@ internal sealed partial class KeePassInterop
 
         if (fields.Any(write => write.Type is not null))
         {
-            StoreLayout(pwEntry, fields.Select(LayoutOf));
+            StoreLayout(pwEntry, fields.Select(LayoutOf), FrozenSet<string>.Empty);
         }
 
         foreach (string tag in tags)

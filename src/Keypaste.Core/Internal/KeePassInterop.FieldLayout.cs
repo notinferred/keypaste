@@ -112,10 +112,13 @@ internal sealed partial class KeePassInterop
     /// shown in the clear as it is now; with no type and the fields in ordinal order there is nothing to keep, so the entry
     /// keeps no layout.
     /// </summary>
-    private static void StoreLayout(PwEntry entry, IEnumerable<LayoutField> layout)
+    /// <param name="entry">The entry, holding its values as they are to stay.</param>
+    /// <param name="layout">Its fields in order, with their types.</param>
+    /// <param name="changed">The fields it already had whose name or value the write changed: a guessed type was made from those, so it is guessed again.</param>
+    private static void StoreLayout(PwEntry entry, IEnumerable<LayoutField> layout, IReadOnlySet<string> changed)
     {
         HashSet<string> seen = new(StringComparer.Ordinal);
-        List<LayoutField> held = [.. layout.Where(field => IsHeld(entry, field.Name) && seen.Add(field.Name))];
+        List<LayoutField> held = [.. layout.Where(field => IsHeld(entry, field.Name) && seen.Add(field.Name)).Select(field => changed.Contains(field.Name) ? GuessedAgain(entry, field) : field)];
         held.AddRange(entry.Strings
             .Select(field => field.Key)
             .Where(key => !PwDefs.IsStandardField(key) && !seen.Contains(key))
@@ -131,6 +134,42 @@ internal sealed partial class KeePassInterop
         WriteStored(entry, held.Select(field => field.Type is { } type
             ? new StoredField(field.Name, FieldTypes.Token(type), FieldTypes.Of(type).IsFingerprinted ? FingerprintOf(entry, field.Name) : null, field.Guessed)
             : new StoredField(field.Name, null, null, false)));
+    }
+
+    /// <summary>
+    /// A field with its guessed type guessed again from the name and value it holds now, and protected when the new type is not one shown in the
+    /// clear. A guess never becomes plainer by itself: one that hid its value, or that agents are asked for, keeps doing so until the person picks
+    /// another type. A type the person picked or confirmed stays, as does a guess for a value left empty, which says nothing.
+    /// </summary>
+    private static LayoutField GuessedAgain(PwEntry entry, LayoutField field)
+    {
+        ProtectedString held = entry.Strings.Get(field.Name)!;
+
+        if (!field.Guessed || field.Type is not { } was || held.IsEmpty)
+        {
+            return field;
+        }
+
+        FieldTypeDescriptor before = FieldTypes.Of(was);
+        bool wasShown = before.Group == FieldMenuGroup.CanBeShown;
+        string value = Uncached(held);
+        FieldType type = FieldTypes.KeepingLines(FieldTypeGuesser.Guess(field.Name, value, held.IsProtected && was != FieldType.Note), value);
+
+        if (!wasShown && FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown)
+        {
+            type = was == FieldType.Note ? FieldType.Note : FieldType.Secret;
+        }
+        else if (type == FieldType.Note && before.StartsHidden)
+        {
+            type = FieldType.Secret;
+        }
+
+        if (FieldWrite.ProtectsNew(type) && !held.IsProtected)
+        {
+            entry.Strings.Set(field.Name, held.WithProtection(true));
+        }
+
+        return field with { Type = type };
     }
 
     /// <summary>Drops the fields the entry no longer holds from its stored layout, keeping every other one as written, so a fingerprint is never refreshed here.</summary>

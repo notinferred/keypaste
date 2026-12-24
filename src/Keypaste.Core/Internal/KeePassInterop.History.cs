@@ -94,6 +94,15 @@ internal sealed partial class KeePassInterop
         pwEntry.RestoreFromBackup(order[index], null);
         TrimHistory(pwEntry);
 
+        List<EntryField> fields = FieldsOf(pwEntry);
+        HashSet<string> shown = new(fields.Where(field => field is { IsTypeGuessed: true, Type: { } type } && !FieldWrite.ProtectsNew(type)).Select(field => field.Name), StringComparer.Ordinal);
+
+        // A version saved when a guess outlived its value must not bring that guess back.
+        if (shown.Count > 0)
+        {
+            StoreLayout(pwEntry, fields.Select(LayoutOf), shown);
+        }
+
         // A version KeePassXC kept holds no custom data, so a note hidden now stays hidden whatever the version says.
         WriteHiddenNotes(pwEntry, hidden.With(HiddenNotesOf(pwEntry)));
 

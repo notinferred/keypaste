@@ -322,19 +322,27 @@ internal sealed partial class KeePassInterop
         KeepRevision(entry);
         List<EntryField> before = FieldsOf(entry);
 
+        HashSet<string> changed = new(StringComparer.Ordinal);
+
         foreach (FieldWrite write in writes)
         {
             ProtectedString? existing = entry.Strings.Get(write.Name);
+
+            if (existing is not null && write.Value is { } value && !string.Equals(existing.ReadString(), value, StringComparison.Ordinal))
+            {
+                changed.Add(write.Name);
+            }
+
             bool protect = write.Protect ?? existing?.IsProtected ?? FieldWrite.ProtectsNew(write.Type);
             entry.Strings.Set(write.Name, new ProtectedString(protect, write.Value ?? existing!.ReadString()));
         }
 
-        // A typed field whose value keypaste writes stays the field it typed, and a new field keeps the type its write gives.
+        // A type the person picked stays whatever value keypaste writes, and a new field keeps the type its write gives.
         List<LayoutField> added = [.. writes.Where(write => write.Type is not null && !before.Exists(field => string.Equals(field.Name, write.Name, StringComparison.Ordinal))).Select(LayoutOf)];
 
         if (added.Count > 0 || before.Exists(field => field.Type is not null))
         {
-            StoreLayout(entry, [.. before.Select(LayoutOf), .. added]);
+            StoreLayout(entry, [.. before.Select(LayoutOf), .. added], changed);
         }
 
         MarkEdited(entry);
@@ -451,6 +459,8 @@ internal sealed partial class KeePassInterop
             KeepProtection(entry, field, value);
         }
 
+        HashSet<string> changed = new(edit.Fields.Where(field => field is { From: not null, To: not null, Type: null } && ChangesNameOrValue(entry, field)).Select(field => field.To!), StringComparer.Ordinal);
+
         // Every value a field keeps is read before any name leaves, so two fields can trade names.
         List<(string Name, ProtectedString Value)> written = [];
 
@@ -471,7 +481,7 @@ internal sealed partial class KeePassInterop
             entry.Strings.Set(key, value);
         }
 
-        StoreLayout(entry, layout);
+        StoreLayout(entry, layout, changed);
         WriteHiddenNotes(entry, hidden);
 
         foreach (string tag in edit.AddedTags)
@@ -521,18 +531,14 @@ internal sealed partial class KeePassInterop
     private static bool ChangesExpiry(PwEntry entry, ItemExpiry expires) =>
         expires.At is { } at ? !entry.Expires || entry.ExpiryTime != at.UtcDateTime : entry.Expires;
 
-    private static bool ChangesField(PwEntry entry, FieldEdit field)
-    {
-        if (field.From is null || field.To is null || !string.Equals(field.From, field.To, StringComparison.Ordinal))
-        {
-            return true;
-        }
+    private static bool ChangesField(PwEntry entry, FieldEdit field) =>
+        ChangesNameOrValue(entry, field) || (field.Protect is { } protect && protect != entry.Strings.Get(field.From!).IsProtected);
 
-        ProtectedString existing = entry.Strings.Get(field.From);
-
-        return (field.Value is not null && !string.Equals(existing.ReadString(), field.Value, StringComparison.Ordinal))
-            || (field.Protect is { } protect && protect != existing.IsProtected);
-    }
+    private static bool ChangesNameOrValue(PwEntry entry, FieldEdit field) =>
+        field.From is null
+        || field.To is null
+        || !string.Equals(field.From, field.To, StringComparison.Ordinal)
+        || (field.Value is not null && !string.Equals(entry.Strings.Get(field.From).ReadString(), field.Value, StringComparison.Ordinal));
 
     private static IEnumerable<(string Field, string Value)> StandardValues(ItemEdit edit)
     {

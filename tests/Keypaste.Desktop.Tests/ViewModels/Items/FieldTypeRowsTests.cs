@@ -229,6 +229,27 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal("false", context.Vault.ReadField(_item, "Production"));
     }
 
+    [Fact]
+    public async Task A_guessed_email_replaced_with_a_token_is_masked_once_Save_returns()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        Assert.True(context.Vault.SetFields(_item, [new FieldWrite("Support", "support@acme.dev", Type: FieldType.Email, TypeGuessed: true)]));
+        context.Vault.Save();
+        var detail = context.Open(_item);
+        Assert.Equal("support@acme.dev", Row(detail, "Support").Value);
+
+        detail.EditCommand.Press();
+        detail.AllEditedFields.Single(row => row.Name == "Support").Text = "kJ8sLq0vBn2xRt77";
+        await detail.SaveCommand.PressAsync();
+
+        var support = Row(detail, "Support");
+        Assert.Equal(FieldType.Secret, support.Type);
+        Assert.True(support.IsMasked);
+        Assert.Null(support.Value);
+        Assert.True(support.IsTypeGuessed);
+        Assert.DoesNotContain(Strings(support), text => text.Contains("kJ8sLq0v", StringComparison.Ordinal));
+    }
+
     /// <summary>A field this computer's app holds as a Secret, typed Text elsewhere, keeps the Secret until the person confirms the Text here.</summary>
     [Fact]
     public async Task A_type_loosened_elsewhere_waits_in_its_row_until_confirmed_here()

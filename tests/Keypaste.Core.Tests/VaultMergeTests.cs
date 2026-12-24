@@ -172,6 +172,30 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Equal("theirs", merged.Find(new EntryName(_work, "github"))!.Password);
     }
 
+    /// <summary>A guess is bound to the value it was made from, so a value the other copy brings in beside it never takes it over.</summary>
+    [Fact]
+    public void AValueTheFileBringsInUnderAnOlderGuess_IsHidden()
+    {
+        Seed("stripe");
+        using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
+        {
+            Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_stripe, new ItemEdit { Fields = [new FieldEdit(null, "SUPPORT", "support@acme.dev", Protect: false, Type: FieldType.Email, TypeGuessed: true)] }).Outcome);
+            vault.Save();
+        }
+
+        File.Copy(VaultPath, FilePath, overwrite: true);
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        Assert.Equal(ItemEditOutcome.Edited, open.EditItem(_stripe, new ItemEdit { Username = "mine" }).Outcome);
+        InFile(FilePath, database => Edit(database, "stripe", _later, entry => entry.Strings.Set("SUPPORT", new ProtectedString(false, "kJ8sLq0vBn2xRt77"))));
+
+        using var merged = MergeKeeping(open, out _);
+
+        var held = Assert.Single(merged.Fields(_stripe)!);
+        Assert.Equal("kJ8sLq0vBn2xRt77", merged.ReadField(_stripe, "SUPPORT"));
+        Assert.Equal(FieldType.Secret, merged.TypeOfCustom(_stripe, "SUPPORT"));
+        Assert.False(FieldTypes.ShowsValue(held, ItemKind.None));
+    }
+
     /// <summary>The file holds the base's version in the entry's history, so its change is taken though its clock stamped it earlier.</summary>
     [Fact]
     public void AnEntryOnlyTheFileChanged_IsTheFilesVersion_EvenWhenStampedEarlier()

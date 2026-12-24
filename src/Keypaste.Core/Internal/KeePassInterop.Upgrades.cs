@@ -1,5 +1,6 @@
 extern alias KeePass;
 
+using System.Collections.Frozen;
 using System.Globalization;
 using KeePass::KeePassLib;
 using KeePass::KeePassLib.Security;
@@ -212,7 +213,7 @@ internal sealed partial class KeePassInterop
                 }
             }
 
-            StoreLayout(entry, layout);
+            StoreLayout(entry, layout, FrozenSet<string>.Empty);
             masked.ForEach(name => MarkHidden(entry, name));
         }
 
@@ -285,7 +286,7 @@ internal sealed partial class KeePassInterop
                 SetField(own, PwDefs.UrlField, string.Empty);
                 SetField(own, PwDefs.NotesField, string.Empty);
                 own.Strings.Set(variable.Name, held.WithProtection(protect));
-                StoreLayout(own, [new LayoutField(variable.Name, type, guessed)]);
+                StoreLayout(own, [new LayoutField(variable.Name, type, guessed)], FrozenSet<string>.Empty);
                 WriteHiddenNotes(own, hidden);
 
                 foreach (string tag in tags)
