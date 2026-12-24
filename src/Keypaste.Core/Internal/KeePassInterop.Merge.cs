@@ -37,8 +37,9 @@ internal sealed partial class KeePassInterop
     /// <param name="open">The open copy, which nothing here changes.</param>
     /// <param name="lineage">What the open copy keeps of the file it last read or wrote.</param>
     /// <param name="report">What the merge did, by name and never by value, when it merged.</param>
+    /// <param name="forked">Whether <paramref name="lineage"/> is the open copy itself, as a conflicted copy's is, and so says nothing of what the file had seen.</param>
     /// <returns>Whether it merged; a refusal changes neither copy.</returns>
-    internal VaultMergeOutcome MergeFrom(KeePassInterop open, MergeBase lineage, out VaultMergeReport? report)
+    internal VaultMergeOutcome MergeFrom(KeePassInterop open, MergeBase lineage, out VaultMergeReport? report, bool forked = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ObjectDisposedException.ThrowIf(open._disposed, open);
@@ -55,7 +56,7 @@ internal sealed partial class KeePassInterop
             return VaultMergeOutcome.DuplicateUuids;
         }
 
-        using Merger merger = new(open, this, lineage);
+        using Merger merger = new(open, this, lineage, forked);
         report = merger.Run();
         _saveCount = new[] { _saveCount, open._saveCount }.Max();
         return VaultMergeOutcome.Merged;
@@ -157,6 +158,11 @@ internal sealed partial class KeePassInterop
         private readonly List<(PwGroup Group, string LostName)> _renamed = [];
         private readonly List<string> _replacedSmartGroups = [];
 
+        private readonly List<MergeRemovedItem> _removed = [];
+
+        // The second of the latest change a forked copy and the file share, before which each seems to have seen the other's changes; null when not forked.
+        private readonly long? _sharedUntil;
+
         // The file's smart groups before its root group can take the open copy's custom data whole.
         private readonly string? _theirSmartGroups;
 
@@ -167,7 +173,7 @@ internal sealed partial class KeePassInterop
         // The file's entries' digests from before the merge, each valid until that entry's own merge reads it and changes it.
         private readonly Dictionary<PwEntry, byte[]> _unmergedDigests = new(ReferenceEqualityComparer.Instance);
 
-        internal Merger(KeePassInterop open, KeePassInterop file, MergeBase lineage)
+        internal Merger(KeePassInterop open, KeePassInterop file, MergeBase lineage, bool forked)
         {
             _open = open;
             _file = file;
@@ -186,6 +192,7 @@ internal sealed partial class KeePassInterop
             _myBin = open.Bin();
             _theirBin = file.Bin();
             _theirSmartGroups = _result.RootGroup.CustomData.Get(SmartGroups.CustomDataKey);
+            _sharedUntil = forked ? SharedUntil() : null;
         }
 
         public void Dispose() => _digests.Dispose();
@@ -227,6 +234,7 @@ internal sealed partial class KeePassInterop
             {
                 Combined = [.. _combined.Select(entry => NameIn(_file, entry))],
                 Taken = [.. _taken.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
+                Removed = [.. _removed],
                 ReplacedSmartGroups = [.. _replacedSmartGroups],
             };
         }
@@ -701,7 +709,7 @@ internal sealed partial class KeePassInterop
             }
         }
 
-        /// <summary>An entry only the open copy holds: added, unless the file deleted it and this copy had not changed it since the base.</summary>
+        /// <summary>An entry only the open copy holds: added, unless the file deleted it having seen it and this copy had not changed it since the base.</summary>
         private void KeepMine(PwEntry mine)
         {
             if (!_theirDeletions.TryGetValue(mine.Uuid, out DateTime deleted))
@@ -714,19 +722,22 @@ internal sealed partial class KeePassInterop
 
             _base.Entries.TryGetValue(mine.Uuid, out BaseRecord? known);
 
-            if (known is not null && !Changed(mine, known))
+            EntryName name = NameIn(_open, mine);
+            bool recycled = IsRecycled(mine, _myBin);
+
+            if (known is not null && !Changed(mine, known) && SeenByTheOther(mine, name, recycled))
             {
+                ReportRemoved(name, deletedInFile: true);
                 return;
             }
 
-            bool recycled = IsRecycled(mine, _myBin);
             bool restored = known is { Recycled: true } && !recycled;
             PwGroup? bin = restored || recycled ? null : KeepingBin();
             PwEntry kept = mine.CloneDeep();
 
             Add(kept, _groups[mine.ParentGroup.Uuid]);
             Keep(kept, deleted, bin);
-            Report(NameIn(_open, mine), deletedInFile: true, recycled: bin is not null || recycled);
+            Report(name, deletedInFile: true, recycled: bin is not null || recycled);
         }
 
         /// <summary>An entry only the file holds: kept, unless the open copy deleted it and the file had not changed it since the base, or a deletion already written outdates it.</summary>
@@ -737,32 +748,91 @@ internal sealed partial class KeePassInterop
                 return;
             }
 
-            if (_base.Deletions.ContainsKey(theirs.Uuid))
-            {
-                // A deletion already written removes again an entry the file brings back older than it, as KeePass decides.
-                if (Second(theirs.LastModificationTime) < Second(deleted))
-                {
-                    theirs.ParentGroup.Entries.Remove(theirs);
-                }
+            bool written = _base.Deletions.ContainsKey(theirs.Uuid);
 
+            if (written && Second(theirs.LastModificationTime) >= Second(deleted))
+            {
                 return;
             }
 
             _base.Entries.TryGetValue(theirs.Uuid, out BaseRecord? known);
 
-            if (known is not null && !Changed(theirs, known))
+            EntryName name = NameIn(_file, theirs);
+            bool recycled = IsRecycled(theirs, _theirBin);
+
+            // A deletion already written removes again an entry the file brings back older than it, as KeePass decides.
+            if ((written || (known is not null && !Changed(theirs, known))) && SeenByTheOther(theirs, name, recycled))
             {
                 theirs.ParentGroup.Entries.Remove(theirs);
+                ReportRemoved(name, deletedInFile: false);
                 return;
             }
 
-            EntryName name = NameIn(_file, theirs);
-            bool recycled = IsRecycled(theirs, _theirBin);
             bool restored = known is { Recycled: true } && !recycled;
             PwGroup? bin = restored || recycled ? null : KeepingBin();
 
             Keep(theirs, deleted, bin);
             Report(name, deletedInFile: false, recycled: bin is not null || recycled);
+        }
+
+        /// <summary>
+        /// Whether the copy that deleted an entry seems to have seen it as it is now. A forked copy's times are the only evidence, and it takes
+        /// something both copies share from a later second than the entry's last change or move. A move to the bin asks for the same end as
+        /// the deletion, so it is no change to protect, and keypaste's own records follow their deletion, as a value forgotten for good must.
+        /// </summary>
+        /// <remarks>Clocks that disagree, and a copy merged earlier, can still mislead it, so what goes is named in <see cref="VaultMergeReport.Removed"/>.</remarks>
+        private bool SeenByTheOther(PwEntry entry, EntryName name, bool recycled) =>
+            _sharedUntil is not { } shared
+            || ReservedGroups.IsReserved(name.GroupPath)
+            || (Second(entry.LastModificationTime) < shared && (recycled || Second(entry.LocationChanged) < shared));
+
+        /// <summary>The second of the latest entry version, move or deletion both copies hold, or -1 when they share none.</summary>
+        private long SharedUntil()
+        {
+            long shared = -1;
+
+            foreach ((PwUuid id, PwEntry mine) in _myEntries)
+            {
+                if (!_theirEntries.TryGetValue(id, out PwEntry? theirs))
+                {
+                    continue;
+                }
+
+                if (mine.ParentGroup.Uuid.Equals(theirs.ParentGroup.Uuid) && Second(mine.LocationChanged) == Second(theirs.LocationChanged))
+                {
+                    shared = Math.Max(shared, Second(mine.LocationChanged));
+                }
+
+                // Matched without custom data, which KeePassXC leaves out of the versions it keeps.
+                List<byte[]> held = [.. theirs.History.Append(theirs).Select(_digests.OfHistoryCopy)];
+
+                foreach (PwEntry version in mine.History.Append(mine))
+                {
+                    if (Second(version.LastModificationTime) > shared && _digests.OfHistoryCopy(version) is var digest && held.Exists(other => Same(other, digest)))
+                    {
+                        shared = Second(version.LastModificationTime);
+                    }
+                }
+            }
+
+            foreach ((PwUuid id, DateTime deleted) in _myDeletions)
+            {
+                if (_theirDeletions.TryGetValue(id, out DateTime other) && Second(other) == Second(deleted))
+                {
+                    shared = Math.Max(shared, Second(deleted));
+                }
+            }
+
+            return shared;
+        }
+
+        /// <summary>Names an item a forked copy's merge leaves out, so none goes silently.</summary>
+        private void ReportRemoved(EntryName name, bool deletedInFile)
+        {
+            if (_sharedUntil is not null && !ReservedGroups.IsReserved(name.GroupPath))
+            {
+                _removed.Add(new MergeRemovedItem(name, deletedInFile));
+            }
         }
 
         private bool Changed(PwEntry entry, BaseRecord known) => !Same(_digests.Of(entry), known.Digest) || Moved(entry, known);

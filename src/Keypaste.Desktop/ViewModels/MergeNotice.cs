@@ -54,6 +54,29 @@ internal static class MergeNotice
         return VaultMergeSave.Refusal(refused.Outcome, refused.Reason);
     }
 
+    /// <summary>
+    /// What merging a conflicted copy does with items one side had deleted, a sentence for each kind of outcome; empty for none. Every
+    /// item is named, however many, since for one that goes this is the only word of it.
+    /// </summary>
+    internal static string DeletionsOfConflictedCopy(VaultMergeReport report)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+
+        var kept = report.Kept.GroupBy(kept => (kept.DeletedInFile, kept.Recycled)).Select(side =>
+        {
+            var (deleter, changer) = side.Key.DeletedInFile ? ("this vault", "the copy") : ("the copy", "this vault");
+            var place = side.Key.Recycled ? "kept in Trash" : "kept";
+            return $"Deleted in {deleter} but maybe changed since in {changer}, so {place}: {All(side.Select(kept => kept.Item))}.";
+        });
+        var removed = report.Removed.GroupBy(removed => removed.DeletedInFile).Select(side => side.Key
+            ? $"Deleted in this vault, so left out: {All(side.Select(removed => removed.Item))}."
+            : $"Deleted in the copy, so deleted here: {All(side.Select(removed => removed.Item))}.");
+
+        return string.Join(' ', kept.Concat(removed));
+
+        static string All(IEnumerable<EntryName> items) => Listed([.. items.Select(EntryName.Shown)]);
+    }
+
     /// <summary>The items the open copy had changed and the merge saved.</summary>
     private static string Carried(IReadOnlyList<EntryName> carried)
     {
