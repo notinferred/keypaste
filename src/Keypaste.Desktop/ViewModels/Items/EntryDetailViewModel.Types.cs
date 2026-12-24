@@ -14,7 +14,7 @@ internal sealed partial class EntryDetailViewModel
 
     /// <summary>The certificate the item is for (<see cref="Vault.ReadCertificateItems"/>), or null for any other item.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(KindIcon), nameof(Subtitle), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(CertificateExpiresSoon))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(KindIcon), nameof(Subtitle), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(CertificateExpiresSoon), nameof(OffersReplaceCertificate))]
     internal partial CertificateFacts? ItemCertificate { get; private set; }
 
     /// <summary>Whether the item's certificate expires inside the warning window, which its header's tile takes the warning colour for.</summary>

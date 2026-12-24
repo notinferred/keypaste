@@ -232,7 +232,7 @@ internal sealed class AppCommands : IShellMenus
             _line,
             new AppCommand(Strings.Cut, Chord(Key.X), () => Text() is { CanCut: true }, () => Text()?.Cut()) { ChordCanRun = static () => false },
             new AppCommand(Strings.Copy, Chord(Key.C), () => CanCopy(text: true), Copy) { ChordCanRun = () => CanCopy(text: false) },
-            new AppCommand(Strings.Paste, Chord(Key.V), CanPaste, Paste) { ChordCanRun = static () => false },
+            new AppCommand(Strings.Paste, Chord(Key.V), CanPaste, Paste) { ChordCanRun = () => FocusedKey() is not null },
             new AppCommand(Strings.SelectAll, Chord(Key.A), CanSelectAll, SelectAll) { ChordCanRun = static () => false },
             _delete,
             _line,
@@ -341,6 +341,8 @@ internal sealed class AppCommands : IShellMenus
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
+        var pasteKey = Routed(Strings.PasteAPrivateKey, () => Items() is not null && Target<EntryFieldRow>() is { PasteKeyCommand: not null } key ? key : null, key => key.PasteKeyCommand!) with { Icon = "file-text" };
+        var importKey = Routed(Strings.ImportAFile, () => Items() is not null && Target<EntryFieldRow>() is { ImportKeyCommand: not null } key ? key : null, key => key.ImportKeyCommand!) with { Icon = "upload" };
         var typeAndRules = Routed(Strings.TypeAndRulesMenu, () => Items() is not null && Target<ItemField>() is { TypeAndRulesCommand: not null } field ? field : null, field => field.TypeAndRulesCommand!) with { Icon = "sliders" };
         var removeField = Routed(Strings.RemoveField, RemovableField, field => field.RemoveCommand!) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
@@ -443,7 +445,7 @@ internal sealed class AppCommands : IShellMenus
             OnRow(Strings.Edit, row => RowKeys.GetEdit(row)?.CanExecute(null) == true, EditFrom) with { Icon = "pencil", Keys = Chord(Key.E) },
             Routed(Strings.CopyName, () => Items() is not null ? Target<ItemField>() : null, field => field.CopyNameCommand) with { Icon = "copy" },
         ];
-        _fieldMore = [generateField, typeAndRules, removeField];
+        _fieldMore = [generateField, pasteKey with { Keys = Chord(Key.V) }, importKey, typeAndRules, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
         _itemVariableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, openVariableItem, takeOutVariable, _line, removeVariable];
@@ -464,7 +466,7 @@ internal sealed class AppCommands : IShellMenus
             copyUsername, copyPassword, copyTotp, copyUrl, copyReference, openUrl, _line,
             editFields, changeKind, duplicate, share, rotate, generatePassword, addTotp, replaceTotp, removeTotp, history, _line,
             addField, addAttachment,
-            Folder(Strings.Field, copyField, generateField, typeAndRules, _line, removeField),
+            Folder(Strings.Field, copyField, generateField, pasteKey, importKey, typeAndRules, _line, removeField),
             Folder(Strings.Attachment, saveAttachment, replaceAttachment, _line, removeAttachment),
             Folder(Strings.Revision, copyRevision, restoreRevision),
             _line,
@@ -773,8 +775,11 @@ internal sealed class AppCommands : IShellMenus
     {
         TextBox field => field.CanPaste,
         SecretEditor secret => secret.CanPaste,
-        _ => false,
+        _ => FocusedKey() is not null,
     };
+
+    // A private key's row holding the keyboard takes a pasted key in place of its own, which its eye never shows.
+    private EntryFieldRow? FocusedKey() => Focus() is FieldRow { DataContext: EntryFieldRow { PasteKeyCommand: { } paste } key } && paste.CanExecute(null) ? key : null;
 
     private void Paste()
     {
@@ -787,6 +792,7 @@ internal sealed class AppCommands : IShellMenus
                 secret.Paste();
                 break;
             default:
+                FocusedKey()?.PasteKeyCommand!.Press();
                 break;
         }
     }

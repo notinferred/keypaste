@@ -1492,6 +1492,12 @@ internal static class UseText
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 
+    /// <summary>What the undo notice says once an empty field takes a key.</summary>
+    internal static string FieldAdded(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldAddedNotice, field);
+
+    /// <summary>What the undo notice says once a key or a certificate is replaced.</summary>
+    internal static string FieldReplaced(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldReplacedKeptInHistory, field);
+
     /// <summary>What the undo notice says once a field is deleted.</summary>
     internal static string FieldDeleted(string field, bool kept) => string.Format(CultureInfo.CurrentCulture, kept ? Strings.FieldDeletedKeptInHistory : Strings.FieldDeleted, field);
 

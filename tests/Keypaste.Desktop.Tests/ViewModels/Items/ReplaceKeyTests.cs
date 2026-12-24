@@ -1,0 +1,246 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.ViewModels.Items;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.ViewModels.Items;
+
+/// <summary>
+/// Another private key or certificate in place of the one an item holds, on the secret path (CONTRIBUTING): that one field changes, as one revision whose old value
+/// stays in the history; nothing of the file but its key is kept; and a half that no longer fits is said.
+/// </summary>
+[Trait("Level", "Integration")]
+public sealed class ReplaceKeyTests : IDisposable
+{
+    private const string _unfit = "The new key doesn't fit what this item keeps beside it: Public key. Replace that too, or undo.";
+    private const string _unsure = "keypaste can't tell whether this private key and what is kept with it belong together. Check them before you use them.";
+
+    private static readonly EntryName _ssh = new(string.Empty, "deploy");
+    private static readonly EntryName _tls = new(string.Empty, "api.acme.dev");
+
+    private readonly TempVault _temp = new();
+    private readonly FakeVaultFilePicker _picker = new();
+    private readonly string _files = Directory.CreateTempSubdirectory("keypaste-replace-key-").FullName;
+    private readonly ECDsa _old = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    private readonly ECDsa _new = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+    public ReplaceKeyTests()
+    {
+        using var vault = ClaimedVault.Open(_temp.Path_, TempVault.Password);
+        vault.AddEntry(new VaultEntry { Title = _ssh.Title, Notes = "ours" });
+        vault.SetFields(_ssh, [new FieldWrite("Private key", Pem(_old), Type: FieldType.PrivateKey), new FieldWrite("Public key", _old.ExportSubjectPublicKeyInfoPem(), Protect: false, Type: FieldType.Text), new FieldWrite("Passphrase", "SENTINEL-PASSPHRASE")]);
+        vault.AddEntry(new VaultEntry { Title = _tls.Title });
+        vault.SetFields(_tls, [new FieldWrite("Certificate", Certificate(_old), Type: FieldType.Certificate), new FieldWrite("Private key", Pem(_old), Type: FieldType.PrivateKey)]);
+        vault.Save();
+    }
+
+    public void Dispose()
+    {
+        _old.Dispose();
+        _new.Dispose();
+        _temp.Dispose();
+        Directory.Delete(_files, recursive: true);
+    }
+
+    [Fact]
+    public async Task A_pasted_key_replaces_that_one_field_and_the_old_one_stays_in_history()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        var before = context.Vault.ReadHistory(_ssh)!.Count;
+        context.Clipboard.Plant($"{Certificate(_new)}\n{Pem(_new)}\n");
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal(Pem(_new) + "\n", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Equal(("ours", "SENTINEL-PASSPHRASE", _old.ExportSubjectPublicKeyInfoPem()), (detail.Notes, context.Vault.ReadField(_ssh, "Passphrase"), context.Vault.ReadField(_ssh, "Public key")));
+        Assert.Equal(before + 1, context.Vault.ReadHistory(_ssh)!.Count);
+        Assert.True(Key(detail).IsProtected);
+        Assert.Equal(FieldType.PrivateKey, Key(detail).StoredType);
+        Assert.Equal("Private key replaced · the old one is kept in History", context.Entries.Notice);
+        Assert.Equal(_unfit, context.Entries.Error);
+        Assert.DoesNotContain("BEGIN", context.Entries.Notice + context.Entries.Error, StringComparison.Ordinal);
+
+        await context.Entries.UndoCommand.PressAsync();
+        Assert.Equal(Pem(_old), context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Null(context.Entries.Error);
+    }
+
+    [Fact]
+    public async Task An_imported_key_leaves_nothing_of_its_file_in_the_vault()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        _picker.KeyFilePath = Chosen("SENTINEL-FILE.pem", Pem(_new));
+
+        await Key(detail).ImportKeyCommand!.PressAsync();
+
+        Assert.Equal(Pem(_new) + "\n", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.All(context.Vault.ReadEntries().Where(entry => entry.Title == _ssh.Title), entry =>
+            Assert.DoesNotContain("SENTINEL-FILE", entry.Notes + entry.Username + entry.Url, StringComparison.Ordinal));
+        Assert.Equal(["Private key", "Public key", "Passphrase"], context.Vault.Fields(_ssh)!.Select(field => field.Name));
+        Assert.DoesNotContain("SENTINEL-FILE", context.Entries.Notice + context.Entries.Error, StringComparison.Ordinal);
+        Assert.True(File.Exists(_picker.KeyFilePath));
+    }
+
+    [Fact]
+    public async Task What_holds_no_single_key_changes_nothing_and_says_why()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        var before = File.ReadAllBytes(_temp.Path_);
+
+        foreach (var pasted in new[] { "SENTINEL-NOT-A-KEY", Certificate(_new), Pem(_new) + "\n" + Pem(_old) })
+        {
+            context.Clipboard.Plant(pasted);
+            await Key(detail).PasteKeyCommand!.PressAsync();
+            Assert.StartsWith("The clipboard doesn't hold one whole private key, so nothing changed.", context.Entries.Error, StringComparison.Ordinal);
+            _picker.KeyFilePath = Chosen("chosen", pasted);
+            await Key(detail).ImportKeyCommand!.PressAsync();
+            Assert.StartsWith("That file doesn't hold one private key keypaste can read, so nothing changed.", context.Entries.Error, StringComparison.Ordinal);
+        }
+
+        _picker.KeyFilePath = null;
+        await Key(detail).ImportKeyCommand!.PressAsync();
+        context.Clipboard.ReadFails = true;
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        Assert.Equal("The clipboard could not be read. Copy it again, then paste.", context.Entries.Error);
+
+        Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
+        Assert.False(context.Entries.CanUndo);
+    }
+
+    [Fact]
+    public async Task The_same_key_again_writes_nothing()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        var before = File.ReadAllBytes(_temp.Path_);
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal(before, File.ReadAllBytes(_temp.Path_));
+        Assert.Equal("Private key already holds that one, so nothing changed. " + _unfit, context.Entries.Error);
+    }
+
+    /// <summary>Nothing asks before a replacement, so a key the vault's limits would drop from history is never written over.</summary>
+    [Fact]
+    public async Task A_key_history_would_not_keep_is_left_as_it_is()
+    {
+        using var context = Open();
+        var part = RandomNumberGenerator.GetBytes(3_500_000);
+
+        foreach (var name in new[] { "one.bin", "two.bin" })
+        {
+            using var content = new MemoryStream(part);
+            Assert.True(context.Vault.AddAttachment(_ssh, name, content, out _));
+        }
+
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal(Pem(_old), context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Equal("This vault wouldn't keep the old Private key in the item's history, so nothing changed. To replace it for good, open Edit.", context.Entries.Error);
+        Assert.False(context.Entries.CanUndo);
+    }
+
+    [Fact]
+    public async Task A_field_that_held_nothing_says_the_key_was_added()
+    {
+        using var context = Open();
+        Assert.True(context.Vault.SetFields(_ssh, [new FieldWrite("Private key", string.Empty)]));
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal(Pem(_new) + "\n", context.Vault.ReadField(_ssh, "Private key"));
+        Assert.Equal("Private key added", context.Entries.Notice);
+    }
+
+    [Fact]
+    public async Task A_renewed_certificate_of_the_same_key_is_taken_without_a_warning()
+    {
+        using var context = Open();
+        var detail = context.Open(_tls);
+        Assert.True(detail.OffersReplaceCertificate);
+        var renewed = Certificate(_old);
+        _picker.KeyFilePath = Chosen("renewed.crt", renewed);
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.Equal(renewed.Trim(), context.Vault.ReadField(_tls, "Certificate")!.Trim());
+        Assert.Equal(Pem(_old), context.Vault.ReadField(_tls, "Private key"));
+        Assert.Null(context.Entries.Error);
+        Assert.Equal("Certificate replaced · the old one is kept in History", context.Entries.Notice);
+    }
+
+    [Fact]
+    public async Task A_certificate_of_another_key_is_taken_and_said_not_to_fit_without_the_key_beside_it()
+    {
+        using var context = Open();
+        var detail = context.Open(_tls);
+        _picker.KeyFilePath = Chosen("other.pem", $"{Certificate(_new)}\n{Pem(_new)}\n");
+
+        await detail.ReplaceCertificateCommand.PressAsync();
+
+        Assert.DoesNotContain("PRIVATE KEY", context.Vault.ReadField(_tls, "Certificate"), StringComparison.Ordinal);
+        Assert.Equal(Pem(_old), context.Vault.ReadField(_tls, "Private key"));
+        Assert.Equal("This certificate doesn't fit the private key kept with it. Replace the key too, or undo. The file holds a private key too, which keypaste left out.", context.Entries.Error);
+    }
+
+    [Fact]
+    public async Task A_key_that_asks_for_a_passphrase_is_taken_and_said_to_be_unchecked()
+    {
+        using var context = Open();
+        var detail = context.Open(_tls);
+        context.Clipboard.Plant(_new.ExportEncryptedPkcs8PrivateKeyPem("SENTINEL-PASSPHRASE", new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 1000)));
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.StartsWith("-----BEGIN ENCRYPTED PRIVATE KEY-----", context.Vault.ReadField(_tls, "Private key"), StringComparison.Ordinal);
+        Assert.Equal(_unsure, context.Entries.Error);
+    }
+
+    [Fact]
+    public void A_key_is_offered_no_generated_password_and_nothing_while_the_item_is_edited()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        Assert.False(Key(detail).GenerateCommand.CanExecute(null));
+        Assert.True(Key(detail).PasteKeyCommand!.CanExecute(null));
+        Assert.False(detail.OffersReplaceCertificate);
+        Assert.Null(detail.Fields.Single(field => field.Name == "Passphrase").PasteKeyCommand);
+
+        var key = Key(detail);
+        detail.EditCommand.Press();
+        Assert.False(key.PasteKeyCommand!.CanExecute(null));
+        Assert.False(key.ImportKeyCommand!.CanExecute(null));
+    }
+
+    private static EntryFieldRow Key(EntryDetailViewModel detail) => detail.Fields.Single(field => field.Name == "Private key");
+
+    private static string Pem(ECDsa key) => key.ExportPkcs8PrivateKeyPem();
+
+    private static string Certificate(ECDsa key)
+    {
+        using var certificate = new CertificateRequest("CN=api.acme.dev", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(90));
+        return certificate.ExportCertificatePem();
+    }
+
+    private UnlockedScreens Open() => new(_temp.Path_, TempVault.Password, picker: _picker);
+
+    private string Chosen(string name, string text)
+    {
+        var path = Path.Combine(_files, name);
+        File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        return path;
+    }
+}

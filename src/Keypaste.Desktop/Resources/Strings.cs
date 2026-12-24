@@ -243,8 +243,10 @@ public static class Strings
     public static string CheckingStatus => Manager.GetString("CheckingStatus", CultureInfo.CurrentUICulture)!;
     public static string CheckingTheLink => Manager.GetString("CheckingTheLink", CultureInfo.CurrentUICulture)!;
     public static string Choose => Manager.GetString("Choose", CultureInfo.CurrentUICulture)!;
+    public static string ChooseACertificate => Manager.GetString("ChooseACertificate", CultureInfo.CurrentUICulture)!;
     public static string ChooseAFileToAttach => Manager.GetString("ChooseAFileToAttach", CultureInfo.CurrentUICulture)!;
     public static string ChooseAKeyFile => Manager.GetString("ChooseAKeyFile", CultureInfo.CurrentUICulture)!;
+    public static string ChooseAPrivateKey => Manager.GetString("ChooseAPrivateKey", CultureInfo.CurrentUICulture)!;
     public static string ChooseAProject => Manager.GetString("ChooseAProject", CultureInfo.CurrentUICulture)!;
     public static string ChooseAVaultToUnlock => Manager.GetString("ChooseAVaultToUnlock", CultureInfo.CurrentUICulture)!;
     public static string ChooseAnItem => Manager.GetString("ChooseAnItem", CultureInfo.CurrentUICulture)!;
@@ -505,11 +507,13 @@ public static class Strings
     public static string ExtensionValue => Manager.GetString("ExtensionValue", CultureInfo.CurrentUICulture)!;
     public static string Favorites => Manager.GetString("Favorites", CultureInfo.CurrentUICulture)!;
     public static string Field => Manager.GetString("Field", CultureInfo.CurrentUICulture)!;
+    public static string FieldAddedNotice => Manager.GetString("FieldAddedNotice", CultureInfo.CurrentUICulture)!;
     public static string FieldDeleted => Manager.GetString("FieldDeleted", CultureInfo.CurrentUICulture)!;
     public static string FieldDeletedKeptInHistory => Manager.GetString("FieldDeletedKeptInHistory", CultureInfo.CurrentUICulture)!;
     public static string FieldName => Manager.GetString("FieldName", CultureInfo.CurrentUICulture)!;
     public static string FieldNoLongerProtected => Manager.GetString("FieldNoLongerProtected", CultureInfo.CurrentUICulture)!;
     public static string FieldOnValueStageValue => Manager.GetString("FieldOnValueStageValue", CultureInfo.CurrentUICulture)!;
+    public static string FieldReplacedKeptInHistory => Manager.GetString("FieldReplacedKeptInHistory", CultureInfo.CurrentUICulture)!;
     public static string FieldType => Manager.GetString("FieldType", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeCertificate => Manager.GetString("FieldTypeCertificate", CultureInfo.CurrentUICulture)!;
     public static string FieldTypeCheckbox => Manager.GetString("FieldTypeCheckbox", CultureInfo.CurrentUICulture)!;
@@ -648,6 +652,7 @@ public static class Strings
     public static string Ignore => Manager.GetString("Ignore", CultureInfo.CurrentUICulture)!;
     public static string Import => Manager.GetString("Import", CultureInfo.CurrentUICulture)!;
     public static string ImportADotEnvFile => Manager.GetString("ImportADotEnvFile", CultureInfo.CurrentUICulture)!;
+    public static string ImportAFile => Manager.GetString("ImportAFile", CultureInfo.CurrentUICulture)!;
     public static string ImportAKeePassDatabase => Manager.GetString("ImportAKeePassDatabase", CultureInfo.CurrentUICulture)!;
     public static string ImportAnEnv => Manager.GetString("ImportAnEnv", CultureInfo.CurrentUICulture)!;
     public static string ImportAndConvertToReferences => Manager.GetString("ImportAndConvertToReferences", CultureInfo.CurrentUICulture)!;
@@ -1085,6 +1090,7 @@ public static class Strings
     public static string Paste => Manager.GetString("Paste", CultureInfo.CurrentUICulture)!;
     public static string PasteAConnectionString => Manager.GetString("PasteAConnectionString", CultureInfo.CurrentUICulture)!;
     public static string PasteAConnectionStringToFillTheFields => Manager.GetString("PasteAConnectionStringToFillTheFields", CultureInfo.CurrentUICulture)!;
+    public static string PasteAPrivateKey => Manager.GetString("PasteAPrivateKey", CultureInfo.CurrentUICulture)!;
     public static string PasteAdds => Manager.GetString("PasteAdds", CultureInfo.CurrentUICulture)!;
     public static string PasteDotEnvLabel => Manager.GetString("PasteDotEnvLabel", CultureInfo.CurrentUICulture)!;
     public static string PasteIntoValue => Manager.GetString("PasteIntoValue", CultureInfo.CurrentUICulture)!;
@@ -1206,6 +1212,7 @@ public static class Strings
     public static string ReplaceAttachmentLabel => Manager.GetString("ReplaceAttachmentLabel", CultureInfo.CurrentUICulture)!;
     public static string ReplaceCountValue => Manager.GetString("ReplaceCountValue", CultureInfo.CurrentUICulture)!;
     public static string ReplaceInValue => Manager.GetString("ReplaceInValue", CultureInfo.CurrentUICulture)!;
+    public static string ReplaceTheCertificate => Manager.GetString("ReplaceTheCertificate", CultureInfo.CurrentUICulture)!;
     public static string ReplaceTheOneTimeCode => Manager.GetString("ReplaceTheOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string ReplaceTheOtherKeypaste => Manager.GetString("ReplaceTheOtherKeypaste", CultureInfo.CurrentUICulture)!;
     public static string ReplaceValueLabel => Manager.GetString("ReplaceValueLabel", CultureInfo.CurrentUICulture)!;
