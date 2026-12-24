@@ -42,8 +42,8 @@
   <Style Selector="Panel.title-cells > ctl|FieldCell /template/ ctl|HoverActions#Slot">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <!-- A saved item's title has no line until it holds the keyboard. A new title stays on its edit line. -->
-  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(.new-title):not(:focus-within):not(:error) /template/ Border#Cell">
+  <!-- A title, saved or new, has no line until it holds the keyboard. -->
+  <Style Selector="Panel.title-cells > ctl|FieldCell.in-place:not(:focus-within):not(:error) /template/ Border#Cell">
     <Setter Property="BoxShadow" Value="{StaticResource KpNoShadow}" />
   </Style>
   <!-- The rows under the edit hint, 6 under it at the pane's right; the health line 14 under the rows. -->
