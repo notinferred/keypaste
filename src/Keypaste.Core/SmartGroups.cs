@@ -420,8 +420,9 @@ public static class SmartGroups
     }
 
     /// <summary>
-    /// Merges a conflicted copy's smart groups with the vault's, which have no version both last shared to compare with. One only one side
-    /// holds was deleted by the other when both share a change later than it, and stays otherwise; the later of two versions wins.
+    /// Merges a conflicted copy's smart groups with the vault's, which have no version both last shared to compare with. One only
+    /// the vault holds stays, since losing a rule costs more than deleting it again. One only the copy holds comes in, unless both share a
+    /// change later than it, which reads as the vault having deleted it. The later of two versions wins.
     /// </summary>
     /// <param name="mine">The copy's groups.</param>
     /// <param name="theirs">The vault's groups.</param>
@@ -447,10 +448,6 @@ public static class SmartGroups
             if (mineById.TryGetValue(their.Id, out var my))
             {
                 merged.Add(my.Equals(their) ? their : Later(my, their, replaced));
-            }
-            else if (Deleted(their))
-            {
-                outcomes.Add(new MergeSmartGroup(their.Name, MergeSmartGroupOutcome.Removed));
             }
             else
             {

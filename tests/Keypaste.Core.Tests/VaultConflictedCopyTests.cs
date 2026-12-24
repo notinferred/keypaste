@@ -644,10 +644,28 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Assert.Equal(new MergeSmartGroup("mine", madeInVault ? MergeSmartGroupOutcome.Kept : MergeSmartGroupOutcome.Added), Assert.Single(report.SmartGroups));
     }
 
+    /// <summary>Merging one copy makes its later change shared, which does not show that a second copy had ever held the vault's search.</summary>
+    [Fact]
+    public void A_saved_search_made_in_the_vault_survives_a_second_copy_merged_after_the_first()
+    {
+        var secondCopy = Path.Combine(_directory, "vault (conflicted copy 2026-11-10 120000).kdbx");
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("mine")]));
+        Change(CopyPath, vault => Update(vault, "github", "later"));
+        File.Copy(CopyPath, secondCopy);
+        MergeCopy();
+
+        var report = MergeCopy(secondCopy);
+
+        Assert.Equal(["mine"], SavedSearches());
+        Assert.Equal(new MergeSmartGroup("mine", MergeSmartGroupOutcome.Kept), Assert.Single(report.SmartGroups));
+    }
+
+    /// <summary>A search the vault deleted stays deleted; one the copy lacks stays in the vault, since losing a rule costs more than deleting it again.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_saved_search_one_side_deleted_stays_deleted_and_is_named(bool deletedInVault)
+    public void A_saved_search_only_one_side_still_has_ends_as_the_vault_has_it_and_is_named(bool deletedInVault)
     {
         Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("shared")]));
         ShareAnEditOf("github");
@@ -655,8 +673,8 @@ public sealed class VaultConflictedCopyTests : IDisposable
 
         var report = MergeCopy();
 
-        Assert.Empty(SavedSearches());
-        Assert.Equal(new MergeSmartGroup("shared", deletedInVault ? MergeSmartGroupOutcome.LeftOut : MergeSmartGroupOutcome.Removed), Assert.Single(report.SmartGroups));
+        Assert.Equal(deletedInVault ? [] : ["shared"], SavedSearches());
+        Assert.Equal(new MergeSmartGroup("shared", deletedInVault ? MergeSmartGroupOutcome.LeftOut : MergeSmartGroupOutcome.Kept), Assert.Single(report.SmartGroups));
     }
 
     [Theory]

@@ -191,11 +191,8 @@ public enum MergeSmartGroupOutcome
     /// <summary>The vault had deleted it, so the copy's was left out.</summary>
     LeftOut = 1,
 
-    /// <summary>The copy had deleted it, so the vault's went.</summary>
-    Removed = 2,
-
     /// <summary>Only the vault held it, and it stayed.</summary>
-    Kept = 3,
+    Kept = 2,
 }
 
 /// <summary>A smart group only one of a conflicted copy and the vault held.</summary>

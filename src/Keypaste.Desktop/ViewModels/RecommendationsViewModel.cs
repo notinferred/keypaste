@@ -242,7 +242,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         row.Review = (report.Taken.Count, differences) switch
         {
             (0, "") when report.TookFromOpenCopy => "This copy has no items to bring in, only details such as an item's history or keypaste's own records, which merging takes.",
-            (0, "") => "This copy has nothing your vault doesn't. Merging only moves it in with the backups.",
+            (0, "") => "This copy has no item, folder or saved search your vault doesn't. Merging only moves it in with the backups.",
             (0, _) => differences,
             (_, "") => taken,
             _ => $"{taken} {differences}",

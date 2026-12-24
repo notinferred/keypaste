@@ -104,7 +104,6 @@ internal static class MergeNotice
         {
             MergeSmartGroupOutcome.Added => "Saved searches from the copy",
             MergeSmartGroupOutcome.LeftOut => "Saved searches deleted in this vault, so left out",
-            MergeSmartGroupOutcome.Removed => "Saved searches deleted in the copy, so deleted here",
             _ => "Saved searches the copy doesn't have, kept here",
         };
     }

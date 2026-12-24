@@ -155,16 +155,26 @@ public sealed class ConflictedCopyRecommendationTests : IDisposable
         Assert.EndsWith(said, recommendations.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task A_copy_equal_to_the_vault_is_said_to_hold_nothing()
+    /// <summary>A vault's settings, such as whether it uses Trash, are neither compared nor merged, so the review claims only what was compared.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_copy_with_nothing_to_bring_in_is_said_to_lack_only_what_was_compared(bool settingChanged)
     {
         File.Copy(_fixture.Path_, Copy);
+        if (settingChanged)
+        {
+            using var copy = ClaimedVault.Open(Copy, TempVault.Password);
+            copy.SetRecyclesDeletedEntries(false);
+            copy.Save();
+        }
+
         using var recommendations = new RecommendationsViewModel(_session, _fixture.Home);
         var row = new ConflictedCopyRow(recommendations, Copy);
 
         await recommendations.ReviewAsync(row);
 
-        Assert.Equal("This copy has nothing your vault doesn't. Merging only moves it in with the backups.", row.Review);
+        Assert.Equal("This copy has no item, folder or saved search your vault doesn't. Merging only moves it in with the backups.", row.Review);
     }
 
     [Fact]
