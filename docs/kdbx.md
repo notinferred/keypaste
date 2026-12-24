@@ -234,6 +234,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.browser-draft` | Entry | `true` on a login kept as a draft when a generated password was filled on a sign-up page. |
 | `keypaste.browser-any-page` | Entry | `true` to fill the item on any page of its registrable domain. |
 | `keypaste.agent-created` | Entry | The agent whose approved save created the item, so only that agent may ask to delete it for good. |
+| `keypaste.hidden-notes` | Entry | Which notes start hidden on screen, a JSON list of field names in which `Notes` is the item's own. Absent when none is. keypaste also writes it itself when it types a field as `note` that 1.0.2 masked or that had no type, such as one another program added, unless its name is one of the set's plain fields above. |
 | `keypaste.typed-for` | Entry | For each field whose value the person typed and saved at an agent's request, that agent, the day and a keyed hash of the value that tells only whether it changed, so that agent is asked every time it asks for the field until the value changes. Never the value. |
 | `keypaste.supplied-by` | Entry | For each field whose value an agent handed over and the person saved, that agent and the day and a keyed hash of the value that tells only whether it changed, as `keypaste.typed-for` holds them, so Details says who supplied it and to rotate it until the value changes. Never the value. |
 | `keypaste.kept-by-merge` | History version | A version a merge kept, so history trimming keeps it until the entry's next edit. |

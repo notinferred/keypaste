@@ -71,6 +71,7 @@ internal sealed partial class KeePassInterop
                     key = _database.MasterKey;
                     _database.RootGroup.CustomData.Set(_saveCountKey, ((_saveCount ?? 0) + 1).ToString(CultureInfo.InvariantCulture));
                     KeepInferredKinds();
+                    KeepArrivedProtection();
                     MarkRecords();
                     seen = version();
 
@@ -191,9 +192,9 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>Each entry's UUID and keyed content digest, in order.</summary>
+    /// <summary>Each entry's UUID, keyed content digest and hidden notes by name, which the digest leaves out, in order.</summary>
     private static List<string> Fingerprint(PwDatabase database, ContentDigests digests) =>
-        [.. database.RootGroup.GetEntries(true).Select(entry => entry.Uuid.ToHexString() + Convert.ToHexString(digests.Of(entry))).Order(StringComparer.Ordinal)];
+        [.. database.RootGroup.GetEntries(true).Select(entry => entry.Uuid.ToHexString() + Convert.ToHexString(digests.Of(entry)) + entry.CustomData.Get(_hiddenNotes)).Order(StringComparer.Ordinal)];
 
     /// <summary>The vault as KDBX bytes, written to memory, where closing KeePassLib's streams cannot fail.</summary>
     /// <remarks>

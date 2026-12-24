@@ -64,7 +64,10 @@ internal sealed partial class KeePassInterop
             KindOf(entry),
             new DateTimeOffset(DateTime.SpecifyKind(entry.CreationTime, DateTimeKind.Utc)),
             [.. standard.Where(field => Holds(entry, field))],
-            FieldsOf(entry));
+            FieldsOf(entry))
+        {
+            Notes = NotesFieldOf(entry),
+        };
     }
 
     /// <summary>One field's value of one recycled entry, or null when the bin holds no such entry or it no such field.</summary>

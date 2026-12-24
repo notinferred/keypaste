@@ -222,8 +222,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
     internal bool TakesSecret => DrawsValue(Type);
 
     /// <summary>
-    /// Whether a type's value is drawn by the secret editor in Edit rather than held in a text box: a masked type, and a Note, which stays
-    /// hidden until shown, its lines drawn too; so no secret's value is a text control's text or reaches the accessibility layer.
+    /// Whether a type's value is drawn by the secret editor in Edit rather than held in a text box: a masked type, and a Note, hidden or
+    /// not, its lines drawn too; so no secret's value is a text control's text or reaches the accessibility layer.
     /// </summary>
     internal static bool DrawsValue(FieldType type) => FieldTypeChoice.Masks(type) || type == FieldType.Note;
 

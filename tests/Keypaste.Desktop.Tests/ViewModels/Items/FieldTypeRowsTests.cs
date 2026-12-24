@@ -46,8 +46,26 @@ public sealed class FieldTypeRowsTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void A_note_starts_hidden_and_shows_its_lines_only_when_revealed()
+    public void A_note_shows_its_lines()
     {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var note = Row(context.Open(_item), "Runbook");
+
+        Assert.Equal(FieldType.Note, note.Type);
+        Assert.False(note.IsMasked);
+        Assert.Equal(_note, note.DisplayValue);
+        Assert.Null(note.RevealSource);
+    }
+
+    [Fact]
+    public void A_note_someone_hid_shows_its_lines_only_when_revealed()
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetNoteHidden(_item, "Runbook", hidden: true));
+            vault.Save();
+        }
+
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var note = Row(context.Open(_item), "Runbook");
 
@@ -101,18 +119,34 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.StartsWith("ssh-ed25519 ", context.Clipboard.Content, StringComparison.Ordinal);
     }
 
-    /// <summary>A Note's Open shows its lines to read, drawn as a revealed value, and Close drops them.</summary>
-    [Fact]
-    public void A_notes_Open_shows_its_lines_until_closed()
+    /// <summary>Starts hidden in Type and rules hides a note and shows it again, whichever kind it is, and no other type's switch can be pressed.</summary>
+    [Theory]
+    [InlineData("Runbook")]
+    [InlineData("Notes")]
+    public void Starts_hidden_hides_a_note_and_shows_it_again(string name)
     {
         using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
         var detail = context.Open(_item);
+        ItemField Note() => name == "Notes" ? detail.NotesField : Row(detail, name);
+        var lines = Note().DisplayValue;
+        Assert.NotEmpty(lines);
 
-        Row(detail, "Runbook").ClickCommand!.Execute(null);
-        Assert.Equal(_note, detail.OpenedNote!.Reveal());
+        foreach (var hidden in new[] { true, false })
+        {
+            Note().TypeAndRulesCommand!.Execute(null);
+            Assert.True(detail.TypeAndRules!.CanHide);
+            Assert.Equal(!hidden, detail.TypeAndRules.StartsHidden);
+            detail.TypeAndRules.HideCommand!.Execute(null);
+            Eventually.Holds(() => Note().StartsHidden == hidden, TimeSpan.FromSeconds(10), "the note's switch did not take");
 
-        detail.OpenedNote.Close.Execute(null);
-        Assert.Null(detail.OpenedNote);
+            Assert.Null(detail.TypeAndRules);
+            Assert.Equal(hidden ? string.Empty : lines, Note().DisplayValue);
+            Assert.Equal(hidden ? lines : null, Note().RevealSource?.Reveal());
+        }
+
+        Row(detail, "Region").TypeAndRulesCommand.Execute(null);
+        Assert.False(detail.TypeAndRules!.CanHide);
+        Assert.False(string.IsNullOrEmpty(detail.TypeAndRules.HiddenTip));
     }
 
     /// <summary>Save a copy writes the certificate where the person chose, only where nothing is, and never a field of another type.</summary>
@@ -455,7 +489,7 @@ public sealed class FieldTypeRowsTests : IDisposable
         var rules = Core.Agents.AgentRules.Defaults with { Agents = [new Core.Agents.KnownAgent("claude-code", null)] };
         rules = rules.Setting(new Core.Agents.TypeRule(new Core.Agents.RuledType(FieldType.Secret), "claude-code", false, null, Core.Agents.AccessRule.Allow), Core.Agents.AccessRule.Allow, confirmed: true);
 
-        var popover = new TypeAndRulesViewModel("API token", FieldType.Secret, false, rules, [], true, _ => { }, () => { }, () => { });
+        var popover = new TypeAndRulesViewModel("API token", FieldType.Secret, false, rules, [], true, _ => { }, () => { }, () => { }) { StartsHidden = true };
 
         Assert.Equal(Resources.Strings.AllowedLogged, popover.AgentsRule);
         Assert.Equal("claude-code gets the value without asking.", popover.AgentLine);

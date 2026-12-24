@@ -21,7 +21,7 @@ public enum FieldType
     /// <summary>A calendar date, stored as <c>yyyy-MM-dd</c>.</summary>
     Date = 4,
 
-    /// <summary>Text of several lines, masked until shown.</summary>
+    /// <summary>Text of several lines, shown unless the person hid it.</summary>
     Note = 5,
 
     /// <summary>An <c>otpauth://totp/</c> URI or a base32 setup key, from which a current code is computed.</summary>
@@ -86,7 +86,8 @@ public sealed record FieldTypeDescriptor(FieldType Type, string Token, FieldMenu
 {
     /// <summary>
     /// Whether the type holds only while the field keeps the value keypaste typed: true for a type shown in the clear, since
-    /// another program may since have put a secret there; a restrictive type holds whatever the value becomes.
+    /// another program may since have put a secret there; a restrictive type holds whatever the value becomes. A Note shows in the
+    /// clear and is still not one of them: its lines are edited in other apps, and one edited there stays a note, as the item's own notes do.
     /// </summary>
     public bool IsFingerprinted => Group == FieldMenuGroup.CanBeShown;
 }
@@ -94,6 +95,8 @@ public sealed record FieldTypeDescriptor(FieldType Type, string Token, FieldMenu
 /// <summary>The field types, how each is stored and shown, and the fixed types of standard fields.</summary>
 public static class FieldTypes
 {
+    private const string _ownNotes = "Notes";
+
     private static readonly FieldTypeDescriptor[] _all =
     [
         new(FieldType.Text, "text", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
@@ -102,7 +105,7 @@ public static class FieldTypes
         new(FieldType.Date, "date", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
         new(FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, StartsHidden: false, AccessRule.Allow, ReleaseForm.Value),
         new(FieldType.Secret, "secret", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
-        new(FieldType.Note, "note", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
+        new(FieldType.Note, "note", FieldMenuGroup.Asked, StartsHidden: false, AccessRule.Ask, ReleaseForm.Value),
         new(FieldType.File, "file", FieldMenuGroup.Asked, StartsHidden: false, AccessRule.Ask, ReleaseForm.Value),
         new(FieldType.Certificate, "certificate", FieldMenuGroup.Asked, StartsHidden: true, AccessRule.Ask, ReleaseForm.Value),
 
@@ -191,14 +194,20 @@ public static class FieldTypes
     }
 
     /// <summary>Whether a field's value is masked until the person shows it: the one rule for a field, which reads it as the item's page draws it.</summary>
-    /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/>.</param>
+    /// <param name="field">The field, with the type stored for it; an item's own notes as a <see cref="FieldType.Note"/> named <c>Notes</c>.</param>
     /// <param name="kind">The item's kind.</param>
-    /// <returns><see langword="true"/> for a field the file protects or the item marks hidden, whatever its type, and otherwise what its type says.</returns>
+    /// <returns>
+    /// <see langword="true"/> for a note marked hidden and a field the file protects, and otherwise what the type says. A custom field stored as a Note
+    /// is the exception: keypaste protects every one it writes, so its protection doesn't say that a person hid it, and only the mark hides it.
+    /// </returns>
     public static bool StartsHidden(EntryField field, ItemKind kind)
     {
         ArgumentNullException.ThrowIfNull(field);
 
-        return field.IsProtected || field.IsMarkedHidden || Of(DrawnAs(field, kind)).StartsHidden;
+        var drawn = DrawnAs(field, kind);
+        var isCustomNote = field.Type == FieldType.Note && field.Name != _ownNotes;
+
+        return (drawn == FieldType.Note && field.IsMarkedHidden) || (field.IsProtected && !isCustomNote) || Of(drawn).StartsHidden;
     }
 
     /// <summary>Whether the item's page shows a field's stored value with nothing pressed, which is what search may read of it.</summary>
@@ -430,10 +439,10 @@ public static class FieldTypes
         }
     }
 
-    /// <summary>Whether a field of this type takes a value of several lines: one whose value starts hidden, such as a Secret, a Private key or a Note.</summary>
+    /// <summary>Whether a field of this type takes a value of several lines: a Note, and one whose value starts hidden, such as a Secret or a Private key.</summary>
     /// <param name="type">The type.</param>
     /// <returns>Whether it does; any other type keeps one line.</returns>
-    public static bool TakesLines(FieldType type) => Of(type).StartsHidden;
+    public static bool TakesLines(FieldType type) => type == FieldType.Note || Of(type).StartsHidden;
 
     /// <summary>The type a value is guessed: <paramref name="type"/>, or a Note for a value of several lines that a type shown on one line would cut.</summary>
     /// <param name="type">The type guessed from the field's name and value.</param>

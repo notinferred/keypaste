@@ -1,11 +1,6 @@
-using Avalonia;
-using Avalonia.Automation.Peers;
-using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
@@ -23,88 +18,84 @@ public sealed class NoteSelectionTests
     private const string _first = "tokenf2dd4 on the first line";
     private const string _second = "sentinel9c31 on the next";
 
+    /// <summary>A readable note of either kind is text: a part of it can be selected and copied, through the clipboard that clears itself.</summary>
     [Theory]
-    [InlineData(false, RawInputModifiers.Control)]
-    [InlineData(true, RawInputModifiers.Meta)]
-    public Task A_range_in_an_open_note_never_copies_or_survives_dismissal(bool locking, RawInputModifiers command) => HeadlessSession.On(() =>
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_part_of_a_readable_note_is_selected_and_copied(bool own) => HeadlessSession.On(async () =>
     {
-        var body = _first + "\n" + _second;
-        using var shell = WithNote(body);
-        var detail = shell.OpenPane();
-        var cell = Assert.Single(ItemEditTests.FieldRowOf(shell, _label).GetVisualDescendants().OfType<CopyableValue>());
-        Assert.True(cell.OpenButton.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        var note = Assert.IsType<OpenedNote>(detail.OpenedNote);
-        var lines = shell.Named<SelectableReveal>("OpenedNoteText");
-        Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
-        Press(shell, PhysicalKey.A, command);
-        Assert.True(lines.IsFocused);
-        Assert.Equal(body.Length, lines.SelectionLength);
-        Assert.Equal(0, lines.SelectionStart);
-        Press(shell, PhysicalKey.ArrowLeft);
-        Assert.Equal(0, lines.SelectionLength);
+        using var shell = WithNote(_first + "\n" + _second);
+        shell.OpenPane();
+        var note = Row(shell, own).GetVisualDescendants().OfType<SelectableValueText>().Single(text => text.IsEffectivelyVisible);
+        Assert.Equal(_first + "\n" + _second, note.Text);
+        Assert.True(note.Focus(NavigationMethod.Tab));
+        Press(shell, PhysicalKey.Home);
         Press(shell, PhysicalKey.End, RawInputModifiers.Shift);
-        Assert.Equal(_first.Length, lines.SelectionLength);
-        Press(shell, PhysicalKey.C, command);
-        Press(shell, PhysicalKey.X, command);
-        Assert.Equal(0, shell.Clipboard.SetCount);
-        Assert.True(lines.IsRevealed && lines.Rendered == body);
-        Assert.Equal(_first.Length, lines.SelectionLength);
-        var peer = ControlAutomationPeer.CreatePeerForElement(lines);
-        Assert.Null(peer.GetProvider<ISelectionProvider>());
-        Assert.Null(peer.GetProvider<IValueProvider>());
-        AutomationSurface.AssertNothingExposes(shell.Window, _first);
-        AutomationSurface.AssertNothingExposes(shell.Window, _second);
+        Assert.Equal(_first, note.SelectedText);
 
-        if (locking)
-        {
-            shell.PressLock();
-        }
-        else
-        {
-            WindowInput.Escape(shell.Window);
-            shell.Settle();
-            Assert.True(cell.OpenButton.IsFocused);
-        }
-
-        Assert.Equal(0, lines.SelectionLength);
-        Assert.False(lines.IsRevealed);
-        Assert.Null(note.Reveal());
-        Assert.Null(detail.OpenedNote);
-        Assert.Equal(0, shell.Clipboard.SetCount);
+        Session.JourneyDriver.Chord(shell.Window, PhysicalKey.C);
+        await Session.JourneyDriver.Until(() => shell.Clipboard.Content is not null);
+        Assert.Equal(_first, shell.Clipboard.Content);
+        Assert.True(shell.Shell.Clipboard.IsCounting);
     });
 
-    [Fact]
-    public Task A_long_open_note_scrolls_to_either_end_and_Tab_returns_to_Close() => HeadlessSession.On(() =>
+    /// <summary>However long a note is, its row, a selection of all of it, Copy and Edit each hold the whole of it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_long_note_is_whole_in_its_row_a_selection_a_copy_and_Edit(bool own) => HeadlessSession.On(async () =>
     {
-        var body = _first + "\n" + new string('x', 2600) + "\n" + _second;
+        var body = string.Join('\n', Enumerable.Range(1, 300).Select(line => $"{line} " + new string('w', 70))) + "\nthe last line";
+        Assert.True(body.Length > 20_000);
         using var shell = WithNote(body);
+        var detail = shell.OpenPane();
+        var row = Row(shell, own);
+        var note = row.GetVisualDescendants().OfType<SelectableValueText>().Single(text => text.IsEffectivelyVisible);
+        Assert.Equal(body, note.Text);
+        Assert.True(note.Focus(NavigationMethod.Tab));
+        note.SelectAll();
+        Session.JourneyDriver.Chord(shell.Window, PhysicalKey.C);
+        await Session.JourneyDriver.Until(() => shell.Clipboard.Content is not null);
+        Assert.Equal(body, shell.Clipboard.Content);
+
+        shell.Clipboard.Plant("other");
+        row.GetVisualDescendants().OfType<CopyableValue>().Single().Copy();
+        await Session.JourneyDriver.Until(() => shell.Clipboard.Content != "other");
+        Assert.Equal(body, shell.Clipboard.Content);
+
+        detail.EditCommand.Press();
+        shell.Settle();
+        Assert.True((own ? detail.NewNotes : detail.AllEditedFields.Single(field => field.OpenedName == _label).Value).Holds(body));
+    });
+
+    /// <summary>A hidden note is dots with Reveal: shown, its lines are drawn and never text to select, and Copy takes the whole of it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_hidden_note_is_never_text_and_copy_takes_it_whole(bool own) => HeadlessSession.On(async () =>
+    {
+        const string body = _first + "\n" + _second;
+        using var shell = WithNote(body, hidden: true);
         shell.OpenPane();
-        var cell = Assert.Single(ItemEditTests.FieldRowOf(shell, _label).GetVisualDescendants().OfType<CopyableValue>());
-        Assert.True(cell.OpenButton.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        var lines = shell.Named<SelectableReveal>("OpenedNoteText");
-        var viewport = lines.GetVisualAncestors().OfType<ScrollViewer>().First();
-        Assert.True(viewport.Extent.Height > viewport.Viewport.Height);
-        using var layout = new TextLayout(body, new Typeface(lines.FontFamily), lines.RenderedFontSize, lines.Foreground, TextAlignment.Left,
-            TextWrapping.Wrap, maxWidth: lines.Bounds.Width);
-        Point At(int index) => lines.TranslatePoint(layout.HitTestTextPosition(index).TopLeft + new Point(1, 5), shell.Window)!.Value;
-        shell.Window.MouseDown(At(1), MouseButton.Left);
-        shell.Window.MouseMove(At(_first.Length + 6), RawInputModifiers.LeftMouseButton);
-        shell.Window.MouseUp(At(_first.Length + 6), MouseButton.Left);
-        shell.Settle();
-        Assert.Equal(1, lines.SelectionStart);
-        Assert.Equal(_first.Length + 5, lines.SelectionLength);
-        Press(shell, PhysicalKey.End, RawInputModifiers.Shift | RawInputModifiers.Control);
-        Assert.Equal(body.Length - 1, lines.SelectionLength);
-        Assert.Equal(viewport.Extent.Height, viewport.Offset.Y + viewport.Viewport.Height, 1.0);
-        Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
-        Assert.Equal(0, viewport.Offset.Y);
-        Press(shell, PhysicalKey.Tab);
-        Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
-        Assert.Equal(0, lines.SelectionLength);
+        var row = Row(shell, own);
+        var cell = Assert.Single(row.GetVisualDescendants().OfType<CopyableValue>());
+        AssertHidden();
+        shell.Toggle(cell.RevealToggle);
+        Assert.Equal(body, cell.GetVisualDescendants().OfType<RevealedValue>().Single().Rendered);
+        AssertHidden();
+
+        Assert.True(row.Focus(NavigationMethod.Tab));
+        Session.JourneyDriver.Chord(shell.Window, PhysicalKey.C);
+        await Session.JourneyDriver.Until(() => shell.Clipboard.Content is not null);
+        Assert.Equal(body, shell.Clipboard.Content);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+
+        void AssertHidden()
+        {
+            Assert.DoesNotContain(cell.GetVisualDescendants().OfType<SelectableTextBlock>(), text => !string.IsNullOrEmpty(text.Text));
+            AutomationSurface.AssertNothingExposes(shell.Window, _first);
+            AutomationSurface.AssertNothingExposes(shell.Window, _second);
+        }
     });
 
     [Fact]
@@ -135,8 +126,16 @@ public sealed class NoteSelectionTests
         Assert.True(detail.IsEditing);
     });
 
-    private static RenderedShell WithNote(string body) => new("keypaste-note-selection-", vault =>
-        Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(_label, body, Type: FieldType.Note))));
+    private static FieldRow Row(RenderedShell shell, bool own) => own ? shell.Named<FieldRow>("NotesRow") : ItemEditTests.FieldRowOf(shell, _label);
+
+    private static RenderedShell WithNote(string body, bool hidden = false) => new("keypaste-note-selection-", vault =>
+    {
+        var item = new EntryName(string.Empty, "github");
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(item, new ItemEdit { Notes = body }).Outcome);
+        Assert.True(vault.AddField(item, new FieldWrite(_label, body, Type: FieldType.Note)));
+        Assert.Equal(hidden, vault.SetNoteHidden(item, "Notes", hidden));
+        Assert.Equal(hidden, vault.SetNoteHidden(item, _label, hidden));
+    });
 
     private static void Press(RenderedShell shell, PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
     {

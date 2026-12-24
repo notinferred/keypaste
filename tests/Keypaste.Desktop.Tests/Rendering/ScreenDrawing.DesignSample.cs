@@ -279,9 +279,9 @@ internal static partial class ScreenDrawing
             return $"its search looks in {scope}, a choice the seeder's one vault on All items doesn't offer";
         }
 
-        if (sample.Sheet?.NoteText is not null && SheetOf(sample) != SeededSheet.FieldNote)
+        if (sample.Sheet?.NoteText is not null)
         {
-            return "its open note does not name a single masked Note field with lines to read";
+            return "its note is open in a dialog, and the item pane shows a note's lines in its row";
         }
 
         if (sample.Sheet is { Conditions: null } sheet && SheetOf(sample) is null && sheet.Title != Keypaste.Desktop.Resources.Strings.GeneratorHistory && sheet.Title != Keypaste.Desktop.Resources.Strings.TouchYourYubiKey)
@@ -1541,6 +1541,17 @@ internal static partial class ScreenDrawing
         {
             Assert.True(vault.SetTotp(name, SetupGiving(code)));
         }
+
+        HideDrawnNotes(vault, name, sample);
+    }
+
+    // A note drawn as dots is one someone hid.
+    private static void HideDrawnNotes(Vault vault, EntryName name, DrawnSample sample)
+    {
+        foreach (var note in (sample.Fields ?? []).Where(field => field is { Hidden: true, Editing: false } && (field.Name == "Notes" || field.Type == nameof(FieldType.Note))))
+        {
+            Assert.True(vault.SetNoteHidden(name, note.Name, hidden: true));
+        }
     }
 
     // The open item: its standard fields by their drawn names, the rest as fields of their own, its tags from Tags.
@@ -1567,8 +1578,7 @@ internal static partial class ScreenDrawing
         {
             if (field.Type == nameof(FieldType.Note))
             {
-                var body = SheetOf(sample) == SeededSheet.FieldNote && sample.Sheet!.Title == field.Name ? sample.Sheet.NoteText : null;
-                return new FieldWrite(field.Name, body ?? ValueOf(field), Type: FieldType.Note);
+                return new FieldWrite(field.Name, ValueOf(field), Type: FieldType.Note);
             }
 
             // A plain sample says its text is shown. An untyped, unprotected import would still be masked.

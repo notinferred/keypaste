@@ -1243,6 +1243,7 @@ public static class Strings
     public static string ShellHook => Manager.GetString("ShellHook", CultureInfo.CurrentUICulture)!;
     public static string ShellHookNoteValue => Manager.GetString("ShellHookNoteValue", CultureInfo.CurrentUICulture)!;
     public static string ShowAll => Manager.GetString("ShowAll", CultureInfo.CurrentUICulture)!;
+    public static string ShowLess => Manager.GetString("ShowLess", CultureInfo.CurrentUICulture)!;
     public static string ShowBackup => Manager.GetString("ShowBackup", CultureInfo.CurrentUICulture)!;
     public static string ShowBrowserLookups => Manager.GetString("ShowBrowserLookups", CultureInfo.CurrentUICulture)!;
     public static string ShowEachKey => Manager.GetString("ShowEachKey", CultureInfo.CurrentUICulture)!;
@@ -1465,6 +1466,7 @@ public static class Strings
     public static string UpdateExtensionAtValue => Manager.GetString("UpdateExtensionAtValue", CultureInfo.CurrentUICulture)!;
     public static string UpdateFirefoxExtension => Manager.GetString("UpdateFirefoxExtension", CultureInfo.CurrentUICulture)!;
     public static string UpdateKeypasteOnYourOtherDevicesFirst => Manager.GetString("UpdateKeypasteOnYourOtherDevicesFirst", CultureInfo.CurrentUICulture)!;
+    public static string UpdateKeypasteToChangeWhatIsHidden => Manager.GetString("UpdateKeypasteToChangeWhatIsHidden", CultureInfo.CurrentUICulture)!;
     public static string UpdateLogin => Manager.GetString("UpdateLogin", CultureInfo.CurrentUICulture)!;
     public static string UpdateNow => Manager.GetString("UpdateNow", CultureInfo.CurrentUICulture)!;
     public static string UpdateOneReferenceValue => Manager.GetString("UpdateOneReferenceValue", CultureInfo.CurrentUICulture)!;

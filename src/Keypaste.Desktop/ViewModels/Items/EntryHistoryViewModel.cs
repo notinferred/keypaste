@@ -221,6 +221,9 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         }
     }
 
+    internal Task CopyNotes(EntryRevisionRow row, string notes) =>
+        _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(notes, $"Notes from {row.When}"));
+
     /// <summary>
     /// Copies a revision's password with the countdown every other secret copy uses.
     /// </summary>

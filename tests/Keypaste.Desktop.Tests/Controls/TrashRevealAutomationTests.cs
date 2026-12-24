@@ -104,6 +104,7 @@ public sealed class TrashRevealAutomationTests
             using (var vault = ClaimedVault.Create(path, _master))
             {
                 vault.AddEntry(new VaultEntry { Title = "old-newsletter-key", Username = "newsletter@acme.dev", Password = _password, Notes = _notes });
+                Assert.True(vault.SetNoteHidden(new EntryName(string.Empty, "old-newsletter-key"), "Notes", hidden: true));
                 Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(string.Empty, "old-newsletter-key")));
                 vault.Save();
             }

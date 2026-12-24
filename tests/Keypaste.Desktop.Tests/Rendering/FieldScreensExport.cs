@@ -89,9 +89,9 @@ public sealed class FieldScreensExport
         }
 
         WindowInput.Leave(window);
-        detail.Fields.Single(row => row.Name == "Runbook").ClickCommand!.Execute(null);
-        ScreenDrawing.Save(window, output, "fields-note-open", sheet: true);
-        detail.OpenedNote!.Close.Execute(null);
+        detail.Fields.Single(row => row.Name == "Runbook").TypeAndRulesCommand.Execute(null);
+        ScreenDrawing.Save(window, output, "fields-note-type-and-rules", sheet: true);
+        detail.TypeAndRules!.CloseCommand.Execute(null);
         Keypaste.Desktop.Controls.RevealedValue.HideShown();
 
         // A field this computer holds as a Secret, typed Text since outside this app, waits in its row for the person's confirmation.

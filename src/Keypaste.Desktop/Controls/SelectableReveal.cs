@@ -8,7 +8,7 @@ using Avalonia.Media.TextFormatting;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>The visible generator preview and an opened Note accept a selection by offset, without storing selected text.</summary>
+/// <summary>The visible generator preview accepts a selection by offset, without storing selected text.</summary>
 internal sealed class SelectableReveal : RevealedValue
 {
     internal static readonly StyledProperty<IBrush?> SelectionBrushProperty =
@@ -38,8 +38,6 @@ internal sealed class SelectableReveal : RevealedValue
         get => GetValue(CaretBrushProperty);
         set => SetValue(CaretBrushProperty, value);
     }
-
-    internal bool SelectsWords { get; set; }
 
     internal int SelectionStart => Math.Min(_anchor, _caret);
 
@@ -106,14 +104,7 @@ internal sealed class SelectableReveal : RevealedValue
         }
 
         Focus(NavigationMethod.Pointer);
-        if (e.ClickCount == 2 && SelectsWords)
-        {
-            SetFromPointer(e, extend: false);
-            (_anchor, _caret) = SecretSelection.WordAt(Rendered, _caret);
-            _trailing = true;
-            InvalidateVisual();
-        }
-        else if (e.ClickCount > 1)
+        if (e.ClickCount > 1)
         {
             SelectAll();
         }

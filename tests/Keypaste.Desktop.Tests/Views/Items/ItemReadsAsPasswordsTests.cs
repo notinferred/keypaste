@@ -149,31 +149,35 @@ public sealed class ItemReadsAsPasswordsTests
         Assert.Equal(RenderedShell.Current, shell.Clipboard.Content);
     });
 
+    /// <summary>Copy on a row that isn't the password's copies the note it can read there, or nothing.</summary>
     [Theory]
-    [InlineData(FieldType.Note)]
-    [InlineData(FieldType.PrivateKey)]
-    [InlineData(FieldType.OneTimeCode)]
-    public Task Copy_on_another_protected_row_never_takes_the_item_password(FieldType type) => HeadlessSession.On(() =>
+    [InlineData(FieldType.Note, false)]
+    [InlineData(FieldType.Note, true)]
+    [InlineData(FieldType.PrivateKey, false)]
+    [InlineData(FieldType.OneTimeCode, false)]
+    public Task Copy_on_another_protected_row_never_takes_the_item_password(FieldType type, bool hidden) => HeadlessSession.On(() =>
     {
         const string label = "Protected material";
         const string value = "protected9b71";
         using var shell = new RenderedShell("keypaste-copy-row-", vault =>
-            Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(label, value, Type: type))));
+        {
+            Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(label, value, Type: type)));
+            Assert.Equal(hidden, vault.SetNoteHidden(new EntryName(string.Empty, "github"), label, hidden));
+        });
         shell.OpenPane();
         var row = ItemEditTests.FieldRowOf(shell, label);
         WindowInput.Reveal(shell.Window, row);
         Assert.True(row.Focus(NavigationMethod.Tab));
         Key(shell, PhysicalKey.C, _command);
-        Assert.Equal(0, shell.Clipboard.SetCount);
+        var copied = type == FieldType.Note && !hidden ? 1 : 0;
+        Assert.Equal(copied, shell.Clipboard.SetCount);
+        Assert.True(copied == 0 || shell.Clipboard.Content == value);
         if (type == FieldType.Note)
         {
             var cell = Assert.Single(row.GetVisualDescendants().OfType<CopyableValue>());
-            Assert.True(cell.OpenButton.Focus(NavigationMethod.Tab));
-            Key(shell, PhysicalKey.C, _command);
-            Assert.Equal(0, shell.Clipboard.SetCount);
             Assert.True(cell.CopyButton.Focus(NavigationMethod.Tab));
             Key(shell, PhysicalKey.Enter);
-            Assert.Equal(1, shell.Clipboard.SetCount);
+            Assert.Equal(copied + 1, shell.Clipboard.SetCount);
             Assert.True(shell.Clipboard.Content == value);
             Assert.True(shell.Clipboard.ContentWasSetAsASecret);
         }

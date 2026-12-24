@@ -22,21 +22,22 @@ internal sealed partial class KeePassInterop
     {
         List<LayoutField> stored = StoredLayout(entry);
         HashSet<string> named = new(stored.Select(field => field.Name), StringComparer.Ordinal);
+        HiddenNotes hidden = HiddenNotesOf(entry);
 
         return
         [
-            .. stored.Select(field => FieldOf(entry, field)),
+            .. stored.Select(field => FieldOf(entry, field, hidden)),
             .. entry.Strings
                 .Select(field => field.Key)
                 .Where(key => !PwDefs.IsStandardField(key) && !named.Contains(key))
                 .Order(StringComparer.Ordinal)
-                .Select(key => FieldOf(entry, new LayoutField(key, null, false))),
+                .Select(key => FieldOf(entry, new LayoutField(key, null, false), hidden)),
         ];
     }
 
-    /// <summary>One field with everything <see cref="FieldTypes.StartsHidden"/> reads of it, an item's own notes included, so the item's page and search are given the same.</summary>
-    private static EntryField FieldOf(PwEntry entry, LayoutField field) =>
-        new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed };
+    /// <summary>One custom field with everything <see cref="FieldTypes.StartsHidden"/> reads of it, so the item's page and search are given the same; <see cref="NotesFieldOf"/> is the item's own notes.</summary>
+    private static EntryField FieldOf(PwEntry entry, LayoutField field, HiddenNotes hidden) =>
+        new(field.Name, entry.Strings.Get(field.Name)!.IsProtected, !FieldNameRules.IsWritable(field.Name, out _)) { Type = field.Type, IsTypeGuessed = field.Guessed, IsMarkedHidden = hidden.Hides(field.Name), IsHideKeptByNewer = hidden.Unread is not null };
 
     /// <summary>
     /// The stored layout's fields the entry holds, each once, in stored order. A type shown in the clear holds only while the

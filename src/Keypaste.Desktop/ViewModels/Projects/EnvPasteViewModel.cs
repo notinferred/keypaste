@@ -107,7 +107,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
             NewName.Length > 0 ? NewName : Strings.NewVariable,
             _chosenType ?? GuessedType,
             _chosenType is null,
-            new FieldTypeMenu(_chosenType ?? GuessedType, _chosenType is null, ChooseNewType, type => EnvStore.IsSettableType(type, out _)));
+            new FieldTypeMenu(_chosenType ?? GuessedType, _chosenType is null, ChooseNewType, type => EnvStore.IsSettableType(type, out _), FieldTypeChip.HidesVariable));
 
     private FieldType GuessedType => _guessFromPaste ?? FieldTypeGuesser.Guess(NewName, string.Empty, isProtected: false);
 
@@ -336,7 +336,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         }
 
         var shown = GuessedType;
-        return FieldTypes.Of(shown).StartsHidden && !FieldTypes.Of(FieldTypeGuesser.Guess(key, value, isProtected: false)).StartsHidden ? shown : null;
+        return FieldTypeChip.HidesVariable(shown) && !FieldTypeChip.HidesVariable(FieldTypeGuesser.Guess(key, value, isProtected: false)) ? shown : null;
     }
 
     private void ChooseNewType(FieldType type)

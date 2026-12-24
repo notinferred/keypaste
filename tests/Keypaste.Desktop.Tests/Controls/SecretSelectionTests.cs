@@ -237,7 +237,11 @@ public sealed class SecretSelectionTests
         const string name = "Configured value";
         const string value = "setup7f4189";
         using var shell = new RenderedShell("keypaste-edit-type-", vault =>
-            Assert.True(vault.AddField(new EntryName(string.Empty, "github"), new FieldWrite(name, value, Type: type))));
+        {
+            var item = new EntryName(string.Empty, "github");
+            Assert.True(vault.AddField(item, new FieldWrite(name, value, Type: type)));
+            Assert.Equal(type == FieldType.Note, vault.SetNoteHidden(item, name, hidden: type == FieldType.Note));
+        });
         var detail = shell.OpenPane();
         detail.EditCommand.Press();
         shell.Settle();

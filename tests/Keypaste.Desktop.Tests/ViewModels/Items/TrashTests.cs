@@ -141,8 +141,10 @@ public sealed class TrashTests : IDisposable
         Assert.Equal("me", Row("Username").DisplayValue);
         Assert.Equal("eu-west", Row("Region").DisplayValue);
         Assert.Equal("Yes", Row("Active").DisplayValue);
+        Assert.Equal("for the newsletter", Row("Notes").DisplayValue);
+        Assert.False(Row("Notes").IsRevealable);
 
-        foreach (var hidden in new[] { "Password", "Notes", "Token" })
+        foreach (var hidden in new[] { "Password", "Token" })
         {
             Assert.Null(Row(hidden).DisplayValue);
             Assert.True(Row(hidden).IsRevealable);

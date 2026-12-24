@@ -8,7 +8,25 @@
   <!-- Control themes for this app's own controls; ctl:EmptyState is what an empty list or page shows: one line and one link. Stock controls are restyled by class in
        Controls/ (Buttons, Inputs, Lists) and Patterns/ (Surfaces, Typography). -->
 
-  <!-- A generator preview or opened Note accepts a selection only while revealed. -->
+  <!-- A long text's first six lines, then Show all 4 under them, its words as far from the row's end as a line is. One of seven shows whole,
+       since the link would take the room of the line it hides. -->
+  <ControlTheme x:Key="{x:Type ctl:FoldedLines}" TargetType="ctl:FoldedLines">
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <StackPanel>
+          <ctl:FoldedLinesArea Name="PART_Area">
+            <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" />
+          </ctl:FoldedLinesArea>
+          <ctl:ShowAllButton Name="PART_Toggle" Classes="link sm" HorizontalAlignment="Left" Margin="{StaticResource KpShowAllMargin}"
+                             IsOpen="{TemplateBinding IsOpen}" IsVisible="{TemplateBinding IsLong}" />
+        </StackPanel>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!-- A generator preview accepts a selection only while revealed. -->
   <ControlTheme x:Key="{x:Type ctl:SelectableReveal}" TargetType="ctl:SelectableReveal">
     <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
     <Setter Property="CaretBrush" Value="{DynamicResource KpAccent}" />

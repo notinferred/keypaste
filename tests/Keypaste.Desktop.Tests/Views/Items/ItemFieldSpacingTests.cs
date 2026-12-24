@@ -1,15 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
-using Avalonia.Input;
-using Avalonia.Media;
-using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
-using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Xunit;
@@ -19,12 +15,16 @@ namespace Keypaste.Desktop.Tests.Views.Items;
 [Trait("Level", "UI")]
 public sealed class ItemFieldSpacingTests
 {
-    private static RenderedShell Open(string body = "Sample lines")
+    private static RenderedShell Open(string body = "Sample lines", bool hidden = false)
     {
-        var shell = new RenderedShell("keypaste-field-spacing-", vault => vault.CreateEntry(
-            new VaultEntry { Title = "Sample", Username = "user", Kind = ItemKind.Login },
-            [new FieldWrite("Region", "West", Protect: false, Type: FieldType.Text),
-             new FieldWrite("Runbook", body, Type: FieldType.Note)], []));
+        var shell = new RenderedShell("keypaste-field-spacing-", vault =>
+        {
+            vault.CreateEntry(
+                new VaultEntry { Title = "Sample", Username = "user", Notes = body, Kind = ItemKind.Login },
+                [new FieldWrite("Region", "West", Protect: false, Type: FieldType.Text),
+                 new FieldWrite("Runbook", body, Type: FieldType.Note)], []);
+            Assert.Equal(hidden, vault.SetNoteHidden(new EntryName(string.Empty, "Sample"), "Runbook", hidden));
+        });
         shell.Window.Width = 1280;
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(item => item.Title == "Sample");
@@ -79,89 +79,90 @@ public sealed class ItemFieldSpacingTests
         }
     });
 
-    [Fact]
-    public Task A_masked_note_centres_its_label_on_the_single_line_of_dots() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_one_line_note_centres_its_label_on_its_line(bool hidden) => HeadlessSession.On(() =>
     {
-        using var shell = Open();
+        using var shell = Open(hidden: hidden);
         var row = ItemEditTests.FieldRowOf(shell, "Runbook");
         var label = row.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label");
-        var mask = row.GetVisualDescendants().OfType<RevealedValue>().Single();
-        Assert.Equal(Centre(mask), Centre(label), 1.0);
+        Control line = hidden ? row.GetVisualDescendants().OfType<RevealedValue>().Single() : row.GetVisualDescendants().OfType<SelectableValueText>().Single();
+        Assert.True(line.IsEffectivelyVisible);
+        Assert.Equal(Centre(line), Centre(label), 1.0);
 
         double Centre(Control part) => part.TranslatePoint(new Point(0, part.Bounds.Height / 2), row)!.Value.Y;
     });
 
+    /// <summary>The item's own notes and a custom Note sit alike: the same type, colour and left edge as other values, their labels level with their first lines.</summary>
     [Fact]
-    public Task The_open_notes_protected_lines_start_under_its_title_in_body_type() => HeadlessSession.On(() =>
+    public Task Both_kinds_of_note_are_set_alike_in_the_values_column() => HeadlessSession.On(() =>
     {
-        using var shell = Open();
-        var row = ItemEditTests.FieldRowOf(shell, "Runbook");
-        shell.Hover(row);
-        shell.Tap(row.GetVisualDescendants().OfType<CopyableValue>().Single().OpenButton);
-        shell.Settle();
-        var sheet = shell.Named<SheetBox>("OpenedNote");
-        var title = sheet.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("dialog-title"));
-        var lines = shell.Named<RevealedValue>("OpenedNoteText");
-        Assert.True(lines.IsRevealed);
-        Assert.Equal(title.TranslatePoint(default, sheet)!.Value.X, lines.TranslatePoint(default, sheet)!.Value.X);
-        Assert.Equal(lines.FindResource("KpSans"), lines.FontFamily);
-        Assert.Equal(lines.FindResource("KpFontSizeBody"), lines.RenderedFontSize);
-        Assert.Equal(lines.FindResource(lines.ActualThemeVariant, "KpText2"), lines.Foreground);
+        using var shell = Open("First line\nSecond line\nThird line");
+        var region = Text(ItemEditTests.FieldRowOf(shell, "Region"));
+        var own = Text(shell.Named<FieldRow>("NotesRow"));
+        var custom = Text(ItemEditTests.FieldRowOf(shell, "Runbook"));
 
-        lines.EndReveal();
-        Assert.False(lines.IsRevealed);
-        Assert.Equal(lines.FontSize, lines.RenderedFontSize);
-        Assert.Equal(14, lines.RenderedFontSize);
+        foreach (var note in new[] { own, custom })
+        {
+            Assert.Equal((region.FontFamily, region.FontSize, region.Foreground), (note.FontFamily, note.FontSize, note.Foreground));
+            Assert.Equal(Left(region), Left(note));
+            Assert.True(note.Bounds.Height > 2 * region.Bounds.Height);
+        }
+
+        Assert.Equal(LabelGap(own), LabelGap(custom), 0.5);
+        Assert.InRange(LabelGap(own), -1.5, 1.5);
+
+        static SelectableValueText Text(FieldRow row) => row.GetVisualDescendants().OfType<SelectableValueText>().Single(text => text.IsEffectivelyVisible);
+
+        double Left(Control part) => part.TranslatePoint(default, shell.Window)!.Value.X;
+
+        // From the middle of the first of the note's three lines to the middle of its label.
+        double LabelGap(SelectableValueText note)
+        {
+            var label = note.FindAncestorOfType<FieldRow>()!.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "Label");
+            return note.TranslatePoint(new Point(0, note.Bounds.Height / 6), shell.Window)!.Value.Y - label.TranslatePoint(new Point(0, label.Bounds.Height / 2), shell.Window)!.Value.Y;
+        }
     });
 
     [Theory]
-    [InlineData(1280, 100)]
-    [InlineData(1440, 200)]
-    public Task An_unbroken_middle_line_wraps_inside_the_open_notes_scroll_area(int width, int zoom) => HeadlessSession.On(() =>
+    [InlineData(1280, 100, false)]
+    [InlineData(1440, 200, false)]
+    [InlineData(720, 100, false)]
+    [InlineData(720, 100, true)]
+    public Task An_unbroken_line_in_a_long_note_wraps_inside_its_row_and_the_pane_scrolls_to_its_end(int width, int zoom, bool hidden) => HeadlessSession.On(() =>
     {
         InterfaceZoom.Set(zoom);
         try
         {
-            const string marker = "test-only-first-line";
-            var body = marker + "\n" + new string('X', 2800) + "\nlast line";
-            using var shell = Open(body);
+            var body = "test-only-first-line\n" + new string('X', 2800) + "\nlast line";
+            using var shell = Open(body, hidden);
             shell.Window.Width = width;
+            shell.Window.Height = 520;
             shell.Settle();
             var row = ItemEditTests.FieldRowOf(shell, "Runbook");
-            var cell = row.GetVisualDescendants().OfType<CopyableValue>().Single();
-            var mask = Assert.IsType<RevealedValue>(cell.Content);
-            Assert.Null(mask.Source);
-            Assert.Equal(14, mask.RenderedFontSize);
-            Assert.True(cell.OpenButton.Focus(NavigationMethod.Tab));
-            WindowInput.Enter(shell.Window);
-            shell.Settle();
 
-            var sheet = shell.Named<SheetBox>("OpenedNote");
-            var lines = shell.Named<RevealedValue>("OpenedNoteText");
-            var scroll = lines.GetVisualAncestors().OfType<ScrollViewer>().First();
-            Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
-            Assert.True(lines.IsRevealed && lines.Rendered == body);
-            Assert.True(lines.ClipToBounds && lines.WrapsShownValue && !lines.IsCut);
-            Assert.True(scroll.Viewport.Height > 0 && scroll.Extent.Height > scroll.Viewport.Height,
-                $"Viewport {scroll.Viewport}, extent {scroll.Extent}, lines {lines.Bounds}");
+            if (hidden)
+            {
+                WindowInput.Reveal(shell.Window, row);
+                shell.Toggle(row.GetVisualDescendants().OfType<CopyableValue>().Single().RevealToggle);
+                shell.Settle();
+                Assert.True(row.GetVisualDescendants().OfType<RevealedValue>().Single().IsRevealed);
+            }
+
+            var link = row.GetVisualDescendants().OfType<ShowAllButton>().Single();
+            WindowInput.Reveal(shell.Window, link);
+            shell.Tap(link);
+            Control note = hidden ? row.GetVisualDescendants().OfType<RevealedValue>().Single() : row.GetVisualDescendants().OfType<SelectableValueText>().Single();
+            var scroll = row.GetVisualAncestors().OfType<ScrollViewer>().First();
             Assert.InRange(scroll.Extent.Width, 1, scroll.Viewport.Width + 1);
-            using var wrapped = new TextLayout(body, new Typeface(lines.FontFamily), lines.RenderedFontSize, lines.Foreground,
-                TextAlignment.Left, TextWrapping.Wrap, maxWidth: lines.Bounds.Width);
-            Assert.Equal(wrapped.Height, scroll.Extent.Height, 1.0);
-            var start = lines.TranslatePoint(default, sheet)!.Value.X;
-            Assert.True(start > 0);
-            Assert.Equal(start, sheet.Bounds.Width - lines.Bounds.Width - start, 2.0);
-            scroll.ScrollToEnd();
+            var left = note.TranslatePoint(default, row)!.Value.X;
+            Assert.InRange(left + note.Bounds.Width, left, row.Bounds.Width);
+            Assert.True(note.Bounds.Height > scroll.Viewport.Height, $"note {note.Bounds}, viewport {scroll.Viewport}");
+            note.BringIntoView(new Rect(0, note.Bounds.Height - 1, 1, 1));
             shell.Settle();
-            Assert.Equal(scroll.Extent.Height, scroll.Offset.Y + scroll.Viewport.Height, 1.0);
-            Assert.False(mask.IsRevealed);
-            AutomationSurface.AssertNothingExposes(sheet, marker);
-
-            WindowInput.Escape(shell.Window);
-            shell.Settle();
-            Assert.Null(RevealedValue.Shown);
-            Assert.True(cell.OpenButton.IsFocused);
-            Assert.Equal(0, shell.Clipboard.SetCount);
+            var end = note.TranslatePoint(new Point(0, note.Bounds.Height), scroll)!.Value.Y;
+            Assert.InRange(end, 0, scroll.Viewport.Height + 1);
         }
         finally
         {

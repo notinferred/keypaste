@@ -370,6 +370,10 @@
   <!-- Makes a line of 24 px tags as tall as the 28 px input, so a wrapped row keeps the first line where one line has it. -->
   <Thickness x:Key="KpDraftTagsMargin">0,2</Thickness>
   <Thickness x:Key="KpCellLabelMargin">0,6,0,0</Thickness>
+  <!-- Above and below a note's lines, which puts the first where a one-line value sits. -->
+  <Thickness x:Key="KpNoteLinesMargin">0,4</Thickness>
+  <!-- Puts Show all's words 4 under the lines and 10 off the row's line, with its 20 target reaching past them on both sides. -->
+  <Thickness x:Key="KpShowAllMargin">0,2,0,-2</Thickness>
   <Thickness x:Key="KpTagMarkMargin">0,0,4,0</Thickness>
   <Thickness x:Key="KpDetailsLineAfter">8,0,0,0</Thickness>
   <!-- Beside the separator's own spaces, so its dot stands about 6 from the stage on either side. -->
@@ -475,26 +479,25 @@
   <Thickness x:Key="KpUrlBreaksMargin">14,0,14,8</Thickness>
   <x:Double x:Key="KpUrlLinesSpacing">4</x:Double>
   <Thickness x:Key="KpUrlNoteMargin">8,0,0,0</Thickness>
-  <!-- The notes' editor: a fixed height that scrolls, so the rows under it never move. -->
-  <x:Double x:Key="KpNotesEditorHeight">96</x:Double>
+  <!-- The notes' editor: at most six lines of 18, then it scrolls, so the rows under it never move. -->
+  <x:Double x:Key="KpNotesEditorHeight">108</x:Double>
   <!-- Centres one line in its cell, and starts more where that line starts. -->
-  <Thickness x:Key="KpNotesEditorMargin">0,5</Thickness>
+  <Thickness x:Key="KpNotesEditorMargin">0,4</Thickness>
+  <!-- Takes the notes' scrollbar across the row's empty icon slot, to the row's end. -->
+  <TranslateTransform x:Key="KpNotesBarToRowEnd" X="69" />
   <!-- A form's lines, its buttons and the pane's forms, 8 apart. -->
   <x:Double x:Key="KpFormSpacing">8</x:Double>
   <Thickness x:Key="KpSaveLineMargin">0,0,0,4</Thickness>
-  <!-- History: its columns 12 apart, its list at most 420 high, a revision's time at least 150 wide, its notes at 1.5 times their 13. -->
+  <!-- History: its columns 12 apart, its list at most 420 high, a revision's time at least 150 wide. -->
   <x:Double x:Key="KpHistoryColumnSpacing">12</x:Double>
   <x:Double x:Key="KpRevisionsMaxHeight">420</x:Double>
   <x:Double x:Key="KpRevisionWhenMinWidth">150</x:Double>
-  <x:Double x:Key="KpRevisionNotesLineHeight">19.5</x:Double>
   <!-- Words or an action inside a box, 14 from its sides and 8 from its top and bottom. -->
   <Thickness x:Key="KpBoxInset">14,8</Thickness>
   <!-- A Details line of its own, 2 above and below; a generated password's parts 2 apart. -->
   <Thickness x:Key="KpDetailsValueLineMargin">0,2</Thickness>
   <x:Double x:Key="KpTotpSetupWidth">420</x:Double>
   <x:Double x:Key="KpLetterSpacingSetupCode">0.96</x:Double>
-  <x:Double x:Key="KpOpenedNoteMaxHeight">520</x:Double>
-  <Thickness x:Key="KpOpenedNoteHeadMargin">0,0,0,12</Thickness>
   <x:Double x:Key="KpTypeAndRulesWidth">460</x:Double>
   <Thickness x:Key="KpTypeAndRulesPad">16,14</Thickness>
   <x:Double x:Key="KpTypeAndRulesSpacing">10</x:Double>

@@ -54,7 +54,9 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         IsTypeGuessed = field.IsTypeGuessed;
         var shownAs = field.Name.StartsWith(CredentialFields.PasskeyPrefix, StringComparison.Ordinal) ? FieldType.Passkey : FieldTypes.ShownAs(field, owner.Layout.Kind);
         Type = shownAs == FieldType.Text && preset is { IsMultiline: true } ? FieldType.Note : shownAs;
-        ShowsInClear = FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown && Type != FieldType.Checkbox && !FieldTypes.StartsHidden(field, owner.Layout.Kind);
+        StartsHidden = IsMultiline ? FieldTypes.StartsHidden(field, owner.Layout.Kind) : FieldTypes.Of(Type).StartsHidden;
+        HideKeptByNewer = IsMultiline && field.IsHideKeptByNewer;
+        ShowsInClear = ShowsText && Type != FieldType.Checkbox;
         Value = ShowsInClear || Type == FieldType.Checkbox ? owner.ReadField(field.Name) ?? string.Empty : null;
 
         switch (Type)
@@ -81,7 +83,6 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
         CopyValueCommand = new AsyncRelayCommand(CopyAsync, () => Copies);
         OpenCommand = new AsyncRelayCommand(() => Owner.OpenFieldAsync(this), () => Type == FieldType.Url);
         WriteCommand = new AsyncRelayCommand(() => Owner.WriteToFieldAsync(this), () => Type == FieldType.Email);
-        OpenNoteCommand = new RelayCommand(() => Owner.OpenNote(this), () => Type == FieldType.Note);
         SaveCopyCommand = new AsyncRelayCommand(() => Owner.SaveCertificateCopyAsync(this), () => HasCertificateFacts);
         GoToSourceCommand = new RelayCommand(() => Owner.GoTo(Reference!.Source!), () => Reference?.Source is not null);
         ToggleCommand = new AsyncRelayCommand(() => Owner.ToggleCheckboxAsync(this), () => Type == FieldType.Checkbox && !IsReadOnly);
@@ -115,7 +116,11 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>How the field shows: its stored type, or what its protection and name say when it has none.</summary>
     internal override FieldType Type { get; }
 
-    /// <summary>Whether its value shows in the clear as text: Text, URL, Email and Date.</summary>
+    internal override bool StartsHidden { get; }
+
+    internal override bool HideKeptByNewer { get; }
+
+    /// <summary>Whether its value shows in the clear as text: Text, URL, Email and Date, and a Note nobody hid.</summary>
     internal bool ShowsInClear { get; }
 
     /// <summary>The value of a field that shows in the clear or a checkbox, as the vault holds it; null for every other field, whose value is read only at a reveal or a copy.</summary>
@@ -126,6 +131,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     {
         null => string.Empty,
         _ when Type == FieldType.Date && FieldTypes.TryReadDate(Value, out var date) => date.ToString(FieldTypes.ShownDateFormat, CultureInfo.CurrentCulture),
+        _ when IsMultiline => DisplayTextSanitizer.SanitizeWhole(Value),
         _ => DisplayTextSanitizer.Sanitize(Value, DisplayTextSanitizer.MaximumLength).Text,
     };
 
@@ -234,7 +240,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <inheritdoc/>
     public int MaskedLength => MaskWidth;
 
-    internal override IRevealSource? RevealSource => Type == FieldType.Secret ? this : null;
+    internal override IRevealSource? RevealSource => IsMasked && Type != FieldType.File ? this : null;
 
     internal override AsyncRelayCommand CopyValueCommand { get; }
 
@@ -243,7 +249,6 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     {
         FieldType.Url => OpenCommand,
         FieldType.Email => WriteCommand,
-        FieldType.Note => OpenNoteCommand,
         _ => null,
     };
 
@@ -252,9 +257,6 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     /// <summary>Writes to an email address in the person's mail app.</summary>
     internal AsyncRelayCommand WriteCommand { get; }
-
-    /// <summary>Opens a Note's lines to read.</summary>
-    internal RelayCommand OpenNoteCommand { get; }
 
     /// <summary>Saves a copy of a certificate where the person chooses.</summary>
     internal AsyncRelayCommand SaveCopyCommand { get; }
@@ -273,8 +275,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
 
     internal RelayCommand RemoveCommand { get; }
 
-    /// <summary>Opens Type and rules for the field.</summary>
-    internal RelayCommand TypeAndRulesCommand { get; }
+    internal override RelayCommand TypeAndRulesCommand { get; }
 
     /// <inheritdoc/>
     public string? Reveal() => Type switch

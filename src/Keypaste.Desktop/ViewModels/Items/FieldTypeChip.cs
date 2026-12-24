@@ -12,7 +12,10 @@ internal sealed record FieldTypeChip(string Subject, FieldType Type, bool IsGues
 {
     internal string Name => FieldTypeWords.Name(Type);
 
-    internal bool StartsHidden => FieldTypes.Of(Type).StartsHidden;
+    internal bool StartsHidden => HidesVariable(Type);
+
+    /// <summary>Whether a project's variable of a type starts hidden: as the type says, and a Note too, since only an item's notes show by default.</summary>
+    internal static bool HidesVariable(FieldType type) => type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
 
     /// <summary>The chip's words, such as "guessed Text".</summary>
     internal string Text => IsGuessed ? UseText.Guessed(Name) : Name;

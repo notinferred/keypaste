@@ -161,6 +161,34 @@
       </FocusAdornerTemplate>
     </Setter>
   </Style>
+  <!-- A note's lines, each wrapping where the row ends, the first level with the label; a hidden one, once shown, reads the same. -->
+  <Style Selector="SelectableTextBlock.value.lines">
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+  </Style>
+  <Style Selector="Border.fields ctl|FieldRow.item-field ctl|FoldedLines">
+    <Setter Property="Margin" Value="{StaticResource KpNoteLinesMargin}" />
+  </Style>
+  <Style Selector="ctl|RevealedValue.lines">
+    <Setter Property="WrapsShownValue" Value="True" />
+    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+  </Style>
+  <!-- Its icons stay level with its first line, so Hide is still beside the start of a note that is open to its end. -->
+  <Style Selector="ctl|FieldRow.item-field.top-label :is(ctl|FieldCell):not(.in-place) /template/ ctl|HoverActions#Slot">
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+  <!-- Folded, no more lines are laid out than tell whether there are enough to fold. -->
+  <Style Selector="ctl|FoldedLines SelectableTextBlock.value.lines">
+    <Setter Property="MaxLines" Value="{Binding $parent[ctl:FoldedLines].LinesNeeded}" />
+  </Style>
+  <Style Selector="ctl|FoldedLines ctl|RevealedValue.lines">
+    <Setter Property="MaxLines" Value="{Binding $parent[ctl:FoldedLines].LinesNeeded}" />
+  </Style>
+  <!-- A name being typed beside lines sits level with the first, as a label does. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field.top-label /template/ ContentPresenter#LabelContent">
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
   <!-- The Add field row is no stop of its own: its button takes the keyboard. -->
   <Style Selector="Border.fields ctl|FieldRow.item-field.add-row">
     <Setter Property="Focusable" Value="False" />
@@ -455,6 +483,10 @@
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
     <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
+  </Style>
+  <Style Selector="ctl|SecretEditor.notes-editor.no-actions > ScrollBar">
+    <Setter Property="RenderTransform" Value="{StaticResource KpNotesBarToRowEnd}" />
   </Style>
   <!-- A secret of several lines, such as a private key, in its own monospace and no taller than notes. -->
   <Style Selector="ctl|SecretEditor.lines:not(.notes-editor)">
@@ -522,9 +554,6 @@
   <Style Selector="TextBlock.revision-when">
     <Setter Property="MinWidth" Value="{StaticResource KpRevisionWhenMinWidth}" />
   </Style>
-  <Style Selector="SelectableTextBlock.revision-notes">
-    <Setter Property="LineHeight" Value="{StaticResource KpRevisionNotesLineHeight}" />
-  </Style>
   <!-- Restore this revision under the chosen revision's rows, 14 in and 8 down. -->
   <Style Selector="Button.restore-revision">
     <Setter Property="Margin" Value="{StaticResource KpBoxInset}" />
@@ -544,21 +573,6 @@
   </Style>
   <Style Selector="ctl|BoxedTable.setup-check TextBlock.seconds">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
-  </Style>
-  <!-- A Note opened to read: capped in height, its name and Close 12 over its lines. -->
-  <Style Selector="ctl|SheetBox.opened-note">
-    <Setter Property="MaxHeight" Value="{StaticResource KpOpenedNoteMaxHeight}" />
-  </Style>
-  <Style Selector="ctl|SheetBox.opened-note Grid.opened-note-head">
-    <Setter Property="Margin" Value="{StaticResource KpOpenedNoteHeadMargin}" />
-  </Style>
-  <Style Selector="ctl|SheetBox.opened-note ctl|SelectableReveal">
-    <Setter Property="ClipToBounds" Value="True" />
-    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
-    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-    <Setter Property="DigitBrush" Value="{DynamicResource KpText2}" />
-    <Setter Property="SymbolBrush" Value="{DynamicResource KpText2}" />
   </Style>
   <Style Selector="Border.edit-prompt">
     <Setter Property="Margin" Value="{StaticResource KpMenuShadowRoom}" />

@@ -364,10 +364,10 @@ public sealed class ItemEditTests
 
     /// <summary>
     /// The item's notes and a field of the Note type in Edit are drawn by the secret editor, lines and all, and no text control or accessibility
-    /// peer holds them, shown or masked, since notes stay hidden until shown (THREATS T-22, T-25).
+    /// peer holds them, shown or masked, which matters for those someone hid (THREATS T-22, T-25).
     /// </summary>
     [Fact]
-    public Task Notes_in_Edit_reach_no_accessibility_layer_shown_or_masked() => HeadlessSession.On(() =>
+    public Task Hidden_notes_in_Edit_reach_no_accessibility_layer_shown_or_masked() => HeadlessSession.On(() =>
     {
         const string first = "SENTINEL-NOTES-8d2c";
         const string runbook = "SENTINEL-RUNBOOK-5e71";
@@ -375,6 +375,8 @@ public sealed class ItemEditTests
         {
             Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = first + "\nSENTINEL-NOTES-LINE-2" }));
             Assert.True(vault.AddField(_github, new FieldWrite("Runbook", runbook + "\nSENTINEL-RUNBOOK-LINE-2", Type: FieldType.Note)));
+            Assert.True(vault.SetNoteHidden(_github, "Notes", hidden: true));
+            Assert.True(vault.SetNoteHidden(_github, "Runbook", hidden: true));
         });
         shell.Window.Width = 1400;
         var entries = OpenGithub(shell);

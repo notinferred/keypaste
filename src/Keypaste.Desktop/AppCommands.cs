@@ -106,6 +106,7 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _fieldMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _notesMenu;
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
     private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
@@ -337,7 +338,7 @@ internal sealed class AppCommands : IShellMenus
         var emptyTrash = Routed(Strings.EmptyTrash, Trash, trash => trash.EmptyCommand) with { Icon = "trash", IsDestructive = true };
         var copyField = Routed(Strings.CopyValueMenu, Field, field => field.CopyValueCommand) with { Icon = "copy" };
         var generateField = Routed(Strings.GenerateValueLabel, Field, field => field.GenerateCommand) with { Icon = "wand-2" };
-        var typeAndRules = Routed(Strings.TypeAndRulesMenu, Field, field => field.TypeAndRulesCommand) with { Icon = "sliders" };
+        var typeAndRules = Routed(Strings.TypeAndRulesMenu, () => Items() is not null && Target<ItemField>() is { TypeAndRulesCommand: not null } field ? field : null, field => field.TypeAndRulesCommand!) with { Icon = "sliders" };
         var removeField = Routed(Strings.RemoveField, Field, field => field.RemoveCommand) with { Icon = "trash", IsDestructive = true };
         var saveAttachment = Routed(Strings.SaveAttachmentLabel, Attachment, attachment => attachment.SaveCommand) with { Icon = "download" };
         var replaceAttachment = Routed(Strings.ReplaceAttachmentLabel, Attachment, attachment => attachment.ReplaceCommand) with { Icon = "refresh-cw" };
@@ -425,6 +426,7 @@ internal sealed class AppCommands : IShellMenus
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
         _fieldMenu = [copyField, generateField, typeAndRules, _line, removeField];
+        _notesMenu = [Routed(Strings.CopyValueMenu, () => Items() is not null ? Target<BuiltInField>() : null, field => field.CopyValueCommand!) with { Icon = "copy" }, typeAndRules];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
         _memberMenu = [removeMember];
@@ -518,7 +520,7 @@ internal sealed class AppCommands : IShellMenus
 
     private TextBox? Text() => Focus() as TextBox;
 
-    private bool InField() => Focus() is TextBox or SecretEditor or Control { DataContext: OpenedNote };
+    private bool InField() => Focus() is TextBox or SecretEditor;
 
     private bool CanSelectAll() => Focus() is TextBox { Text.Length: > 0 } or SecretEditor { Sink.Length: > 0 };
 
@@ -689,10 +691,10 @@ internal sealed class AppCommands : IShellMenus
         || FocusedPlainValue() is { Text.Length: > 0 }
         || (TextToCopy() is { } field ? text && field.CanCopy : ChosenPassword()?.CanExecute(null) == true);
 
-    // Protected rows handle their own keys. An open Note can lose focus when its lines are hidden.
+    // Protected rows handle their own keys.
     private AsyncRelayCommand? ChosenPassword() =>
         (!InField() || SearchHoldsNoSelection()) && EntriesView.ProtectedRow(Focus() as Visual) is null
-        && Pane() is { ShowsOpenedNote: false } detail ? detail.CopyPasswordCommand : null;
+        && Pane() is { } detail ? detail.CopyPasswordCommand : null;
 
     // A plain value selected in the item view copies the selection, never the password.
     private SelectableTextBlock? SelectedText() => Focus() is SelectableTextBlock { SelectedText.Length: > 0 } selected ? selected : null;
@@ -762,7 +764,7 @@ internal sealed class AppCommands : IShellMenus
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or BuiltInField { Part: NewItemField.Notes, ShowsValue: true } or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
             or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -806,6 +808,8 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_agentMenu, row);
             case EntryFieldRow when Items() is not null:
                 return Bound(_fieldMenu, row);
+            case BuiltInField { Part: NewItemField.Notes, ShowsValue: true } when Items() is not null:
+                return Bound(_notesMenu, row);
             case RecommendationRow when Recommendations() is not null:
                 return Bound(_noteKeyMenu, row);
             case LostTagRow when Recommendations() is not null:

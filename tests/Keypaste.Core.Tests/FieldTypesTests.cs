@@ -16,7 +16,7 @@ public sealed class FieldTypesTests
         { FieldType.Date, "date", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
         { FieldType.Checkbox, "checkbox", FieldMenuGroup.CanBeShown, false, AccessRule.Allow, ReleaseForm.Value },
         { FieldType.Secret, "secret", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
-        { FieldType.Note, "note", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
+        { FieldType.Note, "note", FieldMenuGroup.Asked, false, AccessRule.Ask, ReleaseForm.Value },
         { FieldType.File, "file", FieldMenuGroup.Asked, false, AccessRule.Ask, ReleaseForm.Value },
         { FieldType.Certificate, "certificate", FieldMenuGroup.Asked, true, AccessRule.Ask, ReleaseForm.Value },
         { FieldType.OneTimeCode, "otp", FieldMenuGroup.Special, false, AccessRule.Ask, ReleaseForm.CurrentCode },
@@ -52,22 +52,36 @@ public sealed class FieldTypesTests
             FieldTypes.All.Where(descriptor => descriptor.IsFingerprinted).Select(descriptor => descriptor.Type));
     }
 
-    /// <summary>Protection in the file and the item's own mark each hide a field whatever its type says, so a type that starts shown can't open a protected note.</summary>
+    /// <summary>Protection in the file hides a field whatever its type, the item's own notes included. A custom Note is the one exception, since keypaste protects each it writes.</summary>
     [Fact]
-    public void A_protected_or_marked_field_starts_hidden_and_shows_no_value_whatever_its_type()
+    public void A_protected_field_starts_hidden_and_shows_no_value_unless_it_is_a_custom_note()
     {
         foreach (var type in Enum.GetValues<FieldType>())
         {
-            var plain = new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = type };
-
-            Assert.All([plain with { IsProtected = true }, plain with { IsMarkedHidden = true }], field =>
-            {
-                Assert.True(FieldTypes.StartsHidden(field, ItemKind.None), $"{field} starts shown");
-                Assert.False(FieldTypes.ShowsValue(field, ItemKind.None), $"{field} shows its value");
-            });
+            var field = new EntryField("Memo", IsProtected: true, IsReadOnly: false) { Type = type };
+            Assert.Equal(type != FieldType.Note, FieldTypes.StartsHidden(field, ItemKind.None));
+            Assert.Equal(type == FieldType.Note, FieldTypes.ShowsValue(field, ItemKind.None));
         }
 
+        AssertHidden(new EntryField("Notes", IsProtected: true, IsReadOnly: false) { Type = FieldType.Note });
+        AssertHidden(new EntryField("Memo", IsProtected: true, IsReadOnly: false));
+
         Assert.False(FieldTypes.StartsHidden(new EntryField("Memo", IsProtected: false, IsReadOnly: false) { Type = FieldType.Text }, ItemKind.None));
+    }
+
+    /// <summary>A mark hides a note, an item's own or a custom one, whatever its protection.</summary>
+    [Theory]
+    [InlineData("Notes", false)]
+    [InlineData("Notes", true)]
+    [InlineData("Memo", false)]
+    [InlineData("Memo", true)]
+    public void A_marked_note_starts_hidden_and_shows_no_value(string name, bool isProtected) =>
+        AssertHidden(new EntryField(name, isProtected, IsReadOnly: false) { Type = FieldType.Note, IsMarkedHidden = true });
+
+    private static void AssertHidden(EntryField field)
+    {
+        Assert.True(FieldTypes.StartsHidden(field, ItemKind.None), $"{field} starts shown");
+        Assert.False(FieldTypes.ShowsValue(field, ItemKind.None), $"{field} shows its value");
     }
 
     [Fact]
@@ -185,4 +199,11 @@ public sealed class FieldTypesTests
     [InlineData(FieldType.Passkey, "a\nb", FieldType.Passkey)]
     public void A_value_of_several_lines_is_guessed_a_type_that_keeps_them(FieldType guessed, string value, FieldType given) =>
         Assert.Equal(given, FieldTypes.KeepingLines(guessed, value));
+
+    /// <summary>What a type takes doesn't follow from how it shows: a Note is readable and takes several lines.</summary>
+    [Fact]
+    public void Only_a_note_and_the_types_that_start_hidden_take_several_lines() =>
+        Assert.Equal(
+            [FieldType.Certificate, FieldType.Note, FieldType.PrivateKey, FieldType.Secret],
+            FieldTypes.All.Select(descriptor => descriptor.Type).Where(FieldTypes.TakesLines).OrderBy(type => type.ToString(), StringComparer.Ordinal));
 }

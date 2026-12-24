@@ -44,6 +44,12 @@ internal static partial class ScreenDrawing
 
                     var (item, fields, tags) = row.Selected ? OpenEntry(row.Name, KindOf(row.Icon), string.Empty, sample) : ListedEntry(row.Name, null, KindOf(row.Icon), 0);
                     vault.CreateEntry(item, fields, [.. tags, .. project is not null && (row.Selected || KindOf(row.Icon) == EntryKind.Project) ? new[] { Tag(project) } : []]);
+
+                    if (row.Selected)
+                    {
+                        HideDrawnNotes(vault, new EntryName(item.GroupPath, item.Title), sample);
+                    }
+
                     Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(item.GroupPath, item.Title), out _));
                 }
 

@@ -82,7 +82,10 @@
   <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines,
                    ctl|FieldCell.in-place > ctl|ValueAndType > Panel > TextBox.lines">
     <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
     <Setter Property="VerticalContentAlignment" Value="Top" />
+    <Setter Property="MaxLines" Value="6" />
+    <Setter Property="ctl:LineScroll.IsOn" Value="True" />
   </Style>
   <!-- A line under a row, its words past the name column, where the value's start. -->
   <Style Selector="Grid.row-help">

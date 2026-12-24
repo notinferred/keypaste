@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace Keypaste.Desktop.Controls;
@@ -48,13 +49,13 @@ internal class FieldCell : ContentControl
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        // Only ordinary text and public summaries can give the buttons their actual width to fit beside.
+        // Only ordinary text and public summaries can give the buttons their actual width to fit beside. The first pass comes before a part's template.
         _plainWidth = 0;
         if (Actions is not null && Classes.Contains("words") && Content is Control value)
         {
             var plain = value.Classes.Contains("value-line") || (value is TextBlock { IsVisible: true } && value.Classes.Contains("value"))
                 ? value
-                : value.GetSelfAndVisualDescendants().OfType<SelectableValueText>().FirstOrDefault(text => text.IsVisible);
+                : value.GetSelfAndVisualDescendants().Concat(value.GetLogicalDescendants().OfType<Visual>()).OfType<SelectableValueText>().FirstOrDefault(text => text.IsVisible);
             if (plain is not null)
             {
                 plain.Measure(new Size(double.PositiveInfinity, availableSize.Height));

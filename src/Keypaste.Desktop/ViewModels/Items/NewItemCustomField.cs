@@ -189,11 +189,16 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     /// <summary>Whether its row is drawn under the password rather than above the username.</summary>
     internal bool Trails { get; }
 
-    /// <summary>Whether its input is a plain text box: a plain field whose value is typed as text.</summary>
-    internal bool TakesText => !IsProtected && !IsBuilt && !TakesDate && !TakesCheckbox;
+    /// <summary>Whether its input is a plain text box: a plain field whose value is typed as text, or a Note.</summary>
+    internal bool TakesText => !TypesMasked && !IsBuilt && !TakesDate && !TakesCheckbox;
 
-    /// <summary>Whether its input is masked: a protected field whose value is typed.</summary>
-    internal bool TakesSecret => IsProtected && !IsBuilt;
+    /// <summary>Whether its input is masked: a protected field other than a Note, whose value is typed.</summary>
+    internal bool TakesSecret => TypesMasked && !IsBuilt;
+
+    private bool TypesMasked => IsPreset ? _presetProtected : MasksWhileTyped(Type);
+
+    // A Note is protected in the file and shown on screen, so its lines are typed in the clear, as the item's own notes are.
+    private static bool MasksWhileTyped(FieldType type) => FieldWrite.ProtectsNew(type) && type != FieldType.Note;
 
     internal string Kind => IsProtected ? "Protected field" : "Custom field";
 
@@ -224,10 +229,10 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     [NotifyPropertyChangedFor(nameof(Date), nameof(IsChecked))]
     internal partial string Value { get; set; } = string.Empty;
 
-    /// <summary>Fills its value as a pasted connection string or server does, masked when it is protected.</summary>
+    /// <summary>Fills its value as a pasted connection string or server does, masked when it is typed masked.</summary>
     internal void Fill(string value)
     {
-        if (IsProtected)
+        if (TypesMasked)
         {
             Secret.Replace(value);
         }
@@ -303,7 +308,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     {
         if (!IsPreset && !_typeChosen && !_moving)
         {
-            Type = FieldTypeChoice.Guess(Name, Secret, Value, Type, typing, type => FieldWrite.ProtectsNew(type));
+            Type = FieldTypeChoice.Guess(Name, Secret, Value, Type, typing, MasksWhileTyped);
         }
     }
 
@@ -350,14 +355,14 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        var type = typing && !FieldWrite.ProtectsNew(line.Type) ? FieldType.Text : line.Type;
+        var type = typing && !MasksWhileTyped(line.Type) ? FieldType.Text : line.Type;
         _moving = true;
         Secret.Clear();
         Value = string.Empty;
         Name = line.Name;
         _typeChosen = !line.IsTypeGuessed;
 
-        if (FieldWrite.ProtectsNew(type) || IsProtected)
+        if (MasksWhileTyped(type) || TypesMasked)
         {
             // The value follows the type to its own input, so the one shown next holds it as it takes the keyboard.
             Secret.TakeFrom(line.Value);
@@ -397,12 +402,12 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
         var wasMoving = _moving;
         _moving = true;
 
-        if (IsProtected && Value.Length > 0)
+        if (TypesMasked && Value.Length > 0)
         {
             Secret.Replace(Value);
             Value = string.Empty;
         }
-        else if (!IsProtected && Secret.HasValue)
+        else if (!TypesMasked && Secret.HasValue)
         {
             Value = Secret.Compose();
             Secret.Clear();

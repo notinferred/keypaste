@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using KeePassLib;
 
 namespace Keypaste.Core.Tests;
@@ -40,10 +42,23 @@ internal static class UpgradeFixture
         ForeignEdit.InFile(path, Password, database =>
         {
             var stripe = database.RootGroup.GetEntries(true).Single(entry => entry.Strings.ReadSafe(PwDefs.TitleField) == Stripe.Title);
-            stripe.CustomData.Set(_layoutKey, """[{"name":"TOKEN","type":"hidden"},{"name":"Memo","type":"multiline"}]""");
+            stripe.CustomData.Set(_layoutKey, $$"""[{"name":"TOKEN","type":"hidden"},{{Multiline("Memo", "first line of the memo")}}]""");
             stripe.History.GetAt(0).CustomData.Set(_layoutKey, """[{"name":"TOKEN","type":"hidden"}]""");
         });
 
+        return path;
+    }
+
+    /// <summary>A field's layout entry as 1.0.2's app wrote its Multi-line type, with the fingerprint of the value it typed.</summary>
+    internal static string Multiline(string name, string value) =>
+        $$"""{"name":"{{name}}","type":"multiline","fingerprint":"{{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(value))[..16])}}"}""";
+
+    /// <summary>Copies the vault holding the notes 1.0.2 masked and showed (UpgradeVaults/README.md) into <paramref name="directory"/>, as it wrote them.</summary>
+    /// <returns>The copy's path.</returns>
+    internal static string CopyNotes(string directory)
+    {
+        var path = Path.Combine(directory, "notes.kdbx");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "UpgradeVaults", "v1.0.2", "notes.kdbx"), path);
         return path;
     }
 

@@ -109,7 +109,7 @@ public sealed class VaultUpgradeTests : IDisposable
         }
 
         var kept = VaultBackups.List(_path).Count(backup => backup.KeptApart);
-        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", "eu")}]");
 
         using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
         {
@@ -304,7 +304,7 @@ public sealed class VaultUpgradeTests : IDisposable
     {
         using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
         VaultUpgrade.Run(vault);
-        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", "eu")}]");
 
         using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
 
@@ -379,6 +379,97 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
         Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
     }
+
+    /// <summary>What 1.0.2 masked stays hidden through the upgrade, on the item, in its versions and on a variable's own item; what it showed stays readable.</summary>
+    [Fact]
+    public void A_note_102_masked_is_hidden_after_the_upgrade_and_search_leaves_it_out()
+    {
+        var path = UpgradeFixture.CopyNotes(_directory);
+        EntryName router = new("home", "Router");
+
+        using (var vault = ClaimedVault.Open(path, UpgradeFixture.Password))
+        {
+            Assert.NotNull(VaultUpgrade.Run(vault));
+        }
+
+        using var upgraded = ClaimedVault.Open(path, UpgradeFixture.Password);
+        Assert.Equal(["Recovery", "Steps"], Hidden(upgraded, router));
+        Assert.All(upgraded.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
+        Assert.False(upgraded.NotesField(router)!.IsMarkedHidden);
+
+        // A version from before it was protected was shown in the clear, and stays so.
+        var versions = upgraded.ReadHistory(router)!.SelectMany(version => version.CustomFields).Where(field => field.Name == "Recovery").ToList();
+        Assert.Contains(versions, field => field.IsProtected);
+        Assert.All(versions, field => Assert.Equal((FieldType.Note, field.IsProtected), (field.Type!.Value, field.IsMarkedHidden)));
+
+        Assert.Equal(["RELEASE_NOTES"], Hidden(upgraded, new EntryName("env/shop", "RELEASE_NOTES")));
+        Assert.Equal(["BANNER"], Hidden(upgraded, new EntryName("env/shop", "BANNER")));
+
+        Assert.Empty(upgraded.SearchShown("\"fourth recovery line\""));
+        Assert.Empty(upgraded.SearchShown("\"first step\""));
+        Assert.Empty(upgraded.SearchShown("\"first release line\""));
+        Assert.Single(upgraded.SearchShown("\"first plan line\""));
+        Assert.Single(upgraded.SearchShown("\"first street line\""));
+    }
+
+    /// <summary>1.0.2 stopped showing a Multi-line field once another app changed its value, so the changed one is hidden too.</summary>
+    [Theory]
+    [InlineData("eu", false)]
+    [InlineData("us", true)]
+    public void A_multiline_field_whose_value_another_app_changed_is_hidden_after_the_upgrade(string typed, bool hidden)
+    {
+        UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", typed)}]");
+
+        using var vault = ClaimedVault.Open(_path, UpgradeFixture.Password);
+        VaultUpgrade.Run(vault);
+
+        Assert.Equal((FieldType.Note, hidden), vault.Fields(UpgradeFixture.Stripe)!.Where(field => field.Name == "Region").Select(field => (field.Type!.Value, field.IsMarkedHidden)).Single());
+    }
+
+    /// <summary>A 1.0.2 peer that writes a masked note's variable back onto the home item: its own item takes the value and the hide.</summary>
+    [Fact]
+    public void A_hidden_note_written_back_onto_a_home_item_hides_it_on_its_own_item()
+    {
+        EntryName own = new("env/shop", "API_KEY");
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            VaultUpgrade.Run(vault);
+            vault.EditItem(own, new ItemEdit { Fields = [new FieldEdit("API_KEY", "API_KEY", Type: FieldType.Note)] });
+            vault.AddEntry(new VaultEntry { GroupPath = "env/shop", Title = ".env", Username = "", Password = "", Notes = "" });
+            vault.SetFields(UpgradeFixture.Home, [new FieldWrite("API_KEY", "one\ntwo", true)]);
+            vault.AddTag(UpgradeFixture.Home, "env:shop");
+            vault.Save();
+        }
+
+        // The home item the first upgrade retired is in the Trash under the same title.
+        ForeignEdit.InFile(_path, UpgradeFixture.Password, database => database.RootGroup.GetEntries(true)
+            .Single(entry => entry.Strings.ReadSafe("API_KEY") == "one\ntwo").CustomData.Set("keypaste.fields", """[{"name":"API_KEY","type":"multiline"}]"""));
+
+        using (var vault = ClaimedVault.Open(_path, UpgradeFixture.Password))
+        {
+            Assert.NotNull(VaultUpgrade.Run(vault));
+            Assert.Equal("one\ntwo", vault.ReadField(own, "API_KEY"));
+            Assert.Equal(["API_KEY"], Hidden(vault, own));
+        }
+    }
+
+    /// <summary>An import converts in memory, so a note 1.0.2 masked arrives hidden.</summary>
+    [Fact]
+    public void An_import_keeps_a_note_102_masked_hidden()
+    {
+        var target = Path.Combine(_directory, "target.kdbx");
+        using var vault = ClaimedVault.Create(target, "target-pw");
+        using (var source = Import.KdbxImport.Open(UpgradeFixture.CopyNotes(_directory), UpgradeFixture.Password, null))
+        {
+            source.ApplyTo(vault, source.DefaultPlan(vault, "imported"));
+        }
+
+        var router = EntryName.Of(vault.ReadEntries().Single(entry => entry.Title == "Router"));
+        Assert.Equal(["Recovery", "Steps"], Hidden(vault, router));
+    }
+
+    private static string[] Hidden(Vault vault, EntryName name) =>
+        [.. vault.Fields(name)!.Where(field => FieldTypes.StartsHidden(field, vault.Find(name)!.Kind)).Select(field => field.Name).Order(StringComparer.Ordinal)];
 
     /// <summary>Importing a vault 1.0.2 wrote brings its items in as this keypaste keeps them; one a newer keypaste wrote is refused.</summary>
     [Fact]

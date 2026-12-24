@@ -302,7 +302,11 @@ public sealed class SecretEditorTests
         WindowInput.Reveal(shell.Window, editor);
         Assert.True(editor.Focus());
         shell.Settle();
-        Assert.Equal(value.Length, editor.Caret);
+
+        // Lines too many to show at once are entered at their start, so the keyboard's arrival scrolls nothing.
+        Assert.Equal(multiline ? 0 : value.Length, editor.Caret);
+        editor.Select(value.Length, value.Length);
+        shell.Settle();
 
         var end = editor.TranslatePoint(new Point(editor.Bounds.Width - 3, editor.Bounds.Height - 5), shell.Window)!.Value;
         shell.Window.MouseDown(end, MouseButton.Left);

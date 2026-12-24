@@ -98,7 +98,8 @@ internal sealed class EnvReviewChoices(Action planAgain, bool offersLinks = true
             type,
             row.TypeGuessed,
             choice => Choose(row.Key, choice),
-            offered => offered == FieldType.Reference ? linkable : EnvStore.IsSettableType(offered, out _));
+            offered => offered == FieldType.Reference ? linkable : EnvStore.IsSettableType(offered, out _),
+            FieldTypeChip.HidesVariable);
     }
 
     /// <summary>A type chosen on a line: Reference links it to the field holding its value, any other copies it as that type.</summary>

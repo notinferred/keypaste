@@ -97,7 +97,10 @@ internal sealed partial class KeePassInterop
         return renamed;
     }
 
-    /// <summary>Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone.</summary>
+    /// <summary>
+    /// Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone. A field given
+    /// Note that the build which wrote its token masked is marked hidden (<see cref="WasMasked"/>).
+    /// </summary>
     /// <returns>How many fields were rewritten.</returns>
     internal int RenameRetiredTokens()
     {
@@ -145,12 +148,28 @@ internal sealed partial class KeePassInterop
         }
 
         WriteStored(entry, rewritten);
+
+        foreach (StoredField field in stored)
+        {
+            if (FieldTokenUpgrade.TryRead(field.Type, out FieldType type) && type == FieldType.Note && WasMasked(entry, field))
+            {
+                MarkHidden(entry, field.Name);
+            }
+        }
+
         return renamed;
     }
 
+    // A build that wrote a retired token masked a protected field, and one another program had given a new value unless its name says it is plain.
+    private static bool WasMasked(PwEntry entry, StoredField field) =>
+        entry.Strings.Get(field.Name) is { } held
+        && (held.IsProtected
+            || (!string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal) && !KnownPlainFields.IsPlain(field.Name, false, KindOf(entry))));
+
     /// <summary>
     /// Gives every custom field without a type, on every live item outside keypaste's own records and the Trash, the type its kind fixes
-    /// or else a guess, safe-first and marked guessed, in custom data alone.
+    /// or else a guess, safe-first and marked guessed, in custom data alone. A field guessed a Note is marked hidden unless its name is one
+    /// shown in the clear (<see cref="KnownPlainFields"/>), since keypaste masks every other field without a type.
     /// </summary>
     /// <returns>How many fields were typed.</returns>
     internal int GuessUntypedFields()
@@ -170,6 +189,7 @@ internal sealed partial class KeePassInterop
 
             ItemKind kind = KindOf(entry);
             List<LayoutField> layout = [];
+            List<string> masked = [];
 
             foreach (EntryField field in fields)
             {
@@ -180,13 +200,20 @@ internal sealed partial class KeePassInterop
                 }
 
                 ProtectedString held = entry.Strings.Get(field.Name)!;
-                layout.Add(FieldTypes.OfKindField(kind, field.Name) is { } fixedType
+                LayoutField given = FieldTypes.OfKindField(kind, field.Name) is { } fixedType
                     ? new LayoutField(field.Name, fixedType, false)
-                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true));
+                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true);
+                layout.Add(given);
                 typed++;
+
+                if (given.Type == FieldType.Note && !KnownPlainFields.IsPlain(field.Name, held.IsProtected, kind))
+                {
+                    masked.Add(field.Name);
+                }
             }
 
             StoreLayout(entry, layout);
+            masked.ForEach(name => MarkHidden(entry, name));
         }
 
         return typed;
@@ -198,8 +225,9 @@ internal sealed partial class KeePassInterop
     /// folder, titled with its name or the first free <c> (n)</c> after it, its value in a field of the same name, typed (the type it kept, or a
     /// guess marked guessed) and tagged as the home item is. A variable whose value holds a placeholder stays, with every variable it names,
     /// since a placeholder fills in from its own item, and a variable its stage already has on an item of its own goes into that item, its older
-    /// value kept as a revision. A protected value keeps its protection. A home item left holding nothing else goes to the Trash whole, or, with
-    /// the Trash off, stays where it is, out of its stages and retitled; one holding more keeps that, its moved variables removed in a revision.
+    /// value kept as a revision. A protected value keeps its protection and a hidden note stays hidden. A home item left holding nothing else
+    /// goes to the Trash whole, or, with the Trash off, stays where it is, out of its stages and retitled; one holding more keeps that, its moved
+    /// variables removed in a revision.
     /// </summary>
     /// <param name="retired">How many home items went to the Trash or out of their stages.</param>
     /// <returns>Each variable moved, from its home item to its own.</returns>
@@ -222,6 +250,7 @@ internal sealed partial class KeePassInterop
             foreach (EntryField variable in variables)
             {
                 ProtectedString held = home.Strings.Get(variable.Name)!;
+                HiddenNotes hidden = new(variable.IsMarkedHidden ? [variable.Name] : [], HiddenNotesOf(home).Unread);
                 (FieldType type, bool guessed) = variable.Type is { } kept
                     ? (kept, variable.IsTypeGuessed)
                     : (FieldTypeGuesser.Guess(variable.Name, held.ReadString(), held.IsProtected), true);
@@ -232,7 +261,7 @@ internal sealed partial class KeePassInterop
                     (type, guessed) = (FieldType.Secret, true);
                 }
 
-                var protect = held.IsProtected || FieldTypes.Of(type).StartsHidden;
+                var protect = held.IsProtected || type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
 
                 // A 1.0.2 peer that wrote a variable the stage already has on its own item: the item takes the newer value, the older kept as a revision.
                 if (OwnItemOf(group, home, variable.Name, stages) is { } existing)
@@ -241,6 +270,7 @@ internal sealed partial class KeePassInterop
                     {
                         KeepRevision(existing);
                         existing.Strings.Set(variable.Name, held.WithProtection(protect || existing.Strings.Get(variable.Name)!.IsProtected));
+                        WriteHiddenNotes(existing, HiddenNotesOf(existing).With(hidden));
                         MarkEdited(existing);
                     }
 
@@ -256,6 +286,7 @@ internal sealed partial class KeePassInterop
                 SetField(own, PwDefs.NotesField, string.Empty);
                 own.Strings.Set(variable.Name, held.WithProtection(protect));
                 StoreLayout(own, [new LayoutField(variable.Name, type, guessed)]);
+                WriteHiddenNotes(own, hidden);
 
                 foreach (string tag in tags)
                 {

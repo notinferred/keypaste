@@ -395,6 +395,7 @@ public sealed class SecretHygieneTests
         using var fixture = new SentinelVault();
         using var session = Unlocked(fixture);
         using var countdown = new Keypaste.Desktop.Clipboard.ClipboardCountdown(new FakeClipboard(), TimeProvider.System);
+        Assert.True(session.Unlocked!.SetNoteHidden(new EntryName(SentinelGroup, SentinelTitle), "Notes", true));
         Assert.Equal(DeletionOutcome.Recycled, session.Unlocked!.RemoveEntry(new EntryName(SentinelGroup, SentinelTitle)));
 
         using var trash = new TrashViewModel(session, countdown);
@@ -903,9 +904,9 @@ public sealed class SecretHygieneTests
         Assert.Empty(detail.SaveLines);
     }
 
-    /// <summary>A Note opened to read, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
+    /// <summary>A hidden note, Type and rules and the one-time code sheet's code hold nothing once the vault locks.</summary>
     [Fact]
-    public void A_lock_takes_an_opened_note_type_and_rules_and_a_setup_code()
+    public void A_lock_takes_a_hidden_note_type_and_rules_and_a_setup_code()
     {
         using var fixture = new SentinelVault();
         using var session = Unlocked(fixture);
@@ -917,8 +918,7 @@ public sealed class SecretHygieneTests
         var detail = entries.Detail!;
         var token = detail.Fields.Single(field => field.Name == "API_TOKEN");
 
-        detail.OpenNote(token);
-        Assert.Equal(SentinelFieldValue, detail.OpenedNote!.Reveal());
+        Assert.Equal(SentinelFieldValue, token.Reveal());
         detail.OpenTypeAndRules(token);
         detail.BeginSetTotpCommand.Execute(null);
 
@@ -932,7 +932,7 @@ public sealed class SecretHygieneTests
         session.Lock(VaultLockReason.Manual);
         shell.Dispose();
 
-        Assert.Null(detail.OpenedNote);
+        Assert.Null(token.Reveal());
         Assert.Null(detail.TypeAndRules);
         Assert.Equal(string.Empty, detail.SetupCode);
         Assert.All(Surface(detail), text => Assert.DoesNotContain(SentinelFieldValue, text, StringComparison.Ordinal));

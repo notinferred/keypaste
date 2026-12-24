@@ -469,6 +469,8 @@ internal sealed partial class KeePassInterop
             PwEntry? newer = byTime ? VersionOf(mineCurrent ? mine : theirs) : null;
             FieldsToKeep? combination = byTime && !IsReservedEntry(mine, theirs) ? FieldsOnlyTheOlderChanged(mine, theirs, displaced!, newer!) : null;
 
+            HiddenNotes? hiddenNotes = equal || byTime ? MergedHiddenNotes(mine, theirs) : null;
+
             // Each of this copy's versions the file lacks goes after the last version both hold that came before it, so one the file trimmed stays earliest.
             int at = 0;
             foreach (PwEntry version in mine.History)
@@ -515,6 +517,11 @@ internal sealed partial class KeePassInterop
 
             KeepMergedKind(mine.CustomData.Get(ItemKinds.CustomDataKey), theirKind, theirs, equal);
 
+            if (hiddenNotes is { } hidden)
+            {
+                WriteHiddenNotes(theirs, hidden);
+            }
+
             Place(mine, theirs, known);
 
             // Use is not content, so it changes no item: the later access and the larger count are kept whichever version won.
@@ -556,6 +563,36 @@ internal sealed partial class KeePassInterop
                 merged.CustomData.Set(ItemKinds.CustomDataKey, kept);
             }
         }
+
+        /// <summary>
+        /// The hidden notes of two copies that are equal but for a mark a save wrote, or that both changed: one marked in either copy, unless the
+        /// other holds it readable and the latest version both keep had it hidden, so that copy showed it since. A note the other copy renamed
+        /// stays hidden under its new name. A mark this version can't read is kept as it is.
+        /// </summary>
+        private HiddenNotes MergedHiddenNotes(PwEntry mine, PwEntry theirs)
+        {
+            HiddenNotes own = HiddenNotesOf(mine);
+            HiddenNotes other = HiddenNotesOf(theirs);
+            HashSet<string> before = LatestSharedVersion(mine, theirs) is { } shared ? HiddenNotesOf(shared).Names : [];
+            HiddenNotes either = own.With(other);
+
+            either.Names.RemoveWhere(name => before.Contains(name) && (Shows(mine, own, name) || Shows(theirs, other, name)));
+
+            // One both kept hidden and one copy renamed took its mark along there, unless it was shown since.
+            either.Names.UnionWith(own.Names.Except(before, StringComparer.Ordinal).SelectMany(name => RenamedNotes(mine, name, theirs)));
+            either.Names.UnionWith(other.Names.Except(before, StringComparer.Ordinal).SelectMany(name => RenamedNotes(theirs, name, mine)));
+            return either;
+
+            static bool Shows(PwEntry copy, HiddenNotes hidden, string name) => !hidden.Hides(name) && HoldsNote(copy, name);
+        }
+
+        /// <summary>The notes a copy holds that may be this one of the other copy, renamed: the same value under a name only that copy has, this name gone from it.</summary>
+        private static IEnumerable<string> RenamedNotes(PwEntry holder, string name, PwEntry renamer) =>
+            holder.Strings.Get(name) is { IsEmpty: false } value && !renamer.Strings.Exists(name)
+                ? FieldsOf(renamer)
+                    .Where(field => field.Type == FieldType.Note && !holder.Strings.Exists(field.Name) && value.Equals(renamer.Strings.Get(field.Name)!, false))
+                    .Select(field => field.Name)
+                : [];
 
         /// <summary>Whether a later copy keeps this version in its history, so nothing has happened to it since.</summary>
         private bool IsAncestor(PwEntry version, PwEntry later)
@@ -600,8 +637,9 @@ internal sealed partial class KeePassInterop
             // KeePassXC keeps a version without its custom data, so a shared version holding none where either copy holds some says nothing of the hide.
             bool sharedKeepsCustomData = shared.CustomData.Count > 0 || (older.CustomData.Count == 0 && newer.CustomData.Count == 0);
             bool browserHide = sharedKeepsCustomData && !SameBrowserHide(older, shared) && SameBrowserHide(newer, shared);
+            bool hiddenNotes = sharedKeepsCustomData && !HiddenNotesOf(older).SameAs(HiddenNotesOf(shared)) && HiddenNotesOf(newer).SameAs(HiddenNotesOf(shared));
 
-            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide
+            return strings.Count == 0 && attachments.Count == 0 && !tags && kind is null && !icon && !qualityCheck && !browserHide && !hiddenNotes
                 ? null
                 : new FieldsToKeep(older, strings, attachments, tags, kind, icon) { QualityCheck = qualityCheck, BrowserHide = browserHide };
         }
@@ -788,6 +826,7 @@ internal sealed partial class KeePassInterop
             PwEntry copy = entry.CloneDeep();
             copy.CustomData.Remove(_keePassXcStamp);
             copy.CustomData.Remove(ItemKinds.CustomDataKey);
+            copy.CustomData.Remove(_hiddenNotes);
             return copy;
         }
 

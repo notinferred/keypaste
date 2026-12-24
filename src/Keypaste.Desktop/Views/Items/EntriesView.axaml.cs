@@ -28,7 +28,6 @@ internal sealed partial class EntriesView : UserControl
     private EntriesViewModel? _entries;
     private EntryDetailViewModel? _detail;
     private EntryRow? _opened;
-    private Button? _noteOpener;
     private (HeldKeyboard Keyboard, int Row, string? Field)? _held;
 
     public EntriesView()
@@ -60,15 +59,15 @@ internal sealed partial class EntriesView : UserControl
         list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected), DispatcherPriority.Loaded);
     }
 
-    // The row, its eye and its Copy button all belong to the same value.
+    // The row, its eye and its Copy button all belong to the same value. A note's row does too when it reads as text, so Copy there never takes the item's password.
     internal static FieldRow? ProtectedRow(Visual? source)
     {
         var row = source?.FindAncestorOfType<FieldRow>(includeSelf: true);
         return row?.DataContext switch
         {
-            ItemField field when Core.FieldTypes.Of(field.Type).Group != Core.FieldMenuGroup.CanBeShown => row,
+            ItemField field when !field.ShowsText || field.IsMultiline => row,
             GeneratedPasswordRow => row,
-            EntryRevisionRow when row.GetVisualDescendants().OfType<CopyableValue>().Any() => row,
+            EntryRevisionRow when row.GetVisualDescendants().OfType<CopyableValue>().Any(cell => cell.Masked) => row,
             _ => null,
         };
     }
@@ -84,12 +83,13 @@ internal sealed partial class EntriesView : UserControl
         {
             e.Handled = true;
             RowKeys.WaitForRelease(protectedRow, Key.C);
-            if (_window is { IsActive: true } && protectedRow.GetVisualDescendants().OfType<RevealedValue>().Any(value => value.IsEffectivelyVisible && value.IsRevealed))
+            var isReadable = protectedRow.DataContext is ItemField { ShowsText: true, ShowsValue: true };
+            if (_window is { IsActive: true } && (isReadable || protectedRow.GetVisualDescendants().OfType<RevealedValue>().Any(value => value.IsEffectivelyVisible && value.IsRevealed)))
             {
                 var copy = protectedRow.DataContext switch
                 {
-                    ItemField { Type: Core.FieldType.Secret } field => field.CopyValueCommand,
-                    EntryRevisionRow revision => revision.CopyPasswordCommand,
+                    ItemField field when isReadable || field.RevealSource is not null => field.CopyValueCommand,
+                    EntryRevisionRow => protectedRow.GetVisualDescendants().OfType<CopyableValue>().First(cell => cell.Masked).Command,
                     GeneratedPasswordRow kept => kept.CopyCommand,
                     _ => null,
                 };
@@ -618,7 +618,9 @@ internal sealed partial class EntriesView : UserControl
     private void FocusField(string field)
     {
         // Another item can have the same field name by the time the new row is drawn.
-        if (_detail?.Fields.FirstOrDefault(row => row.Name == field) is not { } rebuilt)
+        ItemField? named = field == "Notes" ? _detail?.NotesField : _detail?.Fields.FirstOrDefault(row => row.Name == field);
+
+        if (named is not { } rebuilt)
         {
             return;
         }
@@ -785,60 +787,6 @@ internal sealed partial class EntriesView : UserControl
         if (sender is Popup { Child: Control drawn })
         {
             Dispatcher.UIThread.Post(() => drawn.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(box => box.Name == "MoveQuery")?.Focus(NavigationMethod.Unspecified), DispatcherPriority.Loaded);
-        }
-    }
-
-    /// <summary>Open reveals only the dialog's lines and moves the keyboard inside so Escape reaches Close.</summary>
-    private void OnOpenedNoteShown(object? sender, EventArgs e)
-    {
-        if (sender is Popup { Child: { } child })
-        {
-            _noteOpener = _window?.FocusManager?.GetFocusedElement() as Button;
-            var byKeyboard = _noteOpener?.Classes.Contains(":focus-visible") == true;
-            child.GetVisualDescendants().OfType<RevealedValue>().FirstOrDefault()?.BeginReveal();
-            if (child.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "CloseOpenedNote") is { } close)
-            {
-                if (_noteOpener is FieldActionButton opener)
-                {
-                    RowKeys.ShareReturn(opener, close);
-                }
-
-                close.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
-            }
-        }
-    }
-
-    // Close remains the only Tab stop. Select All reaches the visible lines directly.
-    private static void OnOpenedNoteKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.KeyModifiers is not (KeyModifiers.Meta or KeyModifiers.Control) || e.Key is not (Key.A or Key.C or Key.X))
-        {
-            return;
-        }
-
-        if (e.Key == Key.A && sender is SheetBox sheet
-            && sheet.GetVisualDescendants().OfType<SelectableReveal>().FirstOrDefault() is { IsRevealed: true } note
-            && note.Focus(NavigationMethod.Tab))
-        {
-            note.SelectAll();
-        }
-
-        e.Handled = true;
-    }
-
-    /// <summary>A Note closed by a click outside it drops its lines in the pane too.</summary>
-    private void OnOpenedNoteClosed(object? sender, EventArgs e)
-    {
-        var opener = _noteOpener;
-        _noteOpener = null;
-        if (sender is Popup { DataContext: EntryDetailViewModel { OpenedNote: { } open } })
-        {
-            open.Close.Execute(null);
-        }
-
-        if (opener is { DataContext: EntryFieldRow row } && _detail?.Fields.Contains(row) == true && ReferenceEquals(opener.Command, row.OpenNoteCommand))
-        {
-            opener.Focus(NavigationMethod.Tab);
         }
     }
 }

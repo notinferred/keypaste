@@ -26,6 +26,7 @@ internal sealed class BuiltInField : ItemField
         Type = _storedName is null ? FieldType.OneTimeCode
             : FieldTypes.OfStandard(_storedName) ?? throw new ArgumentOutOfRangeException(nameof(part));
 
+        TypeAndRulesCommand = part == NewItemField.Notes ? new RelayCommand(() => Owner.OpenTypeAndRules(this), () => ShowsValue) : null;
         Refresh();
     }
 
@@ -50,12 +51,15 @@ internal sealed class BuiltInField : ItemField
     {
         NewItemField.Username => Owner.DisplayUsername,
         NewItemField.Url => Owner.DisplayUrl,
+        NewItemField.Notes when !StartsHidden => Owner.DisplayNotes,
         _ => string.Empty,
     };
 
     internal override bool IsEditing => Part != NewItemField.OneTimeCode && Owner.IsEditing;
 
-    internal override bool HasLinesUnder => base.HasLinesUnder || (IsMultiline && IsEditing);
+    internal override bool HideKeptByNewer => IsMultiline && Owner.NotesHideKeptByNewer;
+
+    internal override bool StartsHidden => IsMultiline ? Owner.NotesStartHidden : FieldTypes.Of(Type).StartsHidden;
 
     private bool HasValue => Part switch
     {
@@ -82,7 +86,7 @@ internal sealed class BuiltInField : ItemField
     internal override IRevealSource? RevealSource => Part switch
     {
         NewItemField.Password when ShowsValue => Owner,
-        NewItemField.Notes when ShowsValue => Owner.NotesShown,
+        NewItemField.Notes when ShowsValue && StartsHidden => Owner.NotesShown,
         _ => null,
     };
 
@@ -103,6 +107,8 @@ internal sealed class BuiltInField : ItemField
     };
 
     internal override ICommand? ClickCommand => Part == NewItemField.Url && ShowsValue ? Owner.OpenUrlCommand : null;
+
+    internal override RelayCommand? TypeAndRulesCommand { get; }
 
     internal override EntryTotpRow? Code => Part == NewItemField.OneTimeCode ? Owner.Totp : null;
 
