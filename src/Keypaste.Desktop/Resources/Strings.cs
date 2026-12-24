@@ -937,6 +937,7 @@ public static class Strings
     public static string NoKeysFoundInNotesNoWeakX50d3ee => Manager.GetString("NoKeysFoundInNotesNoWeakX50d3ee", CultureInfo.CurrentUICulture)!;
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
     public static string NoLongerGivesValue => Manager.GetString("NoLongerGivesValue", CultureInfo.CurrentUICulture)!;
+    public static string NoLongerGivesValueWhileTyping => Manager.GetString("NoLongerGivesValueWhileTyping", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInProjects => Manager.GetString("NoProjectYetCreateOneInProjects", CultureInfo.CurrentUICulture)!;
@@ -1078,8 +1079,8 @@ public static class Strings
     public static string QuitWhenClosed => Manager.GetString("QuitWhenClosed", CultureInfo.CurrentUICulture)!;
     public static string Reaches => Manager.GetString("Reaches", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyInTrash => Manager.GetString("ReadOnlyInTrash", CultureInfo.CurrentUICulture)!;
-    public static string ReadOnlyTheVaultFileCantBeWritten => Manager.GetString("ReadOnlyTheVaultFileCantBeWritten", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyTheVaultDiskCantBeWritten => Manager.GetString("ReadOnlyTheVaultDiskCantBeWritten", CultureInfo.CurrentUICulture)!;
+    public static string ReadOnlyTheVaultFileCantBeWritten => Manager.GetString("ReadOnlyTheVaultFileCantBeWritten", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyTheVaultFileIsLocked => Manager.GetString("ReadOnlyTheVaultFileIsLocked", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyTheVaultFolderCantBeWritten => Manager.GetString("ReadOnlyTheVaultFolderCantBeWritten", CultureInfo.CurrentUICulture)!;
     public static string ReadOnlyUntilUpgraded => Manager.GetString("ReadOnlyUntilUpgraded", CultureInfo.CurrentUICulture)!;

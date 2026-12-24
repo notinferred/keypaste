@@ -783,7 +783,10 @@ internal static class UseText
     internal static string HeldWithDifferentValues(int items) => string.Format(CultureInfo.CurrentCulture, Strings.HeldWithDifferentValues, Items(items));
 
     /// <summary>"Resend no longer gives RESEND_API_KEY in this stage, so nothing was shown or copied. Check the list, then try again."</summary>
-    internal static string NoLongerGives(string item, string variable) => string.Format(CultureInfo.CurrentCulture, Strings.NoLongerGivesValue, item, variable);
+    /// <param name="item">The item's title.</param>
+    /// <param name="variable">The variable's name.</param>
+    /// <param name="typing">Whether something half typed keeps the list from being read again, so it can't be checked yet.</param>
+    internal static string NoLongerGives(string item, string variable, bool typing) => string.Format(CultureInfo.CurrentCulture, typing ? Strings.NoLongerGivesValueWhileTyping : Strings.NoLongerGivesValue, item, variable);
 
     /// <summary>"API_KEY expired 2020-01-02 03:04:05Z (work/Stripe). keypaste run refuses it.", each further reason a sentence of its own.</summary>
     /// <param name="problems">One variable's problems, whose reasons each complete a sentence that starts with its name and name the item.</param>

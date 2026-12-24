@@ -111,17 +111,75 @@ public sealed class PickedVariableTests
         }
 
         var stale = Row(project).Variable!;
-        var clash = new EnvClash("billing", "dev", _key, Holders(shell));
-        await shell.Session.WriteAsync(vault => ProjectRecords.Pick(vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry == _spare)), done => done);
+        await PickElsewhereAsync(shell, _spare);
         Assert.Equal(_second, RunUses(shell));
 
         Assert.Null(stale.Reveal());
         Assert.Null(project.RevealedKey);
         await stale.CopyValueCommand.ExecuteAsync(null);
         Assert.Null(shell.Clipboard.Content);
-        Assert.Equal("Mail no longer gives MAIL_KEY in this stage, so nothing was shown or copied. Check the list, then try again.", Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
+        Assert.Equal(NoLongerGives(draft), Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
         Assert.Equal(draft ? "staging" : string.Empty, project.NewProfile);
         Assert.Equal(draft ? "Mail" : "Spare mail", Row(project).Source);
+    });
+
+    /// <summary>A value on screen goes as another item is picked elsewhere, though what is half typed keeps the list from being read again.</summary>
+    [Fact]
+    public Task A_shown_value_hides_when_another_item_is_picked_elsewhere_and_what_is_typed_stays() => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var project);
+        await PickAsync(project, "Mail");
+        Assert.Equal(_first, await ShownAsync(shell));
+        project.BeginAddProfileCommand.Execute(null);
+        project.NewProfile = "staging";
+
+        await shell.Session.WriteAsync(vault => vault.AddTag(_mail, "later"), done => done);
+        shell.Settle();
+        Assert.Equal(_key, project.RevealedKey);
+
+        await PickElsewhereAsync(shell, _spare);
+        shell.Settle();
+
+        Assert.Equal(_second, RunUses(shell));
+        Assert.Null(project.RevealedKey);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<RevealedValue>(), value => value.IsRevealed);
+        Assert.Equal("staging", project.NewProfile);
+    });
+
+    /// <summary>A variable on one item when the list was read gives nothing once another item, or a file, holds it too with another value.</summary>
+    [Theory]
+    [InlineData("picked")]
+    [InlineData("not picked")]
+    [InlineData("a file")]
+    public Task A_row_that_had_one_item_gives_nothing_once_another_holds_it(string added) => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var project, vault => Hold(vault, _mail, _first));
+        project.BeginAddProfileCommand.Execute(null);
+        project.NewProfile = "staging";
+        await shell.Session.WriteAsync(vault => added == "a file" ? AttachKey(vault) : HoldSpare(vault), done => done);
+
+        if (added == "picked")
+        {
+            await PickElsewhereAsync(shell, _spare);
+            Assert.Equal(_second, RunUses(shell));
+        }
+        else
+        {
+            Assert.Equal(EnvOutcome.Unusable, EnvResolution.Resolve(shell.Session.Unlocked!, "billing", "dev", [_key], TimeProvider.System).Outcome);
+        }
+
+        var row = Row(project).Variable!;
+        Assert.Null(row.Reveal());
+        await row.CopyValueCommand.ExecuteAsync(null);
+        Assert.Null(shell.Clipboard.Content);
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        Assert.Equal(NoLongerGives(typing: true), screen.Error);
+        Assert.Equal("staging", project.NewProfile);
+
+        project.CancelAddProfileCommand.Execute(null);
+        Assert.Null(row.Reveal());
+        Assert.Equal(NoLongerGives(typing: false), screen.Error);
+        Assert.NotSame(row, Row(project).Variable);
     });
 
     [Fact]
@@ -282,6 +340,28 @@ public sealed class PickedVariableTests
 
     private static Task PickAsync(EnvProjectViewModel project, string item) =>
         ((IAsyncRelayCommand)Row(project).Holders.Single(holder => holder.Title == item).Pick).ExecuteAsync(null);
+
+    /// <summary>Picks an item as a run's prompt does, without the project's screen.</summary>
+    private static async Task PickElsewhereAsync(RenderedShell shell, EntryName item)
+    {
+        var clash = new EnvClash("billing", "dev", _key, Holders(shell));
+        await shell.Session.WriteAsync(vault => ProjectRecords.Pick(vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry == item)), done => done);
+    }
+
+    private static bool HoldSpare(Vault vault)
+    {
+        Hold(vault, _spare, _second);
+        return true;
+    }
+
+    private static bool AttachKey(Vault vault)
+    {
+        vault.AddEntry(new VaultEntry { GroupPath = _spare.GroupPath, Title = _spare.Title });
+        return vault.AddTag(_spare, "env:billing") && vault.AddAttachment(_spare, _key, new MemoryStream([1, 2, 3]), out _);
+    }
+
+    private static string NoLongerGives(bool typing) =>
+        $"Mail no longer gives MAIL_KEY in this stage, so nothing was shown or copied. {(typing ? "Save or cancel what you're typing" : "Check the list")}, then try again.";
 
     private static IReadOnlyList<EnvHolder> Holders(RenderedShell shell) =>
         EnvMatrix.Build(shell.Session.Unlocked!, "billing", TimeProvider.System).Row(_key)!.Cells.Single(cell => cell.Profile == "dev").Holders;

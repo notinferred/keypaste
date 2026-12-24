@@ -38,24 +38,34 @@ internal sealed partial class EnvProjectViewModel
             ? holders.Select(holder => holder.HeldBy).FirstOrDefault(holder => !IsOwn(holder))
         : null;
 
-    /// <summary>Whether a run still takes the variable from the item its row reads, when several hold it; says so, and gives nothing, when it doesn't.</summary>
-    /// <remarks>A pick made in a run's prompt, or in a terminal, changes it while a form left open keeps this list from being read again.</remarks>
-    private bool StillAnswers(EnvVariableRow row)
+    /// <summary>Whether a value is shown whose item a run no longer takes it from.</summary>
+    internal bool ShowsAnItemThatNoLongerAnswers => Revealed is { } shown && !Answers(shown);
+
+    private bool Answers(EnvVariableRow row)
     {
         using var read = _session.Read();
 
-        if (!row.IsOnSeveral || read.Vault is not { } vault
-            || EnvResolution.Answering(vault, Name, row.Stage).Any(answer => string.Equals(answer.Key, row.Key, StringComparison.Ordinal) && answer.IsSameField(row.Source)))
+        return read.Vault is not { } vault
+            || EnvResolution.Answering(vault, Name, row.Stage).Any(answer => string.Equals(answer.Key, row.Key, StringComparison.Ordinal) && answer.IsSameField(row.Source));
+    }
+
+    /// <summary>Whether a run still takes the variable from the item its row reads; says so, and gives nothing, when it doesn't.</summary>
+    /// <remarks>A pick made in a run's prompt or a terminal, or another item given the variable, changes it while a form left open keeps this list from being read again.</remarks>
+    private bool StillAnswers(EnvVariableRow row)
+    {
+        if (Answers(row))
         {
             return true;
         }
 
-        if (UnsavedDraft is null)
+        var typing = UnsavedDraft is not null;
+
+        if (!typing)
         {
             Reload();
         }
 
-        _report(UseText.NoLongerGives(TitleOf(row.Source.Entry), row.DisplayKey));
+        _report(UseText.NoLongerGives(TitleOf(row.Source.Entry), row.DisplayKey, typing));
         return false;
     }
 

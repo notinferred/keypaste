@@ -2412,11 +2412,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     entries.ShowChangeFromElsewhere();
                     break;
 
-                case IHoldsDraft { UnsavedDraft: not null }:
+                case EnvSetsViewModel env:
+                    env.ShowChangeFromElsewhere();
                     break;
 
-                case EnvSetsViewModel env:
-                    env.Reload();
+                case IHoldsDraft { UnsavedDraft: not null }:
                     break;
 
                 default:
@@ -2623,6 +2623,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (!_disposed && sender is AppVaultSession session)
         {
+            // Whoever made the change, and whether or not the screen reads again: a form open on it holds that off.
+            if (Content is EnvSetsViewModel { OpenProject.ShowsAnItemThatNoLongerAnswers: true })
+            {
+                VaultMoved?.Invoke();
+            }
+
             _updatedAt.Remove(session);
             ReadVaultStatus();
 
@@ -2707,16 +2713,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 entries.ShowChangeFromElsewhere();
                 break;
 
-            // Only the lists, so what is half typed stays.
-            case EnvSetsViewModel { UnsavedDraft: not null } env:
-                env.RefreshProjects();
-                break;
-
-            case IHoldsDraft { UnsavedDraft: not null }:
-                break;
-
             case EnvSetsViewModel env:
-                env.Reload();
+                env.ShowChangeFromElsewhere();
                 break;
         }
     }
