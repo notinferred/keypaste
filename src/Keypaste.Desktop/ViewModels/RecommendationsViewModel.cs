@@ -237,9 +237,16 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         List<string> names = [.. report.Taken.Take(20).Select(EntryName.Shown)];
         var more = report.Taken.Count > names.Count ? string.Create(CultureInfo.InvariantCulture, $", and {report.Taken.Count - names.Count} more") : string.Empty;
-        row.Review = report.Taken.Count == 0
+        var kept = MergeNotice.KeptFromConflictedCopy(report);
+        var taken = report.Taken.Count == 0
             ? "This copy has nothing your vault doesn't. Merging only moves it in with the backups."
             : string.Create(CultureInfo.InvariantCulture, $"{report.Taken.Count} from this copy will come in: {string.Join(", ", names)}{more}. Anything that replaces a value keeps the other in that item's history.");
+        row.Review = (report.Taken.Count, kept) switch
+        {
+            (_, "") => taken,
+            (0, _) => kept,
+            _ => $"{taken} {kept}",
+        };
     }
 
     /// <summary>Merges a copy into the vault's file and moves the copy in with the backups.</summary>
@@ -249,6 +256,11 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         {
             row.Review = null;
             Message = $"Merged {row.Name} and moved it in with this vault's backups.";
+
+            if (merged.Report is { } report && MergeNotice.KeptFromConflictedCopy(report) is { Length: > 0 } kept)
+            {
+                Message = $"{Message} {kept}";
+            }
 
             if (merged.LeftBehind is { } leftBehind)
             {

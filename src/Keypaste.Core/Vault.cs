@@ -478,10 +478,11 @@ public sealed class Vault : IDisposable
     /// and saved under the stale-write check against the file it was opened from.
     /// </param>
     /// <param name="report">What the merge did, by name and never by value, when it merged.</param>
+    /// <param name="forked">Whether this is a conflicted copy, a second file whose own base says nothing of what <paramref name="file"/> had seen.</param>
     /// <returns>Whether it merged, or why not; a refusal changes neither copy.</returns>
     /// <exception cref="ArgumentException"><paramref name="file"/> is this vault.</exception>
     /// <remarks>Lineage comes from the base this vault took of its file when it opened it and at each save since.</remarks>
-    internal VaultMergeOutcome MergeInto(Vault file, out VaultMergeReport? report)
+    internal VaultMergeOutcome MergeInto(Vault file, out VaultMergeReport? report, bool forked = false)
     {
         ArgumentNullException.ThrowIfNull(file);
 
@@ -500,7 +501,7 @@ public sealed class Vault : IDisposable
                 ObjectDisposedException.ThrowIf(file._disposed, file);
                 file.ThrowIfRekeyed();
 
-                var outcome = file._interop.MergeFrom(_interop, _base, out report);
+                var outcome = file._interop.MergeFrom(_interop, _base, out report, forked);
 
                 // What the merge brought back from a copy an earlier keypaste saved is converted too.
                 var converted = outcome == VaultMergeOutcome.Merged && file._interop.ConvertShapes().Changed;
@@ -550,7 +551,7 @@ public sealed class Vault : IDisposable
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
             using var file = Reread(Path, key, _claim, copyOf: this);
-            var merged = copy.MergeInto(file, out var report);
+            var merged = copy.MergeInto(file, out var report, forked: true);
 
             if (merged != VaultMergeOutcome.Merged)
             {

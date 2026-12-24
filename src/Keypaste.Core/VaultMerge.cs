@@ -102,7 +102,7 @@ public sealed record VaultMergeSave(VaultMergeSaveOutcome Outcome, string Reason
 /// so it must be saved; otherwise it is the file as it is.
 /// </param>
 /// <param name="Conflicts">Each item both copies changed, the version not current kept in its history.</param>
-/// <param name="Kept">Each item one copy deleted after the other changed it, kept with that change.</param>
+/// <param name="Kept">Each item one copy deleted with no evidence it had seen the other's change to it, kept with that change.</param>
 /// <param name="RenamedGroups">Each group both copies changed under different names, whose losing name KDBX keeps no history of.</param>
 /// <remarks>Nothing in keypaste's own groups is named.</remarks>
 public sealed record VaultMergeReport(
@@ -126,7 +126,7 @@ public sealed record VaultMergeReport(
 /// <param name="OpenCopyCurrent">Whether the open copy's version is current and the file's in its history; otherwise the reverse.</param>
 public sealed record MergeConflict(EntryName Item, bool OpenCopyCurrent);
 
-/// <summary>An item one copy deleted without seeing the other's change to it, kept with that change.</summary>
+/// <summary>An item one copy deleted with no evidence it had seen the other's change to it, kept with that change.</summary>
 /// <param name="Item">Its name where the copy that changed it held it.</param>
 /// <param name="DeletedInFile">Whether the file deleted it; otherwise the open copy did.</param>
 /// <param name="Recycled">Whether it is kept in the recycle bin rather than where that copy held it.</param>

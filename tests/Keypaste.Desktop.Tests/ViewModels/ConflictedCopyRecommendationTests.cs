@@ -1,3 +1,4 @@
+using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
@@ -47,6 +48,37 @@ public sealed class ConflictedCopyRecommendationTests : IDisposable
 
         Assert.Empty(recommendations.ConflictedCopies);
         Assert.False(File.Exists(Copy));
+    }
+
+    [Fact]
+    public async Task An_item_kept_against_the_copys_deletion_is_named_before_and_after_the_merge()
+    {
+        const string kept = "Deleted in the copy but maybe changed since in this vault, so kept in Trash: work/deploy.";
+        // Ahead of the real clock the fixture's vault is made on, so the item is the last change the two files share.
+        var clock = new ManualClock(DateTimeOffset.UtcNow.AddHours(1));
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password, clock))
+        {
+            vault.AddEntry(new VaultEntry { Title = "deploy", GroupPath = "work", Password = "p" });
+            vault.Save();
+        }
+
+        File.Copy(_fixture.Path_, Copy);
+        clock.Advance(TimeSpan.FromHours(1));
+        using (var copy = ClaimedVault.Open(Copy, TempVault.Password, clock))
+        {
+            Assert.Equal(DeletionOutcome.Recycled, copy.RemoveEntry(new EntryName("work", "deploy"), out var recycled));
+            Assert.True(copy.PurgeRecycled(recycled));
+            copy.Save();
+        }
+
+        using var recommendations = new RecommendationsViewModel(_session, _fixture.Home);
+        var row = new ConflictedCopyRow(recommendations, Copy);
+
+        await recommendations.ReviewAsync(row);
+        Assert.Equal(kept, row.Review);
+
+        await recommendations.MergeAsync(row);
+        Assert.EndsWith(kept, recommendations.Message, StringComparison.Ordinal);
     }
 
     [Fact]

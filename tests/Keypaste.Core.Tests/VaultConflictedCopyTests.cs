@@ -9,6 +9,11 @@ public sealed class VaultConflictedCopyTests : IDisposable
     private const string _password = "correct horse battery staple";
     private const string _work = "work";
 
+    private static readonly EntryName _stripe = new(_work, "stripe");
+
+    // Ahead of the real clock the vault is made on, so every change a test makes on it is later than the vault's first.
+    private readonly ManualClock _clock = new(DateTimeOffset.UtcNow.AddHours(1));
+
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-conflicted-").FullName;
 
     private string VaultPath => Path.Combine(_directory, "vault.kdbx");
@@ -147,6 +152,124 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Assert.Equal(("phone-user", "pc"), (entry.Username, entry.Password));
     }
 
+    /// <summary>
+    /// A conflicted copy's own content says nothing of what the other file had seen, so an edit one device saved survives a permanent
+    /// deletion the other saved without it, whichever was later and whether or not keypaste restarted in between.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public void An_edit_survives_a_deletion_that_never_saw_it(bool editedInVault, bool deletedLater, bool restarted)
+    {
+        var first = ClaimedVault.Open(VaultPath, _password, _clock);
+
+        try
+        {
+            using (var second = ClaimedVault.Open(CopyPath, _password, _clock))
+            {
+                var (editing, deleting) = editedInVault ? (first, second) : (second, first);
+                Action edit = () => { Update(editing, "stripe", "edited"); editing.Save(); };
+                Action delete = () => { Purge(deleting, "stripe"); deleting.Save(); };
+
+                (deletedLater ? edit : delete)();
+                _clock.Advance(TimeSpan.FromHours(1));
+                (deletedLater ? delete : edit)();
+            }
+
+            if (restarted)
+            {
+                first.Dispose();
+                first = ClaimedVault.Open(VaultPath, _password, _clock);
+            }
+
+            var result = first.MergeConflictedCopy(CopyPath, save: true);
+            Assert.Equal(VaultMergeSaveOutcome.Saved, result.Outcome);
+
+            // An edit in the vault stamped after the copy's deletion stays where it is, so nothing is said of it.
+            MergeKeptItem[] kept = editedInVault && !deletedLater ? [] : [new MergeKeptItem(_stripe, DeletedInFile: !editedInVault, Recycled: true)];
+            Assert.Equal(kept, result.Report!.Kept);
+        }
+        finally
+        {
+            first.Dispose();
+        }
+
+        Assert.Equal("edited", PasswordKept("stripe"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_deletion_of_an_item_unchanged_since_the_copies_last_shared_a_change_deletes_it(bool deletedInVault)
+    {
+        ShareAnEditOf("github");
+        Purge(deletedInVault ? VaultPath : CopyPath, "stripe");
+        Change(deletedInVault ? CopyPath : VaultPath, vault => Update(vault, "github", "later"));
+
+        var report = MergeCopy();
+
+        Assert.Null(PasswordKept("stripe"));
+        Assert.Equal("later", PasswordKept("github"));
+        Assert.Empty(report.Kept);
+    }
+
+    /// <summary>Nothing in either file shows the deletion saw the item's last change, so the item is kept in the bin and reported rather than lost.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_deletion_of_the_item_changed_last_before_the_copies_parted_keeps_it_in_the_bin(bool deletedInVault)
+    {
+        ShareAnEditOf("stripe");
+        Purge(deletedInVault ? VaultPath : CopyPath, "stripe");
+
+        var report = MergeCopy();
+
+        Assert.Equal("shared", PasswordKept("stripe"));
+        Assert.Equal(new MergeKeptItem(_stripe, DeletedInFile: deletedInVault, Recycled: true), Assert.Single(report.Kept));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_item_moved_on_one_device_survives_a_deletion_that_never_saw_the_move(bool deletedInVault)
+    {
+        Change(VaultPath, vault => Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "billing", out _)));
+        ShareAnEditOf("github");
+        Change(deletedInVault ? CopyPath : VaultPath, vault => Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(_stripe, "billing", out _)));
+        Purge(deletedInVault ? VaultPath : CopyPath, "stripe");
+
+        var report = MergeCopy();
+
+        Assert.Equal("stripe-0", PasswordKept("stripe"));
+        Assert.Equal("billing", Assert.Single(report.Kept).Item.GroupPath);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_edit_survives_the_deletion_of_its_folder_and_the_folders_other_items_go(bool deletedInVault)
+    {
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => vault.AddEntry(new VaultEntry { Title = "home", GroupPath = "home", Password = "home-0" }));
+        File.Copy(VaultPath, CopyPath, overwrite: true);
+        Change(deletedInVault ? CopyPath : VaultPath, vault => Update(vault, "stripe", "edited"));
+        Change(deletedInVault ? VaultPath : CopyPath, vault =>
+        {
+            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_work));
+            vault.EmptyRecycleBin();
+        });
+
+        var report = MergeCopy();
+
+        Assert.Equal("edited", PasswordKept("stripe"));
+        Assert.Null(PasswordKept("github"));
+        Assert.Equal(_stripe, Assert.Single(report.Kept).Item);
+    }
+
     [Fact]
     public void A_copy_that_opens_with_other_credentials_is_refused_and_left_alone()
     {
@@ -187,5 +310,53 @@ public sealed class VaultConflictedCopyTests : IDisposable
         using var vault = ClaimedVault.Open(path, _password);
         Assert.True(vault.UpdateEntry(new VaultEntry { Title = title, GroupPath = _work, Username = "user", Password = password }));
         vault.Save();
+    }
+
+    private static void Update(Vault vault, string title, string password) =>
+        Assert.True(vault.UpdateEntry(new VaultEntry { Title = title, GroupPath = _work, Username = "user", Password = password }));
+
+    private static void Purge(Vault vault, string title)
+    {
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(_work, title), out var recycled));
+        Assert.True(vault.PurgeRecycled(recycled));
+    }
+
+    private void Purge(string path, string title) => Change(path, vault => Purge(vault, title));
+
+    /// <summary>Opens a file an hour after the last change, changes it, saves and closes it.</summary>
+    private void Change(string path, Action<Vault> change)
+    {
+        _clock.Advance(TimeSpan.FromHours(1));
+        using var vault = ClaimedVault.Open(path, _password, _clock);
+        change(vault);
+        vault.Save();
+    }
+
+    /// <summary>Edits an item in the vault, then makes the copy of it anew, so the edit is the last change both hold.</summary>
+    private void ShareAnEditOf(string title)
+    {
+        Change(VaultPath, vault => Update(vault, title, "shared"));
+        File.Copy(VaultPath, CopyPath, overwrite: true);
+    }
+
+    private VaultMergeReport MergeCopy()
+    {
+        using var open = ClaimedVault.Open(VaultPath, _password, _clock);
+        var result = open.MergeConflictedCopy(CopyPath, save: true);
+        Assert.Equal(VaultMergeSaveOutcome.Saved, result.Outcome);
+        return result.Report!;
+    }
+
+    /// <summary>The password of the one item of a title in the vault's file, restored first when it is in the bin; null when the file holds none.</summary>
+    private string? PasswordKept(string title)
+    {
+        using var vault = ClaimedVault.Open(VaultPath, _password, _clock);
+
+        foreach (var recycled in vault.ReadRecycled().Where(recycled => recycled.Title == title).ToList())
+        {
+            Assert.True(vault.RestoreRecycled(recycled.Id) is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot);
+        }
+
+        return vault.ReadEntries().SingleOrDefault(entry => entry.Title == title)?.Password;
     }
 }

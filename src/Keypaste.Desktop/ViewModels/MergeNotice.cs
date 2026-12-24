@@ -54,16 +54,37 @@ internal static class MergeNotice
         return VaultMergeSave.Refusal(refused.Outcome, refused.Reason);
     }
 
-    /// <summary>The items the open copy had changed and the merge saved.</summary>
-    private static string Carried(IReadOnlyList<EntryName> carried)
+    /// <summary>A sentence for the items of each side that merging a conflicted copy keeps against a deletion; empty for none.</summary>
+    internal static string KeptFromConflictedCopy(VaultMergeReport report)
     {
-        var items = carried.Where(name => !ReservedGroups.IsReserved(name.GroupPath)).ToList();
+        ArgumentNullException.ThrowIfNull(report);
+
+        return string.Join(' ', report.Kept.GroupBy(kept => (kept.DeletedInFile, kept.Recycled)).Select(side =>
+        {
+            var (deleter, changer) = side.Key.DeletedInFile ? ("this vault", "the copy") : ("the copy", "this vault");
+            var place = side.Key.Recycled ? "kept in Trash" : "kept";
+            return $"Deleted in {deleter} but maybe changed since in {changer}, so {place}: {Listed(Named([.. side.Select(kept => kept.Item)]))}.";
+        }));
+    }
+
+    /// <summary>The first items by name, then how many more there are.</summary>
+    private static List<string> Named(List<EntryName> items)
+    {
         List<string> named = [.. items.Take(_named).Select(EntryName.Shown)];
 
         if (items.Count > _named)
         {
             named.Add(items.Count == _named + 1 ? "1 more item" : Invariant($"{items.Count - _named} more items"));
         }
+
+        return named;
+    }
+
+    /// <summary>The items the open copy had changed and the merge saved.</summary>
+    private static string Carried(IReadOnlyList<EntryName> carried)
+    {
+        var items = carried.Where(name => !ReservedGroups.IsReserved(name.GroupPath)).ToList();
+        var named = Named(items);
 
         if (carried.Count > items.Count)
         {
