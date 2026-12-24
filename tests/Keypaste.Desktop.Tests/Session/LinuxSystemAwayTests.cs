@@ -128,20 +128,20 @@ public sealed class LinuxSystemAwayTests
         /// <summary>Completes once keypaste has closed the hold it was given, which is when the read end finds no writer left.</summary>
         internal Task<int> Released(int hold) => Task.Run(() => _holds[hold].ReadByte());
 
-        internal void PrepareForSleep(bool starting) => Signal(Path, "org.freedesktop.login1.Manager", "PrepareForSleep", "b", writer => writer.WriteBool(starting));
+        internal void PrepareForSleep(bool starting) => Signal(Path, "org.freedesktop.login1.Manager", "PrepareForSleep", "b", (ref MessageWriter writer) => writer.WriteBool(starting));
 
         internal void Say(string way)
         {
             switch (way)
             {
                 case "lock":
-                    Signal(_sessionPath, "org.freedesktop.login1.Session", "Lock", null, _ => { });
+                    Signal(_sessionPath, "org.freedesktop.login1.Session", "Lock", null, (ref MessageWriter _) => { });
                     break;
                 case "cinnamon":
-                    Signal("/org/cinnamon/ScreenSaver", "org.cinnamon.ScreenSaver", "ActiveChanged", "b", writer => writer.WriteBool(true));
+                    Signal("/org/cinnamon/ScreenSaver", "org.cinnamon.ScreenSaver", "ActiveChanged", "b", (ref MessageWriter writer) => writer.WriteBool(true));
                     break;
                 default:
-                    Signal(_sessionPath, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as", writer =>
+                    Signal(_sessionPath, "org.freedesktop.DBus.Properties", "PropertiesChanged", "sa{sv}as", (ref MessageWriter writer) =>
                     {
                         writer.WriteString("org.freedesktop.login1.Session");
                         writer.WriteDictionary(new Dictionary<string, VariantValue> { [way == "other hint" ? "IdleHint" : "LockedHint"] = VariantValue.Bool(way != "hint off") });
@@ -151,14 +151,23 @@ public sealed class LinuxSystemAwayTests
             }
         }
 
-        private delegate void Body(MessageWriter writer);
+        // By reference: the writer is a struct, so a copy would leave the message without its body.
+        private delegate void Body(ref MessageWriter writer);
 
         private void Signal(string path, string face, string member, string? signature, Body body)
         {
-            using var writer = _connection.GetMessageWriter();
-            writer.WriteSignalHeader(null, path, face, member, signature);
-            body(writer);
-            Assert.True(_connection.TrySendMessage(writer.CreateMessage()));
+            var writer = _connection.GetMessageWriter();
+
+            try
+            {
+                writer.WriteSignalHeader(null, path, face, member, signature);
+                body(ref writer);
+                Assert.True(_connection.TrySendMessage(writer.CreateMessage()));
+            }
+            finally
+            {
+                writer.Dispose();
+            }
         }
 
         private static Task RequestNameAsync(DBusConnection connection, string name)
