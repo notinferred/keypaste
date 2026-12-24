@@ -28,6 +28,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### New
 
+- **Suggestions:** The sidebar's foot lists Suggestions, with a count, while something worth setting up isn't: unlocking with Touch ID or Windows Hello, the browser extension, an AI tool found on this computer, an import into an almost empty vault, and keys left in notes. Each line's button does it or opens the place that does, and the × hides the line for good; the extension's comes back when keypaste next opens. keypaste finds AI tools without starting them.
 - **Generate password from the keyboard:** On a Mac, `Opt+Cmd+G` opens the generator, as New's menu and the menu bar icon's menu show it.
 - **Duplicate from the keyboard:** `Cmd+D` on a Mac and `Ctrl+D` on Windows and Linux duplicate the chosen item, except while you type in a field or edit the item. The item's ⋯ and right-click menus show these keys and Move to Trash's, `Cmd+Backspace` or `Delete`. Neither key does anything while several items are highlighted.
 - **New field types:** Private key, Certificate, Passkey, File and Reference join Text, Secret, URL, Email, Date, Note, One-time code and Checkbox. A field without a type, such as one another program added or an import brought, gets a type keypaste guesses from its name and value, safe-first, marked as a guess until you confirm it in the app.

@@ -1,0 +1,56 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Suggestions"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Suggestions.SuggestionsView"
+             x:DataType="vm:SuggestionsViewModel">
+
+  <!-- One page with no list beside it: what isn't set up yet, each line with the button that sets it up and an × that hides it. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="place-header">
+      <Grid Classes="place-head" ColumnDefinitions="Auto,*">
+        <ctl:IconTile Name="SuggestionsTile" Classes="plain" Icon="info" />
+        <StackPanel Grid.Column="1" Classes="place-heading">
+          <TextBlock Name="SuggestionsTitle" Classes="place-title" Text="{x:Static res:Strings.Suggestions}" />
+          <TextBlock Classes="caption size-12-5 place-sub" Text="{x:Static res:Strings.WorthALookWheneverYouLike}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Border Classes="place-page">
+        <ctl:BoxedTable VerticalAlignment="Top">
+          <ItemsControl Name="SuggestionRows" ItemsSource="{Binding Rows}" AutomationProperties.Name="{x:Static res:Strings.Suggestions}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <ctl:GroupedRows />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SuggestionRow">
+                <ctl:FieldRow Classes="boxed wide suggestion" AutomationProperties.Name="{Binding Suggestion.Title}">
+                  <Grid Classes="login-row" ColumnDefinitions="Auto,*">
+                    <ctl:IconTile Classes="row-kind" Icon="{Binding Suggestion.Icon}" />
+                    <StackPanel Grid.Column="1" Classes="share-lines">
+                      <TextBlock Name="SuggestionTitle" Classes="cell" Text="{Binding Suggestion.Title}" />
+                      <TextBlock Name="SuggestionDetail" Classes="caption" Text="{Binding Suggestion.Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Suggestion.Detail}" />
+                    </StackPanel>
+                  </Grid>
+                  <ctl:FieldRow.Actions>
+                    <StackPanel Classes="suggestion-actions">
+                      <Button Name="SuggestionAct" Content="{Binding Suggestion.Verb}" Command="{Binding ActCommand}" AutomationProperties.Name="{Binding VerbName}" />
+                      <Button Name="SuggestionHide" Classes="ghost icon" Command="{Binding HideCommand}" ToolTip.Tip="{x:Static res:Strings.Hide}" AutomationProperties.Name="{Binding HideName}">
+                        <ctl:KpIcon Icon="x" />
+                      </Button>
+                    </StackPanel>
+                  </ctl:FieldRow.Actions>
+                </ctl:FieldRow>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ctl:BoxedTable>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

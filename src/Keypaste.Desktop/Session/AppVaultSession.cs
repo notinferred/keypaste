@@ -1264,10 +1264,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         if (outcome == QuickUnlockOutcome.Done)
         {
             RememberQuickUnlockOff(off: false);
+            QuickUnlockChanged?.Invoke(this, EventArgs.Empty);
         }
 
         return outcome;
     }
+
+    /// <summary>Raised, on the thread that made the change, once the person turns quick unlock on or off for the open vault.</summary>
+    internal event EventHandler? QuickUnlockChanged;
+
+    /// <summary>Whether quick unlock is neither on for the open vault nor turned off for it by the person.</summary>
+    internal bool HasNoQuickUnlockChoice => VaultPath is { } path && !KeepsQuickUnlock && !IsQuickUnlockOff(path);
 
     /// <summary>Whether the open vault has a quick unlock copy, so Windows Hello or Touch ID opens it after a lock that allows it.</summary>
     internal bool KeepsQuickUnlock => CanResume(VaultPath);
@@ -1291,6 +1298,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         ForgetQuickUnlock(identity);
         RememberQuickUnlockOff(off: true);
+        QuickUnlockChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void RememberQuickUnlockOff(bool off)

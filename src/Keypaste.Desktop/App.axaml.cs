@@ -41,6 +41,7 @@ using Keypaste.Desktop.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Settings;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Sheets;
@@ -66,6 +67,7 @@ internal sealed partial class App : Application, IDisposable
     private OpenVaults? _vaults;
     private Task? _ending;
     private DesktopPreferences? _preferences;
+    private HiddenSuggestions? _hiddenSuggestions;
     private readonly CaptureWarning _captureWarning = new();
     private CaptureExclusion? _captureExclusion;
     private TermsGate? _terms;
@@ -175,6 +177,7 @@ internal sealed partial class App : Application, IDisposable
         var home = Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable);
 
         _preferences = Preferences ?? new DesktopPreferences(home);
+        _hiddenSuggestions = new HiddenSuggestions(_preferences);
         var preferences = _preferences;
 
         // Before any window shows, so the first one is followed too.
@@ -1751,6 +1754,7 @@ internal sealed partial class App : Application, IDisposable
             Updates = _updates,
             Terms = _terms,
             DroppedEdits = _droppedEdits,
+            HiddenSuggestions = _hiddenSuggestions!,
             Vaults = _vaults,
         };
 
@@ -1758,6 +1762,7 @@ internal sealed partial class App : Application, IDisposable
             new ShellView { DataContext = _shell, Commands = _commands };
 
         _shell.ShowDroppedEdits();
+        _shell.LookForSuggestions();
 
         if (_heldLink is { } held)
         {

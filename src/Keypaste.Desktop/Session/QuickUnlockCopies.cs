@@ -66,6 +66,9 @@ internal sealed class QuickUnlockCopies : IDisposable
     /// <summary>Whether the keys would ask for the computer's login password now in place of a fingerprint.</summary>
     internal bool AsksPasswordNow() => _keys.AsksPasswordNow();
 
+    /// <summary>Whether the keys can be asked now by their own name: Windows Hello, or a fingerprint rather than the Mac's password for Touch ID. Asks the person nothing.</summary>
+    internal bool CanBeOffered() => _keys.IsAvailable() && !_keys.AsksPasswordNow();
+
     /// <summary>How many vaults have a copy kept.</summary>
     internal int Count
     {

@@ -76,7 +76,7 @@ internal sealed class DesktopPreferences
     /// The in-memory copy moves whether or not the write landed: a preference that cannot reach the
     /// disk still holds for this run, and the caller says so rather than pretending it did not
     /// happen. The chosen vault and the local account's vaults are kept as the file has them, because the first unlock,
-    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout, the generator options, the kinds New item made last, whether Terminal's offer was answered and the updater's own records as this copy has them, since a
+    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout, the generator options, the kinds New item made last, whether Terminal's offer was answered, the suggestions hidden and the updater's own records as this copy has them, since a
     /// screen may hold a copy older than it. The agreement to the terms of use is kept as the file has it too, since the CLI
     /// records it behind this copy. A file that does not read whole is replaced.
     /// </remarks>
@@ -93,6 +93,7 @@ internal sealed class DesktopPreferences
             TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
             Window = Current.Window,
             Generator = Current.Generator,
+            HiddenSuggestions = Current.HiddenSuggestions,
             UpdateFound = Current.UpdateFound,
             UpdateInstalled = Current.UpdateInstalled,
         };

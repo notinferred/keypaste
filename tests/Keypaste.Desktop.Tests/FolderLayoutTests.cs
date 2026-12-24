@@ -30,7 +30,7 @@ public sealed partial class FolderLayoutTests
     }
 
     // The features views and view models are grouped by (ARCHITECTURE, Desktop UI).
-    private static readonly string[] _features = ["Shell", "Vaults", "Items", "Search", "Generator", "Settings", "Security", "Agents", "Cards", "Sheets", "Projects"];
+    private static readonly string[] _features = ["Shell", "Vaults", "Items", "Search", "Generator", "Settings", "Security", "Agents", "Cards", "Sheets", "Projects", "Suggestions"];
 
     /// <summary>Views/, ViewModels/ and their tests hold the same feature folders, each one of the agreed features.</summary>
     [Fact]

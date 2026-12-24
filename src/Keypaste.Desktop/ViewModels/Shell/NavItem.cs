@@ -3,7 +3,7 @@ using Keypaste.Desktop.Navigation;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
-/// <summary>A place at the sidebar's foot, Security, Agents or Settings: its icon, its count and, for Agents, its answering status.</summary>
+/// <summary>A place at the sidebar's foot, Suggestions, Security, Agents or Settings: its icon, its count and, for Agents, its answering status.</summary>
 internal sealed partial class NavItem : ObservableObject
 {
     internal NavItem(Destination destination)

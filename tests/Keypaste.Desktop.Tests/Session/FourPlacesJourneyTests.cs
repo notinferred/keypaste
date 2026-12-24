@@ -34,7 +34,7 @@ namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
 /// From the four places, through the app as launch composes it, every act is reached, and the sidebar lists the vault's places, its
-/// projects and its folders, with Security, Agents and Settings at its foot.
+/// projects and its folders, with Suggestions, Security, Agents and Settings at its foot.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -107,12 +107,16 @@ public sealed class FourPlacesJourneyTests
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(root.Content).DataContext);
             DrawnFrame.Capture(main);
 
-            // The sidebar heads the vault in view and lists its places, then Security, Agents and Settings at its foot; there is one search, in the title bar.
+            // The sidebar heads the vault in view and lists its places, then Suggestions, Security, Agents and Settings at its foot; there is one search, in the title bar.
             Assert.Equal(shell.VaultInView.Title, Named<Button>(main, "VaultHeading").GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "VaultTitle").Text);
+            // Suggestions lists at least the import, for so small a vault; how many more depends on this computer.
+            await Until(() => shell.Suggestions.Rows.Count > 0);
+            DrawnFrame.Capture(main);
             var foot = Names(Named<ListBox>(main, "FootNav"));
-            Assert.StartsWith("Security", foot[0], StringComparison.Ordinal);
-            Assert.StartsWith("Agents", foot[1], StringComparison.Ordinal);
-            Assert.Equal(["Settings"], foot[2..]);
+            Assert.StartsWith("Suggestions", foot[0], StringComparison.Ordinal);
+            Assert.StartsWith("Security", foot[1], StringComparison.Ordinal);
+            Assert.StartsWith("Agents", foot[2], StringComparison.Ordinal);
+            Assert.Equal(["Settings"], foot[3..]);
             var sidebar = Names(Named<ListBox>(main, "Nav"));
             Assert.Equal(["All items", "Trash", "Projects", "billing", "Folders", "Work"], sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
