@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
@@ -119,7 +120,7 @@ public sealed class EditingStandardsTests
         var (shell, _) = Editing(name);
         using var _ = shell;
         var box = BoxOf(shell, name);
-        var menu = Assert.IsType<MenuFlyout>(box.ContextFlyout);
+        var menu = Assert.IsType<PointerMenu>(box.ContextFlyout);
         var headers = menu.Items.OfType<MenuItem>().Select(item => item.Header as string).ToList();
 
         Assert.Equal([Resources.Strings.Cut, Resources.Strings.Copy, Resources.Strings.Paste, Resources.Strings.SelectAll], headers);
