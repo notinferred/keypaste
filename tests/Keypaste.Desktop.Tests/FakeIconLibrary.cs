@@ -77,9 +77,12 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var site = request.RequestUri!.AbsolutePath["/v1/".Length..];
+        string? answer;
 
         lock (_gate)
         {
+            // Chosen as it is asked, so a test that then changes Answer changes only the requests after this one.
+            answer = Answer(site);
             _asked.Add(site);
             LastAsked = Clock.GetUtcNow();
             _minute.Enqueue(LastAsked);
@@ -112,7 +115,6 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
             }
         }
 
-        var answer = Answer(site);
         return new HttpResponseMessage(answer switch { null => HttpStatusCode.NotFound, "" => Failure, _ => HttpStatusCode.OK })
         {
             Content = new ByteArrayContent(Encoding.UTF8.GetBytes(answer ?? string.Empty)) { Headers = { ContentType = new MediaTypeHeaderValue("text/plain") } },
