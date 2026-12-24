@@ -157,8 +157,7 @@ internal static class UnshownMacWindow
     private static void MakeCard()
     {
         var main = new MainWindow();
-        IWindowKeyboard keyboard = new MacWindowKeyboard();
-        var card = keyboard.Create(() => new UnlockCardWindow());
+        var card = UnlockCardWindow.MadeFor(new MacWindowKeyboard(), form: null, TimeProvider.System);
         var next = new Window();
 
         Console.WriteLine(JsonSerializer.Serialize(new Made(

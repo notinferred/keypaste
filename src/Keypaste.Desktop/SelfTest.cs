@@ -1,10 +1,13 @@
 using System.Globalization;
+using Avalonia;
 using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Notifications;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.Views.Cards;
 
 namespace Keypaste.Desktop;
 
@@ -14,7 +17,7 @@ namespace Keypaste.Desktop;
 /// </summary>
 /// <remarks>
 /// <para>
-/// It constructs no window, on purpose. A CI runner has no display, and a check that needed one
+/// <see cref="Run"/> constructs no window, on purpose. A CI runner has no display, and a check that needed one
 /// would either be skipped there or dragged behind a virtual X server. What this asserts instead is
 /// the thing a published app binary can break silently: that the vendored KDBX path linked into it
 /// works on this operating system, end to end, on disk. It does NOT prove the Skia and HarfBuzz
@@ -133,6 +136,43 @@ internal static class SelfTest
         finally
         {
             RemoveScratch(scratch, stderr);
+        }
+    }
+
+    /// <summary>
+    /// What <c>--selftest-card</c> runs: the unlock card, made as the app makes it and never shown, which macOS must have made a panel. Only a
+    /// packaged app names the macOS SDK that AppKit makes its windows by. That a shown card gets the keyboard is not asked.
+    /// </summary>
+    internal static int RunCard(TextWriter stdout, TextWriter stderr)
+    {
+        ArgumentNullException.ThrowIfNull(stdout);
+        ArgumentNullException.ThrowIfNull(stderr);
+
+        if (!OperatingSystem.IsMacOS())
+        {
+            stderr.WriteLine("keypaste-app: card check failed: only a Mac makes the unlock card a panel");
+            return 1;
+        }
+
+        try
+        {
+            _ = Program.BuildAvaloniaApp()
+                .With(new MacOSPlatformOptions { ShowInDock = false, DisableDefaultApplicationMenuItems = true })
+                .SetupWithoutStarting();
+
+            if (!MacWindowKeyboard.CanTakeKeyboard(UnlockCardWindow.MadeFor(new MacWindowKeyboard(), form: null, TimeProvider.System)))
+            {
+                stderr.WriteLine("keypaste-app: card check failed: the unlock card is an ordinary window, so what is typed stays in the app in use");
+                return 1;
+            }
+
+            stdout.WriteLine("keypaste-app: the unlock card is a panel");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            stderr.WriteLine($"keypaste-app: card check failed: no window could be made here: {ex.Message}");
+            return 1;
         }
     }
 

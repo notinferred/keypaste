@@ -2097,7 +2097,7 @@ internal sealed partial class App : Application, IDisposable
         NewForm = CardFormFor,
         NewCard = form =>
         {
-            var card = WindowKeyboard.Create(() => new UnlockCardWindow(form, Clock) { Keyboard = WindowKeyboard });
+            var card = UnlockCardWindow.MadeFor(WindowKeyboard, form, Clock);
             card.WatchCapture(_captureWarning);
             _desktop?.MainWindow ??= _window;
             return card;
