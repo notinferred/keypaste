@@ -101,7 +101,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         _opening = false;
     }
 
-    /// <summary>The type the field had when the edit opened, which a looser one chosen now is confirmed against.</summary>
+    /// <summary>The type the field had when the edit opened, which a looser one chosen now is confirmed against, or against a stricter one held on this computer.</summary>
     internal FieldType OpenedType => _openedType;
 
     /// <summary>Only this row can use an approval for its current name and type.</summary>
@@ -498,7 +498,8 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         ? !Value.OpenedWith(Text)
         : Value.ChangedSinceLoad && (_openedText is null || !Value.Holds(_openedText));
 
-    private bool TypeChanged => IsNamed && (Type != _openedType || (_typeChosen && _openedGuessed));
+    /// <summary>Whether Save gives the field the type drawn as the person's own: another one, or the one keypaste had guessed.</summary>
+    internal bool TypeChanged => IsNamed && (Type != _openedType || (_typeChosen && _openedGuessed));
 
     // A template's row the item lacks is offered empty, and left so, Save skips it as it skips an added row left empty.
     private bool IsUntouched => IsNew && (IsTemplate || Name.Trim().Length == 0) && Name.Trim() == (Preset?.Name ?? string.Empty) && !HoldsValue;
@@ -535,7 +536,7 @@ internal sealed partial class EditedFieldRow : ObservableObject, ITypedField, IP
         var value = ComposeValue() ?? (IsNew ? string.Empty : null);
         var protect = IsNew || IsProtected != _openedProtected ? IsProtected : (bool?)null;
 
-        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged || (_typeChosen && _openedGuessed)) ? Type : null, IsTypeGuessed);
+        return new FieldEdit(OpenedName, name, value, protect, IsNamed && (IsNew || TypeChanged) ? Type : null, IsTypeGuessed);
     }
 
     private string? ComposeValue() => !HoldsValue || HiddenReplacement ? null : WritesText ? Text : Value.Compose();

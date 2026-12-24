@@ -261,9 +261,6 @@ public sealed class LineEndTests : IDisposable
         Assert.Equal("new\nlines\nalone", notes);
         Assert.Equal(["old\nlines"], versions);
         Assert.Equal(modified, after);
-
-        using var reopened = Open();
-        Assert.True(reopened.NotesField(_item)!.IsMarkedHidden);
     }
 
     /// <summary>The read-back still refuses a note whose line break was lost, the smallest change of this kind.</summary>

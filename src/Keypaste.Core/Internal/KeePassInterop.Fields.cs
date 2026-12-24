@@ -531,7 +531,8 @@ internal sealed partial class KeePassInterop
         ProtectedString existing = entry.Strings.Get(field.From);
 
         return (field.Value is not null && !string.Equals(existing.ReadString(), field.Value, StringComparison.Ordinal))
-            || (field.Protect is { } protect && protect != existing.IsProtected);
+            || (field.Protect is { } protect && protect != existing.IsProtected)
+            || (field.ShowsNote && HiddenNotesOf(entry).Names.Contains(field.From));
     }
 
     private static IEnumerable<(string Field, string Value)> StandardValues(ItemEdit edit)
