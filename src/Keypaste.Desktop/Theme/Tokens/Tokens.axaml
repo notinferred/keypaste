@@ -710,6 +710,7 @@
   <x:Double x:Key="KpGeneratorValueFontSize">15</x:Double>
   <!-- Three lines of 15 px JetBrains Mono (1.32 em) keep a slider still as the value grows. -->
   <x:Double x:Key="KpGeneratorValueHeight">59.4</x:Double>
+  <Thickness x:Key="KpGeneratorValueBarRoom">0,0,10,0</Thickness>
   <x:Double x:Key="KpGeneratorValueSpacing">2</x:Double>
   <x:Double x:Key="KpGeneratorValueButtonSize">24</x:Double>
   <x:Double x:Key="KpGeneratorValueIconSize">15</x:Double>

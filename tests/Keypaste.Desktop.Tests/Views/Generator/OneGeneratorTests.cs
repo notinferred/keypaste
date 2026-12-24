@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
@@ -292,6 +294,62 @@ public sealed class OneGeneratorTests
         var fewest = Placed(shell, generator, () => generator.WordCount = GeneratorViewModel.MinimumWords, "WordsSlider");
         var most = Placed(shell, generator, () => generator.WordCount = GeneratorViewModel.MaximumWords, "WordsSlider");
         Assert.Equal(fewest, most);
+    });
+
+    /// <summary>The value's scroll bar is the app's own, hidden or kept as the system says, and its room is always kept, so no line moves when it appears.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task The_values_scroll_bar_is_the_apps_and_never_moves_its_lines(bool barsHide) => HeadlessSession.On(() =>
+    {
+        var app = (App)Application.Current!;
+        app.ScrollBarsAutoHide = barsHide;
+        try
+        {
+            using var shell = new RenderedShell("keypaste-one-generator-bar-");
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+            shell.Settle();
+            var box = shell.Named<ScrollViewer>("GeneratedValueBox");
+            var value = shell.Named<RevealedValue>("GeneratedValue");
+            var bar = box.GetVisualDescendants().OfType<ScrollBar>().Single(bar => bar.Orientation == Orientation.Vertical);
+            Assert.False(bar.IsVisible);
+            var room = value.Bounds.Width;
+
+            shell.Shell.GeneratorPopover!.Generator.Length = GeneratorViewModel.MaximumLength;
+            shell.Settle();
+            Assert.True(bar.IsVisible);
+            Assert.Equal(barsHide, bar.AllowAutoHide);
+            Assert.Equal(!barsHide, bar.IsExpanded);
+            Assert.Equal(room, value.Bounds.Width);
+
+            var slider = shell.Named<Slider>("LengthSlider").TranslatePoint(default, shell.Window)!.Value;
+            shell.Hover(bar);
+            shell.Settle();
+            Assert.Equal(room, value.Bounds.Width);
+            Assert.Equal(slider, shell.Named<Slider>("LengthSlider").TranslatePoint(default, shell.Window)!.Value);
+            Assert.True(value.TranslatePoint(new Point(room, 0), box)!.Value.X <= bar.TranslatePoint(default, box)!.Value.X, "the bar covers the value");
+        }
+        finally
+        {
+            app.ScrollBarsAutoHide = true;
+        }
+    });
+
+    [Fact]
+    public Task The_links_start_where_the_settings_do() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-one-generator-links-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Settle();
+        var first = Left(shell.Named<Button>("OpenGeneratorSettings"));
+        var history = Left(shell.Named<Button>("OpenHistoryFromGenerator"));
+        shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+        shell.Settle();
+        var length = Left(shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Text == Resources.Strings.Length));
+        Assert.Equal((length, length, length), (first, history, Left(shell.Named<Button>("OpenMoreSettings"))));
+
+        double Left(Control control) => control.TranslatePoint(default, shell.Window)!.Value.X;
     });
 
     // The slider's top and the card's height once the value is set and drawn, with the value shown in the clear.

@@ -21,7 +21,7 @@
       CheckBox.generator-check     a yes or no setting on its own row
       TextBlock.generator-note     what applying the settings also changes: quiet, at the label size
       TextBlock.generator-error    why the settings make no value: the danger colour at the label size
-      Grid.generator-foot          a link at the start, then Close and Apply or Copy at the end, 6 apart, 10 under the rows
+      Grid.generator-foot          a link at the start, level with the rows, then Close and Apply or Copy at the end, 6 apart, 10 under the rows
       SheetBox.generator-history   the history's sheet, 560 wide
       Border.generator-history-row a kept value: its dots, its item and time, and on hover or focus its eye, Copy and Delete
   -->
@@ -40,7 +40,6 @@
   <Style Selector="Border.generator-value > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorValueSpacing}" />
   </Style>
-  <!-- Its scroll bar stays in view while the value runs past the box. -->
   <Style Selector="Border.generator-preview:focus-within">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
@@ -49,19 +48,20 @@
     <Setter Property="MaxHeight" Value="{StaticResource KpGeneratorValueHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-    <Setter Property="AllowAutoHide" Value="False" />
   </Style>
   <!-- With the settings open it keeps one height, so a slider being dragged stays under the pointer. -->
   <Style Selector="Border.generator-value.settings > Grid > Border.generator-preview > ScrollViewer">
     <Setter Property="Height" Value="{StaticResource KpGeneratorValueHeight}" />
   </Style>
-  <Style Selector="Border.generator-preview > ScrollViewer /template/ ScrollBar">
-    <Setter Property="AllowAutoHide" Value="False" />
+  <!-- The value always leaves its scroll bar's room, also where the system keeps bars in view, so its lines stay as they are when the bar appears. -->
+  <Style Selector="Border.generator-preview > ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.ColumnSpan" Value="2" />
   </Style>
   <Style Selector="Border.generator-preview > ScrollViewer > ctl|SelectableReveal">
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpGeneratorValueFontSize}" />
     <Setter Property="ShownFontSize" Value="{StaticResource KpGeneratorValueFontSize}" />
+    <Setter Property="Margin" Value="{StaticResource KpGeneratorValueBarRoom}" />
     <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -221,6 +221,9 @@
   <Style Selector="Grid.generator-foot">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorFootSpacing}" />
     <Setter Property="Margin" Value="{StaticResource KpGeneratorFootMargin}" />
+  </Style>
+  <Style Selector="Grid.generator-foot > Button.link">
+    <Setter Property="Margin" Value="{StaticResource KpGeneratorRowMargin}" />
   </Style>
 
   <!-- The history: a sheet over the window with its boxed table of kept values. -->
