@@ -669,7 +669,8 @@ internal static class ToolText
     /// <summary>Why a call was refused while the app was still writing its line.</summary>
     internal const string AuditPending = """
         keypaste: DENIED. The app was still recording this request when the bridge stopped waiting.
-        The bridge could not confirm its line in the audit log. Nothing was released or changed.
+        The bridge could not confirm that this request is in the audit log. Nothing was released or
+        changed.
         """;
 
     /// <summary>Why a call was refused when the log could not be written.</summary>

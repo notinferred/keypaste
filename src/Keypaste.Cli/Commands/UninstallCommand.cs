@@ -70,7 +70,7 @@ internal static class UninstallCommand
         {
             if (!claim.HoldsHome)
             {
-                context.Refuse($"{_verb}: can't tell whether the keypaste app is running, since {DoctorCommand.Shown(Path.Combine(home, VaultClaim.DirectoryName))} can't be written. Nothing was changed.");
+                context.Refuse($"{_verb}: can't tell whether the keypaste app is running, since {DoctorCommand.Shown(Path.Combine(home, VaultClaim.DirectoryName))} can't be written. Give yourself write access to it, then run this again. Nothing was changed.");
                 return ExitCode.InternalError;
             }
 

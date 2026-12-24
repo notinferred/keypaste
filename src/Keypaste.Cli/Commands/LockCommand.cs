@@ -91,7 +91,7 @@ internal static class LockCommand
 
             if (await AppKeepsAsync(vault, context, bound.Token))
             {
-                if (!attachment.Answered && !LockedVault.AppListens(vault, context))
+                if (!attachment.Answered && !await LockedVault.AppAnswersAsync(vault, context, bound.Token))
                 {
                     return MayBeOpen(context);
                 }

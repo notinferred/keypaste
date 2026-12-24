@@ -125,6 +125,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// </remarks>
     internal static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(500);
 
+    // Each waits ConnectTimeout for an app that listens nowhere; one that turns the bridge away does so at once.
+    private const int _outOfReachRetries = 3;
+
     /// <summary>How many exchanges this bridge carries at once: the most its agent may have in the waiting line, and one more for a listing or a search.</summary>
     internal const int Lanes = WaitingRequests.MaximumPerAsker + 1;
 
@@ -320,6 +323,12 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
             var withdrawn = withdrawing.Token;
 
             var (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
+
+            // Just after a lock the app still has the vault, saving, and may not listen for requests to wait yet.
+            for (var tries = 0; tries < _outOfReachRetries && outcome == ApproverOutcome.OutOfReach && !withdrawn.IsCancellationRequested; tries++)
+            {
+                (client, attached, outcome) = await AttachedAsync(lane, withdrawn).ConfigureAwait(false);
+            }
 
             // Nothing was sent yet, so a request that finds the app locked waits on its unlock screen and then asks as if it had just come.
             if (outcome == ApproverOutcome.Unreachable && asked is not null && LockedAppName is { } locked)

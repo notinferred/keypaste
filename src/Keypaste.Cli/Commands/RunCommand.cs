@@ -662,7 +662,8 @@ internal static class RunCommand
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
-        if (VaultClaim.HolderOf(home, vaultPath)?.Kind is not (OwnerKind.DesktopApp))
+        // The name as well as the lock, since a container can hide the lock of an app this run can still ask.
+        if (VaultClaim.HolderOf(home, vaultPath)?.Kind is not OwnerKind.DesktopApp && !VaultClaim.AppMayHold(home, vaultPath))
         {
             return null;
         }

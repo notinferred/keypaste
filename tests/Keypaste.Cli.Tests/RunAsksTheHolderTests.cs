@@ -354,6 +354,30 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session", _harness.Err, StringComparison.Ordinal);
     }
 
+    /// <summary>Neither a dead socket where a locked app listens nor a name that can't be read makes a held vault one nobody has.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_held_vault_with_a_dead_socket_or_an_unreadable_name_asks_no_password(bool deadSocket, bool unreadable)
+    {
+        _harness.Prompt.Enqueue(_master);
+
+        using (var held = Hold(OwnerKind.DesktopApp))
+        using (deadSocket ? new LeftSocket(LockedName) : null)
+        {
+            if (unreadable)
+            {
+                File.WriteAllText(Path.Combine(KeypasteHome.Resolve(_harness.Directory), VaultClaim.DirectoryName, held.Vault.Key + ".owner"), string.Empty);
+            }
+
+            _harness.AssertExit(ExitCode.InternalError, Run());
+        }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains("can't reach the keypaste app", _harness.Err, StringComparison.Ordinal);
+    }
+
     /// <summary>A killed app leaves its name behind and its claim is let go of, so it is no holder.</summary>
     [Fact]
     public void The_name_a_killed_app_left_leaves_a_plain_run_to_the_master_password()
@@ -365,6 +389,7 @@ public sealed class RunAsksTheHolderTests : IDisposable
         var left = File.ReadAllText(name);
         held.Dispose();
         File.WriteAllText(name, left);
+        using var socket = OperatingSystem.IsWindows() ? null : new LeftSocket(LockedName);
 
         _harness.AssertExit(0, Run());
 

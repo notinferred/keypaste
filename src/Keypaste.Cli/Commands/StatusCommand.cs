@@ -53,7 +53,7 @@ internal static class StatusCommand
 
         writer.WriteLine($"keypaste {CoreInfo.Version}");
         Row(writer, style, "vault", Vault(writer, vault));
-        Row(writer, style, "open in", [[OpenIn(owner, scope.Home)]]);
+        Row(writer, style, "open in", [[OpenIn(writer, owner, scope.Home)]]);
         Row(writer, style, "AI tools", Tools(tools));
         writer.WriteLine($"{style.Paint(writer, Tone.Accent, style.Glyph(writer, Mark.Prompt))} {NextStep(vault, owner, tools)}");
         return ExitCode.Success;
@@ -125,17 +125,23 @@ internal static class StatusCommand
         return said;
     }
 
-    private static string OpenIn(OwnerReading owner, string? home) => owner.Answer switch
+    private static string OpenIn(TextWriter writer, OwnerReading owner, string? home) => owner.Answer switch
     {
         OwnerAnswer.Unlocked => $"{OwnerReading.Holder(owner.Kind)}, unlocked",
         OwnerAnswer.Locked => $"{OwnerReading.Holder(owner.Kind)}, locked",
-        OwnerAnswer.NothingListening => KeypasteHome.Using(home) is { } used ? $"nothing {used}" : "nothing",
+        OwnerAnswer.NothingListening => string.IsNullOrEmpty(home) ? "nothing" : NothingIn(writer, home),
         OwnerAnswer.OutOfReach => $"cannot tell: {ApproverEndpoint.OutOfReach}",
         OwnerAnswer.NoVault => "nothing, as no vault is chosen",
         OwnerAnswer.OtherVault => "a keypaste process with another vault open",
         OwnerAnswer.InvalidPipe => $"cannot tell: {ApproverEndpoint.EnvironmentVariable} is not a pipe name keypaste accepts",
         _ => $"{OwnerReading.Holder(owner.Kind)}, not answering",
     };
+
+    private static string NothingIn(TextWriter writer, string home)
+    {
+        const string Before = $"nothing using {KeypasteHome.EnvironmentVariable}=";
+        return Before + Fitted(writer, DoctorCommand.Shown(KeypasteHome.Resolve(home), int.MaxValue), Before.Length);
+    }
 
     private static List<List<string>> Tools(IReadOnlyList<ToolReading> tools)
     {
@@ -196,10 +202,10 @@ internal static class StatusCommand
         }
     }
 
-    /// <summary>The path, or its start and end around an ellipsis when it would pass the eightieth column on its own.</summary>
-    private static string Fitted(TextWriter writer, string path)
+    /// <summary>The path, or its start and end around an ellipsis when it would pass the eightieth column with the <paramref name="before"/> columns ahead of it.</summary>
+    private static string Fitted(TextWriter writer, string path, int before = 0)
     {
-        var room = _width - _underValue.Length;
+        var room = _width - _underValue.Length - before;
 
         if (path.Length <= room)
         {

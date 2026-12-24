@@ -9,6 +9,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
@@ -174,6 +175,13 @@ internal static class AgentsCommand
             context.Refuse(
                 $"{verb}: this would give {shown} more than it gets now, which holds only once you allow it in the keypaste app, "
                 + $"and {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault unlocked")} to ask you. Unlock the vault in the keypaste app, then run this again.");
+            return ExitCode.InternalError;
+        }
+
+        // An app that answered as locked can still hold the vault, unlocking it or saving after a lock, and its sealed rules then stand.
+        if (VaultClaim.AppMayHold(home, vaultPath))
+        {
+            context.Refuse($"{verb}: the keypaste app still has this vault, so nothing was changed; make this change in the app");
             return ExitCode.InternalError;
         }
 

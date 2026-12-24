@@ -38,9 +38,9 @@ internal static class HookCommand
     /// <summary>How long a load waits for the person's answers: the load's own prompt, and for each missing variable another stage's offer and the value prompt.</summary>
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((Core.Approval.ApprovalLimits.MaximumWindowSeconds * ((2 * Core.Ownership.SessionValues.MaximumAskedPerRequest) + 1)) + 15);
 
-    /// <summary>How long reaching the approver and asking whether a grant stands may take.</summary>
     private const string _outOfReach = $"{ApproverEndpoint.OutOfReach}; `keypaste doctor` says what to do";
 
+    /// <summary>How long reaching the approver and asking whether a grant stands may take.</summary>
     private static readonly TimeSpan _checkBound = TimeSpan.FromSeconds(5);
 
     private static readonly Argument<string> _shell = Syntax.Operand("shell", "zsh, bash, fish or pwsh");

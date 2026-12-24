@@ -1,5 +1,4 @@
 using Keypaste.Core.Home;
-using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Cli;
@@ -25,10 +24,12 @@ internal static class LockedVault
         return token is not null;
     }
 
-    /// <summary>Whether the app listens for <paramref name="vaultPath"/> while locked on it.</summary>
+    /// <summary>Whether the app takes connections for <paramref name="vaultPath"/> while locked on it.</summary>
     /// <param name="vaultPath">The vault.</param>
     /// <param name="context">The terminal.</param>
-    internal static bool AppListens(string vaultPath, CliContext context) => ApproverEndpoint.MayListen(NameFor(vaultPath, context));
+    /// <param name="cancellationToken">Ends the attempt.</param>
+    internal static ValueTask<bool> AppAnswersAsync(string vaultPath, CliContext context, CancellationToken cancellationToken) =>
+        VaultConnection.LockedAppAnswersAsync(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable)), vaultPath, cancellationToken);
 
     /// <summary>Ends an unlock of <paramref name="vaultPath"/> under way in the app, for <c>keypaste lock</c>.</summary>
     /// <param name="vaultPath">The vault.</param>

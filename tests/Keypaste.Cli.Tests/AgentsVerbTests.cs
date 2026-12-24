@@ -3,6 +3,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -264,6 +265,63 @@ public sealed class AgentsVerbTests : IDisposable
 
         Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
         Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>A socket a crash left where a locked app listens is no app within reach, so the claim still counts.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_and_a_dead_socket_for_a_locked_one_nothing_is_written()
+    {
+        var before = WrittenRules();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+        using var left = new LeftSocket(LockedAppEndpoint.NameFor(held.Vault));
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>An app within reach that is still unlocking the vault, or saving after a lock, holds it: its sealed rules are not replaced here.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_still_unlocking_it_nothing_is_written()
+    {
+        var before = WrittenRules();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+        using var app = LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(held.Vault), held.Vault, new WaitingToUnlock(TimeProvider.System), _ => { }, _ => { }, TimeProvider.System);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.Contains("the keypaste app still has this vault, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>What a crashed app leaves, its name, its freed claim and its sockets, holds nobody back.</summary>
+    [Fact]
+    public void With_only_what_a_crashed_app_left_a_change_for_less_is_written()
+    {
+        var before = WrittenRules();
+        var held = _harness.HoldAsTheApp();
+        var name = Path.Combine(Home, VaultClaim.DirectoryName, held.Vault.Key + ".owner");
+        var said = File.ReadAllText(name);
+        held.Dispose();
+        File.WriteAllText(name, said);
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var left = new LeftSocket(pipe);
+        using var leftLocked = new LeftSocket(LockedAppEndpoint.NameFor(held.Vault));
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.NotEqual(before, File.ReadAllText(Rules.Path));
+    }
+
+    private string WrittenRules()
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Allow, "claude-code"), seal: null, out var problem), problem);
+        return File.ReadAllText(Rules.Path);
     }
 
     /// <summary>The list shows each agent's own rules and the answers kept for it, each by the key forget takes.</summary>

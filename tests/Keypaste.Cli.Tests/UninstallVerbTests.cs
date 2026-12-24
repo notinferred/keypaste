@@ -391,7 +391,7 @@ public sealed class UninstallVerbTests : IDisposable
             claim.IsReadOnly = false;
         }
 
-        Assert.Contains($"keypaste uninstall: can't tell whether the keypaste app is running, since {folder} can't be written. Nothing was changed.", _harness.Err, StringComparison.Ordinal);
+        Assert.Contains($"keypaste uninstall: can't tell whether the keypaste app is running, since {folder} can't be written. Give yourself write access to it, then run this again. Nothing was changed.", _harness.Err, StringComparison.Ordinal);
         Assert.True(File.Exists(_places.ManifestFile(HostBrowser.Chrome)));
         Assert.Equal((0, 0), (_link.Unlinks, _login.Disables));
     }

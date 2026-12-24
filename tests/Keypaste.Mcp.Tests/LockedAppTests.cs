@@ -436,6 +436,26 @@ public sealed class LockedAppTests
         Assert.Equal(0, app.Starts);
     }
 
+    /// <summary>For a moment after a lock the app still has the vault, saving, and doesn't listen yet: a request then waits on its unlock screen as a later one does.</summary>
+    [Fact]
+    public async Task AnAppThatListensAMomentAfterItsLock_HoldsTheRequestThatCameBefore()
+    {
+        await using var harness = WithNobodyHoldingTheVault();
+        var client = await harness.StartAsync();
+        Assert.True(VaultClaim.TryAcquire(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath, OwnerKind.DesktopApp, out var held, out _));
+        using var claim = held;
+        var waiting = new WaitingToUnlock(TimeProvider.System);
+
+        var asking = client.CallToolAsync(ToolText.CredentialToolName, Credential, cancellationToken: Token).AsTask();
+        await Task.Delay(ApproverConnection.ConnectTimeout * 1.5, Token);
+        Assert.False(asking.IsCompleted, "the request was refused before the app listened");
+        using var app = Listen(harness.LockedAppName!, harness, waiting, TimeProvider.System);
+
+        await Eventually.HoldsAsync(() => waiting.Waiting.Count == 1, _wait, "the request never waited on the unlock screen");
+        waiting.Refuse(waiting.Waiting[0].Token);
+        await asking;
+    }
+
     /// <summary>
     /// An app that is there and turns the bridge away, with the vault unlocked or locked in it, or has the vault and listens nowhere (null): every way of asking is refused saying so,
     /// never that no app has the vault, with no second app started and nothing named that an agent could act on.

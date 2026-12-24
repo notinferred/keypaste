@@ -67,7 +67,9 @@ public sealed class StatusTests : IDisposable
         Assert.Equal(2, vault.Count);
         AssertShows(_harness.VaultPath, vault[0]);
         Assert.Equal("chosen in the app or with keypaste use", vault[1]);
-        Assert.Equal($"nothing using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]}", Said("open in"));
+        const string before = $"nothing using {KeypasteHome.EnvironmentVariable}=";
+        Assert.StartsWith(before, Said("open in"), StringComparison.Ordinal);
+        AssertShows(_harness.Environment[KeypasteHome.EnvironmentVariable]!, Said("open in")[before.Length..]);
         Assert.Equal("Cursor connected", Said("AI tools"));
         Assert.Equal("› open the keypaste app and unlock your vault", Step());
         Assert.Empty(_harness.Err);
@@ -277,6 +279,24 @@ public sealed class StatusTests : IDisposable
         var shown = Pieces("vault")[0];
         Assert.Contains("…", shown, StringComparison.Ordinal);
         AssertShows(path, shown);
+    }
+
+    [Fact]
+    public void A_long_home_keeps_its_start_and_end_within_eighty_columns()
+    {
+        Healthy();
+        var home = Path.Combine(_harness.Directory, new string('h', 120));
+        _harness.Environment[KeypasteHome.EnvironmentVariable] = home;
+        _harness.Environment[VaultLocation.EnvironmentVariable] = _harness.VaultPath;
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run());
+
+        Assert.All(_harness.Out.Split(Environment.NewLine), line => Assert.True(line.Length <= 80, $"{line.Length} columns: {line}"));
+        const string before = $"nothing using {KeypasteHome.EnvironmentVariable}=";
+        var shown = Said("open in");
+        Assert.StartsWith(before, shown, StringComparison.Ordinal);
+        Assert.Contains("…", shown, StringComparison.Ordinal);
+        AssertShows(home, shown[before.Length..]);
     }
 
     [Fact]
