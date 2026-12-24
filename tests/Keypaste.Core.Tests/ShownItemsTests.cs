@@ -158,11 +158,14 @@ public sealed class ShownItemsTests : IDisposable
     [Fact]
     public async Task Every_line_of_one_set_carries_one_request_and_a_refused_set_names_its_items()
     {
+        var billing = new EntryName("work", "Billing portal");
+        Add(billing, _site);
+        _vault.Save();
         await using var owner = Serve();
         await using var client = await AttachedAsync(owner);
         var set = new SetRequest
         {
-            Items = [new("work/Stripe live", "password"), new("work/GitHub", "password")],
+            Items = [new("work/Stripe live", "password"), new("work/Billing portal", "password")],
             Reason = "reconcile the payouts",
             Exposure = ["**"],
             ClientName = "claude-code",
@@ -180,7 +183,7 @@ public sealed class ShownItemsTests : IDisposable
         Assert.Equal(3, lines.Count);
         Assert.Equal(lines[0].GetProperty("request").GetString(), lines[1].GetProperty("request").GetString());
         Assert.NotEqual(lines[0].GetProperty("request").GetString(), lines[2].GetProperty("request").GetString());
-        Assert.Equal(IdsOf([_stripe, _github]), lines[2].GetProperty("items").EnumerateArray().Select(item => item.GetString()!));
+        Assert.Equal(IdsOf([_stripe, billing]), lines[2].GetProperty("items").EnumerateArray().Select(item => item.GetString()!));
     }
 
     [Fact]
