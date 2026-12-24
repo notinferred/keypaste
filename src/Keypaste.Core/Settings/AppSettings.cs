@@ -743,7 +743,7 @@ public sealed record AppSettings
 
             if (appearance is not null || settings.ReduceTransparency)
             {
-                writer.BlankLine().Table(AppearanceSectionName).Number(ReduceTransparencyKey, settings.ReduceTransparency ? 1 : 0, "1 draws the desktop's sidebar solid on macOS");
+                writer.BlankLine().Table(AppearanceSectionName).Number(ReduceTransparencyKey, settings.ReduceTransparency ? 1 : 0, "1 draws the app's window on a plain ground, nothing showing through");
 
                 if (appearance is not null && !TryWrite(writer, appearance.Pairs.Where(pair => !string.Equals(pair.Key, ReduceTransparencyKey, StringComparison.Ordinal))))
                 {

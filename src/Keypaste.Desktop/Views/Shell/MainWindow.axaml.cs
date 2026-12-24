@@ -162,11 +162,12 @@ internal sealed partial class MainWindow : Window
     /// <summary>The clock the unlock screen's fade is let go by; a test gives one it moves itself.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
 
-    /// <summary>Asks macOS for its vibrancy behind the rail and the sidebar, unless the person reduced transparency; elsewhere the window stays solid.</summary>
+    /// <summary>Asks macOS for its vibrancy behind the rail and the sidebar, unless the person reduced transparency, which also takes the banner away; elsewhere the window stays solid.</summary>
     internal void AskForVibrancy(bool reduceTransparency)
     {
         var wanted = OperatingSystem.IsMacOS() && !reduceTransparency;
         TransparencyLevelHint = wanted ? [WindowTransparencyLevel.AcrylicBlur] : [WindowTransparencyLevel.None];
+        Backdrop.IsVisible = !reduceTransparency;
         ShowVibrancy();
     }
 

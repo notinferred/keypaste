@@ -46,6 +46,19 @@ public sealed class LargeWindowTests
         Assert.Equal(width, panes.Max(pane => pane.Item2.Right), 0.5);
     });
 
+    [Fact]
+    public Task Reduce_transparency_takes_the_banner_away_and_turning_it_off_brings_it_back() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-plain-ground-");
+        var backdrop = shell.Named<WindowBackdrop>("Backdrop");
+
+        shell.Window.AskForVibrancy(reduceTransparency: true);
+        Assert.False(backdrop.IsVisible);
+
+        shell.Window.AskForVibrancy(reduceTransparency: false);
+        Assert.True(backdrop.IsVisible);
+    });
+
     private static Rect Placed(RenderedShell shell, Control control) =>
         new(control.TranslatePoint(default, shell.Window)!.Value, control.Bounds.Size);
 }

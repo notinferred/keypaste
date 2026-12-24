@@ -55,6 +55,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Reduce transparency takes the picture away:** On a Mac, Settings › General › Reduce transparency now also draws the window on a plain ground, without the picture behind it.
 - **Paired browsers in Settings:** Settings › Browser says how long ago each paired browser was last used, "used yesterday", with the moment in its tooltip, and lists only the browsers on this computer.
 - **A crash report reads line by line:** Diagnostics › View sets out what keypaste would send one value a line, where it was one unbroken block.
 - **A refused update says why once:** When keypaste refuses a download, the notice says why in one line and Settings › About says the version is available, where both gave the same long reason. Update now is gone for a file that was refused; Check for updates stays in reach and downloads it afresh. Once you close the notice, Settings gives the reason and Open keypaste.com.

@@ -102,7 +102,7 @@
   <data name="OnThisMac" xml:space="preserve"><value>On this Mac</value></data>
   <data name="OnThisPc" xml:space="preserve"><value>On this PC</value></data>
   <data name="ReduceTransparency" xml:space="preserve"><value>Reduce transparency</value></data>
-  <data name="ReduceTransparencyHelp" xml:space="preserve"><value>Draws the sidebar solid instead of showing the desktop through it.</value></data>
+  <data name="ReduceTransparencyHelp" xml:space="preserve"><value>Draws the window on a plain ground, with no picture behind it and nothing of the desktop showing through.</value></data>
   <data name="RemoveFromFavorites" xml:space="preserve"><value>Remove from Favorites</value></data>
   <data name="Security" xml:space="preserve"><value>Security</value></data>
   <data name="ServerPlace" xml:space="preserve"><value>Server</value></data>
