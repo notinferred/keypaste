@@ -648,7 +648,9 @@ internal static partial class ScreenDrawing
 
             if (sample.Strip is { } sentence && updates is null)
             {
-                DrawAccess(shell, session, sample, sentence);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
             }
 
             if (NewItemOf(sample) is null && sample.Fields?.FirstOrDefault(field => field.Editing) is { } edited)
@@ -1302,19 +1304,6 @@ internal static partial class ScreenDrawing
             await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
             return ApprovalAnswer.Denied;
         }
-    }
-
-    /// <summary>An agent holding access until lock, to the items of each project the sidebar draws with the agent mark.</summary>
-    private static void DrawAccess(ShellViewModel shell, AppVaultSession session, DrawnSample sample, string sentence)
-    {
-        var marked = (sample.Sidebar ?? []).Where(place => place is { Section: "Projects", Agent: true }).Select(place => place.Place).ToList();
-        using var read = session.Read();
-        SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Items), read.Vault!.ReadTags()
-            .Where(item => item.Tags.Any(tag => marked.Any(project => tag.StartsWith(Tag(project), StringComparison.Ordinal))))
-            .Select(item => item.Name.Uuid).OfType<string>().ToHashSet(StringComparer.Ordinal));
-        SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
-        SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
-        SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
     }
 
     /// <summary>

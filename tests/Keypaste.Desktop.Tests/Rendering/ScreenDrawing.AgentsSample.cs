@@ -224,7 +224,7 @@ internal static partial class ScreenDrawing
                 agents.Refresh();
                 WindowInput.Drain();
                 ShowAgent(agents, sample);
-                ShowStrip(shell, session, sample);
+                ShowStrip(shell, sample);
                 _steps.GetValueOrDefault(id)?.Show?.Invoke(new Drawing(sample, window, shell, session, clipboard, clock, directory));
                 WindowInput.Drain();
 
@@ -526,11 +526,13 @@ internal static partial class ScreenDrawing
     }
 
     // The access strip's sentence, as the drawing words it.
-    private static void ShowStrip(ShellViewModel shell, AppVaultSession session, DrawnSample sample)
+    private static void ShowStrip(ShellViewModel shell, DrawnSample sample)
     {
         if (sample.Strip is { } sentence)
         {
-            DrawAccess(shell, session, sample, sentence);
+            SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
+            SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
+            SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
         }
     }
 }

@@ -207,6 +207,7 @@ internal sealed partial class ShellView : UserControl
         Size("KpSideRuleMargin", padding);
         Size("KpPlaceIconMargin", gap);
         Size("KpPlaceCountMargin", gap);
+        Size("KpPlaceMarkMargin", gap);
 
         void Size(string key, double narrow)
         {

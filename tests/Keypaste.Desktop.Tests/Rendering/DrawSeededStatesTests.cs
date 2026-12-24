@@ -147,7 +147,6 @@ public sealed class DrawSeededStatesTests
             }
 
             Assert.Equal("env/service/.env", Assert.Single(list.Rows, row => row.HasAgentMark).Path);
-            Assert.False(Assert.Single(shell.SidebarRows.OfType<ProjectRow>()).HasAgentMark, "an agent's past use is marked in the sidebar, where the mark means it has access");
             Assert.Equal("Accounts/First", list.Selected!.Path);
             checkedFrame = true;
         });

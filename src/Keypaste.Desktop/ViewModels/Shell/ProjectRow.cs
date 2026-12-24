@@ -19,10 +19,6 @@ internal sealed record ProjectRow(string Name, int Count)
     /// <summary>How many entries it holds, as the sidebar shows it: nothing for a project being made, which holds none yet.</summary>
     internal string CountText => UseText.Count(Count, hideZero: true);
 
-    /// <summary>Whether an agent holds access to one of the project's items, as Agents says of the whole vault.</summary>
-    internal bool HasAgentMark { get; init; }
-
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
-    public override string ToString() =>
-        string.Join(", ", new[] { Name, HasAgentMark ? Strings.AnAgentHasAccess : string.Empty, CountText }.Where(part => part.Length > 0));
+    public override string ToString() => CountText.Length > 0 ? $"{Name}, {CountText}" : Name;
 }

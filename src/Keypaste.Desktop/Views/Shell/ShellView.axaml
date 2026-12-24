@@ -298,12 +298,10 @@
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
                   <Panel>
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
                       <ctl:KpIcon Classes="place-icon" Icon="box" />
                       <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <Border Grid.Column="2" Classes="agent-mark place-mark" IsVisible="{Binding HasAgentMark}"
-                              ToolTip.Tip="{x:Static res:Strings.AnAgentHasAccess}" AutomationProperties.Name="{x:Static res:Strings.AnAgentHasAccess}" />
-                      <TextBlock Grid.Column="3" Classes="place-count" Text="{Binding CountText}" />
+                      <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
                     </Grid>
                     <projects:ProjectNameEdit DataContext="{Binding Renaming}" Count="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).CountText, FallbackValue={x:Null}}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
                   </Panel>
@@ -360,10 +358,7 @@
                   <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:SectionRow">
-                  <Panel Classes="rail-tile">
-                    <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
-                    <Border Name="RailProjectsMark" Classes="agent-mark rail-mark" IsVisible="{Binding HasAgentMark}" />
-                  </Panel>
+                  <ctl:KpIcon Classes="rail-icon" Icon="{Binding Icon}" />
                 </DataTemplate>
               </ListBox.DataTemplates>
             </ListBox>

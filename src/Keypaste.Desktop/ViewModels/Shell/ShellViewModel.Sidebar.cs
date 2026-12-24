@@ -160,19 +160,14 @@ internal sealed partial class ShellViewModel
         static object? Uncounted(object? row) => row switch
         {
             PlaceRow place => place with { Count = string.Empty },
-            ProjectRow project => project with { Count = 0, HasAgentMark = false },
+            ProjectRow project => project with { Count = 0 },
             FolderRow folder => folder with { Items = 0 },
-            SectionRow section => section with { HasAgentMark = false },
             _ => row,
         };
     }
 
     /// <summary>The rows the rail draws: each place, and each group's label standing for the projects or folders under it.</summary>
-    internal IReadOnlyList<object> RailRows =>
-    [
-        .. SidebarRows.Where(row => row is PlaceRow or SectionRow)
-            .Select(row => row is SectionRow { IsPlace: true } projects ? projects with { HasAgentMark = Projects.Any(project => project.HasAgentMark) } : row),
-    ];
+    internal IReadOnlyList<object> RailRows => [.. SidebarRows.Where(row => row is PlaceRow or SectionRow)];
 
     /// <summary>The vault's projects, by name, with how many entries each holds.</summary>
     internal IReadOnlyList<ProjectRow> Projects
@@ -189,16 +184,6 @@ internal sealed partial class ShellViewModel
             OnPropertyChanged();
             RebuildSidebar();
         }
-    }
-
-    private IReadOnlyList<ProjectRow> ProjectRows()
-    {
-        // Agents reach one vault, and a copy of it opened beside it holds the same UUIDs.
-        var held = ReferenceEquals(_itemsVault.Session, _session) ? AccessStrip.Items : null;
-        return [.. _listedProjects.Select(project => new ProjectRow(project.Name, project.Items.Count)
-        {
-            HasAgentMark = project.Items.Any(item => item.Uuid is { } uuid && held?.Contains(uuid) == true),
-        })];
     }
 
     /// <summary>The sidebar row for where the shell is, or null on a place the sidebar does not list. Choosing a row goes there.</summary>
@@ -285,9 +270,9 @@ internal sealed partial class ShellViewModel
     {
         get => SelectedSidebarRow switch
         {
-            ProjectRow => RailRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
-            null when _current.Kind == DestinationKind.EnvSets && ShowsItemsPlace => RailRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
-            FolderRow => RailRows.OfType<SectionRow>().FirstOrDefault(row => !row.IsPlace),
+            ProjectRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
+            null when _current.Kind == DestinationKind.EnvSets && ShowsItemsPlace => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => row.IsPlace),
+            FolderRow => SidebarRows.OfType<SectionRow>().FirstOrDefault(row => !row.IsPlace),
             var row => row,
         };
         set
@@ -948,8 +933,7 @@ internal sealed partial class ShellViewModel
             projects = listed;
         }
 
-        _listedProjects = [.. projects.Select(project => (project.Name, (IReadOnlyList<EntryName>)[.. project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid))]))];
-        _projects = ProjectRows();
+        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid)).Count()))];
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

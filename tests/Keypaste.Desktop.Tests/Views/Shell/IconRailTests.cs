@@ -316,46 +316,6 @@ public sealed class IconRailTests
         Assert.Contains(Resources.Strings.AnAgentHasAccess, ToolTip.GetTip(row) as string, StringComparison.Ordinal);
     });
 
-    /// <summary>A project says an agent has access while one holds it to an item of its own, and stops when the access ends.</summary>
-    [Fact]
-    public Task A_project_draws_the_agent_mark_while_an_agent_holds_access_to_one_of_its_items() => HeadlessSession.On(async () =>
-    {
-        await using var agents = await AgentsFirstLevelTests.Agents.StartAsync(arrange: vault =>
-        {
-            Assert.True(vault.AddTag(vault.ReadEntries().Select(EntryName.Of).Single(name => name.Title == "example"), "env:billing"));
-            vault.AddEntry(new VaultEntry { Title = "other", Password = "p" });
-            Assert.True(vault.AddTag(new EntryName(string.Empty, "other"), "env:site"));
-        });
-        using var shell = new ShellViewModel(agents.Authority.Session, agents.Fixture.Home, agents.Authority, clock: agents.Clock);
-        var view = new ShellView { DataContext = shell };
-        agents.Window.Content = view;
-        ProjectRow[] Marked() => [.. shell.SidebarRows.OfType<ProjectRow>().Where(row => row.HasAgentMark)];
-
-        Assert.NotNull((await agents.RequestAsync("password"))?.Value);
-        RenderedShell.Drain();
-        Assert.Empty(Marked());
-
-        agents.Person.AlwaysAllows = true;
-        Assert.NotNull((await agents.RequestAsync("password"))?.Value);
-        RenderedShell.Drain();
-        var billing = Assert.Single(Marked());
-        Assert.Equal("billing", billing.Name);
-        Assert.Contains(Resources.Strings.AnAgentHasAccess, billing.ToString(), StringComparison.Ordinal);
-        var row = view.FindControl<ListBox>("Nav")!.ContainerFromItem(billing)!;
-        Assert.True(row.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("agent-mark")).IsEffectivelyVisible);
-
-        // The rail folds the projects into one icon, which carries their mark.
-        agents.Window.Width = 800;
-        RenderedShell.Drain();
-        var mark = view.FindControl<ListBox>("RailNav")!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "RailProjectsMark" && border.DataContext is SectionRow { IsPlace: true });
-        Assert.True(mark.IsEffectivelyVisible);
-
-        shell.AccessStrip.EndCommand.Execute(null);
-        RenderedShell.Drain();
-        Assert.Empty(Marked());
-        Assert.DoesNotContain(shell.RailRows.OfType<SectionRow>(), section => section.HasAgentMark);
-    });
-
     [Fact]
     public Task The_rail_shows_a_refusal_beside_access_that_lasts_until_lock() => HeadlessSession.On(async () =>
     {

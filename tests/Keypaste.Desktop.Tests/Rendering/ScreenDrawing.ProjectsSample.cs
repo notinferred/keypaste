@@ -401,7 +401,9 @@ internal static partial class ScreenDrawing
 
             if (sample.Strip is { } sentence)
             {
-                DrawAccess(shell, session, sample, sentence);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.Sentence), sentence);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.OffersEnd), true);
+                SetDrawnState(shell.AccessStrip, nameof(AccessStripViewModel.IsShown), true);
             }
 
             WindowInput.Drain();

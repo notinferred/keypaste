@@ -354,10 +354,6 @@
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <!-- An agent line: the mark, 8, then who, when and how often, its words giving way at the line's end. -->
-  <!-- The turned mark's corner reaches past the lines' edge. -->
-  <Style Selector="ItemsControl.agent-lines">
-    <Setter Property="ClipToBounds" Value="False" />
-  </Style>
   <Style Selector="DockPanel.agent-line > Border.agent-mark">
     <Setter Property="Margin" Value="{StaticResource KpAgentLineMark}" />
     <Setter Property="VerticalAlignment" Value="Center" />

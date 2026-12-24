@@ -53,19 +53,13 @@ internal sealed partial class AccessStripViewModel : ObservableObject
     [ObservableProperty]
     internal partial bool OffersEnd { get; private set; }
 
-    /// <summary>The UUIDs of the items an agent holds access to, as hex.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlySet<string> Items { get; private set; } = new HashSet<string>();
-
     /// <summary>Reads who holds access again.</summary>
     internal void Refresh()
     {
-        var held = _held();
-        var agents = held.Select(answer => answer.Agent).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var agents = _held().Select(answer => answer.Agent).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         _agent = agents.Count == 1 ? agents[0] : null;
         var saved = _agent is null ? 0 : _savedRules(_agent);
 
-        Items = held.Select(answer => answer.Item).ToHashSet(StringComparer.OrdinalIgnoreCase);
         IsShown = agents.Count > 0;
         OffersEnd = _agent is not null;
         Sentence = agents.Count switch

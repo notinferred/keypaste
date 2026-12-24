@@ -935,6 +935,7 @@
   <Thickness x:Key="KpSegmentedInset">2</Thickness>
   <Thickness x:Key="KpPlaceIconMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpPlaceCountMargin">8,0,0,0</Thickness>
+  <Thickness x:Key="KpPlaceMarkMargin">0,0,8,0</Thickness>
   <Thickness x:Key="KpRailMarkMargin">0,6,6,0</Thickness>
   <x:Double x:Key="KpSegmentedFontSize">12</x:Double>
   <CornerRadius x:Key="KpSegmentedCornerRadius">12</CornerRadius>
