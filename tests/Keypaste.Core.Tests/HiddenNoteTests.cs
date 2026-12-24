@@ -6,6 +6,7 @@ using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Online;
 using Keypaste.Core.Requests;
+using Keypaste.Core.Upgrades;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -361,6 +362,46 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.Equal(_value, there.ReadField(_item, "Minutes"));
         Assert.True(fields["Minutes"].IsMarkedHidden);
         Assert.False(fields["Other"].IsMarkedHidden);
+    }
+
+    /// <summary>Renamed and rewritten on the other copy, it can't be told from a new note, so it is readable under its new name.</summary>
+    [Fact]
+    public void AMerge_CannotFollowAHiddenNote_TheOtherCopyRenamedAndRewrote()
+    {
+        File.Copy(VaultPath, OtherPath);
+        using var here = Open();
+        using var there = Open(OtherPath);
+        Assert.True(here.SetNoteHidden(_item, _custom, hidden: true));
+        here.Save();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        there.EditItem(_item, new ItemEdit { Fields = [new FieldEdit(_custom, "Minutes", "rewritten")] });
+        there.Save();
+
+        Assert.Equal(VaultMergeOutcome.Merged, here.MergeInto(there, out _));
+
+        Assert.False(FieldTypes.StartsHidden(there.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
+    }
+
+    /// <summary>Another program's rename leaves the field without a type, and its protection keeps it masked before and after keypaste types it.</summary>
+    [Fact]
+    public void AHiddenNote_AnotherProgramRenamed_StaysMasked()
+    {
+        using (var vault = Open())
+        {
+            Assert.True(vault.SetNoteHidden(_item, _custom, hidden: true));
+            vault.Save();
+        }
+
+        InFile(VaultPath, entry =>
+        {
+            entry.Strings.Set("Minutes", entry.Strings.Get(_custom)!);
+            entry.Strings.Remove(_custom);
+        });
+
+        using var renamed = Open();
+        Assert.True(FieldTypes.StartsHidden(renamed.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
+        VaultUpgrade.Run(renamed);
+        Assert.True(FieldTypes.StartsHidden(renamed.Fields(_item)!.Single(field => field.Name == "Minutes"), ItemKind.Login));
     }
 
     /// <summary>Both copies held it hidden and one showed it, then renamed it: it is shown.</summary>
