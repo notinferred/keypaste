@@ -48,6 +48,28 @@ public sealed class VaultClaimTests : IDisposable
         }
     }
 
+    /// <summary>Only a claim held now by something other than a keypaste command says the app may have the vault open; the look leaves the claim free to take.</summary>
+    [Fact]
+    public void The_app_may_hold_a_vault_only_while_its_claim_is_held()
+    {
+        Assert.False(VaultClaim.AppMayHold(_home, Vault()));
+
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var app, out _));
+        var name = Path.Combine(_home, VaultClaim.DirectoryName, app.Vault.Key + ".owner");
+        var left = File.ReadAllText(name);
+        Assert.True(VaultClaim.AppMayHold(_home, Vault()));
+        Assert.False(VaultClaim.AppMayHold(_home, Vault("other.kdbx")));
+        app.Dispose();
+        Assert.False(VaultClaim.AppMayHold(_home, Vault()));
+
+        File.WriteAllText(name, left);
+        Assert.False(VaultClaim.AppMayHold(_home, Vault()));
+
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.CommandLine, out var command, out _));
+        Assert.False(VaultClaim.AppMayHold(_home, Vault()));
+        command.Dispose();
+    }
+
     /// <summary>
     /// The claim 1.0.0's <c>keypaste approve</c> wrote names a kind this keypaste no longer has: it names nobody, so nothing
     /// routes to it, and the lock it holds still keeps every other claim out.

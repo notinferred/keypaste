@@ -96,10 +96,11 @@ public sealed class LockedAppEndpoint : IDisposable
     /// <summary>Asks the app listening on <paramref name="name"/> to end an unlock of its vault under way.</summary>
     /// <param name="name">From <see cref="NameFor"/>.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <param name="outOfReach">Told when an app is there and this process could not reach it, so an unlock may be under way still.</param>
     /// <returns>
     /// Whether it ended one: false too when no app answered or it doesn't know the request, and null when it took the request and said nothing.
     /// </returns>
-    public static async Task<bool?> LockAsync(string name, CancellationToken cancellationToken)
+    public static async Task<bool?> LockAsync(string name, CancellationToken cancellationToken, Action? outOfReach = null)
     {
         if (!Ipc.ApproverEndpoint.MayListen(name))
         {
@@ -107,7 +108,7 @@ public sealed class LockedAppEndpoint : IDisposable
         }
 
         var sent = false;
-        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true).ConfigureAwait(false);
+        var reply = await EndpointLines.ExchangeAsync(name, _connectBound, _lineBound + _lineBound, new JsonObject { ["kind"] = "lock" }, cancellationToken, sent: () => sent = true, outOfReach: outOfReach).ConfigureAwait(false);
         return reply is null ? sent ? null : false : reply["locked"] is JsonValue value && value.TryGetValue<bool>(out var locked) && locked;
     }
 

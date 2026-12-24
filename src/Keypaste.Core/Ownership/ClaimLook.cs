@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 namespace Keypaste.Core.Ownership;
 
 /// <summary>
-/// Whether another open file holds a claim file's exclusive lock, found without taking any lock, so a look never makes a claim being
-/// taken at that moment fail.
+/// Whether another open file holds a claim file's exclusive lock, found without taking any lock, so on macOS and Linux a look never makes
+/// a claim being taken at that moment fail.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -13,6 +13,10 @@ namespace Keypaste.Core.Ownership;
 /// <c>flock</c> lock, since both share one lock list there, and opening the file through libc's <c>open</c> takes none; <c>lockf</c>
 /// rather than <c>fcntl</c>, whose variadic argument a P/Invoke can't pass on Apple silicon. On Linux the two are apart, so the look
 /// reads <c>/proc/locks</c> for a <c>FLOCK</c> write lock on the file's device and inode, in up to four reads.
+/// </para>
+/// <para>
+/// Windows shows a file held with no sharing only by refusing to open it, so the look opens it for an instant, sharing everything. A
+/// claim taken in that instant would be refused, so on Windows a caller looks only where a claim is likely held (<see cref="VaultClaim.AppMayHold"/>).
 /// </para>
 /// <para>
 /// <c>DllImport</c> rather than <c>LibraryImport</c> for the reason <c>ChildContainment</c> gives. A look that cannot read the lock
@@ -30,6 +34,9 @@ internal static class ClaimLook
     // The errors macOS's lockf F_TEST gives when another open file holds the lock: EAGAIN and EACCES.
     private const int _wouldBlock = 35;
     private const int _accessDenied = 13;
+
+    // Windows' ERROR_SHARING_VIOLATION, as the runtime gives it.
+    private const int _sharingViolation = unchecked((int)0x80070020);
 
     /// <summary>Whether another open file holds <paramref name="path"/>'s exclusive lock.</summary>
     /// <param name="path">The claim file.</param>
@@ -54,7 +61,7 @@ internal static class ClaimLook
         {
             return OperatingSystem.IsMacOS() ? LookOnMac(path)
                 : OperatingSystem.IsLinux() ? LookOnLinux(path, readLocks)
-                : ClaimState.Unknown;
+                : LookOnWindows(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
         {
@@ -140,6 +147,23 @@ internal static class ClaimLook
         }
 
         return false;
+    }
+
+    private static ClaimState LookOnWindows(string path)
+    {
+        try
+        {
+            using var free = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return ClaimState.Free;
+        }
+        catch (FileNotFoundException)
+        {
+            return ClaimState.Free;
+        }
+        catch (IOException ex) when (ex.HResult == _sharingViolation)
+        {
+            return ClaimState.Held;
+        }
     }
 
     // libc reads a path as UTF-8 ending in a zero byte.

@@ -182,6 +182,29 @@ public sealed class VaultClaim : IDisposable
         return Holder(Path.Combine(home, DirectoryName, VaultIdentity.Of(home, vaultPath).Key + ".owner"));
     }
 
+    /// <summary>Whether the keypaste app may have a vault open, by its claim's lock, for a command that found no app listening for it.</summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <param name="vaultPath">The vault.</param>
+    /// <returns>
+    /// True while the claim is held by anything but a keypaste command, or when the look can't tell; false for a name a crashed app
+    /// left, whose lock the system let go of.
+    /// </returns>
+    /// <remarks>
+    /// The app holds the claim whether or not it could listen, or listens where this process looks. The name is read first, so on
+    /// Windows, where a look could refuse a claim taken in the same instant, no claim file is opened that names no holder.
+    /// </remarks>
+    public static bool AppMayHold(string home, string vaultPath)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(home);
+        ArgumentException.ThrowIfNullOrEmpty(vaultPath);
+
+        var claim = Path.Combine(home, DirectoryName, VaultIdentity.Of(home, vaultPath).Key);
+
+        return File.Exists(claim + ".owner")
+            && Holder(claim + ".owner")?.Kind != OwnerKind.CommandLine
+            && ClaimLook.Look(claim + ".lock") != ClaimState.Free;
+    }
+
     /// <summary>Every holder the claims in <paramref name="home"/> name, as each named itself, for display and for finding an owner to ask.</summary>
     /// <param name="home">keypaste's home directory.</param>
     /// <returns>The holders, by their claim's file name; none when the folder cannot be read.</returns>

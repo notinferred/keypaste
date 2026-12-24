@@ -1,7 +1,10 @@
 using System.CommandLine;
+using System.Diagnostics;
 using Keypaste.Cli.Styling;
 using Keypaste.Core;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
+using Keypaste.Core.Ownership;
 
 namespace Keypaste.Cli.Commands;
 
@@ -11,10 +14,15 @@ namespace Keypaste.Cli.Commands;
 /// printed about a vault that is still being served, and the verb asks nothing more on a connection the
 /// lock is closing. With the vault locked in the app, the verb also ends an unlock of it under way, whose key is
 /// being checked or whose Windows Hello or Touch ID question waits, which would otherwise open it a moment later.
+/// An app the verb cannot reach is a failure, never "nothing to lock", since its vault may be open: one that refuses the connection, or
+/// one that holds the vault's claim and is not listening where the verb looks.
 /// </remarks>
 internal static class LockCommand
 {
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds(10);
+
+    // The app gives the claim back a moment after it locks, once the times each login was used are saved.
+    private static readonly TimeSpan _claimWait = TimeSpan.FromSeconds(3);
 
     internal static CliVerb Command { get; } = new(
         "lock",
@@ -51,7 +59,8 @@ internal static class LockCommand
         using var bound = new CancellationTokenSource(_answerBound);
 
         // Asked before the owner is looked for, so an unlock answered between the two is found open.
-        var ended = await LockedVault.EndUnlockAsync(vault, context, bound.Token);
+        var outOfReach = false;
+        var ended = await LockedVault.EndUnlockAsync(vault, context, () => outOfReach = true, bound.Token);
 
         if (ended == true)
         {
@@ -68,10 +77,20 @@ internal static class LockCommand
                 return ExitCode.InternalError;
             }
 
+            if (outOfReach || attachment.OutOfReach)
+            {
+                return MayBeOpen(context);
+            }
+
             if (ended is null)
             {
                 context.Refuse("keypaste lock: the keypaste app did not answer");
                 return ExitCode.InternalError;
+            }
+
+            if (await AppKeepsAsync(vault, context, bound.Token))
+            {
+                return MayBeOpen(context);
             }
 
             context.Stderr.WriteLine($"  nothing to lock: the keypaste app does not have {vault} unlocked");
@@ -89,6 +108,31 @@ internal static class LockCommand
         }
 
         return Locked(vault, context);
+    }
+
+    /// <summary>Whether the app holds the vault's claim and doesn't let go of it within <see cref="_claimWait"/>.</summary>
+    private static async Task<bool> AppKeepsAsync(string vault, CliContext context, CancellationToken cancellationToken)
+    {
+        var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
+        var asked = Stopwatch.GetTimestamp();
+
+        while (VaultClaim.AppMayHold(home, vault))
+        {
+            if (cancellationToken.IsCancellationRequested || Stopwatch.GetElapsedTime(asked) >= _claimWait)
+            {
+                return true;
+            }
+
+            await Task.Delay(50, CancellationToken.None);
+        }
+
+        return false;
+    }
+
+    private static int MayBeOpen(CliContext context)
+    {
+        context.Refuse("keypaste lock: can't reach the keypaste app, so the vault may still be open; lock it in the app");
+        return ExitCode.InternalError;
     }
 
     private static int Locked(string vault, CliContext context)

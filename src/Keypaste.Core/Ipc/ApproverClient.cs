@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Security.Principal;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
@@ -92,19 +93,35 @@ public sealed class ApproverClient : IAsyncDisposable
         CancellationToken cancellationToken,
         TimeProvider? clock = null)
     {
-        ArgumentNullException.ThrowIfNull(pipeName);
-
-        return await ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false) is { } pipe
-            ? new ApproverClient(pipe, clock ?? TimeProvider.System)
-            : null;
+        var (client, _) = await ConnectAsync(pipeName, timeout, cancellationToken, clock).ConfigureAwait(false);
+        return client;
     }
 
-    /// <summary>Connects to an owner's pipe as <see cref="TryConnectAsync"/> does, or reports that nothing answered.</summary>
+    /// <summary>Connects as <see cref="TryConnectAsync"/> does, and tells an approver this process could not reach from no approver at all.</summary>
+    /// <param name="pipeName">From <see cref="ApproverEndpoint.Resolve"/>.</param>
+    /// <param name="timeout">How long to wait for the approver to answer the door.</param>
+    /// <param name="cancellationToken">Cancels the attempt.</param>
+    /// <param name="clock">As for <see cref="TryConnectAsync"/>.</param>
+    /// <returns>A connected client; or null, with whether something is there that refused this process or did not take its connection.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="pipeName"/> is null.</exception>
+    public static async ValueTask<(ApproverClient? Client, bool OutOfReach)> ConnectAsync(
+        string pipeName,
+        TimeSpan timeout,
+        CancellationToken cancellationToken,
+        TimeProvider? clock = null)
+    {
+        ArgumentNullException.ThrowIfNull(pipeName);
+
+        var (pipe, outOfReach) = await ConnectPipeAsync(pipeName, timeout, cancellationToken).ConfigureAwait(false);
+        return (pipe is null ? null : new ApproverClient(pipe, clock ?? TimeProvider.System), outOfReach);
+    }
+
+    /// <summary>Connects to an owner's pipe as <see cref="ConnectAsync"/> does.</summary>
     /// <param name="pipeName">The pipe.</param>
     /// <param name="timeout">How long to wait for it to answer the door.</param>
     /// <param name="cancellationToken">Cancels the attempt.</param>
-    /// <returns>The connected pipe, or null.</returns>
-    internal static async ValueTask<NamedPipeClientStream?> ConnectPipeAsync(
+    /// <returns>The connected pipe; or null, with whether something is there that this process could not reach.</returns>
+    internal static async ValueTask<(NamedPipeClientStream? Pipe, bool OutOfReach)> ConnectPipeAsync(
         string pipeName,
         TimeSpan timeout,
         CancellationToken cancellationToken)
@@ -127,15 +144,19 @@ public sealed class ApproverClient : IAsyncDisposable
                 TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
                 TaskScheduler.Default).ConfigureAwait(false);
 
-            return pipe;
+            return (pipe, false);
         }
+        // SocketException: a socket that refuses this process on macOS or Linux; none there, or one a crash left, runs out of time instead.
         // ArgumentOutOfRangeException: a socket path too long for this system (ApproverEndpoint.SocketPathProblem), which nothing can listen on.
-        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or SocketException or ArgumentOutOfRangeException)
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
-            return null;
+            return (null, ex is UnauthorizedAccessException or SocketException || (ex is TimeoutException && EveryInstanceIsTaken(pipeName)));
         }
     }
+
+    /// <summary>Whether a connect that ran out of time found the pipe there with no connection free, which only Windows can tell from nothing there.</summary>
+    private static bool EveryInstanceIsTaken(string pipeName) => OperatingSystem.IsWindows() && ApproverEndpoint.MayListen(pipeName);
 
     private static void ConnectWithin(
         NamedPipeClientStream pipe,
