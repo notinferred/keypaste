@@ -388,6 +388,31 @@ public sealed class SecretHygieneTests
         }
     }
 
+    /// <summary>Trash rows of one name hold the username, else the website's host, that tells each from the others, and no other value.</summary>
+    [Fact]
+    public void Trash_rows_of_one_name_hold_only_what_tells_them_apart()
+    {
+        using var fixture = new SentinelVault();
+        using var session = Unlocked(fixture);
+        var vault = session.Unlocked!;
+        var name = new EntryName(SentinelGroup, SentinelTitle);
+        Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(name));
+
+        foreach (var url in new[] { "https://twin.example", "https://robot:" + SentinelPassword + "@robot.example" })
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = SentinelGroup, Title = SentinelTitle, Username = "twin", Password = SentinelPassword, Url = url, Notes = SentinelNotes });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(name));
+        }
+
+        var rows = vault.ReadRecycled();
+        Assert.Equal(["", SentinelUsername, "twin.example"], rows.Select(row => row.Tell).OrderBy(tell => tell!.Length == 0 ? 0 : tell == SentinelUsername ? 1 : 2));
+
+        foreach (var text in rows.SelectMany(Surface))
+        {
+            Assert.All([SentinelPassword, SentinelUrl, SentinelNotes], sentinel => Assert.DoesNotContain(sentinel, text, StringComparison.Ordinal));
+        }
+    }
+
     /// <summary>A deleted item open in Trash holds what the item pane shows in the clear, and never a value it hides.</summary>
     [Fact]
     public void An_open_trash_item_never_holds_a_hidden_value()
