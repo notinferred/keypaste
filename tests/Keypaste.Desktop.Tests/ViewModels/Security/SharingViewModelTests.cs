@@ -9,7 +9,9 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views.Security;
 using Xunit;
@@ -68,7 +70,7 @@ public sealed class SharingViewModelTests : IDisposable
 
     private AccountSignIn SignIn() => new(new AccountClient(_server), new AccountStore(_vault.Home), _polls);
 
-    private SharingViewModel Sheet(EntryName what) => new(
+    private SharingViewModel Sheet(EntryName what, TermsGate? terms = null) => new(
         _session,
         _countdown,
         new ShareService(
@@ -79,7 +81,8 @@ public sealed class SharingViewModelTests : IDisposable
             () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
         _toasts.Add,
         what: what,
-        account: SignIn());
+        account: SignIn(),
+        terms: terms);
 
     private static readonly EntryName _stripe = new("env/acme-api", "STRIPE_KEY");
 
@@ -106,6 +109,52 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.True(ShareLink.TryParse(sheet.Link!, out var id, out var key));
         Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, [], out var payload, out var refusal), refusal);
         Assert.Equal([(name, "the-one-shared")], payload.Fields.Select(field => (field.Name, field.Value)));
+    }
+
+    /// <summary>A sheet closed while the terms are asked has wiped its passphrase, so agreeing then makes no link rather than one that opens without it.</summary>
+    [Fact]
+    public async Task A_sheet_closed_while_the_terms_are_asked_makes_no_link()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var terms = new TermsGate(new DesktopPreferences(_vault.Home)) { Ask = (_, _, _) => answer.Task };
+        var sheet = Sheet(_stripe, terms);
+        await Until(() => sheet.FieldChoices.Count > 0);
+        sheet.PassphraseChoice = SharePassphraseChoice.Generated;
+        var making = sheet.CreateCommand.PressAsync();
+
+        sheet.Dispose();
+        answer.SetResult(true);
+        await making;
+
+        Assert.Empty(_server.Shares);
+    }
+
+    /// <summary>While Try again makes the link, Create and Return make no second one.</summary>
+    [Fact]
+    public async Task Create_waits_while_Try_again_runs()
+    {
+        using var sheet = Sheet(_stripe);
+        await Until(() => sheet.FieldChoices.Count > 0);
+        sheet.PassphraseChoice = SharePassphraseChoice.Generated;
+        var passphrase = sheet.Passphrase.Compose();
+        _server.Unreachable = true;
+        await sheet.CreateCommand.PressAsync();
+        Assert.True(sheet.CanRetry, sheet.Error);
+        _server.Unreachable = false;
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+
+        var again = sheet.RetryCommand.PressAsync();
+        Assert.False(sheet.CreateCommand.CanExecute(null));
+        Assert.True(sheet.CreateCommand.IsRunning, "the button does not say a link is being made");
+        Assert.False(sheet.RetryCommand.CanExecute(null));
+        held.SetResult();
+        await again;
+
+        Assert.True(sheet.CreateCommand.CanExecute(null));
+        Assert.Null(sheet.Error);
+        Assert.Equal(passphrase, sheet.MadePassphrase.Compose());
+        Assert.Single(_server.Shares);
     }
 
     /// <summary>With every field unchecked there is nothing to share, so no link is made.</summary>
@@ -386,9 +435,16 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Null(screen.PassphraseRule);
         Assert.True(screen.CreateCommand.CanExecute(null));
 
-        Type("\u0416");
-        Assert.Equal("Use only Latin letters, digits, spaces and punctuation.", screen.PassphraseRule);
-        Assert.False(screen.CreateCommand.CanExecute(null));
+        // A letter outside Latin, then a no-break space, which looks like one that is allowed.
+        foreach (var refused in "\u0416\u00a0")
+        {
+            Type($"{refused}");
+            Assert.Equal("Use only Latin letters, digits, spaces and punctuation, with no hidden characters.", screen.PassphraseRule);
+            Assert.False(screen.CreateCommand.CanExecute(null));
+            screen.Passphrase.Clear();
+            Type("a passphrase of twenty");
+            Assert.Null(screen.PassphraseRule);
+        }
 
         screen.PassphraseChoice = SharePassphraseChoice.None;
         Assert.False(screen.Passphrase.HasValue);

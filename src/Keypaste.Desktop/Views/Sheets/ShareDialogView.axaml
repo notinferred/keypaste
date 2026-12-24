@@ -59,10 +59,13 @@
             <ctl:BoxedTable Classes="in-sheet">
               <ctl:GroupedRows>
                 <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.Link}">
-                  <SelectableTextBlock x:Name="SharedLink"
-                                       Classes="cell mono wraps"
-                                       AutomationProperties.Name="{x:Static res:Strings.ShareLink}"
-                                       Text="{Binding Link}" />
+                  <!-- Drawn as a secret is, since the link can open the item by itself: a screen reader gets its name, and Copy link copies it. -->
+                  <ctl:SelectableReveal x:Name="SharedLink"
+                                        Classes="in-ink"
+                                        StaysShown="True"
+                                        Source="{Binding ShownLink}"
+                                        AutomationProperties.Name="{x:Static res:Strings.ShareLink}"
+                                        WrapsShownValue="True" />
                 </ctl:FieldRow>
                 <ctl:FieldRow Classes="boxed tall" Label="{x:Static res:Strings.Passphrase}" IsVisible="{Binding HasMadePassphrase}">
                   <ctl:RevealedValue x:Name="SharedPassphrase"

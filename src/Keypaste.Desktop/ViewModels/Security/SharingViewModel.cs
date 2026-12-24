@@ -353,7 +353,8 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         : !Passphrase.Meets(ShareService.IsValidPassphrase) ? UseText.SharePassphraseLength(ShareService.MinimumPassphraseLength)
         : null;
 
-    private bool PassphraseFits => PassphraseRule is null;
+    // Asked of a generated one too: a sheet closed while its link waits on the terms has wiped it, and an empty one would seal nothing.
+    private bool PassphraseFits => !NeedsPassphrase || Passphrase.Meets(ShareService.IsValidPassphrase);
 
     /// <summary>Who can open the link as chosen and, once it is made, that nothing can show it again.</summary>
     internal string WhoOpensIt => (IsMade, IsMade ? MadePassphrase.HasValue : NeedsPassphrase) switch
@@ -366,8 +367,11 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     /// <summary>The link Create made, shown until the sheet closes; keypaste keeps no key, so nothing can show it again.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMade), nameof(ShowsForm), nameof(ConfirmCommand), nameof(HasMadePassphrase), nameof(WhoOpensIt))]
+    [NotifyPropertyChangedFor(nameof(IsMade), nameof(ShowsForm), nameof(ConfirmCommand), nameof(HasMadePassphrase), nameof(WhoOpensIt), nameof(ShownLink))]
     internal partial string? Link { get; private set; }
+
+    /// <summary>What draws the made link, as a secret is drawn: a link without a passphrase opens the item by itself.</summary>
+    internal IRevealSource? ShownLink => Link is { } link ? new MadeLink(link) : null;
 
     /// <summary>Whether a link was made, so the sheet shows it in place of its form.</summary>
     internal bool IsMade => Link is not null;
@@ -504,7 +508,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // The passphrase can change while the terms are asked, and Try again comes here too. An empty one would seal the link without any.
+        // The passphrase can change while the terms are asked, and Try again comes here too. One wiped since would leave the link without any.
         if (!PassphraseFits)
         {
             return;
@@ -586,12 +590,12 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Error = _clipboard.Failure is null ? null : Strings.ThePassphraseCouldNotBeCopied;
     }
 
-    /// <summary>Makes the link again after the share server said it was unavailable.</summary>
+    /// <summary>Makes the link again after the share server said it was unavailable, by Create itself, so the two never run at once.</summary>
     [RelayCommand(CanExecute = nameof(PassphraseFits))]
     private Task RetryAsync()
     {
         Unavailable = null;
-        return CreateAsync();
+        return CreateCommand.ExecuteAsync(null);
     }
 
     private void Confirm(string? id) => Rows = [.. Rows.Select(row => row with { IsConfirming = row.Id == id })];

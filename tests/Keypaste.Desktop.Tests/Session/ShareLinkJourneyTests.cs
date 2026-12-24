@@ -1,11 +1,14 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Home;
@@ -87,10 +90,13 @@ public sealed class ShareLinkJourneyTests : IDisposable
         return handed;
     }
 
-    private (ShellViewModel Shell, Window Window) Open()
+    private (ShellViewModel Shell, Window Window) Open() => Open(new Window(), (window, view) => window.Content = view);
+
+    private (ShellViewModel Shell, Window Window) Open(Window window, Action<Window, ShellView> hold)
     {
         var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: _clipboard, clock: _clock) { ShareTransport = _server };
-        var window = new Window { Width = 1280, Height = 800, Content = new ShellView { DataContext = shell } };
+        (window.Width, window.Height) = (1280, 800);
+        hold(window, new ShellView { DataContext = shell });
         window.Show();
         WindowInput.Drain();
         return (shell, window);
@@ -270,6 +276,107 @@ public sealed class ShareLinkJourneyTests : IDisposable
         }
     });
 
+    /// <summary>
+    /// A made link opens the item by itself, so it is kept as the passphrase beside it is: a screen reader is told its name and never the link,
+    /// and a selection of it goes on the clipboard that clears itself. It stays in the clear while the passphrase shows and another window is in front.
+    /// </summary>
+    [Fact]
+    public Task The_made_link_is_copied_and_announced_as_a_secret() => HeadlessSession.On(async () =>
+    {
+        // The app's own window, whose hidden live text is what a screen reader is told.
+        var (shell, window) = Open(new MainWindow(), (window, view) => window.FindControl<ContentControl>("Root")!.Content = view);
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        shell.Share!.PassphraseChoice = SharePassphraseChoice.Generated;
+        WindowInput.Drain();
+        Press(window, Visible<Button>(window, "CreateLink"));
+        await Until(() => Shows(window, "SharedLink"));
+        var link = _clipboard.Content!;
+        Assert.True(ShareLink.TryParse(link, out var id, out var key));
+        var drawn = Visible<Control>(window, "SharedLink");
+        Unsaid();
+        Assert.Equal("Share link", ControlAutomationPeer.CreatePeerForElement(drawn).GetName());
+
+        Press(window, Visible<RevealButton>(window, "RevealSharedPassphrase"));
+        Assert.True(Visible<RevealedValue>(window, "SharedPassphrase").IsRevealed);
+        WindowInput.Deactivate(window);
+        WindowInput.Drain();
+        Assert.False(Visible<RevealedValue>(window, "SharedPassphrase").IsRevealed);
+        Assert.Equal(link, Assert.IsType<SelectableReveal>(drawn).Rendered);
+
+        // By the keyboard once the link is pressed, all of it and then its first four characters.
+        var command = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        WindowInput.Tap(window, drawn);
+        Key(window, PhysicalKey.A, command);
+        await Copies(link);
+        Key(window, PhysicalKey.Home, command);
+        for (var i = 0; i < 4; i++)
+        {
+            Key(window, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        }
+
+        await Copies(link[..4]);
+        Assert.Null(await window.Clipboard!.TryGetTextAsync());
+
+        // Copy link answers in words a screen reader is told.
+        Assert.Equal("Copy link", ControlAutomationPeer.CreatePeerForElement(Visible<Button>(window, "CopySharedLink")).GetName());
+        var said = new List<string?>();
+        var live = window.GetVisualDescendants().OfType<TextBlock>().Single(text => AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off);
+        ControlAutomationPeer.CreatePeerForElement(live).PropertyChanged += (_, e) => said.Add(e.NewValue as string);
+        Press(window, Visible<Button>(window, "CopySharedLink"));
+        await Until(() => _clipboard.Content == link);
+        WindowInput.Drain();
+        Assert.Contains("Share link copied", said);
+        Unsaid();
+
+        WindowInput.Escape(window);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<SelectableReveal>(), value => value.Rendered == link);
+        window.Close();
+
+        async Task Copies(string expected)
+        {
+            _clipboard.Plant("something else");
+            Key(window, PhysicalKey.C, command);
+            await Until(() => _clipboard.Content == expected);
+            Assert.True(_clipboard.ContentWasSetAsASecret);
+        }
+
+        void Unsaid()
+        {
+            AutomationSurface.AssertNothingExposes(window, key);
+            AutomationSurface.AssertNothingExposes(window, id);
+        }
+    });
+
+    /// <summary>The wheel over the closed Passphrase menu, which has the keyboard after a pick, keeps the choice and the passphrase it made.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public Task The_wheel_over_the_Passphrase_menu_keeps_the_passphrase(int notch) => HeadlessSession.On(async () =>
+    {
+        var (shell, window) = Open();
+        using var _ = shell;
+        shell.OpenShare(_example);
+        await Until(() => Shows(window, "CreateLink"));
+        var share = shell.Share!;
+        var menu = Visible<ComboBox>(window, "PassphraseChoice");
+        WindowInput.Tap(window, menu);
+        var row = menu.ContainerFromIndex(1)!;
+        WindowInput.Tap(TopLevel.GetTopLevel(row)!, row);
+        WindowInput.Drain();
+        Assert.Same(SharePassphraseChoice.Generated, share.PassphraseChoice);
+        Assert.True(menu.IsFocused && !menu.IsDropDownOpen);
+        var passphrase = share.Passphrase.Compose();
+
+        window.MouseWheel(menu.TranslatePoint(new Point(menu.Bounds.Width / 2, menu.Bounds.Height / 2), window)!.Value, new Vector(0, notch));
+        WindowInput.Drain();
+
+        Assert.Same(SharePassphraseChoice.Generated, share.PassphraseChoice);
+        Assert.Equal(passphrase, share.Passphrase.Compose());
+        window.Close();
+    });
+
     /// <summary>Locking the vault wipes the passphrase beside a made link, and the one chosen for the next.</summary>
     [Fact]
     public Task A_lock_wipes_the_share_sheets_passphrases() => HeadlessSession.On(async () =>
@@ -340,7 +447,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
         await Until(() => Shows(window, "SharedLink"));
 
         var link = _clipboard.Content!;
-        Assert.Equal(link, Visible<SelectableTextBlock>(window, "SharedLink").Text);
+        Assert.Equal(link, Visible<SelectableReveal>(window, "SharedLink").Rendered);
         Assert.StartsWith("Whole item · ", Visible<TextBlock>(window, "SharedWhat").Text, StringComparison.Ordinal);
         Assert.Equal("24 hours", Visible<TextBlock>(window, "SharedExpires").Text);
         Assert.Equal("1", Visible<TextBlock>(window, "SharedViews").Text);

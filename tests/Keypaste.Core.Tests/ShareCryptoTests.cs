@@ -180,6 +180,33 @@ public sealed class ShareCryptoTests
         Assert.Throws<ArgumentException>(() => ShareCrypto.Seal(Payload(), "passphrase ✓"));
     }
 
+    /// <summary>A character nobody sees seals no new link, since the recipient could not type it again.</summary>
+    [Theory]
+    [InlineData('\u00a0')]
+    [InlineData('\u00ad')]
+    [InlineData('\u200b')]
+    [InlineData('\t')]
+    [InlineData('\u0085')]
+    public void A_passphrase_with_a_hidden_character_seals_nothing(char hidden)
+    {
+        var passphrase = $"a passphrase of{hidden}twenty odd";
+
+        Assert.True(ShareService.IsValidPassphrase(passphrase.Replace(hidden, ' ')));
+        Assert.False(ShareCrypto.AcceptsPassphrase(passphrase));
+        Assert.False(ShareService.IsValidPassphrase(passphrase));
+        Assert.Contains("hidden characters", Assert.Throws<ArgumentException>(() => ShareCrypto.Seal(Payload(), passphrase)).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A link an earlier keypaste sealed with a no-break space still opens with it.</summary>
+    [Fact]
+    public void A_link_already_sealed_with_a_hidden_character_still_opens()
+    {
+        const string envelope = """{"v":1,"alg":"A256GCM","kdf":{"name":"PBKDF2-SHA256","iterations":1,"salt":"AgICAgICAgICAgICAgICAg"},"iv":"AwMDAwMDAwMDAwMD","ct":"iODXqaYKW1H0cJA7ounzYFzimkbodMR6_x8_drRv2PcnkGCRf2xMg1R7c2lvn6i8Z6lBikEdmjrZx_zmcR6tmV5sADl51cJuR1xI0HreHRDECFIrZpYhMG_r1sTgBKqsEIWJ7l_PSUqcwwKz2iiTMYNFPSaekG1oYEsEd13lScEeGUFiod-ZhJxoqhyu6rXXFSs","check_iv":"BAQEBAQEBAQEBAQE","check":"NvmNcEtg96K7oR7cWp3iXA"}""";
+
+        Assert.True(ShareCrypto.TryOpen(envelope, "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE", "old\u00a0link\u00a0passphrase", out var payload, out var error), error);
+        Assert.Equal("ada", Assert.Single(payload.Fields).Value);
+    }
+
     [Fact]
     public void CheckVerifiesThePassphraseWithoutTheCiphertext()
     {

@@ -20,7 +20,7 @@ Every verb also takes `--vault <path>` and `--keyfile <path>`. `<item>` can be a
 | `--field <name>` | `share` | Which field: `item` for the whole item, `password`, `username`, `url`, `notes`, `login`, or a custom field named like an environment variable. The password by default. `login` is the username, password and URL. An item that holds a custom field called `item` or `login` is refused under that word: share it from the app. |
 | `--ttl <5m-7d>` | `share` | How long the link works, `24h` by default. |
 | `--views <1-10>` | `share` | How many times it opens, `1` by default. |
-| `--passphrase` | `share` | Asks you for the passphrase, at least 20 characters, instead of generating one. |
+| `--passphrase` | `share` | Asks you for the passphrase, at least 20 Latin letters, digits, spaces and punctuation, instead of generating one. Hidden characters, such as a no-break space, are refused. |
 | `--no-passphrase` | `share` | Makes a link that opens without a passphrase, so whoever holds it can open it until its views or time run out. |
 | `--to <label>` | `share` | A label for your own list, never sent. |
 | `--reveal` | `share` | Prints the link rather than copying it to the clipboard. `--print`, its name before 1.0.1, still works through 1.x with a one-line notice. |

@@ -1627,7 +1627,7 @@
   <data name="TypeYourOwnEllipsis" xml:space="preserve"><value>Type your own…</value></data>
   <data name="YourOwn" xml:space="preserve"><value>Your own</value></data>
   <data name="SharePassphraseAtLeastValue" xml:space="preserve"><value>Use at least {0} characters.</value></data>
-  <data name="SharePassphraseCharacters" xml:space="preserve"><value>Use only Latin letters, digits, spaces and punctuation.</value></data>
+  <data name="SharePassphraseCharacters" xml:space="preserve"><value>Use only Latin letters, digits, spaces and punctuation, with no hidden characters.</value></data>
   <data name="WhatIsShared" xml:space="preserve"><value>What is shared</value></data>
   <data name="WhatWord" xml:space="preserve"><value>What</value></data>
   <data name="ShareOpensWithLinkAndPassphrase" xml:space="preserve"><value>Anyone with the link and the passphrase can open it.</value></data>
