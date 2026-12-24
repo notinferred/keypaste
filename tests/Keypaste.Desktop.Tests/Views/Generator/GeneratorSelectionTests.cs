@@ -240,7 +240,7 @@ public sealed class GeneratorSelectionTests
             var preview = shell.Named<SelectableReveal>("GeneratedValue");
             Assert.True(preview.Focus(NavigationMethod.Tab));
             Assert.Null(preview.BreaksAfter);
-            var full = Lines()[0].Length;
+            var full = Lines(shell, preview)[0].Length;
 
             generator.WordCount = 12;
             generator.AddNumber = true;
@@ -248,15 +248,10 @@ public sealed class GeneratorSelectionTests
             generator.UseWords = true;
             shell.Settle();
             var value = preview.Rendered;
-            var lines = Lines();
+            var lines = Lines(shell, preview);
             Assert.Equal(value, string.Concat(lines));
             Assert.True(lines.Count > 1);
-
-            for (var i = 0; i < lines.Count - 1; i++)
-            {
-                Assert.EndsWith(separator, lines[i], StringComparison.Ordinal);
-                Assert.True(lines[i].Length + lines[i + 1].Split(separator)[0].Length + (i + 2 < lines.Count ? 1 : 0) > full, $"Line {i} had room for the next word.");
-            }
+            AssertFilledWithWholeWords(lines, separator, full);
 
             // The one digit keeps its colour, and it is selected where it is drawn.
             var digit = value.AsSpan().IndexOfAnyInRange('0', '9');
@@ -278,29 +273,37 @@ public sealed class GeneratorSelectionTests
             Assert.Equal(value.Length, preview.SelectionLength);
             Press(shell, PhysicalKey.C, RawInputModifiers.Control);
             Assert.True(shell.Clipboard.Content == value);
-
-            // Each line as the keyboard selects it, from its start to its end.
-            List<string> Lines()
-            {
-                List<string> found = [];
-                Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
-
-                do
-                {
-                    Press(shell, PhysicalKey.Home, RawInputModifiers.None);
-                    Press(shell, PhysicalKey.End, RawInputModifiers.Shift);
-                    found.Add(preview.Rendered.Substring(preview.SelectionStart, preview.SelectionLength));
-                    Press(shell, PhysicalKey.ArrowDown, RawInputModifiers.None);
-                }
-                while (found.Sum(line => line.Length) < preview.Rendered.Length && found.Count < preview.Rendered.Length);
-
-                return found;
-            }
         }
         finally
         {
             InterfaceZoom.ActualSize();
         }
+    });
+
+    /// <summary>A separator left to start the next line would read as part of the word after it, so a word stays on a line only where its separator fits too.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_word_stays_on_a_line_only_with_the_separator_after_it(bool fits) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-fit-");
+        shell.Window.MinWidth = 720;
+        shell.Window.Width = 720;
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        shell.Shell.GeneratorPopover!.Generator.Length = GeneratorViewModel.MaximumLength;
+        shell.Settle();
+        var preview = shell.Named<SelectableReveal>("GeneratedValue");
+        Assert.True(preview.Focus(NavigationMethod.Tab));
+        var full = Lines(shell, preview)[0].Length;
+
+        var first = new string('a', full - "word.".Length - 1) + ".";
+        preview.BreaksAfter = '.';
+        preview.Source = new FixedValue(first + (fits ? "word.last" : "words.last"));
+        preview.BeginReveal();
+        shell.Settle();
+        var lines = Lines(shell, preview);
+        Assert.Equal(fits ? [first + "word.", "last"] : [first, "words.last"], lines);
+        AssertFilledWithWholeWords(lines, ".", full);
     });
 
     [Theory]
@@ -612,6 +615,35 @@ public sealed class GeneratorSelectionTests
         Press(shell, PhysicalKey.C, modifiers == RawInputModifiers.None ? RawInputModifiers.Control : modifiers);
         Assert.True(shell.Clipboard.Content == preview.Rendered);
     });
+
+    private static void AssertFilledWithWholeWords(List<string> lines, string separator, int full)
+    {
+        for (var i = 0; i < lines.Count - 1; i++)
+        {
+            Assert.EndsWith(separator, lines[i], StringComparison.Ordinal);
+            var ends = lines[i + 1].IndexOf(separator, StringComparison.Ordinal);
+            var next = ends < 0 ? lines[i + 1].Length : ends + separator.Length;
+            Assert.True(lines[i].Length + next > full, $"Line {i} had room for the next word.");
+        }
+    }
+
+    // Each line as the keyboard selects it, from its start to its end.
+    private static List<string> Lines(RenderedShell shell, SelectableReveal preview)
+    {
+        List<string> found = [];
+        Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
+
+        do
+        {
+            Press(shell, PhysicalKey.Home, RawInputModifiers.None);
+            Press(shell, PhysicalKey.End, RawInputModifiers.Shift);
+            found.Add(preview.Rendered.Substring(preview.SelectionStart, preview.SelectionLength));
+            Press(shell, PhysicalKey.ArrowDown, RawInputModifiers.None);
+        }
+        while (found.Sum(line => line.Length) < preview.Rendered.Length && found.Count < preview.Rendered.Length);
+
+        return found;
+    }
 
     /// <summary>Where <paramref name="brush"/> paints in the window: the pixels that change once it paints nothing.</summary>
     private static Rect Painted(RenderedShell shell, SelectableReveal preview, StyledProperty<IBrush?> brush)
