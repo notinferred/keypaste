@@ -275,6 +275,7 @@ public sealed class DroppedEditTests
                 Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(other.Path_, master.Value));
             }
 
+            Assert.Equal(WriteOutcome.Saved, second.Session.Write(vault => vault.AddTag(new EntryName(string.Empty, "example"), Core.Favorites.Tag), added => added).Outcome);
             var before = Current(main);
             before.UnlockedElsewhere(second.Session);
             before.ShowVaultOf(second.Session);
@@ -334,6 +335,7 @@ public sealed class DroppedEditTests
                 Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(other.Path_, master.Value));
             }
 
+            Assert.Equal(WriteOutcome.Saved, first.Session.Write(vault => vault.AddTag(example, Core.Favorites.Tag), added => added).Outcome);
             Assert.Equal(WriteOutcome.Saved, second.Session.Write(vault => vault.AddTag(example, Core.Favorites.Tag), added => added).Outcome);
             var before = Current(main);
             before.UnlockedElsewhere(second.Session);

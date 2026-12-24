@@ -88,6 +88,13 @@ public static class KindFieldNames
     /// <summary>What a database user may do there, in the person's words.</summary>
     public const string Access = "Access";
 
+    /// <summary>Whether a kind's own field holds text of several lines, which its row draws as a note.</summary>
+    /// <param name="kind">The item's kind.</param>
+    /// <param name="field">The field's name, spelled exactly as here.</param>
+    /// <returns><see langword="true"/> for an identity's address and a database's access.</returns>
+    public static bool HoldsLines(ItemKind kind, string field) =>
+        (kind, field) is (ItemKind.Identity, Address) or (ItemKind.Database, Access);
+
     /// <summary>A card's expiry as <see cref="ExpirationDate"/> holds it, <c>MM/YY</c>, from a month and a year of two digits or of this century.</summary>
     /// <param name="month">The month, 1 to 12, with or without a leading zero.</param>
     /// <param name="year">The year, as two digits or four from 2000 to 2099.</param>

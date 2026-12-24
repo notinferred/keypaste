@@ -54,6 +54,7 @@ internal sealed partial class ShellView : UserControl
     // Kept past the moment a control leaves the screen and takes the focus with it.
     private Visual? _lastFocused;
     private Control? _focusBeforeFolderDialog;
+    private (HeldKeyboard Keyboard, object? Row)? _heldInSidebar;
     private TopLevel? _root;
 
     public ShellView()
@@ -64,6 +65,8 @@ internal sealed partial class ShellView : UserControl
         var nav = this.FindControl<ListBox>("Nav")!;
         nav.AddHandler(PointerPressedEvent, OnHeadingPressed, RoutingStrategies.Tunnel);
         var rail = this.FindControl<ListBox>("RailNav")!;
+        nav.ContainerPrepared += OnPlaceRowPrepared;
+        rail.ContainerPrepared += OnPlaceRowPrepared;
         rail.ContainerPrepared += OnRailRowPrepared;
         rail.AddHandler(PointerPressedEvent, OnRailFoldersPressed, RoutingStrategies.Tunnel);
         rail.AddHandler(TappedEvent, OnPlaceTapped);
@@ -197,6 +200,8 @@ internal sealed partial class ShellView : UserControl
         Size("KpVaultHeadingPadding", padding);
         Size("KpSidebarRowPadding", padding);
         Size("KpSidebarRowSectionPadding", padding);
+        Size("KpSidebarRowRuleMargin", padding);
+        Size("KpSideRuleMargin", padding);
         Size("KpPlaceIconMargin", gap);
         Size("KpPlaceCountMargin", gap);
         Size("KpPlaceMarkMargin", gap);
@@ -288,9 +293,12 @@ internal sealed partial class ShellView : UserControl
     /// <summary>The menus a row's context menu comes from; the running app's, or a test's.</summary>
     internal IShellMenus? Commands { get; init; }
 
-    /// <summary>On the rail, each label starts a group.</summary>
+    private static void OnPlaceRowPrepared(object? sender, ContainerPreparedEventArgs e) =>
+        ListRow.SetHasDivider((ListBoxItem)e.Container, e.Container.DataContext is SectionRow { HasDivider: true });
+
+    /// <summary>On the rail, a label with no line over it starts a group by the room over it.</summary>
     private static void OnRailRowPrepared(object? sender, ContainerPreparedEventArgs e) =>
-        e.Container.Classes.Set("gap", e.Container.DataContext is SectionRow);
+        e.Container.Classes.Set("gap", e.Container.DataContext is SectionRow { HasDivider: false });
 
     /// <summary>A label cannot be chosen, so a press on it selects nothing; a button beside it, Projects' +, takes its own press.</summary>
     private static void OnHeadingPressed(object? sender, PointerPressedEventArgs e)
@@ -464,13 +472,14 @@ internal sealed partial class ShellView : UserControl
     }
 
     /// <summary>Gives the keyboard to the sidebar's chosen row.</summary>
-    internal void FocusChosenRow()
+    internal void FocusChosenRow() => GiveFocus(ChosenRow(), NavigationMethod.Directional);
+
+    private Control? ChosenRow()
     {
         var rail = _shell is { ShowsRail: true };
-        var chosen = (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? this.FindControl<ListBox>(rail ? "RailNav" : "Nav")!.ContainerFromItem(row)
+        return (rail ? _shell?.SelectedRailRow : _shell?.SelectedSidebarRow) is { } row ? PlacesList.ContainerFromItem(row)
             : _shell?.SelectedFootPlace is { } place ? this.FindControl<ListBox>(rail ? "RailFoot" : "FootNav")!.ContainerFromItem(place)
             : null;
-        GiveFocus(chosen, NavigationMethod.Directional);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -480,7 +489,9 @@ internal sealed partial class ShellView : UserControl
         if (_shell is not null)
         {
             _shell.SearchFocusRequested -= OnSearchFocusRequested;
+            _shell.NewMenuRequested -= OnNewMenuRequested;
             _shell.PropertyChanged -= OnShellChanged;
+            _shell.SidebarRedrawing -= HoldSidebarKeyboard;
             _shell.VaultMoved -= RevealedValue.HideShown;
         }
 
@@ -490,7 +501,9 @@ internal sealed partial class ShellView : UserControl
         {
             _shell.VaultMoved += RevealedValue.HideShown;
             _shell.SearchFocusRequested += OnSearchFocusRequested;
+            _shell.NewMenuRequested += OnNewMenuRequested;
             _shell.PropertyChanged += OnShellChanged;
+            _shell.SidebarRedrawing += HoldSidebarKeyboard;
             _width = Bounds.Width;
             _shell.IsNarrow = _width > 0 && _width < WindowChrome.RailBelow;
         }
@@ -591,6 +604,37 @@ internal sealed partial class ShellView : UserControl
         }
     }
 
+    private void HoldSidebarKeyboard()
+    {
+        if (_heldInSidebar is null && HeldKeyboard.In(PlacesList) is { } held)
+        {
+            _heldInSidebar = (held, held.Control.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault()?.DataContext);
+        }
+    }
+
+    /// <summary>Gives the keyboard back to the place that had it, or to the chosen one once that place is gone.</summary>
+    private void ReturnKeyboardToSidebar()
+    {
+        if (_heldInSidebar is not { } held)
+        {
+            return;
+        }
+
+        _heldInSidebar = null;
+        var places = PlacesList;
+        var row = places.Items.FirstOrDefault(row => ShellViewModel.IsSamePlace(row, held.Row)) is { } same ? places.ContainerFromItem(same) : null;
+
+        // Projects' + is a button in its row.
+        var control = held.Keyboard.Control is Button { Name: { } name } ? row?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == name) : null;
+
+        if (!held.Keyboard.GiveTo(control) && !held.Keyboard.GiveTo(row))
+        {
+            held.Keyboard.GiveTo(ChosenRow());
+        }
+    }
+
+    private ListBox PlacesList => this.FindControl<ListBox>(_shell is { ShowsRail: true } ? "RailNav" : "Nav")!;
+
     private void OnShellChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ShellViewModel.WindowTitle))
@@ -625,6 +669,7 @@ internal sealed partial class ShellView : UserControl
                 {
                     this.FindControl<ListBox>("Nav")!.SelectedItem = _shell?.SelectedSidebarRow;
                     this.FindControl<ListBox>("RailNav")!.SelectedItem = _shell?.SelectedRailRow;
+                    ReturnKeyboardToSidebar();
                 },
                 DispatcherPriority.Loaded);
         }
@@ -719,6 +764,18 @@ internal sealed partial class ShellView : UserControl
             search.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
         }
     }
+
+    /// <summary>New's menu, asked for by ⌘N, opens under New with its first row chosen, once a menu it was asked from has closed.</summary>
+    private void OnNewMenuRequested(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.FindControl<Button>("NewButton") is { IsEffectivelyVisible: true, Flyout: { } menu } button)
+                {
+                    menu.ShowAt(button);
+                }
+            },
+            DispatcherPriority.Loaded);
 
     /// <summary>Find from another place has only just asked for Items, so the list is there to show what it finds once it has been drawn.</summary>
     private void OnSearchFocusRequested(object? sender, EventArgs e)

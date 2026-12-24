@@ -317,6 +317,36 @@ public sealed class FailedSaveTests : IDisposable
         AssertWritten(kind);
     }
 
+    /// <summary>Nothing moves under a folder's or a smart group's dialog: a menu command waits, and so does a form whose save failed, until the dialog closes.</summary>
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("smart group")]
+    public async Task A_dialog_keeps_menu_commands_and_a_form_whose_save_failed_from_the_window_beneath(string dialog)
+    {
+        AddOther();
+        using var shell = Shell();
+        var agents = new AppCommands(new AppCommandHost { Session = _session, Shell = () => shell, Unlock = () => null }).All.Single(command => command.Header == "Agents");
+        var form = Fill(shell, "new");
+        Break();
+        var ranBehind = false;
+
+        await SaveAndLeaveAsync(shell, form, "another page", () =>
+        {
+            Assert.True(agents.CanRun());
+            (dialog == "folder" ? shell.NewFolderCommand : (System.Windows.Input.ICommand)shell.NewSmartGroupCommand).Execute(null);
+            ranBehind = agents.CanRun();
+        });
+
+        Assert.Equal((dialog == "folder", dialog != "folder"), (shell.HasFolderPrompt, shell.HasSmartGroupEditor));
+        _ticks.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal((false, false), (ranBehind, ReferenceEquals(form, shell.EntriesInView?.OpenForm)));
+
+        (dialog == "folder" ? shell.FolderPrompt!.CancelCommand : (System.Windows.Input.ICommand)shell.SmartGroupEditor!.CancelCommand).Execute(null);
+        _ticks.Advance(TimeSpan.FromSeconds(1));
+        Assert.Same(form, shell.EntriesInView?.OpenForm);
+        AssertHoldsWhatWasTyped(form);
+    }
+
     /// <summary>A form left while it saves closes once the save lands, and what was typed since stays on the screen.</summary>
     [Theory]
     [InlineData("new")]

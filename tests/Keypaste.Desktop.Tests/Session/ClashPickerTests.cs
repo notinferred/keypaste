@@ -76,6 +76,9 @@ public sealed class ClashPickerTests
             AssertNothingFocused(window, "the prompt opened with a control focused");
             Assert.Equal("STRIPE_KEY", Text(window, "TitleText"));
             Assert.Equal("2 items hold different values \u00b7 myapp", Drawn(window, "FactsText"));
+            Assert.All(
+                window.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.RevealedValue>(),
+                value => Assert.Equal(Keypaste.Desktop.Presentation.Mask.Stored, value.Rendered));
             Assert.True(prompt.Options[1].HasOrigin);
             Assert.Equal(0, prompt.Pick);
             Assert.True(prompt.Options[0].IsPicked, "the item changed most recently was not chosen to start");

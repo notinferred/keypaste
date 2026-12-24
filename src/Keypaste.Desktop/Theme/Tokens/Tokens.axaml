@@ -52,7 +52,7 @@
       <SolidColorBrush x:Key="KpScrim" Color="{StaticResource KpNight20A55}" />
       <!-- The mark's ink on the dark window: the brand's light ink. -->
       <SolidColorBrush x:Key="KpMarkInk" Color="{StaticResource KpPaper95}" />
-      <!-- Text and icons on an accent fill: the primary button's white. -->
+      <!-- Text and icons on a blue fill: the main button's words, a tick, a switch's thumb. -->
       <SolidColorBrush x:Key="KpOnAccent" Color="{StaticResource KpWhite}" />
 
       <!-- Effect. -->
@@ -63,12 +63,12 @@
       <!-- A row, or an action waiting to take presses, keeps its own face. -->
       <BoxShadows x:Key="KpNoButtonRing">none</BoxShadows>
       <BoxShadows x:Key="KpEditLine">inset 0 -1.5 0 0 #4B93FF</BoxShadows>
-      <!-- A pointed field row's fill carried 12 past each side, as the design extends fill-hover (white at 3.5%) beyond the row. -->
-      <BoxShadows x:Key="KpRowHoverReach">-12 0 0 0 #09FFFFFF, 12 0 0 0 #09FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpDangerLine">inset 0 -1.5 0 0 #FF9B9B</BoxShadows>
       <!-- Avalonia paints shadows in order. The wider shadow goes first so both the ring and its gap stay visible. -->
       <BoxShadows x:Key="KpFocus">0 0 0 4 #4B93FF, 0 0 0 2 #03060C</BoxShadows>
       <BoxShadows x:Key="KpFocusInset">inset 0 0 0 4 #03060C, inset 0 0 0 2 #4B93FF</BoxShadows>
+      <!-- A row's focus: one line inside its edge, in the shape its selection fills. -->
+      <BoxShadows x:Key="KpFocusRow">inset 0 0 0 1 #4B93FF</BoxShadows>
       <!-- A notice's and a sheet's shadow with the surface ring, which sits outside the box so the content keeps its full inset. -->
       <BoxShadows x:Key="KpSurfaceShadow">0 24 60 0 #99000000, 0 0 0 1 #17FFFFFF</BoxShadows>
       <!-- A key hint's hairline under it, white at 6%. -->
@@ -382,8 +382,8 @@
   <Thickness x:Key="KpInlineLinkOutset">0,-2</Thickness>
   <Thickness x:Key="KpAgentMarkAfter">8,0,0,0</Thickness>
   <Thickness x:Key="KpAgentLineMark">0,0,8,0</Thickness>
-  <!-- Hover buttons side by side, 2 apart. -->
-  <x:Double x:Key="KpHoverButtonGap">2</x:Double>
+  <!-- The buttons at a field row's end, 4 apart. -->
+  <x:Double x:Key="KpHoverButtonGap">4</x:Double>
   <Thickness x:Key="KpEditHintMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpHairline">1</Thickness>
   <Thickness x:Key="KpHairlineTop">0,1,0,0</Thickness>
@@ -398,6 +398,8 @@
        and 8 apart, an 8-wide grip after a resizable label; the cell 8 in, its icons' slot 52 wide and 8 after the value. -->
   <Thickness x:Key="KpFieldRowMargin">14,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnsMargin">0,5</Thickness>
+  <!-- A row on the pane fills and outlines 12 past each side, so its words keep the pane's edge. -->
+  <Thickness x:Key="KpFieldRowReach">-12,0</Thickness>
   <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
   <x:Double x:Key="KpLabelGripWidth">8</x:Double>
   <Thickness x:Key="KpValueCellPadding">8,0</Thickness>
@@ -424,7 +426,6 @@
   <!-- A quiet choice in a boxed table: 28 high, its words 8 in, its chevron 12. -->
   <x:Double x:Key="KpQuietSelectHeight">28</x:Double>
   <Thickness x:Key="KpQuietSelectPad">8,0,16,0</Thickness>
-  <Thickness x:Key="KpQuietSelectWidePad">0,0,4,0</Thickness>
   <!-- An item's mark in Details: its chevron 6 after its value. -->
   <x:Double x:Key="KpMarkChoiceMenuOffset">-8</x:Double>
   <!-- A note's icon 9 before its words and 2 down. -->
@@ -649,7 +650,7 @@
   <Thickness x:Key="KpDropMarkGap">0,0,9,0</Thickness>
   <Thickness x:Key="KpDropCuePad">14,6</Thickness>
   <x:Double x:Key="KpDropCaptionWidth">400</x:Double>
-  <!-- The caption's widest, its words' 400 and the toast's sides, kept whole in the window; it stands 22 over the frame's foot; the frame's ring 2. -->
+  <!-- The caption's widest, its words' 400 and the toast's sides, kept whole in the window; it stands 22 over the frame's foot; the frame's ring 2, a list row's one line. -->
   <x:Double x:Key="KpDropCaptionRoom">460</x:Double>
   <x:Double x:Key="KpDropCaptionLift">22</x:Double>
   <!-- Over a list's row, which it would cover, the caption stands 6 clear of the row's top. -->
@@ -756,7 +757,6 @@
   <x:Double x:Key="KpEyeTarget">24</x:Double>
   <!-- A full-window choice's chevron: the glyph of a 14 px chevron icon, 8 across and 2 in from its end. -->
   <Thickness x:Key="KpQuietSelectGlyphMargin">6,0,0,0</Thickness>
-  <Thickness x:Key="KpQuietSelectWideGlyphMargin">0</Thickness>
   <Thickness x:Key="KpSelectGlyphMargin">0,0,2,0</Thickness>
   <!-- Its list, as the kit's menu under it (A04): 8 under the field, 6 out from each side, so 412 wide over the 400 column; a row's parts 9 apart, a note 18 after the name. -->
   <x:Double x:Key="KpSelectMenuGap">8</x:Double>
@@ -900,9 +900,13 @@
   <Thickness x:Key="KpListItemMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpSidebarRowPadding">12,0</Thickness>
   <Thickness x:Key="KpSidebarRowMargin">0,0,0,1</Thickness>
-  <x:Double x:Key="KpSidebarRowSectionHeight">38</x:Double>
   <x:Double x:Key="KpSidebarRowSectionMinHeight">38</x:Double>
   <Thickness x:Key="KpSidebarRowSectionPadding">12,0,12,6</Thickness>
+  <!-- The sidebar's lines, 10 clear on both sides counting the rows' own gap: over Projects, and over the foot; the rail's as wide as its tiles. -->
+  <Thickness x:Key="KpSidebarRowRuleMargin">12,9,12,0</Thickness>
+  <Thickness x:Key="KpSideRuleMargin">12,10</Thickness>
+  <Thickness x:Key="KpRailRowRuleMargin">0,8,0,10</Thickness>
+  <Thickness x:Key="KpRailRuleMargin">0,10</Thickness>
   <Thickness x:Key="KpRailRowMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpRailRowGapMargin">0,12,0,2</Thickness>
   <Thickness x:Key="KpSegmentedInset">2</Thickness>
@@ -1096,7 +1100,9 @@
   <x:Double x:Key="KpDiffLineHeight">19.2</x:Double>
   <Thickness x:Key="KpLinesLabelMargin">0,0,0,6</Thickness>
   <x:Double x:Key="KpFoundRowHeight">40</x:Double>
-  <Thickness x:Key="KpFoundRowMargin">10,0</Thickness>
+  <Thickness x:Key="KpFoundRowMargin">5,0,10,0</Thickness>
+  <x:Double x:Key="KpFoundRowSpacing">10</x:Double>
+  <Thickness x:Key="KpFoundCheckPad">5,0,0,0</Thickness>
   <Thickness x:Key="KpFoundHeadingMargin">0,0,0,4</Thickness>
   <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>

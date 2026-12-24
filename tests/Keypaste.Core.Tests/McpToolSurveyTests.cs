@@ -1,22 +1,18 @@
-using System.Text;
 using Keypaste.Core.Clients;
-using Keypaste.Core.Processes;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Agents looking for every AI tool the catalogue connects on this computer: one finding per installed tool, its own
-/// configuration read only when it can be, every tool looked for at once, and nothing written.
+/// configuration read only when it can be, and nothing started or written.
 /// </summary>
-/// <remarks>Every tool is planted under a temporary home and every command answered by a fake runner, so no test reaches a real tool.</remarks>
+/// <remarks>Every tool is planted under a temporary home, so no test reaches a real tool; the look is given nothing to start one with.</remarks>
 [Trait("Level", "Integration")]
 public sealed class McpToolSurveyTests : IDisposable
 {
     private const UnixFileMode _executable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
         | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
-
-    private static readonly TimeSpan _guard = TimeSpan.FromSeconds(60);
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-survey-").FullName;
 
@@ -34,7 +30,7 @@ public sealed class McpToolSurveyTests : IDisposable
         Plant("claude");
         Directory.CreateDirectory(Path.Combine(Home, ".cursor"));
 
-        var findings = await McpToolSurvey.LookAsync(Machine(), new VersionRunner(), Token);
+        var findings = await McpToolSurvey.LookAsync(Machine(), Token);
 
         Assert.Equal(["claude-code", "cursor"], findings.Select(finding => finding.Tool.Id));
         Assert.All(findings, finding => Assert.True(finding.Detection.Found));
@@ -49,7 +45,7 @@ public sealed class McpToolSurveyTests : IDisposable
         Seed("vscode", "{}");
         Plant("codex");
 
-        var findings = await McpToolSurvey.LookAsync(Machine(("VSCODE_PORTABLE", Path.Combine(_directory, "portable"))), new VersionRunner(), Token);
+        var findings = await McpToolSurvey.LookAsync(Machine(("VSCODE_PORTABLE", Path.Combine(_directory, "portable"))), Token);
         var found = findings.ToDictionary(finding => finding.Tool.Id);
 
         Assert.Equal(new McpToolPresence(McpToolState.Connected, Reason: null), found["claude-code"].Presence);
@@ -64,86 +60,35 @@ public sealed class McpToolSurveyTests : IDisposable
             found["vscode"].Presence);
     }
 
-    /// <summary>Each probe waits until every probe has started, so a survey that looked one tool at a time would find none.</summary>
     [Fact]
-    public async Task Every_tool_is_looked_for_at_once()
-    {
-        var commands = McpClientCatalog.For(McpClientMachine.CurrentPlatform).Select(tool => tool.Executable).OfType<string>().ToList();
-
-        foreach (var command in commands)
-        {
-            Plant(command);
-        }
-
-        using var started = new CountdownEvent(commands.Count);
-
-        var findings = await McpToolSurvey.LookAsync(
-            Machine(),
-            new VersionRunner(() =>
-            {
-                started.Signal();
-                return started.Wait(_guard, Token);
-            }),
-            Token);
-
-        Assert.Equal(commands.Count, findings.Count);
-        Assert.All(findings, finding => Assert.NotNull(finding.Detection.Program));
-    }
-
-    [Fact]
-    public async Task Cancelling_returns_while_a_probe_is_still_running()
+    public async Task A_look_cancelled_before_it_starts_finds_nothing()
     {
         Plant("claude");
-        using var release = new ManualResetEventSlim();
-        var probing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var probed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
-
-        var looking = McpToolSurvey.LookAsync(
-            Machine(),
-            new VersionRunner(() =>
-            {
-                probing.TrySetResult();
-                var released = release.Wait(_guard, CancellationToken.None);
-                probed.TrySetResult();
-                return released;
-            }),
-            cancel.Token);
-
-        await probing.Task.WaitAsync(_guard, Token);
+        using var cancel = new CancellationTokenSource();
         await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => looking);
-        Assert.False(probed.Task.IsCompleted);
-
-        release.Set();
-        await probed.Task.WaitAsync(_guard, Token);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => McpToolSurvey.LookAsync(Machine(), cancel.Token));
     }
 
     [Fact]
-    public void A_probe_that_ends_after_the_cancel_reads_no_configuration()
+    public void A_look_cancelled_while_it_reads_reads_no_further_configuration()
     {
         Plant("claude");
+        Plant("codex");
         var reads = 0;
         using var cancel = new CancellationTokenSource();
 
-        var finding = McpToolSurvey.Look(
-            McpClientCatalog.Find("claude-code")!,
+        Assert.Throws<OperationCanceledException>(() => McpToolSurvey.Look(
             Machine(),
-            new VersionRunner(() =>
-            {
-                cancel.Cancel();
-                return true;
-            }),
             (_, _) =>
             {
                 reads++;
+                cancel.Cancel();
                 return new McpEntryReading(McpEntryPresence.Absent, Path: null, Reason: null);
             },
-            cancel.Token);
+            cancel.Token));
 
-        Assert.Null(finding);
-        Assert.Equal(0, reads);
+        Assert.Equal(1, reads);
     }
 
     [Fact]
@@ -156,7 +101,7 @@ public sealed class McpToolSurveyTests : IDisposable
         Seed("cursor", """{"mcpServers": {}}""");
         var before = Snapshot();
 
-        var findings = await McpToolSurvey.LookAsync(Machine(), new VersionRunner(), Token);
+        var findings = await McpToolSurvey.LookAsync(Machine(), Token);
 
         Assert.Equal(["claude-code", "codex", "cursor"], findings.Select(finding => finding.Tool.Id));
         Assert.Equal(before, Snapshot());
@@ -212,14 +157,5 @@ public sealed class McpToolSurveyTests : IDisposable
         }
 
         return McpClientMachine.From(name => variables.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
-    }
-
-    /// <summary>Answers each tool's <c>--version</c>, found when <paramref name="starts"/> says so, and refuses any other command.</summary>
-    private sealed class VersionRunner(Func<bool>? starts = null) : IProcessRunner
-    {
-        public ProcessResult Run(string fileName, IReadOnlyList<string> arguments, string? stdin, Encoding stdinEncoding, TimeSpan timeout) =>
-            arguments is ["--version"]
-                ? new ProcessResult(ToolFound: starts?.Invoke() ?? true, ExitCode: 0, "1.0.0", string.Empty)
-                : throw new InvalidOperationException($"looking for tools started {fileName} {string.Join(' ', arguments)}");
     }
 }

@@ -52,11 +52,7 @@ internal sealed partial class ShellViewModel
 
     /// <summary>New folder… asks for a name and creates a folder directly in the vault.</summary>
     [RelayCommand]
-    internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForScreens, thenMoves: false);
-
-    /// <summary>New's Folder…: a folder in the vault in view.</summary>
-    [RelayCommand]
-    private void NewFolderInView() => NewFolder(null);
+    internal void NewFolder(VaultSection? vault) => AskFolderName(vault ?? VaultForItems, thenMoves: false);
 
     /// <summary>Move to folder's New folder…: makes a folder in the chosen items' vault and moves them into it.</summary>
     private void NewFolderForChosen() => AskFolderName(VaultOfChosen, thenMoves: true);
@@ -327,7 +323,7 @@ internal sealed partial class ShellViewModel
             return;
         }
 
-        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor, draft);
+        SmartGroupEditor = new SmartGroupEditor(vault, editing, SmartGroups.ItemsOf(open, searched: true), _clock.GetLocalNow(), _clock.LocalTimeZone, SaveSmartGroupAsync, DeleteSmartGroupAsync, CloseSmartGroupEditor, draft);
     }
 
     /// <summary>The + beside Smart groups: a new smart group in the vault in view.</summary>

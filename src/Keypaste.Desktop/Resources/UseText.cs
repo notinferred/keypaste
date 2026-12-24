@@ -1077,6 +1077,14 @@ internal static class UseText
         return string.Format(CultureInfo.CurrentCulture, listed.Count == 1 ? Strings.MatchedTagValue : Strings.MatchedTagsValue, string.Join(", ", listed));
     }
 
+    /// <summary>The fields whose names a search found an item by, such as "field Region" or "fields Region, Account".</summary>
+    internal static string MatchedFields(IReadOnlyList<string> names) =>
+        string.Format(CultureInfo.CurrentCulture, names.Count == 1 ? Strings.MatchedFieldValue : Strings.MatchedFieldsValue, string.Join(", ", names));
+
+    /// <summary>The attachments whose names a search found an item by, such as "attachment lease.pdf".</summary>
+    internal static string MatchedAttachments(IReadOnlyList<string> names) =>
+        string.Format(CultureInfo.CurrentCulture, names.Count == 1 ? Strings.MatchedAttachmentValue : Strings.MatchedAttachmentsValue, string.Join(", ", names));
+
     /// <summary>The search field's tooltip, with the chord that reaches it.</summary>
     internal static string SearchWithKeys(string keys) => string.Format(CultureInfo.CurrentCulture, Strings.SearchWithKeysValue, keys);
 

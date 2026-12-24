@@ -35,7 +35,7 @@
       :is(TextBlock).in-row       a tool's lines or a note opened under its row, 14 in and 10 up from the next row
       StackPanel.found-heading    the sheet's title and what was found, 16 over the tools; Panel.sheet-reach the Reaches row of several, 14 over the foot
       Expander.in-sheet           Set it up by hand, its chevron 12 and on the sheet's edge
-      Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 40 high
+      Grid.found-row              a tool the Connect sheet found: its tick and name, and what was found at the end, 10 apart and 40 high
       ctl:BoxedTable.in-sheet a boxed table in a sheet, its names 110 wide, as Reaches
       StackPanel.finding-page     a finding's page: its tables and how to fix it, 30 apart
       Grid.login-row              a login a finding names: its icon, its name and line, 10 apart
@@ -336,6 +336,7 @@
   <Style Selector="Grid.found-row">
     <Setter Property="MinHeight" Value="{StaticResource KpFoundRowHeight}" />
     <Setter Property="Margin" Value="{StaticResource KpFoundRowMargin}" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpFoundRowSpacing}" />
   </Style>
   <Style Selector="Grid.found-row > :is(Control)">
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -343,6 +344,10 @@
   <Style Selector="Grid.found-row > TextBlock">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+  </Style>
+  <!-- The room its focus ring leaves at the box's left, the same as over and under it. -->
+  <Style Selector="Grid.found-row > CheckBox">
+    <Setter Property="Padding" Value="{StaticResource KpFoundCheckPad}" />
   </Style>
   <Style Selector="ItemsControl.choice-indent">
     <Setter Property="Margin" Value="{StaticResource KpChoiceIndent}" />

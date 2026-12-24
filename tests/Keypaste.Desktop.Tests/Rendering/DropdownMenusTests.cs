@@ -104,15 +104,15 @@ public sealed class DropdownMenusTests
     });
 
     /// <summary>
-    /// A page's quiet choices end in one column of chevrons (A30), whether the choice fills its row or ends it and however many pixels its
-    /// words take, with the words of one that ends it 4 before its chevron.
+    /// A page's quiet choices end in one column of chevrons (A30), however many pixels its words take, with the words 4 before the chevron, and a list
+    /// ends where its choice does.
     /// </summary>
     [Fact]
     public Task Quiet_choices_stand_their_chevrons_in_one_column() => HeadlessSession.On(() =>
     {
-        var column = new StackPanel { Width = 390, Children = { new ComboBox { Classes = { "quiet", "wide" }, ItemsSource = new[] { "Default" }, SelectedIndex = 0 } } };
+        var column = new StackPanel { Width = 390 };
 
-        foreach (var words in new[] { "Personal", "14 days", "30 days", "7 days", "An aA", "iii", "1" })
+        foreach (var words in new[] { "1", "Default", "Personal", "14 days", "30 days", "7 days", "An aA", "iii", "1" })
         {
             column.Children.Add(new ComboBox { Classes = { "quiet" }, ItemsSource = new[] { words }, SelectedIndex = 0 });
         }
@@ -128,10 +128,16 @@ public sealed class DropdownMenusTests
             var left = chevron.TranslatePoint(default, column)!.Value.X;
             Assert.Equal((378d, 12d), (left, chevron.Bounds.Width));
 
-            if (!choice.Classes.Contains("wide"))
-            {
-                Assert.Equal(left - 4, words.TranslatePoint(new Point(words.Bounds.Width, 0), column)!.Value.X, tolerance: 1);
-            }
+            Assert.Equal(left - 4, words.TranslatePoint(new Point(words.Bounds.Width, 0), column)!.Value.X, tolerance: 1);
+
+            choice.IsDropDownOpen = true;
+            WindowInput.Drain();
+            var list = choice.GetVisualDescendants().OfType<Popup>().Single(part => part.Name == "PART_Popup").Child!;
+            var root = TopLevel.GetTopLevel(list)!;
+            Assert.Equal(200, list.Bounds.Width);
+            Assert.Equal(390, ScreenDrawing.OffsetIn(window, root).X + list.TranslatePoint(new Point(list.Bounds.Width, 0), root)!.Value.X - column.TranslatePoint(default, window)!.Value.X, tolerance: 1);
+            choice.IsDropDownOpen = false;
+            WindowInput.Drain();
         }
 
         window.Close();
