@@ -657,6 +657,9 @@ public sealed class FieldTypeRequestTests : IDisposable
 
         _rules.Rules = allowingEverything;
         var off = await RunAsync();
+        _rules.Rules = allowingEverything.WithRun(_agent, run: false);
+        await RunAsync();
+        Assert.Equal(["default", "rule"], _log.Lines().Select(line => line.GetProperty("decided").GetProperty("by").GetString()));
         _rules.Rules = allowingEverything.WithRun(_agent, run: true);
         var first = await RunAsync();
         var second = await RunAsync();
@@ -665,6 +668,20 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.All([first, second], run => Assert.Equal((EnvOutcome.Resolved, AuditMethod.Prompt), (run.Set.Outcome, run.Method)));
         Assert.Equal(2, _channel.Asked);
         Assert.EndsWith("[DATABASE_URL secret: the value]", _log.Lines().Last().GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_run_is_refused_a_type_it_never_receives_by_default_even_under_an_Allow()
+    {
+        Assert.True(_vault.SetFields(new EntryName("env/acme-api", "variables"), [new FieldWrite("DATABASE_URL", "SENTINEL-RUN-KEY", Protect: true, FieldType.PrivateKey)]));
+        _vault.Save();
+        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true).Setting(Every(FieldType.PrivateKey), AccessRule.Allow, confirmed: true);
+
+        var reply = await RunAsync();
+
+        Assert.Equal(AuditMethod.Blocked, reply.Method);
+        Assert.Contains("does not receive yet", reply.Reason, StringComparison.Ordinal);
+        Assert.Equal("default", Assert.Single(_log.Lines()).GetProperty("decided").GetProperty("by").GetString());
     }
 
     [Fact]

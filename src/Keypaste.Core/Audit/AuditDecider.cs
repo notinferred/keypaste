@@ -70,14 +70,16 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
     /// <returns>The decider, or null when the method doesn't say or nothing settled it, such as a request nobody answered.</returns>
     internal static AuditDecider? Of(string tool, AuditMethod method) => method switch
     {
-        AuditMethod.Prompt or AuditMethod.Pressed => Person,
+        AuditMethod.Prompt or AuditMethod.Pressed or AuditMethod.Picked or AuditMethod.Continued => Person,
         AuditMethod.Exposure when !string.Equals(tool, AuditTools.Browser, StringComparison.Ordinal) => Exposure,
         AuditMethod.UntilLocked => _untilLocked,
         AuditMethod.ShellGrant => _inThisTerminal,
+        AuditMethod.NameDenied => _deniedEarlier,
         _ => null,
     };
 
     private static readonly AuditDecider _untilLocked = OfNamedRule("allowed until the vault locks");
+    private static readonly AuditDecider _deniedEarlier = OfNamedRule("denied earlier in this unlock");
     private static readonly AuditDecider _inThisTerminal = OfNamedRule("allowed in this terminal");
 
     /// <summary>The word a line's <c>decided.by</c> holds.</summary>

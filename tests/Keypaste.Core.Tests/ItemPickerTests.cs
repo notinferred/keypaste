@@ -211,6 +211,7 @@ public sealed class ItemPickerTests : IDisposable
         Assert.Equal((AuditMethod.InvalidRequest, "the item has no value in that field; it has password, username, API_KEY"), (empty.Method, empty.Reason));
         Assert.Equal((AuditMethod.Blocked, held.Reason), (missing.Method, missing.Reason));
         Assert.Equal(AuditMethod.Blocked, held.Method);
+        Assert.Equal([false, true, true], _log.Lines().Select(line => line.TryGetProperty("decided", out var decided) && decided.GetProperty("by").GetString() == "rule"));
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 

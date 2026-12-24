@@ -781,7 +781,7 @@ public sealed partial class ApproverHandler
         switch (offered.Count)
         {
             case 0 when seen.Count > 0:
-                return Refused(AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent");
+                return Refused(AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent") with { Decided = AuditDecider.Of(Decide(rules, agent, seen[0].Name, subject)) };
             case 0:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
             case 1:
