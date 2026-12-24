@@ -202,11 +202,12 @@ public sealed class ApproverClient : IAsyncDisposable
             return (pipe, false);
         }
         // SocketException: a socket that refuses this process on macOS or Linux; none there, or one a crash left, runs out of time instead.
+        // InvalidOperationException: an app that quit as its pipe's owner was read, by this check or CurrentUserOnly's; it was there, and what it holds is unknown.
         // ArgumentOutOfRangeException: a socket path too long for this system (ApproverEndpoint.SocketPathProblem), which nothing can listen on.
-        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or SocketException or ArgumentOutOfRangeException)
+        catch (Exception ex) when (ex is OperationCanceledException or TimeoutException or IOException or UnauthorizedAccessException or InvalidOperationException or SocketException or ArgumentOutOfRangeException)
         {
             await pipe.DisposeAsync().ConfigureAwait(false);
-            return (null, ex is UnauthorizedAccessException or SocketException || (ex is TimeoutException && EveryInstanceIsTaken(pipeName)));
+            return (null, ex is UnauthorizedAccessException or InvalidOperationException or SocketException || (ex is TimeoutException && EveryInstanceIsTaken(pipeName)));
         }
     }
 
