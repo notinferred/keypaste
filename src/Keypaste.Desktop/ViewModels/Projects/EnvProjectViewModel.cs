@@ -85,7 +85,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
             Setup = Setup,
         };
         Paste.PropertyChanged += OnPasteChanged;
-        Link = new VariableLinkViewModel(session, report, row => ReadBy(row.Source.HeldBy), Mended);
+        Link = new VariableLinkViewModel(session, report, row => ReadBy(row.Source), Mended);
         ReplacementValue = new SecretField(clipboard);
         GenerateIntoCommand = new RelayCommand<SecretField>(GenerateInto);
         OpenGeneratorCommand = new RelayCommand<SecretField>(OpenGeneratorFor);
@@ -365,7 +365,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     /// <summary>What the replace form is headed with.</summary>
     /// <remarks>An entry several environments read is named with each of them, since every one gets the new value.</remarks>
     internal string ReplacePrompt => Replacing is { } row
-        ? $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source.HeldBy)}. The old one stays in the item's history."
+        ? $"New value for {row.DisplayKey} on {EntryName.Shown(row.Source.Entry)}{ReadBy(row.Source)}. The old one stays in the item's history."
         : string.Empty;
 
     /// <summary>The key and the item in <see cref="ReplacePrompt"/>, for its mono runs.</summary>
@@ -523,7 +523,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     /// <summary>What the confirmation asks.</summary>
     internal string RemovePrompt => Removing is { } row
-        ? $"Remove {row.DisplayKey} from {EntryNameSanitizer.Sanitize(row.Source.Entry.Title).Text}{ReadBy(row.Source.HeldBy)}?"
+        ? $"Remove {row.DisplayKey} from {EntryNameSanitizer.Sanitize(row.Source.Entry.Title).Text}{ReadBy(row.Source)}?"
         : string.Empty;
 
     /// <summary>The other environments an entry serves, the open project's by name and another project's as <c>project/environment</c>.</summary>
@@ -532,10 +532,14 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
     internal IReadOnlyList<string> Elsewhere(EntryName entry, string environment) =>
         [.. (_catalog?.AlsoIn(entry, Name, environment) ?? []).Select(membership => membership.ShownFrom(Name))];
 
-    /// <summary>", which billing/dev and billing/staging read" for an entry more than one environment reads; empty otherwise.</summary>
-    private string ReadBy(EntryName entry)
+    /// <summary>", which billing/dev and shop/prod read" for a value more than one stage reads, its item's own and those reaching it through links; empty otherwise.</summary>
+    private string ReadBy(EnvSource source)
     {
-        var environments = (_catalog?.EnvironmentsOf(entry) ?? []).Select(membership => EntryNameSanitizer.SanitizePath(membership.ToString()).Text).ToArray();
+        using var read = _session.Read();
+
+        var environments = read.Vault is { } vault
+            ? EnvResolution.StagesReading(vault, source.HeldBy, source.Field).Select(stage => EntryNameSanitizer.SanitizePath(stage.ToString()).Text).ToArray()
+            : [];
 
         return environments.Length < 2
             ? string.Empty

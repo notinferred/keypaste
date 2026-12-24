@@ -2707,6 +2707,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                 entries.ShowChangeFromElsewhere();
                 break;
 
+            // Only the lists, so what is half typed stays.
+            case EnvSetsViewModel { UnsavedDraft: not null } env:
+                env.RefreshProjects();
+                break;
+
             case IHoldsDraft { UnsavedDraft: not null }:
                 break;
 

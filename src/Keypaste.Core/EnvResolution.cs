@@ -667,6 +667,43 @@ public static class EnvResolution
     }
 
     /// <summary>
+    /// Every stage of any project a change to one variable's value can change: each its item is in, and each with a variable whose
+    /// reference passes through it, however many references that takes and whether or not it leads anywhere now.
+    /// </summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="item">The item holding the value; with its UUID, that item alone when another shares its name.</param>
+    /// <param name="field">The field holding it.</param>
+    /// <returns>The stages, in the order <see cref="ProjectCatalog.Stages"/> gives.</returns>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    public static IReadOnlyList<ProjectMembership> StagesReading(Vault vault, EntryName item, string field)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(field);
+
+        var snapshot = vault.ReadEnvSnapshot();
+        var catalog = ProjectCatalog.Read(snapshot);
+        var held = snapshot.Entries
+            .Where(entry => entry.Name == item && (item.Uuid is null || string.Equals(entry.Uuid, item.Uuid, StringComparison.Ordinal)))
+            .Select(entry => entry.Uuid)
+            .ToHashSet(StringComparer.Ordinal);
+        var own = catalog.EnvironmentsOf(item).ToHashSet();
+
+        return
+        [
+            .. catalog.Stages.Where(stage => own.Contains(stage)
+                || Members(snapshot, stage.Project, stage.Environment, out _).Exists(member =>
+                    member.Entry.References.GetValueOrDefault(member.Field) is { } followed && PassesThrough(followed, held, field))),
+        ];
+    }
+
+    /// <summary>Whether a reference reads this field on its way, or fills in from it where its source's value holds a placeholder.</summary>
+    private static bool PassesThrough(FollowedReference followed, HashSet<string?> items, string field) =>
+        followed.Steps.Any(step => items.Contains(step.Item) && string.Equals(step.Field, field, StringComparison.Ordinal))
+        || (followed.Source is { } source && items.Contains(source.Uuid)
+            && KeePassPlaceholders.Reads(followed.Value, () => followed.Fields!).Contains(field));
+
+    /// <summary>
     /// Each key once where the items holding it agree: one item when their values are equal as stored, or the item the project's record
     /// says the person picked for this stage; every holder of a key whose values differ and nobody picked, named in <paramref name="clashes"/>.
     /// </summary>
