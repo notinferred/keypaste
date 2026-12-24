@@ -14,7 +14,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// Its own object rather than <see cref="EntryDetailViewModel"/>, which reaches its item by name and writes it: a deleted item answers to
 /// no name. <see cref="Dispose"/> drops the rows, so nothing read outlives the choice, the screen or a lock.
 /// </remarks>
-internal sealed class RecycledItemViewModel : IDisposable
+internal sealed partial class RecycledItemViewModel : ObservableObject, IDisposable
 {
     private static readonly string[] _passkeyFacts = ["USERNAME", "RELYING_PARTY"];
 
@@ -54,6 +54,10 @@ internal sealed class RecycledItemViewModel : IDisposable
 
     internal ClipboardCountdown Clipboard { get; }
 
+    /// <summary>Whether its long fields show every line, all of them together.</summary>
+    [ObservableProperty]
+    internal partial bool ShowsAllLines { get; set; }
+
     /// <summary>Opens a deleted item, or null when the vault is locked or the item is no longer in Trash.</summary>
     internal static RecycledItemViewModel? Open(AppVaultSession session, ClipboardCountdown clipboard, TrashRow row) =>
         session.Read(vault => vault.FindRecycled(row.Id), null) is { } item ? new RecycledItemViewModel(session, clipboard, row, item) : null;
@@ -88,7 +92,7 @@ internal sealed class RecycledItemViewModel : IDisposable
             .. Placed(leads: true),
             .. Standard("UserName", layout.UsernameLabel),
             .. Standard("Password", Strings.Password),
-            .. code is null ? Enumerable.Empty<RecycledFieldRow>() : [new RecycledFieldRow(this, code.Name, FieldType.OneTimeCode, Strings.TOTP)],
+            .. code is null ? Enumerable.Empty<RecycledFieldRow>() : [new RecycledFieldRow(this, code.Name, FieldType.OneTimeCode, Strings.TOTP, startsHidden: false)],
             .. Placed(leads: false),
             .. Standard("URL", Strings.URL),
             .. Standard("Notes", Strings.Notes),
@@ -96,7 +100,7 @@ internal sealed class RecycledItemViewModel : IDisposable
         ];
 
         IEnumerable<RecycledFieldRow> Standard(string field, string label) =>
-            item.StandardFields.Contains(field, StringComparer.Ordinal) ? [new RecycledFieldRow(this, field, FieldTypes.OfStandard(field) ?? FieldType.Secret, label)] : [];
+            item.StandardFields.Contains(field, StringComparer.Ordinal) ? [new RecycledFieldRow(this, field, FieldTypes.OfStandard(field) ?? FieldType.Secret, label, field == "Notes" && FieldTypes.StartsHidden(item.Notes, item.Kind))] : [];
 
         IEnumerable<RecycledFieldRow> Placed(bool leads) => custom
             .Where(field => layout.Place(field.Name)?.Leads == leads)
@@ -112,6 +116,7 @@ internal sealed class RecycledItemViewModel : IDisposable
                 field.Name,
                 type == FieldType.Text && layout.Preset(field.Name) is { IsMultiline: true } ? FieldType.Note : type,
                 name,
+                FieldTypes.StartsHidden(field, item.Kind),
                 EntryRow.IsMachineTitle(name));
         }
     }

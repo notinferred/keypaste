@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// it starts hidden, its type's default for agents in plain words, the rule that applies, and a link to the agents' rules.
 /// </summary>
 /// <remarks>
-/// Whether a value starts hidden follows its type (PRODUCT, Field types), so the switch shows it and the type changes it. A type chosen here
+/// Whether a value starts hidden follows its type, so the switch shows it and the type changes it; a Note starts readable and the switch hides it. A type chosen here
 /// is saved and recorded on this computer as the person's own; a rule that gives agents more is set only in Agents, with its confirmation.
 /// </remarks>
 internal sealed class TypeAndRulesViewModel
@@ -78,8 +78,21 @@ internal sealed class TypeAndRulesViewModel
     /// <summary>The grouped type menu the dropdown opens.</summary>
     internal FieldTypeMenu Menu { get; }
 
-    /// <summary>Whether the value starts hidden, as its type says.</summary>
-    internal bool StartsHidden => FieldTypes.Of(Type).StartsHidden;
+    /// <summary>Whether the value starts hidden, as its type says, and for a Note as the person chose.</summary>
+    internal required bool StartsHidden { get; init; }
+
+    /// <summary>Hides a Note, or shows it again; null for every other type.</summary>
+    internal RelayCommand? HideCommand { get; init; }
+
+    internal bool CanHide => HideCommand is not null;
+
+    /// <summary>Whether a later version of keypaste keeps which notes are hidden in a form this one can't change.</summary>
+    internal bool HideKeptByNewer { get; init; }
+
+    /// <summary>Why the switch can't be pressed, or null where it can, and where only Edit or a vault that can't be written stops it.</summary>
+    internal string? HiddenTip => HideKeptByNewer ? Strings.UpdateKeypasteToChangeWhatIsHidden
+        : Type == FieldType.Note ? null
+        : Strings.ItsTypeDecidesWhetherItStartsHidden;
 
     /// <summary>What answers an agent's request for the field: Asked, Allowed or Blocked.</summary>
     internal string AgentsRule { get; }

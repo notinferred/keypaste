@@ -55,28 +55,30 @@ public sealed class ItemFieldTemplateTests
             {
                 var cell = Copy(row);
                 var target = cell.GetSelfAndVisualAncestors().OfType<Control>().Select(control => control.DataContext).First(AppCommands.HasContextMenu);
-                Assert.Same(row == other ? (object)custom : detail, target);
+                Assert.Same(row == other ? custom : type == FieldType.Note ? builtIn : detail, target);
                 Assert.Equal(row.Label, cell.Subject);
                 Assert.Equal(row.Label, ControlAutomationPeer.CreatePeerForElement(row).GetName());
-                var hasReveal = type == FieldType.Secret || (type == FieldType.Note && row == fixedRow);
+                var hasReveal = type == FieldType.Secret;
                 Assert.Equal(hasReveal, cell.Masked);
                 Assert.Equal(cell.Masked, cell.RevealToggle.IsVisible);
-                Assert.Equal(type == FieldType.Url || (type == FieldType.Note && row == other), cell.OpenButton.IsVisible);
+                Assert.Equal(type == FieldType.Url, cell.OpenButton.IsVisible);
                 Assert.Same(detail.EditCommand, RowKeys.GetEdit(row));
-                if (type is FieldType.Secret or FieldType.Note)
+                if (type == FieldType.Note)
+                {
+                    var text = Assert.Single(cell.GetVisualDescendants().OfType<SelectableValueText>());
+                    Assert.True(text.IsEffectivelyVisible && text.Text == (row == other ? _otherNote : _note));
+                    var drawn = Assert.Single(cell.GetVisualDescendants().OfType<RevealedValue>());
+                    Assert.False(drawn.IsEffectivelyVisible);
+                    Assert.Null(drawn.Source);
+                }
+                else if (type == FieldType.Secret)
                 {
                     var hidden = Assert.IsType<RevealedValue>(cell.Content);
-                    Assert.Equal(type == FieldType.Note && hasReveal, hidden.WrapsShownValue);
+                    Assert.False(hidden.WrapsShownValue);
                     Assert.Equal(new string('•', 12), hidden.Rendered);
                     Assert.Empty(cell.GetVisualDescendants().OfType<SelectableTextBlock>());
-                    Assert.Same(hasReveal ? hidden : null, cell.RevealToggle.Target);
-                    Assert.Equal(hasReveal, hidden.Source is not null);
-                    if (!hasReveal)
-                    {
-                        hidden.ToggleReveal();
-                        Assert.False(hidden.IsRevealed);
-                        Assert.Same(custom.OpenNoteCommand, cell.CommandClick);
-                    }
+                    Assert.Same(hidden, cell.RevealToggle.Target);
+                    Assert.NotNull(hidden.Source);
                 }
                 else
                 {
@@ -95,7 +97,7 @@ public sealed class ItemFieldTemplateTests
         Assert.Same(detail.CopyUrlCommand, shell.Named<CopyableValue>("CopyUrl").Command);
         Assert.Same(detail.CopyNotesCommand, shell.Named<CopyableValue>("CopyNotes").Command);
         Assert.Same(detail.OpenUrlCommand, shell.Named<CopyableValue>("CopyUrl").CommandClick);
-        Assert.Same(detail.NotesShown, shell.Named<RevealedValue>("NotesText").Source);
+        Assert.Equal(_note, shell.Named<SelectableTextBlock>("PlainNotesText").Text);
         Assert.Same(detail, shell.Named<RevealedValue>("CurrentPassword").Source);
         var date = Copy(ItemEditTests.FieldRowOf(shell, "Review date"));
         Assert.Equal(FieldType.Date, Assert.IsType<EntryFieldRow>(date.DataContext).Type);
@@ -482,7 +484,7 @@ public sealed class ItemFieldTemplateTests
 
         static void Check(string source, IEnumerable<string?> values)
         {
-            string[] secrets = [_password, _note, _otherNote, _custom, _changed];
+            string[] secrets = [_password, _custom, _changed];
             if (values.Any(value => value is not null && secrets.Any(secret => value.Contains(secret, StringComparison.Ordinal))))
             {
                 Assert.Fail($"A fixture secret reached the {source}.");

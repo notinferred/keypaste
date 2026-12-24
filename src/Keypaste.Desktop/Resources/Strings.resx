@@ -311,6 +311,7 @@
   <data name="ShareLinks" xml:space="preserve"><value>Share links</value></data>
   <data name="ShowBrowserLookups" xml:space="preserve"><value>Show browser lookups</value></data>
   <data name="ShowAll" xml:space="preserve"><value>Show all</value></data>
+  <data name="ShowLess" xml:space="preserve"><value>Show less</value></data>
   <data name="ShowSidebar" xml:space="preserve"><value>Show sidebar</value></data>
   <data name="ShowThePrompt" xml:space="preserve"><value>Show the prompt</value></data>
   <data name="ShowThePromptFromValue" xml:space="preserve"><value>Show the prompt from {0}</value></data>
@@ -1296,6 +1297,7 @@
   <data name="Issuer" xml:space="preserve"><value>Issuer</value></data>
   <data name="Names" xml:space="preserve"><value>Names</value></data>
   <data name="StartsHiddenLabel" xml:space="preserve"><value>Starts hidden</value></data>
+  <data name="UpdateKeypasteToChangeWhatIsHidden" xml:space="preserve"><value>A newer keypaste hid this item's notes. Update keypaste to change it.</value></data>
   <data name="ItsTypeDecidesWhetherItStartsHidden" xml:space="preserve"><value>Its type decides whether it starts hidden. Change the type to change it.</value></data>
   <data name="GuessedType" xml:space="preserve"><value>guessed {0}</value></data>
   <data name="TypeOfXIsY" xml:space="preserve"><value>Type of {0}: {1}</value></data>

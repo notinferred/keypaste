@@ -432,6 +432,7 @@ internal sealed partial class KeePassInterop
 
         List<EntryField> before = FieldsOf(entry);
         List<LayoutField> layout = LayoutAfter(entry, before, edit);
+        HiddenNotes hidden = HiddenNotesAfter(entry, edit);
 
         if (!renames && !ChangesAnything(entry, edit) && SameLayout(before, layout))
         {
@@ -471,6 +472,7 @@ internal sealed partial class KeePassInterop
         }
 
         StoreLayout(entry, layout);
+        WriteHiddenNotes(entry, hidden);
 
         foreach (string tag in edit.AddedTags)
         {

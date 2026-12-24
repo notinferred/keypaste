@@ -10,7 +10,6 @@ using Keypaste.Core.Linking;
 using Keypaste.Core.Online;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
-using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
@@ -43,7 +42,6 @@ internal static partial class ScreenDrawing
         ExportReview,
         ExportImported,
         RemovalUnfinished,
-        FieldNote,
     }
 
     // A demo database's password; a typed one is cut or padded to the dots the drawing shows.
@@ -52,8 +50,6 @@ internal static partial class ScreenDrawing
     /// <summary>The sheet a sample draws that the seeder opens, by its title, or null.</summary>
     private static SeededSheet? SheetOf(DrawnSample? sample) => sample?.Sheet switch
     {
-        { Title: { } title, NoteText: { Length: > 0 } } when sample.Fields?.Where(field => field.Name == title).ToList()
-            is [{ Type: nameof(FieldType.Note), Hidden: true }] => SeededSheet.FieldNote,
         { Title: { } title } when title.StartsWith(Strings.ShareSheetTitle + " ", StringComparison.Ordinal) => SeededSheet.Share,
         { Title: { } title } when title == Strings.SharedWithYou => SeededSheet.Received,
         { Title: { } title } when title == Strings.ImportAKeePassDatabase => SeededSheet.KeePassImport,
@@ -88,9 +84,6 @@ internal static partial class ScreenDrawing
     {
         switch (SheetOf(sample))
         {
-            case SeededSheet.FieldNote:
-                ShowFieldNote(window, sample.Sheet!.Title!);
-                break;
             case SeededSheet.Share:
                 ShowShare(window, shell, sample, shares!);
                 break;
@@ -137,31 +130,6 @@ internal static partial class ScreenDrawing
         shell.AskRemoval();
         Until(() => shell.Removal?.Stage == RemovalStage.Confirming);
         Wait(shell.Removal!.RemoveCommand.ExecuteAsync(null));
-    }
-
-    private static void ShowFieldNote(Window window, string name)
-    {
-        WindowInput.Drain();
-        var row = window.GetVisualDescendants().OfType<CopyableValue>()
-            .SingleOrDefault(cell => cell.IsEffectivelyVisible && cell.DataContext is EntryFieldRow { Type: FieldType.Note } field
-                && field.Name == name && ReferenceEquals(cell.CommandClick, field.OpenNoteCommand));
-
-        if (row?.OpenButton is not { IsEffectivelyVisible: true, IsEffectivelyEnabled: true } open)
-        {
-            window.Close();
-            throw new UnseededException("the item has no Note row with the drawn Open action");
-        }
-
-        WindowInput.Reveal(window, row);
-        WindowInput.Hover(window, row);
-        WindowInput.Tap(window, open);
-        WindowInput.Leave(window);
-
-        if (!window.GetVisualDescendants().OfType<RevealedValue>().Any(value => value is { IsEffectivelyVisible: true, IsRevealed: true, DataContext: OpenedNote note } && note.Name == name))
-        {
-            window.Close();
-            throw new UnseededException("the requested Note did not open in the item pane");
-        }
     }
 
     // Share… on the open item, walked to the step the sheet's last button names: an account asked for, its link sent, a link being made,

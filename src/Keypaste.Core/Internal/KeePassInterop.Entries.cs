@@ -643,6 +643,7 @@ internal sealed partial class KeePassInterop
         ulong used = entry.UsageCount;
 
         PruneLayout(entry);
+        PruneHiddenNotes(entry);
         Touch(entry);
         entry.LastAccessTime = accessed;
         entry.UsageCount = used;

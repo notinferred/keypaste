@@ -38,6 +38,7 @@ public sealed class ItemFieldActionTests
                 ],
                 []);
             Assert.True(vault.SetTotp(new EntryName(string.Empty, title), new string('A', 16)));
+            Assert.True(vault.SetNoteHidden(new EntryName(string.Empty, title), "Notes", hidden: true));
         }
     }
 

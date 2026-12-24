@@ -294,6 +294,7 @@ public sealed class EmptyFieldPromptTests
                 new FieldWrite("Export", "", Type: FieldType.File),
                 new FieldWrite("Instructions", _sentinel),
                 new FieldWrite("Alias", " ", Protect: false)]);
+            Assert.True(vault.SetNoteHidden(item, "Instructions", true));
             vault.SetFieldsUnchecked(item, [new FieldWrite("otp", "", Protect: true)]);
         }
         var detail = Open(shell).Detail!;
@@ -311,20 +312,12 @@ public sealed class EmptyFieldPromptTests
     });
 
     [Fact]
-    public Task A_note_keeps_Open_and_saves_only_the_confirmed_edit_in_history() => HeadlessSession.On(() =>
+    public Task A_note_that_is_empty_saves_only_the_confirmed_edit_in_history() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-empty-note-history-", Seed);
         var detail = Open(shell).Detail!;
         var row = ItemEditTests.FieldRowOf(shell, "Instructions");
-        var cell = Assert.Single(row.GetVisualDescendants().OfType<CopyableValue>());
-        WindowInput.Reveal(shell.Window, cell);
-        shell.Hover(cell);
-        shell.Tap(cell.OpenButton);
-        Assert.True(detail.ShowsOpenedNote);
-        AssertNoPrompt(shell, detail);
-        WindowInput.Escape(shell.Window);
-        shell.Settle();
-        Assert.False(detail.ShowsOpenedNote);
+        WindowInput.Reveal(shell.Window, row);
         shell.Tap(row);
         Confirm(shell, detail);
         var editor = Assert.IsType<SecretEditor>(shell.Window.FocusManager!.GetFocusedElement());

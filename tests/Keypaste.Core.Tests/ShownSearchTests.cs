@@ -76,9 +76,9 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Empty(SavedSearchFinds(vault, hidden));
     }
 
-    /// <summary>Notes follow the one rule that says whether a field starts hidden, so what search finds changes with it and never apart from it.</summary>
+    /// <summary>A note nobody hid is found by its lines, the item's own, a custom one, which keypaste protects in the file, and a kind's own text of several lines.</summary>
     [Fact]
-    public void Notes_and_text_of_several_lines_are_found_only_while_the_rule_says_they_are_shown()
+    public void Notes_and_text_of_several_lines_are_found_while_nobody_hid_them()
     {
         using var vault = Seeded();
         vault.AddEntry(new VaultEntry { Title = "Me", GroupPath = "Home" });
@@ -86,35 +86,73 @@ public sealed class ShownSearchTests : IDisposable
         Assert.True(vault.SetKind(me, ItemKind.Identity));
         Assert.True(vault.SetFields(me, [new FieldWrite(KindFieldNames.Address, "SENTINEL-address", Protect: false, FieldType.Text)]));
 
-        bool Hidden(EntryName item, string field, ItemKind kind) => FieldTypes.StartsHidden(vault.Fields(item)!.Single(held => held.Name == field), kind);
+        Assert.True(vault.SetFields(_router, [new FieldWrite("Kept", "SENTINEL-kept", Type: FieldType.Note)]));
 
-        var note = new EntryField("Notes", IsProtected: false, IsReadOnly: false) { Type = FieldType.Note };
-        Assert.Equal(FieldTypes.StartsHidden(note, ItemKind.None) ? 0 : 1, vault.SearchShown("SENTINEL-notes").Count);
-        Assert.Equal(Hidden(_router, "Memo", ItemKind.None) ? 0 : 1, vault.SearchShown("SENTINEL-memo").Count);
-        Assert.Equal(Hidden(me, KindFieldNames.Address, ItemKind.Identity) ? 0 : 1, vault.SearchShown("SENTINEL-address").Count);
-        Assert.Equal(FieldTypes.Of(FieldType.Note).StartsHidden, Hidden(me, KindFieldNames.Address, ItemKind.Identity));
+        foreach (var shown in new[] { "SENTINEL-notes", "SENTINEL-memo", "SENTINEL-kept", "SENTINEL-address" })
+        {
+            Assert.Single(vault.SearchShown(shown));
+            Assert.Single(SavedSearchFinds(vault, shown));
+        }
     }
 
-    /// <summary>The answer is written here and not taken from the rule, so it stands when a note's type starts shown.</summary>
-    [Fact]
-    public void A_protected_note_is_never_found_a_custom_one_or_the_items_own()
+    /// <summary>A note is found until it is hidden and again once it is shown, though the search keeps what it judged between keystrokes.</summary>
+    [Theory]
+    [InlineData("Notes", "SENTINEL-notes")]
+    [InlineData("Memo", "SENTINEL-memo")]
+    [InlineData("Kept", "SENTINEL-kept")]
+    public void A_note_marked_hidden_is_never_found(string note, string line)
     {
         using (var vault = Seeded())
         {
-            Assert.True(vault.SetFields(_router, [new FieldWrite("Kept", "SENTINEL-kept", Protect: true, FieldType.Note)]));
+            Assert.True(vault.SetFields(_router, [new FieldWrite("Kept", "SENTINEL-kept", Type: FieldType.Note)]));
+            Assert.Single(vault.SearchShown(line));
+            Assert.True(vault.SetNoteHidden(_router, note, hidden: true));
+            AssertNeverFound(vault, line);
             vault.Save();
         }
 
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        AssertNeverFound(reopened, line);
+        Assert.True(reopened.SetNoteHidden(_router, note, hidden: false));
+        Assert.Single(reopened.SearchShown(line));
+    }
+
+    private static void AssertNeverFound(Vault vault, string line)
+    {
+        foreach (var query in new[] { line, line[..^1], "router " + line })
+        {
+            Assert.Empty(vault.SearchShown(query));
+            Assert.Empty(SavedSearchFinds(vault, query));
+        }
+    }
+
+    /// <summary>The item's own notes the file protects, a protected field with no type kept, and one whose type this version doesn't know.</summary>
+    [Fact]
+    public void Protected_notes_and_a_protected_field_not_known_to_be_a_note_are_never_found()
+    {
+        using (var vault = Seeded())
+        {
+            Assert.True(vault.SetFields(_router, [new FieldWrite("Kept", "SENTINEL-kept", Type: FieldType.Note)]));
+            vault.Save();
+        }
+
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry =>
+        {
+            entry.Strings.Set("Elsewhere", new ProtectedString(true, "SENTINEL-elsewhere"));
+            var layout = Assert.Single(entry.CustomData, held => held.Value.Contains("\"Kept\"", StringComparison.Ordinal));
+            var later = layout.Value.Replace("\"note\"", "\"later-note\"", StringComparison.Ordinal);
+            Assert.NotEqual(layout.Value, later);
+            entry.CustomData.Set(layout.Key, later);
+        });
         ForeignEdit.ProtectNotes(VaultPath, _master);
 
         using var reopened = ClaimedVault.Open(VaultPath, _master);
         Assert.Single(reopened.SearchShown("Kept"));
         Assert.Contains(PwDefs.NotesField, ProtectedIn(reopened).Keys);
 
-        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-notes", "router SENTINEL-kept", "router SENTINEL-notes" })
+        foreach (var hidden in new[] { "SENTINEL-kept", "SENTINEL-notes", "SENTINEL-elsewhere" })
         {
-            Assert.Empty(reopened.SearchShown(hidden));
-            Assert.Empty(SavedSearchFinds(reopened, hidden));
+            AssertNeverFound(reopened, hidden);
         }
     }
 

@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Media;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -11,9 +13,67 @@ namespace Keypaste.Desktop.Controls;
 /// </summary>
 internal sealed class SelectableValueText : SelectableTextBlock
 {
-    public SelectableValueText() => Focusable = true;
+    // Fewer lines than this are drawn as any text is; past it, only those in view.
+    private const int _linesDrawnWhole = 200;
+
+    private Rect? _inView;
+
+    public SelectableValueText()
+    {
+        Focusable = true;
+        EffectiveViewportChanged += (_, e) =>
+        {
+            _inView = e.EffectiveViewport;
+
+            if (TextWrapping != TextWrapping.NoWrap)
+            {
+                InvalidateVisual();
+            }
+        };
+    }
 
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+
+    protected override void RenderTextLayout(DrawingContext context, Point origin)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var lines = TextLayout.TextLines;
+
+        if (lines.Count <= _linesDrawnWhole || _inView is not { } view)
+        {
+            base.RenderTextLayout(context, origin);
+            return;
+        }
+
+        var (start, end) = (Math.Min(SelectionStart, SelectionEnd), Math.Max(SelectionStart, SelectionEnd));
+        var top = origin.Y;
+
+        foreach (var line in lines)
+        {
+            if (top > view.Bottom)
+            {
+                break;
+            }
+
+            if (top + line.Height >= view.Top)
+            {
+                var from = Math.Max(start, line.FirstTextSourceIndex);
+                var length = Math.Min(end, line.FirstTextSourceIndex + line.Length) - from;
+
+                if (length > 0 && SelectionBrush is { } brush)
+                {
+                    foreach (var part in line.GetTextBounds(from, length))
+                    {
+                        context.FillRectangle(brush, new Rect(origin.X + part.Rectangle.X, top, part.Rectangle.Width, line.Height));
+                    }
+                }
+
+                line.Draw(context, new Point(origin.X + line.Start, top));
+            }
+
+            top += line.Height;
+        }
+    }
 
     /// <summary>Where the insertion point is: the end of the selection a click or a key last moved.</summary>
     private int Caret => SelectionEnd;

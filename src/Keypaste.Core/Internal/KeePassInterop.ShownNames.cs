@@ -80,7 +80,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>An entry's own notes as a field, for the rule that says whether they start hidden; null when it has none.</summary>
     private static EntryField? NotesOf(PwEntry entry) =>
-        entry.Strings.Get(PwDefs.NotesField) is { IsEmpty: false } ? FieldOf(entry, new LayoutField(PwDefs.NotesField, FieldType.Note, false)) : null;
+        entry.Strings.Get(PwDefs.NotesField) is { IsEmpty: false } ? NotesFieldOf(entry) : null;
 
     /// <summary>A shown value as the page draws it: a date also as it is stored, a checkbox as its word.</summary>
     private static IEnumerable<string> Drawn(EntryField field, string value) => field.Type switch

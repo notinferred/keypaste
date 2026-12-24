@@ -13,7 +13,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// mask has a fixed width, so nothing is read to draw it. A one-time code's setup key and a stored file stay dots with no eye, and a private
 /// key, a certificate, a passkey and a reference show what identifies them, as in the item pane.
 /// </remarks>
-internal sealed class RecycledFieldRow : IRevealSource
+internal sealed partial class RecycledFieldRow : ObservableObject, IRevealSource
 {
     private readonly RecycledItemViewModel _owner;
     private readonly string _field;
@@ -22,16 +22,17 @@ internal sealed class RecycledFieldRow : IRevealSource
     /// <param name="field">The field's name, as the vault holds it.</param>
     /// <param name="type">How it shows.</param>
     /// <param name="label">What its row is called.</param>
+    /// <param name="startsHidden">Whether a Note's lines stay dots until shown; other types decide it themselves.</param>
     /// <param name="isMachineName">Whether the label is a machine name, drawn with its value in the monospace.</param>
-    internal RecycledFieldRow(RecycledItemViewModel owner, string field, FieldType type, string label, bool isMachineName = false)
+    internal RecycledFieldRow(RecycledItemViewModel owner, string field, FieldType type, string label, bool startsHidden, bool isMachineName = false)
     {
         _owner = owner;
         _field = field;
         DisplayName = label;
         IsMachineName = isMachineName;
         IsMultiline = type == FieldType.Note;
-        IsRevealable = type is FieldType.Secret or FieldType.Note;
-        IsPlain = FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown && type != FieldType.Checkbox;
+        IsRevealable = type == FieldType.Secret || (IsMultiline && startsHidden);
+        IsPlain = IsMultiline ? !startsHidden : FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown && type != FieldType.Checkbox;
         DisplayValue = type switch
         {
             _ when IsPlain => Drawn(type, owner.Read(field)),
@@ -89,6 +90,7 @@ internal sealed class RecycledFieldRow : IRevealSource
     {
         null => string.Empty,
         _ when type == FieldType.Date && FieldTypes.TryReadDate(value, out var date) => date.ToString("d MMM yyyy", CultureInfo.CurrentCulture),
-        _ => DisplayTextSanitizer.Sanitize(value, DisplayTextSanitizer.MaximumLength).Text,
+        _ when type == FieldType.Note => DisplayTextSanitizer.SanitizeWhole(value),
+        _ => DisplayTextSanitizer.Sanitize(value).Text,
     };
 }

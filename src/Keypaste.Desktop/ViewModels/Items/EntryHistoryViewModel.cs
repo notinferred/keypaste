@@ -231,6 +231,9 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
     /// still holds the password just read, checked under the lock the fields are read under, so an
     /// edit saved between the two reads copies nothing.
     /// </remarks>
+    internal Task CopyNotes(EntryRevisionRow row, string notes) =>
+        _owner.CopyCountedAsync(_clipboard, () => _clipboard.CopyAsync(notes, $"Notes from {row.When}"));
+
     internal async Task Copy(EntryRevisionRow row)
     {
         ArgumentNullException.ThrowIfNull(row);

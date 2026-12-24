@@ -19,7 +19,7 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal virtual bool IsMachineName => false;
 
-    internal virtual bool HasLinesUnder => HasAgentsGet || HasCodeProblem;
+    internal virtual bool HasLinesUnder => HasAgentsGet || HasCodeProblem || IsMultiline;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AgentMarkWords))]
@@ -33,10 +33,20 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal virtual bool ShowsValue => true;
 
-    /// <summary>Only text the type shows in the clear. A hidden value goes straight from its source to the drawing control.</summary>
+    /// <summary>Only text the row shows in the clear. A hidden value goes straight from its source to the drawing control.</summary>
     internal abstract string DisplayValue { get; }
 
-    internal bool IsMasked => Type is FieldType.Secret or FieldType.Note or FieldType.File;
+    /// <summary>Whether its value is hidden until the person shows it, as its type says, and for a Note as the person chose.</summary>
+    internal abstract bool StartsHidden { get; }
+
+    /// <summary>Whether a later version of keypaste keeps that it is hidden in a form this one can't change.</summary>
+    internal virtual bool HideKeptByNewer => false;
+
+    /// <summary>Whether its cell draws its value, as dots until shown, rather than holding it as text.</summary>
+    internal bool IsMasked => Type is FieldType.Secret or FieldType.File || (IsMultiline && StartsHidden);
+
+    /// <summary>Whether its stored value is text on the row that a person can select and copy a part of.</summary>
+    internal bool ShowsText => IsMultiline ? !StartsHidden : FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown;
 
     internal bool IsMultiline => Type == FieldType.Note;
 
@@ -48,10 +58,12 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal abstract ICommand? ClickCommand { get; }
 
+    /// <summary>Opens Type and rules for the field, or null where nothing in it is the person's to choose.</summary>
+    internal virtual RelayCommand? TypeAndRulesCommand => null;
+
     internal string ClickIcon => Type switch
     {
         FieldType.Email => "mail",
-        FieldType.Note => "book-open",
         _ => "external-link",
     };
 

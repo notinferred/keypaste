@@ -123,15 +123,16 @@ public sealed class PasteIntoFieldTests
     [InlineData(false, "DEBUG=true\nHOMEPAGE=https://eu.example.com\n", FieldType.Note)]
     [InlineData(true, _lines, FieldType.Secret)]
     [InlineData(false, _lines, FieldType.Secret)]
-    public Task A_paste_kept_as_one_value_is_as_hidden_as_its_lines(bool edit, string lines, FieldType type) => HeadlessSession.On(async () =>
+    public Task A_paste_kept_as_one_value_is_a_note_or_as_hidden_as_its_lines(bool edit, string lines, FieldType type) => HeadlessSession.On(async () =>
     {
         using var form = new AddedField(edit);
         await form.PasteAsync(lines);
         form.Shell.Tap(form.Button("KeepPasteWhole"));
         form.Shell.Settle();
 
-        Assert.Equal((type, lines), (form.Type, form.Secret.Compose()));
-        form.AssertNothingReads("eu.example.com", _token);
+        Assert.Equal((type, lines), (form.Type, form.Value));
+        // A new item's note is typed as text, as it will read.
+        form.AssertNothingReads(type == FieldType.Note && !edit ? [_token] : ["eu.example.com", _token]);
         Assert.True(form.NameBox.IsFocused, "the keyboard is not on the field's name");
         WindowInput.Type(form.Shell.Window, "env file");
         form.Save();

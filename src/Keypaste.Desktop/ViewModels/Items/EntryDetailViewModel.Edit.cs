@@ -77,7 +77,7 @@ internal sealed partial class EntryDetailViewModel
             _urlField?.Refresh();
         }
 
-        if (e.PropertyName is nameof(IsEditing) or nameof(Notes) or nameof(NotesHasAgentMark))
+        if (e.PropertyName is nameof(IsEditing) or nameof(Notes) or nameof(NotesStartHidden) or nameof(NotesHasAgentMark))
         {
             _notesField?.Refresh();
         }
@@ -235,7 +235,7 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>Only check the empty flags. The prompt must not load a hidden value.</summary>
     private bool EditRevealsValues()
     {
-        if (ShowsNotes)
+        if (ShowsNotes && NotesStartHidden)
         {
             return true;
         }
@@ -244,7 +244,7 @@ internal sealed partial class EntryDetailViewModel
         try
         {
             return read.Vault is not { } vault || !vault.IsFieldEmpty(Name, "Password")
-                || Fields.Any(row => row.IsWritable && EditedFieldRow.DrawsValue(row.Type)
+                || Fields.Any(row => row.IsWritable && !row.ShowsText && EditedFieldRow.DrawsValue(row.Type)
                     && !vault.IsFieldEmpty(Name, row.Name));
         }
         catch (VaultException)

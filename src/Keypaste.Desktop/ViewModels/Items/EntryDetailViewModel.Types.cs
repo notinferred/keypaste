@@ -270,23 +270,25 @@ internal sealed partial class EntryDetailViewModel
         }
     }
 
-    /// <summary>What the notes' eye shows: the item's notes are a Note, which starts hidden.</summary>
-    internal IRevealSource NotesShown => _notesShown ??= new NotesReveal(this);
+    /// <summary>What the eye of hidden notes shows.</summary>
+    internal IRevealSource NotesShown => _notesShown ??= new NotesReveal(() => DisplayNotes);
 
     private NotesReveal? _notesShown;
 
-    /// <summary>The notes as their eye reads them, while shown.</summary>
-    private sealed class NotesReveal(EntryDetailViewModel owner) : IRevealSource
+    /// <summary>Whether the item's own notes start hidden: the person hid them, or another app protected them. Hidden until they are read.</summary>
+    [ObservableProperty]
+    internal partial bool NotesStartHidden { get; private set; } = true;
+
+    /// <summary>Reads whether the notes start hidden, before the notes themselves are read, so hidden ones never reach a text control.</summary>
+    private void ReadNotesStartHidden(Vault? vault)
     {
-        public int MaskedLength => EntryFieldRow.MaskWidth;
-
-        public string? Reveal() => owner.DisplayNotes;
-
-        public void Conceal()
-        {
-        }
+        var notes = vault?.NotesField(Name);
+        NotesStartHidden = notes is null || FieldTypes.StartsHidden(notes, ItemKind.None);
+        NotesHideKeptByNewer = notes is { IsHideKeptByNewer: true };
     }
 
+    /// <summary>Whether a later version of keypaste keeps which of the item's notes are hidden in a form this one can't change.</summary>
+    internal bool NotesHideKeptByNewer { get; private set; }
 
     /// <summary>Writes to an email field's address in the person's mail app.</summary>
     internal async Task WriteToFieldAsync(EntryFieldRow row)
@@ -303,26 +305,6 @@ internal sealed partial class EntryDetailViewModel
         if (!await LaunchAsync(mail).ConfigureAwait(true))
         {
             Report($"Your system didn't open a mail app for {row.DisplayValue}. Copy the address instead.");
-        }
-    }
-
-    /// <summary>The Note open for reading, its name and lines, or null while none is; read when opened and dropped when closed.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsOpenedNote))]
-    internal partial OpenedNote? OpenedNote { get; private set; }
-
-    partial void OnOpenedNoteChanging(OpenedNote? oldValue, OpenedNote? newValue) => oldValue?.Conceal();
-
-    internal bool ShowsOpenedNote => OpenedNote is not null;
-
-    /// <summary>Opens a Note's lines to read, as its row's Open does.</summary>
-    internal void OpenNote(EntryFieldRow row)
-    {
-        ArgumentNullException.ThrowIfNull(row);
-
-        if (ReadField(row.Name) is { } text)
-        {
-            OpenedNote = new OpenedNote(row.DisplayName, DisplayTextSanitizer.Sanitize(text, DisplayTextSanitizer.MaximumNotesLength).Text, new RelayCommand(() => OpenedNote = null));
         }
     }
 
@@ -390,7 +372,7 @@ internal sealed partial class EntryDetailViewModel
     internal partial TypeAndRulesViewModel? TypeAndRules { get; private set; }
 
     /// <summary>Opens Type and rules for a field.</summary>
-    internal void OpenTypeAndRules(EntryFieldRow row)
+    internal void OpenTypeAndRules(ItemField row)
     {
         ArgumentNullException.ThrowIfNull(row);
 
@@ -412,19 +394,35 @@ internal sealed partial class EntryDetailViewModel
             Report(e.Message);
         }
 
+        var custom = row as EntryFieldRow;
         TypeAndRules = new TypeAndRulesViewModel(
             row.DisplayName,
             row.Type,
-            row.IsTypeGuessed,
+            custom?.IsTypeGuessed ?? false,
             rules,
             projects,
-            row.IsWritable && !IsEditing,
-            type => _ = RetypeFieldAsync(row, type),
+            custom is { IsWritable: true } && !IsEditing,
+            type => _ = RetypeFieldAsync(custom!, type),
             () => TypeAndRules = null,
             () => LimitsRequested?.Invoke())
         {
             Anchor = row,
+            StartsHidden = row.StartsHidden,
+            HideKeptByNewer = row.HideKeptByNewer,
+            HideCommand = row.Type == FieldType.Note && !row.HideKeptByNewer && custom?.IsWritable != false && !IsReadOnlyVault && !IsEditing ? new RelayCommand(() => _ = HideNoteAsync(row)) : null,
         };
+    }
+
+    /// <summary>Hides a note on screen, or shows it again, and saves it, as one revision.</summary>
+    private async Task HideNoteAsync(ItemField row)
+    {
+        TypeAndRules = null;
+        var field = (row as EntryFieldRow)?.Name ?? "Notes";
+
+        if (await WriteAsync((vault, name) => vault.SetNoteHidden(name, field, !row.StartsHidden), null).ConfigureAwait(true))
+        {
+            FieldRebuilt?.Invoke(field);
+        }
     }
 
     /// <summary>Raised when Type and rules' link asks for the agents' rules.</summary>

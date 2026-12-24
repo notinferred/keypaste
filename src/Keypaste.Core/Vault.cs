@@ -1330,6 +1330,40 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>The own notes of the one entry with this name as a field, which says whether they start hidden (<see cref="FieldTypes.StartsHidden"/>) and never holds them.</summary>
+    /// <param name="name">The entry.</param>
+    /// <returns>The field, a <see cref="FieldType.Note"/> named <c>Notes</c>; or null when no entry answers to that name.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public EntryField? NotesField(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadNotesField(name);
+        }
+    }
+
+    /// <summary>
+    /// Hides one of an entry's notes on screen, or shows it again, as one edit with one history revision. What an agent, a command, a browser,
+    /// an export or a share gets does not change. Call <see cref="Save"/> to persist it.
+    /// </summary>
+    /// <param name="name">The entry.</param>
+    /// <param name="field">The custom field's name, or <c>Notes</c> for the entry's own.</param>
+    /// <param name="hidden">Whether to hide it.</param>
+    /// <returns><see langword="true"/> if the note was found and changed.</returns>
+    /// <exception cref="VaultException">More than one entry answers to that name. Nothing is changed.</exception>
+    public bool SetNoteHidden(EntryName name, string field, bool hidden)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentException.ThrowIfNullOrEmpty(field);
+
+        return Change(() => _interop.SetNoteHidden(name, field, hidden) > 0, changed => changed ? VaultEdit.Of(name) : null);
+    }
+
     /// <summary>The type that decides one custom field of the one entry with this name, read without reading its value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The custom field's name, matched exactly.</param>

@@ -232,7 +232,7 @@ internal sealed partial class KeePassInterop
                     (type, guessed) = (FieldType.Secret, true);
                 }
 
-                var protect = held.IsProtected || FieldTypes.Of(type).StartsHidden;
+                var protect = held.IsProtected || type == FieldType.Note || FieldTypes.Of(type).StartsHidden;
 
                 // A 1.0.2 peer that wrote a variable the stage already has on its own item: the item takes the newer value, the older kept as a revision.
                 if (OwnItemOf(group, home, variable.Name, stages) is { } existing)

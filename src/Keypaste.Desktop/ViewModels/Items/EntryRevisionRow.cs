@@ -29,12 +29,13 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// the reading against.
 /// </para>
 /// </remarks>
-internal sealed class EntryRevisionRow : ObservableObject, IRevealSource
+internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
 {
     private readonly EntryHistoryViewModel _owner;
     private readonly string _username;
     private readonly string _url;
     private readonly string _notes;
+    private readonly bool _notesHidden;
     private readonly IReadOnlyList<(string Name, bool IsProtected)> _fields;
     private readonly IReadOnlyList<string> _tags;
 
@@ -55,11 +56,14 @@ internal sealed class EntryRevisionRow : ObservableObject, IRevealSource
         _username = revision.Fields.Username;
         _url = revision.Fields.Url;
         _notes = revision.Fields.Notes;
+        _notesHidden = FieldTypes.StartsHidden(revision.Notes, ItemKind.None);
+        NotesShown = new NotesReveal(() => DrawnNotes);
         _fields = [.. revision.CustomFields.Select(field => (field.Name, field.IsProtected))];
         _tags = [.. revision.Tags];
         FieldsSummary = Describe(_fields);
         TagsSummary = Describe(_tags);
 
+        CopyNotesCommand = new AsyncRelayCommand(() => _owner.CopyNotes(this, _notes), () => _notes.Length > 0);
         CopyPasswordCommand = new AsyncRelayCommand(() => _owner.Copy(this), () => MaskedLength > 0);
     }
 
@@ -97,9 +101,22 @@ internal sealed class EntryRevisionRow : ObservableObject, IRevealSource
     internal string DisplayUrl =>
         DisplayTextSanitizer.Sanitize(_url, DisplayTextSanitizer.MaximumLength).Text;
 
-    /// <summary>The notes this revision held, as the pane draws it.</summary>
-    internal string DisplayNotes =>
-        DisplayTextSanitizer.Sanitize(_notes, DisplayTextSanitizer.MaximumNotesLength).Text;
+    /// <summary>The notes this revision held, as the pane draws them, or empty while they are hidden.</summary>
+    internal string DisplayNotes => NotesHidden ? string.Empty : DrawnNotes;
+
+    /// <summary>Whether its notes are hidden: they were in this revision, or the item's are now, since a version KeePassXC keeps doesn't say.</summary>
+    internal bool NotesHidden => _notes.Length > 0 && (_notesHidden || _owner.Current.NotesStartHidden);
+
+    /// <summary>Whether its long fields show every line, all of them together.</summary>
+    [ObservableProperty]
+    internal partial bool ShowsAllLines { get; set; }
+
+    internal bool NotesAreEmpty => _notes.Length == 0;
+
+    /// <summary>What the eye of hidden notes shows.</summary>
+    internal IRevealSource NotesShown { get; }
+
+    private string DrawnNotes => DisplayTextSanitizer.SanitizeWhole(_notes);
 
     /// <summary>Whether its title is not the item's now; the list names it only then.</summary>
     internal bool TitleDiffers => !string.Equals(Title, _owner.Current.Title, StringComparison.Ordinal);
@@ -152,6 +169,8 @@ internal sealed class EntryRevisionRow : ObservableObject, IRevealSource
 
     /// <summary>Copies this revision's password, with the auto-clearing countdown.</summary>
     internal AsyncRelayCommand CopyPasswordCommand { get; }
+
+    internal AsyncRelayCommand CopyNotesCommand { get; }
 
     /// <inheritdoc/>
     public string? Reveal() => _owner.Reveal(this);

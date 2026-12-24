@@ -86,7 +86,7 @@
     <DataTemplate x:Key="NamedFieldRow" DataType="itemsvm:EditedFieldRow">
       <StackPanel>
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
-      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
+      <ctl:FieldRow x:Name="EditedField" Classes="item-field editing" Classes.top-label="{Binding IsMultiline}" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasNameProblem}" Label="{Binding DisplayName}" ctl:FormKeys.Confirm="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.SaveCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CancelCommand, FallbackValue={x:Null}}">
         <ctl:FieldRow.LabelContent>
           <TextBox x:Name="EditedFieldName"
                    Classes="bare field-name"
@@ -265,10 +265,21 @@
       </items:ItemFieldTemplate.Plain>
       <items:ItemFieldTemplate.Masked>
         <DataTemplate x:DataType="itemsvm:ItemField">
-          <ctl:RevealedValue Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}"
-                             WrapsShownValue="{Binding IsMultiline}" AutomationProperties.Name="{Binding ValueName}" />
+          <ctl:RevealedValue Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" AutomationProperties.Name="{Binding ValueName}" />
         </DataTemplate>
       </items:ItemFieldTemplate.Masked>
+      <items:ItemFieldTemplate.Note>
+        <DataTemplate x:DataType="itemsvm:ItemField">
+          <!-- One cell for every note: its lines as text to read and select, or, once hidden, drawn by the control every hidden value is. -->
+          <ctl:FoldedLines IsOpen="{Binding Owner.ShowsAllLines}">
+          <Panel>
+            <ctl:SelectableValueText Classes="value lines" Text="{Binding DisplayValue}" IsVisible="{Binding !IsMasked}" VerticalAlignment="Center" />
+            <ctl:RevealedValue Classes="lines" Source="{Binding RevealSource}" MaskedLength="{Binding RevealSource.MaskedLength, FallbackValue=0}" IsVisible="{Binding IsMasked}"
+                               AutomationProperties.Name="{Binding ValueName}" />
+          </Panel>
+          </ctl:FoldedLines>
+        </DataTemplate>
+      </items:ItemFieldTemplate.Note>
       <items:ItemFieldTemplate.MaskOnly>
         <DataTemplate x:DataType="itemsvm:EntryFieldRow">
           <ctl:RevealedValue MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding ValueName}" />
@@ -455,7 +466,7 @@
           <ctl:FieldCell x:Name="NotesEditor" Classes="in-place" IsVisible="{Binding Owner.IsEditing}" ctl:FormKeys.Confirm="{Binding Owner.SaveCommand}" ctl:FormKeys.Cancel="{Binding Owner.CancelCommand}">
             <!-- Drawn, never held by a text control, as every secret in Edit is: Return adds a line, and it masks with them. -->
             <ctl:SecretEditor x:Name="DraftNotes"
-                              Classes="in-place notes-editor"
+                              Classes="in-place notes-editor no-actions"
                               AcceptsReturn="True"
                               ShowsWhileInFront="True"
                               Masked="{Binding Owner.IsEditMasked}"
@@ -1129,8 +1140,18 @@
                           </ctl:FieldRow>
                           <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.Notes}" IsVisible="{Binding NotesDiffer}">
                             <Panel>
-                              <ctl:SelectableValueText x:Name="RevisionNotes" Text="{Binding DisplayNotes}" TextWrapping="Wrap" HorizontalAlignment="Right" Classes="secondary size-13 revision-notes" />
-                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding DisplayNotes, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                              <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}" IsVisible="{Binding !NotesHidden}">
+                                <ctl:SelectableValueText x:Name="RevisionNotes" Classes="value lines" Text="{Binding DisplayNotes}" />
+                              </ctl:FoldedLines>
+                              <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding NotesAreEmpty}" />
+                              <ctl:CopyableValue x:Name="CopyRevisionNotes" Masked="{Binding NotesHidden}" IsVisible="{Binding NotesHidden}"
+                                                 Command="{Binding CopyNotesCommand}" Subject="{x:Static res:Strings.Notes}"
+                                                 CopyTip="{x:Static res:Strings.CopyTheValueTheClipboardClearsItself}">
+                                <ctl:FoldedLines IsOpen="{Binding ShowsAllLines}">
+                                  <ctl:RevealedValue x:Name="RevisionHiddenNotes" Classes="lines" Source="{Binding NotesShown}" MaskedLength="{Binding NotesShown.MaskedLength}"
+                                                     AutomationProperties.Name="{x:Static res:Strings.Notes}" />
+                                </ctl:FoldedLines>
+                              </ctl:CopyableValue>
                             </Panel>
                           </ctl:FieldRow>
                           <ctl:FieldRow Classes="boxed item-field top-label" Label="{x:Static res:Strings.CustomFields}" IsVisible="{Binding FieldNamesDiffer}">
@@ -1477,35 +1498,6 @@
                       </StackPanel>
                     </Border>
                   </Popup>
-                  <!-- A Note opened to read from its row's Open: its name and lines, until Close or Esc. -->
-                  <Popup x:Name="OpenedNotePopup"
-                         PlacementTarget="{Binding #ItemFields}"
-                         Placement="Center"
-                         IsOpen="{Binding ShowsOpenedNote}"
-                         IsLightDismissEnabled="True"
-                         ShouldUseOverlayLayer="True"
-                         Opened="OnOpenedNoteShown"
-                         Closed="OnOpenedNoteClosed">
-                    <ctl:SheetBox x:Name="OpenedNote" Classes="opened-note" Width="{DynamicResource KpSheetWidth}"
-                            DataContext="{Binding OpenedNote}" x:DataType="itemsvm:OpenedNote"
-                            AutomationProperties.Name="{Binding Name}"
-                            HasSingleTabStop="True"
-                            KeyDown="OnOpenedNoteKeyDown"
-                            KeyboardNavigation.TabNavigation="Cycle"
-                            ctl:FormKeys.Cancel="{Binding Close}">
-                      <DockPanel>
-                        <Grid DockPanel.Dock="Top" Classes="opened-note-head" ColumnDefinitions="*,Auto">
-                          <TextBlock Classes="dialog-title" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                          <Button Grid.Column="1" x:Name="CloseOpenedNote" Content="{x:Static res:Strings.Close}" Command="{Binding Close}" />
-                        </Grid>
-                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-                          <!-- Drawn, never a text control, as every hidden value is; shown from the moment it opens. -->
-                          <ctl:SelectableReveal x:Name="OpenedNoteText" Source="{Binding}" MaskedLength="{Binding MaskedLength}" WrapsShownValue="True"
-                                                SelectsWords="True" KeyboardNavigation.IsTabStop="False" AutomationProperties.Name="{Binding Name}" />
-                        </ScrollViewer>
-                      </DockPanel>
-                    </ctl:SheetBox>
-                  </Popup>
                   <!-- Type and rules for the field its ⋯ menu opened it from. -->
                   <Popup x:Name="TypeAndRulesPopup"
                          PlacementTarget="{Binding #ItemFields}"
@@ -1542,11 +1534,11 @@
                             </ctl:FieldRow>
                             <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.StartsHiddenLabel}">
                               <ctl:FieldRow.Actions>
-                                <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" IsEnabled="False"
+                                <ToggleSwitch x:Name="TypeAndRulesHidden" IsChecked="{Binding StartsHidden, Mode=OneWay}" Command="{Binding HideCommand}" IsEnabled="{Binding CanHide}"
                                               OnContent="" OffContent=""
-                                              ToolTip.Tip="{x:Static res:Strings.ItsTypeDecidesWhetherItStartsHidden}"
+                                              ToolTip.Tip="{Binding HiddenTip}"
                                               AutomationProperties.Name="{x:Static res:Strings.StartsHiddenLabel}"
-                                              AutomationProperties.HelpText="{x:Static res:Strings.ItsTypeDecidesWhetherItStartsHidden}" />
+                                              AutomationProperties.HelpText="{Binding HiddenTip}" />
                               </ctl:FieldRow.Actions>
                             </ctl:FieldRow>
                             <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.Agents}">

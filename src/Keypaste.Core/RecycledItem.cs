@@ -18,4 +18,8 @@ public sealed record RecycledItem(
     ItemKind Kind,
     DateTimeOffset Created,
     IReadOnlyList<string> StandardFields,
-    IReadOnlyList<EntryField> Fields);
+    IReadOnlyList<EntryField> Fields)
+{
+    /// <summary>Its own notes as a field, which says whether they start hidden and never holds them.</summary>
+    public required EntryField Notes { get; init; }
+}

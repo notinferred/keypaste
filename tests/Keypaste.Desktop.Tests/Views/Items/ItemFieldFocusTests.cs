@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -81,43 +80,68 @@ public sealed class ItemFieldFocusTests
         Assert.False(ItemEditTests.FieldRowOf(shell, "Region").IsKeyboardFocusWithin);
     });
 
+    /// <summary>Both kinds of note are hidden and shown again by the same switch, which leaves the keyboard on the note's row.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task Escape_closes_a_note_opened_by_click_and_returns_to_Open(bool readOnly) => HeadlessSession.On(() =>
+    [InlineData("Instructions")]
+    [InlineData("Notes")]
+    public Task Starts_hidden_hides_a_note_and_leaves_the_keyboard_on_its_row(string name) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-note-focus-", Seed);
+        using var shell = new RenderedShell("keypaste-note-hide-", Seed);
+        var detail = Open(shell).Detail!;
+        Assert.Contains(AutomationSurface.Of(shell.Window), found => found.Text.Contains(_lines, StringComparison.Ordinal));
+
+        foreach (var hidden in new[] { true, false })
+        {
+            var row = RowOf(shell, name);
+            Assert.True(row.Focus(NavigationMethod.Tab));
+            Assert.IsAssignableFrom<ItemField>(row.DataContext).TypeAndRulesCommand!.Execute(null);
+            shell.Settle();
+            var toggle = shell.Named<ToggleSwitch>("TypeAndRulesHidden");
+            Assert.True(toggle.IsEffectivelyEnabled);
+            Assert.Equal(!hidden, toggle.IsChecked);
+            shell.Tap(toggle);
+            Eventually.Holds(() =>
+            {
+                shell.Settle();
+                return Assert.IsAssignableFrom<ItemField>(RowOf(shell, name).DataContext).StartsHidden == hidden;
+            }, TimeSpan.FromSeconds(5), "the note's switch was not saved");
+
+            Assert.Null(detail.TypeAndRules);
+            Assert.True(RowOf(shell, name).IsKeyboardFocusWithin);
+            var cell = Assert.Single(RowOf(shell, name).GetVisualDescendants().OfType<CopyableValue>());
+            Assert.Equal(hidden, cell.Masked);
+            Assert.Equal(hidden, cell.RevealToggle.IsVisible);
+            Assert.Equal(!hidden, AutomationSurface.Of(cell).Any(found => found.Text.Contains(_lines, StringComparison.Ordinal)));
+            Assert.Equal(!hidden, cell.GetVisualDescendants().OfType<SelectableTextBlock>().Any(text => text.IsEffectivelyVisible && text.Text == _lines));
+
+            if (hidden)
+            {
+                shell.Toggle(cell.RevealToggle);
+                var shown = cell.GetVisualDescendants().OfType<RevealedValue>().Single();
+                Assert.True(shown.IsRevealed && shown.Rendered == _lines);
+                Assert.DoesNotContain(AutomationSurface.Of(cell), found => found.Text.Contains(_lines, StringComparison.Ordinal));
+            }
+        }
+
+        Assert.False(detail.IsEditing);
+        Assert.Equal(0, shell.Clipboard.SetCount);
+    });
+
+    [Fact]
+    public Task A_vault_that_cannot_be_written_keeps_its_notes_readable_and_their_switch_unpressable() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-note-read-only-", Seed);
         var path = shell.Session.VaultPath!;
         var attributes = File.GetAttributes(path);
         try
         {
-            if (readOnly)
-            {
-                File.SetAttributes(path, attributes | FileAttributes.ReadOnly);
-            }
-
+            File.SetAttributes(path, attributes | FileAttributes.ReadOnly);
             var detail = Open(shell).Detail!;
-            Assert.Equal(readOnly, detail.IsReadOnlyVault);
-            var cell = NoteCell(shell);
-            WindowInput.Reveal(shell.Window, cell);
-            WindowInput.Hover(shell.Window, cell);
-            shell.Tap(cell.OpenButton);
-            var shown = shell.Named<RevealedValue>("OpenedNoteText");
-            Assert.True(shown.IsRevealed && shown.Rendered == _lines);
-            Assert.False(Assert.IsType<RevealedValue>(cell.Content).IsRevealed);
-            AutomationSurface.AssertNothingExposes(shell.Window, _lines);
-            var close = shell.Named<Button>("CloseOpenedNote");
-            Assert.True(close.IsFocused);
-            Assert.DoesNotContain(":focus-visible", close.Classes);
-
-            WindowInput.Escape(shell.Window);
+            Assert.True(detail.IsReadOnlyVault);
+            Assert.IsType<EntryFieldRow>(RowOf(shell, "Instructions").DataContext).TypeAndRulesCommand.Execute(null);
             shell.Settle();
-            Assert.False(detail.ShowsOpenedNote);
-            Assert.False(shown.IsRevealed);
-            Assert.Null(RevealedValue.Shown);
-            Assert.True(cell.OpenButton.IsFocused);
-            Assert.Equal(0, shell.Clipboard.SetCount);
-            Assert.False(detail.IsEditing);
+            Assert.False(shell.Named<ToggleSwitch>("TypeAndRulesHidden").IsEffectivelyEnabled);
+            Assert.Equal(_lines, Assert.IsType<EntryFieldRow>(RowOf(shell, "Instructions").DataContext).DisplayValue);
         }
         finally
         {
@@ -125,141 +149,35 @@ public sealed class ItemFieldFocusTests
         }
     });
 
-    [Theory]
-    [InlineData(RawInputModifiers.None)]
-    [InlineData(RawInputModifiers.Shift)]
-    public Task The_first_Tab_after_clicking_Open_draws_focus_on_Close(RawInputModifiers modifiers) => HeadlessSession.On(() =>
+    [Fact]
+    public Task A_lock_hides_a_revealed_note_and_leaves_nothing_of_either_kind_on_screen() => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-note-tab-", Seed);
-        var detail = Open(shell).Detail!;
+        using var shell = new RenderedShell("keypaste-note-lock-", vault =>
+        {
+            Seed(vault);
+            Assert.True(vault.SetNoteHidden(new EntryName(string.Empty, "Sample"), "Instructions", hidden: true));
+        });
+        Open(shell);
         var cell = NoteCell(shell);
-        WindowInput.Reveal(shell.Window, cell);
-        WindowInput.Hover(shell.Window, cell);
-        shell.Tap(cell.OpenButton);
-        var close = shell.Named<Button>("CloseOpenedNote");
-        var layer = AdornerLayer.GetAdornerLayer(close)!;
-        Assert.True(close.IsFocused);
-        Assert.Empty(layer.Children);
+        shell.Toggle(cell.RevealToggle);
+        Assert.NotNull(RevealedValue.Shown);
 
-        shell.Window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
-        shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
-        shell.Settle();
-        Assert.True(close.IsFocused);
-        Assert.Contains(":focus-visible", close.Classes);
-        Assert.Single(layer.Children);
-        Assert.True(shell.Named<RevealedValue>("OpenedNoteText").IsRevealed);
-
-        WindowInput.Escape(shell.Window);
-        shell.Settle();
-        Assert.False(detail.ShowsOpenedNote);
-        Assert.Null(RevealedValue.Shown);
-        Assert.True(cell.OpenButton.IsFocused);
-    });
-
-    [Fact]
-    public Task Holding_Return_on_Open_cannot_press_Close() => CheckHeldReturn(opening: true);
-
-    [Fact]
-    public Task Holding_Return_on_Close_cannot_reopen_the_note() => CheckHeldReturn(opening: false);
-
-    private static Task CheckHeldReturn(bool opening) => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-note-return-", Seed);
-        var detail = Open(shell).Detail!;
-        var open = NoteCell(shell).OpenButton;
-        Assert.True(open.Focus(NavigationMethod.Tab));
-        if (!opening)
-        {
-            WindowInput.Enter(shell.Window);
-            shell.Settle();
-            Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
-        }
-
-        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
-        shell.Settle();
-        Assert.Equal(opening, detail.ShowsOpenedNote);
-        Assert.True((opening ? shell.Named<Button>("CloseOpenedNote") : open).IsFocused);
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        Assert.Equal(opening, detail.ShowsOpenedNote);
-
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        Assert.Equal(!opening, detail.ShowsOpenedNote);
-        if (opening)
-        {
-            Assert.True(open.IsFocused);
-            WindowInput.Enter(shell.Window);
-            shell.Settle();
-        }
-
-        Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
-        WindowInput.Escape(shell.Window);
-        shell.Settle();
-        Assert.False(detail.ShowsOpenedNote);
-        Assert.True(open.IsFocused);
-        Assert.Null(RevealedValue.Shown);
-        Assert.Equal(0, shell.Clipboard.SetCount);
-    });
-
-    [Fact]
-    public Task The_keyboard_stays_in_the_note_until_Close_returns_it_to_Open() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-note-keys-", Seed);
-        var detail = Open(shell).Detail!;
-        var open = NoteCell(shell).OpenButton;
-        Assert.True(open.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        Assert.True(detail.ShowsOpenedNote);
-        var close = shell.Named<Button>("CloseOpenedNote");
-        Assert.True(close.IsFocused);
-        Assert.Contains(":focus-visible", close.Classes);
-        foreach (var modifiers in new[] { RawInputModifiers.None, RawInputModifiers.Shift })
-        {
-            shell.Window.KeyPressQwerty(PhysicalKey.Tab, modifiers);
-            shell.Window.KeyReleaseQwerty(PhysicalKey.Tab, modifiers);
-            shell.Settle();
-            Assert.True(shell.Named<SheetBox>("OpenedNote").IsKeyboardFocusWithin);
-        }
-
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        Assert.False(detail.ShowsOpenedNote);
-        Assert.True(open.IsFocused);
-        Assert.Null(RevealedValue.Shown);
-        Assert.Equal(0, shell.Clipboard.SetCount);
-    });
-
-    [Fact]
-    public Task Dismissing_a_note_returns_to_Open_and_lock_clears_it() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-note-dismiss-", Seed);
-        var detail = Open(shell).Detail!;
-        var open = NoteCell(shell).OpenButton;
-        Assert.True(open.Focus(NavigationMethod.Tab));
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        Assert.True(detail.ShowsOpenedNote);
-        shell.TapOutside();
-        Assert.False(detail.ShowsOpenedNote);
-        Assert.Null(RevealedValue.Shown);
-        Assert.True(open.IsFocused);
-        WindowInput.Enter(shell.Window);
-        shell.Settle();
-        Assert.True(shell.Named<Button>("CloseOpenedNote").IsFocused);
         shell.PressLock();
-        Assert.False(detail.ShowsOpenedNote);
+
         Assert.Null(RevealedValue.Shown);
-        Assert.False(open.IsFocused);
+        AutomationSurface.AssertNothingExposes(shell.Window, _lines);
+        Assert.DoesNotContain(ShownText.Runs(shell.Window), run => run.Contains(_lines, StringComparison.Ordinal));
         Assert.Equal(0, shell.Clipboard.SetCount);
     });
+
+    private static FieldRow RowOf(RenderedShell shell, string name) =>
+        name == "Notes" ? shell.Named<FieldRow>("NotesRow") : ItemEditTests.FieldRowOf(shell, name);
 
     private static CopyableValue NoteCell(RenderedShell shell) =>
         Assert.Single(ItemEditTests.FieldRowOf(shell, "Instructions").GetVisualDescendants().OfType<CopyableValue>());
 
     private static void Seed(Vault vault) =>
-        vault.CreateEntry(new VaultEntry { Title = "Sample" },
+        vault.CreateEntry(new VaultEntry { Title = "Sample", Notes = _lines },
             [new FieldWrite("Region", "true", Protect: false, Type: FieldType.Text),
              new FieldWrite("Instructions", _lines, Type: FieldType.Note)], []);
 

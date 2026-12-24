@@ -167,6 +167,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         // A reference names a path, and one two items answer to resolves to neither.
         using (var read = session.Read())
         {
+            ReadNotesStartHidden(read.Vault);
             Reference = read.Vault?.NameIsShared(Name) == true ? null : KpReferences.ForEntry(Name);
         }
 
@@ -1486,7 +1487,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The notes as the pane draws it. Separate from <see cref="Notes"/> likewise.</summary>
     internal string DisplayNotes =>
-        DisplayTextSanitizer.Sanitize(Notes, DisplayTextSanitizer.MaximumNotesLength).Text;
+        DisplayTextSanitizer.SanitizeWhole(Notes);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DisplayUsername), nameof(HasUsername), nameof(DisplayTitle))]
@@ -1591,7 +1592,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [ObservableProperty]
     internal partial string DraftUrl { get; set; } = string.Empty;
 
-    /// <summary>The notes in Edit, held as a secret is, since notes are hidden until shown: drawn by the editor and never in a text control.</summary>
+    /// <summary>The notes in Edit, held as a secret is whether they start hidden or not: drawn by the editor and never in a text control.</summary>
     internal SecretField NewNotes { get; }
 
     /// <summary>Copies the password, with the auto-clearing countdown.</summary>
@@ -1610,6 +1611,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             using var read = _session.Read();
             found = read.Vault?.Find(Name);
+
+            if (found is not null)
+            {
+                ReadNotesStartHidden(read.Vault);
+            }
         }
         catch (VaultException e)
         {
@@ -1633,6 +1639,10 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         ReadDotEnv();
         ReadGeneratedPasswords();
     }
+
+    /// <summary>Whether the item's long fields show every line, all of them together, until it closes.</summary>
+    [ObservableProperty]
+    internal partial bool ShowsAllLines { get; set; }
 
     /// <summary>Reads again what a change this pane did not make can reach: its values, its times and an open history.</summary>
     internal void ReadAgain()
@@ -1757,7 +1767,6 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         CloseTotpForms();
         NewTotp.Dispose();
         ForgetSetup();
-        OpenedNote = null;
         TypeAndRules = null;
         Loosening = null;
         Environments = [];
@@ -1824,7 +1833,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>Copies the notes, cleared after the countdown as a copied password is, since a Note starts hidden.</summary>
+    /// <summary>Copies the notes, cleared after the countdown as a copied password is.</summary>
     [RelayCommand]
     private Task CopyNotesAsync() => CopyCountedAsync(() => _clipboard.CopyAsync(Notes, Strings.Notes, NotesField.CopySource));
 
@@ -1974,6 +1983,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
+            ReadNotesStartHidden(vault);
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];
             TagSuggestions = [.. TagsInUse.Of(vault).Except(Tags.Select(chip => chip.Tag), StringComparer.Ordinal)];
             var variable = vault.ReadVariableItem(Name);

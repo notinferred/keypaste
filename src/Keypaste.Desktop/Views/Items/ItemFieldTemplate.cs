@@ -16,6 +16,7 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
     public required IDataTemplate Copy { get; set; }
     public required IDataTemplate Plain { get; set; }
     public required IDataTemplate Masked { get; set; }
+    public required IDataTemplate Note { get; set; }
     public required IDataTemplate MaskOnly { get; set; }
     public required IDataTemplate Code { get; set; }
     public required IDataTemplate Checkbox { get; set; }
@@ -54,8 +55,9 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
         {
             FieldType.Text or FieldType.Url or FieldType.Email or FieldType.Date => Copyable(field, Plain, part),
             // A named File is stored text. Attachments have their own list.
-            FieldType.File or FieldType.Note when field is EntryFieldRow => Copyable(field, MaskOnly, part),
-            FieldType.Secret or FieldType.Note => Copyable(field, Masked, part),
+            FieldType.File => Copyable(field, MaskOnly, part),
+            FieldType.Note => Copyable(field, Note, part),
+            FieldType.Secret => Copyable(field, Masked, part),
             FieldType.OneTimeCode => Code.Build(field),
             FieldType.Checkbox => Checkbox.Build(field),
             FieldType.PrivateKey => PrivateKey.Build(field),
@@ -137,6 +139,13 @@ internal sealed class ItemFieldTemplate : IRecyclingDataTemplate
         if (field is EntryFieldRow custom)
         {
             AutomationProperties.SetAutomationId(copy, $"CopyField:{custom.Name}");
+        }
+
+        // A note's cell holds its text beside the drawn value that takes its place once it is hidden.
+        if (value is FoldedLines { Content: Panel cells })
+        {
+            cells.Children[0].Name = part is null ? "PlainFieldValue" : "PlainNotesText";
+            cells.Children[1].Name = part is null ? "FieldValue" : "NotesText";
         }
 
         copy.Content = value;

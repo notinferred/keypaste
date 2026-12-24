@@ -900,6 +900,32 @@ public sealed partial class SessionBrowsersTests : IDisposable
         entry.Strings.Set(KeePassLib.PwDefs.PasswordField, new KeePassLib.Security.ProtectedString(true, password));
     }
 
+    /// <summary>What a page lists and gets of a login is the same whether its notes are readable or hidden, and holds none of them.</summary>
+    [Fact]
+    public async Task A_list_and_a_pick_are_the_same_whether_the_login_s_notes_are_hidden()
+    {
+        const string note = "SENTINEL-NOTE-5e21";
+        var uuid = AddLogin("dev", "GitHub", "ada", "hunter2", "https://github.com");
+        var item = new EntryName("dev", "GitHub");
+        Assert.True(_vault.SetFields(item, [new FieldWrite("Runbook", note, Type: FieldType.Note)]));
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        List<string> answers = [];
+
+        foreach (var hidden in new[] { false, true })
+        {
+            _vault.SetNoteHidden(item, "Runbook", hidden);
+            _vault.Save();
+            var listed = await link.ListAsync(List("https://github.com/login"), Token);
+            var filled = await link.ReleaseAsync(Release("https://github.com/login", uuid), Token);
+            Assert.True(filled is { Outcome: BrowserOutcome.Done }, filled?.Reason);
+            answers.Add($"{string.Join(";", listed!.Names)} {string.Join(";", filled!.Logins)}");
+        }
+
+        Assert.Equal(answers[0], answers[1]);
+        Assert.DoesNotContain(note, answers[0], StringComparison.Ordinal);
+    }
+
     /// <summary>Adds a login and returns its UUID as the vault's rules keep one, in lower case.</summary>
     private string AddLogin(string group, string title, string username, string password, string url, DateTimeOffset? expires = null)
     {
