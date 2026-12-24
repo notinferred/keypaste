@@ -310,6 +310,7 @@ public sealed class PaneWidthsTests
             shell.Settle();
             Assert.Equal(width == 1100 ? 232 : 320, list.Bounds.Width);
             Assert.True(Bounds(shell, name).Right < Bounds(shell, mark).Left);
+            Assert.InRange(Bounds(shell, mark).Left - (Bounds(shell, name).Left + name.TextLayout.WidthIncludingTrailingWhitespace), 0, 12);
             Assert.Equal(width == 1100, name.TextLayout.TextLines.Any(line => line.HasCollapsed));
             Assert.True(mark.IsEffectivelyVisible && dot.IsEffectivelyVisible);
             Assert.True(Bounds(shell, list).Contains(Bounds(shell, mark)), $"the agent mark {Bounds(shell, mark)} leaves {Bounds(shell, list)}");
