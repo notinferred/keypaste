@@ -148,7 +148,7 @@ A value released to an agent, filled in a browser or printed by the `keypaste` c
 
 When two copies of a vault merge, the later LastAccessTime wins and UsageCount takes the larger of the two. Neither makes an entry count as changed.
 
-When both copies changed an entry, or moved it, the later change wins. Two in one second are settled by what the versions hold, not by which copy merges into which, so every copy ends with the same one; the other version stays in the entry's history.
+When both copies changed an entry, or moved it, the later change wins. Two in one second are settled by what the versions hold, not by which copy merges into which, so every copy ends with the same one; the other version stays in the entry's history. Two versions that differ only in their dates are no conflict.
 
 LastAccessTime and UsageCount live inside the encrypted file, readable by whoever can open the vault, like everything else in it.
 

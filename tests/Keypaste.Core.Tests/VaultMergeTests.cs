@@ -248,7 +248,7 @@ public sealed class VaultMergeTests : IDisposable
         Assert.Empty(report.Conflicts);
     }
 
-    /// <summary>Neither copy's change is dropped: the open copy's is current a second later and the file's in history at its own second.</summary>
+    /// <summary>Neither copy's change is dropped: one is current a second later and the other in history at its own second.</summary>
     [Fact]
     public void AnEntryBothChangedInOneSecond_KeepsBoth_EachInASecondOfItsOwn()
     {
@@ -258,17 +258,20 @@ public sealed class VaultMergeTests : IDisposable
         var second = _now;
         Assert.Equal(second, open.ReadTimes(_stripe)!.Modified.UtcDateTime);
         InFile(FilePath, database => Edit(database, "stripe", second, entry => SetPassword(entry, "theirs")));
+        string? current = null;
 
         var report = Merge(open);
 
         Read(FilePath, database =>
         {
             var entry = Entry(database, "stripe");
-            Assert.Equal(("mine", second.AddSeconds(1)), (Password(entry), entry.LastModificationTime));
-            Assert.Equal(second, Assert.Single(entry.History, version => Password(version) == "theirs").LastModificationTime);
+            current = Password(entry);
+            Assert.Contains(current, (string[])["mine", "theirs"]);
+            Assert.Equal(second.AddSeconds(1), entry.LastModificationTime);
+            Assert.Equal(second, Assert.Single(entry.History, version => Password(version) == (current == "mine" ? "theirs" : "mine")).LastModificationTime);
             Assert.Equal((int)entry.History.UCount, entry.History.Select(version => version.LastModificationTime).Distinct().Count());
         });
-        Assert.True(Assert.Single(report.Conflicts).OpenCopyCurrent);
+        Assert.Equal(current == "mine", Assert.Single(report.Conflicts).OpenCopyCurrent);
     }
 
     /// <summary>A sync service putting back a copy from before this copy's save loses neither the change nor the item that save wrote.</summary>

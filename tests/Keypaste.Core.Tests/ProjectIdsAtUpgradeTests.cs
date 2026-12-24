@@ -165,9 +165,12 @@ public sealed class ProjectIdsAtUpgradeTests : IDisposable
             home.CreateBackup(database);
             home.Strings.Set("FOO", new ProtectedString(true, "foo-b"));
             home.LastModificationTime = Day(4).UtcDateTime;
+            AddItem(database.RootGroup.Groups.Single(group => group.Name == "logins"), "mailer", "env:mail", (PwDefs.PasswordField, "mailer-1"));
         });
+        var upgraded = Copied(B);
+        Upgrade(upgraded, 5);
         Upgrade(A, 3);
-        var shop = Id(A, "shop");
+        var (shop, mail) = (Id(A, "shop"), Id(upgraded, "mail"));
 
         using (var vault = Open(A, 5))
         {
@@ -178,7 +181,9 @@ public sealed class ProjectIdsAtUpgradeTests : IDisposable
         using var reopened = Open(A, 6);
         var memberships = ProjectMemberships.Read(reopened);
         Assert.Equal([shop], memberships.IdsOf("shop"));
-        Assert.Equal(["BAR", "FOO", "database", "ledger"], reopened.ReadEntries().Select(entry => entry.Title).Order(StringComparer.Ordinal));
+        Assert.Equal([mail], memberships.IdsOf("mail"));
+        Assert.Equal(StageMembership.Member, memberships.Of(reopened.EntryUuid(new EntryName("logins", "mailer"))!, mail));
+        Assert.Equal(["BAR", "FOO", "database", "ledger", "mailer"], reopened.ReadEntries().Select(entry => entry.Title).Order(StringComparer.Ordinal));
         Assert.Equal("foo-b", reopened.ReadField(_foo, "FOO"));
         Assert.All(new[] { _foo, _bar, _database }, item => Assert.Equal(StageMembership.Member, memberships.Of(reopened.EntryUuid(item)!, shop)));
     }

@@ -872,10 +872,18 @@ internal sealed partial class KeePassInterop
 
         /// <summary>
         /// Which of two versions changed in one second is current: decided by their content alone, so every copy that merges them picks the
-        /// same one, and of one item under two titles the numbered one, whose plain title another item holds.
+        /// same one. One the other's history holds under another date is no change, as when an app only stamps an item it recycles, and of
+        /// one item under two titles the numbered one wins, whose plain title another item holds.
         /// </summary>
         private bool WinsTie(PwEntry mine, PwEntry theirs, bool sameItem)
         {
+            bool theirsIsOlder = mine.History.Any(version => SameContent(version, theirs));
+
+            if (theirsIsOlder != theirs.History.Any(version => SameContent(version, mine)))
+            {
+                return theirsIsOlder;
+            }
+
             int longer = sameItem ? mine.Strings.ReadSafe(PwDefs.TitleField).Length - theirs.Strings.ReadSafe(PwDefs.TitleField).Length : 0;
             return longer != 0 ? longer > 0 : _ties.Of(mine).AsSpan().SequenceCompareTo(_ties.Of(theirs)) > 0;
         }
