@@ -173,4 +173,16 @@ public sealed class FieldTypesTests
     [InlineData("")]
     public void Anything_else_does_not_read_as_a_date(string value) =>
         Assert.False(FieldTypes.TryReadDate(value, out _), $"'{value}' read as a date");
+
+    /// <summary>A guess never cuts a value of several lines, and never turns a code's setup into a Note, which would release it.</summary>
+    [Theory]
+    [InlineData(FieldType.Text, "a\nb", FieldType.Note)]
+    [InlineData(FieldType.Url, "a\rb", FieldType.Note)]
+    [InlineData(FieldType.Text, "a", FieldType.Text)]
+    [InlineData(FieldType.Secret, "a\nb", FieldType.Secret)]
+    [InlineData(FieldType.PrivateKey, "a\nb", FieldType.PrivateKey)]
+    [InlineData(FieldType.OneTimeCode, "a\nb", FieldType.OneTimeCode)]
+    [InlineData(FieldType.Passkey, "a\nb", FieldType.Passkey)]
+    public void A_value_of_several_lines_is_guessed_a_type_that_keeps_them(FieldType guessed, string value, FieldType given) =>
+        Assert.Equal(given, FieldTypes.KeepingLines(guessed, value));
 }

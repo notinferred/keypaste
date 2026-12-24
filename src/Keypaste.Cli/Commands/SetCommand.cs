@@ -13,7 +13,8 @@ namespace Keypaste.Cli.Commands;
 /// <para>
 /// With no part named it creates the item, or replaces the password of the one there, whose old password stays in its
 /// KeePass history. A value is never an argument, because it would land in the shell's history and in the process list:
-/// it is prompted for, read as one line from stdin, or generated, and it is never printed.
+/// it is prompted for, read as one line from stdin, read whole from the file <c>--value-file</c> names, or generated, and it is
+/// never printed. Lines piped beyond the one read are refused (<see cref="WholeInput"/>).
 /// </para>
 /// <para>
 /// <c>--username</c>, <c>--url</c> and <c>--notes</c> create the item or set those of the one there, in one edit with
@@ -57,15 +58,16 @@ internal static class SetCommand
         "set",
         "create an item, or change its password or any other part\n\n"
             + "creates the item, or replaces the password of the one already there; the old password stays in its "
-            + "history. the password is asked for, read from stdin, or generated, and never printed. --username, --url "
-            + "and --notes set those; a new item asks for its password too, and one already there only with --password. "
+            + "history. the password is asked for, read as one line from stdin, or generated, and never printed; --value-file "
+            + "takes it, or one --field's value, whole from a file, such as a key of several lines. --username, --url "
+            + "and --notes set those; a new item asks for its password too, or with input piped needs --password or --generate, and one already there only with --password. "
             + "--generate makes the password instead, and changes the vault only; change the password at the site or "
             + "provider too. --field sets custom fields of an existing item, asking for each value in turn; a new field "
             + "takes the type --type names, or one guessed from its name and value. --attach adds a file to the item, "
             + "creating it when it is not there, or replaces the one of that name.",
         Execute)
     {
-        _item, _username, _url, _notes, _password, _fields, _type, GenerateOption.Options, _attach, _named, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
+        _item, _username, _url, _notes, _password, _fields, _type, ValueFile.Option, GenerateOption.Options, _attach, _named, CliOptions.Json, CliOptions.Vault, CliOptions.Keyfile,
     };
 
     private static int Execute(ParseResult line, CliContext context)
@@ -86,9 +88,10 @@ internal static class SetCommand
         var askPassword = line.GetValue(_password);
         var attach = line.GetValue(_attach);
         var attachmentName = line.GetValue(_named);
+        var valueFile = line.GetValue(ValueFile.Option);
         var json = line.GetValue(CliOptions.Json);
 
-        if (!TryCheckParts(fields, typeToken is not null, recipe is not null, details, askPassword, attach, attachmentName, out var partError)
+        if (!TryCheckParts(fields, typeToken is not null, recipe is not null, details, askPassword, valueFile is not null, attach, attachmentName, out var partError)
             || !TryCheckFields(fields, out partError)
             || !TryReadType(typeToken, out var type, out partError))
         {
@@ -123,7 +126,17 @@ internal static class SetCommand
             return Attach(path, line, context, name, Path.GetFullPath(attach, context.WorkingDirectory), attachmentName, json);
         }
 
-        var password = recipe is { } wanted ? NewSecret.Generated(wanted) : null;
+        var unread = ExitCode.Success;
+        using var fromFile = valueFile is null ? null : ValueFile.Read(context, "set", valueFile, out unread);
+
+        if (unread != ExitCode.Success)
+        {
+            return unread;
+        }
+
+        var password = recipe is { } wanted ? NewSecret.Generated(wanted)
+            : fromFile is not null && fields.Length == 0 ? NewSecret.Of(new string(fromFile.Value))
+            : null;
 
         // Checked before any prompt, so a refusal costs nobody a value.
         TerminalEdit named = fields.Length > 0
@@ -136,7 +149,7 @@ internal static class SetCommand
         {
             if (fields.Length > 0)
             {
-                return ReadFields(asked, name, fields, type);
+                return ReadFields(asked, name, fields, type, fromFile);
             }
 
             if (details && askPassword)
@@ -174,6 +187,13 @@ internal static class SetCommand
         // A new item is never made without a password, so details alone on one that is not there ask for it, as add did.
         TerminalEdit? ReadNewItem(CliContext asked)
         {
+            // Never read unasked from a pipe: a script written for a vault opened here pipes the master password as its first line.
+            if (!asked.Prompt.IsInteractive)
+            {
+                asked.Refuse($"keypaste set: '{EditLines.Shown(entryPath)}' is a new item, so it needs a password too; nothing was saved. Add --password to pipe one, or --generate to make one.");
+                return null;
+            }
+
             asked.Stderr.WriteLine($"keypaste set: '{EditLines.Shown(entryPath)}' is a new item, so it needs a password too; --generate makes one");
             return ReadDetailsAndPassword(asked);
         }
@@ -184,7 +204,12 @@ internal static class SetCommand
         // A title only an item already there may have is looked up first, so a new one is refused before its password is read.
         var mustExist = readsPassword && !Vault.IsCreatable(name, out _);
         var whenNew = new NewItemRead(name, asked => Creatable(asked) ? ReadNewItem(asked) : null);
-        var route = new OwnerRoute("set", Read, (done, asked) => EditJson.Write(asked, json, done, Done(done, recipe, asked))) { WhenNew = asksWhenNew || mustExist ? whenNew : null };
+        var readsValue = fromFile is null && recipe is null && (readsPassword || asksWhenNew || fields.Length > 0);
+        var route = new OwnerRoute("set", Read, (done, asked) => EditJson.Write(asked, json, done, Done(done, recipe, asked)))
+        {
+            WhenNew = asksWhenNew || mustExist ? whenNew : null,
+            ForMoreInput = readsValue ? ValueFile.ForSeveralLines : null,
+        };
 
         return VaultSession.OpenHeld(path, line, context, route, vault =>
         {
@@ -202,6 +227,11 @@ internal static class SetCommand
             }
 
             if ((isNew && !askPassword ? ReadNewItem(context) : Read(context)) is not { } full)
+            {
+                return ExitCode.UsageError;
+            }
+
+            if (WholeInput.RefusesMore(context, "set", readsValue ? ValueFile.ForSeveralLines : ValueFile.OnlyTheMasterPassword))
             {
                 return ExitCode.UsageError;
             }
@@ -251,16 +281,19 @@ internal static class SetCommand
     }
 
     /// <summary>Refuses parts that do not go together in one run.</summary>
-    private static bool TryCheckParts(string[] fields, bool typed, bool generating, bool details, bool askPassword, string? attach, string? attachmentName, out string error)
+    private static bool TryCheckParts(string[] fields, bool typed, bool generating, bool details, bool askPassword, bool fromFile, string? attach, string? attachmentName, out string error)
     {
         error = (fields.Length > 0, attach is not null) switch
         {
             (_, false) when attachmentName is not null => "--name applies to --attach",
             (_, false) when askPassword && generating => "--password and --generate both give the password; use one",
-            (_, true) when fields.Length > 0 || details || generating || typed || askPassword => "--attach is given on its own; set the item's other parts in another run",
+            (_, false) when fromFile && generating => "--value-file and --generate both give the value; use one",
+            (_, false) when fromFile && askPassword => "--password and --value-file both give the password; use one",
+            (_, false) when fromFile && fields.Length > 1 => "--value-file gives one value; set one --field with it, and the others in another run",
+            (_, true) when fields.Length > 0 || details || generating || typed || askPassword || fromFile => "--attach is given on its own; set the item's other parts in another run",
             (true, _) when details => "--field is given on its own; set --username, --url and --notes in another run",
             (true, _) when askPassword => "--field is given on its own; set the password in another run",
-            (true, _) when generating => "--field values are typed or piped, not generated",
+            (true, _) when generating => "--field values are typed, piped or read from a file, not generated",
             (false, _) when typed => "--type applies to --field",
             _ => string.Empty,
         };
@@ -316,17 +349,17 @@ internal static class SetCommand
         return true;
     }
 
-    /// <summary>Reads each field's value in turn, as the item's custom fields: of the type given, or of the one its name and value suggest, marked as a guess.</summary>
-    private static SetFields? ReadFields(CliContext context, EntryName name, string[] fields, FieldType? type)
+    /// <summary>Takes the one field's value from its file, or reads each field's in turn, as the item's custom fields: of the type given, or of the one its name and value suggest, marked as a guess.</summary>
+    private static SetFields? ReadFields(CliContext context, EntryName name, string[] fields, FieldType? type, SecretBuffer? fromFile)
     {
         List<FieldWrite> writes = [];
 
         foreach (var field in fields)
         {
             var shown = EditLines.Named(field);
-            using var secret = ReadValue(context, $"Value for {shown}: ", $"Confirm value for {shown}: ");
+            using var typed = fromFile is null ? ReadValue(context, $"Value for {shown}: ", $"Confirm value for {shown}: ") : null;
 
-            if (secret is null)
+            if ((fromFile ?? typed) is not { } secret)
             {
                 return null;
             }
@@ -340,7 +373,7 @@ internal static class SetCommand
             }
 
             // A type looser than the guess stays a guess until the person confirms it in the app, since nothing here asks.
-            var guess = FieldTypeGuesser.Guess(field, value, isProtected: false);
+            var guess = FieldTypes.KeepingLines(FieldTypeGuesser.Guess(field, value, isProtected: false), value);
             writes.Add(type is { } named
                 ? new FieldWrite(field, value, Type: named, TypeGuessed: FieldTypes.Strictness(named) < FieldTypes.Strictness(guess))
                 : new FieldWrite(field, value, Type: guess, TypeGuessed: true));
@@ -352,7 +385,10 @@ internal static class SetCommand
     /// <summary>Reads the value from a hidden prompt, twice when a person is typing, or once from stdin.</summary>
     private static SecretBuffer? ReadValue(CliContext context, string prompt = "Value: ", string confirm = "Confirm value: ")
     {
-        var first = context.Prompt.ReadSecret(prompt);
+        if (!WholeInput.TryRead(context, "set", prompt, ValueFile.ForSeveralLines, out var first))
+        {
+            return null;
+        }
 
         if (first is null)
         {
@@ -365,7 +401,13 @@ internal static class SetCommand
             return first;
         }
 
-        using var confirmation = context.Prompt.ReadSecret(confirm);
+        if (!WholeInput.TryRead(context, "set", confirm, ValueFile.ForSeveralLines, out var second))
+        {
+            first.Dispose();
+            return null;
+        }
+
+        using var confirmation = second;
 
         if (confirmation is not null && first.Value.SequenceEqual(confirmation.Value))
         {
@@ -419,6 +461,11 @@ internal static class SetCommand
                 if (check.Refusal is { } refused)
                 {
                     return EditLines.Refuse(context, "set", refused);
+                }
+
+                if (WholeInput.RefusesMore(context, "set", ValueFile.OnlyTheMasterPassword))
+                {
+                    return ExitCode.UsageError;
                 }
 
                 var result = TerminalEdits.Apply(vault, edit, EditLines.Scene(context), shown: null);

@@ -72,7 +72,7 @@ public sealed class RoutedEditTests : IDisposable
         {
             "set" => (["set", "Work/github", .. vault], ["gh-after"]),
             "set --field" => (["set", "Work/github", "--field", "OTHER", .. vault], ["other-after"]),
-            "set --username" => (["set", "Work/new", "--username", "alex", "--url", "https://new.example", .. vault], ["new-after"]),
+            "set --username" => (["set", "Work/new", "--username", "alex", "--url", "https://new.example", "--password", .. vault], ["new-after"]),
             "set --username --password" => (["set", "Work/github", "--username", "alex", "--password", .. vault], ["gh-after"]),
             "set --generate" => (["set", "Work/github", "--generate", .. vault], []),
             "rm" => (["rm", "Work/github", "--yes", .. vault], []),
@@ -259,24 +259,21 @@ public sealed class RoutedEditTests : IDisposable
     /// asked once: the holder answers that the item is not there before anyone is asked, and the password goes with the
     /// details as one edit.
     /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Details_for_a_new_item_ask_for_its_password_and_the_person_once(bool typed)
+    [Fact]
+    public async Task Details_for_a_new_item_ask_for_its_password_and_the_person_once()
     {
-        string[] asked = typed ? ["Value: ", "Confirm value: "] : ["Value: "];
+        string[] asked = ["Value: ", "Confirm value: "];
 
         await using (var owner = Owner(ApprovalAnswer.ApprovedOnce))
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.Prompt.Interactive = typed;
-                _harness.Prompt.Enqueue([.. Enumerable.Repeat("new-routed-password", asked.Length)]);
+                _harness.Prompt.Interactive = true;
+                _harness.Prompt.Enqueue("new-routed-password", "new-routed-password");
                 _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
             }
 
-            // A piped run also reads stdin once more, unprompted, to find a master password an older script pipes first.
-            Assert.Equal(asked, _harness.Prompt.PromptsSeen.Where(prompt => prompt.Length > 0));
+            Assert.Equal(asked, _harness.Prompt.PromptsSeen);
             Assert.Equal(1, owner.Channel.EditsAsked);
             Assert.Contains("Creates Work/new with the username 'alex' and the password the terminal sent.", owner.Channel.LastEdit!.Changes);
             Assert.DoesNotContain(owner.Channel.LastEdit.Changes, change => change.Contains("new-routed-password", StringComparison.Ordinal));
@@ -301,7 +298,8 @@ public sealed class RoutedEditTests : IDisposable
         {
             using (Hold(OwnerKind.DesktopApp))
             {
-                _harness.Prompt.Enqueue("new-routed-password");
+                _harness.Prompt.Interactive = true;
+                _harness.Prompt.Enqueue("new-routed-password", "new-routed-password");
                 _harness.AssertExit(ExitCode.Success, _harness.Run("set", "Work/new", "--username", "alex", "--vault", _harness.VaultPath));
             }
 
