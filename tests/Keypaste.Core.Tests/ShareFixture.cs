@@ -65,7 +65,7 @@ internal sealed class ShareFixture : IDisposable
             buffer.Append(passphrase);
         }
 
-        return new ShareRequest(entry ?? Stripe, field, TimeSpan.FromHours(24), views, buffer, to);
+        return new ShareRequest(entry ?? Stripe, ShareContents.OfWord(field), TimeSpan.FromHours(24), views, buffer, to);
     }
 
     internal string AuditText()

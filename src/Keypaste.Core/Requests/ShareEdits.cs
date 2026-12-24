@@ -80,7 +80,7 @@ public enum ShareSeal
 
 /// <summary><c>keypaste share &lt;item&gt;</c>: one item's field as a link, which the vault's holder makes with its account and hands back.</summary>
 /// <param name="Item">The item as typed: an entry path, a bare title, or a <c>kp://</c> reference.</param>
-/// <param name="Field">Which field, a reference's own field included: one of <see cref="ShareService.FieldRule"/>.</param>
+/// <param name="Field">The word typed for what the link carries, as <see cref="ShareContents.OfWord"/> reads it, a reference's own field included: one of <see cref="ShareService.FieldRule"/>.</param>
 /// <param name="TtlSeconds">How long the link works, in seconds.</param>
 /// <param name="Views">How many times it opens.</param>
 /// <param name="Seal">How it is sealed beyond its key.</param>
@@ -110,7 +110,7 @@ public sealed record CreateShare(string Item, string Field, int TtlSeconds, int 
             : !Enum.IsDefined(Seal) ? "the link's seal is not one keypaste makes"
             : (Seal == ShareSeal.Typed) != (Passphrase is not null) ? "a passphrase goes only with a link sealed by a typed one"
             : Passphrase is not null && !ShareService.IsValidPassphrase(Passphrase) ? ShareService.PassphraseLengthRule
-            : ShareService.Validate(new ShareRequest(new EntryName(string.Empty, Item), Field, Ttl, Views, null, Recipient)) ?? string.Empty;
+            : ShareService.Validate(new ShareRequest(new EntryName(string.Empty, Item), ShareContents.OfWord(Field), Ttl, Views, null, Recipient)) ?? string.Empty;
         return reason.Length == 0;
     }
 }

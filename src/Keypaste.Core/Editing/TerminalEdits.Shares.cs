@@ -112,14 +112,20 @@ public static partial class TerminalEdits
             return new EditCheck { Refusal = refusal };
         }
 
-        if (ShareService.Unshareable(vault, item, create.Field) is { } nothing)
+        if (ShareService.Ambiguous(vault, item, create.Field) is { } ambiguous)
+        {
+            return Refused(EditRefusalKind.Invalid, ambiguous);
+        }
+
+        var contents = ShareContents.OfWord(create.Field);
+
+        if (ShareService.Unshareable(vault, item, contents) is { } nothing)
         {
             return new EditCheck { Refusal = new EditRefusal(EditRefusalKind.NotFound, nothing) };
         }
 
         var shown = Shown(TerminalEdit.PathOf(item));
-        var field = ShareService.Picked(create.Field) is { } picked ? Joined([.. picked.Select(Name)]) : Name(create.Field);
-        var what = create.Field == ShareService.WholeItem ? $"the whole of {shown}" : $"the {field} of {shown}";
+        var what = contents.IsWhole ? $"the whole of {shown}" : $"the {Name(contents.Text)} of {shown}";
         var opens = create.Views == 1 ? "once" : Invariant($"{create.Views} times");
         var until = scene.Now.Add(create.Ttl).ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         var to = create.Recipient is { Length: > 0 } recipient ? $", labelled {Prose(recipient)} in your list" : string.Empty;

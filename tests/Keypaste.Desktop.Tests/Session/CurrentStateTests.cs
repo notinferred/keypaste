@@ -244,7 +244,7 @@ public sealed class CurrentStateTests : IDisposable
         var endpoint = new Uri(string.Create(CultureInfo.InvariantCulture, $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
         using var server = new FakeShareServer();
         var shares = new ShareService(new ShareClient(server, endpoint), new ManualClock(AppClock.Start), _fixture.Home, AuditActor.Person, () => AuditLog.TryOpen(KeypasteHome.AuditPath(_fixture.Home), TimeProvider.System, out var log, out _) ? log : null);
-        var made = await shares.CreateAsync(_session.Unlocked!, new ShareRequest(new EntryName("personal", "KEEP"), "password", TimeSpan.FromHours(1), 1, null, null), Cancel);
+        var made = await shares.CreateAsync(_session.Unlocked!, new ShareRequest(new EntryName("personal", "KEEP"), ShareContents.Of("password"), TimeSpan.FromHours(1), 1, null, null), Cancel);
         Assert.True(made.Ok, made.Message);
         await using var agent = await Agent.AttachAsync(this);
         var answering = AnswerNoContentAsync(listener);

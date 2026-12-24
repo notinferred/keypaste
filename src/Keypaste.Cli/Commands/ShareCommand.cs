@@ -240,7 +240,7 @@ internal static class ShareCommand
             var info = new ShareInfo(
                 id,
                 done.Item,
-                ShareService.Picked(field) is { } picked ? string.Join(", ", picked) : field,
+                ShareContents.OfWord(field).Text,
                 recipient is { Length: > 0 } label ? Clean(label) : null,
                 handover.Expires - ttl,
                 handover.Expires,
@@ -283,6 +283,12 @@ internal static class ShareCommand
                 return EditLines.ExitOf(refusal.Kind);
             }
 
+            if (ShareService.Ambiguous(vault, entry, field) is { } ambiguous)
+            {
+                context.Stderr.WriteLine($"keypaste share: {ambiguous}");
+                return EditLines.ExitOf(EditRefusalKind.Invalid);
+            }
+
             using var passphrase = noPassphrase ? null : typesPassphrase ? ReadPassphrase(context) : ShareService.GeneratePassphrase();
             if (typesPassphrase && passphrase is null)
             {
@@ -294,7 +300,7 @@ internal static class ShareCommand
                 return ExitCode.UsageError;
             }
 
-            var outcome = service.CreateAsync(vault, new ShareRequest(entry, field, ttl, views, passphrase, recipient), CancellationToken.None)
+            var outcome = service.CreateAsync(vault, new ShareRequest(entry, ShareContents.OfWord(field), ttl, views, passphrase, recipient), CancellationToken.None)
                 .GetAwaiter().GetResult();
             if (!outcome.Ok)
             {

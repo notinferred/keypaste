@@ -410,7 +410,6 @@ internal static class AgentsCommand
 
     private static string OnOff(bool on) => on ? "on" : "off";
 
-    /// <summary>A kept Always allow's, Always block's or pick's field, scrubbed, since an agent's request named it.</summary>
     internal static void Table(TextWriter writer, IConsoleStyle style, string[] headings, List<string[]> rows)
     {
         var widths = headings[..^1]

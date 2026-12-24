@@ -130,10 +130,10 @@ public sealed class TypedReleasePathsTests : IDisposable
     [Fact]
     public void A_share_never_seals_a_setup_key_or_a_private_key()
     {
-        Assert.Contains("one-time code", ShareService.Unshareable(_vault, _item, "GITHUB_2FA"), StringComparison.Ordinal);
-        Assert.Contains("private key", ShareService.Unshareable(_vault, _item, "DEPLOY_KEY"), StringComparison.Ordinal);
-        Assert.Null(ShareService.Unshareable(_vault, _item, "BUNDLE"));
-        Assert.Null(ShareService.Unshareable(_vault, _item, "REGION"));
+        Assert.Contains("one-time code", ShareService.Unshareable(_vault, _item, ShareContents.OfWord("GITHUB_2FA")), StringComparison.Ordinal);
+        Assert.Contains("private key", ShareService.Unshareable(_vault, _item, ShareContents.OfWord("DEPLOY_KEY")), StringComparison.Ordinal);
+        Assert.Null(ShareService.Unshareable(_vault, _item, ShareContents.OfWord("BUNDLE")));
+        Assert.Null(ShareService.Unshareable(_vault, _item, ShareContents.OfWord("REGION")));
     }
 
     /// <summary>The browser's one-time code comes from a field typed One-time code under any name, as its current code.</summary>

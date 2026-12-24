@@ -57,7 +57,7 @@ public sealed class ShareIdentityTests : IDisposable
     [InlineData("password")]
     [InlineData("username")]
     [InlineData("login")]
-    [InlineData(ShareService.WholeItem)]
+    [InlineData(ShareContents.WholeWord)]
     public async Task Every_share_carries_its_items_title(string field)
     {
         var (link, _) = await ShareAsync(field);

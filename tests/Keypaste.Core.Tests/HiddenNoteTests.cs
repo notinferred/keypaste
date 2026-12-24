@@ -551,7 +551,7 @@ public sealed class HiddenNoteTests : IDisposable
         {
             using var vault = Open();
             SetBoth(vault, hidden);
-            var outcome = await fixture.Service().CreateAsync(vault, ShareFixture.Request(_item, ShareService.WholeItem), Token);
+            var outcome = await fixture.Service().CreateAsync(vault, ShareFixture.Request(_item, ShareContents.WholeWord), Token);
             Assert.True(outcome.Ok, outcome.Message);
             Assert.True(ShareAddress.TryRead(outcome.Link!, out var address));
             var opened = await new ShareOpener(new ShareClient(fixture.Server, ShareEndpoint.Default)).OpenAsync(address, ReadOnlyMemory<char>.Empty, null, Token);

@@ -39,7 +39,7 @@ public sealed class FieldNamedLikeStandardTests : IDisposable
     {
         using var vault = Loosened(name, out var item);
 
-        foreach (var field in new[] { name, ShareService.WholeItem })
+        foreach (var field in new[] { name, ShareContents.WholeWord })
         {
             var outcome = await _fixture.Service().CreateAsync(vault, ShareFixture.Request(item, field), CancellationToken.None);
             Assert.True(outcome.Ok, outcome.Message);

@@ -83,6 +83,48 @@ public sealed class SharingViewModelTests : IDisposable
 
     private static readonly EntryName _stripe = new("env/acme-api", "STRIPE_KEY");
 
+    /// <summary>A field called like the words for the whole item or the login is shared alone when it is the one checked.</summary>
+    [Theory]
+    [InlineData("item")]
+    [InlineData("login")]
+    public async Task A_field_called_like_a_word_is_shared_alone_when_picked(string name)
+    {
+        var example = new EntryName("Work", "picked");
+        _session.Unlocked!.AddEntry(new VaultEntry { GroupPath = example.GroupPath, Title = example.Title, Username = "sam", Password = "the-one-not-shared", Url = "https://example.com" });
+        Assert.True(_session.Unlocked.SetFields(example, [new FieldWrite(name, "the-one-shared")]));
+        _session.Unlocked.Save();
+        using var sheet = Sheet(example);
+        await Until(() => sheet.FieldChoices.Count > 0);
+
+        foreach (var choice in sheet.FieldChoices)
+        {
+            choice.IsChecked = choice.Name == name;
+        }
+
+        var passphrase = sheet.Passphrase.Compose();
+        await sheet.CreateCommand.PressAsync();
+
+        Assert.True(ShareLink.TryParse(sheet.Link!, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out var payload, out var refusal), refusal);
+        Assert.Equal([(name, "the-one-shared")], payload.Fields.Select(field => (field.Name, field.Value)));
+    }
+
+    /// <summary>With every field unchecked there is nothing to share, so no link is made.</summary>
+    [Fact]
+    public async Task No_field_checked_makes_no_link()
+    {
+        using var sheet = Sheet(_stripe);
+        await Until(() => sheet.FieldChoices.Count > 0);
+
+        foreach (var choice in sheet.FieldChoices)
+        {
+            choice.IsChecked = false;
+        }
+
+        Assert.Null(sheet.Contents);
+        Assert.False(sheet.CreateCommand.CanExecute(null));
+    }
+
     [Fact]
     public void SignedIn_TheSheetShowsItsForm()
     {
@@ -235,7 +277,7 @@ public sealed class SharingViewModelTests : IDisposable
 
         Assert.Equal("24h", screen.Ttl);
         Assert.Equal(1, screen.Views);
-        Assert.Equal(ShareService.WholeItem, screen.Field);
+        Assert.Equal(ShareContents.Whole, screen.Contents);
         Assert.True(screen.Passphrase.IsGenerated);
         Assert.True(screen.Passphrase.MaskedLength >= ShareService.MinimumPassphraseLength);
         Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
@@ -386,7 +428,7 @@ public sealed class SharingViewModelTests : IDisposable
     {
         using var screen = Screen();
         screen.SelectedWhat = "Work/no-password";
-        screen.Field = "password";
+        screen.Contents = ShareContents.Of("password");
 
         await screen.CreateCommand.PressAsync();
 
