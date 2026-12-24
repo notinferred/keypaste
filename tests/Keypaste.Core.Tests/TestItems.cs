@@ -8,7 +8,7 @@ internal static class TestItems
 {
     /// <summary>The UUID a fake vault gives the item of a name.</summary>
     internal static string IdOf(EntryName name) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.GroupPath + "/" + name.Title)))[..32];
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(name.GroupPath + "/" + name.Title)))[..32];
 
     /// <summary>The name with its item's identity, its own where it has one.</summary>
     internal static EntryName WithId(this EntryName name) => name.Uuid is null && name.Handle is null ? name with { Uuid = IdOf(name) } : name;

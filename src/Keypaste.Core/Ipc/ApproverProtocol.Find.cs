@@ -38,18 +38,18 @@ public static partial class ApproverProtocol
     {
         ArgumentNullException.ThrowIfNull(reply);
 
-        FindReply With(IReadOnlyList<FoundAccess> items, bool complete) => reply with
-        {
-            Found = items,
-            Projects = [.. reply.Projects.Where(project => items.Any(item => !item.IsTooLarge && item.Entry.Projects.Contains(project.Name, StringComparer.Ordinal)))],
-            Complete = complete,
-        };
-
         var bare = WriteFound(reply with { Found = [], Projects = [], Complete = false }).Length;
         List<FoundAccess> found = [.. reply.Found.Select(item => Fit(bare, FoundRow.Of([item]), Wire.FoundRow) == 1 ? item : item with { IsTooLarge = true })];
-        var whole = With(found, reply.Complete);
+        var whole = reply with { Found = found };
         var kept = Fit(WriteFound(whole with { Found = [], Complete = false }).Length, FoundRow.Of(found), Wire.FoundRow);
-        var fitted = kept == found.Count ? whole : With([.. found.Take(kept)], complete: false);
+        var fitted = kept == found.Count
+            ? whole
+            : reply with
+            {
+                Found = [.. found.Take(kept)],
+                Projects = [.. reply.Projects.Where(project => found.Take(kept).Any(item => item.Entry.Projects.Contains(project.Name, StringComparer.Ordinal)))],
+                Complete = false,
+            };
 
         if (kept == 0 && found.Count > 0)
         {
