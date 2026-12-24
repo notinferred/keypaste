@@ -203,7 +203,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     /// <summary>Whether the share opened and its fields are listed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsStatus), nameof(ShowsOpenedActions))]
+    [NotifyPropertyChangedFor(nameof(ShowsStatus), nameof(ShowsOpenedActions), nameof(WarnsUsedUp))]
     [NotifyCanExecuteChangedFor(nameof(AddToVaultCommand))]
     internal partial bool IsOpened { get; private set; }
 
@@ -242,6 +242,14 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
     [ObservableProperty]
     internal partial string ViewsLeftText { get; private set; } = string.Empty;
 
+    /// <summary>Once open: that closing without saving loses what the sheet shows, or empty while the link still opens.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WarnsUsedUp))]
+    internal partial string UsedUpWarning { get; private set; } = string.Empty;
+
+    /// <summary>Whether <see cref="UsedUpWarning"/> shows; the question asked before leaving says the same.</summary>
+    internal bool WarnsUsedUp => ShowsOpenedActions && UsedUpWarning.Length > 0;
+
     /// <summary>How many more times the link opens, as the service said when it opened, or null.</summary>
     internal int? ViewsLeft { get; private set; }
 
@@ -264,7 +272,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
 
     /// <summary>What the sheet asks before dropping a share that will not open again, or null while it asks nothing.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAskingToLeave), nameof(LeaveQuestion), nameof(LeaveLabel), nameof(ConfirmCommand), nameof(CancelKeyCommand), nameof(ShowsOpenedActions))]
+    [NotifyPropertyChangedFor(nameof(IsAskingToLeave), nameof(LeaveQuestion), nameof(LeaveLabel), nameof(ConfirmCommand), nameof(CancelKeyCommand), nameof(ShowsOpenedActions), nameof(WarnsUsedUp))]
     internal partial ShareLeave? Leaving { get; private set; }
 
     internal bool IsAskingToLeave => Leaving is not null;
@@ -629,6 +637,7 @@ internal sealed partial class ReceiveShareViewModel : ObservableObject, IDisposa
         SharedTitle = EntryNameSanitizer.Sanitize(_payload.Title).Text;
         ViewsLeft = opened.ViewsLeft;
         ViewsLeftText = UseText.ShareOpenedNote(opened.ViewsLeft ?? 0);
+        UsedUpWarning = opened.ViewsLeft > 0 ? string.Empty : UseText.ShareUsedUp(_payload.Fields.Any(field => field.Name == "password"));
         Fields = [.. _payload.Fields.Select(field => new ReceivedFieldRow(field, _clipboard))];
         SaveIn = _place();
         IsOpened = true;

@@ -54,6 +54,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **A share whose link is used up says so.** Once a share link's last view is spent, its sheet warns above Close that closing without saving loses the login or item, instead of only asking after you press Close.
 - **Sidebar order.** Trash moves up under All items and Favorites. A line sets Projects and Folders apart from them, and another line sets apart Security, Agents and Settings, which stay in view as a long list of folders scrolls. The strip of icons keeps the same order and lines.
 - **Favorites when you have some.** The sidebar lists Favorites once the vault in view has a starred item.
 - **New stands out.** New in the title bar is drawn as the window's main button.
