@@ -2,6 +2,9 @@
 
 `v1.0.2` is the `keypaste` command-line tool, which is also the bridge that connects AI tools, as `keypaste mcp`. On each system below, one command installs it with a package manager, and that package manager updates it, as each section says; the block after it downloads it by hand from `https://dl.keypaste.com/v1.0.2/`, checks the checksum and extracts the binary. It needs no .NET runtime. From 1.0.3, on x64 it needs a processor with the x86-64-v2 instruction set, as .NET 11 does, which every x64 processor Windows 10 supports has ([Microsoft's notice](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)); on Arm nothing changes. The desktop app includes the command: [download it](https://keypaste.com/download/), or install it with the same package manager.
 
+<!-- defects:1.0.2 -->
+**Known defect in 1.0.1 and 1.0.2.** A custom field typed One-time code under a name of its own, such as `GITHUB_2FA`, gives its setup key rather than its current code to whatever reads it: an approved agent, `keypaste run`, a share link, `keypaste get --field` or `show --reveal`. Whoever has that key can make every later code. Until 1.1.0, which fixes it, keep a one-time code as the item's own, with **Add one-time code…** in the app. If such a field may have been read, set the code up again at its site and keep the new key that way. [SECURITY](../SECURITY.md#supported-versions) has the detail.
+
 ## macOS
 
 Apple Silicon, and from 1.1.0 Intel Macs. **macOS 15 or later.** The floor follows [.NET 11 support](https://github.com/dotnet/core/blob/main/release-notes/11.0/supported-os.md); no run backs this floor. Before 1.1.0, Intel Macs need a [source build](#building-from-source).

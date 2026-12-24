@@ -706,6 +706,11 @@
         "win-x64"
       ],
       "advertised": false,
+      "known_defects": [
+        {
+          "phrase": "gives its setup key rather than its current code"
+        }
+      ],
       "provenance": true,
       "package_kinds": {
         "linux-x64": [
@@ -732,6 +737,11 @@
         "win-x64"
       ],
       "advertised": false,
+      "known_defects": [
+        {
+          "phrase": "gives its setup key rather than its current code"
+        }
+      ],
       "provenance": true
     },
     {
@@ -789,6 +799,11 @@
         "win-x64"
       ],
       "advertised": true,
+      "known_defects": [
+        {
+          "phrase": "gives its setup key rather than its current code"
+        }
+      ],
       "provenance": true,
       "package_kinds": {
         "linux-x64": [
@@ -818,6 +833,11 @@
         "win-x64"
       ],
       "advertised": true,
+      "known_defects": [
+        {
+          "phrase": "gives its setup key rather than its current code"
+        }
+      ],
       "provenance": true
     }
   ]
