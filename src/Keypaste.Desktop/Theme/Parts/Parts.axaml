@@ -80,7 +80,9 @@
                                   PlaceholderText="{TemplateBinding PlaceholderText}"
                                   FontFamily="{TemplateBinding FontFamily}"
                                   FontSize="{TemplateBinding FontSize}"
-                                  AlwaysMasked="True"
+                                  AlwaysMasked="{Binding !ShowsWhileInFront, RelativeSource={RelativeSource TemplatedParent}}"
+                                  ShowsWhileInFront="{TemplateBinding ShowsWhileInFront}"
+                                  Masked="{TemplateBinding Masked}"
                                   DrawsLines="{TemplateBinding DrawsLines}"
                                   Foreground="{DynamicResource KpInk}" />
                 <!-- Draws nothing until its eye shows the value, which then stands where the dots stood, starting where they started. -->

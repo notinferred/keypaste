@@ -59,6 +59,15 @@ internal sealed partial class EntriesView : UserControl
         AddHandler(KeyDownEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
 
+        // The one-time code's sheet is drawn over the window, out of this view, so its keys and clicks are heard on it.
+        var setup = this.FindControl<SheetBox>("TotpSetupBox")!;
+        setup.AddHandler(KeyDownEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        setup.AddHandler(PointerPressedEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // Return held since the menu that opened the sheet is no press on its key's box, which would save.
+        var key = this.FindControl<MaskedInput>("NewTotp")!;
+        key.AddHandler(GotFocusEvent, (_, _) => RowKeys.WaitForHeld(key), RoutingStrategies.Bubble, handledEventsToo: true);
+
         // Clear search leaves with the empty list it sat in, so the keyboard goes to the list it brings back rather than to nothing.
         list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected), DispatcherPriority.Loaded);
 
@@ -542,13 +551,15 @@ internal sealed partial class EntriesView : UserControl
     private void OnWindowActivated(object? sender, EventArgs e)
     {
         _detail?.EditSecrets.WindowBack();
+        _detail?.SetupSecrets.WindowBack();
         _entries?.NewItem?.Secrets.WindowBack();
     }
 
-    // An item's Edit and New item's review of a paste draw their secrets in the clear, so both hide them for the same reasons.
+    // An item's Edit, the one-time code's setup and New item's review of a paste draw their secrets in the clear, so all hide them for the same reasons.
     private void MaskShown(EditMasks why)
     {
         _detail?.EditSecrets.MaskFor(why);
+        _detail?.SetupSecrets.MaskFor(why);
         _entries?.NewItem?.Secrets.MaskFor(why);
     }
 
@@ -569,8 +580,19 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        var touched = InItemPane(source) ? _detail?.EditSecrets : InNewItem(source) ? _entries?.NewItem?.Secrets : null;
+        Touch(InItemPane(source) ? _detail?.EditSecrets : InNewItem(source) ? _entries?.NewItem?.Secrets : null, e);
+    }
 
+    private void OnSetupTouched(object? sender, RoutedEventArgs e)
+    {
+        if (_window is { IsActive: true })
+        {
+            Touch(_detail?.SetupSecrets, e);
+        }
+    }
+
+    private static void Touch(ShownSecrets? touched, RoutedEventArgs e)
+    {
         if (touched is not null && !(touched.IsMasked && e is KeyEventArgs key && SecretEditor.KeepsMask(key)))
         {
             touched.Touched();

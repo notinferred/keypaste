@@ -602,7 +602,9 @@ internal sealed class SecretEditor : Control
 
     private void OnWindowFocused(object? sender, FocusChangedEventArgs e)
     {
-        if (_typing && e.Source is Visual focused && !ReferenceEquals(focused, this) && !this.IsVisualAncestorOf(focused))
+        // A form's field that hands the keyboard on to this editor says so after the editor has it.
+        if (_typing && e.Source is Visual focused && !ReferenceEquals(focused, this) && !this.IsVisualAncestorOf(focused)
+            && !(focused is MaskedInput field && ReferenceEquals(field.Editor, this)))
         {
             _typing = false;
             InvalidateVisual();

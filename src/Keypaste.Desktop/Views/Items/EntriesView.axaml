@@ -514,6 +514,7 @@
 
 
   <!-- The list on the left and the chosen item on the right. -->
+  <Panel>
   <DockPanel>
 
     <!-- Under 860 pixels wide, an open item replaces the list. The back arrow returns to the list. -->
@@ -1390,7 +1391,7 @@
                       </ctl:GroupedRows>
                     </ctl:BoxedTable>
                   </StackPanel>
-                  <!-- The pane's smaller forms: an attachment's removal, a kind change, a field's removal and the one-time code's setup and removal. -->
+                  <!-- The pane's smaller forms: an attachment's removal, a kind change, a field's removal and the one-time code's removal. -->
                   <ctl:Card Classes="danger" IsVisible="{Binding Attachments.IsRemoving}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Cancel="{Binding Attachments.CancelRemoveCommand}">
                     <StackPanel Classes="form-body">
                       <TextBlock Text="{Binding Attachments.RemovePrompt}" TextWrapping="Wrap" />
@@ -1423,41 +1424,6 @@
                       <StackPanel Classes="form-buttons">
                         <Button x:Name="KeepField" Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelRemoveFieldCommand}" />
                         <Button Classes="danger" Content="{x:Static res:Strings.Remove}" Command="{Binding ConfirmRemoveFieldCommand}" />
-                      </StackPanel>
-                    </StackPanel>
-                  </ctl:Card>
-
-                  <!-- Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
-                  <ctl:Card IsVisible="{Binding IsSettingTotp}" ctl:ShowInView.OnShow="True" ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand}" ctl:FormKeys.Draft="{Binding SetTotpDraft}">
-                    <StackPanel Classes="form-body">
-                      <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
-                      <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
-                      <ctl:MaskedInput x:Name="NewTotp"
-                                       Classes="field setup-key" DataValidationErrors.HasErrors="{Binding HasTotpSetupProblem}"
-                                       HorizontalAlignment="Left"
-                                       Sink="{Binding NewTotp}"
-                                       MaskedLength="{Binding NewTotp.MaskedLength}"
-                                       AutomationProperties.Name="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
-                      <TextBlock x:Name="TotpSetupProblem"
-                                 Classes="caption danger"
-                                 TextWrapping="Wrap"
-                                 IsVisible="{Binding HasTotpSetupProblem}"
-                                 ctl:Announcer.Says="{Binding TotpSetupProblem}" Text="{Binding TotpSetupProblem}" />
-                      <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length}" Text="{Binding NewTotp.Note}" />
-                      <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
-                      <!-- The code the key gives now, to check against the site before its setup page is gone (final F2-6). -->
-                      <ctl:BoxedTable x:Name="SetupCodeCheck" Classes="setup-check" HorizontalAlignment="Left" IsVisible="{Binding HasSetupCode}">
-                        <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CurrentCode}">
-                          <ctl:FieldRow.Actions>
-                            <TextBlock Classes="seconds" Text="{Binding SetupCodeLeft}" />
-                          </ctl:FieldRow.Actions>
-                          <TextBlock Classes="cell mono" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" />
-                        </ctl:FieldRow>
-                      </ctl:BoxedTable>
-                      <TextBlock Classes="caption" IsVisible="{Binding HasSetupCode}" Text="{x:Static res:Strings.EnterTheCurrentCodeOnTheSiteToFinish}" />
-                      <StackPanel Classes="form-buttons">
-                        <Button Classes="ghost" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand}" />
-                        <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand}" />
                       </StackPanel>
                     </StackPanel>
                   </ctl:Card>
@@ -1577,5 +1543,52 @@
     </ctl:ListDetail>
 
   </DockPanel>
+
+  <!-- Set up a one-time code (1114b): its key, the code it gives now to check against the site before its setup page is gone, and what is left to do.
+       Core keeps the setup as KeePassXC 2.8 keeps a TOTP, and refuses one it cannot compute, naming no value. -->
+  <ctl:WindowSheet Name="TotpSetupSheet" TakesKeyboard="True" Foot="{Binding #TotpSetupFoot}" IsOpen="{Binding Detail.IsSettingTotp, FallbackValue=False}">
+    <ctl:SheetBox x:Name="TotpSetupBox" Classes="sheet">
+      <StackPanel DataContext="{Binding Detail}" x:DataType="itemsvm:EntryDetailViewModel"
+                  ctl:FormKeys.Confirm="{Binding ConfirmSetTotpCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding CancelSetTotpCommand, FallbackValue={x:Null}}"
+                  ctl:FormKeys.Draft="{Binding SetTotpDraft, FallbackValue={x:Null}}">
+        <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SetUpAOneTimeCode}" />
+        <StackPanel Classes="field-stack sheets-spaced">
+          <TextBlock Classes="label" Text="{x:Static res:Strings.SetupKey}" />
+          <ctl:MaskedInput x:Name="NewTotp"
+                           Classes="field" DataValidationErrors.HasErrors="{Binding HasTotpSetupProblem, FallbackValue=False}"
+                           Sink="{Binding NewTotp, FallbackValue={x:Null}}"
+                           MaskedLength="{Binding NewTotp.MaskedLength, FallbackValue=0}"
+                           ShowsWhileInFront="True"
+                           Masked="{Binding IsSetupMasked, FallbackValue=True}"
+                           PlaceholderText="{x:Static res:Strings.SetupKeyOrOtpauthLink}"
+                           AutomationProperties.Name="{x:Static res:Strings.SetupKeyOrOtpauthLink}" />
+          <TextBlock x:Name="TotpSetupProblem"
+                     Classes="caption danger"
+                     TextWrapping="Wrap"
+                     IsVisible="{Binding HasTotpSetupProblem, FallbackValue=False}"
+                     ctl:Announcer.Says="{Binding TotpSetupProblem, FallbackValue={x:Null}}" Text="{Binding TotpSetupProblem, FallbackValue={x:Null}}" />
+          <TextBlock Classes="caption" IsVisible="{Binding NewTotp.Note.Length, FallbackValue=False}" Text="{Binding NewTotp.Note, FallbackValue={x:Null}}" />
+          <TextBlock Classes="caption" Text="{x:Static res:Strings.StaysHiddenAfterYouSave}" />
+        </StackPanel>
+        <ctl:BoxedTable x:Name="SetupCodeCheck" Classes="setup-check sheets-line" IsVisible="{Binding HasSetupCode, FallbackValue=False}">
+          <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.CurrentCode}">
+            <ctl:FieldRow.Actions>
+              <TextBlock Classes="seconds" Text="{Binding SetupCodeLeft, FallbackValue={x:Null}}" />
+            </ctl:FieldRow.Actions>
+            <TextBlock Classes="cell mono" DataContext="{Binding SetupCheck}" x:DataType="itemsvm:ShownCode" Text="{Binding Code}" />
+          </ctl:FieldRow>
+        </ctl:BoxedTable>
+        <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
+          <TextBlock x:Name="SetupFinish" IsVisible="{Binding HasSetupCode, FallbackValue=False}" Text="{Binding SetupFinish, FallbackValue={x:Null}}" />
+          <StackPanel x:Name="TotpSetupFoot" Grid.Column="1">
+            <Button x:Name="CancelTotp" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelSetTotpCommand, FallbackValue={x:Null}}" />
+            <Button x:Name="SaveTotp" Classes="primary" Content="{x:Static res:Strings.Save}" Command="{Binding ConfirmSetTotpCommand, FallbackValue={x:Null}}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ctl:SheetBox>
+  </ctl:WindowSheet>
+
+  </Panel>
 
 </UserControl>

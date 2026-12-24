@@ -136,6 +136,24 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool HasSetupCode => SetupCode.Length > 0;
 
+    /// <summary>What is left to do with that code: enter it on the item's own site, by its host, or on the site where the item names none.</summary>
+    internal string SetupFinish => WebAddress.TryOpenable(Url, out var address) && address.Host.Length > 0 ? UseText.EnterTheCurrentCodeOn(address.Host) : Strings.EnterTheCurrentCodeOnTheSiteToFinish;
+
+    /// <summary>Shows and hides the setup key while it is entered, as an edit's secrets are.</summary>
+    internal ShownSecrets SetupSecrets => _setupSecrets ??= WatchedSetup();
+
+    /// <summary>Whether that key is hidden for now; the sheet stays open and its draft kept.</summary>
+    internal bool IsSetupMasked => SetupSecrets.IsMasked;
+
+    private ShownSecrets? _setupSecrets;
+
+    private ShownSecrets WatchedSetup()
+    {
+        var secrets = new ShownSecrets(Clock, _post, NewTotp.CancelPaste);
+        secrets.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsSetupMasked));
+        return secrets;
+    }
+
     private ITimer? _setupCodeTimer;
 
     // The setup as last typed, read once per change, so each second's code comes from it without the key being composed again.
@@ -179,8 +197,13 @@ internal sealed partial class EntryDetailViewModel
     {
         ForgetSetup();
 
-        if (value)
+        if (!value)
         {
+            SetupSecrets.Stop();
+        }
+        else
+        {
+            SetupSecrets.Start();
             _setupCodeTimer = _session.Clock.CreateTimer(_ => _post(CheckSetupCode), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
             SetupChanged();
         }
