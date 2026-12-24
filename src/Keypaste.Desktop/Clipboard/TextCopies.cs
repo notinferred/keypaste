@@ -50,10 +50,12 @@ internal static class TextCopies
         }
     }
 
-    /// <summary>Copies a box's selection and removes it, or keeps it where the clipboard refused it.</summary>
+    /// <summary>Copies a box's selection and removes it. It stays where the clipboard refused it, or where the text or the selection changed while the copy waited.</summary>
     internal static async Task CutAsync(TextBox box, IAppClipboard clipboard)
     {
-        if (await clipboard.TrySetPlainAsync(box.SelectedText).ConfigureAwait(true))
+        var copied = (box.Text, box.SelectionStart, box.SelectionEnd);
+
+        if (await clipboard.TrySetPlainAsync(box.SelectedText).ConfigureAwait(true) && copied == (box.Text, box.SelectionStart, box.SelectionEnd))
         {
             box.SelectedText = string.Empty;
         }

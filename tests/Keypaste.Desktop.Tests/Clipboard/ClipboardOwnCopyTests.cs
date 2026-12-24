@@ -205,6 +205,48 @@ public sealed class ClipboardOwnCopyTests
         Assert.False(countdown.IsUnfinished);
     }
 
+    /// <summary>Each would otherwise be tried for a second in turn, long after the person copied something else in another program.</summary>
+    [Fact]
+    public async Task Of_text_copies_that_wait_only_the_newest_is_written()
+    {
+        var busy = new Busy();
+        busy.Clipboard.Waits = true;
+        var copying = new[] { "one", "two", "three", "four", "five" }.Select(text => busy.Adapter().TrySetPlainAsync(text)).ToArray();
+
+        busy.Clipboard.GiveUp();
+
+        var written = await Task.WhenAll(copying);
+        Assert.Equal([false, false, false, false, true], written);
+        Assert.Equal(2, busy.Clipboard.Writes);
+    }
+
+    [Fact]
+    public async Task A_secret_and_a_clear_that_wait_are_not_given_up_for_a_newer_text_copy()
+    {
+        var busy = new Busy();
+        using var earlier = busy.Countdown();
+        using var countdown = busy.Countdown();
+        await earlier.CopyAsync(_secret, "Password");
+        busy.Clipboard.Waits = true;
+        var first = busy.Adapter().TrySetPlainAsync("one");
+        var clearing = earlier.ClearNowAsync();
+        var copying = countdown.CopyAsync("SENTINEL-WAITED-COPY-90be13", "STRIPE_KEY");
+        var second = busy.Adapter().TrySetPlainAsync("two");
+        var third = busy.Adapter().TrySetPlainAsync("three");
+
+        busy.Clipboard.GiveUp();
+        await clearing;
+        await copying;
+
+        var written = await Task.WhenAll(first, second, third);
+        Assert.Equal([false, false, true], written);
+        Assert.False(earlier.IsUnfinished);
+        Assert.Equal(1, countdown.Landings);
+
+        // The first secret, the text refused, the second secret and the newest text.
+        Assert.Equal(4, busy.Clipboard.Writes);
+    }
+
     /// <summary>A lock can leave a countdown still trying while the next unlock's copies a secret of its own.</summary>
     [Fact]
     public async Task A_secret_that_waited_through_an_earlier_ones_clear_is_cleared_too()
@@ -379,6 +421,8 @@ public sealed class ClipboardOwnCopyTests
 
         internal bool Mute { get; set; }
 
+        internal int Writes { get; private set; }
+
         internal IAsyncDataTransfer? Held { get; private set; }
 
         internal void CopyElsewhere(IAsyncDataTransfer? transfer)
@@ -406,6 +450,7 @@ public sealed class ClipboardOwnCopyTests
             switch (targetMethod?.Name)
             {
                 case nameof(IClipboard.SetDataAsync):
+                    Writes++;
                     _newest = (IAsyncDataTransfer?)args![0];
                     if (Waits)
                     {
