@@ -128,13 +128,19 @@ public sealed class BrowserUnlockCardTests
         var token = await running.AskAsync();
         await Until(() => prompt.IsUp);
         var card = running.App.UnlockCard!;
+
+        // The system's prompt has the keyboard while it asks.
+        running.Keyboard.AsksSystem = true;
+        WindowInput.Deactivate(card);
         running.Clock.Advance(TimeSpan.FromSeconds(5));
         WindowInput.Drain();
+        Assert.False(card.IsArmed);
+        running.Keyboard.AsksSystem = false;
         prompt.Answer(allowed ? KeyOutcome.Released : KeyOutcome.Cancelled);
 
         if (!allowed)
         {
-            await Until(() => card.IsArmed);
+            await Until(() => card.IsArmed && !FormOf(card).Busy);
             Assert.Equal(UnlockWaitState.Waiting, running.App.WaitingList!.StateOf(token));
             Assert.Equal(0, running.Keyboard.GivenTo);
             WindowInput.Type(card, TempVault.Password);
@@ -222,14 +228,29 @@ public sealed class BrowserUnlockCardTests
 
     /// <summary>A wrong password leaves the card's box with the keyboard for the next try, with its second's guard and Escape as before, though the window behind shows the same vault.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task A_wrong_password_keeps_the_keyboard_on_the_card_with_the_window_behind(bool closes) => With(MainWindow.Behind, async running =>
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public Task A_wrong_password_keeps_the_keyboard_on_the_card_with_the_window_behind(bool closes, bool clicksUnlock) => With(MainWindow.Behind, async running =>
     {
         var token = await running.AskAsync();
         var card = await running.ArmedCardAsync();
         WindowInput.Type(card, "wrong");
-        WindowInput.Enter(card);
+
+        // A press takes the focus to the button.
+        if (clicksUnlock)
+        {
+            var unlock = card.FindControl<Button>("CardUnlock")!;
+            await Until(() => card.HasBeenInFront);
+            WindowInput.Press(card, unlock);
+            Assert.True(unlock.IsKeyboardFocusWithin);
+            WindowInput.Release(card, unlock);
+        }
+        else
+        {
+            WindowInput.Enter(card);
+        }
+
         await Until(() => FormOf(card) is { Busy: false, IsPasswordRefused: true });
         WindowInput.Drain();
 

@@ -454,7 +454,7 @@ internal sealed partial class UnlockCardWindow : PromptWindow
             ShowPrompt();
         }
 
-        // A refused password leaves the box ready for the next.
+        // A refused password leaves the box ready for the next, since a click on Unlock took the focus from it.
         if (e.PropertyName == nameof(UnlockViewModel.Busy) && _form is { Busy: false, IsVaultUnlocked: false })
         {
             Dispatcher.UIThread.Post(
