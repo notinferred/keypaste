@@ -481,10 +481,119 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         shell.SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
         Pick(shell.SearchBar, handsBack: true, "example-two");
         Leave(shell, close: false);
-        await shell.SearchBar.ReturnAsync(command: false);
+        Assert.Equal(("example-two", SearchScope.AllVaults), (shell.SearchBar.Suggestions.SingleOrDefault(row => row.IsActive)?.Text, shell.SearchBar.Scope));
 
-        Assert.Equal((true, string.Empty), (shell.SearchBar.HandsBack, shell.SearchBar.Query));
-        Assert.True(clipboard.Content is null or "hidden-example-two", "Return copied another item");
+        await shell.SearchBar.ReturnAsync(command: false);
+        Assert.Equal(("hidden-example-two", string.Empty), (clipboard.Content, shell.SearchBar.Query));
+    }
+
+    /// <summary>All vaults stands in for This vault only while the vault in view is locked; chosen by the person it stays.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void This_vault_comes_back_with_the_vault_in_view(bool choseAll)
+    {
+        using var shell = Shell(favorites: false, third: false, two: true);
+        var bar = shell.SearchBar;
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        bar.ChooseScopeCommand.Execute(choseAll ? SearchScope.AllVaults : SearchScope.ThisVault);
+        Leave(shell, close: false);
+        Assert.Equal((SearchScope.AllVaults, false), (bar.Scope, bar.HasScopeChoice));
+        bar.IsFocused = true;
+        bar.Text = "example-two";
+        Assert.Contains(bar.Suggestions, row => row.Text == "example-two" && row.Kind == SuggestionKind.Item);
+
+        Unlock(_acme, "acme");
+        Tick();
+        // All vaults stays offered with both open, but the person's own scope is the one in force.
+        Assert.Equal(choseAll ? SearchScope.AllVaults : SearchScope.ThisVault, bar.Scope);
+    }
+
+    /// <summary>Handing back, an item that comes into a search that had found none is chosen and said, so Return copies only what is shown chosen.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_item_that_comes_into_an_empty_copy_search_is_chosen_and_said(bool widens)
+    {
+        var clipboard = new FakeClipboard();
+        using var shell = Shell(favorites: false, third: true, clipboard);
+        var bar = shell.SearchBar;
+        bar.IsFocused = true;
+
+        if (widens)
+        {
+            bar.ChooseScopeCommand.Execute(SearchScope.ThisVault);
+        }
+        else
+        {
+            Leave(shell, close: false);
+        }
+
+        bar.Start(handsBack: true);
+        bar.Text = "acme";
+        Assert.DoesNotContain(bar.Suggestions, row => row.Kind == SuggestionKind.Item);
+
+        if (widens)
+        {
+            bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        }
+        else
+        {
+            Unlock(_acme, "acme");
+            Tick();
+        }
+
+        var chosen = bar.Suggestions.Single(row => row.IsActive);
+        Assert.Equal(("example-acme", chosen.ToString()), (chosen.Text, bar.Announcement));
+        await bar.ReturnAsync(command: false);
+        Assert.Equal("hidden-acme", clipboard.Content);
+    }
+
+    /// <summary>Once the field is left, what was last said names no item of a vault that has locked; a choice lost in the field is said once.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void What_was_said_lets_go_of_a_locked_vaults_item(bool handsBack, bool left)
+    {
+        using var shell = Shell(favorites: false, third: false);
+        Pick(shell.SearchBar, handsBack, "example-acme");
+        Assert.Contains("acme", shell.SearchBar.Announcement, StringComparison.Ordinal);
+        shell.SearchBar.IsFocused = !left;
+        List<string> said = [];
+        shell.SearchBar.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SearchBarViewModel.Announcement))
+            {
+                said.Add(shell.SearchBar.Announcement);
+            }
+        };
+        _vaults.LockAlone(_acme);
+        Edit(_personal, "notes");
+        Tick();
+        Tick();
+        Assert.Equal([left ? string.Empty : UseText.ItemsSelected(0)], said);
+    }
+
+    /// <summary>The dropdown's next reading holds an item added or merged since it was first filled, and none removed since.</summary>
+    [Fact]
+    public void An_item_added_since_is_suggested()
+    {
+        using var shell = Shell(favorites: false, third: true);
+        var bar = shell.SearchBar;
+        bar.IsFocused = true;
+        bar.Text = "example";
+        Edit(_personal, "example-new");
+        Edit(_third, "example-other");
+        bar.Text = "example-n";
+        Assert.Contains(bar.Suggestions, row => row.Text == "example-new");
+        bar.Text = "example-o";
+        Assert.Contains(bar.Suggestions, row => row.Text == "example-other");
+
+        Assert.Equal(WriteOutcome.Saved, _personal.Session.Write(vault => vault.RemoveEntry(new EntryName(string.Empty, "example-new")) != DeletionOutcome.NothingMatched, gone => gone).Outcome);
+        bar.Text = "example-n";
+        Assert.DoesNotContain(bar.Suggestions, row => row.Text == "example-new");
     }
 
     private static void Edit(OpenVault open, string title) =>

@@ -36,6 +36,10 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     private ChoiceState _choice;
 
+    // The suggestion the announcement names, while it names one.
+    private SearchSuggestion? _said;
+    private bool _allVaultsStandsIn;
+
     internal SearchBarViewModel(ISearchBarHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -402,15 +406,22 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         }
     }
 
-    /// <summary>The scope in force for the place in view: the one chosen there while it is offered, else its default, All vaults where the place lists them and This vault elsewhere.</summary>
+    /// <summary>
+    /// The scope in force for the place in view: the one chosen there while it is offered, else its default, All vaults where the place lists
+    /// them and This vault elsewhere. While the vault in view is locked, All vaults stands in for This vault, which comes back with it.
+    /// </summary>
     private SearchScope ScopeOfPlace()
     {
         var arrived = _host.SpanningPlace != _spanningPlace;
         _spanningPlace = _host.SpanningPlace;
         _choseScope &= !arrived;
+        var offered = OfferedScopes;
+        var stoodIn = _allVaultsStandsIn;
+        _allVaultsStandsIn = _spanningPlace is null && !offered.Contains(SearchScope.ThisVault) && (stoodIn || Scope != SearchScope.AllVaults);
 
-        return !arrived && (_choseScope || _spanningPlace is null) && OfferedScopes.Contains(Scope) ? Scope
-            : _spanningPlace is not null && OfferedScopes.Contains(SearchScope.AllVaults) ? SearchScope.AllVaults
+        return _allVaultsStandsIn ? SearchScope.AllVaults
+            : !arrived && !stoodIn && (_choseScope || _spanningPlace is null) && offered.Contains(Scope) ? Scope
+            : _spanningPlace is not null && offered.Contains(SearchScope.AllVaults) ? SearchScope.AllVaults
             : SearchScope.ThisVault;
     }
 
@@ -425,6 +436,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         ReadFilterChoicesAgain();
 
         ReadAgainInPlace();
+
+        // A name last said, such as a locked vault's item, is not left to be read once the suggestions no longer hold it.
+        if (_said is { } said && !Suggestions.Any(row => row.IsSameAs(said)))
+        {
+            _said = null;
+            Announcement = string.Empty;
+        }
     }
 
     /// <summary>The suggestions read again under what is typed, for a change the person didn't make in the search, leaving the dropdown open or closed as it is.</summary>
@@ -443,8 +461,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         IsDropdownOpen = wasOpen && Suggestions.Count > 0;
     }
 
-    /// <summary>What Return copies while handing back, and ⌘Return always: the suggestion chosen, or the first item of a search nobody has chosen in; null when that is no item.</summary>
-    private SearchSuggestion? Copied => (Active ?? (_choice == ChoiceState.Gone ? null : Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item))) is { Item: not null } row ? row : null;
+    /// <summary>
+    /// What a copy from the search takes: the suggestion chosen, and handing back only that, since Return copies at once; otherwise ⌘Return
+    /// also takes the first item of a search nobody has chosen in. Null when that is no item.
+    /// </summary>
+    private SearchSuggestion? Copied => (Active ?? (HandsBack || _choice == ChoiceState.Gone ? null : FirstItem)) is { Item: not null } row ? row : null;
+
+    private SearchSuggestion? FirstItem => Suggestions.FirstOrDefault(row => row.Kind == SuggestionKind.Item);
 
     /// <summary>The form's lists hold no folder or field name of a vault that is gone; one chosen from it goes back to Any, unless the bar's own text says it.</summary>
     private void ReadFilterChoicesAgain()
@@ -524,7 +547,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
     /// <summary>
     /// The one way the suggestions are read, so that no reading chooses for the person: what was chosen stays chosen, and once it is no
-    /// longer listed nothing is. Only a search begun <paramref name="anew"/> has its first item chosen for it, and only while handing back.
+    /// longer listed nothing is. Only a search begun <paramref name="anew"/>, or one that had found no item yet, has its first item chosen for it.
     /// </summary>
     private void ReadSuggestions(bool anew)
     {
@@ -534,19 +557,13 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         if (anew)
         {
             _choice = ChoiceState.Untouched;
-
-            // Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.
-            if (HandsBack && Copied is { } first)
-            {
-                Activate(first);
-                Announcement = first.ToString();
-            }
-
+            ChooseFirstToCopy();
             return;
         }
 
         if ((chosen ?? copied) is not { } kept)
         {
+            ChooseFirstToCopy();
             return;
         }
 
@@ -556,6 +573,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
             if (chosen is not null)
             {
+                _said = null;
                 Announcement = UseText.ItemsSelected(0);
             }
         }
@@ -563,6 +581,22 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         {
             Activate(Suggestions.First(row => row.IsSameAs(kept)));
         }
+    }
+
+    /// <summary>Handing back, the first item is chosen, so Return copies at once; otherwise nothing is until ↓, so Return searches what is typed.</summary>
+    private void ChooseFirstToCopy()
+    {
+        if (HandsBack && _choice == ChoiceState.Untouched && FirstItem is { } first)
+        {
+            Activate(first);
+            Say(first);
+        }
+    }
+
+    private void Say(SearchSuggestion suggestion)
+    {
+        _said = suggestion;
+        Announcement = suggestion.ToString();
     }
 
     private void Activate(SearchSuggestion? chosen)
@@ -795,7 +829,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
         var next = at < 0 ? (by > 0 ? 0 : rows.Count - 1) : ((at + by) % rows.Count + rows.Count) % rows.Count;
 
         Activate(rows[next]);
-        Announcement = rows[next].ToString();
+        Say(rows[next]);
     }
 
     /// <summary>Return: opens the item, folder or smart group chosen, searches for anything else, or with ⌘ copies an item's password; handing back, copies the chosen item's password.</summary>
@@ -932,6 +966,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
     private void ChooseScope(SearchScope scope)
     {
         _choseScope = true;
+        _allVaultsStandsIn = false;
         SearchIn(scope, asked: true);
     }
 
@@ -991,6 +1026,7 @@ internal sealed partial class SearchBarViewModel : ObservableObject
 
         // The menu is made again for the search now in effect, so ↓ or the next focus offers Save this search; it stays closed until then.
         ReadSuggestions(anew);
+        _said = null;
         Announcement = UseText.Results(found);
 
         if (found > 0 && query.Length > 0)
