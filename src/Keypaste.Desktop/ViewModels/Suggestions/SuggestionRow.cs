@@ -1,4 +1,3 @@
-using System.Globalization;
 using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Suggestions;
@@ -23,7 +22,7 @@ internal sealed partial class SuggestionRow : ObservableObject
     internal string VerbName => $"{Suggestion.Verb}, {Suggestion.Title}";
 
     /// <summary>The ×'s accessible name.</summary>
-    internal string HideName => string.Format(CultureInfo.CurrentCulture, Strings.HideValue, Suggestion.Title);
+    internal string HideName => UseText.ShowOrHide(folded: false, Suggestion.Title);
 
     // Never disabled while it runs, since a disabled button loses the keyboard.
     [RelayCommand(AllowConcurrentExecutions = true)]
