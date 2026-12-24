@@ -38,70 +38,6 @@
       </Style>
     </ControlTheme>
 
-    <!-- A sidebar heading skips the list's focus but leaves the button beside Projects available. -->
-    <ControlTheme x:Key="SidebarRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
-      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
-      <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
-      <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
-      <Setter Property="Padding" Value="{DynamicResource KpSidebarRowPadding}" />
-      <Setter Property="Margin" Value="{DynamicResource KpSidebarRowMargin}" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
-      <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
-      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-
-      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-      </Style>
-      <Style Selector="^:selected">
-        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
-      </Style>
-      <Style Selector="^.heading">
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="Height" Value="{DynamicResource KpSidebarRowSectionHeight}" />
-        <Setter Property="MinHeight" Value="{DynamicResource KpSidebarRowSectionMinHeight}" />
-        <Setter Property="Padding" Value="{DynamicResource KpSidebarRowSectionPadding}" />
-        <Setter Property="VerticalContentAlignment" Value="Bottom" />
-      </Style>
-      <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter, ^.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent" />
-      </Style>
-    </ControlTheme>
-    <!-- Security, Agents and Settings at the sidebar's foot say their state in their name and tooltip: Agents' mark and how many wait, Security's count. -->
-    <ControlTheme x:Key="SidebarFootRow" TargetType="ListBoxItem" BasedOn="{StaticResource SidebarRow}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding RailName}" />
-      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
-      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
-    </ControlTheme>
-    <!-- The icon rail's tile: 36 px centred in its 56, the place announced by its name and its tooltip saying it; each label
-         starts a group 12 below the last (gap). Its parts are styled below (rail-tile). -->
-    <ControlTheme x:Key="RailRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
-      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
-      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Title}" />
-      <Setter Property="ToolTip.Placement" Value="Right" />
-      <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
-      <Setter Property="Height" Value="{DynamicResource KpTileSize}" />
-      <Setter Property="MinHeight" Value="{DynamicResource KpTileSize}" />
-      <Setter Property="Margin" Value="{DynamicResource KpRailRowMargin}" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
-      <Setter Property="HorizontalAlignment" Value="Center" />
-      <Setter Property="HorizontalContentAlignment" Value="Center" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Style Selector="^.gap">
-        <Setter Property="Margin" Value="{DynamicResource KpRailRowGapMargin}" />
-      </Style>
-    </ControlTheme>
-    <ControlTheme x:Key="RailFootRow" TargetType="ListBoxItem" BasedOn="{StaticResource RailRow}">
-      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding RailName}" />
-      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
-      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
-    </ControlTheme>
-
     <!-- A divider belongs to the container, outside the row's hover, selection and keyboard focus. -->
     <ControlTheme x:Key="RuledRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
       <Setter Property="BorderThickness" Value="0" />
@@ -123,6 +59,77 @@
           </DockPanel>
         </ControlTemplate>
       </Setter>
+    </ControlTheme>
+
+    <!-- A sidebar heading skips the list's focus but leaves the button beside Projects available. -->
+    <ControlTheme x:Key="SidebarRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
+      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+      <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
+      <Setter Property="MinHeight" Value="{DynamicResource KpNavHeight}" />
+      <Setter Property="Padding" Value="{DynamicResource KpSidebarRowPadding}" />
+      <Setter Property="Margin" Value="{DynamicResource KpSidebarRowMargin}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="FontSize" Value="{DynamicResource KpFontSizeBody}" />
+      <Setter Property="FontWeight" Value="{StaticResource KpWeightBody}" />
+      <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
+
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+      </Style>
+      <Style Selector="^.heading">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Height" Value="NaN" />
+        <Setter Property="MinHeight" Value="{DynamicResource KpSidebarRowSectionMinHeight}" />
+        <Setter Property="Padding" Value="{DynamicResource KpSidebarRowSectionPadding}" />
+        <Setter Property="VerticalContentAlignment" Value="Bottom" />
+      </Style>
+      <Style Selector="^ /template/ Separator#PART_GroupRule">
+        <Setter Property="DockPanel.Dock" Value="Top" />
+        <Setter Property="Margin" Value="{DynamicResource KpSidebarRowRuleMargin}" />
+      </Style>
+      <Style Selector="^.heading /template/ ContentPresenter#PART_ContentPresenter, ^.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+      </Style>
+    </ControlTheme>
+    <!-- Security, Agents and Settings at the sidebar's foot say their state in their name and tooltip: Agents' mark and how many wait, Security's count. -->
+    <ControlTheme x:Key="SidebarFootRow" TargetType="ListBoxItem" BasedOn="{StaticResource SidebarRow}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding RailName}" />
+      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
+      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
+    </ControlTheme>
+    <!-- The icon rail's tile: 36 px centred in its 56, the place announced by its name and its tooltip saying it; each label
+         starts a group 12 below the last (gap). Its parts are styled below (rail-tile). -->
+    <ControlTheme x:Key="RailRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Title}" />
+      <Setter Property="AutomationProperties.AutomationId" Value="{ReflectionBinding AutomationId}" />
+      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding Title}" />
+      <Setter Property="ToolTip.Placement" Value="Right" />
+      <Setter Property="Width" Value="{DynamicResource KpTileSize}" />
+      <Setter Property="MinHeight" Value="{DynamicResource KpTileSize}" />
+      <Setter Property="Margin" Value="{DynamicResource KpRailRowMargin}" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Style Selector="^ /template/ Separator#PART_GroupRule">
+        <Setter Property="DockPanel.Dock" Value="Top" />
+        <Setter Property="Margin" Value="{StaticResource KpRailRowRuleMargin}" />
+      </Style>
+      <Style Selector="^.gap">
+        <Setter Property="Margin" Value="{DynamicResource KpRailRowGapMargin}" />
+      </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="RailFootRow" TargetType="ListBoxItem" BasedOn="{StaticResource RailRow}">
+      <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding RailName}" />
+      <Setter Property="AutomationProperties.HelpText" Value="{ReflectionBinding Detail}" />
+      <Setter Property="ToolTip.Tip" Value="{ReflectionBinding RailTip}" />
     </ControlTheme>
 
     <ControlTheme x:Key="LineRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">

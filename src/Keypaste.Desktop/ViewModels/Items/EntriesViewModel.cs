@@ -731,7 +731,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     internal Action<string, AppVaultSession>? SavedCopy { get; init; }
 
-    /// <summary>⌘N: the form of the kind the place holds, or a login's where it holds every kind.</summary>
+    /// <summary>An empty list's New item: the form of the kind the list is narrowed to, or a login's where it holds every kind.</summary>
     internal RelayCommand BeginAddCommand { get; }
 
     /// <summary>Opens the form of the template it is given.</summary>

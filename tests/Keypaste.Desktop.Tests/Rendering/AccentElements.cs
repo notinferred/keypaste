@@ -31,7 +31,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </para>
 /// <para>
 /// <b>Not counted</b> either, because they take the accent as a state rather than as a signal:
-/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The search's scope pill marks the current scope. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
+/// the keyboard's focus ring, a focused field's border and glow and the lock field's caret. The search's scope pill marks the current scope.
+/// The title bar's New is the window's own main button, the same over every place, so it belongs to no form or place in view. The marks' dot is a fixed system blue that never follows the accent, and no button holds a mark.
 /// </para>
 /// </remarks>
 internal static class AccentElements
@@ -294,6 +295,11 @@ internal static class AccentElements
         foreach (var scope in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "Scope", IsEffectivelyVisible: true } && button.FindAncestorOfType<Keypaste.Desktop.Views.Search.SearchBarView>() is not null))
         {
             yield return Bounds(scope, window, scaling, inflate: 1);
+        }
+
+        foreach (var add in window.GetVisualDescendants().OfType<Button>().Where(button => button is { Name: "NewButton", Parent: StackPanel { Name: "TitleActions" }, IsEffectivelyVisible: true }))
+        {
+            yield return Bounds(add, window, scaling, inflate: 1);
         }
 
         if (window.FocusManager?.GetFocusedElement() is Control { IsEffectivelyVisible: true } focused)

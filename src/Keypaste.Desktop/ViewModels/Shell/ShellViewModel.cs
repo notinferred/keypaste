@@ -806,7 +806,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(BackTitle));
             OnPropertyChanged(nameof(SelectedFootPlace));
             OnPropertyChanged(nameof(ShowsItemsPlace));
-            OnPropertyChanged(nameof(NewStartsProject));
             BackCommand.NotifyCanExecuteChanged();
 
             if (destination.Kind is DestinationKind.AgentActivity or DestinationKind.Settings)
@@ -817,6 +816,11 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (destination.Kind != DestinationKind.EnvSets)
             {
                 _openProject = null;
+            }
+
+            if (destination.Kind != DestinationKind.Entries)
+            {
+                ForgetEmptyFavorites();
             }
 
             Show(destination);
@@ -1767,9 +1771,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         share?.Dispose();
     }
 
-    /// <summary>New environment, from the File menu and, on Environments, New's face and ⌘N: Environments, with its create form open.</summary>
+    /// <summary>New project…, from the File menu, New's menu and Projects' +: Projects, in the vault New's menu names, with its create form open.</summary>
     [RelayCommand]
-    private void NewProject() => StartProject(_itemsVault);
+    private void NewProject() => StartProject(VaultForItems);
 
     private void StartProject(VaultSection vault) => Leave(() =>
     {

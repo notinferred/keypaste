@@ -55,17 +55,17 @@ public sealed class FoldersAndSmartGroupsTests : IDisposable
     private static EntriesViewModel Items(ShellViewModel shell) => Assert.IsType<EntriesViewModel>(shell.Content);
 
     [Fact]
-    public void A_vaults_folders_sit_under_their_label_between_Projects_and_Trash_one_per_path_and_projects_stay_projects()
+    public void A_vaults_folders_sit_under_their_label_after_Projects_one_per_path_and_projects_stay_projects()
     {
         using var shell = Shell();
         var rows = shell.SidebarRows.ToList();
 
         Assert.Equal([("Work", "1"), ("Work / AWS", "1")], rows.OfType<FolderRow>().Select(row => (row.Name, row.Count)));
-        Assert.True(rows.IndexOf(Folder(shell, "Work / AWS")) < rows.IndexOf(rows.OfType<PlaceRow>().Single(row => row.Place == ItemPlace.Trash)));
+        Assert.True(rows.IndexOf(shell.Place(ItemPlace.Environments)) > rows.IndexOf(rows.OfType<PlaceRow>().Single(row => row.Place == ItemPlace.Trash)));
         Assert.True(rows.IndexOf(Folder(shell, "Work")) > rows.IndexOf(rows.OfType<SectionRow>().Single(row => row.Place == ItemPlace.Folder)));
         Assert.True(rows.IndexOf(rows.OfType<SectionRow>().Single(row => row.Place == ItemPlace.Folder)) > rows.IndexOf(shell.Place(ItemPlace.Environments)));
         Assert.DoesNotContain(rows.OfType<FolderRow>(), row => row.GroupPath.StartsWith("env", StringComparison.Ordinal) || row.GroupPath.StartsWith(ReservedGroups.Root, StringComparison.Ordinal));
-        Assert.IsType<PlaceRow>(rows[^1]);
+        Assert.Equal(Folder(shell, "Work / AWS"), rows[^1]);
         Assert.DoesNotContain(rows, row => row is SmartGroupRow);
     }
 

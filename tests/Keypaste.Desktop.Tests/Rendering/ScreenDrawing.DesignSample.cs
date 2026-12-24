@@ -1446,6 +1446,14 @@ internal static partial class ScreenDrawing
 
             vault.WriteSmartGroups(SavedSearches(sample));
 
+            // The sidebar lists Favorites only while an item is starred: one not open, whose header would draw the star, and none where the
+            // search's menu would list it among its top items.
+            if (places.Any(place => place.Place == Keypaste.Desktop.Resources.Strings.Favorites) && !sample.SearchFocus
+                && vault.ReadEntries().Select(EntryName.Of).LastOrDefault(name => name.Title != sample.Item?.Title && !vault.NameIsShared(name)) is { Title.Length: > 0 } starred)
+            {
+                Assert.True(vault.AddTag(starred, Favorites.Tag));
+            }
+
             // The generator history's kept values, oldest first, each for the listed item of its name or, where none has it, for none.
             foreach (var (kept, index) in (sample.Kept ?? []).Reverse().Select((kept, index) => (kept, index)))
             {

@@ -95,7 +95,7 @@ public sealed class AssistiveTechnologyTests
             [.. shell.Named<ListBox>(list).GetVisualDescendants().OfType<ListBoxItem>().Select(row => ControlAutomationPeer.CreatePeerForElement(row).GetAutomationId() ?? string.Empty)];
 
         Assert.Equal(["RailRecommendations", "RailAgentActivity", "RailSettings"], Ids("FootNav"));
-        Assert.Subset(Ids("Nav").ToHashSet(), new HashSet<string> { "AllFavorites", "PlaceAll", "PlaceEnvironments", "Project:billing", "PlaceTrash" });
+        Assert.Subset(Ids("Nav").ToHashSet(), new HashSet<string> { "PlaceAll", "PlaceEnvironments", "Project:billing", "PlaceTrash" });
 
         shell.Show<SettingsViewModel>(DestinationKind.Settings);
         RenderedShell.Drain();

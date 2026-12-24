@@ -65,7 +65,7 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal([1, 2, 3, 4], Destinations.Places.Select(d => d.Shortcut));
         Assert.All(Destinations.All.Where(d => !d.IsPlace), d => Assert.Equal(0, d.Shortcut));
         Assert.Equal(shell.VaultInView.Title, shell.VaultHeading.Title);
-        Assert.Equal(["All items 2", "Favorites", "Projects", "billing", "Folders", "Work 1", "Trash"], Titles(shell));
+        Assert.Equal(["All items 2", "Trash", "Projects", "billing", "Folders", "Work 1"], Titles(shell));
     }
 
     /// <summary>The kinds leave the sidebar for the list header's All kinds menu, which narrows All items, and Projects and Trash are places of their own.</summary>
@@ -125,14 +125,54 @@ public sealed class ShellViewModelTests : IDisposable
         Assert.Equal("Favorites", listed.ListTitle);
         Assert.Equal(["github"], listed.Rows.Select(row => row.Title));
 
-        // Taken out, it stays listed while open, as an edit keeps its item, and Favorites chosen again lists nothing.
+        // Taken out, it stays listed while open, as an edit keeps its item, and Favorites stays until the person goes elsewhere.
         listed.Selected = listed.Rows.Single();
         listed.Detail!.ToggleFavoriteCommand.Press();
         favorites = shell.SidebarRows.OfType<PlaceRow>().Single(row => row.IsTop && row.Place == ItemPlace.Favorites);
         Assert.Equal(string.Empty, favorites.Count);
+        Assert.Equal(favorites, shell.SelectedSidebarRow);
         shell.SelectedSidebarRow = shell.Place(ItemPlace.All);
-        shell.SelectedSidebarRow = favorites;
-        Assert.Empty(Assert.IsType<EntriesViewModel>(shell.Content).Rows);
+        Assert.DoesNotContain(shell.SidebarRows, IsFavorites);
+    }
+
+    private static bool IsFavorites(object row) => row is PlaceRow { Place: ItemPlace.Favorites };
+
+    /// <summary>Favorites waits for the vault's first starred item, which one in Trash is not.</summary>
+    [Fact]
+    public void Favorites_shows_from_the_first_star_and_not_for_a_starred_item_in_Trash()
+    {
+        using var shell = Shell();
+        Assert.DoesNotContain(shell.SidebarRows, IsFavorites);
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+
+        entries.Detail!.ToggleFavoriteCommand.Press();
+        Assert.Equal(["All items", "Favorites", "Trash", "Projects"], shell.SidebarRows.Take(4).Select(row => row.ToString()!.Split(',')[0]));
+
+        Assert.Equal(WriteOutcome.Saved, _session.Write(vault => vault.RemoveEntry(new EntryName("Work", "github")), removed => removed == DeletionOutcome.Recycled).Outcome);
+        Assert.DoesNotContain(shell.SidebarRows, IsFavorites);
+    }
+
+    /// <summary>With its last star gone, leaving Favorites for any place forgets it, so what goes back to the items by itself, such as Find, lists them all.</summary>
+    [Fact]
+    public void Leaving_Favorites_without_a_star_forgets_it()
+    {
+        using var shell = Shell();
+        var entries = Assert.IsType<EntriesViewModel>(shell.Content);
+        entries.Selected = entries.Rows.Single(row => row.Title == "github");
+        entries.Detail!.ToggleFavoriteCommand.Press();
+        shell.SelectedSidebarRow = shell.SidebarRows.Single(IsFavorites);
+        var listed = Assert.IsType<EntriesViewModel>(shell.Content);
+        listed.Selected = listed.Rows.Single();
+        listed.Detail!.ToggleFavoriteCommand.Press();
+        Assert.Contains(shell.SidebarRows, IsFavorites);
+
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        Assert.DoesNotContain(shell.SidebarRows, IsFavorites);
+
+        shell.FocusSearch();
+        Assert.Equal(ItemPlace.All, Assert.IsType<EntriesViewModel>(shell.Content).Place);
+        Assert.Equal(shell.Place(ItemPlace.All), shell.SelectedSidebarRow);
     }
 
     /// <summary>
@@ -233,7 +273,7 @@ public sealed class ShellViewModelTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "wiki", Notes = "read me", GroupPath = "Work" });
         using var shell = Shell();
 
-        Assert.Equal(["All items 6", "Favorites", "Projects", "billing", "Folders", "Work 5", "Trash"], Titles(shell));
+        Assert.Equal(["All items 6", "Trash", "Projects", "billing", "Folders", "Work 5"], Titles(shell));
 
         var entries = shell.ShowKind(ItemPlace.Other);
         Assert.Equal("Other", entries.KindTitle);

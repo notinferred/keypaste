@@ -114,7 +114,7 @@ public sealed class FourPlacesJourneyTests
             Assert.StartsWith("Agents", foot[1], StringComparison.Ordinal);
             Assert.Equal(["Settings"], foot[2..]);
             var sidebar = Names(Named<ListBox>(main, "Nav"));
-            Assert.Equal(["All items", "Favorites", "Projects", "billing", "Folders", "Work", "Trash"], sidebar);
+            Assert.Equal(["All items", "Trash", "Projects", "billing", "Folders", "Work"], sidebar);
             Assert.DoesNotContain(main.GetVisualDescendants().OfType<Control>(), control => control.Name is "Search" or "McpCard");
             Assert.Equal(["TitleSearch"], main.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.SearchField>().Where(box => box.IsEffectivelyVisible).Select(box => box.Name));
 

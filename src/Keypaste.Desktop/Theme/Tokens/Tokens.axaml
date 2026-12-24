@@ -900,9 +900,13 @@
   <Thickness x:Key="KpListItemMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpSidebarRowPadding">12,0</Thickness>
   <Thickness x:Key="KpSidebarRowMargin">0,0,0,1</Thickness>
-  <x:Double x:Key="KpSidebarRowSectionHeight">38</x:Double>
   <x:Double x:Key="KpSidebarRowSectionMinHeight">38</x:Double>
   <Thickness x:Key="KpSidebarRowSectionPadding">12,0,12,6</Thickness>
+  <!-- The sidebar's lines, 10 clear on both sides counting the rows' own gap: over Projects, and over the foot; the rail's as wide as its tiles. -->
+  <Thickness x:Key="KpSidebarRowRuleMargin">12,9,12,0</Thickness>
+  <Thickness x:Key="KpSideRuleMargin">12,10</Thickness>
+  <Thickness x:Key="KpRailRowRuleMargin">0,8,0,10</Thickness>
+  <Thickness x:Key="KpRailRuleMargin">0,10</Thickness>
   <Thickness x:Key="KpRailRowMargin">0,0,0,2</Thickness>
   <Thickness x:Key="KpRailRowGapMargin">0,12,0,2</Thickness>
   <Thickness x:Key="KpSegmentedInset">2</Thickness>
