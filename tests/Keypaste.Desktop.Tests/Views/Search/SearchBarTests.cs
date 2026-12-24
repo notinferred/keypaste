@@ -608,6 +608,25 @@ public sealed class SearchBarTests
         Assert.Equal(SearchScope.ThisVault, bar.Scope);
     });
 
+    /// <summary>At rest a folder's search reads from where every place's does; the scope takes its room only once the search is in use.</summary>
+    [Fact]
+    public Task The_placeholder_starts_in_one_place_whether_or_not_there_is_a_scope_to_choose() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-placeholder-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        double Start() => Part<TextBlock>(shell, "PART_Watermark").TranslatePoint(default, shell.Window)!.Value.X;
+        var everywhere = Start();
+
+        shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+        RenderedShell.Drain();
+        Assert.Equal(everywhere, Start());
+
+        TabInto(shell);
+        var pill = shell.Named<Button>("Scope");
+        Assert.True(pill.IsEffectivelyVisible);
+        Assert.True(Start() > pill.TranslatePoint(new Point(pill.Bounds.Width, 0), shell.Window)!.Value.X, "the placeholder runs under the scope");
+    });
+
     [Fact]
     public Task The_filter_offers_every_kind_and_the_bar_shows_no_keycap_its_field_naming_the_chord_in_its_tooltip() => HeadlessSession.On(() =>
     {
