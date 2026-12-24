@@ -286,6 +286,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Fixed
 
+- **Typing over the lock screen:** While another keypaste window or a sheet is open over a locked vault, such as an agent's prompt, what you type there no longer goes into the master password's box. The box has the keyboard again once that closes.
 - **A password shared by thousands of items:** Unlocking and Security slowed down with the square of the items sharing one password. A vault where 3,000 items share one now unlocks as quickly as one where every password differs.
 - **A folder that holds Trash:** When another KeePass app keeps the vault's Trash inside a folder, deleting that folder is refused with "This folder holds the vault's Trash, so it can't be deleted." It said before that keypaste keeps the name for itself.
 - **`keypaste lock` when it can't reach the app:** On Windows it said there was nothing to lock and exited 0, though the vault could be open; on macOS and Linux it crashed, or said the same of an app that had the vault open and wasn't listening where the command looked. It now says it can't reach the app, that the vault may still be open and to lock it in the app, and exits 2.

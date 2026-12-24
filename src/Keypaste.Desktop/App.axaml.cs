@@ -241,7 +241,7 @@ internal sealed partial class App : Application, IDisposable
 
         InterfaceZoom.Set(_preferences.Current.ZoomPercent);
         InterfaceZoom.Changed += KeepWindowLayout;
-        _window = new MainWindow();
+        _window = new MainWindow { AppWindows = () => desktop.Windows };
         var hold = new KeyboardHold(_window, () => WindowKeyboard, Clock);
         hold.Changed += (_, _) =>
         {

@@ -21,6 +21,99 @@ namespace Keypaste.Desktop.Tests.Session;
 [Trait("Level", "UI")]
 public sealed class AboutCommandTests
 {
+    /// <summary>What is typed while the licences are open over the lock never lands in the password, whichever of the two asked for the keyboard last.</summary>
+    [Theory]
+    [InlineData("before the lock settles")]
+    [InlineData("once the lock has the keyboard")]
+    [InlineData("then another vault is chosen")]
+    public Task Typing_over_the_open_licences_never_reaches_the_password(string opened) => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        Attach(lifetime);
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), QuickUnlockKeys = () => null };
+        app.Launch(lifetime);
+        lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+        var main = lifetime.MainWindow!;
+        main.Show();
+        var view = Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content);
+        var unlock = Assert.IsType<UnlockViewModel>(view.DataContext);
+        Assert.True(unlock.Offer(fixture.Path_));
+
+        if (opened == "once the lock has the keyboard")
+        {
+            WindowInput.Drain();
+        }
+
+        app.Menus!.AppMenu.OfType<AppCommand>().Single(command => command.Header == Strings.AboutKeypaste).Run();
+        WindowInput.Drain();
+
+        if (opened == "then another vault is chosen")
+        {
+            view.FindControl<UnlockForm>("Form")!.FocusForm();
+            WindowInput.Drain();
+        }
+
+        var reader = Assert.IsType<LegalTextWindow>(Assert.Single(main.OwnedWindows));
+        WindowInput.Type(reader, "ab");
+        Assert.Equal(0, unlock.MaskedLength);
+
+        WindowInput.Escape(reader);
+        Assert.Empty(main.OwnedWindows);
+        WindowInput.Type(main, "a");
+        Assert.Equal(1, unlock.MaskedLength);
+    });
+
+    /// <summary>A prompt beside the lock is no dialog of its window, and what is typed there still never lands in the password.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Typing_in_another_window_of_keypaste_never_reaches_the_password(bool leavesForAnotherApp) => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        fixture.RememberSelf();
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+        Attach(lifetime);
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = Tray(fixture, stays: true), QuickUnlockKeys = () => null };
+        app.Launch(lifetime);
+        lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
+        var main = lifetime.MainWindow!;
+        main.Show();
+        var view = Assert.IsType<UnlockView>(main.FindControl<ContentControl>("Root")!.Content);
+        var unlock = Assert.IsType<UnlockViewModel>(view.DataContext);
+        Assert.True(unlock.Offer(fixture.Path_));
+        WindowInput.Drain();
+        var typed = new TextBox();
+        var prompt = new Window { Content = typed };
+        prompt.Show();
+        prompt.Activate();
+        WindowInput.Deactivate(main);
+        prompt.FocusManager!.Focus(null);
+
+        view.FindControl<UnlockForm>("Form")!.FocusForm();
+        WindowInput.Drain();
+
+        if (leavesForAnotherApp)
+        {
+            WindowInput.Deactivate(prompt);
+            WindowInput.Type(prompt, "ab");
+            Assert.Equal(0, unlock.MaskedLength);
+            prompt.Activate();
+        }
+
+        WindowInput.Type(prompt, "ab");
+        Assert.Equal(0, unlock.MaskedLength);
+        typed.Focus();
+        WindowInput.Type(prompt, "ab");
+        Assert.Equal(("ab", 0), (typed.Text, unlock.MaskedLength));
+
+        prompt.Close();
+        WindowInput.Drain();
+        WindowInput.Type(main, "a");
+        Assert.Equal(1, unlock.MaskedLength);
+    });
+
     [Fact]
     public Task About_opens_the_licences_while_locked_and_Settings_About_once_a_vault_opens() => HeadlessSession.On(async () =>
     {
