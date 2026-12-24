@@ -615,8 +615,11 @@ public sealed class VaultOrganizeRefusalsTests : IDisposable
 
         WritesNothing(path, vault =>
         {
-            Assert.Equal(GroupOutcome.NotEmpty, vault.DeleteGroup("env/billing"));
+            Assert.Equal(GroupOutcome.NotEmpty, vault.DeleteGroup("keys"));
             Assert.Equal(GroupOutcome.NotEmpty, vault.DeleteGroup("outer"));
+
+            // A project's group is no folder, so it is refused as one before what it holds is asked about.
+            Assert.Equal(GroupOutcome.NameReserved, vault.DeleteGroup("env/billing"));
         });
     }
 
