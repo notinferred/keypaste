@@ -41,8 +41,10 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         _rules = PasswordRecipe.Default;
     }
 
-    /// <summary>Takes every setting <paramref name="other"/> holds, as Use carries a generator's settings back to its form.</summary>
-    internal void TakeChoicesFrom(GeneratorViewModel other)
+    /// <summary>Takes the settings <paramref name="other"/> holds, as Apply carries a generator's settings back to its form.</summary>
+    /// <param name="other">The settings to take.</param>
+    /// <param name="withRules">Whether to take an item's saved rules with them, which hold only for a value made under them.</param>
+    internal void TakeChoicesFrom(GeneratorViewModel other, bool withRules)
     {
         ArgumentNullException.ThrowIfNull(other);
 
@@ -53,7 +55,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         Digits = other.Digits;
         Symbols = other.Symbols;
         AvoidsLookalikes = other.AvoidsLookalikes;
-        _rules = other._rules;
+        _rules = withRules ? other._rules : PasswordRecipe.Default;
         WordCount = other.WordCount;
         Separator = other.Separator;
         Capitalize = other.Capitalize;

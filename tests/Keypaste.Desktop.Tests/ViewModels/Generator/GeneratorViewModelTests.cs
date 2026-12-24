@@ -145,11 +145,11 @@ public sealed class GeneratorViewModelTests
         Assert.Null(generator.Error);
 
         generator.Length = 8;
-        Assert.Equal("The rules saved on this login need at least 9 characters.", generator.Error);
+        Assert.Equal("The rules saved on this item need at least 9 characters.", generator.Error);
 
         generator.Length = 24;
         generator.Digits = true;
-        Assert.Equal("The rules saved on this login can't be met with these settings; change the length or the kinds of character.", generator.Error);
+        Assert.Equal("The rules saved on this item can't be met with these settings; change the length or the kinds of character.", generator.Error);
 
         generator.Digits = false;
         Assert.Null(generator.Error);

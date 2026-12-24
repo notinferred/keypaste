@@ -82,7 +82,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <param name="use">Puts the value in the form's field.</param>
     /// <param name="close">Closes the popover.</param>
     /// <param name="preferences">This device's generator options.</param>
-    /// <param name="saved">The item's own settings, which replace the device's choices in just that mode.</param>
+    /// <param name="saved">The item's or the field's own settings, which replace the other choices in just that mode.</param>
     /// <param name="database">Whether a new password must start without URL punctuation.</param>
     internal GeneratorPopoverViewModel(
         ClipboardCountdown clipboard,
@@ -116,7 +116,8 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         }
         else
         {
-            Generator.TakeChoicesFrom(choices);
+            // One form can serve several items in turn, so only a value it generated brings an item's rules along.
+            Generator.TakeChoicesFrom(choices, withRules: target.IsGenerated);
         }
 
         // The device's separator was chosen for other passwords; one saved on the item stays, as its own choice.
@@ -125,7 +126,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
             Generator.LeaveOutOtherSeparatorForDatabase();
         }
 
-        if (!target.IsGenerated && saved is { } recipe)
+        if (saved is { } recipe)
         {
             Generator.TakeRecipe(recipe);
         }
@@ -167,6 +168,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
     /// <summary>Whether there is a value on screen; the settings may have refused to make one.</summary>
     internal bool HasValue => Value.HasValue;
+
+    /// <summary>What a passphrase on screen has between its words, where its lines end, or null for a password.</summary>
+    internal char? BreaksAfter => Value.IsPassphrase && Generator.Separator is [var separator] ? separator : null;
 
     /// <summary>The form's field the popover was opened at, or null on its own.</summary>
     internal SecretField? Target { get; }
@@ -326,6 +330,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         KeepProblem = null;
         StrengthBits = Value.EstimateBits();
         OnPropertyChanged(nameof(MaskedLength));
+        OnPropertyChanged(nameof(BreaksAfter));
         Changed?.Invoke(this, EventArgs.Empty);
         RegenerateCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
@@ -394,7 +399,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
             return;
         }
 
-        _choices?.TakeChoicesFrom(Generator);
+        _choices?.TakeChoicesFrom(Generator, withRules: true);
         _use(Value);
         _close();
     }

@@ -47,8 +47,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 {
     private SecretField? _generatedInto;
 
-    // Whether the new password holds the value the popover made for it, so Save remembers the settings it was made by.
-    private bool _passwordFromPopover;
+    // The settings the popover last made the new password by, which Save remembers on the item whatever another field was given since.
+    private SecretRecipe? _passwordRecipe;
 
     // Whether a Use in this edit moved the generator's settings on from those the item remembers.
     private bool _usedInEdit;
@@ -963,8 +963,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         CloseGenerator();
 
-        // A generated value still in this edit keeps its own settings until replaced.
-        var saved = field.IsGenerated ? null : _usedInEdit ? Generator.Recipe : ReadGeneratorSettings();
+        // The item's settings are its password's, which starts from them whatever another field was given in this edit.
+        // Another field's generated value keeps its own settings until replaced.
+        var saved = ReferenceEquals(field, NewPassword) ? _passwordRecipe ?? ReadGeneratorSettings()
+            : field.IsGenerated ? null
+            : _usedInEdit ? Generator.Recipe
+            : ReadGeneratorSettings();
         GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
             value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database);
     }
@@ -988,7 +992,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         field.TakeFrom(value);
         _generatedInto = field;
         _usedInEdit = true;
-        _passwordFromPopover |= ReferenceEquals(field, NewPassword);
+
+        if (ReferenceEquals(field, NewPassword))
+        {
+            _passwordRecipe = Generator.Recipe;
+        }
+
         Report(null);
     }
 
@@ -1041,6 +1050,11 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         if (Generator.Recipe is { } recipe)
         {
             field.Generate(recipe);
+
+            if (_passwordRecipe is not null && ReferenceEquals(field, NewPassword))
+            {
+                _passwordRecipe = recipe;
+            }
 
             if (wasWithdrawn)
             {
@@ -2579,7 +2593,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         IsEditing = false;
         Loosening = null;
         _usedInEdit = false;
-        _passwordFromPopover = false;
+        _passwordRecipe = null;
         TitlePaste.Forget();
         UsernamePaste.Forget();
         UrlPaste.Forget();
@@ -2673,7 +2687,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         var others = OtherUserChanges();
         // Only a password the popover made, and nobody typed over, says which settings the item last used.
-        var usedRecipe = _passwordFromPopover && NewPassword.IsGenerated ? Generator.Recipe : null;
+        var usedRecipe = NewPassword.IsGenerated ? _passwordRecipe : null;
         var name = Name;
         var path = _entryPath;
         var groupPath = GroupPath;

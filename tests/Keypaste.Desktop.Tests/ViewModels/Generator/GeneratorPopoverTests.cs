@@ -15,6 +15,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Generator;
 using Xunit;
@@ -539,6 +540,39 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
         Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.Excluded);
         Assert.Equal(30, shell.Shell.Preferences.Current.Generator!.Password.Length);
+    });
+
+    /// <summary>A project's variables share one form, and the rules one item saved are no other item's.</summary>
+    [Fact]
+    public Task An_items_saved_rules_never_reach_the_next_variables_item() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-next-", vault => new EnvStore(vault).Set("billing", EnvProfileNames.Default, "MAIL_KEY", "mail-value"));
+        var project = shell.OpenProject();
+        var ruled = project.Variables.Single(row => row.Key == "STRIPE_KEY");
+        var plain = project.Variables.Single(row => row.Key == "MAIL_KEY");
+        Assert.NotEqual(ruled.Source.HeldBy, plain.Source.HeldBy);
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_", MinimumDigits = 3 });
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(ruled.Source.HeldBy, rules));
+
+        Assert.Equal(rules, Replace(ruled));
+        Assert.Null(shell.Shell.Preferences.Current.Generator);
+        Assert.Equal(SecretRecipe.For(PasswordRecipe.Default), Replace(project.Variables.Single(row => row.Key == "MAIL_KEY")));
+
+        // Applies the generator's first value to a variable, opens it again on that value and saves; what the item then remembers.
+        SecretRecipe? Replace(EnvVariableRow row)
+        {
+            project.BeginReplace(row);
+            project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+            var made = project.ReplacementGenerator!.Generator.Recipe;
+            project.ReplacementGenerator.UseCommand.Press();
+            project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+            Assert.Equal(made, project.ReplacementGenerator!.Generator.Recipe);
+            project.ReplacementGenerator.CancelCommand.Execute(null);
+            project.ConfirmReplaceCommand.Press();
+            shell.Settle();
+            Assert.False(project.IsReplacing);
+            return shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.HeldBy);
+        }
     });
 
     [Fact]
@@ -1144,6 +1178,54 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.NotNull(clipboard.Content);
         Assert.True(field.HasValue);
         Assert.True(closed);
+    }
+
+    /// <summary>The rules an item saved are its password's, so a passphrase given to another of its fields in the same edit leaves them.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_fields_passphrase_leaves_the_passwords_saved_rules(bool passwordFirst)
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { Length = 24, SymbolSet = "-_", MinimumDigits = 3 });
+        Assert.True(context.Vault.RememberGeneratorSettings(_checking, rules));
+        var detail = context.Open(_checking);
+        detail.EditCommand.Press();
+
+        if (passwordFirst)
+        {
+            ApplyPassword();
+            ApplyPassphrase();
+            // Opened again, the password's generator still holds the settings that made it.
+            detail.OpenGeneratorCommand.Execute(null);
+            Assert.Equal(rules, detail.NewPasswordGenerator!.Generator.Recipe);
+            detail.CloseGeneratorCommand.Execute(null);
+        }
+        else
+        {
+            ApplyPassphrase();
+            ApplyPassword();
+        }
+
+        detail.SaveCommand.Press();
+
+        Assert.False(detail.IsEditing);
+        Assert.Equal(rules, context.Vault.ReadGeneratorSettings(_checking));
+        Assert.Contains(PasswordGenerator.DefaultSeparator, context.Vault.ReadField(_checking, "PIN")!);
+
+        void ApplyPassword()
+        {
+            detail.OpenGeneratorCommand.Execute(null);
+            Assert.Equal(rules, detail.NewPasswordGenerator!.Generator.Recipe);
+            detail.NewPasswordGenerator.UseCommand.Press();
+        }
+
+        void ApplyPassphrase()
+        {
+            detail.OpenFieldGeneratorCommand.Execute(Edited(detail, "PIN").Value);
+            detail.GeneratorPopover!.Generator.UseWords = true;
+            detail.GeneratorPopover.UseCommand.Press();
+        }
     }
 
     [Fact]

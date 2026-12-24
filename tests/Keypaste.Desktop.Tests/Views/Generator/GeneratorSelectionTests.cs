@@ -219,6 +219,90 @@ public sealed class GeneratorSelectionTests
         }
     });
 
+    /// <summary>A line that ends inside a word makes the word hard to read back, so a passphrase's lines end after what stands between its words.</summary>
+    [Theory]
+    [InlineData(100, ".")]
+    [InlineData(100, "_")]
+    [InlineData(200, ",")]
+    public Task A_passphrases_lines_end_between_its_words_and_it_is_still_one_value(int zoom, string separator) => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(zoom);
+        try
+        {
+            using var shell = new RenderedShell("keypaste-generator-words-");
+            shell.Window.MinWidth = 720;
+            shell.Window.Width = 720;
+            shell.Shell.OpenGeneratorCommand.Execute(null);
+            var generator = shell.Shell.GeneratorPopover!.Generator;
+            generator.Length = GeneratorViewModel.MaximumLength;
+            generator.Symbols = false;
+            shell.Settle();
+            var preview = shell.Named<SelectableReveal>("GeneratedValue");
+            Assert.True(preview.Focus(NavigationMethod.Tab));
+            Assert.Null(preview.BreaksAfter);
+            var full = Lines()[0].Length;
+
+            generator.WordCount = 12;
+            generator.AddNumber = true;
+            generator.Separator = separator;
+            generator.UseWords = true;
+            shell.Settle();
+            var value = preview.Rendered;
+            var lines = Lines();
+            Assert.Equal(value, string.Concat(lines));
+            Assert.True(lines.Count > 1);
+
+            for (var i = 0; i < lines.Count - 1; i++)
+            {
+                Assert.EndsWith(separator, lines[i], StringComparison.Ordinal);
+                Assert.True(lines[i].Length + lines[i + 1].Split(separator)[0].Length + (i + 2 < lines.Count ? 1 : 0) > full, $"Line {i} had room for the next word.");
+            }
+
+            // The one digit keeps its colour, and it is selected where it is drawn.
+            var digit = value.AsSpan().IndexOfAnyInRange('0', '9');
+            Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
+
+            for (var at = 0; at < digit; at++)
+            {
+                Press(shell, PhysicalKey.ArrowRight, RawInputModifiers.None);
+            }
+
+            Press(shell, PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+            Assert.Equal((digit, 1), (preview.SelectionStart, preview.SelectionLength));
+            var drawn = Painted(shell, preview, RevealedValue.DigitBrushProperty);
+            var highlight = Painted(shell, preview, SelectableReveal.SelectionBrushProperty);
+            Assert.True(highlight.Contains(drawn), $"The digit is drawn at {drawn} and the highlight at {highlight}.");
+            Painted(shell, preview, RevealedValue.SymbolBrushProperty);
+
+            Press(shell, PhysicalKey.A, RawInputModifiers.Control);
+            Assert.Equal(value.Length, preview.SelectionLength);
+            Press(shell, PhysicalKey.C, RawInputModifiers.Control);
+            Assert.True(shell.Clipboard.Content == value);
+
+            // Each line as the keyboard selects it, from its start to its end.
+            List<string> Lines()
+            {
+                List<string> found = [];
+                Press(shell, PhysicalKey.Home, RawInputModifiers.Control);
+
+                do
+                {
+                    Press(shell, PhysicalKey.Home, RawInputModifiers.None);
+                    Press(shell, PhysicalKey.End, RawInputModifiers.Shift);
+                    found.Add(preview.Rendered.Substring(preview.SelectionStart, preview.SelectionLength));
+                    Press(shell, PhysicalKey.ArrowDown, RawInputModifiers.None);
+                }
+                while (found.Sum(line => line.Length) < preview.Rendered.Length && found.Count < preview.Rendered.Length);
+
+                return found;
+            }
+        }
+        finally
+        {
+            InterfaceZoom.ActualSize();
+        }
+    });
+
     [Theory]
     [InlineData(FlowDirection.LeftToRight)]
     [InlineData(FlowDirection.RightToLeft)]

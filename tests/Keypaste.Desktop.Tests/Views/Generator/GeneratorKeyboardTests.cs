@@ -108,6 +108,50 @@ public sealed class GeneratorKeyboardTests
         }
     });
 
+    /// <summary>Closing gives the keyboard back to Generate, where a repeat of the key that closed the popover must not open it again.</summary>
+    [Theory]
+    [InlineData("UseGenerated")]
+    [InlineData("CloseGenerator")]
+    [InlineData("LengthSlider")]
+    public Task Return_still_held_from_closing_does_not_open_it_again(string pressed) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-held-closing-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        RenderedShell.Drain();
+        var form = items.NewItem!;
+        shell.Named<Button>("NewEntryGenerate").Focus(NavigationMethod.Tab);
+        Press();
+        Release();
+        form.GeneratorPopover!.OpenSettingsCommand.Execute(null);
+        RenderedShell.Drain();
+        Assert.True(shell.Named<Control>(pressed).Focus(NavigationMethod.Tab));
+
+        for (var i = 0; i < 3; i++)
+        {
+            Press();
+            Assert.Null(form.GeneratorPopover);
+            Assert.Equal("NewEntryGenerate", Focused(shell).Name);
+        }
+
+        Release();
+        Press();
+        Assert.NotNull(form.GeneratorPopover);
+        Release();
+
+        void Press()
+        {
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        void Release()
+        {
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+    });
+
     [Fact]
     public Task Settings_that_make_no_password_keep_the_keyboard_in_the_popover() => HeadlessSession.On(() =>
     {

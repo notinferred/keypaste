@@ -23,6 +23,7 @@
                     <ctl:SelectableReveal Name="GeneratedValue"
                                           Source="{Binding}"
                                           MaskedLength="{Binding MaskedLength}"
+                                          BreaksAfter="{Binding BreaksAfter}"
                                           AutomationProperties.Name="{x:Static res:Strings.GeneratedValueName}"
                                           WrapsShownValue="True" />
                   </ScrollViewer>

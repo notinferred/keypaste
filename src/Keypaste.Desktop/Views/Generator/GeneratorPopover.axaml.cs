@@ -139,9 +139,10 @@ internal sealed partial class GeneratorPopover : UserControl
         ResetPreview();
         _layer.IsHitTestVisible = false;
 
-        if (_returnTo is InputElement { IsEffectivelyVisible: true } returnTo)
+        if (_returnTo is Control { IsEffectivelyVisible: true } returnTo)
         {
             returnTo.Focus(NavigationMethod.Tab);
+            RowKeys.WaitForHeld(returnTo);
         }
 
         _returnTo = null;
