@@ -250,15 +250,17 @@ public sealed class ItemListDrawnTests
         Assert.False(shell.Named<Border>("ItemFields").IsEffectivelyVisible, "the fields stayed beside the history");
 
         var revisions = shell.Named<ListBox>("Revisions");
-        revisions.SelectedIndex = 0;
+        revisions.SelectedIndex = 1;
         shell.Frame();
-        var row = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
+        var first = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
+        Assert.DoesNotContain(first.GetVisualDescendants().OfType<Separator>(), line => line.IsEffectivelyVisible);
+        var row = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(1));
         Assert.True(row.IsSelected);
         var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
         var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.IsEffectivelyVisible);
         Assert.Equal(1, rule.Bounds.Height);
         Assert.Equal(0, fill.BorderThickness.Bottom);
-        Assert.True(fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y <= rule.TranslatePoint(default, row)!.Value.Y);
+        Assert.True(rule.TranslatePoint(new Point(0, rule.Bounds.Height), row)!.Value.Y <= fill.TranslatePoint(default, row)!.Value.Y, "the chosen row's fill covers the line over it");
         var restore = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
         Assert.True(restore.IsEffectivelyVisible);
         Assert.Equal(1, restore.FindAncestorOfType<HoverActions>()!.Opacity);
