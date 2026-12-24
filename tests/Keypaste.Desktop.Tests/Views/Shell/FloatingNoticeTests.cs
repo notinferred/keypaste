@@ -276,10 +276,62 @@ public sealed class FloatingNoticeTests
         Assert.Equal(before, Placed(shell, "ContentArea"));
     }
 
-    private static Rect Placed(RenderedShell shell, string name)
+    [Fact]
+    public Task A_toast_never_stands_over_the_buttons_of_a_sheet_that_reaches_the_foot() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell(picker: new FakeVaultFilePicker());
+        shell.Shell.ExportCommand.Press();
+        // The one toast that shows over a sheet: reports wait until it closes.
+        await shell.Shell.Clipboard.CopyAsync("not a secret", "Share link");
+        shell.Settle();
+        var sheet = shell.Named<SheetBox>("ExportSheet");
+        var buttons = sheet.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).ToList();
+        var atFoot = Toast();
+        Assert.NotEmpty(buttons);
+        Assert.True(atFoot.Top > Placed(shell, sheet).Bottom);
+
+        sheet.MinHeight = shell.Window.Height - Placed(shell, sheet).Top - (atFoot.Height / 2);
+        shell.Settle();
+        AssertClearOfTheSheet();
+
+        // Closed while the toast still shows, it frees the foot; opened again over the toast there, at the size it had, it takes it again.
+        shell.Shell.ExportSheet!.CancelCommand.Press();
+        shell.Settle();
+        Assert.False(sheet.IsEffectivelyVisible);
+        Assert.Equal(atFoot, Toast());
+
+        shell.Shell.ExportCommand.Press();
+        shell.Settle();
+        Assert.True(sheet.IsEffectivelyVisible);
+        AssertClearOfTheSheet();
+
+        sheet.MinHeight = 0;
+        shell.Settle();
+        Assert.Equal(atFoot, Toast());
+
+        Rect Toast()
+        {
+            Assert.True(shell.Named<ToastBox>("ClipboardToast").IsEffectivelyVisible, "no toast shows");
+            var placed = Placed(shell, "ToastStack");
+            Assert.True(placed.Height > 0, "the toast has no height");
+            return placed;
+        }
+
+        void AssertClearOfTheSheet()
+        {
+            Assert.True(Placed(shell, sheet).Bottom > atFoot.Top, $"the sheet ends at {Placed(shell, sheet).Bottom}, clear of the toast's place from {atFoot.Top}");
+            // This sheet's buttons can sit above its foot, so the toast has to leave the foot itself, not just miss them.
+            Assert.True(Toast().Bottom < shell.Window.Height / 2, $"the toast stands at the sheet's foot, down to {Toast().Bottom}");
+            Assert.True(Toast().Top >= WindowChrome.TitleBarHeight, "the toast stands over the title bar");
+            Assert.All(buttons, button => Assert.False(Placed(shell, button).Intersects(Toast()), $"the toast covers {button.Content}"));
+        }
+    });
+
+    private static Rect Placed(RenderedShell shell, string name) => Placed(shell, shell.Named<Control>(name));
+
+    private static Rect Placed(RenderedShell shell, Control control)
     {
         var root = (Visual)shell.Window.GetVisualDescendants().OfType<ShellView>().Single();
-        var control = shell.Named<Control>(name);
         return new Rect(control.TranslatePoint(default, root)!.Value, control.Bounds.Size);
     }
 }
