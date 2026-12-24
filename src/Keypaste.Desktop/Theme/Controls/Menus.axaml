@@ -65,6 +65,9 @@
         <Setter Property="Height" Value="{StaticResource KpSubmenuArrowHeight}" />
         <Setter Property="Fill" Value="Transparent" />
         <Setter Property="Stroke" Value="{DynamicResource KpDim}" />
+        <Setter Property="StrokeThickness" Value="{StaticResource KpSubmenuArrowStroke}" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="StrokeJoin" Value="Round" />
       </Style>
       <!-- A menu whose rows show no shortcut keeps no column for them, so a state reaches the row's end. -->
       <Style Selector="^.no-keys /template/ TextBlock#PART_InputGestureText">

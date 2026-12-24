@@ -220,6 +220,25 @@ public sealed class PopoverTests
             menu.Hide();
         }));
 
+    /// <summary>A row that opens a further menu shows its arrow, a line with a colour and a width, and a row that doesn't shows none.</summary>
+    [Fact]
+    public Task A_row_that_opens_a_further_menu_shows_an_arrow() => HeadlessSession.On(() =>
+        AtEverySpot(100, (_, button, _) =>
+        {
+            var opens = new MenuItem { Header = "Move to", Items = { new MenuItem { Header = "CV" } } };
+            var acts = new MenuItem { Header = "Duplicate" };
+            var menu = new ButtonMenu { Items = { opens, acts } };
+            menu.ShowAt(button);
+            WindowInput.Drain();
+            var arrow = Arrow(opens);
+            Assert.True(arrow is { IsEffectivelyVisible: true, StrokeThickness: > 0, Stroke: ISolidColorBrush { Color.A: > 0 }, Bounds: { Width: > 0, Height: > 0 } }, "the arrow draws nothing");
+            Assert.False(Arrow(acts).IsEffectivelyVisible);
+            menu.Hide();
+
+            static Avalonia.Controls.Shapes.Path Arrow(MenuItem row) =>
+                row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(path => path.Name == "PART_ChevronPath");
+        }));
+
     public static TheoryData<PlacementMode, int> PlacementsAndZooms()
     {
         var cases = new TheoryData<PlacementMode, int>();
