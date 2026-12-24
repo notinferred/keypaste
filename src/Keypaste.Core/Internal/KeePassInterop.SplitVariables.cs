@@ -277,18 +277,21 @@ internal sealed partial class KeePassInterop
         return versions;
     }
 
+    /// <summary>An entry's versions by date, those of one second as the history lists them, and the current one last whatever its date.</summary>
+    /// <remarks>By date and not by position, since a merge puts the version it displaced last, so two copies merged each way list one history in two orders.</remarks>
+    private static IEnumerable<PwEntry> VersionsByDate(PwEntry entry) => entry.History.OrderBy(version => Second(version.LastModificationTime)).Append(entry);
+
     /// <summary>
-    /// Each version of an entry in the order it was written, the current one last, with a value it holds and when that became the value: the
-    /// date of the earliest version in the unbroken run holding it, or, where a clock was behind, a second after everything before it.
+    /// Each version of an entry (<see cref="VersionsByDate"/>) with a value it holds and when that became the value: the date of the earliest
+    /// version in the unbroken run holding it, or, where a clock was behind, a second after everything before it.
     /// </summary>
-    /// <remarks>Position orders the versions, as <see cref="HistoryNewestFirst"/> does, so a value set after another is always the later of the two.</remarks>
     private static IEnumerable<(PwEntry Version, ProtectedString? Value, DateTime Since)> Dated(PwEntry entry, Func<PwEntry, ProtectedString?> read)
     {
         ProtectedString? before = null;
         DateTime since = default;
         DateTime? latest = null;
 
-        foreach (PwEntry version in entry.History.Append(entry))
+        foreach (PwEntry version in VersionsByDate(entry))
         {
             ProtectedString? value = read(version);
 
@@ -373,7 +376,7 @@ internal sealed partial class KeePassInterop
     /// <summary>The field of an item that holds a variable: the one of its name, or the one it was renamed to, which is the one new field holding the same value in the version that no longer has the name.</summary>
     private static string FieldHolding(PwEntry own, string name)
     {
-        List<PwEntry> versions = [.. own.History, own];
+        List<PwEntry> versions = [.. VersionsByDate(own)];
         var field = name;
 
         for (var at = 0; at < versions.Count - 1; at++)
@@ -425,7 +428,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>A home item's tags, or, when it is in no project now, those of the latest version that was.</summary>
     private static List<string> TagsWhenStaged(PwEntry home) =>
-        home.History.Append(home).Reverse().Select(TagsOf).FirstOrDefault(tags => ProjectOf(tags) is not null) ?? TagsOf(home);
+        VersionsByDate(home).Reverse().Select(TagsOf).FirstOrDefault(tags => ProjectOf(tags) is not null) ?? TagsOf(home);
 
     private static string? ProjectOf(List<string> tags) =>
         tags.Select(ProjectTag.Read).FirstOrDefault(tag => tag.Kind == ProjectTagKind.Member && EnvConvention.IsValidProject(tag.Project!, out _))?.Project;

@@ -232,6 +232,7 @@ public sealed class VaultSplitTests : IDisposable
                     Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_foo, new ItemEdit { Title = "Payment key" }).Outcome);
                     break;
                 case "moved":
+                    Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "keys", out _));
                     Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(_foo, "keys", out _));
                     break;
                 default:
