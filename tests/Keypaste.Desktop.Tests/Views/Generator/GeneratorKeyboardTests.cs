@@ -32,18 +32,74 @@ public sealed class GeneratorKeyboardTests
         shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
         RenderedShell.Drain();
 
-        // Opened from the keyboard, it takes the keyboard on New value, with the ring.
-        Assert.Equal("RegenerateGenerated", Focused(shell).Name);
+        // Opened from the keyboard, it takes the keyboard on Apply, with the ring, so Return again uses the password.
+        Assert.Equal("UseGenerated", Focused(shell).Name);
         var card = shell.Named<SheetBox>("GeneratorCard");
-        var walked = Walk(shell, 13);
+        AssertWalk("GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGeneratedValue", "OpenGeneratorSettings", "CloseGenerator", "UseGenerated");
 
-        Assert.All(walked, stop => Assert.True(card.IsVisualAncestorOf(stop) || stop == card, $"{stop.Name} is outside the popover"));
-        Assert.All(walked, stop => Assert.False(string.IsNullOrEmpty(Spoken(stop)), $"{stop.Name} has no name"));
-        Assert.Equal(
-            ["PasswordKind", "PassphraseKind", "LengthSlider", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AdvancedToggle", "CopyGenerated", "UseGenerated"],
-            walked.Select(stop => NameOf(stop)).Where(name => name is not ("RevealGenerated" or "RegenerateGenerated")).Take(10));
-        Assert.Equal(["GeneratedValue", "RevealGenerated", "RegenerateGenerated"], walked.Skip(10).Select(NameOf));
-        Assert.Contains(walked, stop => NameOf(stop) == "RegenerateGenerated");
+        // The link goes as the settings open, and the keyboard moves to the first of them.
+        Press("OpenGeneratorSettings");
+        Assert.Equal("LengthSlider", NameOf(Focused(shell)));
+        AssertWalk("LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "OpenMoreSettings", "CloseGenerator", "UseGenerated", "GeneratedValue", "RevealGenerated", "RegenerateGenerated", "CopyGeneratedValue", "LengthSlider");
+
+        Press("OpenMoreSettings");
+        Assert.Equal("PasswordKind", NameOf(Focused(shell)));
+        AssertWalk("PassphraseKind", "LengthSlider", "LengthNumber", "UseUppercase", "UseLowercase", "UseDigits", "UseSymbols", "AvoidLookalikes", "CloseGenerator", "UseGenerated");
+
+        void Press(string name)
+        {
+            shell.Named<Button>(name).Focus(NavigationMethod.Tab);
+            shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        void AssertWalk(params string[] names)
+        {
+            var walked = Walk(shell, names.Length);
+            Assert.All(walked, stop => Assert.True(card.IsVisualAncestorOf(stop) || stop == card, $"{stop.Name} is outside the popover"));
+            Assert.All(walked, stop => Assert.False(string.IsNullOrEmpty(Spoken(stop)), $"{stop.Name} has no name"));
+            Assert.Equal(names, walked.Select(NameOf));
+        }
+    });
+
+    [Fact]
+    public Task Settings_that_make_no_password_keep_the_keyboard_in_the_popover() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-refused-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        RenderedShell.Drain();
+        var popover = shell.Shell.GeneratorPopover!;
+        popover.OpenSettingsCommand.Execute(null);
+        RenderedShell.Drain();
+
+        foreach (var kind in (string[])["UseUppercase", "UseLowercase", "UseDigits", "UseSymbols"])
+        {
+            shell.Named<ToggleButton>(kind).Focus(NavigationMethod.Tab);
+            shell.Window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            shell.Window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+            RenderedShell.Drain();
+        }
+
+        Assert.NotNull(popover.Generator.Error);
+        Assert.False(popover.HasValue);
+        Assert.False(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
+        Assert.Equal("UseSymbols", Focused(shell).Name);
+        var card = shell.Named<SheetBox>("GeneratorCard");
+        Assert.All(Walk(shell, 8), stop => Assert.True(card.IsVisualAncestorOf(stop), $"{stop.Name} is outside the popover"));
+    });
+
+    [Fact]
+    public Task On_its_own_the_generator_leads_to_its_history() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-to-history-");
+        shell.Shell.OpenGeneratorCommand.Execute(null);
+        RenderedShell.Drain();
+        shell.Tap(shell.Named<Button>("OpenHistoryFromGenerator"));
+        RenderedShell.Drain();
+
+        Assert.Null(shell.Shell.GeneratorPopover);
+        Assert.NotNull(shell.Shell.GeneratorHistory);
     });
 
     [Theory]

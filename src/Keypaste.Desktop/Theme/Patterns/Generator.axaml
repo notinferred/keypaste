@@ -7,20 +7,20 @@
     The history sheet uses a boxed table with actions on hover.
     Classes:
       SheetBox.generator           the popover: generator-width on the menu surface, 14 in
-      Border.generator-value       the value: mono 15 medium in ink, a hairline under it, its eye and New value at its end; its box three lines
-                                   high, and a longer value wraps and scrolls inside it, so nothing under it moves as it grows
+      Border.generator-value       the value on the control fill: mono 15 medium in ink, its eye, New value and Copy at its end; as high as the
+                                   value, up to three lines; settings, always three lines, so nothing under it moves as the value grows
+      Button.generator-open        the link that opens the settings, 4 under the value
+      StackPanel.generator-strength  the meter with its words and bits under it, small in muted
       StackPanel.generator-mode    Password and Passphrase, 6 under the value
       Grid.generator-row           a setting's row: 36 high, 4 in, its label in a 64 column at the meta size in text2, 10 apart
       StackPanel.generator-sets    a row's choices at its end, 4 apart
       ToggleButton.generator-chip  a choice any number of which may be on: 24 high, mono at the small size; on, the selection's fill in ink;
                                    off, a hairline in dim; words, in the sans
-      RadioButton.generator-chip   one of Password and Passphrase: on, the selection's fill in ink; off, the control fill in muted
-      TextBlock.generator-number   the slider's number at the row's end: mono, right-aligned in 22
-      TextBox.generator-input, NumericUpDown.generator-input  a typed setting: no box, a hairline under it, 26 high, mono in ink;
-                                   number, 34 wide and centred
-      ToggleButton.generator-disclosure  Advanced: 30 high, a 12 px chevron 6 before its words, muted
+      RadioButton.generator-chip   one of several: on, the selection's fill in ink; off, the control fill in muted
+      NumericUpDown.generator-input  the slider's number, typed or shown: no box, a hairline under it, 26 high and 34 wide, mono in ink
+      CheckBox.generator-check     a yes or no setting on its own row
       TextBlock.generator-error    why the settings make no value: the danger colour at the label size
-      StackPanel.generator-foot    Copy and Use at the end, 6 apart, 10 under the rows
+      Grid.generator-foot          a link at the start, then Close and Apply or Copy at the end, 6 apart, 10 under the rows
       SheetBox.generator-history   the history's sheet, 560 wide
       Border.generator-history-row a kept value: its dots, its item and time, and on hover or focus its eye, Copy and Delete
   -->
@@ -33,22 +33,26 @@
   <!-- The value and its end buttons. -->
   <Style Selector="Border.generator-value">
     <Setter Property="Padding" Value="{StaticResource KpGeneratorValuePadding}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
-    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
+    <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
+    <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
   </Style>
   <Style Selector="Border.generator-value > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorValueSpacing}" />
   </Style>
-  <!-- The value keeps its box however long it grows, its scroll bar in view while it runs past, so a slider being dragged stays under the pointer. -->
+  <!-- Its scroll bar stays in view while the value runs past the box. -->
   <Style Selector="Border.generator-preview:focus-within">
     <Setter Property="BoxShadow" Value="{DynamicResource KpFocus}" />
     <Setter Property="CornerRadius" Value="{StaticResource KpRadiusSmall}" />
   </Style>
   <Style Selector="Border.generator-preview > ScrollViewer">
-    <Setter Property="Height" Value="{StaticResource KpGeneratorValueHeight}" />
+    <Setter Property="MaxHeight" Value="{StaticResource KpGeneratorValueHeight}" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <!-- With the settings open it keeps one height, so a slider being dragged stays under the pointer. -->
+  <Style Selector="Border.generator-value.settings > Grid > Border.generator-preview > ScrollViewer">
+    <Setter Property="Height" Value="{StaticResource KpGeneratorValueHeight}" />
   </Style>
   <Style Selector="Border.generator-preview > ScrollViewer /template/ ScrollBar">
     <Setter Property="AllowAutoHide" Value="False" />
@@ -67,6 +71,28 @@
   </Style>
   <Style Selector="Border.generator-value > Grid > Button > ctl|KpIcon">
     <Setter Property="Size" Value="{StaticResource KpGeneratorValueIconSize}" />
+  </Style>
+
+  <Style Selector="Button.generator-open">
+    <Setter Property="Margin" Value="{StaticResource KpGeneratorOpenMargin}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <Style Selector="StackPanel.generator-strength">
+    <Setter Property="Margin" Value="{StaticResource KpGeneratorStrengthMargin}" />
+    <Setter Property="Spacing" Value="{StaticResource KpGeneratorStrengthSpacing}" />
+  </Style>
+  <Style Selector="StackPanel.generator-strength > ProgressBar.fw-meter">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="StackPanel.generator-strength > Grid > TextBlock">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="CheckBox.generator-check">
+    <Setter Property="Margin" Value="{StaticResource KpGeneratorRowMargin}" />
+    <Setter Property="MinHeight" Value="{StaticResource KpGeneratorCheckHeight}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
   </Style>
 
   <Style Selector="StackPanel.generator-mode">
@@ -92,17 +118,6 @@
   </Style>
   <Style Selector="Grid.generator-row > TextBlock.label">
     <Setter Property="MinWidth" Value="{StaticResource KpGeneratorLabelWidth}" />
-  </Style>
-  <!-- "digits" labels the box after it, but reads as the row's sentence, at its own width. -->
-  <Style Selector="Grid.generator-row > TextBlock.label.inline">
-    <Setter Property="MinWidth" Value="0" />
-  </Style>
-  <!-- The slider's number after it, as text in the monospace, right-aligned in 22. -->
-  <Style Selector="Grid.generator-row > TextBlock.generator-number">
-    <Setter Property="MinWidth" Value="{StaticResource KpGeneratorNumberWidth}" />
-    <Setter Property="TextAlignment" Value="Right" />
-    <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <Style Selector="Grid.generator-row > Slider">
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -173,10 +188,7 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="TextBox.generator-input">
-    <Setter Property="Height" Value="{StaticResource KpGeneratorInputHeight}" />
-  </Style>
-  <Style Selector="TextBox.generator-input, NumericUpDown.generator-input /template/ TextBox#PART_TextBox">
+  <Style Selector="NumericUpDown.generator-input /template/ TextBox#PART_TextBox">
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="FontFamily" Value="{DynamicResource KpMono}" />
@@ -188,41 +200,8 @@
     <Setter Property="AutomationProperties.Name" Value="{Binding $parent[NumericUpDown].(AutomationProperties.Name)}" />
     <Setter Property="Margin" Value="0" />
   </Style>
-  <Style Selector="NumericUpDown.generator-input /template/ TextBox#PART_TextBox, TextBox.generator-input.number">
+  <Style Selector="NumericUpDown.generator-input /template/ TextBox#PART_TextBox">
     <Setter Property="HorizontalContentAlignment" Value="Center" />
-  </Style>
-  <Style Selector="TextBox.generator-input.number">
-    <Setter Property="Width" Value="{StaticResource KpGeneratorInputNumberWidth}" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-  </Style>
-
-  <!-- Advanced. -->
-  <Style Selector="ToggleButton.generator-disclosure">
-    <Setter Property="Height" Value="{StaticResource KpGeneratorDisclosureHeight}" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="Padding" Value="{StaticResource KpGeneratorRowMargin}" />
-    <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMeta}" />
-  </Style>
-  <Style Selector="ToggleButton.generator-disclosure /template/ ContentPresenter#PART_ContentPresenter,
-                   ToggleButton.generator-disclosure:checked /template/ ContentPresenter#PART_ContentPresenter,
-                   ToggleButton.generator-disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
-  </Style>
-  <Style Selector="ToggleButton.generator-disclosure:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource KpText2}" />
-  </Style>
-  <Style Selector="ToggleButton.generator-disclosure > StackPanel">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpDisclosureIconGap}" />
-  </Style>
-  <Style Selector="ToggleButton.generator-disclosure > StackPanel > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpGeneratorDisclosureIconSize}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="ToggleButton.generator-disclosure > StackPanel > TextBlock">
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="TextBlock.generator-error">
@@ -232,14 +211,9 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <Style Selector="StackPanel.generator-foot">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpGeneratorFootSpacing}" />
+  <Style Selector="Grid.generator-foot">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpGeneratorFootSpacing}" />
     <Setter Property="Margin" Value="{StaticResource KpGeneratorFootMargin}" />
-    <Setter Property="HorizontalAlignment" Value="Right" />
-  </Style>
-  <Style Selector="StackPanel.generator-foot > Button > StackPanel > ctl|KpIcon">
-    <Setter Property="Size" Value="{StaticResource KpGeneratorButtonIconSize}" />
   </Style>
 
   <!-- The history: a sheet over the window with its boxed table of kept values. -->

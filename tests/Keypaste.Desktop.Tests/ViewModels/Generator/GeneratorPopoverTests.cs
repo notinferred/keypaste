@@ -364,7 +364,7 @@ public sealed class GeneratorPopoverTests : IDisposable
             var choices = popover.Generator;
             choices.Length = 44;
             choices.Uppercase = false;
-            choices.MinimumDigits = 2;
+            choices.AvoidsLookalikes = true;
             choices.UseWords = true;
             choices.WordCount = 9;
             choices.Capitalize = true;
@@ -392,7 +392,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         restored.UseWords = false;
         Assert.Equal(44, restored.Length);
         Assert.False(restored.Uppercase);
-        Assert.Equal(2, restored.MinimumDigits);
+        Assert.True(restored.AvoidsLookalikes);
         Assert.Null(restored.Error);
         var file = File.ReadAllText(Keypaste.Core.Home.KeypasteHome.SettingsPath(vault.Home));
         Assert.DoesNotContain(preview, file, StringComparison.Ordinal);
@@ -407,9 +407,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         shell.Shell.OpenGeneratorCommand.Execute(null);
         var first = shell.Shell.GeneratorPopover!;
         first.Generator.Length = 44;
-        first.Generator.SymbolSet = "~!~#@!";
-        first.Generator.LeaveOut = "zZ1!ü zZ";
-        first.Generator.MinimumDigits = 2;
+        first.Generator.AvoidsLookalikes = true;
         first.Generator.UseWords = true;
         first.Generator.Separator = "\\";
         first.Generator.WordCount = 9;
@@ -422,8 +420,9 @@ public sealed class GeneratorPopoverTests : IDisposable
         var settings = Keypaste.Core.Settings.AppSettings.Load(file);
         var options = Assert.IsType<Keypaste.Core.Settings.GeneratorOptions>(settings.Generator);
         Assert.Equal(600, settings.IdleTimeoutSeconds);
-        Assert.Equal("!#@~", options.Password.SymbolSet);
-        Assert.Equal("!1Zz", options.Password.Excluded);
+        Assert.Null(options.Password.SymbolSet);
+        Assert.Equal(PasswordGenerator.Lookalikes.Order(), options.Password.Excluded!.Order());
+        Assert.Equal((0, 0), (options.Password.MinimumDigits, options.Password.MinimumSymbols));
         Assert.Equal('\\', options.Passphrase.Separator);
         Assert.True(options.UseWords);
 
@@ -502,7 +501,26 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.False(popover.Generator.Symbols);
         Assert.All(popover.Reveal()!, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
         popover.CancelCommand.Execute(null);
-        Assert.Equal("@", shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
+        Assert.Equal(PasswordRecipe.Default.Alphabet, shell.Shell.Preferences.Current.Generator!.Password.Alphabet);
+    });
+
+    /// <summary>The command line can save a database's own symbols; the app has no choice that says them, so it draws none rather than all.</summary>
+    [Theory]
+    [InlineData(PasswordAlphabet.Lowercase | PasswordAlphabet.Symbols)]
+    [InlineData(PasswordAlphabet.Symbols)]
+    public Task A_databases_own_saved_symbols_become_letters_and_digits(PasswordAlphabet alphabet) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-db-symbols-");
+        var detail = shell.OpenPane();
+        detail.ChangeKindCommand.Press(TemplateChoice.Of(ItemTemplate.Database));
+        shell.Settle();
+        var name = new EntryName(string.Empty, "github");
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, SecretRecipe.For(PasswordRecipe.Default with { Alphabet = alphabet, SymbolSet = "-_" })));
+        detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        shell.Settle();
+
+        Assert.All(detail.NewPasswordGenerator!.Reveal()!, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
     });
 
     [Fact]
@@ -588,7 +606,6 @@ public sealed class GeneratorPopoverTests : IDisposable
         shell.Shell.OpenGeneratorCommand.Execute(null);
         var standalone = shell.Shell.GeneratorPopover!;
         standalone.Generator.Length = 43;
-        standalone.Generator.SymbolSet = "@";
         standalone.CancelCommand.Execute(null);
         shell.Settle();
         Assert.Equal(43, shell.Shell.Preferences.Current.Generator!.Password.Length);
@@ -617,7 +634,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         current.GeneratePasswordCommand.Execute(null);
         var remembered = current.NewPasswordGenerator!;
         Assert.Equal(37, remembered.Generator.Length);
-        remembered.Generator.IsAdvancedOpen = true;
+        remembered.OpenMoreCommand.Execute(null);
         remembered.RegenerateCommand.Execute(null);
         remembered.CancelCommand.Execute(null);
         Assert.Equal(28, shell.Shell.Preferences.Current.Generator!.Password.Length);
@@ -789,6 +806,88 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.True(popover.IsWeak);
         Assert.Contains(nameof(GeneratorPopoverViewModel.Strength), raised);
         Assert.Contains(nameof(GeneratorPopoverViewModel.StrengthShare), raised);
+    }
+
+    /// <summary>
+    /// KeePass's estimator reads a passphrase as random letters, so it rates six words from the list at about twice what their draw carries.
+    /// </summary>
+    [Fact]
+    public void A_passphrase_is_rated_no_higher_than_its_draw()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        popover.Generator.UseWords = true;
+
+        Assert.True(PasswordStrength.EstimateBits(popover.Reveal()) > 100);
+        Assert.Equal((uint)popover.Generator.Recipe!.Value.Bits, popover.StrengthBits);
+        Assert.InRange(popover.StrengthBits!.Value, 77u, 78u);
+        Assert.True(popover.IsGood);
+        Assert.Equal("Password quality: Good", popover.Quality);
+    }
+
+    /// <summary>A value keeps the rating of its own draw, whatever another field's generator was set to since.</summary>
+    [Fact]
+    public void A_passphrase_carries_its_rating_into_the_field_it_fills()
+    {
+        using var clipboard = new ClipboardCountdown(new FakeClipboard(), new ManualClock(AppClock.Start));
+        using var made = new SecretField(clipboard);
+        using var field = new SecretField(clipboard);
+        made.Generate(SecretRecipe.For(PassphraseRecipe.Default));
+
+        field.TakeFrom(made);
+        Assert.InRange(field.EstimateBits()!.Value, 77u, 78u);
+
+        field.Generate(SecretRecipe.For(PasswordRecipe.Default));
+        Assert.True(field.EstimateBits() > 100);
+
+        // Past 256 characters KeePass's estimator doesn't run, and the draw still says what it carries.
+        var longest = SecretRecipe.For(PassphraseRecipe.Default with { WordCount = PasswordGenerator.MaximumWords });
+        do
+        {
+            field.Generate(longest);
+        }
+        while (field.Length <= 256);
+
+        Assert.Equal((uint)longest.Bits, field.EstimateBits());
+    }
+
+    [Fact]
+    public void The_popover_opens_without_its_settings_and_opens_them_step_by_step()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        var ready = popover.Reveal();
+
+        Assert.Equal((false, false, false), (popover.IsSettingsOpen, popover.IsMoreOpen, popover.OffersMore));
+        Assert.Equal("Change length or characters", popover.SettingsLabel);
+
+        popover.OpenSettingsCommand.Execute(null);
+        Assert.Equal((true, false, true), (popover.IsSettingsOpen, popover.IsMoreOpen, popover.OffersMore));
+
+        popover.OpenMoreCommand.Execute(null);
+        Assert.Equal((true, true, false), (popover.IsSettingsOpen, popover.IsMoreOpen, popover.OffersMore));
+
+        // Opening settings changes none, so the value on screen stays.
+        Assert.Equal(ready, popover.Reveal());
+        Assert.False(popover.OffersHistory);
+    }
+
+    [Fact]
+    public void A_passphrase_opens_all_its_settings_at_once()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master);
+        var detail = context.Open(_checking);
+        detail.GeneratePasswordCommand.Execute(null);
+        var popover = detail.NewPasswordGenerator!;
+        popover.Generator.UseWords = true;
+
+        Assert.Equal("Change words or separator", popover.SettingsLabel);
+        popover.OpenSettingsCommand.Execute(null);
+        Assert.True(popover.IsMoreOpen);
     }
 
     /// <summary>

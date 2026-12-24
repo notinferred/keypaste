@@ -1,12 +1,11 @@
 using Keypaste.Core;
 using Keypaste.Core.Settings;
-using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
-/// The generator's settings: a password's length, its four kinds of character and Advanced's symbols, characters to leave
-/// out and minimums, or a passphrase's words, separator, capitals and number.
+/// The generator's settings: a password's length, its four kinds of character, whether it avoids look-alikes and always holds a
+/// number and a symbol, or a passphrase's words, separator, capitals and number.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,7 +22,6 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     private const bool _symbolsByDefault = true;
 
     private string _separator = PasswordGenerator.DefaultSeparator.ToString();
-    private bool _advancedOpen;
 
     internal GeneratorViewModel()
     {
@@ -49,15 +47,11 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         Lowercase = other.Lowercase;
         Digits = other.Digits;
         Symbols = other.Symbols;
-        SymbolSet = other.SymbolSet;
-        LeaveOut = other.LeaveOut;
-        MinimumDigits = other.MinimumDigits;
-        MinimumSymbols = other.MinimumSymbols;
+        AvoidsLookalikes = other.AvoidsLookalikes;
         WordCount = other.WordCount;
         Separator = other.Separator;
         Capitalize = other.Capitalize;
         AddNumber = other.AddNumber;
-        IsAdvancedOpen = other.IsAdvancedOpen || other.SetsAdvanced;
     }
 
     /// <summary>Takes the settings an item remembers, so its generator starts where it was last used.</summary>
@@ -81,14 +75,8 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         Lowercase = (characters.Alphabet & PasswordAlphabet.Lowercase) != 0;
         Digits = (characters.Alphabet & PasswordAlphabet.Digits) != 0;
         Symbols = (characters.Alphabet & PasswordAlphabet.Symbols) != 0;
-        SymbolSet = characters.SymbolSet ?? PasswordGenerator.Symbols;
-
-        // Leaving out the lookalikes is leaving out those characters, which the one box says without a second setting.
-        var leaveOut = (characters.Excluded ?? string.Empty) + (characters.ExcludeLookalikes ? PasswordGenerator.Lookalikes : string.Empty);
-        LeaveOut = new string([.. leaveOut.Distinct()]);
-        MinimumDigits = characters.MinimumDigits;
-        MinimumSymbols = characters.MinimumSymbols;
-        IsAdvancedOpen = SetsAdvanced;
+        // A recipe may say the look-alikes by its switch or by naming them; a symbol set, other characters left out and minimums are the command line's alone.
+        AvoidsLookalikes = characters.ExcludeLookalikes || (characters.Excluded is { } excluded && PasswordGenerator.Lookalikes.All(alike => excluded.Contains(alike, StringComparison.Ordinal)));
     }
 
     /// <summary>Makes letters and digits alone, since a database's password fills into its DATABASE_URL unencoded.</summary>
@@ -130,34 +118,10 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Error))]
     internal partial bool Symbols { get; set; } = _symbolsByDefault;
 
-    /// <summary>The punctuation symbols are drawn from, as the box holds it.</summary>
+    /// <summary>Whether the characters that read alike, such as 0 and O, are left out.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
-    internal partial string SymbolSet { get; set; } = PasswordGenerator.Symbols;
-
-    /// <summary>Characters never generated, from any kind.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
-    internal partial string LeaveOut { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
-    internal partial int MinimumDigits { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Error), nameof(SetsAdvanced), nameof(IsAdvancedOpen))]
-    internal partial int MinimumSymbols { get; set; }
-
-    /// <summary>Whether Advanced is unfolded; it stays open while anything in it is set, so a setting never hides.</summary>
-    internal bool IsAdvancedOpen
-    {
-        get => _advancedOpen || SetsAdvanced;
-        set => SetProperty(ref _advancedOpen, value);
-    }
-
-    /// <summary>Whether anything in Advanced differs from the generator's own default.</summary>
-    internal bool SetsAdvanced =>
-        !string.Equals(SymbolSet, PasswordGenerator.Symbols, StringComparison.Ordinal) || LeaveOut.Length > 0 || MinimumDigits != 0 || MinimumSymbols != 0;
+    [NotifyPropertyChangedFor(nameof(Error))]
+    internal partial bool AvoidsLookalikes { get; set; }
 
     /// <summary>The fewest characters the generator will produce.</summary>
     internal static int MinimumLength => PasswordGenerator.MinimumLength;
@@ -170,7 +134,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Error))]
     internal partial int WordCount { get; set; } = PasswordGenerator.DefaultWords;
 
-    /// <summary>What goes between the words, as the box holds it.</summary>
+    /// <summary>What goes between the words.</summary>
     internal string Separator
     {
         get => _separator;
@@ -178,10 +142,34 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         {
             if (SetProperty(ref _separator, value ?? string.Empty))
             {
+                if (!PointBetween && !LineBetween && !CommaBetween && _separator.Length > 0)
+                {
+                    OtherSeparator = _separator;
+                }
+
+                OnPropertyChanged(nameof(PointBetween));
+                OnPropertyChanged(nameof(LineBetween));
+                OnPropertyChanged(nameof(CommaBetween));
+                OnPropertyChanged(nameof(OtherBetween));
                 OnPropertyChanged(nameof(Error));
             }
         }
     }
+
+    internal bool PointBetween { get => Between("."); set => SetBetween(".", value); }
+
+    internal bool LineBetween { get => Between("_"); set => SetBetween("_", value); }
+
+    internal bool CommaBetween { get => Between(","); set => SetBetween(",", value); }
+
+    /// <summary>A separator an item or this device remembers and no other choice offers, which stays offered beside them, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOtherSeparator))]
+    internal partial string? OtherSeparator { get; private set; }
+
+    internal bool HasOtherSeparator => OtherSeparator is not null;
+
+    internal bool OtherBetween { get => OtherSeparator is { } other && Between(other); set => SetBetween(OtherSeparator ?? _separator, value); }
 
     /// <summary>Whether each word starts with a capital.</summary>
     [ObservableProperty]
@@ -220,6 +208,17 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         }
     }
 
+    private bool Between(string separator) => string.Equals(_separator, separator, StringComparison.Ordinal);
+
+    // A choice also says when it is turned off, which the one turned on has answered already.
+    private void SetBetween(string separator, bool chosen)
+    {
+        if (chosen)
+        {
+            Separator = separator;
+        }
+    }
+
     private PasswordRecipe CharacterRecipe => new()
     {
         Length = Length,
@@ -227,10 +226,7 @@ internal sealed partial class GeneratorViewModel : ObservableObject
             | (Lowercase ? PasswordAlphabet.Lowercase : PasswordAlphabet.None)
             | (Digits ? PasswordAlphabet.Digits : PasswordAlphabet.None)
             | (Symbols ? PasswordAlphabet.Symbols : PasswordAlphabet.None),
-        SymbolSet = string.Equals(SymbolSet, PasswordGenerator.Symbols, StringComparison.Ordinal) ? null : SymbolSet,
-        Excluded = LeaveOut.Length == 0 ? null : LeaveOut,
-        MinimumDigits = Digits ? MinimumDigits : 0,
-        MinimumSymbols = Symbols ? MinimumSymbols : 0,
+        ExcludeLookalikes = AvoidsLookalikes,
     };
 
     private PassphraseRecipe WordRecipe => new()
@@ -245,12 +241,6 @@ internal sealed partial class GeneratorViewModel : ObservableObject
     {
         if (!UseWords)
         {
-            // The minimums outgrow a length the generator otherwise takes: said as the drawing says it, with the length they need.
-            if (CharacterRecipe is { Alphabet: not PasswordAlphabet.None } recipe && Length >= MinimumLength && Length <= MaximumLength && recipe.LengthMinimumsNeed > Length)
-            {
-                return UseText.MinimumsNeed(recipe.LengthMinimumsNeed);
-            }
-
             return CharacterRecipe.TryValidate(out var refusal) ? string.Empty : refusal;
         }
 

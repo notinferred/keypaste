@@ -9,13 +9,14 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Generator;
 
 /// <summary>
-/// The generator's popover: a live preview with its strength, the settings it is made by, and Use, which puts it in the
-/// field the popover opened at; opened from Generate ▾ on its own, Copy instead.
+/// The generator's popover: a ready value and Apply, which puts it in the field the popover opened at, or Copy when opened on its
+/// own. Its settings open on request: length and characters first, then More, with its strength, passphrases and the rest.
 /// </summary>
 /// <remarks>
 /// The value lives in a <see cref="SecretField"/>, drawn from the generator straight into its buffer, and leaves it only
 /// for the field of the form that keeps it, the generator history, the clearing clipboard, or the preview drawn on
-/// screen. Its strength is KeePass's estimate of the value itself, the one Recommendations rates every password with.
+/// screen. Its strength is KeePass's estimate of the value itself, the one Recommendations rates every password with, and for a
+/// passphrase never more than its draw carries.
 /// </remarks>
 internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRevealSource, IDisposable
 {
@@ -29,6 +30,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     private readonly Action _close;
     private readonly GeneratorViewModel? _choices;
     private readonly Action<SecretField>? _use;
+    private readonly Action? _history;
     private readonly Func<SecretField, Task<string?>> _keep;
     private bool _disposed;
 
@@ -49,7 +51,8 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <param name="keep">Keeps a value in the generator history, and says what stopped it, or null once kept.</param>
     /// <param name="close">Closes the popover.</param>
     /// <param name="preferences">This device's generator options.</param>
-    internal GeneratorPopoverViewModel(ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, Action close, DesktopPreferences? preferences = null)
+    /// <param name="history">Opens the generator history in the popover's place.</param>
+    internal GeneratorPopoverViewModel(ClipboardCountdown clipboard, Func<SecretField, Task<string?>> keep, Action close, DesktopPreferences? preferences = null, Action? history = null)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(keep);
@@ -59,6 +62,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         _keep = keep;
         _close = close;
         _preferences = preferences;
+        _history = history;
         Generator = new GeneratorViewModel();
         if (preferences?.Current.Generator is { } options)
         {
@@ -70,9 +74,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         Regenerate();
     }
 
-    /// <summary>The popover a form's field opens: its own value drawn by a copy of the form's settings, which Use hands to the field with those settings and Cancel leaves.</summary>
+    /// <summary>The popover a form's field opens: its own value drawn by a copy of the form's settings, which Apply hands to the field with those settings and Close leaves.</summary>
     /// <param name="clipboard">The clipboard that clears itself.</param>
-    /// <param name="choices">The form's settings, which the popover starts from and Use sets to its own.</param>
+    /// <param name="choices">The form's settings, which the popover starts from and Apply sets to its own.</param>
     /// <param name="target">The form's field, which stays the form's: a generated value it holds is the one the popover starts with.</param>
     /// <param name="keep">Keeps a value used or copied in the generator history, and says what stopped it, or null once kept.</param>
     /// <param name="use">Puts the value in the form's field.</param>
@@ -118,6 +122,13 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         if (!target.IsGenerated && saved is { } recipe)
         {
             Generator.TakeRecipe(recipe);
+            // Which symbols an item's database takes is the command line's setting, so the app then draws none.
+            if (database && recipe is { Kind: SecretRecipeKind.Characters, Characters: { } kept } && (kept.SymbolSet ?? kept.Excluded) is not null)
+            {
+                Generator.LeaveOutSymbolsForDatabase();
+                Generator.Uppercase |= Generator.Recipe is null;
+                Generator.Lowercase |= Generator.Recipe is null;
+            }
         }
         else if (!target.IsGenerated && database)
         {
@@ -161,16 +172,41 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <summary>The form's field the popover was opened at, or null on its own.</summary>
     internal SecretField? Target { get; }
 
-    /// <summary>Whether Use hands the value to a form's field; on its own, the popover copies it instead.</summary>
+    /// <summary>Whether Apply hands the value to a form's field; on its own, the popover copies it instead.</summary>
     internal bool Uses => _use is not null;
 
-    /// <summary>Whether the popover stands alone and so offers Copy and Close; a field's popover offers Cancel and Use.</summary>
+    /// <summary>Whether the popover stands alone, so Copy is its action and the history is a step away.</summary>
     internal bool StandsAlone => !Uses;
 
-    /// <summary>KeePass's estimate of the value on screen, or null while there is none.</summary>
+    /// <summary>Whether the settings are open. A value the settings refuse opens them, since only they can put it right.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Strength), nameof(StrengthTip), nameof(StrengthShare), nameof(IsWeak), nameof(IsGood), nameof(IsStrong))]
+    [NotifyPropertyChangedFor(nameof(OffersMore), nameof(OffersHistory))]
+    internal partial bool IsSettingsOpen { get; private set; }
+
+    /// <summary>Whether every setting is open, with the strength; a passphrase has no shorter form.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OffersMore))]
+    internal partial bool IsMoreOpen { get; private set; }
+
+    internal bool OffersMore => IsSettingsOpen && !IsMoreOpen;
+
+    internal bool OffersHistory => _history is not null && !IsSettingsOpen;
+
+    /// <summary>What the settings would change, for the value on screen.</summary>
+    internal string SettingsLabel => Generator.UseWords ? Strings.ChangeWordsOrSeparator : Strings.ChangeLengthOrCharacters;
+
+    /// <summary>The estimate of the value on screen, or null while there is none.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStrength), nameof(Strength), nameof(Quality), nameof(StrengthCount), nameof(StrengthTip), nameof(StrengthShare), nameof(IsWeak), nameof(IsGood), nameof(IsStrong))]
     internal partial uint? StrengthBits { get; private set; }
+
+    internal bool HasStrength => StrengthBits is not null;
+
+    /// <summary>The strength said in full, under the meter.</summary>
+    internal string Quality => StrengthBits is null ? string.Empty : UseText.PasswordQuality(Strength);
+
+    /// <summary>The estimate in bits, beside the meter that says what it is of.</summary>
+    internal string StrengthCount => StrengthBits is { } bits ? UseText.Bits(bits) : string.Empty;
 
     /// <summary>How strong the value on screen is, in one word.</summary>
     internal string Strength => Level switch
@@ -236,7 +272,12 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
 
     private void OnOptionsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Each actual setting invalidates Error once. Opening Advanced leaves the value and the device defaults alone.
+        if (e.PropertyName == nameof(GeneratorViewModel.UseWords))
+        {
+            OnPropertyChanged(nameof(SettingsLabel));
+        }
+
+        // Each actual setting invalidates Error once.
         if (e.PropertyName != nameof(GeneratorViewModel.Error))
         {
             return;
@@ -268,6 +309,10 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         else
         {
             Value.Clear();
+            if (!IsSettingsOpen)
+            {
+                OpenSettings();
+            }
         }
 
         ValueMoved();
@@ -354,6 +399,23 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         _use(Value);
         _close();
     }
+
+    [RelayCommand]
+    private void OpenSettings()
+    {
+        IsMoreOpen = Generator.UseWords;
+        IsSettingsOpen = true;
+    }
+
+    [RelayCommand]
+    private void OpenMore()
+    {
+        IsMoreOpen = true;
+        IsSettingsOpen = true;
+    }
+
+    [RelayCommand]
+    private void OpenHistory() => _history?.Invoke();
 
     [RelayCommand]
     private void Cancel() => _close();

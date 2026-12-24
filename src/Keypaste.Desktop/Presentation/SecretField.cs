@@ -87,7 +87,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         PasswordGenerator.Append(recipe, _buffer);
         Note = string.Empty;
         IsGenerated = true;
-        Changed(historyIds: new HashSet<string>(StringComparer.Ordinal));
+        Changed(historyIds: new HashSet<string>(StringComparer.Ordinal), wordBits: recipe.Kind == SecretRecipeKind.Words ? (uint)recipe.Bits : null);
     }
 
     /// <summary>Takes <paramref name="source"/>'s value, character by character, as a generated one that is moved to the form that keeps it.</summary>
@@ -109,7 +109,7 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
 
         Note = string.Empty;
         IsGenerated = source.IsGenerated;
-        Changed(historyIds: source.GeneratedHistoryIds);
+        Changed(historyIds: source.GeneratedHistoryIds, wordBits: source._wordBits);
     }
 
     /// <summary>Takes a value the generator history kept, as a generated one, so the next key typed replaces it whole.</summary>
@@ -129,8 +129,15 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         Changed();
     }
 
-    /// <summary>KeePass's estimate of the value's bits, or null when it is empty.</summary>
-    internal uint? EstimateBits() => _disposed ? null : PasswordStrength.EstimateBits(_buffer.Value);
+    // What a passphrase's draw carries. KeePass's estimator doesn't know its words come from a list, so it rates one far above this, and one past 256 characters not at all.
+    private uint? _wordBits;
+
+    /// <summary>KeePass's estimate of the value's bits, no higher than a passphrase's own draw, or null when it is empty.</summary>
+    internal uint? EstimateBits()
+    {
+        var bits = _disposed ? null : PasswordStrength.EstimateBits(_buffer.Value);
+        return _wordBits is { } drawn && HasValue ? Math.Min(bits ?? drawn, drawn) : bits;
+    }
 
     /// <inheritdoc/>
     public void Type(char value)
@@ -497,8 +504,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return true;
     }
 
-    private void Changed(bool loaded = false, HashSet<string>? historyIds = null)
+    private void Changed(bool loaded = false, HashSet<string>? historyIds = null, uint? wordBits = null)
     {
+        _wordBits = wordBits;
         GeneratedHistoryIds = historyIds;
         CancelPaste();
         _changedSinceLoad = loaded ? false : null;

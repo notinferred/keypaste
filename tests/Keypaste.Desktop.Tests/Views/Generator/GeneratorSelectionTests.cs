@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Avalonia.VisualTree;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
@@ -300,7 +301,7 @@ public sealed class GeneratorSelectionTests
 
         shell.Settle();
         var preview = shell.Named<SelectableReveal>("GeneratedValue");
-        Assert.Same(shell.Named<Button>("RegenerateGenerated"), shell.Window.FocusManager!.GetFocusedElement());
+        Assert.Same(shell.Named<Button>("UseGenerated"), shell.Window.FocusManager!.GetFocusedElement());
         // An enabled Edit menu command takes its shortcut before the focused control sees it on macOS.
         Assert.False(select.Command!.CanExecute(null));
         Assert.False(copy.Command.CanExecute(null));
@@ -333,7 +334,7 @@ public sealed class GeneratorSelectionTests
     });
 
     [Fact]
-    public Task Use_takes_the_whole_password_while_a_range_is_selected() => HeadlessSession.On(() =>
+    public Task Apply_takes_the_whole_password_while_a_range_is_selected() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-use-range-");
         var detail = shell.OpenPane();
@@ -382,7 +383,7 @@ public sealed class GeneratorSelectionTests
         Assert.True(shell.Clipboard.Content == preview.Rendered);
 
         Press(shell, PhysicalKey.A, RawInputModifiers.Control);
-        panel.Generator.MinimumDigits = panel.Generator.Length;
+        panel.Generator.Uppercase = panel.Generator.Lowercase = panel.Generator.Digits = panel.Generator.Symbols = false;
         shell.Settle();
         Assert.NotNull(panel.Generator.Error);
         Assert.False(panel.Value.HasValue);
@@ -392,7 +393,7 @@ public sealed class GeneratorSelectionTests
         Assert.False(shell.Named<Button>("CopyGenerated").IsEffectivelyEnabled);
         Press(shell, PhysicalKey.C, RawInputModifiers.Control);
         Assert.Equal(1, shell.Clipboard.SetCount);
-        panel.Generator.MinimumDigits = 0;
+        panel.Generator.Uppercase = panel.Generator.Lowercase = panel.Generator.Digits = panel.Generator.Symbols = true;
         shell.Settle();
         Assert.True(preview.IsRevealed);
         Assert.True(preview.Focus(NavigationMethod.Tab));
@@ -449,9 +450,9 @@ public sealed class GeneratorSelectionTests
     {
         using var shell = new RenderedShell("keypaste-generator-setting-");
         shell.Shell.OpenGeneratorCommand.Execute(null);
-        shell.Shell.GeneratorPopover!.Generator.IsAdvancedOpen = true;
+        shell.Shell.GeneratorPopover!.OpenSettingsCommand.Execute(null);
         shell.Settle();
-        var box = shell.Named<TextBox>("SymbolSetBox");
+        var box = shell.Named<NumericUpDown>("LengthNumber").GetVisualDescendants().OfType<TextBox>().Single();
         Assert.True(box.Focus(NavigationMethod.Tab));
         Press(shell, PhysicalKey.A, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         Assert.True(box.IsFocused);

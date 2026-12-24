@@ -17,7 +17,7 @@ using Keypaste.Desktop.ViewModels.Generator;
 namespace Keypaste.Desktop.Views.Generator;
 
 /// <summary>
-/// The generator's popover, placed under the control that opened it: Return uses, Escape or a click outside cancels, and the
+/// The generator's popover, placed under the control that opened it: Return applies, Escape or a click outside cancels, and the
 /// keyboard goes back to that control when it closes.
 /// </summary>
 /// <remarks>
@@ -121,14 +121,10 @@ internal sealed partial class GeneratorPopover : UserControl
 
                 Place();
                 _preview.BeginReveal();
-                Control? target = this.FindControl<Button>("RegenerateGenerated");
-                if (target is { IsEffectivelyEnabled: false })
-                {
-                    // Impossible settings disable New value. Keep Tab inside the popover where the settings can be changed.
-                    target = this.FindControl<RadioButton>(opened.Generator.UseWords ? "PassphraseKind" : "PasswordKind");
-                }
-
-                target?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
+                Control action = this.FindControl<Button>(opened.Uses ? "UseGenerated" : "CopyGenerated")!;
+                // Impossible settings disable the action. Keep Tab inside the popover where the settings can be changed.
+                var target = action.IsEffectivelyEnabled ? action : FirstSetting(opened);
+                target.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Pointer);
             },
             DispatcherPriority.Loaded);
     }
@@ -149,6 +145,25 @@ internal sealed partial class GeneratorPopover : UserControl
 
         _returnTo = null;
         Leave();
+    }
+
+    private Slider FirstSetting(GeneratorPopoverViewModel shown) => this.FindControl<Slider>(shown.Generator.UseWords ? "WordsSlider" : "LengthSlider")!;
+
+    // The pressed link goes as the settings open, so the keyboard moves to the first of what it opened.
+    private void OnSettingsLink(object? sender, RoutedEventArgs e)
+    {
+        var shown = _shown;
+        var how = sender is Button link && link.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (shown is not null && ReferenceEquals(shown, _shown))
+                {
+                    Control target = shown is { IsMoreOpen: true, Generator.UseWords: false } ? this.FindControl<RadioButton>("PasswordKind")! : FirstSetting(shown);
+                    target.Focus(how);
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     private void OnValueChanged(object? sender, EventArgs e)
@@ -356,7 +371,7 @@ internal sealed partial class GeneratorPopover : UserControl
         }
         else if (e.Key == Key.Enter && e.Source is not Button && e.Source is not ToggleButton)
         {
-            // Return uses the value, so the form around the popover never confirms with the value still in it.
+            // Return applies the value, so the form around the popover never confirms with the value still in it.
             if (shown.Uses && shown.UseCommand.CanExecute(null))
             {
                 shown.UseCommand.Execute(null);

@@ -39,9 +39,6 @@ internal static class UseText
     internal static string LockingIn(int seconds) =>
         seconds == 1 ? Strings.LockingInOneSecond : string.Format(CultureInfo.CurrentCulture, Strings.LockingInSeconds, seconds);
 
-    /// <summary>Why the generator makes no password: "The minimums need 12 characters."</summary>
-    internal static string MinimumsNeed(int length) => Plural(length, Strings.MinimumsNeedCharactersOne, Strings.MinimumsNeedCharacters);
-
     /// <summary>What Clear history asks: "Delete all 4? Backups keep them until they roll over."</summary>
     internal static string DeleteAllGenerated(int count) => Plural(count, Strings.DeleteAllGeneratedQuestionOne, Strings.DeleteAllGeneratedQuestion);
 
@@ -199,6 +196,11 @@ internal static class UseText
 
     /// <summary>A generated password's Delete, naming it by its time.</summary>
     internal static string Delete(string label) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteValue, label);
+
+    internal static string PasswordQuality(string strength) => string.Format(CultureInfo.CurrentCulture, Strings.PasswordQuality, strength);
+
+    /// <summary>The strength meter's bits beside it.</summary>
+    internal static string Bits(uint bits) => Plural(bits, Strings.BitsCountOne, Strings.BitsCount);
 
     /// <summary>The strength meter's bits, said of the value rather than of the settings.</summary>
     internal static string BitsOnThisValue(uint bits) => Plural(bits, Strings.AboutBitsOnThisValueOne, Strings.AboutBitsOnThisValue);
