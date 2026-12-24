@@ -8,7 +8,6 @@ using Keypaste.Core.Clients;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Login;
-using Keypaste.Core.Online;
 using Keypaste.Core.Removal;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
@@ -35,6 +34,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// uninstall installing, or marking every later session's quit too. The app runs on the unlock screen,
 /// with no shell, so the test can cancel its shutdown as ClosingTheMainWindowTests does.
 /// </remarks>
+[Collection(nameof(ProcessHomeAccount))]
 [Trait("Level", "UI")]
 public sealed class QuitIntoUpdateTests
 {
@@ -150,11 +150,11 @@ public sealed class QuitIntoUpdateTests
     [InlineData(true)]
     public Task The_sign_in_ends_only_once_the_removal_has_started(bool fails) => HeadlessSession.On(async () =>
     {
-        var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+        var home = AppsHomeAccount.Home;
         using var server = new FakeShareServer();
         var removal = new RecordedRemoval { Fails = fails ? new System.ComponentModel.Win32Exception(2) : null };
         using var run = await Running.StartAsync(new RecordingLoginItem(), removal, server: server);
-        TestAccount.SignIn(home);
+        using var account = AppsHomeAccount.SignedIn();
         var startedFirst = false;
         server.OnRequest = _ => startedFirst = removal.Started.Count == 1;
 
@@ -164,7 +164,6 @@ public sealed class QuitIntoUpdateTests
         Assert.Equal((!fails, !fails), (startedFirst, run.QuitAsked));
         Assert.Equal(fails, File.Exists(KeypasteHome.AccountPath(home)));
         Assert.Equal(!fails, UninstalledMark.IsLeft(home));
-        new AccountStore(home).Forget();
     });
 
     [Fact]
