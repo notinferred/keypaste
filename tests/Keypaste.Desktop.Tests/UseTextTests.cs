@@ -39,6 +39,7 @@ public sealed class UseTextTests
         ["AndMore.count"] = "the lines left out, with no noun after the number: and 1 more, and 2 more; said only when some are left out",
         ["ConnectTools.count"] = "never one: a single tool's button names it instead, Connect Cursor",
         ["FolderNamedMoreThanOnce.count"] = "never one: said only of a folder path the vault holds more than once",
+        ["VaultsOpen.count"] = "a count before open, a word that is the same for every count: 1 open, 2 open",
     };
 
     // Each count whose sentence says none as it says one, and why.
