@@ -1180,7 +1180,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
                     TerminalGrantsOf = (project, stage) => ShellGrantsOf(itemsVault, project, stage),
                     AskDiscard = AskDiscard,
                     OfferUndo = (said, undo) => Toasts.Show(said, ToastTone.Success, undo),
-                    UndoneElsewhere = ShowChangeInView,
+                    ChangedElsewhere = ShowChangeInView,
                 }),
             DestinationKind.Trash => new TrashViewModel(_itemsVault.Session, Clipboard, Tables.Trash),
             DestinationKind.Sharing => Sharing(SettingsVault().Session),
