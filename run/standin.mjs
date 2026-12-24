@@ -9,7 +9,7 @@ for (const n of names) { const f = path.join(dir, n + x); fs.rmSync(f, { force: 
 write('h/linked.txt', app + '\n');
 const key = Object.keys(env0).find(k => k.toUpperCase() === 'PATH'), first = { [key]: dir + path.delimiter + env0[key] }, with_ = { env: first }, st = n => path.join(dir, n + x);
 const v = await start(at('kp' + x), ['vault']); const agent = at('fake-agent' + x);
-const line = async (n, f) => { asks(); const r = await f(); const a = asks(); console.log(`${n} | ${typeof r === 'string' ? r : says(r)} | asked ${a.length}${a[0] ? ', by ' + a[0].who.split(' < ').slice(0, 4).join(' < ') : ''}`); };
+const line = async (n, f) => { asks(); const r = await f(); const a = asks(); console.log(`${n} | ${typeof r === 'string' ? r : says(r)} | asked ${a.length}${a[0] ? ', by ' + a[0].who.split(' < ').slice(0, 4).join(' < ') + ' -> ' + a[0].answer : ''}`); };
 console.log('\n== stand-ins: reach');
 await line('real npm run', () => run(win ? process.env.ComSpec : 'npm', win ? ['/c', 'npm', 'run', 'app'] : ['run', 'app']));
 for (const [n, c, a, cwd] of [['npm run', 'npm', ['run', 'app']], ['node app.cjs', 'node', ['app.cjs']], ['npx vite build', 'npx', ['vite', 'build']], ['python3', win ? 'python' : 'python3', ['dot.py']], ['node outside the folder', 'node', [at('app', 'app.cjs')], at('h')]]) await line(n, () => { const r = run(st(c), a, { ...with_, ...(cwd ? { cwd } : {}) }); return n.includes('vite') ? viteBuilt(r) : r; });

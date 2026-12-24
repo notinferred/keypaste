@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 export const win = process.platform === 'win32', here = path.resolve(import.meta.dirname, '..');
 export const base = win ? 'C:\\kpx' : fs.realpathSync('/tmp') + '/kpx', at = (...p) => path.join(base, ...p), app = at('app'), x = win ? '.exe' : '';
-export const env0 = { ...process.env, EE_HOME: at('h'), NEXT_TELEMETRY_DISABLED: '1', npm_config_update_notifier: 'false' };
+export const env0 = { ...process.env, EE_HOME: at('h'), EE_KNOWN: 'Runner.Worker', NEXT_TELEMETRY_DISABLED: '1', npm_config_update_notifier: 'false' };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const run = (cmd, args, { env = {}, cwd = app, ms = 60000, input } = {}) => { const t = performance.now(), r = cp.spawnSync(cmd, args, { cwd, env: { ...env0, ...env }, encoding: 'utf8', timeout: ms, killSignal: 'SIGKILL', maxBuffer: 1e8, input }); return { ms: Math.round((performance.now() - t) * 10) / 10, code: r.error?.code === 'ETIMEDOUT' ? `HUNG, stopped after ${ms / 1000}s` : r.status ?? r.signal ?? r.error?.code, out: (r.stdout ?? '') + (r.stderr ?? ''), stdout: r.stdout ?? '' }; };
 export const says = r => /RESULT \S+/.exec(r.out)?.[0] ?? `no result, exit ${r.code}: ${r.out.trim().replace(/\s+/g, ' ').slice(0, 200)}`;

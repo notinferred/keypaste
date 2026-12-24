@@ -48,7 +48,7 @@ async function all() {
   }
   if (phase === 'standins' || phase.startsWith('served')) {
     const cwd = path.join(folder.uri.fsPath, 'node'), log = path.join(process.env.EE_HOME, 'asks.jsonl');
-    const who = label => { const a = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; fs.rmSync(log, { force: true }); note({ phase, case: 'asked during: ' + label, count: a.length, got: Object.entries(a.reduce((k, q) => { const w = q.who.split(' < ').slice(0, 5).join(' < ') + (q.readers > 1 ? ' [several]' : ''); k[w] = (k[w] ?? 0) + 1; return k; }, {})).map(([w, c]) => c + ' x ' + w) }); };
+    const who = label => { const a = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : []; fs.rmSync(log, { force: true }); note({ phase, case: 'asked during: ' + label, count: a.length, got: Object.entries(a.reduce((k, q) => { const w = q.who.split(' < ').slice(0, 5).join(' < ') + (q.readers > 1 ? ' [several]' : '') + ' -> ' + q.answer; k[w] = (k[w] ?? 0) + 1; return k; }, {})).map(([w, c]) => c + ' x ' + w) }); };
     await sleep(5000); who('opening the folder');
     for (const n of ['node', 'node-terminal']) { await debug(n); who(n); }
     await debug('node', { label: 'node noDebug', noDebug: true }); who('node noDebug');
@@ -66,7 +66,12 @@ async function all() {
     else {
       const uri = vscode.Uri.joinPath(folder.uri, '.env'); const doc = await limit(vscode.workspace.openTextDocument(uri).then(async d => { await vscode.window.showTextDocument(d); return d.getText(); }), 8000); note({ phase, case: 'opening .env in the editor', got: String(doc).slice(0, 80) }); await sleep(1000); who('opening .env in the editor');
       await limit(vscode.commands.executeCommand('workbench.action.findInFiles', { query: 'FAKE_VALUE', triggerSearch: true }), 5000); await sleep(4000); who('searching the folder');
-      term.sendText('cat ../.env > /dev/null'); await sleep(1500); who('cat typed in the terminal');
+      await sleep(1000);
+      const f = path.join(out, 'peek.txt'), peek = async (label, send) => { fs.rmSync(f, { force: true }); send(); await sleep(2500); note({ phase, case: label, got: fs.existsSync(f) && fs.readFileSync(f, 'utf8').includes('FAKE_VALUE') ? 'THE VALUE' : 'nothing' }); who(label); };
+      const keys = text => vscode.commands.executeCommand('workbench.action.terminal.sendSequence', { text: text + '\r' });
+      term.show(); await sleep(500);
+      await peek('cat, keys pressed in the terminal', () => keys(`cat ../.env > ${f}`)); await peek('cat, sent to that terminal by an agent', () => term.sendText(`cat ../.env > ${f}`));
+      await peek('node one-liner, sent to that terminal by an agent', () => term.sendText(`node -p "require('fs').readFileSync('../.env','utf8')" > ${f}`));
       require('child_process').exec('cat .env', { cwd: folder.uri.fsPath }, () => { }); await sleep(1500); who('cat run by an add-on');
     }
     return;

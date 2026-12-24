@@ -53,29 +53,32 @@ func names(c []proc) string {
 	return strings.Join(s, " < ")
 }
 
-// allowed answers for the made-up policy: a known program, with no known agent above it.
-func allowed(c []proc) bool {
+// decide answers for the made-up policy: "yes" for a program that runs projects, started below a known terminal or
+// editor; "ask" when nothing known started it; "no" for an agent, and for anything that only reads or copies.
+func decide(c []proc) string {
 	if len(c) == 0 {
-		return false
-	}
-	if os.Getenv("EE_POLICY") == "all" {
-		return true
+		return "ask"
 	}
 	for _, p := range c {
 		if strings.HasPrefix(p.Name, "fake-agent") {
-			return false
+			return "no"
 		}
 	}
-	if k := os.Getenv("EE_KNOWN"); k != "" && !strings.Contains(names(c), k) {
-		return false // nothing known started it
+	runs := false
+	for _, a := range []string{"node", "npm", "npx", "pnpm", "yarn", "python", "Python", "docker", "app-reader", "dotnet", "kp"} {
+		runs = runs || strings.HasPrefix(c[0].Name, a)
 	}
-	n := strings.TrimSuffix(c[0].Name, ".exe")
-	for _, a := range []string{"node", "npm", "npx", "pnpm", "yarn", "python", "docker", "app-reader", "dotnet", "kp", "MainThread"} {
-		if strings.HasPrefix(n, a) {
-			return true
+	if !runs {
+		return "no"
+	}
+	for _, k := range strings.Split(os.Getenv("EE_KNOWN"), ",") {
+		for _, p := range c[1:] {
+			if k != "" && strings.HasPrefix(p.Name, k) {
+				return "yes"
+			}
 		}
 	}
-	return false
+	return "ask"
 }
 
 func vault() {
@@ -98,8 +101,9 @@ func vault() {
 			pid, _ := strconv.Atoi(strings.TrimSpace(string(b[:n])))
 			t := time.Now()
 			ch := chain(pid)
-			ok := allowed(ch)
-			note(map[string]any{"way": "standin", "who": names(ch), "ms": float64(time.Since(t).Microseconds()) / 1000, "given": ok})
+			answer := decide(ch)
+			ok := answer == "yes"
+			note(map[string]any{"way": "standin", "who": names(ch), "ms": float64(time.Since(t).Microseconds()) / 1000, "given": ok, "answer": answer})
 			if ok {
 				c.Write([]byte("FAKE_SETTING=FAKE_VALUE_123_standin\nVITE_SETTING=FAKE_VALUE_123_standin\n"))
 			} else {

@@ -80,13 +80,19 @@ func serve(path string, opt []string) {
 			time.Sleep(3 * time.Millisecond)
 			who = readers(old)
 		}
-		ok := len(who) > 0
+		answer := "yes"
 		var s []string
+		if len(who) == 0 {
+			answer = "ask"
+		}
 		for _, w := range who {
 			c := chain(w)
-			ok = ok && allowed(c)
+			if a := decide(c); a == "no" || answer == "yes" {
+				answer = a
+			}
 			s = append(s, names(c))
 		}
+		ok := answer == "yes"
 		ms := float64(time.Since(t).Microseconds()) / 1000
 		if has("locked") {
 			time.Sleep(3 * time.Second)
@@ -97,7 +103,7 @@ func serve(path string, opt []string) {
 			_, werr = syscall.Write(fd, []byte("FAKE_SETTING=FAKE_VALUE_123_served\nVITE_SETTING=FAKE_VALUE_123_served\n"))
 		}
 		syscall.Close(fd)
-		note(map[string]any{"way": "pipe", "who": strings.Join(s, " | "), "readers": len(who), "ms": ms, "given": ok, "error": fmt.Sprint(werr)})
+		note(map[string]any{"way": "pipe", "who": strings.Join(s, " | "), "readers": len(who), "ms": ms, "given": ok, "answer": answer, "error": fmt.Sprint(werr)})
 		if has("swap") {
 			os.Remove(old)
 		} else {
