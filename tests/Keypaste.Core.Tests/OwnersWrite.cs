@@ -31,6 +31,10 @@ internal static class OwnersWrite
             saved = true;
             return AgentSave.Saved;
         }
+        catch (VaultNotSavedException refused)
+        {
+            return new AgentSave(AgentSaveOutcome.Failed, refused.Why);
+        }
         finally
         {
             if (!saved && vault.HasChangedSince(before))

@@ -158,6 +158,12 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             });
         }
 
+        // Before the link is made, since its record is what ends it.
+        if (vault.WriteBlock is { } block)
+        {
+            return Refused($"{VaultWriteBlocks.Why(block)}, so the link could not be kept in it and none was made");
+        }
+
         if (ReservedGroups.IsReserved(request.Entry.GroupPath))
         {
             return Refused("keypaste's own records cannot be shared");
@@ -298,14 +304,16 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return new ShareOutcome(false, null, info, failure, recorded.Describe(failure));
         }
 
-        if (!TryWrite(vault, open => new ShareStore(open).Remove(info.Id), out var unsaved))
-        {
-            return new ShareOutcome(false, null, info, ShareFailure.None, $"the link was revoked, but the vault could not be saved ({unsaved})");
-        }
+        var kept = TryWrite(vault, open => new ShareStore(open).Remove(info.Id), out var unsaved) ? null : unsaved;
 
         if (!TryAudit(vault, AuditMethod.ShareRevoked, info, $"share {info.Id} revoked"))
         {
             return new ShareOutcome(false, null, info, ShareFailure.None, "the link was revoked, but the audit log could not be written");
+        }
+
+        if (kept is not null)
+        {
+            return new ShareOutcome(false, null, info, ShareFailure.None, $"the link was revoked and no longer opens, but it stays listed: the vault could not be saved ({kept})");
         }
 
         return new ShareOutcome(true, null, info, ShareFailure.None, string.Empty);
@@ -629,6 +637,12 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return error.Length == 0;
         }
 
+        if (vault.WriteBlock is { } block)
+        {
+            error = VaultWriteBlocks.Why(block);
+            return false;
+        }
+
         try
         {
             change(vault);
@@ -638,7 +652,12 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
         }
         catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
-            error = ex is ObjectDisposedException ? "the vault was locked" : ex.Message;
+            error = ex switch
+            {
+                ObjectDisposedException => "the vault was locked",
+                VaultNotSavedException unsaved => unsaved.Why,
+                _ => ex.Message,
+            };
             return false;
         }
     }

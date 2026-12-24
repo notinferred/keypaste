@@ -1583,6 +1583,11 @@ public sealed class SessionBrowsers : IBrowserRequests
             return new BrowserSaveReply(BrowserOutcome.Locked, "the vault is locked");
         }
 
+        if (vault.WriteBlock is { } block)
+        {
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so no login is saved in it", null);
+        }
+
         var folder = request.Folder.Trim();
 
         if (folder.Length > 0 && (ReservedGroups.IsReserved(folder) || !vault.ReadGroupPaths().Contains(folder, StringComparer.Ordinal)))
@@ -1641,6 +1646,12 @@ public sealed class SessionBrowsers : IBrowserRequests
             return RefuseWrite(page, BrowserAct.Update, AuditMethod.OutOfScope, "no saved login matches this page; save it as a new login", null);
         }
 
+        // Asked only while some choice could be kept.
+        if (BlockedWrite() is { } block && matching.All(match => match.Owner.BlockedWrite() is not null))
+        {
+            return RefuseWrite(page, BrowserAct.Update, AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so no login is saved in it", null);
+        }
+
         var named = Serving().Count + _pairings.Locked().Count > 1;
         var waiting = _lifetime.Waiting;
         var prompt = new LoginChoicePrompt
@@ -1678,6 +1689,8 @@ public sealed class SessionBrowsers : IBrowserRequests
                 return new BrowserSaveReply(BrowserOutcome.Refused, why);
         }
     }
+
+    private VaultWriteBlock? BlockedWrite() => _unlockedFor(_lifetime)?.WriteBlock;
 
     /// <summary>Keeps a password generated for this pairing on this page as a draft login in the vault that generated it.</summary>
     private BrowserSaveReply Draft(BrowserPage page, BrowserSaveRequest request)

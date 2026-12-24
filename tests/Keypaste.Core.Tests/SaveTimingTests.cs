@@ -108,7 +108,7 @@ public sealed class SaveTimingTests : IDisposable
         using var doomed = DoomedVault("doomed");
 
         var (_, waited) = WhileInsideAnAttempt(
-            holder, () => Assert.Throws<VaultException>(() => doomed.SaveWaiting(null, attempts: 1)));
+            holder, () => Assert.Throws<VaultNotSavedException>(() => doomed.SaveWaiting(null, attempts: 1)));
 
         Assert.True(
             waited.Attempts.All(attempt => attempt.Gate is null),

@@ -100,7 +100,7 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
 
         if (rotated.Outcome != WriteOutcome.Saved || rotated.Value?.Key is null)
         {
-            _report($"The seal key was not rotated{(rotated.Reason is { } why ? $": {why.TrimEnd('.')}" : string.Empty)}.");
+            _report($"The seal key was not rotated{(rotated.Why is { } why ? $": {why}" : string.Empty)}.");
             return;
         }
 

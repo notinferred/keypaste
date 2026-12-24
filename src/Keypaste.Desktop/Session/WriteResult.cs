@@ -34,8 +34,11 @@ internal sealed record WriteResult<T>(WriteOutcome Outcome, T? Value = default, 
     /// </summary>
     internal bool Merged { get; init; }
 
-    /// <summary>What <see cref="AppVaultSession.WriteWhole{T}"/>'s edit or save threw, whose type tells a screen what kind of refusal it was; null otherwise.</summary>
+    /// <summary>What the edit or its save threw, whose type tells a screen what kind of refusal it was; null otherwise.</summary>
     internal VaultException? Refusal { get; init; }
+
+    /// <summary>Why the write failed, as the end of a sentence that says what was not done; null when nothing said.</summary>
+    internal string? Why => (Refusal as VaultNotSavedException)?.Why ?? Reason?.TrimEnd('.');
 
     /// <summary>What a screen says when the write did not go through, or null when it did.</summary>
     /// <param name="redo">What to do again once the vault is reloaded, as the screen words it, such as "delete this again".</param>

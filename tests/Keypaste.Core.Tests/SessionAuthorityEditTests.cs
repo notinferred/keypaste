@@ -83,6 +83,20 @@ public sealed class SessionAuthorityEditTests : IDisposable
     }
 
     [Fact]
+    public async Task An_edit_of_a_read_only_vault_is_refused_unasked_with_the_reason()
+    {
+        using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, VaultPath);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+
+        var reply = await client.EditAsync(Edit(new SetPassword(_github, NewSecret.Of(_sentinel))), Token);
+
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Failed, "the vault file is read-only, so nothing was changed"), (reply!.Decision, reply.Method, reply.Reason));
+        Assert.Null(_fixture.Channel.LastEditPrompt);
+        Assert.Empty(Edited);
+    }
+
+    [Fact]
     public async Task AnAllowedEdit_IsSavedByTheOwner_AndRecordedByNameOnly()
     {
         _fixture.Channel.EditAnswer = ApprovalAnswer.ApprovedOnce;

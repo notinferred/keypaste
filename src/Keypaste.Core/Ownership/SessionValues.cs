@@ -180,7 +180,7 @@ public sealed partial class SessionValues
                 : ValueSurvey.Refused(AuditMethod.OutOfScope, "the variable is outside what this agent can see through this bridge");
         }
 
-        if (!writes)
+        if (!writes || vault.WriteBlock is not null)
         {
             return survey;
         }
@@ -257,6 +257,7 @@ public sealed partial class SessionValues
 
         return holds
             ? survey with { Holding = ValueHolding.Held, Holder = name, HolderField = field }
+            : vault.WriteBlock is not null ? survey
             : survey with { SaveTargets = [new ValueSaveTarget(TerminalEdit.PathOf(name), EntryNameSanitizer.Sanitize(name.Title).Text, name.ShownFolder())] };
     }
 

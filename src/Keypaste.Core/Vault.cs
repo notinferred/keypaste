@@ -64,6 +64,54 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>
+    /// What keeps this vault's file as it is, or null while keypaste may save it: asked of the file each time, since it can be marked and
+    /// unmarked while the vault is open, and otherwise whether an upgrade made in memory waits for the next unlock.
+    /// </summary>
+    public VaultWriteBlock? WriteBlock => VaultWriteBlocks.Of(Path) ?? (AwaitsUpgrade ? VaultWriteBlock.Upgrade : null);
+
+    /// <summary>
+    /// Whether this vault opened from a read-only file and its first upgrade, which a person agrees to before it is written, was made in
+    /// memory alone. It is read as an upgraded vault is; nothing saves it until it is unlocked again.
+    /// </summary>
+    public bool AwaitsUpgrade => _upgradeWaits;
+
+    // Read without the lock, which a save holds, since a screen asks it while it draws.
+    private volatile bool _upgradeWaits;
+
+    /// <summary>
+    /// Counts what opening the vault converted as read from its file rather than as a change to save, since it follows from the file alone
+    /// and the file stays as it is; the next save writes it.
+    /// </summary>
+    /// <param name="asksFirst">Whether it is a first upgrade, which waits for the person's word.</param>
+    internal void KeepConversionInMemory(bool asksFirst)
+    {
+        lock (_state)
+        {
+            _pending = false;
+            _base = _interop.TakeBase(_baseKey);
+            _upgradeWaits = asksFirst;
+        }
+    }
+
+    /// <summary><see cref="KeepConversionInMemory"/> for a fresh copy of <paramref name="open"/>'s read-only file, or of one whose first upgrade <paramref name="open"/>'s person was not asked about.</summary>
+    private void KeepConversionAs(Vault open)
+    {
+        if (_pending && (VaultWriteBlocks.Of(Path) is not null || (_asksBeforeUpgrade && open.AwaitsUpgrade)))
+        {
+            KeepConversionInMemory(_asksBeforeUpgrade);
+        }
+    }
+
+    /// <exception cref="VaultNotSavedException">Something keeps the file as it is.</exception>
+    private void ThrowIfReadOnly()
+    {
+        if (WriteBlock is { } block)
+        {
+            throw new VaultNotSavedException(block);
+        }
+    }
+
     /// <summary>What this vault keeps of the file as it last read or wrote it, for a merge's lineage.</summary>
     private KeePassInterop.MergeBase _base;
 
@@ -498,6 +546,8 @@ public sealed class Vault : IDisposable
         var stamp = SourceSnapshot.Digest(Path) ?? throw new VaultException($"Could not read '{Path}'.");
         var reloaded = new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock, copyOf: this) { BeforeEachSave = BeforeEachSave };
 
+        reloaded.KeepConversionAs(this);
+
         if (reloaded is { _pending: true, _asksBeforeUpgrade: false })
         {
             using var saving = Merging(reloaded);
@@ -591,6 +641,11 @@ public sealed class Vault : IDisposable
         if (save)
         {
             ThrowUnlessHeld();
+
+            if (WriteBlock is { } block)
+            {
+                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, VaultWriteBlocks.Why(block));
+            }
         }
 
         try
@@ -754,7 +809,11 @@ public sealed class Vault : IDisposable
 
             try
             {
-                var merged = MergeInto(file, out var report);
+                file.KeepConversionAs(this);
+
+                // An upgrade made in memory alone is nothing of a person's to carry over.
+                VaultMergeReport? report = new(TookFromOpenCopy: false, [], [], []);
+                var merged = AwaitsUpgrade ? VaultMergeOutcome.Merged : MergeInto(file, out report);
 
                 if (merged != VaultMergeOutcome.Merged)
                 {
@@ -787,7 +846,7 @@ public sealed class Vault : IDisposable
             }
             catch (VaultException ex)
             {
-                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, ex.Message);
+                return new VaultMergeSave(VaultMergeSaveOutcome.SaveFailed, (ex as VaultNotSavedException)?.Why ?? ex.Message);
             }
             finally
             {
@@ -2546,8 +2605,8 @@ public sealed class Vault : IDisposable
             }
         }
 
-        // A missing file reads as unchanged, and the save would write a new one where it was.
-        if (!File.Exists(Path))
+        // A missing file reads as unchanged, and the save would write a new one where it was. Uses are not worth a refusal on a read-only one.
+        if (!File.Exists(Path) || WriteBlock is not null)
         {
             return false;
         }
@@ -2565,6 +2624,11 @@ public sealed class Vault : IDisposable
     internal bool SaveOnly(Func<Vault, bool> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
+
+        if (WriteBlock is not null)
+        {
+            return false;
+        }
 
         lock (_state)
         {
@@ -4671,6 +4735,8 @@ public sealed class Vault : IDisposable
             throw new VaultException("This vault has not been saved yet, so there is no file to change.");
         }
 
+        ThrowIfReadOnly();
+
         if (RefuseAccessChange(change, keyfilePath, newPassword, confirmation) is { } refused)
         {
             return refused;
@@ -5003,6 +5069,9 @@ public sealed class Vault : IDisposable
         Action? afterReplacing = null)
     {
         ThrowUnlessHeld();
+
+        // Before the bytes are made, which can ask a hardware key for its touch.
+        ThrowIfReadOnly();
 
         var clock = new SaveClock();
         var succeeded = false;

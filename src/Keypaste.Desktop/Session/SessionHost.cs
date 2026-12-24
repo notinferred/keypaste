@@ -639,7 +639,7 @@ internal sealed class SessionHost : IDisposable
         WriteOutcome.NothingToSave => AgentSave.Unchanged,
         WriteOutcome.Locked => AgentSave.LockedFirst,
         WriteOutcome.ChangedOnDisk => new AgentSave(AgentSaveOutcome.ChangedOnDisk, "another program changed the vault since the app opened it; reload it in the app first"),
-        _ => new AgentSave(AgentSaveOutcome.Failed, written.Reason ?? "the vault could not be saved"),
+        _ => new AgentSave(AgentSaveOutcome.Failed, written.Why ?? "the vault could not be saved"),
     };
 
 #pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share and share revoke, as the shell does for its share sheet.

@@ -75,6 +75,11 @@ public sealed class SessionItemChanger
             return Refused(AuditMethod.VaultLocked, "no vault is unlocked");
         }
 
+        if (vault.WriteBlock is { } block)
+        {
+            return Refused(AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so nothing is changed");
+        }
+
         switch (vault.SaveState().Status)
         {
             case VaultSaveStatus.ChangedOnDisk:

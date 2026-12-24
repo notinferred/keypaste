@@ -183,6 +183,12 @@ public sealed partial class SessionAuthority
         RequesterIdentity identity,
         CancellationToken cancellationToken)
     {
+        // A project's first seal is kept in its vault, so nobody is asked for one that could not be.
+        if (holder.Read() is { WriteBlock: { } block } open && ProjectRecords.FindById(open, file.ProjectId) is { } unsealed && ProjectSealKey.Current(open, unsealed) is null)
+        {
+            return Refuse(AuditMethod.Failed, EnvOutcome.Invalid, $"{EnvReferenceFile.FileName} in {ShownLine(folder)} is not sealed, and the project's seal key cannot be saved: {VaultWriteBlocks.Why(block)}");
+        }
+
         var previous = holder.Folders.Of(folder);
         var prompt = FileSealPrompt.For(folder, project, file.ShownText, file.SealLine, previous?.VerifiedCopy, previous?.VerifiedAt, environments.Home) with { Identity = identity };
         var cooldownKey = string.Join('\0', "seal", folder, Convert.ToHexStringLower(SHA256.HashData(bytes)));

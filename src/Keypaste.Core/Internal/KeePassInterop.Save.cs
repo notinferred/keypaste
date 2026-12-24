@@ -228,6 +228,7 @@ internal sealed partial class KeePassInterop
     /// with no file yet is created by <see cref="WriteFirstFile"/>, whose rename refuses a file that arrived meanwhile.
     /// </remarks>
     /// <exception cref="VaultChangedOnDiskException">Something else wrote to the vault; nothing was replaced.</exception>
+    /// <exception cref="VaultNotSavedException">The file was marked read-only meanwhile; nothing was replaced.</exception>
     private void Replace(byte[] bytes, Func<bool>? hasChangedOnDisk)
     {
         // Resolved on every save, since a link can be pointed elsewhere while the vault is open.
@@ -273,6 +274,13 @@ internal sealed partial class KeePassInterop
             {
                 VaultFiles.Discard(writtenTo);
                 throw new VaultChangedOnDiskException();
+            }
+
+            // Asked again here, since the rename needs only the folder's permission and would replace a file marked while this wrote.
+            if (!inPlace && ReadOnlyMarks.Of(target) is { } marked)
+            {
+                VaultFiles.Discard(writtenTo);
+                throw new VaultNotSavedException(marked);
             }
 
             transaction.CommitWrite();
@@ -463,8 +471,7 @@ internal sealed partial class KeePassInterop
     }
 
     // The cause is named, not merely kept as an inner exception nobody prints: the disk is full, the file is open in KeePassXC, permissions changed.
-    private VaultException CouldNotSave(Exception ex) =>
-        new($"Could not save '{_database.IOConnectionInfo.Path}': {ex.Message}", ex);
+    private static VaultNotSavedException CouldNotSave(Exception ex) => new(VaultNotSavedException.WhyOf(ex), ex);
 
     /// <summary>Sleeps after a refused save attempt, <see cref="SaveRetryDelayMilliseconds"/> times its number, on <paramref name="clock"/>.</summary>
     internal static void SleepAfter(int attempt, TimeProvider clock)

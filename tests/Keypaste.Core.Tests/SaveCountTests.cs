@@ -43,7 +43,7 @@ public sealed class SaveCountTests : IDisposable
             Assert.Equal(2, vault.SaveCount);
 
             vault.AddEntry(new VaultEntry { Title = "failed", Password = "f", GroupPath = "work" });
-            Assert.Throws<VaultException>(() => vault.SaveWaiting(
+            Assert.Throws<VaultNotSavedException>(() => vault.SaveWaiting(
                 waitBetweenAttempts: _ => { }, attempts: 1, duringAttempt: _ => throw new IOException("held")));
             vault.Save();
             Assert.Equal(3, vault.SaveCount);

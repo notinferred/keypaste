@@ -204,6 +204,11 @@ public sealed partial class SessionAuthority
             return Refused(plan.Method, plan.Refusal ?? "refused");
         }
 
+        if (plan.UseOnce != UseOnceOffer.Offered && suggestions.Count == 0 && vault.WriteBlock is { } block)
+        {
+            return Refused(AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so no value can be saved for it");
+        }
+
         var prompt = ValuePrompt.ForAgent(request.ClientName, label, survey.Project, survey.Stage, survey.Variable, survey.Item, request.Reason) with
         {
             Suggestions = suggestions,

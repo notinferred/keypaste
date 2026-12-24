@@ -219,10 +219,13 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - New vaults are KDBX4 with Argon2d at 2 iterations, 64 MiB and parallelism 2, pinned in `src/Keypaste.Core/KdbxFormat.cs` rather than taken from KeePassLib's defaults. keypaste writes no cryptography of its own and reaches the format only through `src/Keypaste.Core/Internal/`.
 - Unreleased: a vault an earlier keypaste used is upgraded once to the current format version, after you agree in the app or a terminal, or unasked where no one can be asked or no keypaste saved it before; the save that upgrades it first keeps a copy of the file as it was, `<vault>.kdbx.backups/<vault>.<time>.kept.kdbx`, for four weeks. A command that can't write the vault refuses rather than open it unconverted, and a vault with a newer format version than the build's is refused.
 - 1.0.0: unlocking warns, and still opens the vault, when the file has a lower save count than the copy this computer's keypaste last opened or saved, as putting an older copy back leaves it. keypaste's own restore doesn't warn [T-26].
+- Unreleased: a vault whose file is marked read-only is never replaced, by the app, a lock, the command line, an agent, a browser or a restore, though replacing a file needs only its folder's permission. That covers a file no account may write, Finder's Locked box, Windows' read-only attribute, a file made immutable on Linux or macOS, and a folder or disk that can't be written; keypaste reads the mark just before it replaces the file, so running as an administrator or root doesn't get past it. Such a vault opens to read, and values are released from it under the same rules: whatever opening it would have converted and saved, such as the type of a field another program added, is worked out in memory instead, so its answers are the ones the same file gives when it can be saved [T-90].
 
 **Limits**
 
 - A copy whose count isn't lower, a vault keypaste hasn't saved yet, a first open on a computer and a deleted home record go unnoticed [T-26].
+- While a vault is read-only, an Always allow kept as a rule can't be taken away or tightened, nor a folder's allow or a browser's pairing, since each change is counted in the vault: it goes on releasing until the vault locks, and again after the next unlock. Lock the vault to stop it, and make the file writable to take it away. An Always allow held only until the lock can still be ended (unreleased) [T-90].
+- A read-only mark keeps keypaste from the file, not any other program, and a mark put on in the instant between keypaste's last look and the replacement is too late. A file you may not write but another account may, as in a shared folder, is saved as before where the folder allows it (unreleased) [T-90].
 - A copied vault can be guessed offline without limit [T-20].
 - After a password or key file change, older copies and backups still open with the old credentials; delete them.
 - A lost key file or YubiKey can't be recovered [T-27] [T-37].
@@ -370,3 +373,4 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 [T-86]: THREATS.md#t-86--a-fields-type-changed-outside-this-computers-app
 [T-87]: THREATS.md#t-87--a-file-variable-served-to-a-run
 [T-88]: THREATS.md#t-88--a-reference-reaches-another-items-value
+[T-90]: THREATS.md#t-90--keypaste-replaces-a-file-the-person-marked-read-only

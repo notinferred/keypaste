@@ -34,7 +34,7 @@ Out of scope: same-user attackers reading unlocked memory, audit records and key
 | The person's decision at a prompt | T-2, T-11, T-41, T-56, T-81, T-85 |
 | The audit log as evidence | T-5, T-6, T-16, T-53 |
 | Agents' rules, and the folders this computer allowed | T-3, T-15, T-36, T-41, T-76, T-82, T-85, T-86 |
-| The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79 |
+| The vault's contents and its newest state | T-26, T-29, T-43, T-54, T-57, T-79, T-90 |
 | Logins released to or saved from a browser, and browser pairings | T-48 to T-50, T-58 to T-60, T-68 to T-70, T-80 |
 | Share links, launch passes and the keypaste account, and the withdrawn scoped tokens | T-32 to T-34, T-42, T-62 |
 | That a download is its tagged source, and an update the developer's | T-9, T-21, T-67 |
@@ -685,6 +685,16 @@ A variable two items in a stage hold with different values is not refused outrig
 **Status.** 1.0.0.
 
 **Protected by.** [A standard KeePass file](docs/security-features.md#a-standard-keepass-file).
+
+### T-90 — keypaste replaces a file the person marked read-only
+
+**Threat.** Someone marks a vault's file read-only to keep it as it is, such as an archive or a copy others rely on. A save writes a new file and moves it into the old one's place, which needs only the folder's permission, so the mark alone stops nothing.
+
+**Mitigation.** One check in Core reads the marks at every save, a second time just before the file is replaced, and at a restore: no write permission for any account, Finder's Locked box, Windows' read-only attribute, an immutable file, and a folder or disk that can't be written. A marked file is refused with its reason and nothing half done, whether a person, a command, an agent or a browser asked, and use counts and seen types are left out. The mark is read from the file, not from what the account may do, so an administrator or root is refused too.
+
+**Limit.** Another program can still replace the file, and a mark put on between the last look and the replacement is too late. A file this account may not write but another may is no mark: it is saved where the folder allows it, so a vault shared by several accounts goes on working. While the vault is read-only, an Always allow kept as a rule can't be taken away or tightened, nor a folder's allow or a browser's pairing, since each change is counted in the vault: it goes on releasing until the vault locks, and again after the next unlock. Locking the vault stops it, and making the file writable lets it be taken away. A network or cloud folder that shows no marks is refused only when the save itself fails.
+
+**Status.** Unreleased; keypaste 1.0.2 and earlier replaced a file marked read-only on macOS and Linux.
 
 ### T-27 — Naming a keyfile tells the machine where the second factor is
 

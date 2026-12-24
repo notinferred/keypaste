@@ -40,7 +40,8 @@ public sealed partial class SessionEditor
             return Refused(AuditMethod.VaultLocked, "the vault is locked");
         }
 
-        if (Unsaveable(vault) is { } unsaveable)
+        // A link is ended whether or not the vault can forget it.
+        if ((edit is RevokeShare ? Differing(vault) : Unsaveable(vault)) is { } unsaveable)
         {
             return unsaveable;
         }
@@ -209,7 +210,9 @@ public sealed partial class SessionEditor
     }
 
     /// <summary>Why the vault can't take a terminal's change now, before anyone is asked, or null when it can.</summary>
-    private static EditReply? Unsaveable(Vault vault) => vault.SaveState().Status switch
+    private static EditReply? Unsaveable(Vault vault) => vault.WriteBlock is { } block ? Refused(AuditMethod.Failed, $"{VaultWriteBlocks.Why(block)}, so nothing was changed") : Differing(vault);
+
+    private static EditReply? Differing(Vault vault) => vault.SaveState().Status switch
     {
         VaultSaveStatus.ChangedOnDisk => Refused(AuditMethod.VaultChanged, "another program changed the vault since it was opened here; reload it there first, then try again"),
         VaultSaveStatus.Unsaved => Refused(AuditMethod.VaultChanged, "the vault holds a change that is not saved yet; try again once it is"),
