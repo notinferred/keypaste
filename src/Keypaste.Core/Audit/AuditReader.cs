@@ -119,6 +119,9 @@ public sealed record AuditEntry
     /// <remarks>Its list is empty when <see cref="AuditShown.SameAs"/> names a line not read with it; <see cref="AuditReader.WithEarlierLists"/> fills it in.</remarks>
     public AuditShown? Shown { get; init; }
 
+    /// <summary>On a listing the bridge says it asked for only to find which vault holds an item, the items it was sent, read as <see cref="Shown"/> is; otherwise null.</summary>
+    public AuditShown? Located { get; init; }
+
     /// <summary>The command a run line names, sanitized, or empty.</summary>
     public string Command { get; init; } = string.Empty;
 
@@ -432,7 +435,7 @@ public static class AuditReader
     {
         ArgumentNullException.ThrowIfNull(entries);
 
-        if (!entries.Any(entry => entry.Shown?.SameAs is not null))
+        if (!entries.Any(entry => (entry.Shown ?? entry.Located)?.SameAs is not null))
         {
             return entries;
         }
@@ -440,16 +443,17 @@ public static class AuditReader
         var lists = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         var resolved = new List<AuditEntry>(entries.Count);
 
+        AuditShown? Whole(AuditShown? list) =>
+            list is { SameAs: { } earlier } && lists.TryGetValue(earlier, out var items) ? list with { Items = items } : list;
+
         foreach (var entry in entries)
         {
-            if (entry.Shown is { Items.Count: > 0 } whole && entry.Request.Length > 0)
+            if ((entry.Shown ?? entry.Located) is { Items.Count: > 0 } whole && entry.Request.Length > 0)
             {
                 lists[entry.Request] = whole.Items;
             }
 
-            resolved.Add(entry.Shown is { SameAs: { } earlier } shown && lists.TryGetValue(earlier, out var items)
-                ? entry with { Shown = shown with { Items = items } }
-                : entry);
+            resolved.Add(entry with { Shown = Whole(entry.Shown), Located = Whole(entry.Located) });
         }
 
         return resolved;
@@ -588,7 +592,8 @@ public static class AuditReader
             Request = Text(root, "request"),
             Decided = DeciderOf(root, sanitized),
             Items = Items(root, sanitized),
-            Shown = ShownOf(root, sanitized),
+            Shown = ShownOf(root, "shown", sanitized),
+            Located = ShownOf(root, "located", sanitized),
             Command = Text(root, "command"),
             Summary = SummaryOf(root),
             Removal = RemovalOf(root),
@@ -608,9 +613,9 @@ public static class AuditReader
         return new AuditDecider(kind, rule.Length > 0 ? rule : null, name.Length > 0 ? name : null);
     }
 
-    private static AuditShown? ShownOf(JsonElement root, Dictionary<string, string> sanitized)
+    private static AuditShown? ShownOf(JsonElement root, string name, Dictionary<string, string> sanitized)
     {
-        if (!root.TryGetProperty("shown", out var shown) || shown.ValueKind != JsonValueKind.Object)
+        if (!root.TryGetProperty(name, out var shown) || shown.ValueKind != JsonValueKind.Object)
         {
             return null;
         }

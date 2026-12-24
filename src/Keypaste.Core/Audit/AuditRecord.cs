@@ -553,6 +553,9 @@ public sealed record AuditRecord
     /// <summary>On a listing or a search that was answered, the items its reply showed; otherwise null.</summary>
     public AuditShown? Shown { get; init; }
 
+    /// <summary>On a listing the bridge asked for only to find which vault holds an item, the items it was sent; the agent was shown none of them. Otherwise null.</summary>
+    public AuditShown? Located { get; init; }
+
     /// <summary>The command a run started or asked to, one line, at most <see cref="CommandLength"/> characters, or null.</summary>
     /// <remarks>Its full argv is <see cref="CommandSha256"/>, so a tail past the cut is still committed to.</remarks>
     public string? Command { get; init; }

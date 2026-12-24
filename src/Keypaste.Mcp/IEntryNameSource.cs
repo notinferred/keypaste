@@ -125,7 +125,8 @@ internal interface IEntryNameSource
     /// <summary>Reads every entry name the vault holds.</summary>
     /// <param name="cancellationToken">Cancelled when the answer is no longer wanted.</param>
     /// <returns>The names, or a refusal.</returns>
-    ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken);
+    /// <param name="locates">Whether the names only find which vault holds an item and none is shown to the agent.</param>
+    ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken, bool locates = false);
 
     /// <summary>Searches the items the vault may show.</summary>
     /// <param name="query">What to search for, already checked to be within its bounds.</param>
@@ -160,10 +161,10 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
     internal IEntryNameSource Waiting() => new ApproverEntryNameSource(approver, options, vault, waits: true);
 
     /// <inheritdoc/>
-    public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken)
+    public async ValueTask<EntryNameListing> ListAsync(CancellationToken cancellationToken, bool locates = false)
     {
         var (reply, outcome, refusal) = await approver
-            .ListAsync(new NamesRequest(options.Exposure.Globs) { ClientLabel = options.ClientLabel, Waits = waits }, cancellationToken, waits)
+            .ListAsync(new NamesRequest(options.Exposure.Globs) { ClientLabel = options.ClientLabel, Waits = waits, Locates = locates }, cancellationToken, waits)
             .ConfigureAwait(false);
 
         var answer = reply is null ? (Answer?)null : new Answer(reply.VaultUnlocked, reply.Refusal, reply.Session, reply.Recorded);

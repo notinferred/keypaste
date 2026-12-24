@@ -402,9 +402,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             ? AuditClient.Of(AuditActor.Agent, attached.Name, attached.Version, attached.Label)
             : AuditClient.UnnamedAgent;
 
-        AuditRecord LineOf(NamesReply reply) =>
+        NamesReply Answer(NamesReply reply) => _recorder.Recorded(
+            reply,
             reply.VaultUnlocked
-                ? RequestRecords.Listed(client, reply.Names, request.Exposure, reply.Session, VaultNamed(request.Vault))
+                ? RequestRecords.Listed(client, reply.Names, request.Exposure, reply.Session, VaultNamed(request.Vault), request.Locates)
                 : RequestRecords.Listing(
                     client,
                     AuditDecision.Denied,
@@ -412,15 +413,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                     reply.Reason,
                     request.Exposure,
                     reply.Session,
-                    VaultNamed(request.Vault));
-
-        // A listing whose items one line could not name is cut to those it can, and says it is not complete.
-        NamesReply Nameable(NamesReply reply) =>
-            AuditLog.ItemsThatFit(LineOf(reply)) is var most && reply.Names.Count > most
-                ? reply with { Names = [.. reply.Names.Take(most)], Complete = false }
-                : reply;
-
-        NamesReply Answer(NamesReply reply) => _recorder.Recorded(reply, LineOf(reply));
+                    VaultNamed(request.Vault)));
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -447,7 +440,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             reply = new NamesReply(false, [], _lockedReason, true) { Refusal = AuditMethod.VaultLocked };
         }
 
-        return Answer(Nameable(ApproverProtocol.Fitted(reply with { Session = request.Session, Recorded = true })));
+        return Answer(ApproverProtocol.Fitted(reply with { Session = request.Session, Recorded = true }));
     }
 
     /// <inheritdoc/>
@@ -1599,7 +1592,10 @@ public sealed partial class SessionAuthority : IApproverHandler
         if (!rules.Runs(request.ClientLabel))
         {
             environments.Narrate?.Invoke($"refused a run for {ConnectedClient.Named(request.ClientLabel, request.ClientName)}: run is off for it on this computer");
-            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "run is off for this agent; a person turns it on in the app's Agents, or with keypaste agents set");
+            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "run is off for this agent; a person turns it on in the app's Agents, or with keypaste agents set") with
+            {
+                Decided = request.ClientLabel is { } label && rules.RunFor(label) is false ? AuditDecider.OfNamedRule($"runs for {label}") : AuditDecider.Default,
+            };
         }
 
         EnvReferenceDocument? document = null;
@@ -1722,6 +1718,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             if (decisions.FirstOrDefault(entry => !FieldRelease.ReachesRun(entry.Decided.Type)) is { Field: { } unreleased } held)
             {
                 (refused, refusedMethod) = ($"{unreleased} is a {FieldTypes.Word(held.Decided.Type)}, which a run does not receive yet", AuditMethod.Blocked);
+                decider = AuditDecider.Default;
                 return false;
             }
 

@@ -6,7 +6,8 @@ namespace Keypaste.Core.Audit;
 public sealed record AuditShown(int Count)
 {
     /// <summary>The fewest items a list repeated the same day is named rather than written again.</summary>
-    internal const int LongList = 20;
+    /// <remarks>More than one search can show with its links, so only a listing's line ever names another's list.</remarks>
+    internal const int LongList = 250;
 
     /// <summary>Each item's UUID as hex, the ones found before the ones only linked to them; empty when the writer was not told them.</summary>
     public IReadOnlyList<string> Items { get; init; } = [];

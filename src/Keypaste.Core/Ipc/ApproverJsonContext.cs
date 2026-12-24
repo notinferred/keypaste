@@ -78,6 +78,7 @@ internal sealed class NamesRequestFrame(NamesRequest request)
     public IReadOnlyList<string> Exposure => request.Exposure;
     public string? ClientLabel => request.ClientLabel;
     public bool? Waits => request.Waits ? null : false;
+    public bool? Locates => request.Locates ? true : null;
 }
 
 internal sealed class NamesReplyFrame(NamesReply reply)

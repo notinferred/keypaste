@@ -286,7 +286,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
     /// <summary>Lists every vault, noting what each showed, and returns those that could not be read whole.</summary>
     private async Task<List<VaultRoute>> LookAsync(CancellationToken cancellationToken)
     {
-        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken), cancellationToken, waits: false).ConfigureAwait(false);
+        var listings = await EachAsync(Routes, names => names.ListAsync(cancellationToken, locates: true), cancellationToken, waits: false).ConfigureAwait(false);
 
         foreach (var (route, listing) in listings.Where(each => each.Listing.Availability == VaultAvailability.Available))
         {

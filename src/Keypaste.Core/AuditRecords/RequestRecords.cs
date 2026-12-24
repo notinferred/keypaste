@@ -92,17 +92,24 @@ public static class RequestRecords
     /// <param name="exposure">The globs the asking bridge was configured to expose.</param>
     /// <param name="session">The unlocked session that answered, or null.</param>
     /// <param name="vault">The vault's identity key, or null when none was named.</param>
+    /// <param name="locates">Whether the bridge asked only to find which vault holds an item, so the agent is shown none of them.</param>
     /// <returns>The record to append, listing the entries by ID and never by name.</returns>
     public static AuditRecord Listed(
         AuditClient client,
         IReadOnlyList<ListedEntry> names,
         IReadOnlyList<string> exposure,
         string? session,
-        string? vault)
+        string? vault,
+        bool locates = false)
     {
         ArgumentNullException.ThrowIfNull(names);
 
-        return Listed(client, names.Count, exposure, session, vault) with { Shown = AuditShown.Of([.. names.Select(entry => entry.Name)]) };
+        var items = AuditShown.Of([.. names.Select(entry => entry.Name)]);
+        var line = Listed(client, names.Count, exposure, session, vault);
+
+        return locates
+            ? line with { Reason = Invariant($"read {names.Count} item names to find which vault holds an item"), Shown = null, Located = items }
+            : line with { Shown = items };
     }
 
     /// <summary>The line for an agent's search, naming what it searched for and never what it found.</summary>

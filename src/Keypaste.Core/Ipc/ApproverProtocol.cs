@@ -485,12 +485,13 @@ public static partial class ApproverProtocol
                 || !TryString(root, "vault", out var vault)
                 || !TryString(root, "session", out var session)
                 || !TryStrings(root, "exposure", out var exposure)
-                || !TryWaits(root, out var waits))
+                || !TryWaits(root, out var waits)
+                || !TryLocates(root, out var locates))
             {
                 return false;
             }
 
-            request = new NamesRequest(exposure) { ClientLabel = Optional(root, "client_label"), Vault = vault, Session = session, Waits = waits };
+            request = new NamesRequest(exposure) { ClientLabel = Optional(root, "client_label"), Vault = vault, Session = session, Waits = waits, Locates = locates };
             return true;
         }
     }
@@ -890,6 +891,12 @@ public static partial class ApproverProtocol
     {
         waits = true;
         return !root.TryGetProperty("waits", out _) || TryBoolean(root, "waits", out waits);
+    }
+
+    private static bool TryLocates(JsonElement root, out bool locates)
+    {
+        locates = false;
+        return !root.TryGetProperty("locates", out _) || TryBoolean(root, "locates", out locates);
     }
 
     private static bool TryOptionalStrings(JsonElement root, string name, out IReadOnlyList<string>? values)
