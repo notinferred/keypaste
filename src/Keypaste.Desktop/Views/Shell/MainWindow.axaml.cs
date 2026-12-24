@@ -87,12 +87,14 @@ internal sealed partial class MainWindow : Window
             },
             RoutingStrategies.Tunnel);
 
+        _macButtons = MacWindowButtons.Of(this);
         ApplyZoom();
         InterfaceZoom.Changed += ApplyZoom;
         Closed += (_, _) =>
         {
             _closed = true;
             InterfaceZoom.Changed -= ApplyZoom;
+            _macButtons?.Forget();
         };
 
         Opened += (_, _) =>
@@ -251,6 +253,7 @@ internal sealed partial class MainWindow : Window
     private void ApplyZoom()
     {
         ExtendClientAreaTitleBarHeightHint = WindowChrome.TitleBarHeight * InterfaceZoom.Factor;
+        CentreMacButtons();
         var minimum = HoldMinimum();
 
         if (WindowState != WindowState.Normal || (Width >= minimum.Width && Height >= minimum.Height))
@@ -268,9 +271,18 @@ internal sealed partial class MainWindow : Window
         Height = Math.Max(Height, minimum.Height);
     }
 
+    private void CentreMacButtons() =>
+        _macButtons?.Centre(WindowChrome.TitleBarRoom * InterfaceZoom.Factor, WindowChrome.BarPad, FlowDirection);
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+
+        // Full screen gives the buttons back to macOS, and leaving it takes them again.
+        if (change.Property == FlowDirectionProperty || change.Property == WindowStateProperty)
+        {
+            CentreMacButtons();
+        }
 
         if (change.Property == ActualTransparencyLevelProperty)
         {
@@ -354,6 +366,7 @@ internal sealed partial class MainWindow : Window
     private (PixelPoint Position, Size Size)? _normal;
     private WindowMode _mode;
     private bool _closed;
+    private readonly MacWindowButtons? _macButtons;
 
     private void OnGotFocus(object? sender, FocusChangedEventArgs e)
     {
