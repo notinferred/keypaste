@@ -1,5 +1,4 @@
 using Keypaste.Core;
-using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 
@@ -33,7 +32,6 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
         "This item changed since its history was read. The list has been refreshed — choose again.";
 
     private readonly AppVaultSession _session;
-    private readonly ClipboardCountdown _clipboard;
     private readonly EntryDetailViewModel _owner;
     private readonly Action<EntryName> _restored;
 
@@ -43,17 +41,14 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
     internal EntryHistoryViewModel(
         AppVaultSession session,
-        ClipboardCountdown clipboard,
         EntryDetailViewModel owner,
         Action<EntryName> restored)
     {
         ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(restored);
 
         _session = session;
-        _clipboard = clipboard;
         _owner = owner;
         _restored = restored;
 
@@ -275,7 +270,7 @@ internal sealed partial class EntryHistoryViewModel : ObservableObject, IDisposa
 
         if (_owner.Leaving(fill, $"The password from {row.When}", "copied") is { } password)
         {
-            await _owner.CopyCountedAsync(_clipboard, () => _clipboard.CopyAsync(password, $"Password from {row.When}")).ConfigureAwait(true);
+            await _owner.CopyCountedAsync(() => _owner.Clipboard.CopyAsync(password, $"Password from {row.When}")).ConfigureAwait(true);
         }
     }
 

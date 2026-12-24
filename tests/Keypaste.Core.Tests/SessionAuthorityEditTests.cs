@@ -79,18 +79,7 @@ public sealed class SessionAuthorityEditTests : IDisposable
 
         BeforeApply?.Invoke();
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        if (FailSaveWith is { } failure)
-        {
-            return failure;
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply, FailSaveWith);
     }
 
     [Fact]

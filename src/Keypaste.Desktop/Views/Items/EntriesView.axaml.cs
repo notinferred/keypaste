@@ -297,7 +297,8 @@ internal sealed partial class EntriesView : UserControl
 
         if (_entries is not null)
         {
-            _entries.Chosen = [.. _rows.SelectedItems?.OfType<EntryRow>() ?? []];
+            // Rows replaced inside a click, as closing New item's form does, leave SelectedItems short of what the selection holds.
+            _entries.Chosen = [.. _rows.Selection.SelectedItems.OfType<EntryRow>()];
         }
     }
 

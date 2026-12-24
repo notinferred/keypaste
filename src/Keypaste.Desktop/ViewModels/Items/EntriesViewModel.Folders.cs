@@ -209,7 +209,7 @@ internal sealed partial class EntriesViewModel
 
         CloseOtherForms();
         var note = SightNote(moving, groupPath);
-        var write = await session.WriteOrTakeBackAsync(
+        var write = await session.WriteAsync(
             vault =>
             {
                 // Every refusal is found before anything moves, so a move is all or none; two items of one title cannot share the folder.
