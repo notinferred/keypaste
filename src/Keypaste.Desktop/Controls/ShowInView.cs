@@ -68,7 +68,7 @@ internal sealed class ShowInView : AvaloniaObject
 
     private static void ScrollWhenShown(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == Visual.IsVisibleProperty && change.NewValue is true && sender is Control control)
+        if (change.Property == Visual.IsVisibleProperty && change.NewValue is true && sender is Control control && !GroupedRowsInView.IsReturning(control))
         {
             Dispatcher.UIThread.Post(() => BringInWithWhatItFollows(control), DispatcherPriority.Loaded);
         }
@@ -93,7 +93,7 @@ internal sealed class ShowInView : AvaloniaObject
 
     private static void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
-        if (change.Property == Visual.IsVisibleProperty && change.NewValue is true && sender is Control control)
+        if (change.Property == Visual.IsVisibleProperty && change.NewValue is true && sender is Control control && !GroupedRowsInView.IsReturning(control))
         {
             Reveal(control);
         }
@@ -102,7 +102,7 @@ internal sealed class ShowInView : AvaloniaObject
     // A form in a row that a list rebuilt is shown from the start, with no change of visibility to hear.
     private static void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
     {
-        if (sender is Control { IsVisible: true } control)
+        if (sender is Control { IsVisible: true } control && !GroupedRowsInView.IsReturning(control))
         {
             Reveal(control);
         }

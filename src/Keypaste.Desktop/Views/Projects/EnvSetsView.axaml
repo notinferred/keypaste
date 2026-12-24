@@ -513,11 +513,13 @@
                         <ctl:GroupedRows>
                           <ItemsControl Name="VariableRows" Button.Click="OnVariableRowPressed" ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
                             <ItemsControl.ItemsPanel>
-                              <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                              <ItemsPanelTemplate><ctl:GroupedRowsInView /></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:EnvKeyRow">
-                                <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}">
+                                <ctl:FieldRow Classes="item-field variable-row mono-label mono-value" Label="{Binding DisplayKey}"
+                                              AutomationProperties.PositionInSet="{Binding $parent[ContentPresenter].(AutomationProperties.PositionInSet)}"
+                                              AutomationProperties.SizeOfSet="{Binding $parent[ContentPresenter].(AutomationProperties.SizeOfSet)}">
                                   <Panel VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}">
                                     <ContentControl Content="{Binding Variable}" IsVisible="{Binding HasVariable}" ClipToBounds="False">
                                       <ContentControl.ContentTemplate>

@@ -102,8 +102,10 @@ internal sealed partial class EnvSetsView : UserControl
             return;
         }
 
-        this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => row.DataContext is EnvKeyRow key && key.Key == _project?.MendedKey)?
-            .GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true })?.Focus();
+        var rows = this.GetVisualDescendants().OfType<ItemsControl>().First(list => list.Name == "VariableRows");
+        var mended = _project?.Rows.ToList().FindIndex(row => row.Key == _project.MendedKey) ?? -1;
+        rows.ScrollIntoView(mended);
+        rows.ContainerFromIndex(mended)?.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true })?.Focus();
     }
 
     private void OnVariableRowPressed(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

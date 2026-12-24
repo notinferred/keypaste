@@ -132,7 +132,7 @@ internal sealed partial class EnvProjectViewModel
         ReturnTo(variable.Key);
     }
 
-    private void ReturnTo(string key)
+    internal void ReturnTo(string key)
     {
         MendedKey = key;
         OnPropertyChanged(nameof(MendedKey));

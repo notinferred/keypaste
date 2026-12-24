@@ -68,7 +68,7 @@ internal sealed class Announcer : AvaloniaObject
     // Later than layout: a row's binding and its window's opening both arrive before its window has live text to change.
     private static void Queue(Control control)
     {
-        if (string.IsNullOrWhiteSpace(GetSays(control)) || control.GetValue(_isQueuedProperty))
+        if (string.IsNullOrWhiteSpace(GetSays(control)) || control.GetValue(_isQueuedProperty) || GroupedRowsInView.IsReturning(control))
         {
             return;
         }
