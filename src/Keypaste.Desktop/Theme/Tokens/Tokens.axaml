@@ -430,6 +430,7 @@
   <!-- A boxed table's row whose value runs to more than one line, 9 above and below it. -->
   <Thickness x:Key="KpTableTallRowPad">14,9,12,9</Thickness>
   <Thickness x:Key="KpTallValueMargin">8,9,0,10</Thickness>
+  <Thickness x:Key="KpWideTallRowPad">0,10</Thickness>
   <!-- A line under a boxed table, 8 below it with the section's 6. -->
   <Thickness x:Key="KpTableNoteMargin">0,2,0,0</Thickness>
   <x:Double x:Key="KpCellActionGap">4</x:Double>
