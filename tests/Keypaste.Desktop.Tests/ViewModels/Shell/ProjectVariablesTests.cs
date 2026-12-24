@@ -340,6 +340,107 @@ public sealed class ProjectVariablesTests : IDisposable
         Assert.Equal(("billing", "prod"), (project.Name, project.SelectedProfile));
     }
 
+    /// <summary>A project or stage renamed in Projects is what the item's page and its Details then say.</summary>
+    [Fact]
+    public async Task A_renamed_project_and_stage_are_what_its_page_says()
+    {
+        using var shell = Shell();
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        item = item with { Uuid = _personal.Unlocked!.EntryUuid(item) };
+        shell.OpenEntry(item, _personal);
+        Assert.Equal("billing › prod", Items(shell).Detail!.StageLine);
+        Items(shell).Detail!.Environments[0].OpenCommand!.Execute(null);
+
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        project.BeginRenameCommand.Execute(null);
+        project.RenameTo = "payments";
+        await project.ConfirmRenameCommand.ExecuteAsync(null);
+        project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+        project.Columns.Single(column => column.Name == "prod").Rename!.Execute(null);
+        project.StageRenameTo = "live";
+        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+
+        shell.OpenEntry(item, _personal);
+        var page = Items(shell).Detail!;
+        Assert.Equal("payments › live", page.StageLine);
+        Assert.Equal(["payments › live"], page.ProjectLines.Cast<EnvironmentRow>().Select(line => line.Stage));
+        Assert.Equal("payments › live", Items(shell).Selected!.BelowLine);
+    }
+
+    /// <summary>The same when the file changed under the open item, as a merge from another computer does.</summary>
+    [Fact]
+    public void A_rename_merged_while_its_page_is_open_is_what_the_page_then_says()
+    {
+        using var shell = Shell();
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        shell.OpenEntry(item with { Uuid = _personal.Unlocked!.EntryUuid(item) }, _personal);
+
+        WriteUnder(shell, _personal, vault => ProjectRename.Preview(vault, "billing", "payments").TryApply(vault, out _) && StageRename.Preview(vault, "payments", "prod", "live").TryApply(vault, out _));
+
+        var page = Items(shell).Detail!;
+        Assert.Equal("payments › live", page.StageLine);
+        Assert.Equal(["payments › live"], page.ProjectLines.Cast<EnvironmentRow>().Select(line => line.Stage));
+    }
+
+    /// <summary>A variable whose page was open goes to Trash with its stage or project, and Items opens on no page of it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_variable_open_when_its_stage_or_project_goes_is_closed(bool wholeProject)
+    {
+        using var shell = Shell();
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        item = item with { Uuid = _personal.Unlocked!.EntryUuid(item) };
+        shell.OpenEntry(item, _personal);
+        Items(shell).Detail!.Environments[0].OpenCommand!.Execute(null);
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+
+        (wholeProject ? project.BeginDeleteCommand : project.Columns.Single(column => column.Name == "prod").Remove!).Execute(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        Assert.Equal(wholeProject, Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject is null);
+        Assert.Equal(!wholeProject, shell.Projects.Any(row => row.Name == "billing"));
+        Assert.DoesNotContain("API_TOKEN (2)", Titles(All(shell)));
+        Assert.Null(Items(shell).Detail);
+        Assert.Contains(_personal.Unlocked!.ReadRecycled(), gone => gone.Title == "API_TOKEN (2)");
+    }
+
+    /// <summary>The same when it goes under its open page, as a merge from another computer does.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_stage_or_project_merged_away_closes_its_open_variable(bool wholeProject)
+    {
+        using var shell = Shell();
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        shell.OpenEntry(item with { Uuid = _personal.Unlocked!.EntryUuid(item) }, _personal);
+
+        WriteUnder(shell, _personal, vault => wholeProject ? ProjectDeletion.Preview(vault, "billing").TryApply(vault, out _) : StageRemoval.Preview(vault, "billing", "prod").TryApply(vault, out _));
+
+        Assert.Null(Items(shell).Detail);
+        Assert.Null(Items(shell).Selected);
+    }
+
+    /// <summary>A variable kept for what references it is in no project any more, so All items is where it is found.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_variable_kept_when_its_stage_or_project_goes_enters_All_items(bool wholeProject)
+    {
+        var item = new EntryName("env/billing", "API_TOKEN (2)");
+        Write(_personal, vault => vault.SetFields(new EntryName("Work", "github"), [new FieldWrite("KEY", FieldReferences.To(item with { Uuid = vault.EntryUuid(item) }, "API_TOKEN"))]));
+        using var shell = Shell();
+        shell.OpenEntry(item with { Uuid = _personal.Unlocked!.EntryUuid(item) }, _personal);
+        Items(shell).Detail!.Environments[0].OpenCommand!.Execute(null);
+        var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
+
+        (wholeProject ? project.BeginDeleteCommand : project.Columns.Single(column => column.Name == "prod").Remove!).Execute(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+
+        Assert.Equal(["API_TOKEN (2)", "example", "github"], Titles(All(shell)));
+    }
+
     /// <summary>A note changes a variable's kind, never what it is, and each stage it is in is listed as its project orders them.</summary>
     [Fact]
     public void A_variable_in_several_stages_lists_each_even_with_a_note()
@@ -386,7 +487,7 @@ public sealed class ProjectVariablesTests : IDisposable
         {
             items.Selected = items.Rows.Single(row => row.Title == title);
             Assert.Equal($"Move {title} (2 stages in billing) to…", items.MoveTitle);
-            Assert.Equal($"Delete {title} (2 stages in billing) for good?", items.DeletePrompt);
+            Assert.Equal($"Delete {title} (2 stages in billing) forever?", items.DeletePrompt);
         }
     }
 
@@ -519,7 +620,7 @@ public sealed class ProjectVariablesTests : IDisposable
             items.Selected = items.Rows.Single(row => row.Title == title);
             Assert.Equal(title, items.Detail!.DisplayTitle);
             Assert.Equal($"Move {title} (billing › dev) to…", items.MoveTitle);
-            Assert.Equal($"Delete {title} (billing › dev) for good?", items.DeletePrompt);
+            Assert.Equal($"Delete {title} (billing › dev) forever?", items.DeletePrompt);
         }
 
         await items.DeleteCommand.ExecuteAsync(null);

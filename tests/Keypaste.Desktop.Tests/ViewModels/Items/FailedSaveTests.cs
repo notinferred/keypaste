@@ -540,6 +540,69 @@ public sealed class FailedSaveTests : IDisposable
         await saving;
     }
 
+    /// <summary>Several items deleted forever, or restored, are all back in Trash when the save fails, and the screen says why; the answer can be given again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Several_Trash_items_whose_save_failed_all_stay_in_Trash(bool erases)
+    {
+        string[] titles = ["a", "b", "c"];
+        Assert.Equal(WriteOutcome.Saved, _session.Write(
+            vault =>
+            {
+                foreach (var title in titles)
+                {
+                    vault.AddEntry(new VaultEntry { Title = title, Password = "kept" });
+                    vault.RemoveEntry(new EntryName(string.Empty, title));
+                }
+
+                return true;
+            },
+            made => made).Outcome);
+        _session.Lock(VaultLockReason.Manual);
+        Unlock();
+        Directory.Delete(Backups, recursive: true);
+        using var trash = new TrashViewModel(_session, _countdown);
+        trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
+        trash.Selected = trash.Rows[0];
+        var before = Shape();
+        var restore = Break();
+
+        await ActAsync();
+
+        Assert.NotNull(trash.Error);
+        Assert.Null(trash.Notice);
+        Assert.Equal(3, trash.Rows.Count);
+        Assert.Equal(before, Shape());
+        Assert.Equal(before, OpenShape());
+
+        restore();
+        ChangeSomethingElse();
+        Assert.Contains("trash 3", Shape(), StringComparison.Ordinal);
+
+        await ActAsync();
+
+        Assert.Null(trash.Error);
+        Assert.Contains("trash 0", Shape(), StringComparison.Ordinal);
+        Assert.Equal(erases ? 1 : 4, OnDisk().Count);
+
+        async Task ActAsync()
+        {
+            if (!erases)
+            {
+                await trash.RestoreCommand.ExecuteAsync(null);
+                return;
+            }
+
+            if (!trash.IsConfirming)
+            {
+                trash.PurgeCommand.Press();
+            }
+
+            await trash.ConfirmPurgeCommand.ExecuteAsync(null);
+        }
+    }
+
     // One line for each item outside the folder the unrelated save writes to: its own values, its tags, its attachments, its revisions and whether it is left out.
     private static string Shape(Vault vault) => string.Join('\n', vault.ReadEntries()
         .Where(entry => entry.GroupPath != "elsewhere")

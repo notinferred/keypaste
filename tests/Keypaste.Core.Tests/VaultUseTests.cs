@@ -52,7 +52,7 @@ public sealed class VaultUseTests : IDisposable
         Assert.Equal(bytes, File.ReadAllBytes(VaultPath));
         Assert.Equal(SavedRead.Current, vault.ReadSaved(out _));
 
-        Assert.True(vault.SaveUses(TestContext.Current.CancellationToken));
+        Assert.True(vault.SaveUses());
         Assert.False(vault.UsesPending);
         Read(entry => Assert.Equal((CopiedAt.AddMinutes(1).UtcDateTime, 2UL, 0u), (entry.LastAccessTime, entry.UsageCount, entry.History.UCount)));
     }
@@ -64,12 +64,12 @@ public sealed class VaultUseTests : IDisposable
         var bytes = File.ReadAllBytes(VaultPath);
 
         Assert.False(vault.UsesPending);
-        Assert.False(vault.SaveUses(TestContext.Current.CancellationToken));
+        Assert.False(vault.SaveUses());
         Assert.Equal(bytes, File.ReadAllBytes(VaultPath));
 
         Assert.True(vault.UpdateEntry(new VaultEntry { Title = "stripe", GroupPath = "work", Password = "edited" }));
         Assert.True(vault.CountUse(_stripe, CopiedAt));
-        Assert.False(vault.SaveUses(TestContext.Current.CancellationToken));
+        Assert.False(vault.SaveUses());
         Assert.Equal(bytes, File.ReadAllBytes(VaultPath));
     }
 
@@ -135,7 +135,7 @@ public sealed class VaultUseTests : IDisposable
         using (var vault = ClaimedVault.Open(VaultPath, _password, _clock))
         {
             Assert.True(vault.CountUse(_stripe, CopiedAt));
-            Assert.False(vault.SaveUses(TestContext.Current.CancellationToken));
+            Assert.False(vault.SaveUses());
             Assert.Equal(old, File.ReadAllBytes(VaultPath));
             Assert.Equal(3, KdbxHeader.Read(VaultPath).FormatMajorVersion);
         }
@@ -145,7 +145,7 @@ public sealed class VaultUseTests : IDisposable
         File.Move(VaultPath, VaultPath + ".moved");
         Assert.True(moved.CountUse(_stripe, CopiedAt));
 
-        Assert.False(moved.SaveUses(TestContext.Current.CancellationToken));
+        Assert.False(moved.SaveUses());
         Assert.False(File.Exists(VaultPath));
     }
 
@@ -156,7 +156,7 @@ public sealed class VaultUseTests : IDisposable
         Assert.True(vault.CountUse(_stripe, CopiedAt));
         InFile(entry => entry.Strings.Set(PwDefs.NotesField, new KeePassLib.Security.ProtectedString(false, "theirs")));
 
-        Assert.Throws<VaultChangedOnDiskException>(() => vault.SaveUses(TestContext.Current.CancellationToken));
+        Assert.Throws<VaultChangedOnDiskException>(() => vault.SaveUses());
         Read(entry => Assert.Equal(("theirs", 0UL), (entry.Strings.ReadSafe(PwDefs.NotesField), entry.UsageCount)));
     }
 

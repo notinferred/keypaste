@@ -10,7 +10,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 
 /// <summary>
 /// The Trash screen: what deleting put in the vault's recycle bin, the way back out, and the
-/// second deliberate act that erases one or all of it.
+/// second deliberate act that erases what is chosen or all of it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,7 +31,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 {
     internal const string RecycledNote =
-        "Deleted items wait here until you delete them for good, and KeePassXC shows them as its Recycle Bin.";
+        "Deleted items wait here until you delete them forever, and KeePassXC shows them as its Recycle Bin.";
 
     internal const string NoBinNote =
         "This vault's Trash is switched off in KeePassXC, so deleting removes an item and "
@@ -41,9 +41,10 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     private readonly ClipboardCountdown _clipboard;
 
     private TrashRow? _selected;
+    private IReadOnlyList<TrashRow> _asked = [];
     private bool _sorting;
 
-    /// <summary>The rows selected in the list, which Restore takes together when there are several.</summary>
+    /// <summary>The rows selected in the list, which Restore and Delete forever take together when there are several.</summary>
     internal ObservableCollection<object> SelectedRows { get; } = [];
 
     internal TrashViewModel(AppVaultSession session, ClipboardCountdown clipboard, TableState? table = null)
@@ -59,20 +60,18 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         RestoreCommand = new AsyncRelayCommand(RestoreAsync, () => _selected is not null && !IsConfirming);
         SelectedRows.CollectionChanged += (_, _) =>
         {
-            PurgeCommand?.NotifyCanExecuteChanged();
             OnPropertyChanged(nameof(HasSeveralSelected));
+            OnPropertyChanged(nameof(ShowsItem));
+            OnPropertyChanged(nameof(SeveralSelected));
 
+            // A confirmation is armed for the rows it listed, as in Selected.
             if (!_sorting)
             {
                 OpenItem();
+                IsConfirmingPurge = false;
             }
-
-            OnPropertyChanged(nameof(DetailTitle));
-            OnPropertyChanged(nameof(IsMachineTitle));
         };
-        PurgeCommand = new RelayCommand(
-            () => IsConfirmingPurge = true,
-            () => SelectedRows.Count <= 1 && _selected is not null && !IsConfirming);
+        PurgeCommand = new RelayCommand(AskPurge, () => _selected is not null && !IsConfirming);
         ConfirmPurgeCommand = new AsyncRelayCommand(PurgeAsync, () => IsConfirmingPurge);
         CancelPurgeCommand = new RelayCommand(() => IsConfirmingPurge = false, () => IsConfirmingPurge);
         EmptyCommand = new RelayCommand(() => IsConfirmingEmpty = true, () => Rows.Count > 0 && !IsConfirming);
@@ -106,10 +105,10 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _selected, value))
             {
                 OnPropertyChanged(nameof(HasSelection));
+                OnPropertyChanged(nameof(ShowsItem));
                 OnPropertyChanged(nameof(OffersChoice));
                 OnPropertyChanged(nameof(DetailTitle));
                 OnPropertyChanged(nameof(IsMachineTitle));
-                OnPropertyChanged(nameof(PurgePrompt));
                 OpenItem();
                 RestoreCommand.NotifyCanExecuteChanged();
                 PurgeCommand.NotifyCanExecuteChanged();
@@ -152,11 +151,17 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal string ListTitle => Strings.Trash;
 #pragma warning restore CA1822
 
-    /// <summary>Whether more than one row is picked, which Restore takes together and Delete for good does not.</summary>
+    /// <summary>Whether more than one row is picked, which Restore and Delete forever take together.</summary>
     internal bool HasSeveralSelected => SelectedRows.Count > 1;
 
-    /// <summary>What the detail is headed with: the picked row's name, or how many are picked.</summary>
-    internal string DetailTitle => SelectedRows.Count > 1 ? UseText.Items(SelectedRows.Count) : _selected?.DisplayTitle ?? string.Empty;
+    /// <summary>Whether the detail shows one item: exactly one row is picked.</summary>
+    internal bool ShowsItem => HasSelection && !HasSeveralSelected;
+
+    /// <summary>What the detail says in an item's place while several are picked: how many.</summary>
+    internal string SeveralSelected => UseText.ItemsSelected(SelectedRows.Count);
+
+    /// <summary>What the detail is headed with: the picked row's name.</summary>
+    internal string DetailTitle => _selected?.DisplayTitle ?? string.Empty;
 
     /// <summary>Whether <see cref="DetailTitle"/> is a machine name, drawn in the monospace as the item pane draws it.</summary>
     internal bool IsMachineTitle => EntryRow.IsMachineTitle(DetailTitle);
@@ -199,20 +204,39 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(ConfirmPurgeCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelPurgeCommand), nameof(EmptyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmNames), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(PurgePrompt), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingPurge { get; private set; }
 
+    // The items a closed question listed are no one's to erase.
+    partial void OnIsConfirmingPurgeChanged(bool value)
+    {
+        if (!value)
+        {
+            _asked = [];
+        }
+    }
+
     /// <summary>What the delete-for-good confirmation asks: DESIGN's confirmation form titles the action.</summary>
-    internal string PurgePrompt => _selected is { } row
-        ? $"Delete {row.DisplayTitle} forever?"
-        : string.Empty;
+    internal string PurgePrompt => _asked switch
+    {
+        [] => string.Empty,
+        [var row] => $"Delete {row.DisplayTitle} forever?",
+        var several => UseText.DeleteItemsForeverQuestion(several.Count),
+    };
+
+    /// <summary>Holds the chosen rows the question lists, in the list's order, so its answer erases those and no others.</summary>
+    private void AskPurge()
+    {
+        _asked = HasSeveralSelected ? [.. Rows.Where(SelectedRows.Contains)] : _selected is { } row ? [row] : [];
+        IsConfirmingPurge = _asked.Count > 0;
+    }
 
     /// <summary>Whether emptying the whole bin is waiting to be confirmed.</summary>
     /// <remarks>The same second act as <see cref="IsConfirmingPurge"/>, for every row at once.</remarks>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(EmptyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmEmptyCommand), nameof(CancelEmptyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmNames), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingEmpty { get; private set; }
 
     /// <summary>What that confirmation asks, naming how many items go.</summary>
@@ -229,18 +253,20 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     internal string ConfirmTitle => IsConfirmingEmpty ? EmptyPrompt : PurgePrompt;
 
     /// <summary>The form's one boxed statement of exactly what goes.</summary>
-    internal string ConfirmStatement => UseText.ErasedForever(ConfirmedRows.Count);
+    internal string ConfirmStatement => UseText.ErasedForever(
+        ConfirmedRows.Count,
+        EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(_session.VaultPath) ?? string.Empty).Text);
 
-    /// <summary>Up to three of the items that go, by name, as DESIGN's confirmation form lists them.</summary>
-    internal IReadOnlyList<string> ConfirmNames => [.. ConfirmedRows.Take(3).Select(row => row.DisplayTitle)];
+    /// <summary>Up to three of the items that go, by name and age, as DESIGN's confirmation form lists them.</summary>
+    internal IReadOnlyList<TrashRow> ConfirmRows => [.. ConfirmedRows.Take(3)];
 
-    /// <summary>"and 4 more" past the three names, or null.</summary>
+    /// <summary>"and 4 more" past the three items, or null.</summary>
     internal string? ConfirmMore => ConfirmedRows.Count > 3 ? $"and {UseText.Count(ConfirmedRows.Count - 3)} more" : null;
 
     /// <summary>The action button, named for the action.</summary>
-    internal string ConfirmAction => IsConfirmingEmpty ? UseText.DeleteItemsForever(Rows.Count) : Resources.Strings.DeleteForever;
+    internal string ConfirmAction => UseText.DeleteItemsForever(ConfirmedRows.Count);
 
-    private IReadOnlyList<TrashRow> ConfirmedRows => IsConfirmingEmpty ? Rows : _selected is { } row ? [row] : [];
+    private IReadOnlyList<TrashRow> ConfirmedRows => IsConfirmingEmpty ? Rows : _asked;
 
     /// <summary>The form's action: the emptying's while it asks, else the purge's.</summary>
     internal ICommand ConfirmCommand => IsConfirmingEmpty ? ConfirmEmptyCommand : ConfirmPurgeCommand;
@@ -316,7 +342,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     /// <summary>Asks for confirmation. It deletes nothing.</summary>
     internal RelayCommand PurgeCommand { get; }
 
-    /// <summary>Erases the selected entry, having been confirmed.</summary>
+    /// <summary>Erases the entries the question listed, having been confirmed.</summary>
     internal AsyncRelayCommand ConfirmPurgeCommand { get; }
 
     internal RelayCommand CancelPurgeCommand { get; }
@@ -446,29 +472,37 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
     private async Task PurgeAsync()
     {
-        if (_selected is not { } row)
-        {
-            return;
-        }
+        var asked = _asked;
+        var write = await _session.WriteAsync(
+            vault => asked.ToLookup(row => vault.PurgeRecycled(row.Id)),
+            erased => erased.Contains(true),
+            DroppedEdit.Of(_session.Identity, asked is [var only] ? only.DisplayTitle : UseText.Items(asked.Count))).ConfigureAwait(true);
 
-        var write = await _session.WriteAsync(vault => vault.PurgeRecycled(row.Id), removed => removed, DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
-
-        if (write.Problem("delete this for good again") is { } problem)
+        if (write.Problem(asked.Count == 1 ? "delete this forever again" : "delete these forever again") is { } problem)
         {
             Report(null, problem);
             return;
         }
 
-        if (write.Value)
-        {
-            Report($"{row.DisplayTitle} and its history are gone.", null);
-        }
-        else
-        {
-            Report(null, $"{row.DisplayTitle} is not in the Trash any more. Check the list.");
-        }
+        List<TrashRow> gone = [.. write.Value![true]];
+        List<TrashRow> absent = [.. write.Value[false]];
+
+        Report(
+            gone switch
+            {
+                [] => null,
+                [var row] => $"{row.DisplayTitle} and its history are gone.",
+                _ => UseText.ItemsGoneForever(gone.Count),
+            },
+            absent switch
+            {
+                [] => null,
+                [var row] => $"{row.DisplayTitle} is not in the Trash any more. Check the list.",
+                _ => $"{UseText.Items(absent.Count)} are not in the Trash any more. Check the list.",
+            });
 
         IsConfirmingPurge = false;
+        SelectedRows.Clear();
         Load();
     }
 

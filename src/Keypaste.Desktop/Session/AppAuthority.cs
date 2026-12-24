@@ -94,7 +94,7 @@ internal sealed class AppAuthority : IDisposable
         _host.LetAskAgain(session, requester, requesterLabel, where, variable);
 
     /// <inheritdoc cref="SessionHost.EndShellGrants"/>
-    internal int EndShellGrants(ShellGrantScope renamed) => _host.EndShellGrants(renamed);
+    internal int EndShellGrants(ShellGrantScope gone) => _host.EndShellGrants(gone);
 
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>

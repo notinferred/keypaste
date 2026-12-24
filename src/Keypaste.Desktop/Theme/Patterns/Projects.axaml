@@ -12,9 +12,8 @@
       Border.project-command           the command and its Copy button, together in the code chip
       StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
       ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
-      ctl:FieldRow.has-notes            a variable's row with a note under its name, which alone keeps the room for it
-      StackPanel.variable-notes         what shows under a variable's name: which item answers, or where its value lives, 2 apart
-      StackPanel.pick-line              which of several items answers, and the menu that changes it, 6 apart
+      TextBlock.value-source            where a variable's value comes from, after its dots in a SourcedValue; warn where no run can use it
+                                        until one of several items is picked
       Button.not-set                    Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
       StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.projects-form-row            an input or a question and its buttons, 8 apart
@@ -22,13 +21,13 @@
       TextBlock.nothing-set             the table's label while the stage holds none of its variables, in the muted text
       TextBlock.projects-form-line      a line of a form's account, 4 over the next
       WrapPanel.projects-form-wrap      a form's choices that wrap at a large zoom, 8 apart
-      TextBox.stage-input               a new stage's name, 200 wide; rename-input a project's new name, 240 to 320
+      StackPanel.name-edit              a project's or a stage's new name typed where its name reads, over what is wrong with it; Border.name-line its row, the
+                                        edit line under it or, wrong, the danger line; in-row on its view a list row's columns, in-title a title's size
       StackPanel.projects-name-problem  why a new project's name is refused and Open it, 6 apart
       Button.projects-start             a start: its 32 tile, its words over its line and its chevron or spinner, 62 high, a hairline over
                                         each after the first (next), the hover fill under the pointer, dimmed while it waits for a name
       StackPanel.folder-list            the folders allowed to use the project, 4 apart; TextBlock.folder-path one, 420 at most
       ContentControl.item-field-problem.page-end  the line under the row that adds a variable, 8 clear of a notice floating over the page's end
-      Grid.tag-problem                  a tag that puts its item in no project: its mark, words and actions, 8 apart
       ctl:SheetBox.paste-review         what saving a paste does, a sheet up to 740 wide; env-review what bringing a file in does, up to 640
       Panel.review-rows                 a review's lines in Sheets' ScrollViewer.sheets-scroll, 14 under what is over them, a hairline over
                                         each and under the last, which ItemsControl.review-lines draws; from-table one that starts under a table,
@@ -47,7 +46,8 @@
       Border.member-rule                the hairline over each item after the first, 14 in
       Grid.member-cells                 its title, its variables and Remove, 12 apart, 14 in and 8 down, 24 high at least
       StackPanel.member-lines           its title over the other stages it serves, 2 apart; ctl:EmptyState.member-empty a stage with none, 14 in and 10 down
-      :is(Control).entry-find           Add item's search and its matches, 420 wide at most, the matches 240 high
+      Border.add-item-box               Add an item's popover, 330 wide: its search, ScrollViewer.entry-candidates its matches, 240 high at most, and
+                                        TextBlock.candidate-note how many more there are
   -->
 
   <Style Selector="Button.place-row.add /template/ ContentPresenter#PART_ContentPresenter">
@@ -120,20 +120,26 @@
     <Setter Property="Size" Value="{StaticResource KpCommandCopyIcon}" />
   </Style>
 
-  <!-- A row with nothing under its name keeps no room for it, so every row is an item's 38. -->
-  <Style Selector="ctl|FieldRow.variable-row:not(.has-notes) /template/ ContentPresenter#Detail">
-    <Setter Property="IsVisible" Value="False" />
+  <!-- A value and where it comes from, 12 after its dots. -->
+  <Style Selector="ctl|SourcedValue">
+    <Setter Property="Spacing" Value="{StaticResource KpValueSourceSpacing}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="StackPanel.variable-notes">
-    <Setter Property="Spacing" Value="{StaticResource KpVariableNotesSpacing}" />
-    <Setter Property="Margin" Value="{StaticResource KpVariableNotesMargin}" />
+  <Style Selector="TextBlock.value-source">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="StackPanel.pick-line">
-    <Setter Property="Orientation" Value="Horizontal" />
-    <Setter Property="Spacing" Value="{StaticResource KpPickLineSpacing}" />
+  <Style Selector="TextBlock.value-source.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
+  <!-- A value's cell keeps a line's width around its padding, so this does too and its words start where the values do. -->
   <Style Selector="Button.not-set">
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairline}" />
+    <Setter Property="Padding" Value="{StaticResource KpValueCellPadding}" />
     <Setter Property="MinHeight" Value="{StaticResource KpValueCellHeight}" />
     <Setter Property="HorizontalAlignment" Value="Left" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -152,10 +158,6 @@
   </Style>
   <Style Selector="StackPanel.edit-in-row">
     <Setter Property="Spacing" Value="{StaticResource KpEditInRowSpacing}" />
-  </Style>
-  <!-- Renaming a stage leaves its row and the stages below it in place. -->
-  <Style Selector="Grid.list-row > TextBox.field">
-    <Setter Property="MinHeight" Value="{StaticResource KpRowHeight}" />
   </Style>
   <Style Selector="Grid.projects-form-row">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
@@ -220,16 +222,74 @@
   <Style Selector="Button.projects-start > Grid > ctl|KpIcon.start-go">
     <Setter Property="Foreground" Value="{DynamicResource KpDim}" />
   </Style>
-  <!-- A stage renamed in its list row draws its line at the row's foot, where a row has no hairline. -->
-  <Style Selector="Grid.list-row > TextBox.field:focus /template/ Border#PART_BorderElement, Grid.list-row > TextBox.field:error /template/ Border#PART_BorderElement">
+  <Style Selector="Border.name-line">
+    <Setter Property="Height" Value="{DynamicResource KpNavHeight}" />
+    <Setter Property="Padding" Value="{DynamicResource KpSidebarRowPadding}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpEditLine}" />
+  </Style>
+  <Style Selector="Border.name-line.wrong">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpDangerLine}" />
+  </Style>
+  <!-- A stage being named is marked by its line, so its icon isn't the chosen row's; the open project's stays, as it is still the place in view. -->
+  <Style Selector=":is(UserControl).in-row Border.name-line > Grid > ctl|KpIcon">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="Border.name-line > Grid > TextBox.bare">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMono}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <!-- What is wrong is said under the line, so the input keeps no room for it and the name stays in the row's middle. -->
+  <Style Selector="Border.name-line TextBox.bare /template/ DataValidationErrors /template/ ContentControl#InlineDataValidationContentControl">
     <Setter Property="Margin" Value="0" />
   </Style>
-  <Style Selector="TextBox.stage-input">
-    <Setter Property="Width" Value="{StaticResource KpNewStageNameWidth}" />
+  <!-- Under the name, past the row's icon and the gap after it, in the danger text on the chosen row too, whose captions take the row's ink. -->
+  <Style Selector="StackPanel.name-edit > TextBlock.caption">
+    <Setter Property="Foreground" Value="{DynamicResource KpDanger}" />
+    <Setter Property="Margin" Value="{StaticResource KpNameProblemMargin}" />
+    <Setter Property="Padding" Value="{StaticResource KpProjectNameProblemPadding}" />
   </Style>
-  <Style Selector="TextBox.rename-input">
-    <Setter Property="MinWidth" Value="{StaticResource KpProjectRenameMinWidth}" />
-    <Setter Property="MaxWidth" Value="{StaticResource KpProjectRenameMaxWidth}" />
+  <Style Selector=":is(UserControl).in-row Border.name-line">
+    <Setter Property="Height" Value="{StaticResource KpRowHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-row Border.name-line > Grid">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemRowColumnSpacing}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-row StackPanel.name-edit > TextBlock.caption">
+    <Setter Property="Padding" Value="{StaticResource KpStageNameProblemPadding}" />
+  </Style>
+  <!-- In a title the line is as high as the button the name opens its menu from, and the name is all it holds. -->
+  <Style Selector=":is(UserControl).in-title StackPanel.name-edit">
+    <Setter Property="Margin" Value="{StaticResource KpNameTitleMargin}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Border.name-line">
+    <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
+    <Setter Property="Padding" Value="{StaticResource KpTitleMenuPadding}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Border.name-line > Grid > :is(Control):not(TextBox)">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title Border.name-line > Grid > TextBox.bare">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeListTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightTitle}" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title StackPanel.name-edit > TextBlock.caption">
+    <Setter Property="Margin" Value="{StaticResource KpTitleNameProblemMargin}" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title.in-header StackPanel.name-edit">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector=":is(UserControl).in-title.in-header Border.name-line > Grid > TextBox.bare">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeTitle}" />
+    <Setter Property="FontWeight" Value="{StaticResource KpWeightEmphasis}" />
+    <Setter Property="LetterSpacing" Value="{StaticResource KpLetterSpacingMonoTitle}" />
+  </Style>
+  <!-- A stage's name that opens a menu keeps its words where the plain name has them: 6 to its button, 8 in it. -->
+  <Style Selector="Border.item-header > Grid.title-opens">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
   <Style Selector="StackPanel.folder-list">
     <Setter Property="Spacing" Value="{StaticResource KpFolderListSpacing}" />
@@ -239,9 +299,6 @@
   </Style>
   <Style Selector="ContentControl.item-field-problem.page-end">
     <Setter Property="Margin" Value="{StaticResource KpPageEndLineMargin}" />
-  </Style>
-  <Style Selector="Grid.tag-problem">
-    <Setter Property="ColumnSpacing" Value="{StaticResource KpFormSpacing}" />
   </Style>
 
   <!-- A review of .env text, a paste's or a file's: a sheet as wide as its lines need, and one line for each name. -->
@@ -384,10 +441,13 @@
   <Style Selector="ctl|EmptyState.member-empty">
     <Setter Property="Margin" Value="{StaticResource KpMemberEmptyMargin}" />
   </Style>
-  <Style Selector="ctl|SearchField.entry-find, ListBox.entry-find">
-    <Setter Property="MaxWidth" Value="{DynamicResource KpEntryFindMaxWidth}" />
+  <Style Selector="Border.add-item-box">
+    <Setter Property="Width" Value="{StaticResource KpAddItemBoxWidth}" />
   </Style>
-  <Style Selector="ListBox.entry-find">
+  <Style Selector="ScrollViewer.entry-candidates">
     <Setter Property="MaxHeight" Value="{StaticResource KpEntryCandidatesMaxHeight}" />
+  </Style>
+  <Style Selector="TextBlock.candidate-note">
+    <Setter Property="Margin" Value="{StaticResource KpMenuRowPadding}" />
   </Style>
 </Styles>

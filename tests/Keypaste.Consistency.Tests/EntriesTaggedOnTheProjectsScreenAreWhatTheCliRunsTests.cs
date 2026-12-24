@@ -37,12 +37,10 @@ public sealed class EntriesTaggedOnTheProjectsScreenAreWhatTheCliRunsTests
 
         project.Environments[0].AddEntry.Execute(null);
         project.EntryFilter = "Queue";
-        project.ChosenEntry = Assert.Single(project.EntryCandidates);
-        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
+        await project.AddItemCommand.ExecuteAsync(Assert.Single(project.EntryCandidates));
         Assert.Null(screen.Error);
 
-        project.Environments[0].Members.Single(member => member.Entry == stripe).Remove.Execute(null);
-        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
+        await project.Environments[0].Members.Single(member => member.Entry == stripe).Remove.ExecuteAsync(null);
         Assert.Null(screen.Error);
 
         Assert.Equal(ExitCode.Success, fixture.Run("project", "show", "billing"));

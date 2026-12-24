@@ -27,6 +27,8 @@ namespace Keypaste.Core.Internal;
 internal sealed partial class KeePassInterop : IDisposable
 {
     private readonly PwDatabase _database;
+    private readonly CancellationTokenSource _closing = new();
+    private readonly CancellationToken _closed;
     private bool _disposed;
     private bool _readOnly;
 
@@ -50,6 +52,7 @@ internal sealed partial class KeePassInterop : IDisposable
     private KeePassInterop(PwDatabase database)
     {
         _database = database;
+        _closed = _closing.Token;
         _entriesOnDisk = EntryIds(database);
         _saveCount = SaveCountOf(database);
         ReadForeignData = database.UnknownDataRead > 0;
@@ -246,9 +249,14 @@ internal sealed partial class KeePassInterop : IDisposable
             return;
         }
 
+        _disposed = true;
+
         // Close() releases the composite key and the decrypted entry data it holds.
         _database.Close();
-        _disposed = true;
+
+        // Last, so a save it wakes at the gate finds nothing left of the vault.
+        _closing.Cancel();
+        _closing.Dispose();
     }
 
     /// <summary>

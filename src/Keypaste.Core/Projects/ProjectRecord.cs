@@ -569,7 +569,7 @@ public static class ProjectRecords
     /// <para>
     /// A project no item is tagged into any longer takes the name of the one project all its variables' live items are now tagged
     /// into, when that project has no record of its own, and keeps the old name among its former ones. A deleted item or project is
-    /// not a finding: nothing was renamed.
+    /// not a finding, and neither is an item taken out of the project: nothing was renamed.
     /// </para>
     /// </remarks>
     internal static (IReadOnlyList<ProjectRecord> Repaired, IReadOnlyList<ProjectRecordFinding> Findings) Plan(
@@ -613,7 +613,7 @@ public static class ProjectRecords
 
             foreach (var onItem in all.GroupBy(variable => variable.Item, StringComparer.OrdinalIgnoreCase))
             {
-                if (!live.TryGetValue(onItem.Key, out var entry))
+                if (!live.TryGetValue(onItem.Key, out var entry) || !entry.IsTaggedInto(name))
                 {
                     continue;
                 }
@@ -778,7 +778,7 @@ public static class ProjectRecords
     /// <summary>The ID a project's records give the variable one source names, the primary's first, or null.</summary>
     internal static string? IdOf(EnvSnapshot snapshot, IReadOnlyList<ProjectRecord> group, EnvSource source)
     {
-        var item = snapshot.Entries.FirstOrDefault(entry => entry.Name == source.Entry)?.Uuid;
+        var item = source.Item ?? snapshot.Entries.FirstOrDefault(entry => entry.Name == source.Entry)?.Uuid;
         return group.Select(record => record.VariableId(item, source.Field)).FirstOrDefault(id => id is not null);
     }
 

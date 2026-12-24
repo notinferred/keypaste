@@ -80,6 +80,14 @@ public sealed class FoldersInTheWindowTests
         Assert.Equal([Strings.NoFolder], entries.MoveMatches.Where(choice => choice.IsCurrent).Select(choice => choice.Name));
         Assert.Equal(Strings.NoFolder, entries.Detail!.LocationLine);
 
+        // Each folder's number is the sidebar's beside the same folder, which shows none for an empty one.
+        var counted = shell.Shell.SidebarRows.OfType<FolderRow>().ToDictionary(row => row.Name, row => row.Count);
+        Assert.Contains(string.Empty, counted.Values);
+        Assert.Contains(counted.Values, count => count.Length > 0);
+        Assert.Equal([(Strings.NoFolder, string.Empty), .. counted.OrderBy(row => row.Key, StringComparer.Ordinal).Select(row => (row.Key, row.Value))], drawn.OfType<Button>()
+            .Where(row => row.DataContext is ListOrderChoice)
+            .Select(row => (((ListOrderChoice)row.DataContext!).Name, row.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(text => text.Classes.Contains("place-count") && text.IsEffectivelyVisible)?.Text ?? string.Empty)));
+
         entries.MoveQuery = "aws";
         Assert.Equal(["Work / AWS"], entries.MoveMatches.Select(choice => choice.Name));
 

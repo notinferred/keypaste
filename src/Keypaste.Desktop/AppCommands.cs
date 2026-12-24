@@ -108,10 +108,11 @@ internal sealed class AppCommands : IShellMenus
     private readonly IReadOnlyList<AppMenuEntry> _stageMenu;
     private readonly IReadOnlyList<AppMenuEntry> _vaultMenu;
     private readonly IReadOnlyList<AppMenuEntry> _agentMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _fieldMenu;
-    private readonly IReadOnlyList<AppMenuEntry> _notesMenu;
+    private readonly IReadOnlyList<AppCommand> _fieldActions;
+    private readonly IReadOnlyList<AppCommand> _fieldMore;
     private readonly IReadOnlyList<AppMenuEntry> _attachmentMenu;
     private readonly IReadOnlyList<AppMenuEntry> _variableMenu;
+    private readonly IReadOnlyList<AppMenuEntry> _itemVariableMenu;
     private readonly IReadOnlyList<AppMenuEntry> _memberMenu;
     private readonly IReadOnlyList<AppMenuEntry> _linkMenu;
     private readonly IReadOnlyList<AppMenuEntry> _reportMenu;
@@ -334,7 +335,7 @@ internal sealed class AppCommands : IShellMenus
         var favorite = Routed(Strings.AddToFavorites, PaneOutOfEdit, detail => detail.ToggleFavoriteCommand) with { Says = () => Pane()?.FavoriteLabel ?? Strings.AddToFavorites };
         var share = Routed(Strings.Share, Unmodal, shell => shell.ShareCommand, _ => Pane()?.Name);
         var restore = Routed(Strings.Restore, Trash, trash => trash.RestoreCommand) with { Icon = "restore" };
-        var purge = Routed(Strings.DeleteForGood, Trash, trash => trash.PurgeCommand) with { Icon = "trash", IsDestructive = true };
+        var purge = Routed(Strings.DeleteForever, Trash, trash => trash.PurgeCommand) with { Icon = "trash", IsDestructive = true };
         var copyTotp = Routed(Strings.CopyTheTOTPCode, () => PaneOutOfEdit()?.Totp, totp => totp.CopyCommand) with { Icon = "one-time-code", Keys = Chord(Key.T), ChordCanRun = () => !SearchHandsBack() && PaneOutOfEdit()?.Totp is { } totp && totp.CopyCommand.CanExecute(null) };
         var copyRevision = Routed(Strings.CopyThisRevisionsPassword, () => PaneOutOfEdit()?.History.Selected, revision => revision.CopyPasswordCommand) with { Icon = "copy" };
         var restoreRevision = Routed(Strings.RestoreThisRevision, PaneOutOfEdit, detail => detail.History.RestoreCommand) with { Icon = "restore" };
@@ -355,7 +356,9 @@ internal sealed class AppCommands : IShellMenus
         var copyVariableReference = Routed(Strings.CopyReference, Variable, variable => variable.CopyReferenceCommand) with { Icon = "link", Tip = () => Variable()?.Reference };
         var replaceVariable = Routed(Strings.ReplaceValueLabel, Variable, variable => variable.ReplaceCommand) with { Icon = "pencil" };
         var removeVariable = Routed(Strings.RemoveKey, Variable, variable => variable.RemoveCommand) with { Icon = "trash", IsDestructive = true };
-        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove) with { Icon = "minus", IsDestructive = true };
+        var removeMember = Routed(Strings.TakeOutOfThisStage, () => Project() is not null ? Target<EnvMemberRow>() : null, member => member.Remove) with { Icon = "minus" };
+        var openVariableItem = Routed(Strings.OpenItem, () => Target<EnvKeyRow>()?.Open, open => open) with { Icon = "external-link", Says = () => Target<EnvKeyRow>()?.OpenLabel ?? Strings.OpenItem };
+        var takeOutVariable = Routed(Strings.TakeOutOfThisStage, () => Target<EnvKeyRow>()?.TakeOut, takeOut => takeOut) with { Icon = "minus" };
         var renameProject = Routed(Strings.RenameProjectLabel, Project, project => project.BeginRenameCommand) with { Icon = "pencil" };
         var deleteProject = Routed(Strings.DeleteProjectLabel, Project, project => project.BeginDeleteCommand) with { Icon = "trash", IsDestructive = true };
         var importIntoProject = Routed(Strings.ImportEnvLabel, Project, project => project.Folder.ChooseFileCommand) with { Icon = "file-input" };
@@ -405,7 +408,12 @@ internal sealed class AppCommands : IShellMenus
         _paneMenu = _itemMenu;
         _trashMenu = [restore, _line, purge, emptyTrash];
         _revisionMenu = [copyRevision, restoreRevision];
-        _stageMenu = [new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" }];
+        _stageMenu =
+        [
+            new AppCommand(Strings.RenameStageLabel, [], () => Target<EnvProfileColumn>() is { CanRename: true }, () => Target<EnvProfileColumn>()?.Rename?.Execute(null)) { Icon = "pencil" },
+            _line,
+            new AppCommand(Strings.RemoveStageLabel, [], () => Target<EnvProfileColumn>() is { Remove: not null }, () => Target<EnvProfileColumn>()?.Remove?.Execute(null)) { Icon = "trash", IsDestructive = true },
+        ];
         _vaultMenu =
         [
             new AppCommand(Strings.NewFolderLabel, [], () => Unmodal() is not null && Target<VaultRow>() is { IsLocked: false }, () => Unmodal()?.NewFolder(Target<VaultRow>()?.Vault)) { Icon = "folder-plus" },
@@ -428,10 +436,18 @@ internal sealed class AppCommands : IShellMenus
             new AppCommand(Strings.DeleteSmartGroup, [], () => Unmodal() is not null && Target<SmartGroupRow>() is not null, () => ForgetIn(shell => shell.DeleteSmartGroupAsync(Target<SmartGroupRow>()!.Vault, Target<SmartGroupRow>()!.Group))) { Icon = "trash", IsDestructive = true },
         ];
         _agentMenu = [agentSettings, connect, repair, _line, disconnect];
-        _fieldMenu = [copyField, generateField, typeAndRules, _line, removeField];
-        _notesMenu = [Routed(Strings.CopyValueMenu, () => Items() is not null ? Target<BuiltInField>() : null, field => field.CopyValueCommand!) with { Icon = "copy" }, typeAndRules];
+        // Copy, Reveal and Edit do what their keys do on the row, so the keys shown are the ones that work there. Copy name shows none: ⇧⌘C copies the username.
+        _fieldActions =
+        [
+            OnRow(Strings.Copy, RowKeys.CanCopy, RowKeys.Copy) with { Icon = "copy", Keys = [new(Key.Enter)] },
+            OnRow(Strings.Reveal, RowKeys.CanReveal, RowKeys.Reveal) with { Icon = "eye", Keys = Chord(Key.R) },
+            OnRow(Strings.Edit, row => RowKeys.GetEdit(row)?.CanExecute(null) == true, EditFrom) with { Icon = "pencil", Keys = Chord(Key.E) },
+            Routed(Strings.CopyName, () => Items() is not null ? Target<ItemField>() : null, field => field.CopyNameCommand) with { Icon = "copy" },
+        ];
+        _fieldMore = [generateField, typeAndRules, removeField];
         _attachmentMenu = [saveAttachment, replaceAttachment, _line, removeAttachment];
         _variableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, removeVariable];
+        _itemVariableMenu = [copyVariable, copyVariableReference, replaceVariable, _line, openVariableItem, takeOutVariable, _line, removeVariable];
         _memberMenu = [removeMember];
         _linkMenu = [checkLinks, _line, revokeLink];
         _reportMenu = [deleteReport];
@@ -768,7 +784,7 @@ internal sealed class AppCommands : IShellMenus
 
     /// <summary>Whether <paramref name="row"/> is a kind of row that has a context menu.</summary>
     internal static bool HasContextMenu(object? row) =>
-        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or BuiltInField { Part: NewItemField.Notes, ShowsValue: true } or EntryAttachmentRow
+        row is EntryRow or EntryDetailViewModel or TrashRow or EntryRevisionRow or EnvProfileColumn or VaultRow or FolderRow or SmartGroupRow or AgentRow or EntryFieldRow or BuiltInField { ShowsValue: true } or EntryAttachmentRow
             or EnvKeyRow or EnvVariableRow or EnvMemberRow or SharingRow or CrashReportRow
             or RecommendationRow or LostTagRow or PasswordRow or ReminderRow or PairingItem or BrowserHostRow;
 
@@ -795,7 +811,12 @@ internal sealed class AppCommands : IShellMenus
             case EntryDetailViewModel detail when ReferenceEquals(Pane(), detail):
                 return _paneMenu;
             case TrashRow deleted when Trash() is { } trash:
-                trash.Selected = deleted;
+                // As in the item list, so Restore and Delete act on them all.
+                if (!trash.SelectedRows.Contains(deleted))
+                {
+                    trash.Selected = deleted;
+                }
+
                 return _trashMenu;
             case EntryRevisionRow revision when Items()?.Detail is { } detail:
                 detail.History.Selected = revision;
@@ -810,10 +831,8 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_smartGroupMenu, row);
             case AgentRow when Agents() is not null:
                 return Bound(_agentMenu, row);
-            case EntryFieldRow when Items() is not null:
-                return Bound(_fieldMenu, row);
-            case BuiltInField { Part: NewItemField.Notes, ShowsValue: true } when Items() is not null:
-                return Bound(_notesMenu, row);
+            case EntryFieldRow or BuiltInField { ShowsValue: true } when Items() is not null:
+                return FieldMenu((ItemField)row);
             case RecommendationRow when Recommendations() is not null:
                 return Bound(_noteKeyMenu, row);
             case LostTagRow when Recommendations() is not null:
@@ -828,6 +847,8 @@ internal sealed class AppCommands : IShellMenus
                 return Bound(_browserHostMenu, row);
             case EntryAttachmentRow when Items() is not null:
                 return Bound(_attachmentMenu, row);
+            case EnvKeyRow { Variable: not null, CanTakeOut: true } when Project() is not null:
+                return Bound(_itemVariableMenu, row);
             case EnvKeyRow { Variable: not null } when Project() is not null:
             case EnvVariableRow when Project() is not null:
                 return Bound(_variableMenu, row);
@@ -841,6 +862,40 @@ internal sealed class AppCommands : IShellMenus
                 return null;
         }
     }
+
+    /// <summary>A field's own menu, headed by its name (414): only what can run on it now, the rest of its commands under a line.</summary>
+    private List<AppMenuEntry> FieldMenu(ItemField field)
+    {
+        List<AppMenuEntry> Running(IReadOnlyList<AppCommand> commands) => [.. Bound(commands, field).OfType<AppCommand>().Where(command => command.CanRun())];
+        var more = Running(_fieldMore);
+        return more.Count == 0
+            ? [new AppMenuHeading(field.DisplayName), .. Running(_fieldActions)]
+            : [new AppMenuHeading(field.DisplayName), .. Running(_fieldActions), _line, .. more];
+    }
+
+    /// <summary>A command that acts on the field's drawn row as its keys do.</summary>
+    private AppCommand OnRow(string header, Func<Control, bool> can, Action<Control> act) => new(
+        header,
+        [],
+        () => Row() is { } row && can(row),
+        () =>
+        {
+            if (Row() is { } row)
+            {
+                act(row);
+            }
+        });
+
+    // The menu holds the keyboard until it closes, and Edit gives it to the editor of the row that has it.
+    private static void EditFrom(Control row)
+    {
+        row.Focus();
+        RowKeys.Begin(row);
+    }
+
+    private FieldRow? Row() => Items() is not null && Target<ItemField>() is { } field
+        ? _host.Window()?.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, field) && row.IsEffectivelyVisible)
+        : null;
 
     private List<AppMenuEntry> Bound(IReadOnlyList<AppMenuEntry> entries, object row) =>
     [

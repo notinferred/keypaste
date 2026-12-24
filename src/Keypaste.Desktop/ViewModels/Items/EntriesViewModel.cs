@@ -531,7 +531,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>What the confirmation asks, which only a vault with its Trash turned off asks, since there a delete is for good.</summary>
     internal string DeletePrompt =>
-        Selected is { } row ? $"Delete {row.SentenceName} for good?" : string.Empty;
+        Selected is { } row ? $"Delete {row.SentenceName} forever?" : string.Empty;
 
     /// <summary>The list's sorts: each of its columns, and which way the one in force runs.</summary>
     internal IReadOnlyList<SortChoice> SortChoices => Table.SortChoices;

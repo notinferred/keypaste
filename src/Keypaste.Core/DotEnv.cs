@@ -14,6 +14,9 @@ public enum DotEnvNoteKind
     /// expanded. See <see cref="DotEnv"/> for why.
     /// </summary>
     LiteralInterpolation = 2,
+
+    /// <summary>A comment followed a quoted value, which is whole; only the comment was left out.</summary>
+    CommentAfterQuotes = 3,
 }
 
 /// <summary>One variable read out of a <c>.env</c> file.</summary>
@@ -373,7 +376,7 @@ public static class DotEnv
 
                 if (c == quote)
                 {
-                    return TryFinishQuoted(builder, startLine, out value);
+                    return TryFinishQuoted(key, builder, startLine, out value);
                 }
 
                 if (c == '\n')
@@ -411,7 +414,7 @@ public static class DotEnv
         }
 
         /// <summary>Checks that nothing but whitespace and a comment follows the closing quote.</summary>
-        private bool TryFinishQuoted(StringBuilder builder, int startLine, out string value)
+        private bool TryFinishQuoted(string key, StringBuilder builder, int startLine, out string value)
         {
             value = string.Empty;
 
@@ -425,6 +428,11 @@ public static class DotEnv
                 SkipToEndOfLine();
                 SkipNewLine();
                 return false;
+            }
+
+            if (_index < text.Length && text[_index] == '#')
+            {
+                _notes.Add(new DotEnvNote(startLine, key, DotEnvNoteKind.CommentAfterQuotes));
             }
 
             SkipToEndOfLine();

@@ -510,7 +510,8 @@ public sealed class ShareClient(HttpMessageHandler handler, Uri endpoint)
         {
             return new Answer(default, [], ShareFailure.Offline, false, null, null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException
+        // A transport closed meanwhile reaches nothing, so its request fails as one that found no network does.
+        catch (Exception ex) when (ex is HttpRequestException or IOException or ObjectDisposedException
                                        || (ex is OperationCanceledException && !ct.IsCancellationRequested))
         {
             return new Answer(default, [], ShareFailure.Network, false, null, null);

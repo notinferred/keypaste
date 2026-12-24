@@ -21,11 +21,14 @@ internal sealed record EnvProfileCell(
     /// <summary>The items holding the variable in this stage, as a prompt shows them.</summary>
     internal IReadOnlyList<string> Sources { get; init; } = [];
 
-    /// <summary>The same items by title, as a row names one under its name.</summary>
+    /// <summary>The same items by title, as a row names one after the value.</summary>
     internal IReadOnlyList<string> SourceTitles { get; init; } = [];
 
     /// <summary>The other stages the one source item serves, which a change to its value reaches too.</summary>
     internal IReadOnlyList<string> Also { get; init; } = [];
+
+    /// <summary>Whether the value was typed in the project: every item holding it is in the project's own group.</summary>
+    internal bool IsOwn { get; init; }
 
     /// <summary>Each item holding the variable in this stage where more than one does, each with what picking it does; empty otherwise.</summary>
     internal IReadOnlyList<EnvPickChoice> Holders { get; init; } = [];

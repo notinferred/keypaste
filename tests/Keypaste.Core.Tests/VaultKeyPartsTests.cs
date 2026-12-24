@@ -109,7 +109,7 @@ public sealed class VaultKeyPartsTests : IDisposable
             resumed.AddEntry(new VaultEntry { Title = "added", Password = "saved" });
             resumed.Save();
 
-            using var reloaded = resumed.Reload(TestContext.Current.CancellationToken);
+            using var reloaded = resumed.Reload();
             Assert.Equal(first, reloaded.KeyfilePath);
             Assert.Equal("saved", reloaded.Find("added")?.Password);
         }

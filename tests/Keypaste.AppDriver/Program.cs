@@ -90,8 +90,8 @@ internal static class Program
         "       env-rm <vault> <project> <environment> <KEY>\n" +
         "       env-import <vault> <project> <environment> <file>\n" +
         "       env-export <vault> <project> <environment> <file>\n" +
-        "       env-entry-add <vault> <project> <environment> <entry-path> [--decline]\n" +
-        "       env-entry-rm <vault> <project> <environment> <entry-path> [--decline]\n" +
+        "       env-entry-add <vault> <project> <environment> <entry-path>\n" +
+        "       env-entry-rm <vault> <project> <environment> <entry-path>\n" +
         "       projects <vault>\n" +
         "       delete <vault> <entry-path>\n" +
         "       export <vault> <destination>\n" +
@@ -115,7 +115,7 @@ internal static class Program
         "       launch [--background | --online]\n" +
         "            (runs the app as keypaste-app does, on a headless display, until standard input closes;\n" +
         "             per line of standard input: press unlock, which presses the asleep unlock screen's Unlock;\n" +
-        "             continue; unlock <vault>; copy <title>; lock; crash <text>;\n" +
+        "             continue; unlock <vault>; unlock-card; copy <title>; lock; crash <text>;\n" +
         "             online, which prints whether the crash sender and the update schedule run; check now, which presses Check now.\n" +
         "             --online gives the app Core's own updater and the icon library, behind a proxy on this computer)\n" +
         "       crash-endpoint <folder> [--silent]\n" +
@@ -166,10 +166,8 @@ internal static class Program
                 ["env-rm", var vault, var project, var environment, var key] => await driver.RemoveEnvKeyAsync(vault, project, environment, key).ConfigureAwait(true),
                 ["env-import", var vault, var project, var environment, var file] => await driver.ImportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
                 ["env-export", var vault, var project, var environment, var file] => await driver.ExportEnvAsync(vault, project, environment, file).ConfigureAwait(true),
-                ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry, decline: false).ConfigureAwait(true),
-                ["env-entry-add", var vault, var project, var environment, var entry, "--decline"] => await driver.AddEnvEntryAsync(vault, project, environment, entry, decline: true).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry, decline: false).ConfigureAwait(true),
-                ["env-entry-rm", var vault, var project, var environment, var entry, "--decline"] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry, decline: true).ConfigureAwait(true),
+                ["env-entry-add", var vault, var project, var environment, var entry] => await driver.AddEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
+                ["env-entry-rm", var vault, var project, var environment, var entry] => await driver.RemoveEnvEntryAsync(vault, project, environment, entry).ConfigureAwait(true),
                 ["projects", var vault] => await driver.ListProjectsAsync(vault).ConfigureAwait(true),
                 ["delete", var vault, var entry] => await driver.DeleteAsync(vault, entry).ConfigureAwait(true),
                 ["export", var vault, var destination] => await driver.ExportAsync(vault, destination).ConfigureAwait(true),
@@ -561,23 +559,24 @@ internal sealed class Driver(string home)
             return said.StartsWith("Wrote", StringComparison.Ordinal) ? Did(said) : Refused(said);
         });
 
-    internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry, bool decline) =>
+    internal Task<int> AddEnvEntryAsync(string vault, string project, string environment, string entry) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
             Press(Listed(open, environment).AddEntry, "Add item");
             open.EntryFilter = entry;
-            open.ChosenEntry = open.EntryCandidates.SingleOrDefault(candidate => candidate.Display == entry)
+            var chosen = open.EntryCandidates.SingleOrDefault(candidate => candidate.Display == entry)
                 ?? throw new DriverException($"'{entry}' is not offered to add to {project}/{environment}");
-            return AnswerTagChange(screen, open, decline) ?? Did($"added {entry} to {project}/{environment}");
+            open.AddItemCommand.ExecuteAsync(chosen).GetAwaiter().GetResult();
+            return screen.Error is not null ? Refused(screen.Error) : Did($"added {entry} to {project}/{environment}");
         });
 
-    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry, bool decline) =>
+    internal Task<int> RemoveEnvEntryAsync(string vault, string project, string environment, string entry) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>
         {
             var member = Listed(open, environment).Members.SingleOrDefault(row => row.Display == entry)
                 ?? throw new DriverException($"'{entry}' is not listed in {project}/{environment}");
             Press(member.Remove, "Remove");
-            return AnswerTagChange(screen, open, decline) ?? Did($"removed {entry} from {project}/{environment}");
+            return screen.Error is not null ? Refused(screen.Error) : Did($"removed {entry} from {project}/{environment}");
         });
 
     /// <summary>Prints what the Projects screen lists for every project: environments, entries, where each value lives, and the tags it ignores.</summary>
@@ -618,29 +617,6 @@ internal sealed class Driver(string home)
     private static EnvEnvironmentEntries Listed(EnvProjectViewModel open, string environment) =>
         open.Environments.SingleOrDefault(listed => listed.Name == environment)
             ?? throw new DriverException($"{open.Name} lists no environment '{environment}'");
-
-    /// <summary>Prints what a tag change on the Projects screen says it reaches, then confirms or cancels it.</summary>
-    private static int? AnswerTagChange(EnvSetsViewModel screen, EnvProjectViewModel open, bool decline)
-    {
-        if (!open.IsConfirmingTagChange)
-        {
-            return Refused(screen.Error ?? "nothing was asked");
-        }
-
-        foreach (var line in open.TagChangeLines)
-        {
-            Console.Out.WriteLine($"asked: {line}");
-        }
-
-        if (decline)
-        {
-            Press(open.CancelTagChangeCommand, "Cancel");
-            return Did("declined");
-        }
-
-        Press(open.ConfirmTagChangeCommand, open.TagChangeAction);
-        return open.IsConfirmingTagChange || screen.Error is not null ? Refused(screen.Error) : null;
-    }
 
     internal Task<int> RemoveEnvKeyAsync(string vault, string project, string environment, string key) =>
         WithProjectAsync(vault, project, environment, (screen, open) =>

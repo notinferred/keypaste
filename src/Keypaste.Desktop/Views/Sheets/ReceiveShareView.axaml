@@ -84,7 +84,7 @@
                           <ctl:SelectableValueText Classes="value lines" IsVisible="{Binding !IsMasked}" Text="{Binding Shown}" />
                           <ctl:RevealedValue x:Name="ReceivedSecret"
                                              Classes="lines"
-                                             Classes.secret="{Binding !IsNote}"
+                                             Classes.note="{Binding IsNote}"
                                              IsVisible="{Binding IsMasked}"
                                              Source="{Binding}"
                                              MaskedLength="{Binding MaskedLength}"

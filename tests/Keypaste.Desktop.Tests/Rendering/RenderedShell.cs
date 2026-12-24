@@ -49,7 +49,9 @@ namespace Keypaste.Desktop.Tests.Rendering;
 internal sealed class RenderedShell : IDisposable
 {
     internal const string Master = "correct horse battery staple";
-    internal const string Current = "SENTINEL-CURRENT-PASSWORD-5e1d7a";
+
+    /// <summary>As long as a cell keeps room for (<see cref="RevealedValue.SecretRoom"/>), so it is shown at the size its style says; a longer one takes the editor's.</summary>
+    internal const string Current = "SENTINEL-CURRENT-PASS-5e1d7a";
     internal const string Superseded = "SENTINEL-OLD-PASSWORD-4b8e21";
     internal const string EnvValue = "SENTINEL-ENV-VALUE-7d5e08";
     internal const string FieldValue = "SENTINEL-FIELD-VALUE-3a9c51";
@@ -86,7 +88,7 @@ internal sealed class RenderedShell : IDisposable
 
         // One preferences for the session, the shell and the shortcut, as the app composes them, so a choice in Settings reaches each.
         var preferences = new DesktopPreferences(_directory);
-        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory) { Internet = preferences.Internet };
+        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, SessionClock) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, SessionClock, home: _directory) { Internet = preferences.Internet };
         var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))
@@ -168,6 +170,9 @@ internal sealed class RenderedShell : IDisposable
 
     /// <summary>The shell's clock, which times what the app does after a while, such as Hide a revealed value after.</summary>
     internal ManualClock Clock { get; } = new(AppClock.Start);
+
+    /// <summary>The first vault's session's clock, which a refused save waits on between its attempts.</summary>
+    internal ManualClock SessionClock { get; } = new(AppClock.Start);
 
     internal MainWindow Window { get; }
 

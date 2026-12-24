@@ -70,14 +70,14 @@ internal sealed class ShellGrants
         }
     }
 
-    /// <summary>Forgets every shell's grant to load one stage, as renaming the stage does: a shell asks again for the stage by its new name.</summary>
-    /// <param name="renamed">The stage, by its old name.</param>
+    /// <summary>Forgets every shell's grant to load one stage or any of a project's, as renaming or removing the stage and renaming or deleting the project do, so a shell asks again.</summary>
+    /// <param name="gone">The stage or the project, by its old name.</param>
     /// <returns>How many grants ended.</returns>
-    internal int End(ShellGrantScope renamed)
+    internal int End(ShellGrantScope gone)
     {
         lock (_gate)
         {
-            var ended = _grants.Where(grant => renamed.Covers(grant.Value.Vault, grant.Key.Project, grant.Key.Stage)).Select(grant => grant.Key).ToList();
+            var ended = _grants.Where(grant => gone.Covers(grant.Value.Vault, grant.Key.Project, grant.Key.Stage)).Select(grant => grant.Key).ToList();
             ended.ForEach(key => _grants.Remove(key));
             return ended.Count;
         }

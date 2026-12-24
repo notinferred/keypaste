@@ -359,22 +359,22 @@ public sealed class NewProjectTests : IDisposable
         var preferences = new DesktopPreferences(_fixture.Home);
         var git = new NoMatches();
         Action copied = () => { };
-        Action<string, string> renamed = (_, _) => { };
+        Func<string, string?, Action> grants = (_, _) => () => { };
 
         using var screen = new EnvSetsViewModel(_session, _countdown, _picker, connections: new()
         {
             GeneratorPreferences = preferences,
             RunCommandCopied = copied,
             ShellHookNeedsLink = () => true,
-            StageRenamed = renamed,
+            TerminalGrantsOf = grants,
             FolderGit = git,
         });
 
         var project = screen.OpenProject!;
         Assert.Equal("acme-api", project.Name);
         Assert.Equal(
-            (renamed, copied, preferences, true, git),
-            (project.StageRenamed, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
+            (grants, copied, preferences, true, git),
+            (project.TerminalGrantsOf, project.RunCommandCopied, project.GeneratorPreferences, project.ShellHookNeedsLink(), project.Folder.Git));
     }
 
     [Fact]
@@ -563,9 +563,9 @@ public sealed class NewProjectTests : IDisposable
         using var screen = Adding();
         var project = await ChooseAsync(screen, folder);
         project.BeginAddEntryToStageCommand.Press();
-        project.ChosenEntry = Assert.Single(project.EntryCandidates, candidate => candidate.Entry.Title == "Web");
+        var web = Assert.Single(project.EntryCandidates, candidate => candidate.Entry.Title == "Web");
         Assert.True(project.Setup.IsPending);
-        await project.ConfirmTagChangeCommand.ExecuteAsync(null);
+        await project.AddItemCommand.ExecuteAsync(web);
         Assert.Null(screen.Error);
         Assert.Equal(!variable, project.Setup.IsPending);
         Assert.Equal(variable, File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));

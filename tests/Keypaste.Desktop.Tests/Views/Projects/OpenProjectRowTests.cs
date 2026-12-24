@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -5,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Rendering;
@@ -38,6 +40,23 @@ public sealed class OpenProjectRowTests
         Assert.Equal("dev", project.SelectedProfile);
         Assert.Equal("SENTRY_DSN", project.Paste.NewName);
         Assert.True(project.Rows.Single(row => row.Key == "SENTRY_DSN").IsMissingHere);
+    });
+
+    /// <summary>Not set starts where a stored value's dots start, so the column reads down one edge.</summary>
+    [Fact]
+    public Task Not_set_starts_where_the_values_start() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-unset-edge-", vault => ProjectVariables.Set(vault, "billing", "prod", "SENTRY_DSN", "live"));
+        shell.OpenProject();
+        shell.Window.Width = 1280;
+        shell.Settle();
+
+        var words = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Text == "Not set");
+        var value = shell.Window.GetVisualDescendants().OfType<RevealedValue>().Single(value => value.IsEffectivelyVisible);
+
+        Assert.Equal((820d, 820d), (Left(value), Left(words)));
+
+        double Left(Visual part) => part.TranslatePoint(default, shell.Window)!.Value.X;
     });
 
     [Fact]

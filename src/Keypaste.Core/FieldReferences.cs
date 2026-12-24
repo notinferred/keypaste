@@ -25,8 +25,10 @@ public static partial class FieldReferences
 
     private const string _opening = "{REF:";
     private const string _wantedFields = "TUPANItupani";
+    private const string _textFields = "TUPANOtupano";
     private const int _uuidLength = 32;
 
+    private static readonly SearchValues<char> _spaces = SearchValues.Create(" \t\r\n");
     private static readonly SearchValues<char> _hex = SearchValues.Create("0123456789abcdefABCDEF");
 
     /// <summary>Whether a value is, as a whole, a reference: any <c>{REF:…}</c> KeePass reads, or a <c>kp://</c> reference.</summary>
@@ -137,6 +139,58 @@ public static partial class FieldReferences
                 uuids.Add(Convert.ToHexString(Convert.FromHexString(rest.Slice(4, _uuidLength))));
             }
         }
+    }
+
+    /// <summary>Each KeePass field reference in a value that finds its item by text: the letter of the field searched, in the case it is written in, and where in the value the text is.</summary>
+    /// <param name="value">The value, read where it is held and cleared by the caller.</param>
+    internal static List<(char Field, Range Text)> TextSearches(ReadOnlySpan<char> value)
+    {
+        List<(char, Range)> searches = [];
+
+        for (var start = value.IndexOf(_opening, StringComparison.OrdinalIgnoreCase); start >= 0; start = Next(value, start))
+        {
+            var rest = value[(start + _opening.Length)..];
+
+            if (rest.Length > 4
+                && _wantedFields.AsSpan().Contains(rest[0])
+                && rest[1] == '@'
+                && _textFields.AsSpan().Contains(rest[2])
+                && rest[3] == ':'
+                && rest[4..].IndexOf('}') is > 0 and var length)
+            {
+                var text = start + _opening.Length + 4;
+                searches.Add((rest[2], text..(text + length)));
+            }
+        }
+
+        return searches;
+    }
+
+    /// <summary>Whether a KeePass app could find an item by <paramref name="text"/> in a field holding <paramref name="held"/>.</summary>
+    /// <remarks>KeePass wants every word and KeePassXC the whole text, so every word being there covers both.</remarks>
+    internal static bool MayFind(ReadOnlySpan<char> held, ReadOnlySpan<char> text)
+    {
+        var words = false;
+
+        foreach (var part in text.SplitAny(_spaces))
+        {
+            var word = text[part].Trim('"');
+
+            // KeePass leaves out what a word after a minus finds.
+            if (word.IsEmpty || word[0] == '-')
+            {
+                continue;
+            }
+
+            if (!held.Contains(word, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            words = true;
+        }
+
+        return words || held.Contains(text, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Hex digits as upper-case hex, as an item's UUID prints.</summary>

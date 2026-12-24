@@ -61,7 +61,7 @@ internal sealed partial class EntriesViewModel
 
             return
             [
-                .. folders.Select(folder => new ListOrderChoice(folder.Name, folder.Name, "folder", MoveToCommand, folder.GroupPath)),
+                .. folders.Select(folder => new ListOrderChoice(folder.Name, folder.Name, "folder", MoveToCommand, folder.GroupPath) { Count = UseText.Count(folder.Count, hideZero: true) }),
                 new(Strings.NoFolder, Strings.NoFolder, "minus", MoveToCommand, string.Empty),
                 new(Strings.NewFolderLabel, Strings.NewFolderLabel, "folder-plus", NewFolderForChosenItemsCommand, null),
             ];
@@ -109,7 +109,7 @@ internal sealed partial class EntriesViewModel
 
     /// <summary>
     /// Move's popover's rows (312): No folder first, which moves the items out of every folder, then the vault's folders, those whose names hold
-    /// the query; the place every chosen item is in already is checked. New folder… stays apart at the popover's foot.
+    /// the query, each with its count; the place every chosen item is in already is checked instead. New folder… stays apart at the popover's foot.
     /// </summary>
     internal IReadOnlyList<ListOrderChoice> MoveMatches =>
         [.. MoveChoices.Where(choice => choice.IsChoice && !ReferenceEquals(choice.Command, NewFolderForChosenItemsCommand)

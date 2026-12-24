@@ -1,4 +1,5 @@
 using Keypaste.Desktop.ViewModels.Shell;
+
 namespace Keypaste.Desktop.ViewModels.Vaults;
 
 /// <summary>
@@ -6,7 +7,7 @@ namespace Keypaste.Desktop.ViewModels.Vaults;
 /// vault, or the create form of a vault just added to the account.
 /// </summary>
 /// <remarks>Nothing of the vault is read until it unlocks; the form's password is dropped with it.</remarks>
-internal sealed class LockedVaultViewModel : IDisposable
+internal sealed class LockedVaultViewModel : ObservableObject, IDisposable
 {
     /// <param name="vault">The vault's section.</param>
     /// <param name="unlock">The form, on the vault's own session, which this now owns.</param>

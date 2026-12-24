@@ -209,6 +209,7 @@
   <x:Double x:Key="KpStripHeight">34</x:Double>
   <x:Double x:Key="KpMenuHeight">28</x:Double>
   <x:Double x:Key="KpMenuHeadingHeight">24</x:Double>
+  <x:Double x:Key="KpMenuHeadingMaxWidth">280</x:Double>
   <x:Double x:Key="KpMenuIconSize">14</x:Double>
   <Thickness x:Key="KpMenuIconMargin">0,0,9,0</Thickness>
   <x:Double x:Key="KpNewMenuMinWidth">232</x:Double>
@@ -609,6 +610,7 @@
   <!-- A problem under the row being edited, and a notice strip's sides. -->
   <Thickness x:Key="KpProblemLineMargin">0,2,0,4</Thickness>
   <Thickness x:Key="KpStripPad">16,0</Thickness>
+  <Thickness x:Key="KpStripCodeLineMargin">0,0,0,4</Thickness>
   <!-- A status dot, one that asks for attention, and the ring of an agent that is stopped. -->
   <x:Double x:Key="KpStatusDotSize">6</x:Double>
   <CornerRadius x:Key="KpStatusDotRadius">4</CornerRadius>
@@ -894,6 +896,7 @@
   <Thickness x:Key="KpKindsMenuPadding">0,0,8,0</Thickness>
   <Thickness x:Key="KpTitleMenuPadding">8,0</Thickness>
   <Thickness x:Key="KpTitleMenuMargin">10,0,16,0</Thickness>
+  <Thickness x:Key="KpPaneTitleMenuMargin">28,0,16,0</Thickness>
   <x:Double x:Key="KpItemRowColumnSpacing">10</x:Double>
   <!-- A row on two lines (A11's same-named items): 6 over and under its words, its icon 1 down. The kit's 1 px between the lines is the
        pixel layout adds rounding each line up, so none is set. -->
@@ -935,6 +938,8 @@
   <x:Double x:Key="KpEmptyStateMaxWidth">380</x:Double>
   <Thickness x:Key="KpEmptyStateMargin">24</Thickness>
   <Thickness x:Key="KpEmptyStateActionMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpEmptyStateButtonsMargin">0,16,0,0</Thickness>
+  <x:Double x:Key="KpEmptyStateButtonsGap">8</x:Double>
   <Thickness x:Key="KpEmptyStateInlineMargin">6,0,0,0</Thickness>
   <!-- Search (Theme/Patterns/Search.axaml): the title bar's field, its menu, its filter and the saved search editor, each named for the part it sizes.
        The field is search-width, 30 high, 10 in at each side, drawn 4 inside its control for the focus ring's room, which the ring takes 4 outside it; its scope pill is 20 high on the control fill. -->
@@ -1064,14 +1069,14 @@
   <x:Double x:Key="KpPlaceNoticesGap">8</x:Double>
 
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
-  <x:Double x:Key="KpVariableNotesSpacing">2</x:Double>
-  <Thickness x:Key="KpVariableNotesMargin">0,2,0,0</Thickness>
-  <x:Double x:Key="KpPickLineSpacing">6</x:Double>
+  <x:Double x:Key="KpValueSourceSpacing">12</x:Double>
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
-  <x:Double x:Key="KpNewStageNameWidth">200</x:Double>
-  <x:Double x:Key="KpProjectRenameMinWidth">240</x:Double>
-  <x:Double x:Key="KpProjectRenameMaxWidth">320</x:Double>
+  <Thickness x:Key="KpNameTitleMargin">0,8</Thickness>
+  <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>
+  <Thickness x:Key="KpProjectNameProblemPadding">8,0,0,0</Thickness>
+  <Thickness x:Key="KpStageNameProblemPadding">10,0,0,0</Thickness>
+  <Thickness x:Key="KpTitleNameProblemMargin">8,5,0,2</Thickness>
   <x:Double x:Key="KpFolderListSpacing">4</x:Double>
   <x:Double x:Key="KpFolderPathMaxWidth">420</x:Double>
   <x:Double x:Key="KpPasteReviewWidth">740</x:Double>
@@ -1101,7 +1106,7 @@
   <x:Double x:Key="KpMemberCellsMinHeight">24</x:Double>
   <x:Double x:Key="KpMemberLinesSpacing">2</x:Double>
   <Thickness x:Key="KpMemberEmptyMargin">14,10</Thickness>
-  <x:Double x:Key="KpEntryFindMaxWidth">420</x:Double>
+  <x:Double x:Key="KpAddItemBoxWidth">330</x:Double>
   <x:Double x:Key="KpEntryCandidatesMaxHeight">240</x:Double>
   <Thickness x:Key="KpRowStateMargin">8,0,0,0</Thickness>
   <Thickness x:Key="KpRowNamedMargin">6,0,0,0</Thickness>

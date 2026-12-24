@@ -339,7 +339,7 @@ public sealed class SameNameItemsTests : IDisposable
             OpenByUsername(context, username);
             context.Entries.DeleteCommand.Press();
 
-            Assert.Equal($"Delete Mail ({username}) for good?", context.Entries.DeletePrompt);
+            Assert.Equal($"Delete Mail ({username}) forever?", context.Entries.DeletePrompt);
 
             context.Entries.ConfirmDeleteCommand.Press();
 
@@ -608,7 +608,7 @@ public sealed class SameNameItemsTests : IDisposable
         Assert.True(detail.EditCommand.CanExecute(null));
 
         context.Entries.DeleteCommand.Press();
-        Assert.Equal("Delete Pair for good?", context.Entries.DeletePrompt);
+        Assert.Equal("Delete Pair forever?", context.Entries.DeletePrompt);
         context.Entries.CancelDeleteCommand.Press();
 
         Assert.Equal("services/Pair", context.Entries.Selected!.DisplayPath);

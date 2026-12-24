@@ -1,0 +1,12 @@
+namespace Keypaste.Desktop.ViewModels.Projects;
+
+/// <summary>What the sheet asks before a project is deleted or a stage removed.</summary>
+/// <param name="Question">The title, naming what goes.</param>
+/// <param name="Statement">What it does, in one line.</param>
+/// <param name="Rows">What is affected.</param>
+/// <param name="Action">The button, naming what goes.</param>
+/// <param name="Confirm">Does it.</param>
+internal sealed record ProjectRemoval(string Question, string Statement, IReadOnlyList<ProjectRemovalRow> Rows, string Action, Func<Task> Confirm)
+{
+    internal bool HasRows => Rows.Count > 0;
+}

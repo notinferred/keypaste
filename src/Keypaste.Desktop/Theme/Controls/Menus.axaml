@@ -43,7 +43,7 @@
 
     <!-- A caption starts at the row's inset, clear of the menu's shared icon column. -->
     <ControlTemplate x:Key="MenuHeading" TargetType="MenuItem">
-      <TextBlock Classes="section-heading menu-heading" Text="{TemplateBinding Header}" />
+      <TextBlock Classes="section-heading menu-heading" Text="{TemplateBinding Header}" TextTrimming="CharacterEllipsis" />
     </ControlTemplate>
 
     <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -53,10 +53,12 @@
       </Style>
       <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
         <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />
+        <!-- The keys as the app writes every shortcut, in place of the text Fluent's template gives. -->
+        <Setter Property="ctl:MenuKeys.Of" Value="{Binding $parent[MenuItem].InputGesture}" />
       </Style>
-      <!-- The keys as the app writes every shortcut; the state makes this win over the text Fluent's template gives. -->
-      <Style Selector="^:not(:separator) /template/ TextBlock#PART_InputGestureText">
-        <Setter Property="Text" Value="{Binding $parent[MenuItem].InputGesture, Converter={x:Static ctl:MenuKeys.Converter}}" />
+      <!-- A menu whose rows show no shortcut keeps no column for them, so a state reaches the row's end. -->
+      <Style Selector="^.no-keys /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="IsVisible" Value="False" />
       </Style>
       <Style Selector="^.heading">
         <Setter Property="Focusable" Value="False" />
@@ -171,6 +173,7 @@
 
   <Style Selector="TextBlock.menu-heading">
     <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />
+    <Setter Property="MaxWidth" Value="{StaticResource KpMenuHeadingMaxWidth}" />
   </Style>
   <!-- Menus and popovers share the row. A search can keep typing while its active suggestion shows keyboard focus. -->
   <Style Selector="MenuItem[Focusable=True], Button.menu-row">

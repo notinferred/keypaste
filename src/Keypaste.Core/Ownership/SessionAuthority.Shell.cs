@@ -23,14 +23,14 @@ public sealed partial class SessionAuthority
     /// <summary>How many shells hold a grant under the live unlock.</summary>
     internal int ShellGrantCount => _shellGrants.Count;
 
-    /// <summary>Ends every terminal's grant to load a stage that was just renamed, so a terminal asks again for it by its new name.</summary>
-    /// <param name="renamed">The stage, by its old name, of this vault or of another unlocked one a terminal attached here loaded from.</param>
+    /// <summary>Ends every terminal's grant to load a stage just renamed or removed, or any stage of a project just renamed or deleted, so a terminal asks again.</summary>
+    /// <param name="gone">The stage or the project, by its old name, of this vault or of another unlocked one a terminal attached here loaded from.</param>
     /// <returns>How many grants ended.</returns>
-    public int EndShellGrants(ShellGrantScope renamed)
+    public int EndShellGrants(ShellGrantScope gone)
     {
-        ArgumentNullException.ThrowIfNull(renamed);
+        ArgumentNullException.ThrowIfNull(gone);
 
-        return _shellGrants.End(renamed);
+        return _shellGrants.End(gone);
     }
 
     /// <inheritdoc/>

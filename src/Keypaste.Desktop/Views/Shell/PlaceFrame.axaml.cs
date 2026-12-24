@@ -113,22 +113,7 @@ internal sealed partial class PlaceFrame : UserControl
 
         this.FindControl<Button>("BackToSections")!.Click += (_, _) => SectionIsOpen = false;
 
-        split.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == ListDetail.ShowsBackProperty)
-            {
-                Dispatcher.UIThread.Post(
-                    () =>
-                    {
-                        if (TopLevel.GetTopLevel(this) is Window { IsVisible: true } window && KeyboardIsHere(window))
-                        {
-                            Control next = split.ShowsBack ? this.FindControl<Button>("BackToSections")! : _sections;
-                            next.Focus(NavigationMethod.Tab);
-                        }
-                    },
-                    DispatcherPriority.Loaded);
-            }
-        };
+        split.CarryKeyboardTo(this.FindControl<Button>("BackToSections")!, _sections);
     }
 
     /// <summary>The place's name, at the head of its list.</summary>
@@ -341,6 +326,4 @@ internal sealed partial class PlaceFrame : UserControl
         Select(Section);
         (this.FindAncestorOfType<ShellView>()?.DataContext as ShellViewModel)?.OpenSection(chosen);
     }
-
-    private bool KeyboardIsHere(Window window) => window.FocusManager?.GetFocusedElement() is not Visual focused || this.IsVisualAncestorOf(focused);
 }

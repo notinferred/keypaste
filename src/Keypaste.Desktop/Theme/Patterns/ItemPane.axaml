@@ -173,12 +173,11 @@
     <Setter Property="WrapsShownValue" Value="True" />
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightSentence}" />
   </Style>
-  <Style Selector="ctl|RevealedValue.lines:not(.secret)">
+  <Style Selector="ctl|RevealedValue.lines.note">
     <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeBody}" />
   </Style>
-  <!-- A secret of more than one line, such as a key, reads in the monospace it is edited in, so it takes the same lines in both. -->
-  <Style Selector="ctl|RevealedValue.lines.secret">
-    <Setter Property="LinesFontFamily" Value="{DynamicResource KpMono}" />
+  <!-- A secret of more than one line, such as a key, reads at the size it is edited in, so it takes the same lines in both. -->
+  <Style Selector="ctl|RevealedValue.lines:not(.note)">
     <Setter Property="LinesFontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <!-- Its icons stay level with its first line, so Hide is still beside the start of a note that is open to its end, and in Edit so are its type and its menu. -->
@@ -219,6 +218,10 @@
   </Style>
   <Style Selector="Border.fields ctl|FieldRow.item-field:not(.editing):not(.draft):pointerover /template/ Border#Fill">
     <Setter Property="Background" Value="{DynamicResource KpFillHover}" />
+  </Style>
+  <!-- A row whose menu is open keeps its focus ring, which the menu's own focus would take. -->
+  <Style Selector="Border.fields ctl|FieldRow.item-field:under-menu /template/ Border#Fill">
+    <Setter Property="BoxShadow" Value="{DynamicResource KpFocusRow}" />
   </Style>
   <!-- A row keeps its error line, with the keyboard cue just above it as on a password field. -->
   <Style Selector="Border.fields ctl|FieldRow.item-field.editing:focus-within /template/ Border#Surface,

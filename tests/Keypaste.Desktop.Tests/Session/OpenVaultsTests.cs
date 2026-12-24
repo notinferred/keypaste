@@ -345,7 +345,47 @@ public sealed class OpenVaultsTests : IDisposable
 
     /// <summary>A terminal attached to one vault holds its grant there for a folder whose project is in the other: renaming the stage in the other ends it.</summary>
     [Fact]
-    public async Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds()
+    public Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
+    {
+        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
+        project.StageRenameTo = "qa";
+        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        Assert.Equal("qa", project.SelectedProfile);
+    });
+
+    /// <summary>Deleting the project ends it too, whichever stage the terminal loaded.</summary>
+    [Fact]
+    public Task Deleting_a_project_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
+    {
+        project.BeginDeleteCommand.Press();
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        Assert.Empty(_acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
+    });
+
+    /// <summary>Removing the stage ends it, as renaming it does.</summary>
+    [Fact]
+    public Task Removing_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
+    {
+        project.Columns.Single(column => column.Name == "staging").Remove!.Execute(null);
+        await project.ConfirmRemovalCommand.ExecuteAsync(null);
+        Assert.DoesNotContain(project.Columns, column => column.Name == "staging");
+    });
+
+    /// <summary>A project that couldn't be deleted is still there, so what a terminal was allowed stays.</summary>
+    [Fact]
+    public Task A_delete_whose_save_fails_leaves_the_grant() => EndsTheGrantAsync(
+        async project =>
+        {
+            project.BeginDeleteCommand.Press();
+            var held = File.ReadAllBytes(AcmePath);
+            File.WriteAllText(AcmePath, "not a vault");
+            await project.ConfirmRemovalCommand.ExecuteAsync(null);
+            File.WriteAllBytes(AcmePath, held);
+            Assert.Equal(["acme-api"], _acme.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
+        },
+        ends: false);
+
+    private async Task EndsTheGrantAsync(Func<EnvProjectViewModel, Task> change, bool ends = true)
     {
         UnlockBoth();
         _peer = DesktopShellApprovalTests.InShell("/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal");
@@ -365,12 +405,9 @@ public sealed class OpenVaultsTests : IDisposable
         using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
         ShowIn(shell, "acme", ItemPlace.Environments);
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-        project.StageRenameTo = "qa";
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
+        await change(project);
 
-        Assert.Equal("qa", project.SelectedProfile);
-        Assert.False((await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
+        Assert.Equal(!ends, (await terminal.Client.IsShellGrantAliveAsync(load, Token))?.Alive);
     }
 
     [Fact]
@@ -843,6 +880,47 @@ public sealed class OpenVaultsTests : IDisposable
         pane.EditCommand.Press();
         Assert.True(pane.IsEditing);
         return pane;
+    }
+
+    /// <summary>New's Folder… and Project… go where its menu says, as an item does, also when the vault in view and the window's own are locked.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Once_the_vault_in_view_locks_a_new_folder_and_project_go_to_the_vault_News_menu_names(bool ownLocksToo)
+    {
+        var workPath = Path.Combine(_fixture.Home, "work.kdbx");
+        using (var work = ClaimedVault.Create(workPath, TempVault.Password))
+        {
+            work.Save();
+        }
+
+        UnlockBoth();
+        Assert.Equal(WriteOutcome.Saved, _acme.Session.Write(open => open.AddTag(_example, Favorites.Tag), added => added).Outcome);
+        Unlock(_vaults.Add().Session, workPath);
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, authority: null, clock: _clock) { Vaults = _vaults };
+        ShowIn(shell, "acme", ItemPlace.All);
+        shell.SelectedSidebarRow = shell.Place(ItemPlace.Favorites);
+        _vaults.LockAlone(_acme);
+
+        if (ownLocksToo)
+        {
+            _vaults.LockAlone(_personal);
+        }
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var named = shell.NewItemHeading["New in ".Length..];
+
+        shell.NewFolderCommand.Press(null);
+        Assert.Equal($"New folder in {named}", shell.FolderPrompt?.Heading);
+        shell.FolderPrompt!.CancelCommand.Press();
+
+        shell.NewProjectCommand.Press();
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Content);
+        screen.NewProject = "fresh";
+        screen.ConfirmAddCommand.Press();
+        ProjectVariables.Set(shell.Account.Vaults.Single(vault => vault.Title == named).Session.Unlocked!, "probe", "KEY", "value");
+        screen.Reload();
+        Assert.Contains("probe", screen.Projects);
     }
 
     /// <summary>On Settings with the vault in view locked, New's item, Folder… and Project… go to the unlocked vault its menu names.</summary>

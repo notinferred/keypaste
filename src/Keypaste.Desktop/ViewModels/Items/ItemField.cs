@@ -61,6 +61,11 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
 
     internal abstract ICommand? ClickCommand { get; }
 
+    private AsyncRelayCommand? _copyName;
+
+    /// <summary>Copies the field's name as its row shows it, which is no secret: the clipboard keeps it.</summary>
+    internal AsyncRelayCommand CopyNameCommand => _copyName ??= new AsyncRelayCommand(() => Owner.Clipboard.CopyPlainAsync(DisplayName, Strings.FieldName));
+
     /// <summary>Opens Type and rules for the field, or null where nothing in it is the person's to choose.</summary>
     internal virtual RelayCommand? TypeAndRulesCommand => null;
 

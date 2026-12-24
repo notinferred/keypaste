@@ -64,6 +64,10 @@
   <Style Selector="StackPanel.list-head.title-menu">
     <Setter Property="Margin" Value="{StaticResource KpTitleMenuMargin}" />
   </Style>
+  <!-- Over a pane its words start where the pane's do. -->
+  <Style Selector=":is(UserControl).in-pane StackPanel.list-head.title-menu">
+    <Setter Property="Margin" Value="{StaticResource KpPaneTitleMenuMargin}" />
+  </Style>
   <Style Selector="Button.title-menu">
     <Setter Property="Height" Value="{StaticResource KpButtonSmallHeight}" />
     <Setter Property="MinHeight" Value="{StaticResource KpButtonSmallHeight}" />
@@ -73,6 +77,10 @@
   </Style>
   <Style Selector="Button.title-menu > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpVaultHeadingSpacing}" />
+  </Style>
+  <Style Selector="Button.title-menu > Grid > ctl|KpIcon">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="Size" Value="{StaticResource KpIconSizeHover}" />
   </Style>
 
   <!-- An empty list's links, centred under its line. -->

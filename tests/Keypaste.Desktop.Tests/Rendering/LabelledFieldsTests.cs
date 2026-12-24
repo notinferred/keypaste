@@ -61,6 +61,18 @@ public sealed class LabelledFieldsTests
         Assert.Equal(unlabelled, problems.Contains($"the field {first ?? nameof(ComboBox)} has no label above it or beside it"));
     });
 
+    /// <summary>A name typed where it reads needs no label drawn, and still needs one said.</summary>
+    [Theory]
+    [InlineData("Project name", 0)]
+    [InlineData(null, 1)]
+    public Task A_name_edited_in_place_is_labelled_only_when_a_screen_reader_is_told_what_it_is(string? name, int problems) => HeadlessSession.On(() =>
+    {
+        var box = new TextBox { Text = "billing" };
+        AutomationProperties.SetName(box, name);
+
+        Assert.Equal(problems, Problems(new Window { Content = new Border { Classes = { "name-line" }, Child = box } }).Count);
+    });
+
     [Fact]
     public Task A_choice_with_no_label_near_and_none_linked_is_not_labelled() => HeadlessSession.On(() =>
     {

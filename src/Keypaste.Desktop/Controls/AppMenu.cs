@@ -89,6 +89,7 @@ internal static class AppMenu
             {
                 AppCommand command => Item(command, made),
                 AppSubmenu submenu => Submenu(submenu, made),
+                AppMenuHeading heading => new MenuItem { Header = heading.Header, Classes = { "heading" } },
                 _ => new Separator(),
             });
         }

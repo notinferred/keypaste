@@ -51,7 +51,7 @@ public sealed class HardwareKeyVaultTests : IDisposable
 
         var asked = device.Challenges.Count;
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.True(device.Challenges.Count > asked);
         Assert.Equal("external", Assert.Single(reloaded.ReadEntries()).Password);

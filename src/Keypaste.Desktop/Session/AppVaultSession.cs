@@ -1542,19 +1542,19 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
             if (vault is not null && hardwareKey is null && lifetime is not null)
             {
-                TrySaveUses(vault, lifetime.Ended);
+                TrySaveUses(vault);
             }
         }
     }
 
     /// <summary>Writes the types a detached vault saw, dropping them on any refusal or failure, as its uses are.</summary>
-    private static void TryRecordSeen(Core.Agents.AgentRulesFile file, Vault vault, CancellationToken cancellationToken)
+    private static void TryRecordSeen(Core.Agents.AgentRulesFile file, Vault vault)
     {
         try
         {
-            _ = Core.Agents.SealedAgentRules.TryRecordSeenAtClose(file, vault, cancellationToken, out _);
+            _ = Core.Agents.SealedAgentRules.TryRecordSeenAtClose(file, vault, out _);
         }
-        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
         {
             // Seen again at the next unlock.
         }
@@ -1562,13 +1562,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>Saves a vault's pending uses if that is all the save would change, dropping them on any refusal or failure.</summary>
     /// <remarks>A save that would need a merge, or that fails, drops the uses rather than ask: they are a convenience, and the file stays as it was.</remarks>
-    private static void TrySaveUses(Vault vault, CancellationToken cancellationToken)
+    private static void TrySaveUses(Vault vault)
     {
         try
         {
-            vault.SaveUses(cancellationToken);
+            vault.SaveUses();
         }
-        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException or OperationCanceledException)
+        catch (Exception ex) when (ex is VaultException or IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
         {
             // Dropped.
         }
@@ -2072,8 +2072,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// </para>
     /// <para>
     /// Under the edit gate and outside <c>_gate</c>, because a save can wait for a hardware key's touch or behind
-    /// another save in this process, and <see cref="Lock(VaultLockReason)"/> cancels either wait, so the save writes
-    /// nothing and is answered as locked.
+    /// another save in this process. <see cref="Lock(VaultLockReason)"/> cancels the touch, so that save writes nothing and
+    /// is answered as locked; a save behind another still finishes, unless <see cref="LockSaveWait"/> passes first.
     /// </para>
     /// </remarks>
     /// <param name="about">What the notice after a lock names when the lock loses this change; the vault when null.</param>
@@ -2300,20 +2300,20 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     private WriteResult<T> WriteWholeNow<T>(SessionLifetime lifetime, Func<Vault, Action<Vault>, T> edit)
     {
-        if (UnlockedUnder(lifetime) is not { } opened)
+        if (UnlockedFor(lifetime) is not { } opened)
         {
             return new WriteResult<T>(WriteOutcome.Locked);
         }
 
         try
         {
-            return new WriteResult<T>(WriteOutcome.Saved, edit(opened.Vault, vault => vault.SaveUnlessCancelled(opened.Locked)));
+            return new WriteResult<T>(WriteOutcome.Saved, edit(opened, vault => vault.Save()));
         }
         catch (VaultChangedOnDiskException)
         {
             return new WriteResult<T>(WriteOutcome.ChangedOnDisk);
         }
-        catch (Exception e) when (LostToTheLock(e, opened))
+        catch (Exception e) when (LostToTheLock(e, lifetime, opened))
         {
             return new WriteResult<T>(WriteOutcome.Locked);
         }
@@ -2323,21 +2323,17 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
-    /// <summary>The vault <paramref name="lifetime"/> unlocked and what its end cancels, or null once it has ended.</summary>
-    private (Vault Vault, CancellationToken Locked)? UnlockedUnder(SessionLifetime lifetime) =>
-        UnlockedFor(lifetime) is { } vault ? (vault, lifetime.Ended) : null;
-
     /// <summary>
-    /// Whether a change failed because the vault locked: its turn to write never came, the hardware key's touch was no longer waited for, or
-    /// the copy it was saving was closed when the lock's wait ran out. Any other failure keeps its own reason.
+    /// Whether a change failed because the vault locked: the hardware key's touch was no longer waited for, or the copy it was saving, or
+    /// waiting to save, was closed when the lock's wait ran out. Any other failure keeps its own reason.
     /// </summary>
-    private static bool LostToTheLock(Exception failure, (Vault Vault, CancellationToken Locked) opened) =>
-        opened.Locked.IsCancellationRequested
+    private static bool LostToTheLock(Exception failure, SessionLifetime lifetime, Vault vault) =>
+        !lifetime.IsLive
         && failure switch
         {
-            OperationCanceledException or ObjectDisposedException => true,
+            ObjectDisposedException => true,
             HardwareKeyException { Failure: HardwareKeyFailure.Cancelled } => true,
-            VaultException => opened.Vault.IsClosed,
+            VaultException => vault.IsClosed,
             _ => false,
         };
 
@@ -2432,12 +2428,11 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         edited = false;
 
-        if (UnlockedUnder(lifetime) is not { } opened)
+        if (UnlockedFor(lifetime) is not { } vault)
         {
             return new WriteResult<T>(WriteOutcome.Locked);
         }
 
-        var vault = opened.Vault;
         T? value = default;
 
         try
@@ -2450,14 +2445,14 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             }
 
             edited = true;
-            vault.SaveUnlessCancelled(opened.Locked);
+            vault.Save();
             return new WriteResult<T>(WriteOutcome.Saved, value);
         }
         catch (VaultChangedOnDiskException)
         {
             return new WriteResult<T>(WriteOutcome.ChangedOnDisk, value);
         }
-        catch (Exception e) when (LostToTheLock(e, opened))
+        catch (Exception e) when (LostToTheLock(e, lifetime, vault))
         {
             return new WriteResult<T>(WriteOutcome.Locked, value);
         }
@@ -2525,7 +2520,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         // A reload discards the open copy, so its pending uses are saved first where that is safe, as at a lock.
         if (hardwareKey is null && lifetime is not null)
         {
-            TrySaveUses(vault, lifetime.Ended);
+            TrySaveUses(vault);
         }
 
         Vault reloaded;
@@ -2533,7 +2528,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             // Owned by the session once swapped in; Swap disposes it when it is not.
 #pragma warning disable CA2000
-            reloaded = vault.Reload(lifetime?.Ended ?? CancellationToken.None);
+            reloaded = vault.Reload();
 #pragma warning restore CA2000
         }
         catch (InvalidMasterPasswordException)
@@ -2627,18 +2622,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         lock (_editGate)
         {
-            if (lifetime is null || UnlockedUnder(lifetime) is not { } opened)
+            if (lifetime is null || UnlockedFor(lifetime) is not { } opened)
             {
                 return Locked();
             }
 
             try
             {
-                var merged = opened.Vault.MergeConflictedCopy(path, save: true, opened.Locked);
+                var merged = opened.MergeConflictedCopy(path, save: true);
                 // Closing the vault under the merge ends its key's touch and its save as failures of their own.
                 return merged.Outcome is VaultMergeSaveOutcome.HardwareKeyUnanswered or VaultMergeSaveOutcome.Unreadable && !lifetime.IsLive ? Locked() : merged;
             }
-            catch (Exception e) when (LostToTheLock(e, opened))
+            catch (Exception e) when (LostToTheLock(e, lifetime, opened))
             {
                 return Locked();
             }
@@ -3164,10 +3159,10 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                 // The types first, whose save carries the uses with it, so a lock saves once; a crash before it loses them, and the next unlock sees again.
                 if (!vault.IsClosed && Core.Agents.SealedAgentRules.HoldsSeenTypes(vault))
                 {
-                    TryRecordSeen(Core.Agents.AgentRulesFile.For(_home, claim.Vault), vault, CancellationToken.None);
+                    TryRecordSeen(Core.Agents.AgentRulesFile.For(_home, claim.Vault), vault);
                 }
 
-                TrySaveUses(vault, CancellationToken.None);
+                TrySaveUses(vault);
             }
         }
         finally

@@ -244,6 +244,12 @@ internal static class ProjectImportCommand
                 "Quote the value if the '#' was part of it.";
         }
 
+        var quoted = NamesOf(document, DotEnvNoteKind.CommentAfterQuotes);
+        if (quoted.Length > 0)
+        {
+            yield return $"note: a comment after a quoted value was left out of: {quoted}. The value is whole.";
+        }
+
         var literal = NamesOf(document, DotEnvNoteKind.LiteralInterpolation);
         if (literal.Length > 0)
         {

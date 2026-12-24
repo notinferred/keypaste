@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -107,6 +108,28 @@ internal sealed class ListDetail : Panel
 
     /// <summary>Whether the list shows and the width cannot also hold the detail.</summary>
     internal bool ListStandsAlone => ShowsList && !Fits(Bounds.Width);
+
+    /// <summary>
+    /// Has the keyboard go to <paramref name="back"/> where the detail takes the list's place, and to <paramref name="list"/> when it returns.
+    /// A keyboard outside the two panes, as in a question asked over them, stays where it is.
+    /// </summary>
+    internal void CarryKeyboardTo(Control back, Control list) =>
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == ShowsBackProperty)
+            {
+                Dispatcher.UIThread.Post(
+                    () =>
+                    {
+                        if (TopLevel.GetTopLevel(this) is Window { IsVisible: true } window
+                            && (window.FocusManager?.GetFocusedElement() is not Visual focused || this.IsVisualAncestorOf(focused)))
+                        {
+                            (ShowsBack ? back : list).Focus(NavigationMethod.Tab);
+                        }
+                    },
+                    DispatcherPriority.Loaded);
+            }
+        };
 
     private bool Fits(double width) => width >= ListWidth + DetailLeast || double.IsInfinity(width);
 

@@ -1,5 +1,6 @@
 using Keypaste.Core.Processes;
 using Keypaste.Desktop.Preferences;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Projects;
 
@@ -13,8 +14,14 @@ internal sealed record ProjectConnections
 
     internal Func<bool> ShellHookNeedsLink { get; init; } = () => false;
 
-    /// <summary>Told a project and a stage's old name once the stage is renamed, so the approver ends terminals' grants to load it.</summary>
-    internal Action<string, string>? StageRenamed { get; init; }
+    /// <summary>Terminals' grants to load a project's stage, or any of it for null, found while it still has the name they were given under; running the result ends them once it is renamed or gone.</summary>
+    internal Func<string, string?, Action>? TerminalGrantsOf { get; init; }
+
+    /// <summary>Says an outcome in the window's toast with a button that takes it back; none says it without one.</summary>
+    internal Action<string, ToastAction>? OfferUndo { get; init; }
+
+    /// <summary>Told when that button takes a change back after its project was left, so the screen now in view shows it; none tells nobody.</summary>
+    internal Action? UndoneElsewhere { get; init; }
 
     /// <summary>How the window asks "Discard …?" before something loses what was typed: the draft, what discards it, then what keeps it; none to lose it unasked.</summary>
     internal Action<string, Action, Action?>? AskDiscard { get; init; }

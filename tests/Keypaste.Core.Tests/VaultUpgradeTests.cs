@@ -306,7 +306,7 @@ public sealed class VaultUpgradeTests : IDisposable
         VaultUpgrade.Run(vault);
         UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, $"[{UpgradeFixture.Multiline("Region", "eu")}]");
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.Equal(VaultSaveStatus.Saved, reloaded.SaveState().Status);
         Assert.Equal(new EntryField("Region", false, false) { Type = FieldType.Note }, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region"));
@@ -321,7 +321,7 @@ public sealed class VaultUpgradeTests : IDisposable
         VaultUpgrade.Run(vault);
         File.WriteAllBytes(_path, earlier);
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
         Assert.Equal(earlier, File.ReadAllBytes(_path));
@@ -374,7 +374,7 @@ public sealed class VaultUpgradeTests : IDisposable
         UpgradeFixture.WriteLayout(_path, UpgradeFixture.Stripe.Title, """[{"name":"Region","type":"multiline"}]""");
         vault.AddBeforeEachSave(_ => throw new VaultException("There is not enough space on the disk."));
 
-        using var reloaded = vault.Reload(TestContext.Current.CancellationToken);
+        using var reloaded = vault.Reload();
 
         Assert.Equal(VaultSaveStatus.Unsaved, reloaded.SaveState().Status);
         Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.GlobalShortcuts;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Platform;
@@ -41,15 +42,22 @@ public sealed class ShortcutTextTests
     public Task A_menu_rows_keys_take_the_same_form(string drawnAs, Key key, KeyModifiers modifiers, string written) => HeadlessSession.On(() => As(drawnAs, () =>
         Assert.Equal(written, ShortcutText.Menu(new KeyGesture(key, modifiers)))));
 
-    [Fact]
-    public Task News_menu_draws_its_keys_in_that_form() => HeadlessSession.On(() => As("Windows", () =>
+    /// <summary>Return is one sign in every menu and button on every system: the library's icon, never a character or a word.</summary>
+    [Theory]
+    [InlineData("Windows")]
+    [InlineData("Linux")]
+    [InlineData("MacOS")]
+    public Task News_menu_draws_Return_as_the_icon_buttons_show(string drawnAs) => HeadlessSession.On(() => As(drawnAs, () =>
     {
         using var shell = new RenderedShell("keypaste-shortcut-text-");
         shell.Show<EntriesViewModel>(DestinationKind.Entries);
         var (_, drawn) = shell.OpenMenu("NewButton");
 
-        var keys = drawn.GetVisualDescendants().OfType<TextBlock>().Where(text => text is { Name: "PART_InputGestureText", Text.Length: > 0 }).Select(text => text.Text);
-        Assert.Equal([ShortcutText.ReturnKey], keys);
+        var keys = drawn.GetVisualDescendants().OfType<TextBlock>().Where(text => text is { Name: "PART_InputGestureText", IsEffectivelyVisible: true }).ToList();
+        var sign = Assert.Single(keys.SelectMany(text => text.GetVisualDescendants().OfType<KpIcon>()));
+        Assert.Equal(ShortcutText.ReturnIcon, sign.Icon);
+        Assert.True(sign is { Size: > 0, Bounds.Width: > 0, IsEffectivelyVisible: true }, "Return's sign takes no room in its row");
+        Assert.DoesNotContain(keys, text => text.Text is "Enter" or "↩" or "↵");
     }));
 
     private static void As(string system, Action act)

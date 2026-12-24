@@ -38,6 +38,27 @@ public sealed class ProjectCatalogTests : IDisposable
         Assert.NotEmpty(problem.Problem);
     }
 
+    /// <summary>Two items of one name are one line of a listing and two items of a screen, each in the stages its own tags name.</summary>
+    [Fact]
+    public void Two_items_of_one_name_are_each_an_item_with_its_own_environments()
+    {
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "v.kdbx"), _master);
+        ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
+        var twin = ProjectVariables.AddTwin(vault, "billing", "dev", "TWIN_KEY", "twin");
+        Assert.True(vault.AddTag(twin, "env:billing:dev"));
+        Assert.True(vault.AddTag(twin, "env:billing:prod"));
+
+        var catalog = ProjectCatalog.Read(vault);
+
+        var dev = catalog.Find("billing", "dev")!;
+        Assert.Null(Assert.Single(dev.Members).Uuid);
+        Assert.Equal(2, dev.Items.Count);
+        var first = dev.Items.Single(item => item.Uuid != twin.Uuid);
+        Assert.Equal([new ProjectMembership("billing", "dev")], catalog.EnvironmentsOf(first));
+        Assert.Equal([new ProjectMembership("billing", "prod")], catalog.AlsoIn(twin, "billing", "dev"));
+        Assert.Equal([new ProjectMembership("billing", "dev"), new ProjectMembership("billing", "prod")], catalog.EnvironmentsOf(first with { Uuid = null }));
+    }
+
     [Fact]
     public void Untagged_entries_under_env_make_no_project_and_no_environment()
     {

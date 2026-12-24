@@ -62,6 +62,20 @@ public sealed class ProjectImportTests
         Assert.DoesNotContain("sk_live_secret", harness.Err, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Pull_NamesAVariableWhoseCommentAfterItsQuotesIsLeftOut()
+    {
+        using var harness = Seeded();
+        var path = WriteEnvFile(harness, "API_KEY=\"sk_live_secret\" # SENTINEL-NOTE\nPORT=\"80\"\n");
+
+        harness.Prompt.Enqueue(Master);
+        harness.AssertExit(ExitCode.Success, harness.Run("project", "import", "billing", path, "--yes", "--keep", "--vault", harness.VaultPath));
+
+        Assert.Contains("note: a comment after a quoted value was left out of: API_KEY.", harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL-NOTE", harness.Err, StringComparison.Ordinal);
+        Assert.Contains(new EnvVariable("API_KEY", "sk_live_secret"), Stored(harness, "billing"));
+    }
+
     /// <summary>
     /// The fail-closed test. A partial import whose original was then deleted is unrecoverable,
     /// so one bad line has to leave the vault exactly as it was.

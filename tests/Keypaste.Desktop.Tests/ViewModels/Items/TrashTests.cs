@@ -409,12 +409,12 @@ public sealed class TrashTests : IDisposable
         trash.Selected = Assert.Single(trash.Rows);
 
         Assert.Contains(nameof(TrashViewModel.HasSelection), raised);
-        Assert.Contains(nameof(TrashViewModel.PurgePrompt), raised);
+        Assert.Contains(nameof(TrashViewModel.ShowsItem), raised);
         Assert.Equal(["purge", "restore"], asked.Order(StringComparer.Ordinal));
         Assert.True(trash.RestoreCommand.CanExecute(null));
     }
 
-    /// <summary>The detail's title is set in the monospace for a machine name, as the item pane sets it, and in words for how many are picked.</summary>
+    /// <summary>The detail's title is set in the monospace for a machine name, as the item pane sets it, and gives way to how many are picked.</summary>
     [Fact]
     public void The_detail_heads_a_machine_name_in_the_monospace()
     {
@@ -441,7 +441,8 @@ public sealed class TrashTests : IDisposable
 
         trash.SelectedRows.Add(words);
         trash.SelectedRows.Add(machine);
-        Assert.False(trash.IsMachineTitle);
+        Assert.False(trash.ShowsItem);
+        Assert.Equal("2 items selected", trash.SeveralSelected);
     }
 
     [Fact]
@@ -646,10 +647,10 @@ public sealed class TrashTests : IDisposable
 
         Assert.True(trash.IsConfirming);
         Assert.Equal(trash.PurgePrompt, trash.ConfirmTitle, StringComparer.Ordinal);
-        Assert.Equal([trash.Rows[0].DisplayTitle], trash.ConfirmNames);
+        Assert.Equal([trash.Rows[0]], trash.ConfirmRows);
         Assert.Null(trash.ConfirmMore);
         Assert.Equal(Keypaste.Desktop.Resources.Strings.DeleteForever, trash.ConfirmAction, StringComparer.Ordinal);
-        Assert.StartsWith("This item and its history", trash.ConfirmStatement, StringComparison.Ordinal);
+        Assert.Equal("This item and its history are erased from vault. This can't be undone.", trash.ConfirmStatement);
         Assert.Same(trash.ConfirmPurgeCommand, trash.ConfirmCommand);
 
         trash.CancelConfirmCommand.Execute(null);
@@ -658,9 +659,9 @@ public sealed class TrashTests : IDisposable
         trash.EmptyCommand.Press();
 
         Assert.Equal("Delete 2 items forever?", trash.ConfirmTitle, StringComparer.Ordinal);
-        Assert.Equal(trash.Rows.Select(row => row.DisplayTitle), trash.ConfirmNames);
+        Assert.Equal(trash.Rows, trash.ConfirmRows);
         Assert.Equal("Delete 2 items forever", trash.ConfirmAction, StringComparer.Ordinal);
-        Assert.StartsWith("These items and their history", trash.ConfirmStatement, StringComparison.Ordinal);
+        Assert.Equal("These items and their history are erased from vault. This can't be undone.", trash.ConfirmStatement);
         Assert.Same(trash.ConfirmEmptyCommand, trash.ConfirmCommand);
         Assert.Same(trash.CancelEmptyCommand, trash.CancelConfirmCommand);
     }
@@ -885,8 +886,6 @@ public sealed class TrashTests : IDisposable
         Assert.Equal(2, trash.Rows.Count);
         trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
 
-        Assert.False(trash.PurgeCommand.CanExecute(null));
-
         trash.Selected = trash.Rows[0];
         trash.RestoreCommand.Press();
 
@@ -898,6 +897,169 @@ public sealed class TrashTests : IDisposable
         using var reopened = ClaimedVault.Open(_vaultPath, _master);
         Assert.NotNull(reopened.Find("servers/production"));
         Assert.Equal(2, reopened.ReadEntries().Count(entry => entry.GroupPath == "servers" && entry.Title == "staging"));
+    }
+
+    /// <summary>
+    /// Several chosen items are asked about once, by up to three of their names, and only the answer erases them, all in one save; an item
+    /// not chosen stays.
+    /// </summary>
+    [Fact]
+    public void Delete_forever_asks_once_for_every_chosen_item_and_erases_those_alone()
+    {
+        using (var context = new UnlockedScreens(_vaultPath, _master, envSets: true))
+        {
+            string[] chosen = ["servers/a", "servers/b", "servers/c", "servers/d"];
+            chosen.ToList().ForEach(path => Add(context, path));
+            context.Entries.Reload();
+            chosen.ToList().ForEach(path => Delete(context, path));
+            Delete(context, "servers/production");
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
+            Choose(trash, "d", "a", "c", "b");
+
+            var armed = Digest(_vaultPath);
+            trash.PurgeCommand.Press();
+
+            Assert.Equal("Delete 4 items forever?", trash.ConfirmTitle);
+            Assert.Equal("Delete 4 items forever", trash.ConfirmAction);
+            Assert.Equal(trash.Rows.Where(row => row.Title != "production").Take(3), trash.ConfirmRows);
+            Assert.Equal("and 1 more", trash.ConfirmMore);
+            Assert.False(trash.RestoreCommand.CanExecute(null));
+            Assert.Equal(armed, Digest(_vaultPath));
+
+            trash.CancelConfirmCommand.Execute(null);
+            Assert.False(trash.IsConfirming);
+            Assert.Equal(4, trash.SelectedRows.Count);
+            Assert.Equal(armed, Digest(_vaultPath));
+
+            trash.PurgeCommand.Press();
+            trash.ConfirmPurgeCommand.Press();
+
+            Assert.Equal("4 items and their history are gone.", trash.Notice);
+            Assert.Null(trash.Error);
+            Assert.False(trash.IsConfirming);
+            Assert.Empty(trash.SelectedRows);
+            Assert.Equal(["production"], trash.Rows.Select(row => row.Title));
+        }
+
+        using var reopened = ClaimedVault.Open(_vaultPath, _master);
+        Assert.Equal(["production"], reopened.ReadRecycled().Select(row => row.Title));
+        Assert.DoesNotContain(reopened.ReadEntries(), entry => entry.GroupPath == "servers");
+    }
+
+    /// <summary>The answer erases what its question listed: choosing other rows withdraws the question, and an item gone meanwhile is said to be.</summary>
+    [Fact]
+    public void Delete_forever_erases_only_what_its_question_listed()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, envSets: true);
+        Add(context, "servers/a");
+        Add(context, "servers/b");
+        context.Entries.Reload();
+        Delete(context, "servers/a");
+        Delete(context, "servers/b");
+        Delete(context, "servers/production");
+        using var trash = new TrashViewModel(context.Session, context.Countdown);
+
+        Choose(trash, "a", "b");
+        trash.PurgeCommand.Press();
+        trash.SelectedRows.Add(trash.Rows.Single(row => row.Title == "production"));
+        Assert.False(trash.IsConfirming);
+        Assert.False(trash.ConfirmPurgeCommand.CanExecute(null));
+        Assert.Equal(3, context.Session.Unlocked!.ReadRecycled().Count);
+
+        Choose(trash, "a", "b");
+        trash.PurgeCommand.Press();
+        trash.Table.Press(TableStates.Title);
+        Assert.True(trash.IsConfirming, "a sort withdrew the question");
+        Assert.Equal(RestoreOutcome.Restored, context.Session.Write(vault => vault.RestoreRecycled(trash.Rows.Single(row => row.Title == "a").Id), _ => true).Value);
+        trash.ConfirmPurgeCommand.Press();
+
+        Assert.Equal("b and its history are gone.", trash.Notice);
+        Assert.Equal("a is not in the Trash any more. Check the list.", trash.Error);
+        Assert.Equal(["production"], trash.Rows.Select(row => row.Title));
+        Assert.NotNull(context.Session.Unlocked!.Find("servers/a"));
+    }
+
+    /// <summary>What another program did to the file while the question was open stands: an item it restored stays restored, and one it put in Trash was never asked about.</summary>
+    [Fact]
+    public void Delete_forever_keeps_what_another_program_restored_or_added_while_it_asked()
+    {
+        using (var context = new UnlockedScreens(_vaultPath, _master, home: _directory))
+        using (new AppAuthority(context.Session, null, () => new Tests.Session.NobodyToAsk()))
+        {
+            foreach (var path in new[] { "servers/a", "servers/b", "servers/c" })
+            {
+                Add(context, path);
+            }
+
+            context.Entries.Reload();
+            Delete(context, "servers/a");
+            Delete(context, "servers/b");
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
+            Choose(trash, "a", "b");
+            trash.PurgeCommand.Press();
+
+            using (var other = ClaimedVault.Open(_vaultPath, _master))
+            {
+                Assert.Equal(RestoreOutcome.Restored, other.RestoreRecycled(other.ReadRecycled().Single(row => row.Title == "a").Id));
+                other.RemoveEntry(new EntryName("servers", "c"));
+                other.Save();
+            }
+
+            trash.ConfirmPurgeCommand.Press();
+        }
+
+        using var reopened = ClaimedVault.Open(_vaultPath, _master);
+        Assert.NotNull(reopened.Find("servers/a"));
+        Assert.Equal(["c"], reopened.ReadRecycled().Select(row => row.Title));
+    }
+
+    /// <summary>Another program's save, made with the items still in its Trash, is merged and brings none of them back; nor does merging that program's copy later.</summary>
+    [Fact]
+    public void A_merge_brings_back_nothing_deleted_forever()
+    {
+        var copy = Path.Combine(_directory, "copy.kdbx");
+
+        using (var context = new UnlockedScreens(_vaultPath, _master, home: _directory))
+        using (new AppAuthority(context.Session, null, () => new Tests.Session.NobodyToAsk()))
+        {
+            Add(context, "servers/a");
+            Add(context, "servers/b");
+            context.Entries.Reload();
+            Delete(context, "servers/a");
+            Delete(context, "servers/b");
+            using var trash = new TrashViewModel(context.Session, context.Countdown);
+            Choose(trash, "a", "b");
+            trash.PurgeCommand.Press();
+
+            using (var other = ClaimedVault.Open(_vaultPath, _master))
+            {
+                other.AddEntry(new VaultEntry { Title = "theirs", GroupPath = "servers" });
+                other.Save();
+            }
+
+            File.Copy(_vaultPath, copy);
+            trash.ConfirmPurgeCommand.Press();
+
+            Assert.Null(trash.Error);
+            Assert.True(trash.IsEmpty);
+        }
+
+        using (var merged = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.Empty(merged.ReadRecycled());
+            Assert.NotNull(merged.Find("servers/theirs"));
+        }
+
+        // The other program's copy still holds both.
+        using (var open = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.NotEqual(VaultMergeSaveOutcome.KeyRefused, open.MergeConflictedCopy(copy, save: true).Outcome);
+        }
+
+        using var later = ClaimedVault.Open(_vaultPath, _master);
+        Assert.Empty(later.ReadRecycled());
+        Assert.Null(later.Find("servers/a"));
+        Assert.Null(later.Find("servers/b"));
     }
 
     /// <summary>Restoring several says which went to No folder because their folder is gone, as restoring one does.</summary>
@@ -938,6 +1100,13 @@ public sealed class TrashTests : IDisposable
 
         using var trash = new TrashViewModel(context.Session, context.Countdown);
         Assert.Empty(trash.Rows);
+    }
+
+    private static void Choose(TrashViewModel trash, params string[] titles)
+    {
+        trash.SelectedRows.Clear();
+        titles.ToList().ForEach(title => trash.SelectedRows.Add(trash.Rows.Single(row => row.Title == title)));
+        trash.Selected = (TrashRow)trash.SelectedRows[0];
     }
 
     private static void Delete(UnlockedScreens context, string path)

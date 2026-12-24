@@ -108,7 +108,7 @@ public sealed class VaultSaveTests : IDisposable
         vault.AddEntry(new VaultEntry { Title = "after", Password = "p" });
 
         Assert.Throws<InvalidOperationException>(vault.Save);
-        Assert.Throws<InvalidOperationException>(() => vault.MergeConflictedCopy(path, save: true, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidOperationException>(() => vault.MergeConflictedCopy(path, save: true));
         Assert.Equal(saved, File.ReadAllBytes(path));
     }
 

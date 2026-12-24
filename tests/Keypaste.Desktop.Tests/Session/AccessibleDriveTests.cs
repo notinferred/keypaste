@@ -122,8 +122,7 @@ public sealed partial class AccessibleDriveTests
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
         project.Environments[0].AddEntry.Press();
-        project.ChosenEntry = project.EntryCandidates[0];
-        AssertNamedByText(shell, "a project's add-entry form, asked");
+        AssertNamedByText(shell, "a project's add-item search");
 
         shell.PressLock();
         AssertNamedByText(shell, "the lock screen");

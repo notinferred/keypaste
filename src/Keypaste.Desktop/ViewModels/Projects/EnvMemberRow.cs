@@ -7,8 +7,8 @@ namespace Keypaste.Desktop.ViewModels.Projects;
 /// <param name="Environment">The environment it is listed under.</param>
 /// <param name="Keys">Its fields a project releases, in ordinal order.</param>
 /// <param name="Also">The other environments it serves, as <see cref="EnvProjectViewModel.Elsewhere"/> names them.</param>
-/// <param name="Remove">Asks to take it out of <paramref name="Environment"/>.</param>
-internal sealed record EnvMemberRow(EntryName Entry, string Environment, IReadOnlyList<string> Keys, IReadOnlyList<string> Also, RelayCommand Remove)
+/// <param name="Remove">Takes it out of <paramref name="Environment"/>.</param>
+internal sealed record EnvMemberRow(EntryName Entry, string Environment, IReadOnlyList<string> Keys, IReadOnlyList<string> Also, IAsyncRelayCommand Remove)
 {
     internal string Display => EntryNameSanitizer.Sanitize(Entry.Title).Text;
 

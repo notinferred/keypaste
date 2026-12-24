@@ -16,6 +16,9 @@ internal sealed partial class EnvProjectViewModel
     /// <summary>The chosen stage's name, as its header draws it.</summary>
     internal string StageTitle => EntryNameSanitizer.Sanitize(SelectedProfile).Text;
 
+    /// <summary>"prod, protected, Stages menu", for the screen reader on the name that opens the stages.</summary>
+    internal string StageMenuName => string.Join(", ", new[] { StageTitle, SelectedIsProtected ? Strings.ProtectedWord : string.Empty, Strings.StagesMenu }.Where(word => word.Length > 0));
+
     /// <summary>The line under the stage's name: the project, and that the stage is protected.</summary>
     internal string StageSubtitle => SelectedIsProtected ? UseText.ProtectedStageOf(DisplayName) : DisplayName;
 
@@ -73,6 +76,8 @@ internal sealed partial class EnvProjectViewModel
         else if (e.PropertyName == nameof(SelectedProfile))
         {
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageTitle)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageMenuName)));
+            base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(IsRenamingShownStage)));
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageSubtitle)));
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(StageIcon)));
             base.OnPropertyChanged(new PropertyChangedEventArgs(nameof(AddEntryToStageLabel)));

@@ -7,6 +7,7 @@ using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Vaults;
@@ -560,21 +561,24 @@ internal sealed partial class ShellViewModel
     private AppAuthority? AuthorityOf(AppVaultSession session) =>
         OpenOf(session)?.Authority ?? (ReferenceEquals(session, _session) ? Authority : null);
 
-    /// <summary>Ends terminals' grants to load a stage just renamed, whichever open vault's approver holds them, since a terminal attached to one vault can load from another.</summary>
+    /// <summary>What ends terminals' grants to load a stage or a project once it is renamed or gone, whichever open vault's approver holds them, since a terminal attached to one vault can load from another.</summary>
     /// <param name="vault">The vault the stage is in.</param>
     /// <param name="project">The project.</param>
-    /// <param name="stage">The stage's old name.</param>
-    private void EndShellGrants(AppVaultSession vault, string project, string stage)
+    /// <param name="stage">The stage, or null for every stage.</param>
+    private Action ShellGrantsOf(AppVaultSession vault, string project, string? stage)
     {
-        if (vault.Identity is not { } identity || vault.Read(open => ShellGrantScope.Of(open, identity, project, stage), null) is not { } renamed)
+        if (vault.Identity is not { } identity || vault.Read(open => ShellGrantScope.Of(open, identity, project, stage), null) is not { } gone)
         {
-            return;
+            return () => { };
         }
 
-        foreach (var authority in Vaults?.All.Select(open => open.Authority) ?? (Authority is { } only ? [only] : []))
+        return () =>
         {
-            authority.EndShellGrants(renamed);
-        }
+            foreach (var authority in Vaults?.All.Select(open => open.Authority) ?? (Authority is { } only ? [only] : []))
+            {
+                authority.EndShellGrants(gone);
+            }
+        };
     }
 
     /// <summary>The unlocked vaults' sections, the one in view first.</summary>
@@ -798,12 +802,13 @@ internal sealed partial class ShellViewModel
 
         rows.Add(new PlaceRow(vault, ItemPlace.Trash, string.Empty));
         rows.Add(new SectionRow(ItemPlace.Environments));
-        rows.AddRange(_projects);
+        var renaming = (Content as EnvSetsViewModel)?.RenamingProject;
+        rows.AddRange(_projects.Select(project => string.Equals(project.Name, renaming?.Name, StringComparison.Ordinal) ? project with { Renaming = renaming } : project));
 
-        // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's.
+        // A project just made holds nothing yet, so the vault doesn't list it; the sidebar does while it is open, after the vault's; so does one whose rename is being saved.
         if (_openProject is { } open && !_projects.Any(project => string.Equals(project.Name, open, StringComparison.Ordinal)))
         {
-            rows.Add(new ProjectRow(open, 0));
+            rows.Add(new ProjectRow(open, 0) { Renaming = renaming });
         }
 
         if (vault.Folders.Count > 0)
@@ -928,7 +933,7 @@ internal sealed partial class ShellViewModel
             projects = listed;
         }
 
-        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Members).Distinct().Count()))];
+        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid)).Count()))];
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

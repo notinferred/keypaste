@@ -232,7 +232,8 @@ public sealed class ImportWithTwoVaultsTests
         return Task.CompletedTask;
     }, withProjects: false);
 
-    private static Task WithAcmeInView(Func<RenderedShell, OpenVault, FakeVaultFilePicker, Task> check, bool withProjects = true) => HeadlessSession.On(async () =>
+    /// <summary>Two vaults open, the second in view with projects of its own, one named as the first vault's is.</summary>
+    internal static Task WithAcmeInView(Func<RenderedShell, OpenVault, FakeVaultFilePicker, Task> check, bool withProjects = true) => HeadlessSession.On(async () =>
     {
         var picker = new FakeVaultFilePicker();
         using var shell = new RenderedShell("keypaste-two-vaults-", secondVault: "acme", picker: picker);

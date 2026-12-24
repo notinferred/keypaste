@@ -1,0 +1,20 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.StageSwitcher"
+             x:DataType="vm:EnvProjectViewModel">
+
+  <!-- The stage's name with an arrow, whose menu opens another stage where the window has no room for their list. -->
+  <Button Name="StageMenu" Classes="ghost title-menu" ToolTip.Tip="{Binding StageTitle}" AutomationProperties.Name="{Binding StageMenuName}">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="item-title mono" Text="{Binding StageTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      <ctl:KpIcon Grid.Column="1" Icon="chevron-down" VerticalAlignment="Center" />
+    </Grid>
+    <Button.Flyout>
+      <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />
+    </Button.Flyout>
+  </Button>
+
+</UserControl>

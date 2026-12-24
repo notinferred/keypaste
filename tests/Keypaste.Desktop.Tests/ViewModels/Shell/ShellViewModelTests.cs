@@ -1,5 +1,6 @@
 using Keypaste.Core;
 using Keypaste.Core.Linking;
+using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
@@ -720,6 +721,28 @@ public sealed class ShellViewModelTests : IDisposable
         await links.RefreshCommand.PressAsync();
         Assert.Single(links.Rows);
         Assert.False(shell.ShowsHeader);
+    }
+
+    /// <summary>A link is recorded in the copy of the vault open once the service has answered, not the one it was asked from.</summary>
+    [Fact]
+    public async Task A_link_answered_after_a_reload_is_recorded_in_the_open_vault()
+    {
+        var answered = new TaskCompletionSource();
+        using var server = new FakeShareServer { Now = _clock.GetUtcNow(), Held = answered.Task };
+        TestAccount.SignIn(_fixture.Home);
+        using var shell = new ShellViewModel(_session, _fixture.Home, authority: null, clipboard: new Clipboard.FakeClipboard(), clock: _clock)
+        {
+            ShareTransport = server,
+        };
+        shell.ShareCommand.Press(new EntryName("env/billing", "STRIPE_KEY"));
+        var creating = shell.Share!.CreateCommand.ExecuteAsync(null);
+
+        Assert.Equal(ReloadOutcome.Reloaded, _session.Reload().Outcome);
+        answered.SetResult();
+        await creating;
+
+        Assert.True(shell.Share!.IsMade, shell.Share.Error);
+        Assert.Single(new ShareStore(_session.Unlocked!).List());
     }
 
     [Fact]

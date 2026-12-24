@@ -452,9 +452,16 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var unlock = _session.Lifetime;
         using var passphrase = Buffer(Passphrase);
         var request = new ShareRequest(entry, contents, TtlOf(_ttl), Views, passphrase, null);
         var outcome = await _service.CreateAsync(vault, request, CancellationToken.None).ConfigureAwait(true);
+
+        // A lock closed this sheet and the clipboard while the link was saved; Shared links lists it after the unlock.
+        if (unlock is not { IsLive: true })
+        {
+            return;
+        }
 
         if (!outcome.Ok)
         {

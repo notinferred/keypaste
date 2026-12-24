@@ -76,7 +76,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
             {
                 Cells = [.. row.Cells.Select(cell => cell.Holders.Count == 0 ? cell : cell with
                 {
-                    HolderOrigins = [.. cell.Holders.Select(holder => Approval.ValueChanges.SuppliedOrigin(vault, holder.Source.Entry, holder.Source.Field))],
+                    HolderOrigins = [.. cell.Holders.Select(holder => Approval.ValueChanges.SuppliedOrigin(vault, holder.Source.HeldBy, holder.Source.Field))],
                 })],
             })],
         };
@@ -113,7 +113,7 @@ public sealed record EnvMatrix(string Project, IReadOnlyList<EnvProfileInfo> Pro
                     holders[(profile.Name, member.Key)] = entries;
                 }
 
-                entries.Add(member.Entry.Name);
+                entries.Add(member.Source.HeldBy);
             }
 
             foreach (var settled in resolved.Settled)

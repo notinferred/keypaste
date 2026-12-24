@@ -266,7 +266,7 @@ internal sealed class SessionHost : IDisposable
 
     /// <summary>Ends every shell's Allow in this terminal for a stage that was renamed; none while locked.</summary>
     /// <returns>How many ended.</returns>
-    internal int EndShellGrants(ShellGrantScope renamed) => Current()?.EndShellGrants(renamed) ?? 0;
+    internal int EndShellGrants(ShellGrantScope gone) => Current()?.EndShellGrants(gone) ?? 0;
 
     private Hosted? Current()
     {
@@ -643,17 +643,21 @@ internal sealed class SessionHost : IDisposable
     };
 
 #pragma warning disable RS0030 // The owner makes the share service's client for a terminal's share and share revoke, as the shell does for its share sheet.
-    // One for each way to the internet, which is the app's one and lasts as long.
-    private static readonly ConditionalWeakTable<InternetAccess, HttpMessageHandler> _shareTransports = [];
+    private static readonly ConditionalWeakTable<InternetAccess, HttpMessageHandler> _serviceTransports = [];
+
+    /// <summary>The app's transport to keypaste's services, which nobody disposes.</summary>
+    /// <param name="internet">The app's way to the internet; its transport lasts as long.</param>
+    /// <remarks>No lock closes it, so a share link the service makes just as the vault locks can still be withdrawn.</remarks>
+    internal static HttpMessageHandler ServiceTransport(InternetAccess internet) => _serviceTransports.GetValue(internet, ShareClient.CreateTransport);
 
     /// <summary>
     /// The share service a terminal's share and share revoke go through, saving through the save it is given: links are made on the
     /// service the app's share sheet uses and ended on the host their record names; null where that sheet says sharing is off.
     /// </summary>
-    private static Func<Func<Action, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
+    private static Func<Func<Action<Core.Vault>, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
         ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _)
             ? save => new ShareService(
-                new ShareClient(_shareTransports.GetValue(session.Internet, ShareClient.CreateTransport), endpoint),
+                new ShareClient(ServiceTransport(session.Internet), endpoint),
                 session.Clock,
                 KeypasteHome.Resolve(session.Home),
                 AuditActor.Terminal,
@@ -726,7 +730,7 @@ internal sealed class SessionHost : IDisposable
         internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
             _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
 
-        internal int EndShellGrants(ShellGrantScope renamed) => _server.Authority.EndShellGrants(renamed);
+        internal int EndShellGrants(ShellGrantScope gone) => _server.Authority.EndShellGrants(gone);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 

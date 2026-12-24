@@ -96,7 +96,7 @@ public sealed class VaultMergeTests : IDisposable
         Assert.True(merged.UsesPending);
         Assert.Equal("theirs", merged.Find(_stripe)!.Password);
         Assert.Equal(new PersonUse(new DateTimeOffset(_later), 1), merged.ReadUses()[merged.EntryUuid(_stripe)!]);
-        Assert.True(merged.SaveUses(TestContext.Current.CancellationToken));
+        Assert.True(merged.SaveUses());
         Read(FilePath, database => Assert.Equal(1UL, Entry(database, "stripe").UsageCount));
     }
 

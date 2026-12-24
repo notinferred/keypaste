@@ -74,7 +74,7 @@ public sealed class EnvImportThroughAppTests : IDisposable
         Assert.False(folder.IsReviewingMove);
         Assert.Null(screen.Error);
         Assert.Equal("Imported local.env. The file is as it was.", screen.Notice);
-        Assert.Equal(3, screen.OpenProject.Count);
+        Assert.Equal(3, screen.OpenProject.Variables.Count);
         Assert.Equal(before, File.ReadAllBytes(file));
         Assert.False(File.Exists(Path.Combine(_project, ".env.keypaste")));
 

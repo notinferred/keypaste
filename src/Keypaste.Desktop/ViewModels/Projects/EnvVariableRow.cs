@@ -46,6 +46,12 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     /// <summary>The entry and field holding the value, which a copy, reveal, replace or removal addresses.</summary>
     internal EnvSource Source { get; }
 
+    /// <summary>Where a Reference leads, or null for a value of its own.</summary>
+    internal ReferenceSource? Follows { get; init; }
+
+    /// <summary>The icon of the item its value comes from.</summary>
+    internal string ItemIcon { get; init; } = string.Empty;
+
     /// <summary>The name as the table draws it.</summary>
     internal string DisplayKey => EntryNameSanitizer.Sanitize(Key).Text;
 
@@ -138,5 +144,5 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     private async Task CopyReferenceAsync() => await _owner.Clipboard.CopyPlainAsync(await _owner.ReferenceWithIdAsync(this).ConfigureAwait(true), Resources.Strings.Reference).ConfigureAwait(true);
 
     /// <inheritdoc/>
-    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(Source.Entry, clipboard, copy);
+    public Task CopyCountedAsync(ClipboardCountdown clipboard, Func<Task> copy) => _owner.CopyCountedAsync(Source.HeldBy, clipboard, copy);
 }

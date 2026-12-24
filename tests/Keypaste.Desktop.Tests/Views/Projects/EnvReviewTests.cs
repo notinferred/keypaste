@@ -173,6 +173,7 @@ public sealed class EnvReviewTests
     [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n  # OLD_KEY=SENTINEL-NOTE\n#\n", "Conversion doesn’t keep 3 comment lines.")]
     [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n", "Conversion doesn’t keep 1 comment line.")]
     [InlineData("NEW_KEY=1 # SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 1 value.")]
+    [InlineData("NEW_KEY=\"1\" # SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 1 value.")]
     [InlineData("NEW_KEY=1 # SENTINEL-NOTE\nLAST=abc #SENTINEL-NOTE\n", "Conversion doesn’t keep the text after ' #' in 2 values.")]
     [InlineData("# SENTINEL-NOTE\nNEW_KEY=1\n#\nLAST=abc #SENTINEL-NOTE\n", "Conversion doesn’t keep 2 comment lines or the text after ' #' in 1 value.")]
     [InlineData("NEW_KEY=${HOME}\n", null)]

@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Metadata;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -128,8 +130,10 @@ internal sealed class WindowSheet : Control
 
         if (IsOpen)
         {
-            _before = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() as Control;
-            _how = _before?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
+            // A menu's row is gone once the menu closes, so the keyboard goes back to what opened the menu.
+            var focused = TopLevel.GetTopLevel(scrim)?.FocusManager?.GetFocusedElement() as Control;
+            _before = focused?.GetLogicalAncestors().OfType<Popup>().FirstOrDefault()?.PlacementTarget ?? focused;
+            _how = focused?.Classes.Contains(":focus-visible") == true ? NavigationMethod.Tab : NavigationMethod.Unspecified;
             _selected = _before is TextBox box ? (box.SelectionStart, box.SelectionEnd, box.CaretIndex) : default;
         }
 

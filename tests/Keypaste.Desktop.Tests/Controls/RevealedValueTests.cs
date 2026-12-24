@@ -52,6 +52,24 @@ public sealed class RevealedValueTests
         cell.EndReveal();
     });
 
+    /// <summary>A value whose face hugs it needs room for the face too: with less it is cut with an ellipsis and a tooltip, never by the face alone.</summary>
+    [Fact]
+    public Task A_hugged_value_says_it_is_cut_as_soon_as_its_face_would_cover_a_letter() => HeadlessSession.On(() =>
+    {
+        var cell = New(out _);
+        cell.HugsShownValue = true;
+        cell.FontSize = 14;
+        cell.BeginReveal();
+        cell.Measure(Size.Infinity);
+        var room = cell.DesiredSize.Inflate(new Thickness(6, 0));
+
+        cell.Arrange(new Rect(room));
+        Assert.False(cell.IsCut);
+        cell.Arrange(new Rect(room.WithWidth(room.Width - 6)));
+        Assert.True(cell.IsCut, "the last letter was covered and nothing said so");
+        cell.EndReveal();
+    });
+
     [Fact]
     public Task Hiding_takes_it_away_again() => HeadlessSession.On(() =>
     {

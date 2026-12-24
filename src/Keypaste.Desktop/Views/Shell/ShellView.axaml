@@ -297,11 +297,14 @@
                   </Grid>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:ProjectRow">
-                  <Grid ColumnDefinitions="Auto,*,Auto" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
-                    <ctl:KpIcon Classes="place-icon" Icon="box" />
-                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
-                  </Grid>
+                  <Panel>
+                    <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !IsRenaming}" AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{Binding Name}">
+                      <ctl:KpIcon Classes="place-icon" Icon="box" />
+                      <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                      <TextBlock Grid.Column="2" Classes="place-count" Text="{Binding CountText}" />
+                    </Grid>
+                    <projects:ProjectNameEdit DataContext="{Binding Renaming}" Count="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).CountText, FallbackValue={x:Null}}" IsVisible="{Binding $parent[ListBoxItem].((shellvm:ProjectRow)DataContext).IsRenaming, FallbackValue=False}" />
+                  </Panel>
                 </DataTemplate>
                 <DataTemplate DataType="shellvm:FolderRow">
                   <Grid ColumnDefinitions="Auto,*,Auto" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Title}">
@@ -433,6 +436,32 @@
         <Panel IsVisible="{Binding ShowsUpdateNotice}">
           <shell:UpdateNoticeView DataContext="{Binding Updates}" />
         </Panel>
+        <!-- A tag that starts env: and breaks the grammar puts its item in no project: Projects says so here, one at a time, with the one thing to do about it. -->
+        <ContentControl Name="IgnoredTagStrip" Content="{Binding Content}">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="projectsvm:EnvSetsViewModel">
+              <Border Classes="strip warn" IsVisible="{Binding HasIgnoredTag}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <ctl:KpIcon Classes="small" Icon="alert-triangle" VerticalAlignment="Center" />
+                  <TextBlock Name="IgnoredTag" Classes="with-code" Grid.Column="1" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words="{Binding IgnoredTag.MachineNames, FallbackValue={x:Null}}"
+                             Text="{Binding IgnoredTag.Sentence, FallbackValue={x:Null}}" ctl:Announcer.Says="{Binding IgnoredTag.Sentence, FallbackValue={x:Null}}"
+                             TextWrapping="Wrap" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="2" Classes="strip-links">
+                    <Button Name="ChangeIgnoredTag" Classes="link" Content="{Binding IgnoredTag.ActLabel, FallbackValue={x:Null}}" Command="{Binding IgnoredTag.Act, FallbackValue={x:Null}}" />
+                    <Button Name="CloseIgnoredTag" Classes="icon ghost sm" Command="{Binding IgnoredTag.Close, FallbackValue={x:Null}}"
+                            ToolTip.Tip="{x:Static res:Strings.Close}" AutomationProperties.Name="{x:Static res:Strings.CloseThisMessage}">
+                      <ctl:KpIcon Classes="small" Icon="x" />
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </DataTemplate>
+            <!-- Any other screen has none, and never draws itself again here. -->
+            <DataTemplate DataType="mvvm:ObservableObject">
+              <Panel />
+            </DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
         <!-- End affects only grants that expire on lock. Saved rules can be reviewed separately. -->
         <Border Name="AccessStrip" Classes="strip" DataContext="{Binding AccessStrip}" IsVisible="{Binding IsShown}"
                 x:DataType="shellvm:AccessStripViewModel" AutomationProperties.Name="{x:Static res:Strings.AgentAccessStrip}">
@@ -533,11 +562,6 @@
                           ActionText="{x:Static res:Strings.KeepThisLog}" ShowsAction="{Binding OffersKeepLog}"
                           ActionTip="{x:Static res:Strings.KeepThisLogTip}" ActionCommand="{Binding KeepThisLogCommand}"
                           DismissCommand="{Binding DismissNoticeCommand}" />
-          </DataTemplate>
-
-          <!-- A locked vault has no notices of its own; without this the shell's own template would draw its form a second time here. -->
-          <DataTemplate DataType="vaultvm:LockedVaultViewModel">
-            <Panel />
           </DataTemplate>
 
           <!-- Last, so it answers only a screen none of the templates above draws: nothing, never the screen itself again. A screen is a
