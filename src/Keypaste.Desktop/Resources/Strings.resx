@@ -1327,6 +1327,9 @@
   <data name="TypeAndRules" xml:space="preserve"><value>Type and rules</value></data>
   <data name="TypeAndRulesMenu" xml:space="preserve"><value>Type and rules…</value></data>
   <data name="ChangeInAgents" xml:space="preserve"><value>Change in Agents</value></data>
+  <data name="TlsCertificate" xml:space="preserve"><value>TLS certificate</value></data>
+  <data name="UnderADay" xml:space="preserve"><value>Under a day</value></data>
+  <data name="ExpiresInUnderADay" xml:space="preserve"><value>expires in under a day</value></data>
   <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
   <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>
   <data name="ExpiredDaysAgo" xml:space="preserve"><value>expired {0} days ago</value></data>

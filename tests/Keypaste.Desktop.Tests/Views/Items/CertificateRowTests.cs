@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
@@ -60,4 +62,54 @@ public sealed class CertificateRowTests
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<FieldRow>(), part => part.Label == "Chain" && part.IsEffectivelyVisible);
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<BoxedTable>(), part => part.Classes.Contains("cert-facts") && part.IsEffectivelyVisible);
     });
+
+    [Fact]
+    public Task An_item_that_is_only_a_certificate_reads_as_one_and_its_row_says_when_it_expires_soon() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-certificate-item-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { Title = "Renewed", Kind = ItemKind.SecureNote });
+            vault.AddEntry(new VaultEntry { Title = "Signing" });
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "Signing"), [new FieldWrite("Certificate", CodeSigningCertificate(), Type: FieldType.Certificate)]));
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "Renewed"), [new FieldWrite("Certificate", FieldScreensExport.DemoCertificate("acme.dev", AppClock.Start.AddDays(80), "acme.dev"), Type: FieldType.Certificate)]));
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var row = entries.Rows.Single(each => each.Title == "TLS");
+        Assert.Equal(("TLS certificate", "shield-check", "20 days"), (row.KindLabel, row.Icon, row.ExpiryText));
+        Assert.Contains("expires in 20 days", row.ToString(), StringComparison.Ordinal);
+        entries.Selected = row;
+        shell.Settle();
+
+        var expiry = Assert.Single(shell.Window.GetVisualDescendants().OfType<TextBlock>(), text => text.Name == "RowExpiry" && text.IsEffectivelyVisible);
+        Assert.Equal("20 days", expiry.Text);
+        Assert.Equal(expiry.FindResource(expiry.ActualThemeVariant, "KpWarn"), expiry.Foreground);
+        var tile = shell.Named<IconTile>("ItemTile");
+        Assert.Contains("warn", tile.Classes);
+        Assert.Equal("shield-check", tile.Icon);
+        Assert.StartsWith("TLS certificate", shell.Named<TextBlock>("ItemSubtitle").Text, StringComparison.Ordinal);
+
+        // One that lasts longer than the warning says nothing in its row; a note with nothing written in it offers Add a note, not an empty body.
+        entries.Selected = entries.Rows.Single(each => each.Title == "Renewed");
+        shell.Settle();
+        Assert.Equal("TLS certificate", entries.Detail!.KindLabel);
+        Assert.False(entries.Selected!.ExpiresSoon);
+        Assert.DoesNotContain("warn", shell.Named<IconTile>("ItemTile").Classes);
+        Assert.False(entries.Detail.ShowsNotesRow);
+        Assert.True(shell.Named<Button>("AddItemNote").IsEffectivelyVisible);
+
+        // One for signing code is a certificate, not a TLS one.
+        entries.Selected = entries.Rows.Single(each => each.Title == "Signing");
+        shell.Settle();
+        Assert.Equal(("Certificate", "Certificate"), (entries.Selected!.KindLabel, entries.Detail!.KindLabel));
+    });
+
+    private static string CodeSigningCertificate()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=Acme", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.3")], critical: false));
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        return certificate.ExportCertificatePem();
+    }
 }

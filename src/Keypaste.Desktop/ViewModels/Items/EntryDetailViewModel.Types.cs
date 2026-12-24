@@ -12,6 +12,14 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>How many days before a certificate expires its row turns the warning colour.</summary>
     internal int CertificateWarnDays { get; init; } = Core.Settings.AppSettings.DefaultCertificateWarningDays;
 
+    /// <summary>The certificate the item is for (<see cref="Vault.ReadCertificateItems"/>), or null for any other item.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(KindIcon), nameof(Subtitle), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(CertificateExpiresSoon))]
+    internal partial CertificateFacts? ItemCertificate { get; private set; }
+
+    /// <summary>Whether the item's certificate expires inside the warning window, which its header's tile takes the warning colour for.</summary>
+    internal bool CertificateExpiresSoon => ItemCertificate is { } facts && CertificateWarnDays > 0 && FieldFacts.DaysLeft(facts, Now) <= CertificateWarnDays;
+
     /// <summary>Now, by the session's clock.</summary>
     internal DateTimeOffset Now => _session.Clock.GetUtcNow();
 

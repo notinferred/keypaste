@@ -1298,7 +1298,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(OffersAddTag), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
-    internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
+    internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind, ItemCertificate?.IsForTls);
 
     /// <summary>The name of the project variable the item is of its own (<see cref="VariableItem"/>), or null for any other item.</summary>
     [ObservableProperty]
@@ -2025,6 +2025,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             Tags = [.. (vault.Tags(Name) ?? []).Select(tag => new EntryTagChip(tag))];
             Kind = vault.Find(Name) is { } entry ? EntryKinds.Of(entry) : Kind;
+            ItemCertificate = vault.ReadCertificateItem(Name);
             Exclusions = vault.ReadExclusions(Name) ?? Exclusions;
             ReadNotesStartHidden(vault);
             Fields = [.. (vault.Fields(Name) ?? []).Select(field => new EntryFieldRow(this, field, Layout.Preset(field.Name)))];

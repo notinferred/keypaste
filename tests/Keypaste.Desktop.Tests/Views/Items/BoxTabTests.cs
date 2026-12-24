@@ -158,7 +158,7 @@ public sealed class BoxTabTests
 
         Assert.Same(save, before[^1]);
         var names = after.Select(stop => stop.Name).ToList();
-        string[] expected = ["ChangePassword", "SaveAttachment", "ChecksChoice", "BrowserFillChoice"];
+        string[] expected = ["SaveAttachment", "ChangePassword", "ChecksChoice", "BrowserFillChoice"];
         Assert.Equal(expected, names.Where(expected.Contains));
         var tops = after.Select(stop => stop.TranslatePoint(default, shell.Named<Control>("ItemColumn"))!.Value.Y + (stop.Bounds.Height / 2)).ToList();
         Assert.True(tops.Zip(tops.Skip(1)).All(pair => pair.First <= pair.Second + 1), $"after Save: {string.Join(" → ", after.Select(Stop))}");

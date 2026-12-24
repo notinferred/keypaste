@@ -552,7 +552,7 @@
                    buttons at the right; a menu drawn over the rows. -->
               <Border x:Name="ItemHeader" Classes="item-header" DockPanel.Dock="Top" ZIndex="1">
                 <Grid ColumnDefinitions="Auto,*,Auto">
-                  <ctl:IconTile x:Name="ItemTile" Icon="{Binding KindIcon}" Website="{Binding Url}" ToolTip.Tip="{Binding KindLabel}" />
+                  <ctl:IconTile x:Name="ItemTile" Classes.warn="{Binding CertificateExpiresSoon}" Icon="{Binding KindIcon}" Website="{Binding Url}" ToolTip.Tip="{Binding KindLabel}" />
                   <StackPanel Grid.Column="1" Classes="item-heading">
                     <Panel Classes="title-cells">
                       <!-- The title and its editor take the same height, so editing it moves nothing under it. -->
@@ -947,6 +947,28 @@
                             <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
                           </ItemsControl.ItemsPanel>
                         </ItemsControl>
+                        <!-- The item's attachments, by name and size, never their content; nothing here opens or runs one. -->
+                        <ItemsControl x:Name="AttachmentRows" ItemsSource="{Binding Attachments.Rows}" IsVisible="{Binding Attachments.HasRows}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="itemsvm:EntryAttachmentRow">
+                              <!-- Save… is its one action; Replace and Remove are its context menu's and the Item menu's. -->
+                              <ctl:FieldRow Classes="item-field mono-label" Label="{Binding DisplayName}">
+                                <ctl:FieldCell>
+                                  <TextBlock Classes="value" Text="{Binding SizeText}" VerticalAlignment="Center" />
+                                </ctl:FieldCell>
+                                <ctl:FieldRow.Actions>
+                                  <Button x:Name="SaveAttachment" Classes="ghost sm" Content="{x:Static res:Strings.SaveEllipsis}"
+                                          ToolTip.Tip="{x:Static res:Strings.SaveACopyToAFile}"
+                                          AutomationProperties.Name="{Binding SaveLabel}"
+                                          Command="{Binding SaveCommand}" />
+                                </ctl:FieldRow.Actions>
+                              </ctl:FieldRow>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ctl:FieldRow Classes="item-field add-row">
                           <WrapPanel ItemSpacing="{StaticResource KpFormFieldsGap}">
                             <Button x:Name="AddEditedField" Classes="field-add" Command="{Binding BeginAddFieldCommand}" AutomationProperties.Name="{x:Static res:Strings.AddField}">
@@ -1022,36 +1044,6 @@
                         </ctl:GroupedRows>
                       </ctl:BoxedTable>
                     </StackPanel>
-
-
-                    <!-- The item's attachments and tags, calm rows with at most one quiet action each.
-                         Attachments by name and size, never their content; nothing here opens or runs one. Names, never a value. -->
-                    <Border Classes="fields" x:Name="ItemExtras" IsVisible="{Binding Attachments.HasRows}">
-                      <ctl:GroupedRows>
-
-                      <ItemsControl x:Name="AttachmentRows" ItemsSource="{Binding Attachments.Rows}" IsVisible="{Binding Attachments.HasRows}">
-                        <ItemsControl.ItemsPanel>
-                          <ItemsPanelTemplate><ctl:GroupedRows /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate x:DataType="itemsvm:EntryAttachmentRow">
-                            <!-- Save… is its one action; Replace and Remove are its context menu's and the Item menu's. -->
-                            <ctl:FieldRow Classes="item-field mono-label" Label="{Binding DisplayName}">
-                              <TextBlock Classes="value" Text="{Binding SizeText}" VerticalAlignment="Center" />
-                              <ctl:FieldRow.Actions>
-                                <Button x:Name="SaveAttachment" Classes="ghost sm" Content="{x:Static res:Strings.SaveEllipsis}"
-                                        ToolTip.Tip="{x:Static res:Strings.SaveACopyToAFile}"
-                                        AutomationProperties.Name="{Binding SaveLabel}"
-                                        Command="{Binding SaveCommand}" />
-                              </ctl:FieldRow.Actions>
-                            </ctl:FieldRow>
-                          </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-
-
-                    </ctl:GroupedRows>
-                    </Border>
 
                   </StackPanel>
 

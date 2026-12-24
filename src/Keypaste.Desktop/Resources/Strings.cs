@@ -469,6 +469,7 @@ public static class Strings
     public static string ExpiredValue => Manager.GetString("ExpiredValue", CultureInfo.CurrentUICulture)!;
     public static string Expires => Manager.GetString("Expires", CultureInfo.CurrentUICulture)!;
     public static string ExpiresInOneDay => Manager.GetString("ExpiresInOneDay", CultureInfo.CurrentUICulture)!;
+    public static string ExpiresInUnderADay => Manager.GetString("ExpiresInUnderADay", CultureInfo.CurrentUICulture)!;
     public static string ExpiresInValueDays => Manager.GetString("ExpiresInValueDays", CultureInfo.CurrentUICulture)!;
     public static string ExpiresNever => Manager.GetString("ExpiresNever", CultureInfo.CurrentUICulture)!;
     public static string ExpiresOnXInY => Manager.GetString("ExpiresOnXInY", CultureInfo.CurrentUICulture)!;
@@ -1442,6 +1443,7 @@ public static class Strings
     public static string Support => Manager.GetString("Support", CultureInfo.CurrentUICulture)!;
     public static string Symbols => Manager.GetString("Symbols", CultureInfo.CurrentUICulture)!;
     public static string SymbolsRange => Manager.GetString("SymbolsRange", CultureInfo.CurrentUICulture)!;
+    public static string TlsCertificate => Manager.GetString("TlsCertificate", CultureInfo.CurrentUICulture)!;
     public static string TOTP => Manager.GetString("TOTP", CultureInfo.CurrentUICulture)!;
     public static string Tag => Manager.GetString("Tag", CultureInfo.CurrentUICulture)!;
     public static string TagAnItemFromYourVaultIntoX85a64e => Manager.GetString("TagAnItemFromYourVaultIntoX85a64e", CultureInfo.CurrentUICulture)!;
@@ -1554,6 +1556,7 @@ public static class Strings
     public static string TypedInErasedValue => Manager.GetString("TypedInErasedValue", CultureInfo.CurrentUICulture)!;
     public static string TypedInToTrashValue => Manager.GetString("TypedInToTrashValue", CultureInfo.CurrentUICulture)!;
     public static string TypedXElsewhereAgentsGetItAsYUntilYouConfirm => Manager.GetString("TypedXElsewhereAgentsGetItAsYUntilYouConfirm", CultureInfo.CurrentUICulture)!;
+    public static string UnderADay => Manager.GetString("UnderADay", CultureInfo.CurrentUICulture)!;
     public static string URL => Manager.GetString("URL", CultureInfo.CurrentUICulture)!;
     public static string Undo => Manager.GetString("Undo", CultureInfo.CurrentUICulture)!;
     public static string UninstallKeypaste => Manager.GetString("UninstallKeypaste", CultureInfo.CurrentUICulture)!;

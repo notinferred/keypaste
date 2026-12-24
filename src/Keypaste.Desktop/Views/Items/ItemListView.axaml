@@ -122,6 +122,8 @@
                                        TextTrimming="CharacterEllipsis" />
                         <!-- The accent's dot while Security found a problem with the password; a result's vault. -->
                         <StackPanel Grid.Column="2" Grid.RowSpan="2" Classes="row-marks">
+                          <!-- The days a certificate has left, once they are few. -->
+                          <TextBlock Name="RowExpiry" Classes="caption expires-soon" IsVisible="{Binding ExpiresSoon}" Text="{Binding ExpiryText}" ToolTip.Tip="{Binding ExpirySpoken}" />
                           <Border Name="AttentionDot" Classes="dot attention" IsVisible="{Binding NeedsAttention}" ToolTip.Tip="{x:Static res:Strings.NeedsReview}" />
                           <TextBlock Name="RowTrail" Classes="row-place" IsVisible="{Binding HasTrail}" Text="{Binding Trail}" />
                         </StackPanel>

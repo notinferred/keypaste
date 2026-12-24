@@ -121,6 +121,10 @@
     <Setter Property="Spacing" Value="{StaticResource KpRowMarksSpacing}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style Selector="StackPanel.row-marks > TextBlock.expires-soon">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <!-- Where a result is, at its row's end: small and dim, and muted on the chosen row, where dim falls under 4.5:1. -->
   <Style Selector="TextBlock.row-place">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeSmall}" />

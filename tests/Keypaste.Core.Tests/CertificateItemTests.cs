@@ -1,0 +1,56 @@
+using Xunit;
+
+namespace Keypaste.Core.Tests;
+
+/// <summary>Which items are a certificate's, told from what they hold; the file keeps nothing about it.</summary>
+[Trait("Level", "Integration")]
+public sealed class CertificateItemTests : IDisposable
+{
+    private const string _master = "correct horse battery staple";
+    private static readonly DateTimeOffset _expires = new(2027, 1, 2, 0, 0, 0, TimeSpan.Zero);
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-certificate-item-").FullName;
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Theory]
+    [InlineData(ItemKind.None, "", "", true)]
+    [InlineData(ItemKind.SecureNote, "", "", true)]
+    [InlineData(ItemKind.SecureNote, "Renewed by hand.", "", false)]
+    [InlineData(ItemKind.None, "", "pfx-pass", false)]
+    [InlineData(ItemKind.Server, "", "", false)]
+    [InlineData(ItemKind.Login, "", "", false)]
+    public void An_item_is_a_certificates_only_when_it_is_nothing_else(ItemKind kind, string notes, string password, bool isCertificate)
+    {
+        var name = new EntryName(string.Empty, "tls");
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "vault.kdbx"), _master);
+        vault.AddEntry(new VaultEntry { Title = "tls", Kind = kind, Notes = notes, Password = password });
+        Assert.True(vault.SetFields(name, [new FieldWrite("Certificate", Certificate(_expires), Type: FieldType.Certificate)]));
+
+        Assert.Equal(isCertificate, vault.ReadCertificateItem(name) is not null);
+        Assert.Equal(isCertificate ? [vault.Find(name)!.Uuid!] : [], vault.ReadCertificateItems().Keys);
+        Assert.Equal(kind, vault.Find(name)!.Kind);
+    }
+
+    [Fact]
+    public void The_first_to_expire_speaks_for_the_item_and_a_deleted_one_is_left_out()
+    {
+        var name = new EntryName(string.Empty, "tls");
+        using var vault = ClaimedVault.Create(Path.Combine(_directory, "vault.kdbx"), _master);
+        vault.AddEntry(new VaultEntry { Title = "tls" });
+        Assert.True(vault.SetFields(name,
+        [
+            new FieldWrite("Root", Certificate(_expires.AddYears(5)), Type: FieldType.Certificate),
+            new FieldWrite("Leaf", Certificate(_expires), Type: FieldType.Certificate),
+            new FieldWrite("Unreadable", "not a certificate", Type: FieldType.Certificate),
+        ]));
+
+        Assert.Equal(_expires, vault.ReadCertificateItem(name)!.Expires);
+        Assert.Equal(_expires, Assert.Single(vault.ReadCertificateItems()).Value.Expires);
+
+        _ = vault.RemoveEntry(name, out _);
+        Assert.Empty(vault.ReadCertificateItems());
+    }
+
+    private static string Certificate(DateTimeOffset expires) => FieldFactsTests.DemoCertificate("api.acme.dev", expires, "api.acme.dev");
+}
