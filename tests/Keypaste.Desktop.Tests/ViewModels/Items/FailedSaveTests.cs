@@ -422,6 +422,8 @@ public sealed class FailedSaveTests : IDisposable
         AddOther();
         using var shell = Shell();
         var form = Fill(shell, kind);
+        List<DroppedEdit> lost = [];
+        _session.NotSavedAtLock += (_, dropped) => lost.Add(dropped);
         Break();
 
         await SaveAndLeaveAsync(shell, form, "another page", () =>
@@ -439,8 +441,8 @@ public sealed class FailedSaveTests : IDisposable
         });
 
         Assert.True(PasswordOf(form).IsZeroed);
-        Assert.Equal(locks ? [_session.Identity?.Key ?? KeyOf()] : [], shell.DroppedEdits.Keys);
-        Assert.All(shell.DroppedEdits.Values, dropped => Assert.False(dropped.Saved));
+        Assert.Empty(shell.DroppedEdits);
+        Assert.Equal(locks ? [_session.Identity?.Key ?? KeyOf()] : [], lost.Select(dropped => dropped.VaultKey));
     }
 
     private readonly ManualClock _ticks = new(AppClock.Start);

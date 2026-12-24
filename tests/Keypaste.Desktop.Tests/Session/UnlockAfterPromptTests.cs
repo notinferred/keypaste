@@ -363,7 +363,7 @@ public sealed class UnlockAfterPromptTests : IDisposable
         Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
     }
 
-    /// <summary>The vault left alone waits for its own save before its idle lock, and then locks the others: their unlocks end before that wait.</summary>
+    /// <summary>The vault left alone still finishes its own save after its idle lock, which locks the others: their unlocks end before that save does.</summary>
     [Fact]
     public async Task While_the_vault_locked_by_idleness_is_still_saving_the_unlock_of_another_has_ended()
     {
@@ -376,14 +376,17 @@ public sealed class UnlockAfterPromptTests : IDisposable
         var unlocking = Task.Run(() => Open(asking, askedPath), Token);
         await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
         using var save = new ManualResetEventSlim();
-        var written = saving.WriteAsync(_ => { save.Wait(_wait); return false; }, changed => changed);
+        using var begun = new ManualResetEventSlim();
+        var written = saving.WriteAsync(_ => { begun.Set(); save.Wait(_wait); return false; }, changed => changed);
+        Assert.True(begun.Wait(_wait, Token), "the write never began");
 
         var locking = saving.LockAsync(VaultLockReason.Idle);
 
         try
         {
             await Eventually.HoldsAsync(() => !asking.CanLock, TimeSpan.FromSeconds(3), "the unlock still waited for its answer while the idle vault saved");
-            Assert.True(saving.IsUnlocked, "nothing was still saving");
+            Assert.False(saving.IsUnlocked);
+            Assert.False(saving.LockFinished.IsCompleted, "nothing was still saving");
             prompt.Answer();
             Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
         }
@@ -542,7 +545,9 @@ public sealed class UnlockAfterPromptTests : IDisposable
         var unlocking = Task.Run(() => Open(asking, askedPath), Token);
         await Eventually.HoldsAsync(() => prompt.IsUp, _wait, "the unlock asked nothing");
         using var save = new ManualResetEventSlim();
-        var written = saving.WriteAsync(_ => { save.Wait(_wait); return false; }, changed => changed);
+        using var begun = new ManualResetEventSlim();
+        var written = saving.WriteAsync(_ => { begun.Set(); save.Wait(_wait); return false; }, changed => changed);
+        Assert.True(begun.Wait(_wait, Token), "the write never began");
 
         // The idle lock is one vault's own, which every other then follows.
         var locking = how switch
@@ -555,7 +560,7 @@ public sealed class UnlockAfterPromptTests : IDisposable
         try
         {
             await Eventually.HoldsAsync(() => !asking.CanLock, TimeSpan.FromSeconds(3), "the unlock still waited for its answer while another vault saved");
-            Assert.False(locking.IsCompleted, "nothing was still saving");
+            Assert.False(saving.LockFinished.IsCompleted, "nothing was still saving");
             prompt.Answer();
             Assert.Equal(UnlockOutcome.LockedMeanwhile, await unlocking);
             Assert.Equal((0, false), (Volatile.Read(ref opened), asking.IsUnlocked));

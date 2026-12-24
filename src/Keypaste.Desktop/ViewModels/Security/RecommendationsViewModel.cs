@@ -382,7 +382,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            var result = await _session.WritingAsync(() => vault.MergeConflictedCopy(row.Path, save)).ConfigureAwait(true);
+            var result = await (save
+                ? _session.MergeConflictedCopyAsync(row.Path)
+                : _session.WritingAsync(() => vault.MergeConflictedCopy(row.Path, save: false))).ConfigureAwait(true);
 
             if (result.Outcome is VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Unchanged)
             {
@@ -739,7 +741,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         var entry = row.Finding.Entry;
         var tag = row.Finding.Tag;
-        var write = await _session.WriteAsync(vault => vault.AddTag(entry, tag), added => added).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => vault.AddTag(entry, tag), added => added, DroppedEdit.Of(_session.Identity, entry)).ConfigureAwait(true);
 
         if (write.Problem("restore the tag again") is { } problem)
         {
@@ -904,7 +906,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             vault => vault.Fields(name)?.SingleOrDefault(each => each.Name == field) is { IsTypeGuessed: true } held && held.Type == type
                 ? vault.EditItem(name, new ItemEdit { Fields = [new FieldEdit(field, field, Type: type)] })
                 : new ItemEditResult(ItemEditOutcome.Unchanged),
-            edited => edited.Outcome == ItemEditOutcome.Edited).ConfigureAwait(true);
+            edited => edited.Outcome == ItemEditOutcome.Edited,
+            DroppedEdit.Of(_session.Identity, name)).ConfigureAwait(true);
 
         if (write.Value is { Outcome: ItemEditOutcome.Unchanged })
         {
@@ -1073,7 +1076,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             return;
         }
 
-        var write = await _session.WriteAsync(vault => vault.SetLeftOutOfChecks(name, leftOut), changed => changed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => vault.SetLeftOutOfChecks(name, leftOut), changed => changed, DroppedEdit.Of(_session.Identity, name)).ConfigureAwait(true);
 
         if (write.Problem(leftOut ? "leave it out again" : "check it again") is { } problem)
         {

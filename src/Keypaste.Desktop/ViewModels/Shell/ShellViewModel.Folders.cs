@@ -149,7 +149,8 @@ internal sealed partial class ShellViewModel
                 FolderAsk.Rename => vault.RenameGroup(prompt.GroupPath, name, out path),
                 _ => vault.DeleteGroup(prompt.GroupPath, out deleted),
             },
-            outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Deleted).ConfigureAwait(true);
+            outcome => outcome is GroupOutcome.Created or GroupOutcome.Renamed or GroupOutcome.Deleted,
+            DroppedEdit.Of(session.Identity, prompt.Ask == FolderAsk.New ? name : prompt.GroupPath)).ConfigureAwait(true);
 
         if (write.Problem("try again") is { } problem)
         {

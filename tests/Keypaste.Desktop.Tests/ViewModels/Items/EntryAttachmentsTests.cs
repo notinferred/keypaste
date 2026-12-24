@@ -280,7 +280,7 @@ public sealed class EntryAttachmentsTests : IDisposable
         await attachments.AddCommand.PressAsync();
 
         // The lock still saves what it holds, such as uses, on a thread of its own, so the test waits for it and reads the item, not the file's bytes.
-        await context.Session.SavingUses.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await context.Session.LockFinished.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(1, _picker.AttachmentCalls);
         using (var vault = ClaimedVault.Open(_vaultPath, _master))
         {

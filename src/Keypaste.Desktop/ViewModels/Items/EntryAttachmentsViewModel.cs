@@ -289,7 +289,8 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
                     ? vault.ReplaceAttachment(_item, attachment, content, out kept)
                     : vault.AddAttachment(_item, attachment, content, out kept),
 #pragma warning restore RS0030
-                attached => attached).ConfigureAwait(true);
+                attached => attached,
+                DroppedEdit.Of(_session.Identity, _item)).ConfigureAwait(true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -315,7 +316,7 @@ internal sealed partial class EntryAttachmentsViewModel : ObservableObject, IDis
 
         var kept = true;
 #pragma warning disable RS0030 // The removal the person confirmed.
-        var write = await _session.WriteAsync(vault => vault.RemoveAttachment(_item, row.Name, out kept), removed => removed).ConfigureAwait(true);
+        var write = await _session.WriteAsync(vault => vault.RemoveAttachment(_item, row.Name, out kept), removed => removed, DroppedEdit.Of(_session.Identity, _item)).ConfigureAwait(true);
 #pragma warning restore RS0030
         Finish(write, $"{row.DisplayName} is no longer on this item.", $"{row.DisplayName} is removed for good: {_notKept}", kept);
     }

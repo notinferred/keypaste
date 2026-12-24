@@ -232,6 +232,7 @@ internal sealed partial class App : Application, IDisposable
         // While a vault is locked, the app that holds its home lists the requests waiting for its unlock.
         _waitingList = Claim is null ? null : WaitingListFor(_vaults, waiting);
         _vaults.Locked += OnLocked;
+        _vaults.NotSavedAtLock += OnNotSavedAtLock;
 
         _vaults.Opened += (opened, _) => Dispatcher.UIThread.Post(() => HandBackAfterTheBrowsersUnlock(opened as AppVaultSession));
         _session.Opened += (_, _) => Dispatcher.UIThread.Post(() => _tray?.Refresh());
@@ -1610,8 +1611,19 @@ internal sealed partial class App : Application, IDisposable
     internal const string ReloadRefusedMessage =
         "Another program changed this vault's password or key file, so it locked instead of reloading. Unlock it with the new ones.";
 
-    // Each notice waits for the vault that held its draft.
-    private readonly Dictionary<string, Keypaste.Desktop.ViewModels.Items.DroppedEdit> _droppedEdits = new(StringComparer.Ordinal);
+    // Each notice waits for the unlock of the vault that lost the change.
+    private readonly List<DroppedEdit> _droppedEdits = [];
+
+    /// <summary>Keeps a change a lock lost for the notice after that vault's unlock, which may have come first.</summary>
+    private void OnNotSavedAtLock(object? sender, DroppedEdit lost) => Dispatcher.UIThread.Post(() =>
+    {
+        if (!_droppedEdits.Contains(lost))
+        {
+            _droppedEdits.Add(lost);
+        }
+
+        _shell?.ShowDroppedEdits();
+    });
 
     private void ShowUnlock(string? home, string? message = null, VaultLockReason? reason = null)
     {

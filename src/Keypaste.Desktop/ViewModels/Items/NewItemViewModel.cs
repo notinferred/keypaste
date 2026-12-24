@@ -63,7 +63,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     private readonly SessionLifetime? _unlock;
     private readonly DroppedEdit? _identity;
     private ClipboardCountdown _clipboard;
-    private DroppedEdit? _saving;
     private bool _saveFailed;
     private bool _hasUsername;
     private bool _hasPassword;
@@ -781,7 +780,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
     public bool IsLockedOut => _unlock is not { IsLive: true };
 
     /// <inheritdoc/>
-    public DroppedEdit? DraftIfClosed => _saving ?? (UnsavedDraft is not null ? _identity : null);
+    public DroppedEdit? DraftIfClosed => !IsSaving && UnsavedDraft is not null ? _identity : null;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SuggestedUsernames), nameof(SuggestedUsernamesSpoken))]
@@ -1046,8 +1045,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         var unlock = _unlock;
         var typesUnrecorded = default(string);
         IsSaving = true;
-        _saving = _identity;
-        _saving?.Saved = null;
         var saved = false;
         WriteResult<bool> write;
 
@@ -1083,8 +1080,6 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
         {
             IsSaving = false;
             _saveFailed = !saved && !_closed;
-            _saving?.Saved = saved;
-            _saving = null;
         }
 
         _saveEnded?.Invoke(saved);
@@ -1117,7 +1112,7 @@ internal sealed partial class NewItemViewModel : ObservableObject, IItemForm
                 return new WriteResult<bool>(WriteOutcome.Locked);
             }
 
-            var written = session.WriteFor(unlock, create, created => created, lockApart: false);
+            var written = session.WriteFor(unlock, create, created => created, lockApart: false, _identity);
 
             if (written.Outcome == WriteOutcome.Saved)
             {

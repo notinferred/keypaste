@@ -304,6 +304,8 @@ public sealed class ItemDraftTests
             Assert.Null(detail.UnsavedDraft);
         }
 
+        List<DroppedEdit> lost = [];
+        shell.Session.NotSavedAtLock += (_, dropped) => lost.Add(dropped);
         using var held = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         var timeout = TimeSpan.FromSeconds(10);
@@ -342,11 +344,11 @@ public sealed class ItemDraftTests
         Assert.Equal(RenderedShell.Current, shell.Session.Unlocked!.Find(_github)!.Password);
         Assert.Equal(original, shell.Session.Unlocked.ReadExclusions(_github));
         Assert.True(detail.NewPassword.IsZeroed);
-        Assert.Equal(choice is "Edit" or "Generated" ? "github" : null, shell.EditDroppedByLock?.Item);
+        Assert.Equal("github", Assert.Single(lost).Item);
+        Assert.Null(shell.EditDroppedByLock);
         if (choice == "Generated")
         {
             Assert.Null(shell.Session.Unlocked.ReadField(_github, KindFieldNames.Number));
-            Assert.False(shell.EditDroppedByLock!.Saved);
         }
     });
 

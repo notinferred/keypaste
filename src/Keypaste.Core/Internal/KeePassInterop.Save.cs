@@ -260,6 +260,13 @@ internal sealed partial class KeePassInterop
                 throw;
             }
 
+            // Closed while this wrote, as when a lock's wait ran out: the file may belong to another unlock by now.
+            if (!inPlace && _disposed)
+            {
+                VaultFiles.Discard(writtenTo);
+                throw new ObjectDisposedException(nameof(Vault));
+            }
+
             if (!inPlace && hasChangedOnDisk is not null && hasChangedOnDisk())
             {
                 VaultFiles.Discard(writtenTo);
@@ -402,9 +409,9 @@ internal sealed partial class KeePassInterop
     /// <param name="version">Read under <paramref name="state"/>: a number every edit of the vault raises, so bytes made while one landed are made again.</param>
     /// <param name="asWritten">Called under <paramref name="state"/> as the bytes are kept, so the caller reads the vault as they hold it.</param>
     /// <param name="cancellationToken">
-    /// Fails an attempt still waiting for the gate, or about to wait for it, with
+    /// Fails an attempt still waiting for the gate, or finding it taken, with
     /// <see cref="OperationCanceledException"/>, so a save queued behind another writes nothing once
-    /// its caller has given up on it; an attempt that holds the gate finishes.
+    /// its caller has given up on it; an attempt that finds the gate free, or holds it, finishes.
     /// </param>
     internal byte[] Save(
         Lock state,
@@ -595,7 +602,16 @@ internal sealed partial class KeePassInterop
             return false;
         }
 
-        clock.WaitForGate(Volatile.Read(ref _gateHolder), () => _saveGate.Wait(cancellationToken));
+        clock.WaitForGate(
+            Volatile.Read(ref _gateHolder),
+            () =>
+            {
+                // A free gate is taken even when cancelled, since only a save behind another one is given up.
+                if (!_saveGate.Wait(0, CancellationToken.None))
+                {
+                    _saveGate.Wait(cancellationToken);
+                }
+            });
         Volatile.Write(ref _gateHolder, clock.Operation);
         return true;
     }

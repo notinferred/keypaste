@@ -40,7 +40,8 @@ public sealed record FolderAllowance(string Folder, string ProjectId, string Ver
 /// <param name="home">This home's identity, kept beside the agent rules.</param>
 /// <param name="vault">The unlocked vault, or null while it is locked.</param>
 /// <param name="save">Saves an edit to that vault: under the app's claim, or by the command holding it open.</param>
-public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save)
+/// <param name="notKept">Told when a change somebody asked for was not kept, never of a newer verified copy keypaste keeps by itself, or null.</param>
+public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save, Action? notKept = null)
 {
     /// <summary>What a person is told while the file's allows are ignored.</summary>
     public const string IgnoredText = "keypaste can’t verify this computer’s folder permissions. Allow each folder again and check automatic loading.";
@@ -69,9 +70,10 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
     /// <param name="identity">The vault's identity.</param>
     /// <param name="vault">The unlocked vault, or null while it is locked.</param>
     /// <param name="save">Saves an edit to that vault.</param>
+    /// <param name="notKept">Told when a change somebody asked for was not kept, or null.</param>
     /// <returns>The allows.</returns>
-    public static FolderAllowances For(string? keypasteHome, VaultIdentity identity, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save) =>
-        new(KeypasteHome.FoldersPath(keypasteHome, identity), AgentRulesFile.For(keypasteHome, identity), vault, save);
+    public static FolderAllowances For(string? keypasteHome, VaultIdentity identity, Func<Vault?> vault, Func<Func<Vault, bool>, AgentSave> save, Action? notKept = null) =>
+        new(KeypasteHome.FoldersPath(keypasteHome, identity), AgentRulesFile.For(keypasteHome, identity), vault, save, notKept);
 
     /// <summary>The file this vault's allows live in.</summary>
     public string Path => _path;
@@ -281,6 +283,21 @@ public sealed class FolderAllowances(string path, AgentRulesFile home, Func<Vaul
             && string.Equals(left.Id, right.Id, StringComparison.Ordinal));
 
     private bool TryChange(Func<IReadOnlyList<FolderAllowance>, bool, IReadOnlyList<FolderAllowance>?> change, bool counts, out string problem)
+    {
+        if (TryWrite(change, counts, out problem))
+        {
+            return true;
+        }
+
+        if (counts)
+        {
+            notKept?.Invoke();
+        }
+
+        return false;
+    }
+
+    private bool TryWrite(Func<IReadOnlyList<FolderAllowance>, bool, IReadOnlyList<FolderAllowance>?> change, bool counts, out string problem)
     {
         if (_vault() is not { } open)
         {

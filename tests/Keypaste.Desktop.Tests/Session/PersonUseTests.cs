@@ -54,7 +54,7 @@ public sealed class PersonUseTests
         Assert.True(vault.UsesPending);
 
         await app.Session.LockAsync(VaultLockReason.Manual);
-        await app.Session.SavingUses.WaitAsync(_wait, Token);
+        await app.Session.LockFinished.WaitAsync(_wait, Token);
 
         Assert.Equal(1, saves);
         var (use, changed) = Saved(app);
@@ -143,7 +143,7 @@ public sealed class PersonUseTests
         var before = File.ReadAllBytes(app.Fixture.Path_);
 
         await app.Session.LockAsync(VaultLockReason.Manual);
-        await app.Session.SavingUses.WaitAsync(_wait, Token);
+        await app.Session.LockFinished.WaitAsync(_wait, Token);
 
         Assert.Equal(0, saves);
         Assert.Equal(before, File.ReadAllBytes(app.Fixture.Path_));
@@ -172,7 +172,7 @@ public sealed class PersonUseTests
             await locking.WaitAsync(_wait, Token);
 
             Assert.False(app.Session.IsUnlocked);
-            Assert.False(app.Session.SavingUses.IsCompleted);
+            Assert.False(app.Session.LockFinished.IsCompleted);
             Assert.Null((await app.TryRequestAsync())?.Value);
         }
         finally
@@ -180,7 +180,7 @@ public sealed class PersonUseTests
             release.Set();
         }
 
-        await app.Session.SavingUses.WaitAsync(_wait, Token);
+        await app.Session.LockFinished.WaitAsync(_wait, Token);
         Assert.Equal(1UL, Saved(app).Use!.Count);
         Assert.Throws<ObjectDisposedException>(() => vault.ReadUses());
     }
@@ -209,7 +209,7 @@ public sealed class PersonUseTests
             var unlocking = Task.Run(app.Unlock, Token);
 
             Assert.Equal(UnlockOutcome.Opened, await unlocking.WaitAsync(_wait, Token));
-            Assert.False(app.Session.SavingUses.IsCompleted);
+            Assert.False(app.Session.LockFinished.IsCompleted);
             Assert.True(app.Session.TakeUsesNotSaved());
             Assert.False(app.Session.TakeUsesNotSaved());
 
@@ -321,7 +321,7 @@ public sealed class PersonUseTests
             clock.Advance(TimeSpan.FromHours(1));
             var person = new Person();
 #pragma warning disable CA2000
-            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home) { UsesSaveWait = usesSaveWait ?? TimeSpan.FromSeconds(10) }, null, () => person);
+            var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, clock, home: fixture.Home) { LockSaveWait = usesSaveWait ?? TimeSpan.FromSeconds(10) }, null, () => person);
 #pragma warning restore CA2000
 
             using (var master = TempVault.Secret(TempVault.Password))

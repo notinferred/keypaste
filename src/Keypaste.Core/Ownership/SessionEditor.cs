@@ -242,7 +242,7 @@ public sealed partial class SessionEditor
     private static EditReply Withdrawn(SessionLifetime lifetime) =>
         lifetime.IsLive
             ? Refused(AuditMethod.VaultChanged, $"{lifetime.WithdrawnBecause} before this was saved")
-            : Refused(AuditMethod.VaultLocked, "the vault was locked before this was saved");
+            : Refused(AuditMethod.VaultLocked, Agents.AgentSave.LockedFirst.Reason);
 
     internal static string Said(EditRefusal refusal) =>
         refusal.Then.Count == 0 ? refusal.Reason : $"{refusal.Reason}. {string.Join(" ", refusal.Then)}";

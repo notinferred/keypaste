@@ -1,4 +1,5 @@
 using Keypaste.Core;
+using Keypaste.Core.HardwareKeys;
 
 namespace Keypaste.Desktop.Session;
 
@@ -50,6 +51,8 @@ internal sealed class VaultReads(Vault vault)
     private int _holds = 1;
     private bool _closed;
     private ITimer? _deadline;
+    private ITimer? _limit;
+    private HardwareKey? _hardwareKey;
 
     private readonly TaskCompletionSource _closing = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -67,6 +70,19 @@ internal sealed class VaultReads(Vault vault)
         }
 
         return VaultRead.Of(this);
+    }
+
+    /// <summary>Closes the copy after <paramref name="limit"/> at the latest, whatever still holds or saves it, and with it the hardware key's last answer.</summary>
+    /// <param name="limit">How long a lock keeps the copy for what it left to save.</param>
+    /// <param name="clock">The clock the limit runs on.</param>
+    /// <param name="hardwareKey">The key the copy is saved with, or null.</param>
+    internal void CloseWithin(TimeSpan limit, TimeProvider clock, HardwareKey? hardwareKey)
+    {
+        lock (_gate)
+        {
+            _hardwareKey = hardwareKey;
+            _limit = clock.CreateTimer(_ => Close(), null, limit, Timeout.InfiniteTimeSpan);
+        }
     }
 
     /// <summary>Lets go of the session's hold, so the copy closes once the reads under way return, or after <see cref="FinishWithin"/>.</summary>
@@ -98,7 +114,8 @@ internal sealed class VaultReads(Vault vault)
         Close();
     }
 
-    private void Close()
+    /// <summary>Closes the copy now, whatever still holds it.</summary>
+    internal void Close()
     {
         lock (_gate)
         {
@@ -110,9 +127,12 @@ internal sealed class VaultReads(Vault vault)
             _closed = true;
             _deadline?.Dispose();
             _deadline = null;
+            _limit?.Dispose();
+            _limit = null;
         }
 
         vault.Dispose();
+        _hardwareKey?.Dispose();
         _closing.SetResult();
     }
 }

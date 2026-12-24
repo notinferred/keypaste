@@ -448,6 +448,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     private readonly OwnerPairings _pairings;
     private readonly TimeProvider _clock;
     private readonly Action<string>? _narrate;
+    private readonly Action? _notKept;
 
     /// <summary>Builds the pairing of one unlock.</summary>
     /// <param name="vault">The vault this owner holds.</param>
@@ -459,6 +460,7 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <param name="pairings">This computer's pairings, as this owner process serves them.</param>
     /// <param name="clock">What time it is.</param>
     /// <param name="narrate">Where the owner says what it decided, or null.</param>
+    /// <param name="notKept">Told when a pairing or a trust the person made or removed was not kept, or null.</param>
     internal SessionBrowsers(
         VaultIdentity vault,
         SessionLifetime lifetime,
@@ -468,9 +470,11 @@ public sealed class SessionBrowsers : IBrowserRequests
         Func<AuditLog?> audit,
         OwnerPairings pairings,
         TimeProvider clock,
-        Action<string>? narrate)
+        Action<string>? narrate,
+        Action? notKept)
     {
         _vault = vault;
+        _notKept = notKept;
         _lifetime = lifetime;
         _gate = gate;
         _unlockedFor = unlockedFor;
@@ -521,6 +525,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_pairings.File.TryRemove(Sealing(vault), id, out var removed, out var problem))
         {
+            _notKept?.Invoke();
             return new PairingRemoval(false, problem);
         }
 
@@ -560,6 +565,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_pairings.File.TryDistrust(Sealing(vault), trust.Pairing, trust.Top, trust.Frame, out _, out var problem))
         {
+            _notKept?.Invoke();
             return new PairingRemoval(false, problem);
         }
 
@@ -704,6 +710,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
             if (!_pairings.File.TryAdd(Sealing(open), name, browser, request.IdentificationKey, now, out var problem))
             {
+                _notKept?.Invoke();
                 var why = $"a person allowed it, and then: {problem}";
                 Record(browser, name, BrowserAct.Pair, AuditDecision.Denied, AuditMethod.Failed, why);
                 return new BrowserReply(BrowserOutcome.Refused, why);
@@ -1055,6 +1062,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_pairings.File.TryTrust(Sealing(open), pairing.Id, top.Host, frame.Host, _clock.GetUtcNow(), out var problem))
         {
+            _notKept?.Invoke();
             var failed = $"a person trusted {named}, and then: {problem}";
             Record(browser, pairing.Id, BrowserAct.Trust, AuditDecision.Denied, AuditMethod.Failed, failed);
             return failed;

@@ -909,7 +909,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     // The app shares these notices across shell replacements. A partial lock may keep the same shell.
-    internal Dictionary<string, DroppedEdit> DroppedEdits { get; init; } = new(StringComparer.Ordinal);
+    internal List<DroppedEdit> DroppedEdits { get; init; } = [];
+
+    private void Keep(DroppedEdit dropped)
+    {
+        if (!DroppedEdits.Contains(dropped))
+        {
+            DroppedEdits.Add(dropped);
+        }
+    }
 
     private (string VaultKey, ToastAction Open)? _droppedNotice;
 
@@ -919,7 +927,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (EditDroppedByLock is { } dropped)
         {
-            DroppedEdits[dropped.VaultKey] = dropped;
+            Keep(dropped);
         }
 
         Toasts.KeepSavedCopiesFrom(UnlockedSections.Select(section => section.Session.Identity?.Key));
@@ -935,14 +943,14 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         foreach (var section in UnlockedSections)
         {
-            if (section.Session.Identity is not { } vault || !DroppedEdits.TryGetValue(vault.Key, out var dropped) || dropped.Saved is null)
+            if (section.Session.Identity is not { } vault)
             {
                 continue;
             }
 
-            DroppedEdits.Remove(vault.Key);
-            if (dropped.Saved == false)
+            foreach (var dropped in DroppedEdits.FindAll(each => each.VaultKey == vault.Key))
             {
+                DroppedEdits.Remove(dropped);
                 SayEditDropped(dropped);
             }
         }
@@ -956,9 +964,27 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         ArgumentNullException.ThrowIfNull(dropped);
 
+        if (dropped.ImportedFrom is { } file)
+        {
+            ShowToast(Resources.UseText.ImportNotSavedAtLock(file), ToastTone.Information);
+            return;
+        }
+
+        if (dropped.MergedFrom is { } copy)
+        {
+            ShowToast(Resources.UseText.MergeNotSavedAtLock(copy), ToastTone.Information);
+            return;
+        }
+
         if (dropped.Item is null)
         {
             ShowToast(Resources.Strings.NewItemNotSavedAtLock, ToastTone.Information);
+            return;
+        }
+
+        if (dropped.ItemUuid is null)
+        {
+            ShowToast(Resources.UseText.ChangesNotSavedAtLock(dropped.Item), ToastTone.Information);
             return;
         }
 
@@ -2034,12 +2060,6 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         CountWhenAVaultChanged();
         DropFormsLockedOut();
         ShowFormNotSaved();
-
-        // A refused save may finish even after its vault reopens.
-        if (DroppedEdits.Count > 0)
-        {
-            ShowDroppedEdits();
-        }
 
         // A vault's mark for unsaved changes follows a save that failed, which no event names.
         RebuildSidebar();
