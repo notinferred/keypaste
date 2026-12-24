@@ -35,6 +35,10 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
     [InlineData(101)]
     [InlineData(4099)]
     [InlineData(65537)]
+    [InlineData(7)]
+    [InlineData(1009)]
+    [InlineData(20261224)]
+    [InlineData(31337)]
     public void Any_order_of_edits_and_merges_keeps_every_refusal_opens_no_project_and_loses_nothing(int seed)
     {
         // A fixed seed, so a run that fails fails again.
@@ -63,7 +67,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         ForeignEdit.InFile(copies[0], _password, database => database.HistoryMaxItems = -1);
         File.Copy(copies[0], copies[1]);
 
-        for (var step = 0; step < 40; step++)
+        for (var step = 0; step < 60; step++)
         {
             _clock.Advance(TimeSpan.FromSeconds(random.Next(2, 4000)));
             var copy = copies[random.Next(2)];
@@ -72,7 +76,7 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
             var tag = _tags[random.Next(_tags.Length)];
             var whole = random.Next(2) == 0;
 
-            switch (random.Next(12))
+            switch (random.Next(14))
             {
                 case 0:
                     Step($"add in {Name(copy)} {tag}");
@@ -132,6 +136,20 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
                     });
                     break;
                 case 10:
+                    Step($"delete in {Name(copy)} {tag}");
+                    InKeypaste(copy, vault => Delete(vault, ProjectTag.Read(tag).Project!));
+                    break;
+                case 11:
+                    Step($"put back in {Name(copy)}");
+                    InKeypaste(copy, vault =>
+                    {
+                        foreach (var recycled in vault.ReadRecycled())
+                        {
+                            vault.RestoreRecycled(recycled.Id);
+                        }
+                    });
+                    break;
+                case 12:
                     Step($"merge elsewhere {Name(other)} into {Name(copy)}");
                     KeePassXcModel.Merge(copy, other, _password);
                     Learn(copy, other);
@@ -146,11 +164,11 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
         }
 
         Merge(copies[0], copies[1]);
-        InKeypaste(copies[0], vault =>
-        {
-            Check(vault);
-            Assert.True(_titles.Order(StringComparer.Ordinal).SequenceEqual(vault.ReadEntries().Select(entry => entry.Title).Order(StringComparer.Ordinal), StringComparer.Ordinal), Shown("items were lost or doubled"));
-        });
+        InKeypaste(copies[0], Check);
+
+        var titles = ForeignEdit.Read(copies[0], _password, database => database.RootGroup.GetEntries(true)
+            .Where(entry => entry.ParentGroup.Name != "projects").Select(entry => entry.Strings.ReadSafe(PwDefs.TitleField)).Order(StringComparer.Ordinal).ToList());
+        Assert.True(_titles.Order(StringComparer.Ordinal).SequenceEqual(titles, StringComparer.Ordinal), Shown($"items were lost or doubled, leaving {string.Join(' ', titles)}"));
 
         var held = ForeignEdit.Read(copies[0], _password, database => database.RootGroup.GetEntries(true)
             .SelectMany(entry => entry.History.Append(entry)).SelectMany(entry => entry.Strings).Select(field => field.Value.ReadString()).ToHashSet(StringComparer.Ordinal));
@@ -228,6 +246,14 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
             var memberships = ProjectMemberships.Read(vault);
             _taken[vault.Path].UnionWith(before.Where(put => memberships.Of(put.Item, put.Project, put.Stage) == StageMembership.NotIn));
         }
+    }
+
+    /// <summary>Deletes a project, which untags the items it doesn't own, so a refusal by it need not reach them after.</summary>
+    private void Delete(Vault vault, string project)
+    {
+        ProjectDeletion.Preview(vault, project).TryApply(vault, out _);
+        var memberships = ProjectMemberships.Read(vault);
+        _taken[vault.Path].UnionWith(_put[vault.Path].Where(put => memberships.Of(put.Item, put.Project, put.Stage) == StageMembership.NotIn));
     }
 
     private static void Elsewhere(string path, string title, Action<PwEntry> edit) =>
