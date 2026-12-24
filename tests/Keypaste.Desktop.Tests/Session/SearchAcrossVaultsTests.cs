@@ -509,11 +509,14 @@ public sealed class SearchAcrossVaultsTests : IDisposable
         Assert.Equal(choseAll ? SearchScope.AllVaults : SearchScope.ThisVault, bar.Scope);
     }
 
-    /// <summary>Handing back, an item that comes into a search that had found none is chosen and said, so Return copies only what is shown chosen.</summary>
+    /// <summary>
+    /// Handing back, only the person's own act chooses an item in a search that had found none: a wider scope has the first one chosen and
+    /// said, and one that arrives as a vault opens is listed and no more, so Return searches.
+    /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task An_item_that_comes_into_an_empty_copy_search_is_chosen_and_said(bool widens)
+    public async Task Only_a_chosen_scope_chooses_an_item_that_comes_into_an_empty_copy_search(bool widens)
     {
         var clipboard = new FakeClipboard();
         using var shell = Shell(favorites: false, third: true, clipboard);
@@ -543,10 +546,72 @@ public sealed class SearchAcrossVaultsTests : IDisposable
             Tick();
         }
 
-        var chosen = bar.Suggestions.Single(row => row.IsActive);
-        Assert.Equal(("example-acme", chosen.ToString()), (chosen.Text, bar.Announcement));
+        Assert.Contains(bar.Suggestions, row => row.Text == "example-acme");
+        var chosen = bar.Suggestions.SingleOrDefault(row => row.IsActive);
+        Assert.Equal((widens ? "example-acme" : null, chosen?.ToString() ?? string.Empty), (chosen?.Text, bar.Announcement));
         await bar.ReturnAsync(command: false);
+        Assert.Equal((widens ? "hidden-acme" : null, widens ? string.Empty : "acme"), (clipboard.Content, bar.Query));
+    }
+
+    /// <summary>An item that arrives by itself is copied by no key, under typed text or a closed dropdown, until the person types.</summary>
+    [Theory]
+    [InlineData(false, "acme")]
+    [InlineData(false, "")]
+    [InlineData(true, "acme")]
+    [InlineData(true, "")]
+    public async Task An_item_that_arrives_by_itself_is_not_copied(bool handsBack, string typed)
+    {
+        var clipboard = new FakeClipboard();
+        using var shell = Shell(favorites: false, third: true, clipboard);
+        var bar = shell.SearchBar;
+
+        foreach (var open in new[] { _personal, _third })
+        {
+            Assert.Equal(WriteOutcome.Saved, open.Session.Write(vault => vault.ReadEntries().All(entry => vault.RemoveTags(EntryName.Of(entry), [Favorites.Tag])), done => done).Outcome);
+        }
+
+        Leave(shell, close: false);
+        bar.IsFocused = true;
+        bar.Start(handsBack);
+        bar.Text = typed;
+        Assert.DoesNotContain(bar.Suggestions, row => row.Kind == SuggestionKind.Item);
+
+        Unlock(_acme, "acme");
+        Tick();
+        Assert.Contains(bar.Suggestions, row => row.Text == "example-acme");
+        await bar.ReturnAsync(command: true);
+        await bar.CopyChosenAsync(SearchCopy.Username);
+        await bar.ReturnAsync(command: false);
+        Assert.Null(clipboard.Content);
+
+        bar.IsFocused = true;
+        bar.Start(handsBack);
+        bar.Text = "example-a";
+        await bar.ReturnAsync(command: true);
         Assert.Equal("hidden-acme", clipboard.Content);
+    }
+
+    /// <summary>While All vaults stands in for the locked vault in view, each item names its vault, with one other open as with two, and no longer once This vault is back.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_item_names_its_vault_while_the_vault_in_view_is_locked(bool third)
+    {
+        using var shell = Shell(favorites: false, third);
+        var bar = shell.SearchBar;
+        bar.ChooseScopeCommand.Execute(SearchScope.ThisVault);
+        _vaults.LockAlone(_personal);
+        Tick();
+        bar.IsFocused = true;
+        Assert.Equal("acme", bar.Suggestions.Single(row => row.Text == "example-acme").Trail);
+        bar.Text = "example-a";
+        Assert.Equal("user-acme" + UseText.DetailSeparator + "acme", bar.Suggestions.Single(row => row.Text == "example-acme").Detail);
+
+        Unlock(_personal, Path.GetFileNameWithoutExtension(_fixture.Path_));
+        shell.ShowVaultFromMenuCommand.Execute(shell.VaultMenuRows.Single(row => row.Title == "acme"));
+        Tick();
+        bar.Text = "example-ac";
+        Assert.Equal((SearchScope.ThisVault, "user-acme"), (bar.Scope, bar.Suggestions.Single(row => row.Text == "example-acme").Detail));
     }
 
     /// <summary>Once the field is left, what was last said names no item of a vault that has locked; a choice lost in the field is said once.</summary>
