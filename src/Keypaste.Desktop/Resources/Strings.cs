@@ -50,6 +50,7 @@ public static class Strings
     public static string AddFieldLabel => Manager.GetString("AddFieldLabel", CultureInfo.CurrentUICulture)!;
     public static string AddItem => Manager.GetString("AddItem", CultureInfo.CurrentUICulture)!;
     public static string AddKeyFile => Manager.GetString("AddKeyFile", CultureInfo.CurrentUICulture)!;
+    public static string AddMasterPassword => Manager.GetString("AddMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string AddMoreOptions => Manager.GetString("AddMoreOptions", CultureInfo.CurrentUICulture)!;
     public static string AddOneTimeCode => Manager.GetString("AddOneTimeCode", CultureInfo.CurrentUICulture)!;
     public static string AddOrKeepFirst => Manager.GetString("AddOrKeepFirst", CultureInfo.CurrentUICulture)!;

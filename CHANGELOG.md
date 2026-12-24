@@ -55,7 +55,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
-- **Changing how a vault opens:** The form in Settings opens under Unlock methods with one field over the other. Before it changes anything, it says what older backups still open with and to delete them if that may have leaked, and its button names the change.
+- **Changing how a vault opens:** The form in Settings opens under Unlock methods with one field over the other. Before it changes anything, it names everything older backups still open with and says to delete them if that may have leaked, and its button names the change. Cancel there gives the form back, ready to type in again.
 - **Reduce transparency takes the picture away:** On a Mac, Settings › General › Reduce transparency now also draws the window on a plain ground, without the picture behind it.
 - **Paired browsers in Settings:** Settings › Browser says how long ago each paired browser was last used, "used yesterday", with the moment in its tooltip, and lists only the browsers on this computer.
 - **A crash report reads line by line:** Diagnostics › View sets out what keypaste would send one value a line, where it was one unbroken block.

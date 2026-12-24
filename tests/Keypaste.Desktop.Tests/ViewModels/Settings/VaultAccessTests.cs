@@ -231,18 +231,18 @@ public sealed class VaultAccessTests : IDisposable
             _picker.KeyfilePath = _keyB;
             Enter(access, _master);
             await access.ChooseKeyfileCommand.PressAsync();
-            Says(access, "Backups still open with the current key file. If it may have leaked, delete them.", "Change key file", saysWhatOpens: true);
+            Says(access, "Backups still open with the current password and key file. If they may have leaked, delete them.", "Change key file", saysWhatOpens: true);
         }
 
         using (var both = Settings(session))
         {
             var access = both.Access;
             Enter(access, _master, _later);
-            Says(access, "Backups still open with the current password. If it may have leaked, delete them.", "Change master password", saysWhatOpens: false);
+            Says(access, "Backups still open with the current password and key file. If they may have leaked, delete them.", "Change master password", saysWhatOpens: false);
             access.CancelCommand.Press();
             Enter(access, _master, _later);
             access.RemoveKeyfile = true;
-            Says(access, "Backups still open with the current password and key file. If those may have leaked, delete the backups.", "Change access", saysWhatOpens: true);
+            Says(access, "Backups still open with the current password and key file. If they may have leaked, delete them.", "Change access", saysWhatOpens: true);
         }
 
         static void Says(VaultAccessViewModel access, string cost, string label, bool saysWhatOpens)
@@ -497,6 +497,61 @@ public sealed class VaultAccessTests : IDisposable
         Assert.Equal(0, access.NewMaskedLength);
         Assert.Equal(0, access.ConfirmMaskedLength);
         Assert.Equal(before, Snapshot());
+    }
+
+    /// <summary>A vault that opens with its key file alone adds its first master password: nothing there is called a change of one, and its backups open with the key file.</summary>
+    [Fact]
+    public void A_first_master_password_is_added_not_changed()
+    {
+        ForeignEdit.InFile(_vaultPath, _master, database =>
+        {
+            database.MasterKey = new KeePassLib.Keys.CompositeKey();
+            database.MasterKey.AddUserKey(new KeePassLib.Keys.KcpKeyFile(_keyA));
+        });
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, _clock);
+        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(_vaultPath, [], _keyA));
+        using var settings = Settings(session);
+        var access = settings.Access;
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        Enter(access, string.Empty, _later);
+        access.ReviewCommand.Press();
+
+        Assert.Equal("Add master password", access.ConfirmLabel);
+        Assert.Equal("Backups still open with the current key file alone. If it may have leaked, delete them.", access.BackupCost);
+    }
+
+    /// <summary>Cancel on the confirmation gives the form back as it opened: the passwords gone, and the new one can be typed again and reviewed.</summary>
+    [Fact]
+    public void A_cancelled_confirmation_gives_the_form_back_ready_for_another_password()
+    {
+        using var session = Unlocked(_master);
+        using var settings = Settings(session);
+        var access = settings.Access;
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        TypeAll();
+        access.ReviewCommand.Press();
+        access.CancelCommand.Press();
+
+        Assert.True(access is { ShowsForm: true, IsEditing: true, ChangesPassword: true });
+        Assert.Equal((0, 0, 0), (access.CurrentMaskedLength, access.NewMaskedLength, access.ConfirmMaskedLength));
+        Assert.False(access.ReviewCommand.CanExecute(null));
+
+        TypeAll();
+        Assert.True(access.ReviewCommand.CanExecute(null));
+
+        void TypeAll()
+        {
+            foreach (var c in _master)
+            {
+                access.TypeCurrent(c);
+            }
+
+            foreach (var c in _later)
+            {
+                access.TypeNew(c);
+                access.TypeConfirm(c);
+            }
+        }
     }
 
     [Fact]

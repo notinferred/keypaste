@@ -142,6 +142,40 @@ public sealed class VaultAccessHardwareKeyTests : IDisposable
         Assert.Null(session.HardwareKeySlot);
     }
 
+    /// <summary>A backup needs all the vault opened with, so changing the password alone still names the key file and the YubiKey.</summary>
+    [Fact]
+    public async Task The_backups_line_names_every_factor_the_vault_opens_with()
+    {
+        _picker.KeyfilePath = Path.Combine(_directory, "vault.keyx");
+        Assert.Equal(KeyfileCreationOutcome.Created, VaultKeyfile.Create(_picker.KeyfilePath, out _));
+        using var session = Unlocked(slot: null);
+
+        using (var adding = Settings(session))
+        {
+            Enter(adding.Access, _master);
+            await adding.Access.ChooseKeyfileCommand.PressAsync();
+            adding.Access.AttachHardwareKey = true;
+            adding.Access.ReviewCommand.Press();
+            await adding.Access.ChangeAsync();
+            Assert.StartsWith("Changed.", _said.Last, StringComparison.Ordinal);
+        }
+
+        using var settings = Settings(session);
+        var access = settings.Access;
+        access.ChangeMethodCommand.Execute(UnlockMethod.Password);
+        Enter(access, _master);
+
+        foreach (var c in "a-later-master-password")
+        {
+            access.TypeNew(c);
+            access.TypeConfirm(c);
+        }
+
+        access.ReviewCommand.Press();
+
+        Assert.Equal("Backups still open with the current password, key file and YubiKey. If they may have leaked, delete them.", access.BackupCost);
+    }
+
     private AppVaultSession Unlocked(int? slot)
     {
         var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _home, hardwareKeys: _device);

@@ -308,7 +308,7 @@
                     <ctl:FieldRow Classes="boxed" Label="{x:Static res:Strings.MasterPassword}">
                       <TextBlock Name="PasswordState" Classes="cell muted" Text="{Binding PasswordState}" />
                       <ctl:FieldRow.Actions>
-                        <Button Name="ChangePassword" Classes="ghost" Content="{x:Static res:Strings.ChangeEllipsis}"
+                        <Button Name="ChangePassword" Classes="ghost" Content="{Binding PasswordAction}"
                                 Command="{Binding ChangeMethodCommand}" CommandParameter="{x:Static settingsvm:UnlockMethod.Password}"
                                 AutomationProperties.Name="{x:Static res:Strings.ChangeTheMasterPassword}" />
                       </ctl:FieldRow.Actions>

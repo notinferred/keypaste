@@ -19,7 +19,7 @@ An extension loaded unpacked, or a browser whose profiles are outside its usual 
 
 On Linux, keypaste supports browser fill only in a browser your system's package manager installs, such as Firefox from Mozilla's apt repository or Google Chrome's `.deb`. A Snap or Flatpak browser isn't supported, and Ubuntu installs Firefox and Chromium as Snaps.
 
-Settings › Browser in the app lists each browser as On, Off or what is in the way, or `keypaste browser` in a terminal:
+Settings › Browser in the app lists the browsers on this computer, each as On, Off or what is in the way. In a terminal, `keypaste browser` does the same for every browser keypaste supports:
 
 ```sh
 keypaste browser

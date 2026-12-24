@@ -49,7 +49,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         _paste = paste;
 
         ConfirmCommand = new AsyncRelayCommand(ChangeAsync, () => IsConfirming && !Busy);
-        CancelCommand = new RelayCommand(Forget, () => IsConfirming && !Busy);
+        CancelCommand = new RelayCommand(BackToForm, () => IsConfirming && !Busy);
         ChooseKeyfileCommand = new AsyncRelayCommand(ChooseKeyfileAsync, () => IsEditing && _picker is not null);
         CreateKeyfileCommand = new AsyncRelayCommand(CreateKeyfileAsync, () => IsEditing && _picker is not null);
     }
@@ -157,6 +157,9 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>The master password's state in its row: needed at every unlock, or not used.</summary>
     internal string PasswordState => Now?.Password == true ? Strings.Always : Strings.Off;
 
+    /// <summary>The master password row's button: Add… while the vault has none, Change… once it has one.</summary>
+    internal string PasswordAction => Now is { Password: false } ? Strings.AddEllipsis : Strings.ChangeEllipsis;
+
     /// <summary>The key file's state in its row: off, or the file's name.</summary>
     internal string KeyfileState => Now?.Keyfile is { } keyfile ? Path.GetFileName(keyfile) : Strings.Off;
 
@@ -229,8 +232,19 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         Forget();
         FormMethod = method;
         IsFormOpen = true;
+        StartChange();
+    }
 
-        switch (method)
+    /// <summary>Leaves the confirmation for the form, its passwords forgotten and the change it starts chosen again.</summary>
+    private void BackToForm()
+    {
+        Forget();
+        StartChange();
+    }
+
+    private void StartChange()
+    {
+        switch (FormMethod)
         {
             case UnlockMethod.Password:
                 SetPassword = true;
@@ -398,7 +412,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         }
     }
 
-    /// <summary>What the copies already taken still open with: what this change replaces, or everything the vault opens with now where it only adds.</summary>
+    /// <summary>What the copies already taken still open with: everything the vault opens with now, whichever part of it changes.</summary>
     internal string BackupCost
     {
         get
@@ -408,24 +422,25 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
                 return string.Empty;
             }
 
-            List<string> current = [], replaced = [];
-            Name(now.Password, _setPassword, Strings.PasswordFactor);
-            Name(now.Keyfile is not null, Keyfile != KeyfileChoice.Keep, Strings.KeyFileFactor);
-            Name(now.Slot is not null, HardwareKey != KeyfileChoice.Keep, Strings.YubiKey);
-            return replaced.Count > 0 ? UseText.BackupsStillOpen(replaced, alone: false) : UseText.BackupsStillOpen(current, alone: true);
+            List<string> factors = [];
 
-            void Name(bool has, bool changes, string factor)
+            if (now.Password)
             {
-                if (has)
-                {
-                    current.Add(factor);
-
-                    if (changes)
-                    {
-                        replaced.Add(factor);
-                    }
-                }
+                factors.Add(Strings.PasswordFactor);
             }
+
+            if (now.Keyfile is not null)
+            {
+                factors.Add(Strings.KeyFileFactor);
+            }
+
+            if (now.Slot is not null)
+            {
+                factors.Add(Strings.YubiKey);
+            }
+
+            var replaces = (now.Password && _setPassword) || (now.Keyfile is not null && Keyfile != KeyfileChoice.Keep) || (now.Slot is not null && HardwareKey != KeyfileChoice.Keep);
+            return UseText.BackupsStillOpen(factors, alone: !replaces);
         }
     }
 
@@ -435,7 +450,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>The button that makes the change, named by it.</summary>
     internal string ConfirmLabel => (_setPassword, Keyfile, HardwareKey) switch
     {
-        (true, KeyfileChoice.Keep, KeyfileChoice.Keep) => Strings.ChangeMasterPassword,
+        (true, KeyfileChoice.Keep, KeyfileChoice.Keep) => Now is { Password: false } ? Strings.AddMasterPassword : Strings.ChangeMasterPassword,
         (false, KeyfileChoice.Attach, KeyfileChoice.Keep) => HasKeyfile ? Strings.ChangeKeyFile : Strings.AddKeyFile,
         (false, KeyfileChoice.Remove, KeyfileChoice.Keep) => Strings.RemoveKeyFile,
         (false, KeyfileChoice.Keep, KeyfileChoice.Attach) => HasHardwareKey ? Strings.ChangeYubiKey : Strings.AddYubiKey,
@@ -842,6 +857,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(Now));
         OnPropertyChanged(nameof(Factors));
         OnPropertyChanged(nameof(PasswordState));
+        OnPropertyChanged(nameof(PasswordAction));
         OnPropertyChanged(nameof(KeyfileState));
         OnPropertyChanged(nameof(KeyfileIsOn));
         OnPropertyChanged(nameof(KeyfileAction));

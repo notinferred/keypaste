@@ -298,7 +298,7 @@ internal static class UseText
     /// <summary>What closing loses once a share's last view is spent.</summary>
     internal static string ShareUsedUp(bool isLogin) => isLogin ? Strings.ShareUsedUpLogin : Strings.ShareUsedUpItem;
 
-    /// <summary>What copies of a vault still open with after a change: what it replaced, or, where it only adds to it, all the vault had.</summary>
+    /// <summary>What copies of a vault still open with after a change: all the vault had, and that alone where the change only adds to it.</summary>
     internal static string BackupsStillOpen(IReadOnlyList<string> factors, bool alone)
     {
         var format = (factors.Count > 1, alone) switch
