@@ -609,7 +609,7 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="settingsvm:PairingItem">
                           <!-- A33: the browser with its globe, its extension and last use; Unpair… shows on pointing at the row, Update… while its extension is behind. -->
-                          <ctl:FieldRow Classes="boxed reveals-actions" AutomationProperties.Name="{Binding BrowserName}" ToolTip.Tip="{Binding Tip}">
+                          <ctl:FieldRow Classes="boxed tall reveals-actions" AutomationProperties.Name="{Binding BrowserName}" ToolTip.Tip="{Binding Tip}">
                             <ctl:FieldRow.LabelContent>
                               <StackPanel Classes="icon-name">
                                 <ctl:KpIcon Classes="muted" Icon="globe" />
@@ -617,7 +617,7 @@
                               </StackPanel>
                             </ctl:FieldRow.LabelContent>
                             <Panel>
-                              <TextBlock ctl:MachineRuns.InText="True" Classes="cell muted" Text="{Binding Usage}" IsVisible="{Binding !IsConfirmingRemove}" />
+                              <TextBlock ctl:MachineRuns.InText="True" Classes="cell muted wraps" Text="{Binding Usage}" IsVisible="{Binding !IsConfirmingRemove}" />
                               <TextBlock Classes="cell" Text="{Binding BrowserName, StringFormat={x:Static res:Strings.UnpairValue}}"
                                          IsVisible="{Binding IsConfirmingRemove}" />
                             </Panel>
@@ -722,7 +722,7 @@
                                   </StackPanel>
                                 </ctl:FieldRow.LabelContent>
                                 <StackPanel Classes="cell-lines" ToolTip.Tip="{Binding Program}">
-                                  <TextBlock Classes="cell" Text="{Binding Status}" />
+                                  <TextBlock Classes="cell wraps" Text="{Binding Status}" />
                                   <TextBlock Classes="caption" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding HasHint}" />
                                   <TextBlock ctl:MachineRuns.InText="True" Classes="caption" Text="{Binding ReplacePrompt}" TextWrapping="Wrap" IsVisible="{Binding IsConfirmingReplace}" />
                                 </StackPanel>
