@@ -1,0 +1,197 @@
+extern alias KeePass;
+
+using KeePass::KeePassLib;
+using Keypaste.Core.Projects;
+
+namespace Keypaste.Core.Internal;
+
+internal sealed partial class KeePassInterop
+{
+    /// <summary>What each item outside keypaste's own groups, the recycle bin's among them, is to each project.</summary>
+    internal ProjectMemberships ReadMemberships()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return new ProjectMemberships(ProjectRecords.Parse(ReadProjectRecords()), ReadIdentifiedItems);
+    }
+
+    /// <summary>What says which projects each item outside keypaste's own groups is in, the recycle bin's among them.</summary>
+    internal IReadOnlyList<IdentifiedItem> ReadIdentifiedItems() => [.. ItemEntries().Select(Identify)];
+
+    /// <summary>
+    /// Writes down what the items' links leave to be worked out (<see cref="ProjectMemberships.Settled"/>), in memory and without a new
+    /// time, so a later save can't erase the reason an item asks.
+    /// </summary>
+    /// <param name="founding">Projects just given their ID, whose tagged items are their first members.</param>
+    /// <returns>Whether any link was written.</returns>
+    internal bool SettleMemberships(IReadOnlySet<string>? founding = null)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var memberships = ReadMemberships();
+        List<(PwEntry Entry, ItemIdentity Settled)> settled =
+            [.. ItemEntries().Select(entry => (entry, memberships.Settled(Identify(entry), founding)!)).Where(pair => pair.Item2 is not null)];
+
+        foreach (var (entry, links) in settled)
+        {
+            WriteIdentity(entry, links);
+        }
+
+        return settled.Count > 0;
+    }
+
+    /// <summary>
+    /// Links an item to every project and stage its tags name, as the person confirmed them, and drops the links its tags no longer bear
+    /// out, as an edit with one history revision. A name two projects share is linked to neither until <paramref name="project"/> says which.
+    /// </summary>
+    /// <param name="name">The item.</param>
+    /// <param name="project">Any ID of the project meant, where two share a name, or null.</param>
+    /// <returns>0 when there is no such item or its links already say so, otherwise 1.</returns>
+    internal int ConfirmMemberships(EntryName name, string? project)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return 0;
+        }
+
+        var before = Identify(found.Entry);
+        GivePlaces(before.Named);
+        var memberships = ReadMemberships();
+        var kept = before.EveryLink.Where(link => link.State == LinkState.Left && !before.Named.Contains(link.Named!)).ToList();
+        var confirmed = Linked(memberships, before, kept, before.Named, project);
+
+        if (!before.IsUnclear && ItemIdentity.Same(before.Identity, confirmed with { Number = before.Identity?.Number ?? 0 }))
+        {
+            return 0;
+        }
+
+        KeepRevision(found.Entry);
+        WriteIdentity(found.Entry, confirmed);
+        MarkEdited(found.Entry);
+        return 1;
+    }
+
+    /// <summary>Replaces tags of an item as its project or stage is renamed, its links following the tags and saying what they said, as an edit with one history revision.</summary>
+    /// <param name="name">The item.</param>
+    /// <param name="renames">Each tag, and the one it becomes.</param>
+    /// <returns>0 when there is no such item or it carries none of the tags, otherwise 1.</returns>
+    internal int RenameTags(EntryName name, IReadOnlyList<(string From, string To)> renames)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found || !renames.Any(rename => HasTag(found.Entry, rename.From)))
+        {
+            return 0;
+        }
+
+        var before = Identify(found.Entry);
+        var settled = ReadMemberships().Settled(before) ?? before.Identity;
+        KeepRevision(found.Entry);
+
+        foreach (var (from, to) in renames.Where(rename => HasTag(found.Entry, rename.From)).ToList())
+        {
+            RemoveTagFrom(found.Entry, from);
+            AddTagTo(found.Entry, to);
+        }
+
+        if (settled is not null)
+        {
+            var renamed = renames.Select(rename => (ProjectTag.Read(rename.From), rename.To)).ToList();
+            WriteIdentity(found.Entry, settled with
+            {
+                Number = NextNumber(before),
+                Links =
+                [
+                    .. settled.Links.Select(link => link.Named is { } named
+                        && renamed.Find(rename => rename.Item1.Project == named.Project && rename.Item1.Environment == named.Environment) is { To: { } to }
+                            ? link with { Tag = to }
+                            : link),
+                ],
+            });
+        }
+
+        MarkEdited(found.Entry);
+        return 1;
+    }
+
+    /// <summary>Has an item's links follow an edit of its tags in keypaste: a tag taken off takes its link along, and one put on links the item, its project and stage given IDs first.</summary>
+    /// <param name="entry">The item, already retagged.</param>
+    /// <param name="before">The item as it was.</param>
+    private void FollowTags(PwEntry entry, IdentifiedItem before)
+    {
+        var after = Identify(entry);
+        List<ProjectMembership> added = [.. after.Named.Except(before.Named)];
+        List<ProjectMembership> removed = [.. before.Named.Except(after.Named)];
+
+        if ((added.Count == 0 && removed.Count == 0) || (entry.ParentGroup is { } group && ReservedGroups.IsReserved(PathOf(group) ?? string.Empty)))
+        {
+            return;
+        }
+
+        var founded = GivePlaces(added);
+        var memberships = ReadMemberships();
+        var held = memberships.Settled(before, founded) ?? before.Identity;
+        var linked = Linked(memberships, after, [.. (held?.Links ?? []).Where(link => link.Named is not { } named || !removed.Contains(named))], added, project: null);
+
+        if (held is not null || linked.Links.Count > 0)
+        {
+            WriteIdentity(entry, linked with { Number = NextNumber(before) });
+        }
+    }
+
+    private static ItemIdentity Linked(ProjectMemberships memberships, IdentifiedItem item, List<ItemLink> links, IEnumerable<ProjectMembership> joining, string? project)
+    {
+        var places = memberships.Places;
+
+        foreach (var named in joining)
+        {
+            var live = places.LiveNamed(named.Project);
+            var meant = live.Count == 1 ? live[0] : live.FirstOrDefault(place => project is not null && string.Equals(place.Key, places.KeyOf(project), StringComparison.Ordinal));
+
+            if (meant?.LiveStages(named.Environment) is not [var stage])
+            {
+                continue;
+            }
+
+            links.RemoveAll(link => string.Equals(places.KeyOf(link.Project), meant.Key, StringComparison.Ordinal)
+                && (link.Named == named || string.Equals(places.KeyOf(link.Stage), stage.Key, StringComparison.Ordinal)));
+            links.Add(new ItemLink(meant.Id, stage.Id, ProjectMemberships.TagFor(item, named), LinkState.Member));
+        }
+
+        return new ItemIdentity(item.Uuid, NextNumber(item), links);
+    }
+
+    /// <summary>Gives each named project and stage without an ID one, a project's tagged items becoming its first members.</summary>
+    private IReadOnlySet<string> GivePlaces(IReadOnlyList<ProjectMembership> named)
+    {
+        var founded = ProjectRecords.GivePlaces(ReadProjectRecords(), named, WriteProjectRecord);
+
+        if (founded.Count > 0)
+        {
+            SettleMemberships(founded);
+        }
+
+        return founded;
+    }
+
+    private static long NextNumber(IdentifiedItem item) => Math.Max(Math.Max(item.Identity?.Number ?? 0, item.EarlierNumber), 0) + 1;
+
+    private IEnumerable<PwEntry> ItemEntries() =>
+        _database.RootGroup.GetEntries(true).Where(entry => entry.ParentGroup is { } group && !ReservedGroups.IsReserved(PathOf(group) ?? string.Empty));
+
+    private IdentifiedItem Identify(PwEntry entry) => new(entry.Uuid.ToHexString(), TagsOf(entry), ReadIdentity(entry))
+    {
+        InTrash = entry.ParentGroup is { } group && IsInBin(group),
+        Created = entry.CreationTime,
+        HasHistory = entry.History.UCount > 0,
+        HoldsKeypasteData = entry.CustomData.Exists(ItemKinds.CustomDataKey) || entry.CustomData.Exists(_fieldLayout),
+        EarlierIdentities = [.. entry.History.Select(ReadIdentity).OfType<ItemIdentity>()],
+        EarlierNamed = [.. entry.History.SelectMany(version => Memberships(TagsOf(version))).Distinct().Select(named => new ProjectMembership(named.Project, named.Environment))],
+    };
+
+    private static ItemIdentity? ReadIdentity(PwEntry entry) => ItemIdentity.Read(entry.CustomData.Get(ItemIdentity.CustomDataKey));
+
+    private static void WriteIdentity(PwEntry entry, ItemIdentity identity) => entry.CustomData.Set(ItemIdentity.CustomDataKey, identity.Written());
+}

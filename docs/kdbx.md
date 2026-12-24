@@ -186,6 +186,8 @@ A project's tags say which items are in it; its record says which is which acros
 | `keypaste.removed` | The IDs of variables removed from the project, as JSON: `["h8cn3wdu"]`, so a reference carrying one is refused rather than resolved by its name. |
 | `keypaste.formerly` | The project's earlier names, as JSON: `["acme"]`, so a reference spelling one still follows its IDs after a rename. |
 | `keypaste.picks` | The person's picks where two items in a stage hold one variable with different values, as JSON: `[{"stage":"<stage ID>","variable":"<variable ID>"}]`, the variable ID naming the item and field that answer for that stage. Written only once there is a pick. |
+| `keypaste.same` | Other IDs of the same project or of one of its stages, as JSON: `[{"id":"<other ID>","is":"<ID>"}]`. References and agents' rules follow them. |
+| `keypaste.earlier` | IDs the project or a stage no longer goes by, in the same form, with an empty `is` for a project or stage that was deleted. References and refusals follow them, and nothing an agent was allowed does. |
 | `keypaste.seal-key-id` | The ID of the project's seal key, which a sealed `.env.keypaste` names in its seal line. |
 | `keypaste.seal-key` | The seal key: 32 random bytes as base64, in a **protected** field, so KeePassXC hides it and keeps it protected in memory. |
 
@@ -229,6 +231,7 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 |---|---|---|
 | `keypaste.kind` | Entry | The item's kind ([above](#kind)). |
 | `keypaste.fields` | Entry | Each custom field's type and order ([above](#field-names)). |
+| `keypaste.identity` | Entry | Which projects and stages the item is in, by ID, beside its tags ([below](#links-to-projects)). |
 | `keypaste.generator-settings` | Entry | The generator settings last used for this item, as JSON. |
 | `keypaste.generated-for`, `keypaste.generated-field` | Entry in `.keypaste/generated` | The UUID of the item and the field a generated password was made for. |
 | `keypaste.generated-for-browser` | Entry in `.keypaste/generated` | The browser pairing a generated password was made for. |
@@ -243,6 +246,20 @@ Custom data is KDBX's place for an app's own key-value data, which other apps ke
 | `keypaste.save-count` | Root group | A count of keypaste's saves, so an older copy put back is noticed. Kept on the root group, not the database, because KeePassLib dates the database's custom data, which would alone raise the file to 4.1. |
 | `keypaste.format` | Root group | The vault's format version, the shape of keypaste's own data it holds: `1` since 1.1.0, none before. A keypaste that finds a higher one refuses the vault; one that finds a lower one or none upgrades the vault first (`Core/Upgrades/`). Kept on the root group for the same reason. |
 | `keypaste.smart-groups` | Root group | The person's smart groups: saved rules with their names, as JSON. Kept on the root group for the same reason. |
+
+### Links to projects
+
+An item's tags say which stages the person's commands find it in. `keypaste.identity` says which project and stage each tag meant, by ID, so agents' access doesn't move when a tag or a name does:
+
+```json
+{"item":"<the item's UUID, 32 hex digits>","n":3,"in":[{"project":"k3x9p2qa","stage":"m4tq8vze","tag":"env:shop:prod","state":"member"}]}
+```
+
+- `item` is the item the links were written for, so a copy another app makes is told from the original.
+- `n` goes up with every link change made or confirmed in keypaste. Such a change is an edit of the item: it has a new modification time and keeps a history version. A history version holding a higher `n` than the item shows that an older version was put back.
+- `state` is `member`; `left`, where only refusals still reach the item; or `ask`, where agents ask until the person confirms. A state keypaste doesn't know reads as `ask`.
+
+An item is a member of a stage while the tag and the link agree, the project isn't deleted, and nothing above says otherwise. Where they disagree, agents ask, and a refusal holds for the old place and the new one. A new tag with no link joins a project that has a member outside the Trash, unless the item keeps a history version and no `keypaste.kind` or `keypaste.fields`, which shows that another app wiped its hidden data. An app that shows or edits project tags can leave this key as it finds it.
 
 `keypaste.smart-groups` holds `{"version":1,"groups":[...]}`. Each group has an `id`, a `name`, a `changed` time when keypaste kept one, and `conditions`, every one of which an item meets, each a `rule` and a `value`:
 

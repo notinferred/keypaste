@@ -59,11 +59,13 @@ public sealed class ProjectRecordTests : IDisposable
     [Fact]
     public void No_record_is_made_at_unlock_and_an_unlock_saves_nothing()
     {
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database =>
+            database.RootGroup.GetEntries(true).First(entry => entry.HasTag("env:acme-api")).AddTag("env:tagged-elsewhere"));
         var before = File.ReadAllBytes(VaultPath);
 
         using (var vault = Open())
         {
-            Assert.Empty(ProjectRecords.Read(vault));
+            Assert.DoesNotContain(ProjectRecords.Read(vault), record => record.Name == "tagged-elsewhere");
             Assert.Equal(SavedRead.Current, vault.ReadSaved(out _));
         }
 

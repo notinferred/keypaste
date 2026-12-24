@@ -3,7 +3,10 @@ using System.Text.Json;
 
 namespace Keypaste.Core.Projects;
 
-/// <summary>The random IDs keypaste gives a project, its stages and its variables, so a reference keeps finding a value after a rename.</summary>
+/// <summary>
+/// The IDs keypaste gives a project, its stages and its variables, so a reference and an agent's rule keep finding them after a rename:
+/// random, but for those the upgrade from an earlier format calculates, so two copies upgraded apart give one project one ID.
+/// </summary>
 public static class ProjectIds
 {
     /// <summary>How many characters keypaste writes in an ID.</summary>
@@ -31,7 +34,41 @@ public static class ProjectIds
 
         return id;
     }
+
+    /// <summary>The ID the upgrade gives a project, from what every copy of the vault holds alike. Its inputs never change, or copies upgraded apart would disagree.</summary>
+    /// <param name="root">The root group's UUID, as hex.</param>
+    /// <param name="oldest">The UUID, as hex, of the oldest item tagged into the project.</param>
+    /// <param name="project">The project's name.</param>
+    /// <returns>The ID.</returns>
+    internal static string Calculated(string root, string oldest, string project) =>
+        Calculated($"{root.ToLowerInvariant()}\n{oldest.ToLowerInvariant()}\n{project}");
+
+    /// <summary>The ID the upgrade gives a stage.</summary>
+    /// <param name="project">The project's calculated ID.</param>
+    /// <param name="stage">The stage's name.</param>
+    /// <returns>The ID.</returns>
+    internal static string CalculatedStage(string project, string stage) => Calculated($"{project}\n{stage}");
+
+    // The first 40 bits of the hash, 5 to a character, most significant first.
+    private static string Calculated(string of)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"keypaste id 1\n{of}"));
+        var bits = (((ulong)hash[0]) << 32) | (((ulong)hash[1]) << 24) | (((ulong)hash[2]) << 16) | (((ulong)hash[3]) << 8) | hash[4];
+        return string.Create(Length, bits, static (id, value) =>
+        {
+            for (var at = id.Length - 1; at >= 0; at--)
+            {
+                id[at] = _alphabet[(int)(value & 31)];
+                value >>= 5;
+            }
+        });
+    }
 }
+
+/// <summary>Another ID of a project or stage, as its record keeps it.</summary>
+/// <param name="Id">The other ID.</param>
+/// <param name="Is">The ID it stands for now, or empty for a project or stage that was deleted.</param>
+internal sealed record ProjectAlias(string Id, string Is);
 
 /// <summary>One stage of a project as its record names it.</summary>
 /// <param name="Id">The stage's ID.</param>
@@ -75,6 +112,12 @@ public sealed record ProjectRecord(string Id, string Name, IReadOnlyList<Project
 
     /// <summary>Each stage's picks between two items holding one variable with different values.</summary>
     public IReadOnlyList<ProjectPick> Picks { get; init; } = [];
+
+    /// <summary>Other IDs of the same project or of one of its stages, as another copy of the vault gave them; everything follows them.</summary>
+    internal IReadOnlyList<ProjectAlias> Same { get; init; } = [];
+
+    /// <summary>IDs the project or a stage no longer goes by; only references and refusals follow them.</summary>
+    internal IReadOnlyList<ProjectAlias> Earlier { get; init; } = [];
 
     /// <summary>The ID the record gives one item's field, or null.</summary>
     /// <param name="item">The item's UUID.</param>
@@ -188,6 +231,12 @@ public static class ProjectRecords
     /// <summary>The project's former names, as a JSON list of strings.</summary>
     internal const string FormerlyField = "keypaste.formerly";
 
+    /// <summary>Other IDs of the project and its stages as JSON, <c>[{"id":"…","is":"…"}]</c>.</summary>
+    internal const string SameField = "keypaste.same";
+
+    /// <summary>IDs the project and its stages no longer go by as JSON, <c>[{"id":"…","is":"…"}]</c>, an empty <c>is</c> for one deleted.</summary>
+    internal const string EarlierField = "keypaste.earlier";
+
     /// <summary>The person's picks as JSON, <c>[{"stage":"&lt;stage ID&gt;","variable":"&lt;variable ID&gt;"}]</c>.</summary>
     internal const string PicksField = "keypaste.picks";
 
@@ -221,9 +270,9 @@ public static class ProjectRecords
         ArgumentNullException.ThrowIfNull(projectId);
 
         var records = Read(vault);
-        return records.FirstOrDefault(record => string.Equals(record.Id, projectId, StringComparison.Ordinal)) is { } named
-            ? Find(records, named.Name)
-            : null;
+        ProjectPlaces places = new(records);
+        var project = places.Find(places.KeyOf(projectId)) ?? places.Followed(places.KeyOf(projectId), null).Select(to => places.Find(to.Project)).FirstOrDefault(found => found is not null);
+        return project is { IsLive: true } ? Find(records, project.Names[0]) : null;
     }
 
     /// <summary>
@@ -249,14 +298,15 @@ public static class ProjectRecords
             return new ProjectRecordUpdate(null, false);
         }
 
-        var taken = new HashSet<string>(records.SelectMany(IdsOf), StringComparer.Ordinal);
+        var taken = Taken(records);
+        var places = new ProjectPlaces(records).LiveNamed(project);
         var record = current ?? new ProjectRecord(ProjectIds.New(taken), project, [], []);
         var updated = record with
         {
             Stages =
             [
                 .. record.Stages,
-                .. stages.Where(stage => !group.Any(held => held.Stages.Any(named => string.Equals(named.Name, stage, StringComparison.Ordinal))))
+                .. stages.Where(stage => !places.Any(place => place.LiveStages(stage).Count > 0))
                     .Select(stage => new ProjectStageId(ProjectIds.New(taken), stage)),
             ],
             Variables =
@@ -273,7 +323,67 @@ public static class ProjectRecords
         }
 
         vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
+
+        if (current is null)
+        {
+            vault.SettleMemberships(new HashSet<string>(StringComparer.Ordinal) { updated.Id });
+        }
+
         return new ProjectRecordUpdate(updated, true);
+    }
+
+    /// <summary>
+    /// Gives each project and stage named an ID where none of its records has one. A name two live projects share is left alone, since
+    /// which of them is meant is the person's to say.
+    /// </summary>
+    /// <param name="stored">The records as the vault holds them.</param>
+    /// <param name="named">The projects and stages.</param>
+    /// <param name="write">Writes one record, as <see cref="Vault.WriteProjectRecord"/> does.</param>
+    /// <returns>The ID of each project that had none.</returns>
+    internal static IReadOnlySet<string> GivePlaces(
+        IReadOnlyList<StoredProjectRecord> stored, IReadOnlyList<ProjectMembership> named, Func<Guid?, string, IReadOnlyDictionary<string, string>, bool> write)
+    {
+        HashSet<string> founded = new(StringComparer.Ordinal);
+
+        if (named.Count == 0)
+        {
+            return founded;
+        }
+
+        var records = Parse(stored);
+        ProjectPlaces places = new(records);
+        var taken = Taken(records);
+
+        foreach (var project in named.GroupBy(place => place.Project, StringComparer.Ordinal))
+        {
+            var live = places.LiveNamed(project.Key);
+
+            if (live.Count > 1)
+            {
+                continue;
+            }
+
+            var record = live is [var only] ? only.Records[0] : new ProjectRecord(ProjectIds.New(taken), project.Key, [], []);
+            List<ProjectStageId> stages =
+            [
+                .. project.Select(place => place.Environment).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+                    .Where(stage => live.Count == 0 || live[0].LiveStages(stage).Count == 0)
+                    .Select(stage => new ProjectStageId(ProjectIds.New(taken), stage)),
+            ];
+
+            if (stages.Count > 0)
+            {
+                var updated = record with { Stages = [.. record.Stages, .. stages] };
+                write(updated.Entry, updated.Name, Encode(updated));
+            }
+
+            if (live.Count == 0)
+            {
+                founded.Add(record.Id);
+            }
+        }
+
+        return founded;
     }
 
     /// <summary>What each project record names that the vault no longer answers clearly, for a front end to list.</summary>
@@ -373,7 +483,7 @@ public static class ProjectRecords
     {
         var changed = false;
 
-        foreach (var record in Read(vault).Where(record => string.Equals(record.Name, project, StringComparison.Ordinal)))
+        foreach (var record in Group(Read(vault), project))
         {
             var updated = Renamed(record, renamed);
             changed |= vault.WriteProjectRecord(updated.Entry, updated.Name, Encode(updated));
@@ -388,8 +498,7 @@ public static class ProjectRecords
     {
         var changed = false;
 
-        foreach (var record in Read(vault).Where(record => string.Equals(record.Name, project, StringComparison.Ordinal)
-            && record.Stages.Any(held => string.Equals(held.Name, stage, StringComparison.Ordinal))))
+        foreach (var record in Group(Read(vault), project).Where(record => record.Stages.Any(held => string.Equals(held.Name, stage, StringComparison.Ordinal))))
         {
             var updated = record with
             {
@@ -789,11 +898,20 @@ public static class ProjectRecords
     ];
 
     internal static ProjectRecord? Find(IReadOnlyList<ProjectRecord> records, string project) =>
-        records.FirstOrDefault(record => string.Equals(record.Name, project, StringComparison.Ordinal));
+        Group(records, project).FirstOrDefault();
 
-    /// <summary>Every record of one project, its primary first.</summary>
-    internal static IReadOnlyList<ProjectRecord> Group(IReadOnlyList<ProjectRecord> records, string project) =>
-        [.. records.Where(record => string.Equals(record.Name, project, StringComparison.Ordinal))];
+    /// <summary>Every record of the projects a name means, the primary first; none for a deleted project.</summary>
+    /// <remarks>Two projects made apart under one name answer as one here, where a person's commands and references go by the name; an agent's rules go by <see cref="ProjectMemberships"/>.</remarks>
+    internal static IReadOnlyList<ProjectRecord> Group(IReadOnlyList<ProjectRecord> records, string project)
+    {
+        if (!records.Any(record => string.Equals(record.Name, project, StringComparison.Ordinal)))
+        {
+            return [];
+        }
+
+        var group = new ProjectPlaces(records).LiveNamed(project).SelectMany(place => place.Records).ToHashSet(ReferenceEqualityComparer.Instance);
+        return [.. records.Where(group.Contains)];
+    }
 
     private static ProjectRecord Renamed(ProjectRecord record, string renamed) => record with
     {
@@ -844,6 +962,10 @@ public static class ProjectRecords
     private static IEnumerable<string> IdsOf(ProjectRecord record) =>
         record.Stages.Select(stage => stage.Id).Concat(record.Variables.Select(variable => variable.Id)).Prepend(record.Id);
 
+    /// <summary>Every ID the records hold in any part, which a new one may not repeat.</summary>
+    private static HashSet<string> Taken(IReadOnlyList<ProjectRecord> records) =>
+        [.. records.SelectMany(record => IdsOf(record).Concat(record.Removed).Concat(record.Same.Concat(record.Earlier).SelectMany(alias => new[] { alias.Id, alias.Is })))];
+
     private static ProjectRecord? Decode(StoredProjectRecord stored)
     {
         if (!stored.Fields.TryGetValue(IdField, out var id) || !ProjectIds.IsValid(id)
@@ -882,7 +1004,17 @@ public static class ProjectRecords
                 .Where(item => Text(item, "stage") is { } stage && ProjectIds.IsValid(stage) && Text(item, "variable") is { } variable && ProjectIds.IsValid(variable))
                 .Select(item => new ProjectPick(item["stage"], item["variable"]))
                 .Distinct()],
+            Same = Aliases(SameField, deleted: false),
+            Earlier = Aliases(EarlierField, deleted: true),
         };
+
+        IReadOnlyList<ProjectAlias> Aliases(string field, bool deleted) =>
+        [
+            .. Objects(stored.Fields.GetValueOrDefault(field))
+                .Where(item => ProjectIds.IsValid(Text(item, "id")) && (ProjectIds.IsValid(Text(item, "is")) || (deleted && Text(item, "is") is "")))
+                .Select(item => new ProjectAlias(item["id"], item["is"]))
+                .Distinct(),
+        ];
     }
 
     /// <summary>Each object of a JSON list, as a dictionary of its string members; nothing for text that is not one.</summary>
@@ -943,7 +1075,28 @@ public static class ProjectRecords
             });
         }
 
+        WriteAliases(SameField, record.Same);
+        WriteAliases(EarlierField, record.Earlier);
         return fields;
+
+        void WriteAliases(string field, IReadOnlyList<ProjectAlias> aliases)
+        {
+            if (aliases.Count == 0)
+            {
+                return;
+            }
+
+            fields[field] = Json(writer =>
+            {
+                foreach (var alias in aliases.OrderBy(alias => alias.Id, StringComparer.Ordinal).ThenBy(alias => alias.Is, StringComparer.Ordinal))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteString("id", alias.Id);
+                    writer.WriteString("is", alias.Is);
+                    writer.WriteEndObject();
+                }
+            });
+        }
     }
 
     private static Dictionary<string, string> Fields(ProjectRecord record) => new(StringComparer.Ordinal)

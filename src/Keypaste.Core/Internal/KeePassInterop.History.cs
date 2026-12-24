@@ -103,6 +103,12 @@ internal sealed partial class KeePassInterop
         pwEntry.LastAccessTime = accessed;
         pwEntry.UsageCount = used;
 
+        // Written down now, since the version whose links are newer leaves the history in time.
+        if (ReadMemberships().Settled(Identify(pwEntry)) is { } settled)
+        {
+            WriteIdentity(pwEntry, settled);
+        }
+
         // The restore assigned the revision's old times back.
         MarkEdited(pwEntry);
         return 1;
