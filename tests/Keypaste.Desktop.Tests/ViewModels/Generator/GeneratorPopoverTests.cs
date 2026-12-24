@@ -1228,6 +1228,79 @@ public sealed class GeneratorPopoverTests : IDisposable
         }
     }
 
+    /// <summary>A passphrase applied to the password replaces the item's rules, so the popover says it first, and only where it is so.</summary>
+    [Fact]
+    public Task The_popover_says_when_a_passphrase_replaces_the_items_saved_rules() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-replaces-");
+        var name = new EntryName(string.Empty, "github");
+        var rules = SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_" });
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, rules));
+        var detail = shell.OpenPane();
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.GeneratorPopover!.OpenMoreCommand.Execute(null);
+        shell.Settle();
+        var note = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "GeneratorRulesNote");
+        var live = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("live"));
+        Assert.False(note.IsEffectivelyVisible);
+
+        shell.Tap(shell.Named<RadioButton>("PassphraseKind"));
+        shell.Settle();
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal("This replaces the password rules saved on this item.", note.Text);
+        Assert.Equal(note.Text, live.Text);
+
+        shell.Tap(shell.Named<RadioButton>("PasswordKind"));
+        shell.Settle();
+        Assert.False(note.IsEffectivelyVisible);
+
+        // Another field's passphrase leaves the rules.
+        detail.OpenFieldGeneratorCommand.Execute(Edited(detail, "API_TOKEN").Value);
+        detail.GeneratorPopover!.Generator.UseWords = true;
+        shell.Settle();
+        Assert.False(note.IsEffectivelyVisible);
+        detail.GeneratorPopover.UseCommand.Press();
+
+        // Opened again on the applied passphrase, it still replaces what is saved.
+        detail.OpenGeneratorCommand.Execute(null);
+        detail.GeneratorPopover!.Generator.UseWords = true;
+        detail.GeneratorPopover.UseCommand.Press();
+        Assert.Equal(rules, shell.Session.Unlocked!.ReadGeneratorSettings(name));
+        detail.OpenGeneratorCommand.Execute(null);
+        Assert.NotNull(detail.GeneratorPopover!.RulesNote);
+        detail.CloseGeneratorCommand.Execute(null);
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.Equal(SecretRecipeKind.Words, shell.Session.Unlocked!.ReadGeneratorSettings(name)!.Value.Kind);
+
+        // Remembered choices are no rules, so nothing is said of them.
+        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(name, SecretRecipe.For(PasswordRecipe.Default with { Length = 32 })));
+        detail.GeneratePasswordCommand.Execute(null);
+        detail.GeneratorPopover!.Generator.UseWords = true;
+        Assert.Null(detail.GeneratorPopover.RulesNote);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task A_variables_passphrase_says_it_replaces_its_items_rules_only_where_there_are_some(bool ruled) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-generator-replaces-variable-");
+        var project = shell.OpenProject();
+        var row = project.Variables[0];
+        Assert.True(!ruled || shell.Session.Unlocked!.RememberGeneratorSettings(row.Source.HeldBy, SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_" })));
+        project.BeginReplace(row);
+        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
+        Assert.Null(project.ReplacementGenerator!.RulesNote);
+        project.ReplacementGenerator.Generator.UseWords = true;
+        Assert.Equal(ruled, project.ReplacementGenerator.RulesNote is not null);
+
+        project.ReplacementGenerator.UseCommand.Press();
+        project.ConfirmReplaceCommand.Press();
+        shell.Settle();
+        Assert.Equal(SecretRecipeKind.Words, shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.HeldBy)!.Value.Kind);
+    });
+
     [Fact]
     public void Save_remembers_no_settings_when_the_popovers_password_was_typed_over_or_the_value_was_a_custom_field()
     {

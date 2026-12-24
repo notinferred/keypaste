@@ -264,6 +264,19 @@ internal sealed partial class GeneratorViewModel : ObservableObject
         MaximumSequential = _rules.MaximumSequential,
     };
 
+    /// <summary>Whether <paramref name="settings"/> hold rules of an item's own, which no choice here says.</summary>
+    internal static bool HoldsRules(SecretRecipe? settings)
+    {
+        if (settings is not { } recipe)
+        {
+            return false;
+        }
+
+        var generator = new GeneratorViewModel();
+        generator.TakeRecipe(recipe);
+        return generator.Recipe != generator.Choices;
+    }
+
     // Where only the item's saved rules stand in the way, which no control shows, the reason names them and what to change.
     private string? SavedRuleRefusal()
     {

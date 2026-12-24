@@ -965,12 +965,14 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
         // The item's settings are its password's, which starts from them whatever another field was given in this edit.
         // Another field's generated value keeps its own settings until replaced.
-        var saved = ReferenceEquals(field, NewPassword) ? _passwordRecipe ?? ReadGeneratorSettings()
+        var forPassword = ReferenceEquals(field, NewPassword);
+        var remembered = ReadGeneratorSettings();
+        var saved = forPassword ? _passwordRecipe ?? remembered
             : field.IsGenerated ? null
             : _usedInEdit ? Generator.Recipe
-            : ReadGeneratorSettings();
+            : remembered;
         GeneratorPopover = new GeneratorPopoverViewModel(_clipboard, Generator, field, value => KeepGeneratedAsync(field, value),
-            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database);
+            value => UseGenerated(field, value), CloseGenerator, GeneratorPreferences, saved, database: Kind == EntryKind.Database, replaced: forPassword ? remembered : null);
     }
 
     // A custom field's value is kept under the field's name, so Details never offers it as the password.

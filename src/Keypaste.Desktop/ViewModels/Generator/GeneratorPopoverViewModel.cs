@@ -31,6 +31,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     private readonly GeneratorViewModel? _choices;
     private readonly Action<SecretField>? _use;
     private readonly Action? _history;
+    private readonly bool _replacesRules;
     private readonly Func<SecretField, Task<string?>> _keep;
     private bool _disposed;
 
@@ -84,6 +85,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <param name="preferences">This device's generator options.</param>
     /// <param name="saved">The item's or the field's own settings, which replace the other choices in just that mode.</param>
     /// <param name="database">Whether a new password must start without URL punctuation.</param>
+    /// <param name="replaced">What the item remembers and Save replaces with the settings applied here, or null where Save leaves it.</param>
     internal GeneratorPopoverViewModel(
         ClipboardCountdown clipboard,
         GeneratorViewModel choices,
@@ -93,7 +95,8 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         Action close,
         DesktopPreferences? preferences = null,
         SecretRecipe? saved = null,
-        bool database = false)
+        bool database = false,
+        SecretRecipe? replaced = null)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(choices);
@@ -108,6 +111,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         _choices = choices;
         _use = use;
         Target = target;
+        _replacesRules = GeneratorViewModel.HoldsRules(replaced);
         _preferences = preferences;
         Generator = new GeneratorViewModel();
         if (!target.IsGenerated && preferences?.Current.Generator is { } options)
@@ -198,6 +202,9 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
     /// <summary>What the settings would change, for the value on screen.</summary>
     internal string SettingsLabel => Generator.UseWords ? Strings.ChangeWordsOrSeparator : Strings.ChangeLengthOrCharacters;
 
+    /// <summary>That applying a passphrase replaces the item's saved rules, or null where it leaves them or there are none.</summary>
+    internal string? RulesNote => _replacesRules && Generator.UseWords ? Strings.ReplacesSavedRules : null;
+
     /// <summary>The estimate of the value on screen, or null while there is none.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStrength), nameof(Strength), nameof(Quality), nameof(StrengthCount), nameof(StrengthTip), nameof(StrengthShare), nameof(IsWeak), nameof(IsGood), nameof(IsStrong))]
@@ -278,6 +285,7 @@ internal sealed partial class GeneratorPopoverViewModel : ObservableObject, IRev
         if (e.PropertyName == nameof(GeneratorViewModel.UseWords))
         {
             OnPropertyChanged(nameof(SettingsLabel));
+            OnPropertyChanged(nameof(RulesNote));
         }
 
         // Each actual setting invalidates Error once.

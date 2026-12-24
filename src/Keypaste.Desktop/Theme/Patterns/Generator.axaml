@@ -19,6 +19,7 @@
       RadioButton.generator-chip   one of several: on, the selection's fill in ink; off, the control fill in muted
       NumericUpDown.generator-input  the slider's number, typed or shown: no box, a hairline under it, 26 high and 34 wide, mono in ink
       CheckBox.generator-check     a yes or no setting on its own row
+      TextBlock.generator-note     what applying the settings also changes: quiet, at the label size
       TextBlock.generator-error    why the settings make no value: the danger colour at the label size
       Grid.generator-foot          a link at the start, then Close and Apply or Copy at the end, 6 apart, 10 under the rows
       SheetBox.generator-history   the history's sheet, 560 wide
@@ -204,6 +205,12 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
 
+  <Style Selector="TextBlock.generator-note">
+    <Setter Property="Padding" Value="{StaticResource KpGeneratorErrorPadding}" />
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
   <Style Selector="TextBlock.generator-error">
     <Setter Property="Padding" Value="{StaticResource KpGeneratorErrorPadding}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />

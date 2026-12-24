@@ -1145,6 +1145,7 @@ public static class Strings
     public static string ReplaceValueLabel => Manager.GetString("ReplaceValueLabel", CultureInfo.CurrentUICulture)!;
     public static string ReplaceX64ca19 => Manager.GetString("ReplaceX64ca19", CultureInfo.CurrentUICulture)!;
     public static string Replaces => Manager.GetString("Replaces", CultureInfo.CurrentUICulture)!;
+    public static string ReplacesSavedRules => Manager.GetString("ReplacesSavedRules", CultureInfo.CurrentUICulture)!;
     public static string ReportAProblem => Manager.GetString("ReportAProblem", CultureInfo.CurrentUICulture)!;
     public static string ResetListOrder => Manager.GetString("ResetListOrder", CultureInfo.CurrentUICulture)!;
     public static string RestartingKeypaste => Manager.GetString("RestartingKeypaste", CultureInfo.CurrentUICulture)!;

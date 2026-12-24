@@ -136,6 +136,12 @@
             </StackPanel>
             </StackPanel>
 
+            <TextBlock Name="GeneratorRulesNote"
+                       Classes="generator-note"
+                       IsVisible="{Binding RulesNote, Converter={x:Static ObjectConverters.IsNotNull}}"
+                       ctl:Announcer.Says="{Binding RulesNote}"
+                       Text="{Binding RulesNote}" />
+
             <TextBlock Name="GeneratorError"
                        DataContext="{Binding Generator}"
                        x:DataType="vm:GeneratorViewModel"
