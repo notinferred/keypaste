@@ -613,15 +613,24 @@
   <Style Selector="Border.move-box">
     <Setter Property="Width" Value="{StaticResource KpMoveBoxWidth}" />
   </Style>
-  <!-- History's heading and rows: its columns 8 apart, its list capped so the pane scrolls past it, a revision's time in a column of its own. -->
-  <Style Selector="Grid.history-heading, Grid.revision-row">
+  <!-- History's heading and rows: the current version, then the earlier ones, capped so the pane scrolls past them; a chosen row's fill reaches past the words as a field's does. -->
+  <Style Selector="Grid.history-heading">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpHistoryColumnSpacing}" />
   </Style>
   <Style Selector="ListBox.revisions">
     <Setter Property="MaxHeight" Value="{StaticResource KpRevisionsMaxHeight}" />
+    <Setter Property="Margin" Value="{StaticResource KpFieldRowReach}" />
   </Style>
-  <Style Selector="TextBlock.revision-when">
-    <Setter Property="MinWidth" Value="{StaticResource KpRevisionWhenMinWidth}" />
+  <Style Selector="Border.current-version">
+    <Setter Property="Height" Value="{StaticResource KpHistoryRowHeight}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource KpLine}" />
+    <Setter Property="BorderThickness" Value="{StaticResource KpHairlineUnder}" />
+  </Style>
+  <Style Selector="Grid.version-row TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.version-row TextBlock.version-when">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
   </Style>
   <!-- Restore this revision under the chosen revision's rows, 14 in and 8 down. -->
   <Style Selector="Button.restore-revision">

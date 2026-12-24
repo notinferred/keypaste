@@ -204,18 +204,17 @@
       </Style>
     </ControlTheme>
 
-    <!-- A boxed table's row that can be chosen: its hairline over it, inside its height, and none over the first. -->
-    <ControlTheme x:Key="BoxedListRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
+    <!-- An item's earlier version: a row of the item's own list, its fill reaching past the words as a field's does and its hairline under them alone. -->
+    <ControlTheme x:Key="VersionRow" TargetType="ListBoxItem" BasedOn="{StaticResource RuledRow}">
       <Setter Property="Height" Value="{StaticResource KpHistoryRowHeight}" />
       <Setter Property="Margin" Value="0" />
-      <Setter Property="Padding" Value="{StaticResource KpBoxedRowInset}" />
+      <Setter Property="Padding" Value="{StaticResource KpLineRowsPadding}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource KpRadiusRow}" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
       <Setter Property="ctl:ListRow.HasDivider" Value="True" />
-      <Style Selector="^:nth-child(1)">
-        <Setter Property="ctl:ListRow.HasDivider" Value="False" />
-      </Style>
       <Style Selector="^ /template/ Separator#PART_GroupRule">
-        <Setter Property="DockPanel.Dock" Value="Top" />
+        <Setter Property="DockPanel.Dock" Value="Bottom" />
+        <Setter Property="Margin" Value="{StaticResource KpLineRowsPadding}" />
       </Style>
     </ControlTheme>
 
@@ -262,7 +261,7 @@
         <Setter Property="ItemContainerTheme" Value="{StaticResource LineRow}" />
       </Style>
       <Style Selector="^.history">
-        <Setter Property="ItemContainerTheme" Value="{StaticResource BoxedListRow}" />
+        <Setter Property="ItemContainerTheme" Value="{StaticResource VersionRow}" />
       </Style>
       <Style Selector="^.log-rows">
         <Setter Property="ItemContainerTheme" Value="{StaticResource TrailingRuleRow}" />

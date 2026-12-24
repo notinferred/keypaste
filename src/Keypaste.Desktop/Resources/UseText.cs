@@ -1174,8 +1174,26 @@ internal static class UseText
     /// <summary>What is left once a one-time code is set up: "Enter the current code on github.com to finish".</summary>
     internal static string EnterTheCurrentCodeOn(string host) => string.Format(CultureInfo.CurrentCulture, Strings.EnterTheCurrentCodeOnXToFinish, host);
 
-    /// <summary>An item's history heading: "History · 1 earlier version".</summary>
-    internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryEarlierVersionsOne, Strings.HistoryEarlierVersions);
+    /// <summary>An item's history heading, the current version counted: "History · 5 versions".</summary>
+    internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryVersionsOne, Strings.HistoryVersions);
+
+    /// <summary>What was done to fields to make a version, by their names: "Changed A, B", "Added A", "Renamed A to B" or "Removed A".</summary>
+    internal static string FieldsChanged(FieldChangeKind kind, string names) => string.Format(
+        CultureInfo.CurrentCulture,
+        kind switch
+        {
+            FieldChangeKind.Added => Strings.AddedValue,
+            FieldChangeKind.Removed => Strings.RemovedValue,
+            FieldChangeKind.Renamed => Strings.RenamedValue,
+            _ => Strings.ChangedValue,
+        },
+        names);
+
+    /// <summary>A field's old and new name, "STAGING_KEY to PROD_KEY".</summary>
+    internal static string NameToName(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.ValueToValue, from, to);
+
+    /// <summary>How long ago, starting a cell: "Just now" or "1 hour ago".</summary>
+    internal static string AgoAtStart(DateTimeOffset at, DateTimeOffset now) => Capitalized(AgoInWords(at, now));
 
     /// <summary>What deleting from Trash erases, for one item or several, and the vault it leaves.</summary>
     internal static string ErasedForever(int count, string vault) =>

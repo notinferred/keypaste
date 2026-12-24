@@ -252,15 +252,15 @@ public sealed class ItemListDrawnTests
         var revisions = shell.Named<ListBox>("Revisions");
         revisions.SelectedIndex = 1;
         shell.Frame();
-        var first = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(0));
-        Assert.DoesNotContain(first.GetVisualDescendants().OfType<Separator>(), line => line.IsEffectivelyVisible);
+        Assert.True(shell.Named<Border>("CurrentVersion").IsEffectivelyVisible, "the current version isn't over the earlier ones");
+        Assert.Equal($"History · {revisions.ItemCount + 1} versions", shell.Named<TextBlock>("HistoryHeading").Text);
         var row = Assert.IsType<ListBoxItem>(revisions.ContainerFromIndex(1));
         Assert.True(row.IsSelected);
         var fill = row.GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
         var rule = row.GetVisualDescendants().OfType<Separator>().Single(line => line.IsEffectivelyVisible);
         Assert.Equal(1, rule.Bounds.Height);
         Assert.Equal(0, fill.BorderThickness.Bottom);
-        Assert.True(rule.TranslatePoint(new Point(0, rule.Bounds.Height), row)!.Value.Y <= fill.TranslatePoint(default, row)!.Value.Y, "the chosen row's fill covers the line over it");
+        Assert.True(rule.TranslatePoint(default, row)!.Value.Y >= fill.TranslatePoint(new Point(0, fill.Bounds.Height), row)!.Value.Y, "the chosen row's fill covers the line under it");
         var restore = row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RestoreRow");
         Assert.True(restore.IsEffectivelyVisible);
         Assert.Equal(1, restore.FindAncestorOfType<HoverActions>()!.Opacity);

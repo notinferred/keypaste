@@ -118,17 +118,17 @@ public sealed class HistoryRevealAutomationTests
     });
 
     /// <summary>
-    /// A screen reader names each revision in the list by when it was current and its title.
+    /// A screen reader names each revision in the list by when it was made and what was changed.
     /// </summary>
     [Fact]
-    public Task Each_revision_in_the_list_is_named_by_its_time_and_title() => HeadlessSession.On(() =>
+    public Task Each_revision_in_the_list_is_named_by_its_time_and_what_changed() => HeadlessSession.On(() =>
     {
         using var screen = new HistoryScreen();
 
         var revision = screen.History.Rows[0];
         var item = screen.Window.GetVisualDescendants().OfType<ListBoxItem>().Single(row => row.DataContext == revision);
 
-        Assert.Equal($"{revision.When}, github", ControlAutomationPeer.CreatePeerForElement(item).GetName());
+        Assert.Equal($"{revision.When}, {revision.Words.What}", ControlAutomationPeer.CreatePeerForElement(item).GetName());
     });
 
     /// <summary>

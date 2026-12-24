@@ -343,6 +343,9 @@ internal static partial class ScreenDrawing
 
             entry.History.Insert(0, version);
         }
+
+        // The oldest is the version the item was made as.
+        entry.CreationTime = version.LastModificationTime;
     });
 
     private static void OpenHistory(Drawing drawing)

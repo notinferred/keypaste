@@ -2489,6 +2489,26 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>What was changed to make each of an item's versions, by name and never by value: the current one first, then each of <see cref="ReadHistory"/>'s in its order.</summary>
+    /// <param name="name">The item.</param>
+    /// <returns>The versions, or null when the vault holds no such item.</returns>
+    /// <remarks>
+    /// The comparison reads each pair of values, clears its copies and keeps only whether they are the same. It says nothing of who made a
+    /// version, which the file doesn't hold.
+    /// </remarks>
+    /// <exception cref="VaultException">More than one entry answers to that name.</exception>
+    public IReadOnlyList<ItemVersion>? ReadVersions(EntryName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            return _interop.ReadVersions(name);
+        }
+    }
+
     /// <summary>Makes the revision at <paramref name="index"/> in <see cref="ReadHistory"/>'s order
     /// the entry's current values. Call <see cref="Save"/> to persist it.</summary>
     /// <remarks>
