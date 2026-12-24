@@ -34,6 +34,8 @@ public static class Strings
     public static string ActivityCheckedRecordsWereEdited => Manager.GetString("ActivityCheckedRecordsWereEdited", CultureInfo.CurrentUICulture)!;
     public static string ActivityLog => Manager.GetString("ActivityLog", CultureInfo.CurrentUICulture)!;
     public static string ActualSize => Manager.GetString("ActualSize", CultureInfo.CurrentUICulture)!;
+    public static string AddAKeyFile => Manager.GetString("AddAKeyFile", CultureInfo.CurrentUICulture)!;
+    public static string AddAMasterPassword => Manager.GetString("AddAMasterPassword", CultureInfo.CurrentUICulture)!;
     public static string AddANote => Manager.GetString("AddANote", CultureInfo.CurrentUICulture)!;
     public static string AddANoteQuestion => Manager.GetString("AddANoteQuestion", CultureInfo.CurrentUICulture)!;
     public static string AddANumber => Manager.GetString("AddANumber", CultureInfo.CurrentUICulture)!;
@@ -41,6 +43,7 @@ public static class Strings
     public static string AddAStageSuchAsStagingOrProd => Manager.GetString("AddAStageSuchAsStagingOrProd", CultureInfo.CurrentUICulture)!;
     public static string AddAValue => Manager.GetString("AddAValue", CultureInfo.CurrentUICulture)!;
     public static string AddAVariable => Manager.GetString("AddAVariable", CultureInfo.CurrentUICulture)!;
+    public static string AddAYubiKey => Manager.GetString("AddAYubiKey", CultureInfo.CurrentUICulture)!;
     public static string AddAnItemToValue => Manager.GetString("AddAnItemToValue", CultureInfo.CurrentUICulture)!;
     public static string AddAnotherUser => Manager.GetString("AddAnotherUser", CultureInfo.CurrentUICulture)!;
     public static string AddAnotherUserTip => Manager.GetString("AddAnotherUserTip", CultureInfo.CurrentUICulture)!;
