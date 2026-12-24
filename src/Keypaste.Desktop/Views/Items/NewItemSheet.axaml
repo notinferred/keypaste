@@ -39,7 +39,7 @@
           <ctl:FieldCell Classes="in-place no-slot" IsVisible="{Binding !IsBuilt}">
             <ctl:ValueAndType>
               <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
-                <ctl:MaskedInput Classes="bare lines" IsVisible="{Binding TakesSecret}" PlaceholderText="{Binding ValuePlaceholder}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                <ctl:MaskedInput Classes="bare lines" IsVisible="{Binding TakesSecret}" PlaceholderText="{Binding ValuePlaceholder}" Sink="{Binding Secret}" RevealSource="{Binding Revealed}" MaskedLength="{Binding Secret.MaskedLength}" AutomationProperties.Name="{Binding Spoken}" />
                 <TextBox Classes="bare lines" IsVisible="{Binding TakesText}" Text="{Binding Value}" PlaceholderText="{Binding ValuePlaceholder}" AcceptsReturn="{Binding TakesLines}" AutomationProperties.Name="{Binding Spoken}" />
                 <CalendarDatePicker Classes="in-cell" HorizontalAlignment="Stretch" IsVisible="{Binding TakesDate}" SelectedDate="{Binding Date}" AutomationProperties.Name="{Binding Spoken}" />
                 <CheckBox IsVisible="{Binding TakesCheckbox}" IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Spoken}" />
@@ -191,7 +191,7 @@
                                          ctl:EditorSwap.Paste="{Binding UsernamePaste.PasteCommand}"
                                          ListsAsTyped="True"
                                          PlaceholderText="{Binding SelectedTemplate.UsernamePlaceholder, FallbackValue={x:Static res:Strings.UsernameOrEmail}}"
-                                         AutomationProperties.Name="{x:Static res:Strings.Username}"
+                                         AutomationProperties.Name="{Binding SelectedTemplate.UsernameLabel, FallbackValue={x:Static res:Strings.Username}}"
                                          Text="{Binding Username, Mode=TwoWay}"
                                          ItemsSource="{Binding UsedUsernames}"
                                          Suggest="{Binding SuggestUsernames}"

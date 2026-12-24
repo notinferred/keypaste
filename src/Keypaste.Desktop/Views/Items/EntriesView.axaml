@@ -108,7 +108,7 @@
                        IsVisible="{Binding ShowsTextBox}"
                        Text="{Binding Text}"
                        PlaceholderText="{Binding ValuePlaceholder}"
-                       AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                       AutomationProperties.Name="{Binding DisplayName}" />
               <ctl:SecretEditor x:Name="EditedFieldValue"
                                 Classes="in-place lines"
                                 CopyValueCommand="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.CopyEditedPasswordCommand, FallbackValue={x:Null}}"
@@ -121,13 +121,13 @@
                                 PlaceholderText="{Binding ValuePlaceholder}"
                                 Sink="{Binding Value}"
                                 MaskedLength="{Binding Value.MaskedLength}"
-                                AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                                AutomationProperties.Name="{Binding DisplayName}" />
               <CalendarDatePicker x:Name="EditedFieldDate"
                                   Classes="in-cell"
                                   HorizontalAlignment="Stretch"
                                   IsVisible="{Binding TakesDate}"
                                   SelectedDate="{Binding Date}"
-                                  AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
+                                  AutomationProperties.Name="{Binding DisplayName}" />
               <!-- A linked value shows where it leads, "Item › Field", with Unlink; typing @ in a value opens the picker below (DX-023, DX-038). -->
               <StackPanel x:Name="EditedFieldLinked" Classes="linked-value" IsVisible="{Binding IsLinked}" VerticalAlignment="Center">
                 <ctl:KpIcon Classes="muted small" Icon="link" VerticalAlignment="Center" />
@@ -401,7 +401,7 @@
                              Suggest="{Binding Owner.SuggestUsernames}"
                              Suggestions="{Binding Owner.SuggestedUsernames}"
                              ctl:Announcer.Says="{Binding Owner.SuggestedUsernamesSpoken}"
-                             AutomationProperties.Name="{x:Static res:Strings.Username}" />
+                             AutomationProperties.Name="{Binding DisplayName}" />
           </ctl:FieldCell>
             <TextBlock Classes="caption field-note" TextWrapping="Wrap" IsVisible="{Binding Owner.UsernamePaste.Note.Length}" ctl:Announcer.Says="{Binding Owner.UsernamePaste.Note}" Text="{Binding Owner.UsernamePaste.Note}" />
           </StackPanel>
