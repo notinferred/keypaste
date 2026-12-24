@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Keypaste.Core.Tests;
 
-/// <summary>What an agent and a share get from a note, an item's own or a custom one, is fixed by its type: the file's protection of it changes none of it.</summary>
+/// <summary>What an agent and a share get from a note, an item's own or a custom one, is fixed by its type: neither the file's protection of it nor a type keypaste only guessed changes any of it.</summary>
 [Trait("Level", "Integration")]
 public sealed class NoteReleaseTests : IDisposable
 {
@@ -27,13 +27,15 @@ public sealed class NoteReleaseTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task An_agent_is_asked_for_a_note_and_given_it_whole_whether_the_file_protects_it(bool isProtected, bool savedSince)
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task An_agent_is_asked_for_a_note_and_given_it_whole_protected_or_guessed(bool isProtected, bool savedSince, bool isGuessed)
     {
-        using var vault = Seeded(isProtected, savedSince);
+        using var vault = Seeded(isProtected, savedSince, isGuessed);
 
         foreach (var (field, value) in new[] { ("notes", _own), (_custom, _value) })
         {
@@ -44,13 +46,15 @@ public sealed class NoteReleaseTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task A_share_carries_a_note_as_a_note_whether_the_file_protects_it(bool isProtected, bool savedSince)
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task A_share_carries_a_note_as_a_note_protected_or_guessed(bool isProtected, bool savedSince, bool isGuessed)
     {
-        using var vault = Seeded(isProtected, savedSince);
+        using var vault = Seeded(isProtected, savedSince, isGuessed);
 
         Assert.Equal(
             [new ShareField("username", "sam", FieldType.Text), new ShareField("password", "p", FieldType.Secret), new ShareField("notes", _own, FieldType.Note), new ShareField(_custom, _value, FieldType.Note)],
@@ -102,14 +106,14 @@ public sealed class NoteReleaseTests : IDisposable
     }
 
     /// <summary>An item with both notes, each protected by the file or not, read as it arrived or after a keypaste save.</summary>
-    private Vault Seeded(bool isProtected, bool savedSince)
+    private Vault Seeded(bool isProtected, bool savedSince, bool isGuessed)
     {
         var path = Path.Combine(_directory, "vault.kdbx");
 
         using (var vault = ClaimedVault.Create(path, _master))
         {
             vault.AddEntry(new VaultEntry { GroupPath = _item.GroupPath, Title = _item.Title, Username = "sam", Password = "p", Notes = _own });
-            Assert.True(vault.SetFields(_item, [new FieldWrite(_custom, _value, Protect: isProtected, Type: FieldType.Note)]));
+            Assert.True(vault.SetFields(_item, [new FieldWrite(_custom, _value, Protect: isProtected, Type: FieldType.Note, TypeGuessed: isGuessed)]));
             vault.Save();
         }
 

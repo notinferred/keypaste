@@ -117,6 +117,33 @@ public sealed class ShownSearchTests : IDisposable
         Assert.Single(reopened.SearchShown(line));
     }
 
+    /// <summary>Several lines another program put in a field with no type kept, or in a Text field, are only guessed to be a Note: hidden and never found until the person picks Note.</summary>
+    [Theory]
+    [InlineData("Recovery notes", "SENTINEL-lines\n8431-2207")]
+    [InlineData("Config", "SENTINEL-lines\npassword=hunter2")]
+    [InlineData("Backup", "SENTINEL-lines\nghp_16C7e42F292c6912E7710c838347")]
+    [InlineData("Region", "SENTINEL-lines\nsecond line")]
+    public void Lines_another_program_put_in_a_field_are_hidden_and_never_found_until_the_person_picks_Note(string name, string value)
+    {
+        using (var vault = Seeded())
+        {
+        }
+
+        ForeignEdit.Apply(VaultPath, _master, _router.Title, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), entry => entry.Strings.Set(name, new ProtectedString(false, value)));
+
+        using var reopened = ClaimedVault.Open(VaultPath, _master);
+        Upgrades.VaultUpgrade.Run(reopened);
+        var guessed = reopened.Fields(_router)!.Single(field => field.Name == name);
+        Assert.Equal((FieldType.Note, true, false), (guessed.Type!.Value, guessed.IsTypeGuessed, guessed.IsMarkedHidden));
+        Assert.True(FieldTypes.StartsHidden(guessed, ItemKind.Login));
+        AssertNeverFound(reopened, "SENTINEL-lines");
+
+        Assert.Equal(ItemEditOutcome.Edited, reopened.EditItem(_router, new ItemEdit { Fields = [new FieldEdit(name, name, Type: FieldType.Note)] }).Outcome);
+
+        Assert.False(FieldTypes.StartsHidden(reopened.Fields(_router)!.Single(field => field.Name == name), ItemKind.Login));
+        Assert.Single(reopened.SearchShown("SENTINEL-lines"));
+    }
+
     private static void AssertNeverFound(Vault vault, string line)
     {
         foreach (var query in new[] { line, line[..^1], "router " + line })

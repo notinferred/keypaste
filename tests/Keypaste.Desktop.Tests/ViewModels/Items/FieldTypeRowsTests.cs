@@ -149,6 +149,42 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.False(string.IsNullOrEmpty(detail.TypeAndRules.HiddenTip));
     }
 
+    /// <summary>A field keypaste only guessed is a Note is masked until the person makes it one, by the type menu or by turning Starts hidden off.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_guessed_note_is_masked_until_the_person_makes_it_a_note(bool byTheSwitch)
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_item, [new FieldWrite("Config", _note, Type: FieldType.Note, TypeGuessed: true)]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        var guessed = Row(detail, "Config");
+        Assert.True(guessed.IsMasked);
+        Assert.Equal(string.Empty, guessed.DisplayValue);
+        Assert.Equal(_note, guessed.RevealSource!.Reveal());
+
+        guessed.TypeAndRulesCommand.Execute(null);
+        Assert.True(detail.TypeAndRules!.StartsHidden);
+
+        if (byTheSwitch)
+        {
+            detail.TypeAndRules.HideCommand!.Execute(null);
+        }
+        else
+        {
+            detail.TypeAndRules.Menu.Options.Single(option => option.Type == FieldType.Note).Command.Execute(null);
+        }
+
+        Eventually.Holds(() => !Row(detail, "Config").StartsHidden, TimeSpan.FromSeconds(10), "the field did not become the person's note");
+        Assert.False(Row(detail, "Config").IsTypeGuessed);
+        Assert.Equal(_note, Row(detail, "Config").DisplayValue);
+    }
+
     /// <summary>Save a copy writes the certificate where the person chose, only where nothing is, and never a field of another type.</summary>
     [Fact]
     public async Task A_certificates_Save_a_copy_writes_it_where_chosen_and_nothing_else()

@@ -380,9 +380,9 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
     }
 
-    /// <summary>The upgrade hides no note, whatever 1.0.2 masked: not on the item, in its versions or on a variable's own item.</summary>
+    /// <summary>The upgrade hides no note the person typed, whatever 1.0.2 masked: not on the item, in its versions or on a variable's own item. One it only guesses stays hidden.</summary>
     [Fact]
-    public void A_note_102_masked_is_readable_after_the_upgrade_and_search_finds_it()
+    public void A_typed_note_102_masked_is_readable_after_the_upgrade_and_search_finds_it()
     {
         var path = UpgradeFixture.CopyNotes(_directory);
         EntryName router = new("home", "Router");
@@ -393,7 +393,7 @@ public sealed class VaultUpgradeTests : IDisposable
         }
 
         using var upgraded = ClaimedVault.Open(path, UpgradeFixture.Password);
-        Assert.Empty(Hidden(upgraded, router));
+        Assert.Equal(["Address", "Steps"], Hidden(upgraded, router));
         Assert.All(upgraded.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
         Assert.False(upgraded.NotesField(router)!.IsMarkedHidden);
 
@@ -402,13 +402,13 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.All(versions, field => Assert.Equal((FieldType.Note, false), (field.Type!.Value, FieldTypes.StartsHidden(field, ItemKind.None))));
 
         Assert.Empty(Hidden(upgraded, new EntryName("env/shop", "RELEASE_NOTES")));
-        Assert.Empty(Hidden(upgraded, new EntryName("env/shop", "BANNER")));
+        Assert.Equal(["BANNER"], Hidden(upgraded, new EntryName("env/shop", "BANNER")));
 
         Assert.Single(upgraded.SearchShown("\"fourth recovery line\""));
-        Assert.Single(upgraded.SearchShown("\"first step\""));
+        Assert.Empty(upgraded.SearchShown("\"first step\""));
         Assert.Single(upgraded.SearchShown("\"first release line\""));
         Assert.Single(upgraded.SearchShown("\"first plan line\""));
-        Assert.Single(upgraded.SearchShown("\"first street line\""));
+        Assert.Empty(upgraded.SearchShown("\"first street line\""));
     }
 
     /// <summary>1.0.2 stopped showing a Multi-line field once another app changed its value; as a Note it is readable either way.</summary>
@@ -454,9 +454,9 @@ public sealed class VaultUpgradeTests : IDisposable
         }
     }
 
-    /// <summary>An import converts in memory, and a note 1.0.2 masked arrives readable.</summary>
+    /// <summary>An import converts in memory, and a note the person typed arrives readable though 1.0.2 masked it.</summary>
     [Fact]
-    public void An_import_brings_a_note_102_masked_in_readable()
+    public void An_import_brings_a_typed_note_102_masked_in_readable()
     {
         var target = Path.Combine(_directory, "target.kdbx");
         using var vault = ClaimedVault.Create(target, "target-pw");
@@ -467,7 +467,7 @@ public sealed class VaultUpgradeTests : IDisposable
 
         var router = EntryName.Of(vault.ReadEntries().Single(entry => entry.Title == "Router"));
         Assert.All(vault.Fields(router)!, field => Assert.Equal(FieldType.Note, field.Type));
-        Assert.Empty(Hidden(vault, router));
+        Assert.Equal(["Address", "Steps"], Hidden(vault, router));
     }
 
     private static string[] Hidden(Vault vault, EntryName name) =>
