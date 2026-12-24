@@ -411,6 +411,8 @@
   <Thickness x:Key="KpFieldRowColumnGap">8,0,0,0</Thickness>
   <x:Double x:Key="KpLabelGripWidth">8</x:Double>
   <Thickness x:Key="KpValueCellPadding">8,0</Thickness>
+  <!-- The column gap of 8 twice: one is taken in lining the cell up with the name column. -->
+  <Thickness x:Key="KpBoxedCellMargin">16,0,0,0</Thickness>
   <x:Double x:Key="KpFieldSlotWidth">52</x:Double>
   <x:Double x:Key="KpFieldSlotSpacing">8</x:Double>
   <x:Double x:Key="KpHairlineHeight">1</x:Double>
@@ -762,6 +764,8 @@
   <!-- A full-window field's eye: 4 after the value, its target ending at the field's edge, its icon at the target's end. -->
   <Thickness x:Key="KpEyeGap">4,0,0,0</Thickness>
   <x:Double x:Key="KpEyeTarget">24</x:Double>
+  <!-- Puts an eye at the top of a value's lines level with the first, whose room is 2 taller. -->
+  <TranslateTransform x:Key="KpEyeToFirstLine" Y="1" />
   <!-- A full-window choice's chevron: the glyph of a 14 px chevron icon, 8 across and 2 in from its end. -->
   <Thickness x:Key="KpQuietSelectGlyphMargin">6,0,0,0</Thickness>
   <Thickness x:Key="KpSelectGlyphMargin">0,0,2,0</Thickness>

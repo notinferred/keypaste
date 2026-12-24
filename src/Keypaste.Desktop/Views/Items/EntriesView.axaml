@@ -1112,7 +1112,7 @@
                     <ctl:BoxedTable x:Name="RevisionCard" IsVisible="{Binding History.HasSelection}">
                       <StackPanel>
                         <ctl:GroupedRows DataContext="{Binding History.Selected}" x:DataType="itemsvm:EntryRevisionRow">
-                          <ctl:FieldRow Classes="boxed item-field top-label in-cell" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
+                          <ctl:FieldRow Classes="boxed item-field top-label" Classes.in-cell="{Binding HasPassword}" Label="{x:Static res:Strings.Password}" IsVisible="{Binding PasswordDiffers}">
                             <Panel>
                               <TextBlock Classes="value" Text="{x:Static res:Strings.Empty}" IsVisible="{Binding !HasPassword}" />
                               <ctl:CopyableValue x:Name="CopyRevisionPassword"

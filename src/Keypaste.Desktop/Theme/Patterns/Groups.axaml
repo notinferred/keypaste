@@ -233,6 +233,13 @@
   <Style Selector="ctl|FieldRow.boxed.top-label.in-cell /template/ Grid#Columns">
     <Setter Property="Margin" Value="{StaticResource KpTableRowPad}" />
   </Style>
+  <!-- A value in a cell starts where the card's plain values do, a column gap after the name column. -->
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.in-cell">
+    <Setter Property="AlignCell" Value="True" />
+  </Style>
+  <Style Selector="ctl|BoxedTable#RevisionCard ctl|FieldRow.in-cell /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Margin" Value="{StaticResource KpBoxedCellMargin}" />
+  </Style>
   <Style Selector="ctl|FieldRow.boxed.in-cell ctl|FoldedLines">
     <Setter Property="Margin" Value="{StaticResource KpNoteLinesMargin}" />
   </Style>
@@ -259,10 +266,6 @@
                    ctl|BoxedTable.received ctl|FieldRow.top-label /template/ TextBlock#Label">
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="{StaticResource KpCellLabelMargin}" />
-  </Style>
-  <!-- Received fields use the sheet's own inset. -->
-  <Style Selector="ctl|BoxedTable.received ctl|FieldRow /template/ Grid#Columns">
-    <Setter Property="Margin" Value="{StaticResource KpFieldRowColumnsMargin}" />
   </Style>
   <!-- A boxed table round a form, its words 14 in, 14 down and 12 up from its foot. -->
   <Style Selector="ctl|BoxedTable.padded">

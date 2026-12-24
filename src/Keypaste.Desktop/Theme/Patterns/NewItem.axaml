@@ -53,8 +53,9 @@
   <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] Border.fields ctl|FieldRow.item-field.draft:not(:error):focus-within /template/ Border#Rule">
     <Setter Property="IsVisible" Value="True" />
   </Style>
+  <!-- One rule: with TextBox alone in it, no box loses its caret. -->
   <Style Selector=":is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] TextBox,
-                   :is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] ctl|UsernameBox /template/ TextBox#PART_TextBox">
+                   :is(UserControl).awaits-keyboard[(plat|KeyboardHold.IsElsewhere)=True] AutoCompleteBox /template/ TextBox#PART_TextBox">
     <Setter Property="CaretBrush" Value="Transparent" />
     <Setter Property="SelectionBrush" Value="Transparent" />
   </Style>
@@ -89,7 +90,7 @@
   </Style>
   <Style Selector="ctl|MaskedInput.lines /template/ Button#PART_Eye">
     <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Height" Value="{StaticResource KpRowActionHeight}" />
+    <Setter Property="RenderTransform" Value="{StaticResource KpEyeToFirstLine}" />
   </Style>
   <!-- A value typed in the clear: six lines, then it scrolls. -->
   <Style Selector="ctl|FieldCell.in-place > TextBox.lines, ctl|FieldCell.in-place > Panel > TextBox.lines,

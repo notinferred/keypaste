@@ -11,7 +11,9 @@ using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Theme.Tokens;
@@ -36,10 +38,13 @@ public sealed class LongValueTests
     private static readonly string _address = "https://example.com/?next=" + _long;
     private static readonly string _key = "-----BEGIN PRIVATE KEY-----\r\n" + string.Concat(Enumerable.Range(10, 40).Select(at => $"{at}SENTINELKEYLINE\r\n")) + "-----END PRIVATE KEY-----";
 
-    [Fact]
-    public Task One_press_opens_every_long_field_and_leaves_a_hidden_one_hidden() => HeadlessSession.On(() =>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task One_press_opens_every_long_field_and_leaves_a_hidden_one_hidden(int width, int height) => HeadlessSession.On(() =>
     {
         using var shell = Long();
+        (shell.Window.Width, shell.Window.Height) = (width, height);
         shell.OpenPane();
         var (username, website, text, key, password) = (Fold(shell, "UsernameRow"), Fold(shell, "UrlRow"), Fold(shell, "Job"), Fold(shell, "Signing key"), Fold(shell, "PasswordRow"));
         Assert.All([username, website, text], folded =>
@@ -57,6 +62,10 @@ public sealed class LongValueTests
         Reveal(shell, key);
         Assert.Equal(42 * _line, Shown(key), 1);
         AutomationSurface.AssertNothingExposes(shell.Window, "SENTINELKEYLINE");
+
+        WindowInput.Reveal(shell.Window, Link(username));
+        shell.Tap(Link(username));
+        Assert.All([username, website, text, key], closed => Assert.Equal(6 * _line, Shown(closed), 1));
     });
 
     [Fact]
@@ -179,6 +188,33 @@ public sealed class LongValueTests
         Assert.Equal("someone", file.Find(new EntryName(string.Empty, title))!.Username);
     });
 
+    [Fact]
+    public Task Only_an_item_that_never_had_a_title_saves_without_one() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-cleared-title-", vault => vault.AddEntry(new VaultEntry { Title = string.Empty, Username = "untitled", Password = "kept" }));
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        Assert.True(Saves(string.Empty, string.Empty), "an item without a title was not saved");
+        Assert.False(Saves("github", " "), "an item was saved with its title cleared");
+        Assert.NotNull(items.Detail!.TitleProblem);
+        items.Detail.DraftTitle = string.Empty;
+        Assert.NotNull(items.Detail.TitleProblem);
+
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        Assert.NotEqual("someone", file.Find(_item)!.Username);
+        Assert.Equal("someone", file.Find(new EntryName(string.Empty, string.Empty))!.Username);
+
+        bool Saves(string title, string draft)
+        {
+            items.Selected = items.Rows.Single(row => row.Name.Title == title);
+            items.Detail!.EditCommand.Press();
+            shell.Settle();
+            (items.Detail.DraftTitle, items.Detail.DraftUsername) = (draft, "someone");
+            items.Detail.SaveCommand.Press();
+            shell.Settle();
+            return !items.Detail!.IsEditing;
+        }
+    });
+
     [Theory]
     [InlineData(true, "DraftTitle")]
     [InlineData(true, "DraftUsername")]
@@ -211,13 +247,43 @@ public sealed class LongValueTests
         WindowInput.Click(shell.Window, box);
         box.SelectAll();
         var before = box.Text;
-        await Paste(shell, "first line\nsecond line");
-        Assert.Equal(before, box.Text);
-        Assert.True(Says(shell), "nothing said why the paste put nothing in");
 
+        // Every character the box ends a line at. The last three are control characters, which no field takes.
+        foreach (var (end, note) in new[]
+        {
+            ("\n", Strings.ThisFieldKeepsOneLine), ("\u2028", Strings.ThisFieldKeepsOneLine), ("\u2029", Strings.ThisFieldKeepsOneLine),
+            ("\u0085", SecretField.NoteFor(PasteOutcome.Refused)), ("\v", SecretField.NoteFor(PasteOutcome.Refused)), ("\f", SecretField.NoteFor(PasteOutcome.Refused)),
+        })
+        {
+            await Paste(shell, $"first line{end}second line");
+            Assert.Equal((before, true), (box.Text, Says(shell, note)));
+        }
+
+        await Paste(shell, "one line\u2028");
+        Assert.Equal("one line", box.Text);
+        box.SelectAll();
         await Paste(shell, "one line\r\n");
         Assert.Equal("one line", box.Text);
-        Assert.False(Says(shell), "the note stayed after the box took a line");
+        Assert.False(Says(shell, Strings.ThisFieldKeepsOneLine), "the note stayed after the box took a line");
+    });
+
+    [Fact]
+    public Task A_lock_leaves_no_line_places_in_a_closed_editor() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-closed-editor-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.BeginAddCommand.Execute(null);
+        items.NewItem!.Password.Replace(_key);
+        shell.Settle();
+        var password = shell.Named<MaskedInput>("NewEntryPassword");
+        shell.Tap(password.Eye!);
+        shell.Settle();
+        Assert.True(password.Editor!.HasPlacedLines);
+
+        shell.Session.Lock(VaultLockReason.Manual);
+        shell.Settle();
+        Assert.False(password.Editor.IsAttachedToVisualTree());
+        Assert.False(password.Editor.HasPlacedLines, "how many lines the secret had outlived the lock");
     });
 
     [Fact]
@@ -247,8 +313,10 @@ public sealed class LongValueTests
         var secret = shell.Window.GetVisualDescendants().OfType<MaskedInput>().Single(part => part.IsEffectivelyVisible && ReferenceEquals(part.DataContext, added));
         WindowInput.Reveal(shell.Window, secret);
         Assert.Equal(_line, secret.Editor!.Bounds.Height, 1);
+        AssertEyeBesideTheFirstLine();
         shell.Tap(secret.Eye!);
         shell.Settle();
+        AssertEyeBesideTheFirstLine();
         Assert.True(secret.Editor.ShowsValue, "the shown key is not drawn in its lines");
         Assert.Equal(6 * _line, secret.Editor.Bounds.Height, 1);
         AutomationSurface.AssertNothingExposes(shell.Window, "SENTINELKEYLINE");
@@ -257,6 +325,12 @@ public sealed class LongValueTests
         shell.Settle();
         Assert.False(secret.Editor.ShowsValue);
         Assert.Equal(_line, secret.Editor.Bounds.Height, 1);
+
+        void AssertEyeBesideTheFirstLine()
+        {
+            Assert.Equal(new Size(24, 24), secret.Eye!.Bounds.Size);
+            Assert.Equal(_line / 2, secret.Eye.TranslatePoint(new Point(0, 12), secret.Editor!)!.Value.Y, 1);
+        }
     });
 
     [Fact]
@@ -277,6 +351,7 @@ public sealed class LongValueTests
         shell.Settle();
         Check("history", _long, _address);
         var old = shell.Named<RevealedValue>("RevisionPassword").FindAncestorOfType<FoldedLines>()!;
+        Assert.Equal(Start(shell.Named<SelectableValueText>("RevisionUsername")), Start(shell.Named<RevealedValue>("RevisionPassword")));
         Reveal(shell, old);
         Assert.Equal(6 * _line, Shown(old), 1);
         shell.Tap(Link(old));
@@ -288,6 +363,8 @@ public sealed class LongValueTests
         trash.Selected = trash.Rows[0];
         shell.Settle();
         Check("Trash", _long);
+
+        double Start(Control value) => value.TranslatePoint(default, shell.Window)!.Value.X;
 
         void Check(string where, params string[] values)
         {
@@ -319,6 +396,8 @@ public sealed class LongValueTests
         var text = view.GetVisualDescendants().OfType<SelectableValueText>().Single(part => part.IsEffectivelyVisible && part.Text == _long);
         var (folded, key) = (text.FindAncestorOfType<FoldedLines>()!, view.GetVisualDescendants().OfType<RevealedValue>().Single(part => part.IsEffectivelyVisible).FindAncestorOfType<FoldedLines>()!);
         Assert.Equal(6 * _line, Shown(folded), 1);
+        var (card, inset) = (view.GetVisualDescendants().OfType<BoxedTable>().Single(table => table.IsEffectivelyVisible), Token.Of<Thickness>("KpBoxedRowInset"));
+        Assert.All(card.GetVisualDescendants().OfType<FieldRow>(), row => Assert.Equal(inset.Left, row.GetVisualDescendants().OfType<TextBlock>().Single(part => part.Name == "Label").TranslatePoint(default, card)!.Value.X));
         shell.Tap(Link(folded));
         Assert.True(Shown(folded) > 12 * _line);
         Assert.Equal(_line, Shown(key), 1);
@@ -339,7 +418,7 @@ public sealed class LongValueTests
         shell.Settle();
     }
 
-    private static bool Says(RenderedShell shell) => shell.Window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsEffectivelyVisible && !block.Classes.Contains("live") && block.Text == Strings.ThisFieldKeepsOneLine);
+    private static bool Says(RenderedShell shell, string note) => shell.Window.GetVisualDescendants().OfType<TextBlock>().Any(block => block.IsEffectivelyVisible && !block.Classes.Contains("live") && block.Text == note);
 
     private static void Reveal(RenderedShell shell, FoldedLines hidden)
     {

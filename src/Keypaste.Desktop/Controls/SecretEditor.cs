@@ -555,6 +555,7 @@ internal sealed class SecretEditor : Control
         _drag?.Capture(null);
         _blink?.Stop();
         WatchValue(null);
+        _lines.Forget();
         if (!PasteCompleted.IsCompleted)
         {
             Sink?.CancelPaste();
@@ -1268,6 +1269,9 @@ internal sealed class SecretEditor : Control
     // The value's lines wrapped to the editor's width, in its face, leaving room for the caret at a line's end.
     private TextLayout Lines(string shown, double width) =>
         LinesStyle.Layout(shown, LineWidth(width), 0);
+
+    /// <summary>Whether it still knows where a shown value's lines are.</summary>
+    internal bool HasPlacedLines => _lines.Height > 0;
 
     private double LineWidth(double width) => Math.Max(1, width - Math.Max(CaretWidth, BarRoom));
 
