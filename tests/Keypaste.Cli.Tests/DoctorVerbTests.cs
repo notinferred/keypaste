@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
+using Keypaste.Core.Health;
 using Keypaste.Core.Home;
 using Keypaste.Core.Install;
 using Keypaste.Core.Internal;
@@ -112,7 +113,7 @@ public sealed class DoctorVerbTests : IDisposable
                 $"                     {_harness.VaultPath}",
                 $"  ✓ cursor           starts keypaste {CoreInfo.Version} from a place upgrades keep",
                 $"                     {This}",
-                "  · owner            no keypaste app has the vault open; agents are refused",
+                $"  · owner            no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has the vault open; agents that use it are refused",
                 "                     › open the keypaste app and unlock it",
                 "  ✓ settings         app.toml parses",
                 "  ✓ account          signed in as sam@acme.dev",
@@ -165,7 +166,7 @@ public sealed class DoctorVerbTests : IDisposable
         Assert.Equal(new Finding("vault", "vault", "ok", "the chosen vault is a KeePass database", _harness.VaultPath, Fix: null), found[2]);
         Assert.Equal(new Finding("tool", "AI tools", "note", "no AI tool keypaste connects is installed here", Where: null, Fix: null), found[3]);
         Assert.Equal(
-            new Finding("owner", "owner", "note", "no keypaste app has the vault open; agents are refused", Where: null, "open the keypaste app and unlock it"),
+            new Finding("owner", "owner", "note", $"no keypaste app using {KeypasteHome.EnvironmentVariable}={_harness.Environment[KeypasteHome.EnvironmentVariable]} has the vault open; agents that use it are refused", Where: null, "open the keypaste app and unlock it"),
             found[4]);
     }
 
@@ -257,6 +258,42 @@ public sealed class DoctorVerbTests : IDisposable
         Assert.Equal(
             new Finding("owner", "owner", "fix", "the keypaste process with the vault open did not answer; it may be older than this keypaste", Where: null, _restart),
             Owner(found));
+    }
+
+    [Fact]
+    public void An_app_out_of_reach_is_a_fix_that_says_neither_closed_nor_what_agents_get()
+    {
+        Healthy();
+        using var app = new RefusingPipe(Pipe());
+
+        var (exit, found) = Doctor();
+
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
+        Assert.Equal(
+            new Finding("owner", "owner", "fix", "can't reach the keypaste app, which may have the vault open", Where: null, $"unset KEYPASTE_APPROVER, or point it at the keypaste app with {_harness.VaultPath} open"),
+            Owner(found));
+    }
+
+    [Fact]
+    public void A_vault_held_by_an_app_that_is_not_listening_is_a_fix_never_a_vault_no_app_has()
+    {
+        Healthy();
+        _harness.Environment.Remove(ApproverEndpoint.EnvironmentVariable);
+        using var held = _harness.HoldAsTheApp();
+
+        var (exit, found) = Doctor();
+
+        _harness.AssertExit(ExitCode.NeedsFixing, exit);
+        Assert.Equal(
+            new Finding("owner", "owner", "fix", "can't reach the keypaste app, which may have the vault open", Where: null, OwnerReading.ReachAgain(OperatingSystem.IsWindows() && Environment.IsPrivilegedProcess)),
+            Owner(found));
+    }
+
+    [Fact]
+    public void An_app_out_of_reach_of_an_administrator_terminal_is_fixed_from_an_ordinary_one_first()
+    {
+        Assert.Equal($"open a terminal that isn't run as administrator; if that doesn't help, {_restart}", OwnerReading.ReachAgain(fromAdministrator: true));
+        Assert.Equal($"{_restart}; if that doesn't help, open a new terminal", OwnerReading.ReachAgain(fromAdministrator: false));
     }
 
     [Fact]

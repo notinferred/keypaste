@@ -67,7 +67,8 @@ internal static class LockCommand
             return Locked(vault, context);
         }
 
-        await using var attachment = await SessionPipe.AttachAsync(pipe, vault, bound.Token);
+        // No claim is looked at yet: an app that has just locked still holds it a moment, which AppKeepsAsync waits out.
+        await using var attachment = await SessionPipe.AttachAsync(pipe, vault, home: null, bound.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
@@ -90,10 +91,16 @@ internal static class LockCommand
 
             if (await AppKeepsAsync(vault, context, bound.Token))
             {
-                return MayBeOpen(context);
+                if (!attachment.Answered && !LockedVault.AppListens(vault, context))
+                {
+                    return MayBeOpen(context);
+                }
+
+                context.Refuse("keypaste lock: the keypaste app still has this vault, so it may still be open; check it in the app");
+                return ExitCode.InternalError;
             }
 
-            context.Stderr.WriteLine($"  nothing to lock: the keypaste app does not have {vault} unlocked");
+            context.Stderr.WriteLine($"  nothing to lock: {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), $"{vault} unlocked")}");
             return ExitCode.Success;
         }
 
@@ -131,7 +138,7 @@ internal static class LockCommand
 
     private static int MayBeOpen(CliContext context)
     {
-        context.Refuse("keypaste lock: can't reach the keypaste app, so the vault may still be open; lock it in the app");
+        context.Refuse($"keypaste lock: {ApproverEndpoint.OutOfReach}, so the vault may still be open; lock it in the app");
         return ExitCode.InternalError;
     }
 

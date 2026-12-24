@@ -11,7 +11,7 @@ Take keypaste off your computer, with everything it added, and keep your vaults.
 
 keypaste removes everything it added to your computer, then itself. This works for the Mac's disk image, Homebrew, the Windows installer, Scoop, apt, dnf and the AppImage.
 
-For the `keypaste` command alone, or without opening the app, quit keypaste, run `keypaste uninstall` in a terminal as yourself, without `sudo`, and answer `y`. Add `--keep-settings` or `--keep-log` to keep that part.
+For the `keypaste` command alone, or without opening the app, quit keypaste, run `keypaste uninstall` in a terminal as yourself, without `sudo`, and answer `y`. If it says it can't tell whether keypaste is running, give yourself write access to the folder it names and run it again. Add `--keep-settings` or `--keep-log` to keep that part.
 
 If keypaste can't remove itself, it says what is left: see [By hand](#by-hand).
 

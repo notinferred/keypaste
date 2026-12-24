@@ -39,6 +39,8 @@ internal static class HookCommand
     private static readonly TimeSpan _answerBound = TimeSpan.FromSeconds((Core.Approval.ApprovalLimits.MaximumWindowSeconds * ((2 * Core.Ownership.SessionValues.MaximumAskedPerRequest) + 1)) + 15);
 
     /// <summary>How long reaching the approver and asking whether a grant stands may take.</summary>
+    private const string _outOfReach = $"{ApproverEndpoint.OutOfReach}; `keypaste doctor` says what to do";
+
     private static readonly TimeSpan _checkBound = TimeSpan.FromSeconds(5);
 
     private static readonly Argument<string> _shell = Syntax.Operand("shell", "zsh, bash, fish or pwsh");
@@ -239,7 +241,7 @@ internal static class HookCommand
         catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
         {
             // Fails closed: a pipe that cannot be reached is no grant, and what was loaded unloads.
-            Unavailable(turn, "keypaste could not be reached", context);
+            Unavailable(turn, _outOfReach, context);
         }
 
         return turn.Emit(context);
@@ -263,19 +265,21 @@ internal static class HookCommand
         }
 
         using var reach = new CancellationTokenSource(_checkBound);
-        var attachment = await SessionPipe.AttachAsync(pipe, request.Vault, reach.Token);
+        var attachment = await SessionPipe.AttachAsync(pipe, request.Vault, context, reach.Token);
+
+        var outOfReach = attachment.OutOfReach;
 
         // Nothing loaded yet and not yet said: entering the folder puts a row on the locked app's unlock screen and returns at once, so the
         // prompt never waits; the first prompt after the unlock loads the stage.
-        if (attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
-            && await LockedVault.TellAsync(request.Vault, $"load {target.Shown} ({request.Stage})", context, reach.Token))
+        if (!outOfReach && attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
+            && await LockedVault.TellAsync(request.Vault, $"load {target.Shown} ({request.Stage})", context, () => outOfReach = true, reach.Token))
         {
             Unavailable(turn, "keypaste is locked; unlock it in the keypaste app and the next prompt here loads it", context);
             return;
         }
 
         // With keypaste closed, entering the folder starts the app installed with this keypaste at its unlock, once, and returns at once.
-        if (attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
+        if (!outOfReach && attachment is { Client: null, Refusal: null } && turn.State.Loaded.Count == 0 && !turn.State.Noted
             && LockedVault.StartApp(request.Vault, context))
         {
             Unavailable(turn, "keypaste is opening; unlock it in the keypaste app and the next prompt here loads it", context);
@@ -286,7 +290,9 @@ internal static class HookCommand
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
-            Unavailable(turn, attachment.Refusal is { } refusal ? Shown(refusal) : "keypaste is locked or not running", context);
+            var chosen = context.Environment.Get(KeypasteHome.EnvironmentVariable);
+            Unavailable(turn, attachment.Refusal is { } refusal ? Shown(refusal) : outOfReach ? _outOfReach
+                : KeypasteHome.Using(chosen) is null ? "keypaste is locked or not running" : KeypasteHome.NoApp(chosen, "the vault unlocked"), context);
             return;
         }
 

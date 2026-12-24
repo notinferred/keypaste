@@ -95,7 +95,7 @@ internal sealed class BridgeVaults : IAsyncDisposable
 #pragma warning disable CA2000 // Each connection goes into its route, and DisposeAsync disposes every route's.
         VaultRoute Route(BridgeVault? vault)
         {
-            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, ClosedApp = closedApp, Identity = identity, Exposure = options.Exposure.Globs };
+            var connection = new ApproverConnection(vault?.PipeName, vault?.Path ?? string.Empty) { InputEnded = inputEnded, LockedAppName = vault?.LockedAppName, Home = vault is null ? null : options.Home, ClosedApp = closedApp, Identity = identity, Exposure = options.Exposure.Globs };
             return new VaultRoute(vault, connection, new ApproverEntryNameSource(connection, options, vault));
         }
 #pragma warning restore CA2000

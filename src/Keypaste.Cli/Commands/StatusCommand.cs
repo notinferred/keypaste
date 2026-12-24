@@ -2,6 +2,7 @@ using Keypaste.Cli.Styling;
 using Keypaste.Core;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Health;
+using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 
 namespace Keypaste.Cli.Commands;
@@ -52,7 +53,7 @@ internal static class StatusCommand
 
         writer.WriteLine($"keypaste {CoreInfo.Version}");
         Row(writer, style, "vault", Vault(writer, vault));
-        Row(writer, style, "open in", [[OpenIn(owner)]]);
+        Row(writer, style, "open in", [[OpenIn(owner, scope.Home)]]);
         Row(writer, style, "AI tools", Tools(tools));
         writer.WriteLine($"{style.Paint(writer, Tone.Accent, style.Glyph(writer, Mark.Prompt))} {NextStep(vault, owner, tools)}");
         return ExitCode.Success;
@@ -124,11 +125,12 @@ internal static class StatusCommand
         return said;
     }
 
-    private static string OpenIn(OwnerReading owner) => owner.Answer switch
+    private static string OpenIn(OwnerReading owner, string? home) => owner.Answer switch
     {
         OwnerAnswer.Unlocked => $"{OwnerReading.Holder(owner.Kind)}, unlocked",
         OwnerAnswer.Locked => $"{OwnerReading.Holder(owner.Kind)}, locked",
-        OwnerAnswer.NothingListening => "nothing",
+        OwnerAnswer.NothingListening => KeypasteHome.Using(home) is { } used ? $"nothing {used}" : "nothing",
+        OwnerAnswer.OutOfReach => $"cannot tell: {ApproverEndpoint.OutOfReach}",
         OwnerAnswer.NoVault => "nothing, as no vault is chosen",
         OwnerAnswer.OtherVault => "a keypaste process with another vault open",
         OwnerAnswer.InvalidPipe => $"cannot tell: {ApproverEndpoint.EnvironmentVariable} is not a pipe name keypaste accepts",

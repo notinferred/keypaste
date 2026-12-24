@@ -47,6 +47,9 @@ public static class ApproverEndpoint
     public const int MaximumLength = 96;
 
     // .NET puts a pipe that is not a path here, read once per process as its own pipes read it.
+    /// <summary>What a command says of an app that is there and that it could not connect to, in the middle of its own sentence.</summary>
+    public const string OutOfReach = "can't reach the keypaste app";
+
     private static readonly string _pipePrefix = Path.Combine(Path.GetTempPath(), "CoreFxPipe_");
 
     /// <summary>Which pipe a vault's owner listens on and a bridge for that vault connects to.</summary>

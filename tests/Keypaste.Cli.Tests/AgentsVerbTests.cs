@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Tests;
 using Xunit;
 
@@ -226,6 +227,43 @@ public sealed class AgentsVerbTests : IDisposable
 
         _harness.AssertExit(ExitCode.Success, _harness.Run("agents"));
         Assert.Contains("is not sealed, so keypaste ignores it", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>An app that is there and turns the command away may hold the vault and its sealed rules, so not even a change for less is written.</summary>
+    [Theory]
+    [InlineData("set", "claude-code", "--run", "off")]
+    [InlineData("set", "claude-code", "--run", "on")]
+    [InlineData("rm", "claude-code")]
+    public void With_the_app_out_of_reach_nothing_is_written(params string[] change)
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Allow, "claude-code"), seal: null, out var problem), problem);
+        var before = File.ReadAllText(Rules.Path);
+        var pipe = ServedOwner.NewPipeName();
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = pipe;
+        using var app = new RefusingPipe(pipe);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run(["agents", .. change]));
+
+        Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("no keypaste app", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
+    }
+
+    /// <summary>An app that has the vault and isn't listening where the command looks holds its sealed rules as much as one that turns it away.</summary>
+    [Fact]
+    public void With_the_vault_held_by_an_app_that_is_not_listening_nothing_is_written()
+    {
+        Directory.CreateDirectory(Home);
+        Assert.True(Rules.TryWrite(AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Allow, "claude-code"), seal: null, out var problem), problem);
+        var before = File.ReadAllText(Rules.Path);
+        _harness.Environment[ApproverEndpoint.EnvironmentVariable] = ServedOwner.NewPipeName();
+        using var held = _harness.HoldAsTheApp();
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("agents", "set", "claude-code", "--run", "off"));
+
+        Assert.Contains("can't reach the keypaste app, so nothing was changed", _harness.Err, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllText(Rules.Path));
     }
 
     /// <summary>The list shows each agent's own rules and the answers kept for it, each by the key forget takes.</summary>

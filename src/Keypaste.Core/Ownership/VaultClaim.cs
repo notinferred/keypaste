@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 
 namespace Keypaste.Core.Ownership;
 
@@ -204,6 +205,16 @@ public sealed class VaultClaim : IDisposable
             && Holder(claim + ".owner")?.Kind != OwnerKind.CommandLine
             && ClaimLook.Look(claim + ".lock") != ClaimState.Free;
     }
+
+    /// <summary>
+    /// Whether the keypaste app may have a vault open while listening for it nowhere this process looks, asked by a request that found
+    /// no app at its pipe; an app that is locked on the vault, or still unlocking it, listens for it and is within reach.
+    /// </summary>
+    /// <param name="home">keypaste's home directory.</param>
+    /// <param name="vaultPath">The vault.</param>
+    /// <returns>As <see cref="AppMayHold"/> says, and false where the app's locked endpoint for the vault is there.</returns>
+    public static bool AppIsOutOfReach(string home, string vaultPath) =>
+        AppMayHold(home, vaultPath) && !ApproverEndpoint.MayListen(LockedAppEndpoint.NameFor(VaultIdentity.Of(home, vaultPath)));
 
     /// <summary>Every holder the claims in <paramref name="home"/> name, as each named itself, for display and for finding an owner to ask.</summary>
     /// <param name="home">keypaste's home directory.</param>

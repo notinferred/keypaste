@@ -70,6 +70,25 @@ public sealed class VaultClaimTests : IDisposable
         command.Dispose();
     }
 
+    /// <summary>An app that holds the vault and is locked on it or still unlocking it listens for it, so a request waits there instead of being told it can't reach the app.</summary>
+    [Fact]
+    public void An_app_holding_a_vault_is_out_of_reach_only_while_it_listens_nowhere_for_it()
+    {
+        Assert.False(VaultClaim.AppIsOutOfReach(_home, Vault()));
+
+        Assert.True(VaultClaim.TryAcquire(_home, Vault(), OwnerKind.DesktopApp, out var held, out _));
+
+        using (held)
+        {
+            Assert.True(VaultClaim.AppIsOutOfReach(_home, Vault()));
+
+            using (LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(held.Vault), held.Vault, new WaitingToUnlock(TimeProvider.System), _ => { }, _ => { }, TimeProvider.System, () => false))
+            {
+                Assert.False(VaultClaim.AppIsOutOfReach(_home, Vault()));
+            }
+        }
+    }
+
     /// <summary>
     /// The claim 1.0.0's <c>keypaste approve</c> wrote names a kind this keypaste no longer has: it names nobody, so nothing
     /// routes to it, and the lock it holds still keeps every other claim out.

@@ -88,6 +88,9 @@ internal sealed record ServerOptions
     /// <summary>What this server may name at all.</summary>
     internal required EntryExposure Exposure { get; init; }
 
+    /// <summary>keypaste's home, where the app claims each vault it opens.</summary>
+    internal required string Home { get; init; }
+
     /// <summary>Where the audit trail is appended.</summary>
     internal required string AuditPath { get; init; }
 
@@ -272,7 +275,7 @@ internal sealed record ServerOptions
 
         if (vaults.Select(vault => ApproverEndpoint.SocketPathProblem(vault.PipeName)).FirstOrDefault(problem => problem is not null) is { } unreachable)
         {
-            error = $"keypaste can't reach the keypaste app: {unreachable}";
+            error = $"keypaste {ApproverEndpoint.OutOfReach}: {unreachable}";
             return false;
         }
 
@@ -282,6 +285,7 @@ internal sealed record ServerOptions
         options = new ServerOptions
         {
             Vaults = vaults,
+            Home = home,
             Exposure = exposure,
             ClientLabel = label,
             AllowRun = allowRun,
@@ -301,6 +305,7 @@ internal sealed record ServerOptions
     private static ServerOptions Help() => new()
     {
         Vaults = [],
+        Home = string.Empty,
         Exposure = EntryExposure.Default,
         AuditPath = string.Empty,
         WantsHelp = true,

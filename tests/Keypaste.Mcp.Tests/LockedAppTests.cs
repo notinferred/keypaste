@@ -436,6 +436,51 @@ public sealed class LockedAppTests
         Assert.Equal(0, app.Starts);
     }
 
+    /// <summary>
+    /// An app that is there and turns the bridge away, with the vault unlocked or locked in it, or has the vault and listens nowhere (null): every way of asking is refused saying so,
+    /// never that no app has the vault, with no second app started and nothing named that an agent could act on.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task AnAppOutOfReach_IsSaidToBe_AndNothingIsReleasedOrStarted(bool? unlocked)
+    {
+        var pipe = ServedOwner.NewPipeName();
+        await using var harness = new McpHarness(pipe) { InItsOwnHome = true };
+        using var starter = new FakeAppStarter(() => null);
+        harness.ClosedApp = new ClosedApp(starter, Path.GetDirectoryName(harness.AuditPath)!, TimeProvider.System);
+        var client = await harness.StartAsync("--allow-run");
+        using var app = unlocked is { } open ? new RefusingPipe(open ? pipe : harness.LockedAppName!) : null;
+        VaultClaim? held = null;
+        Assert.True(unlocked is not null || VaultClaim.TryAcquire(Path.GetDirectoryName(harness.AuditPath)!, harness.VaultPath, OwnerKind.DesktopApp, out held, out _));
+        using var claim = held;
+        List<CallToolResult> results = [];
+
+        foreach (var tool in new[] { ToolText.CredentialToolName, ToolText.RunToolName, ToolText.SaveToolName, ToolText.ItemChangeToolName, ToolText.ListToolName })
+        {
+            var arguments = tool == ToolText.ListToolName ? null : tool == ToolText.RunToolName ? Run(harness) : Arguments(tool, harness);
+            results.Add(await client.CallToolAsync(tool, arguments, cancellationToken: Token));
+        }
+
+        Assert.All(results, result =>
+        {
+            var said = TextOf(result);
+            Assert.True(result.IsError);
+            Assert.Contains("can't reach the keypaste app", said, StringComparison.Ordinal);
+            Assert.DoesNotContain("does not have this vault", said, StringComparison.Ordinal);
+            Assert.DoesNotContain(pipe, said, StringComparison.Ordinal);
+            Assert.DoesNotContain(harness.VaultPath, said, StringComparison.Ordinal);
+        });
+        Assert.All(harness.AuditLines(), line =>
+        {
+            Assert.Contains("\"no-approver\"", line, StringComparison.Ordinal);
+            Assert.DoesNotContain(_nobody, line, StringComparison.Ordinal);
+        });
+        Assert.Equal(results.Count, harness.AuditLines().Length);
+        Assert.Equal(0, starter.Starts);
+    }
+
     private static Dictionary<string, object?> Arguments(string tool, McpHarness harness)
     {
         const string entry = "env/dev/STRIPE_KEY";

@@ -55,6 +55,8 @@ public sealed class RunAsksTheHolderTests : IDisposable
         return LockedAppEndpoint.Listen(LockedAppEndpoint.NameFor(vault), vault, waiting, added, _ => { }, TimeProvider.System);
     }
 
+    private string LockedName => LockedAppEndpoint.NameFor(VaultIdentity.Of(KeypasteHome.Resolve(_harness.Directory), _harness.VaultPath));
+
     /// <summary>The vault's claim, taken as the app takes it when it unlocks.</summary>
     private VaultClaim Hold(OwnerKind holder)
     {
@@ -296,16 +298,75 @@ public sealed class RunAsksTheHolderTests : IDisposable
         Assert.DoesNotContain("answer in its prompt", _harness.Err, StringComparison.Ordinal);
     }
 
-    /// <summary>A claim whose holder no longer answers, as after the app was killed, is no holder.</summary>
+    /// <summary>
+    /// An app that is there and turns the run away may have the vault, unlocked or locked, so the password is never asked here and no
+    /// app is started, and the refusal names the flag by which the person may still choose to type it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_a_plain_run_is_refused_and_never_asks_for_a_password_T7(bool unlocked)
+    {
+        _harness.Prompt.SecretPrompts.Clear();
+        _harness.Prompt.Enqueue(_master);
+        using var starter = new FakeAppStarter(() => null);
+        _harness.App = starter;
+        using var claim = unlocked ? Hold(OwnerKind.DesktopApp) : null;
+        using var app = new RefusingPipe(unlocked ? _pipe : LockedName);
+
+        _harness.AssertExit(ExitCode.InternalError, Run());
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.Prompt.SecretPrompts);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Equal(0, starter.Starts);
+        Assert.Contains($"keypaste run: can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session to type the password here, so nothing was started", _harness.Err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void With_the_app_out_of_reach_no_session_still_opens_the_vault_here(bool unlocked)
+    {
+        _harness.Prompt.Enqueue(_master);
+        using var claim = unlocked ? Hold(OwnerKind.DesktopApp) : null;
+        using var app = new RefusingPipe(unlocked ? _pipe : LockedName);
+
+        _harness.AssertExit(0, Run("--no-session"));
+
+        Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
+        Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);
+    }
+
+    /// <summary>An app that holds the vault and isn't listening may have it open, so the run asks for no password unless told to.</summary>
     [Fact]
-    public void A_holder_that_does_not_answer_leaves_a_plain_run_to_the_master_password()
+    public void With_the_vault_held_by_an_app_that_is_not_listening_a_plain_run_says_so_and_asks_no_password()
     {
         _harness.Prompt.Enqueue(_master);
 
         using (Hold(OwnerKind.DesktopApp))
         {
-            _harness.AssertExit(0, Run());
+            _harness.AssertExit(ExitCode.InternalError, Run());
         }
+
+        Assert.Empty(_harness.Prompt.PromptsSeen);
+        Assert.Empty(_harness.ProcessLauncher.Started);
+        Assert.Contains($"can't reach the keypaste app, which may have {_harness.VaultPath} open; run this again with --no-session", _harness.Err, StringComparison.Ordinal);
+    }
+
+    /// <summary>A killed app leaves its name behind and its claim is let go of, so it is no holder.</summary>
+    [Fact]
+    public void The_name_a_killed_app_left_leaves_a_plain_run_to_the_master_password()
+    {
+        _harness.Prompt.Enqueue(_master);
+        var held = Hold(OwnerKind.DesktopApp);
+        var home = KeypasteHome.Resolve(_harness.Environment[KeypasteHome.EnvironmentVariable]);
+        var name = Path.Combine(home, VaultClaim.DirectoryName, held.Vault.Key + ".owner");
+        var left = File.ReadAllText(name);
+        held.Dispose();
+        File.WriteAllText(name, left);
+
+        _harness.AssertExit(0, Run());
 
         Assert.Equal([CliHarness.MasterPasswordPrompt], _harness.Prompt.PromptsSeen);
         Assert.Equal(_value, _harness.ProcessLauncher.Environment["TOKEN"]);

@@ -8,6 +8,7 @@ using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Infrastructure;
 
@@ -163,7 +164,7 @@ internal static class AgentsCommand
         if (kind is RulesChangeKind.RunOn or RulesChangeKind.EveryRunOn)
         {
             context.Refuse(
-                $"{verb}: the keypaste app does not have the vault unlocked, and only the app can seal a change that lets agents run commands. "
+                $"{verb}: {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault unlocked")}, and only the app can seal a change that lets agents run commands. "
                 + "Unlock the vault in the keypaste app, then run this again.");
             return ExitCode.InternalError;
         }
@@ -172,7 +173,7 @@ internal static class AgentsCommand
         {
             context.Refuse(
                 $"{verb}: this would give {shown} more than it gets now, which holds only once you allow it in the keypaste app, "
-                + "and the keypaste app does not have the vault unlocked to ask you. Unlock the vault in the keypaste app, then run this again.");
+                + $"and {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault unlocked")} to ask you. Unlock the vault in the keypaste app, then run this again.");
             return ExitCode.InternalError;
         }
 
@@ -202,13 +203,13 @@ internal static class AgentsCommand
             return ExitCode.InternalError;
         }
 
-        const string unsealed = "written unsealed, since the keypaste app does not have the vault open, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked";
+        var unsealed = $"written unsealed, since {KeypasteHome.NoApp(context.Environment.Get(KeypasteHome.EnvironmentVariable), "the vault open")}, so every agent gets the defaults, every value asked and no runs, until the rules are set again where the vault is unlocked";
         Record(context, verb, every ? Core.Ownership.SessionAuthority.EveryAgent : agent, $"{what}; {unsealed}");
         Done(context, shown, $"{what}; {unsealed}");
         return ExitCode.Success;
     }
 
-    /// <summary>Asks the process holding the vault to make and seal the change; null when nothing holds it.</summary>
+    /// <summary>Asks the process holding the vault to make and seal the change; null when nothing holds it, never when an app is there that this process could not reach.</summary>
     /// <remarks>A change that may loosen waits as long as a confirmation may take, since the owner asks the person whenever its own rules show it loosens anything.</remarks>
     private static async Task<int?> OwnerAsync(ParseResult line, string verb, string shown, RulesChangeRequest change, string what, bool loosens, CliContext context)
     {
@@ -220,13 +221,19 @@ internal static class AgentsCommand
         var narrows = change.Change is RulesChangeKind.RunOff or RulesChangeKind.EveryRunOff or RulesChangeKind.Forget;
         using var bound = new CancellationTokenSource(narrows ? _changeBound : OwnerEdit.AnswerBound);
         LineWaits.Extend(bound);
-        await using var attachment = await SessionPipe.AttachAsync(pipe, vault, bound.Token);
+        await using var attachment = await SessionPipe.AttachAsync(pipe, vault, context, bound.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
             if (attachment.Refusal is { } refusal)
             {
                 context.Refuse($"{verb}: {EntryNameSanitizer.SanitizeProse(refusal, 512).Text}");
+                return ExitCode.InternalError;
+            }
+
+            if (attachment.OutOfReach)
+            {
+                context.Refuse($"{verb}: {ApproverEndpoint.OutOfReach}, so nothing was changed; make this change in the app");
                 return ExitCode.InternalError;
             }
 

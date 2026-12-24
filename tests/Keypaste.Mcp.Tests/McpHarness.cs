@@ -274,6 +274,7 @@ internal sealed class McpHarness : IAsyncDisposable
             InputEnded = _inputEnded.Token,
             Clock = Clock,
             LockedAppName = lockedAppName,
+            Home = InItsOwnHome ? options.Home : null,
             ClosedApp = closedApp,
             Identity = () => _identity?.Invoke(),
             Exposure = options.Exposure.Globs,

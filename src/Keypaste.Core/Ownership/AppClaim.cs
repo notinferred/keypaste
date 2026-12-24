@@ -52,6 +52,9 @@ public sealed class AppClaim : IDisposable
     /// <summary>The pipe a second start reaches this process on.</summary>
     public string Endpoint { get; }
 
+    /// <summary>Whether this process holds the home; false where the claim could not be written, so another app may be running there.</summary>
+    public bool HoldsHome => _held is not null;
+
     /// <summary>How many requests to show have arrived. A status, not a decision input.</summary>
     internal int Requests => Volatile.Read(ref _requests);
 

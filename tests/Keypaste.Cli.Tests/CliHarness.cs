@@ -45,6 +45,13 @@ internal sealed class CliHarness : IDisposable
 
     internal string Directory { get; }
 
+    /// <summary>Holds the vault as the app with it open does, listening nowhere.</summary>
+    internal VaultClaim HoldAsTheApp()
+    {
+        Xunit.Assert.True(VaultClaim.TryAcquire(KeypasteHome.Resolve(Environment[KeypasteHome.EnvironmentVariable]), VaultPath, OwnerKind.DesktopApp, out var claim, out var refusal), refusal);
+        return claim;
+    }
+
     internal string VaultPath { get; }
 
     /// <summary>The key under <c>HKCU</c> that <c>browser</c> writes under on Windows, this harness's own and removed with it.</summary>

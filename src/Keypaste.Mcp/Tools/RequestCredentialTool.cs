@@ -274,7 +274,7 @@ internal sealed class RequestCredentialTool(
                 _ => new Verdict(
                     AuditDecision.Denied,
                     AuditMethod.NoApprover,
-                    "the keypaste app does not have the vault unlocked",
+                    ToolText.UnansweredReason(outcome),
                     Refusal: ToolText.Unanswered(outcome)),
             }) with
             {

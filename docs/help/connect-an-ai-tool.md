@@ -34,6 +34,7 @@ By default **Always allow** lasts until the vault locks. It also ends when keypa
 - **Your tool isn't listed.** Open **Set it up by hand** and add what it shows to your tool's MCP settings. The tool then starts the `keypaste` command, so on a Mac or Linux link the command first in **Settings › General**.
 - **keypaste says the tool's command doesn't start.** The tool is on this computer but its installation is broken. Reinstall it, then tick it again.
 - **The tool says keypaste is locked or not running.** Every request is refused while your vault is locked. Unlock it in keypaste and ask again.
+- **The tool says it can't reach the keypaste app.** Quit keypaste, open it again and unlock your vault, then ask again. If it still can't, restart the tool.
 - **The tool doesn't see keypaste.** Restart the tool, then start a new conversation in it.
 
 ## Related

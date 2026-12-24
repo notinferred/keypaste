@@ -117,7 +117,7 @@ internal static class OwnerEdit
         var who = holder.Describe();
 
         using var attaching = new CancellationTokenSource(_attachBound);
-        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, attaching.Token);
+        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, context, attaching.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })
         {
@@ -250,7 +250,7 @@ internal static class OwnerEdit
 
         // A vault another program saved is looked in once it is reloaded, which the holder says as the lookup starts to wait.
         LineWaits.Extend(asking);
-        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, asking.Token);
+        await using var attachment = await SessionPipe.AttachAsync(pipe, vaultPath, context, asking.Token);
 
         if (attachment is not { Client: { } client, Session: { } session })
         {

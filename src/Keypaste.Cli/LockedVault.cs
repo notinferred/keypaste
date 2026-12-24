@@ -1,4 +1,5 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
 
 namespace Keypaste.Cli;
@@ -15,13 +16,19 @@ internal static class LockedVault
     /// <param name="vaultPath">The vault.</param>
     /// <param name="asked">What the terminal asks, in a few plain words.</param>
     /// <param name="context">The terminal.</param>
+    /// <param name="outOfReach">Told when an app is there and this process could not reach it.</param>
     /// <param name="cancellationToken">Ends the exchange.</param>
     /// <returns>Whether an app locked on the vault holds the row.</returns>
-    internal static async Task<bool> TellAsync(string vaultPath, string asked, CliContext context, CancellationToken cancellationToken)
+    internal static async Task<bool> TellAsync(string vaultPath, string asked, CliContext context, Action outOfReach, CancellationToken cancellationToken)
     {
-        var (token, _) = await LockedAppEndpoint.WaitAsync(NameFor(vaultPath, context), UnlockWaitKind.Terminal, "terminal", asked, cancellationToken);
+        var (token, _) = await LockedAppEndpoint.WaitAsync(NameFor(vaultPath, context), UnlockWaitKind.Terminal, "terminal", asked, cancellationToken, outOfReach);
         return token is not null;
     }
+
+    /// <summary>Whether the app listens for <paramref name="vaultPath"/> while locked on it.</summary>
+    /// <param name="vaultPath">The vault.</param>
+    /// <param name="context">The terminal.</param>
+    internal static bool AppListens(string vaultPath, CliContext context) => ApproverEndpoint.MayListen(NameFor(vaultPath, context));
 
     /// <summary>Ends an unlock of <paramref name="vaultPath"/> under way in the app, for <c>keypaste lock</c>.</summary>
     /// <param name="vaultPath">The vault.</param>
