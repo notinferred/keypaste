@@ -125,6 +125,49 @@ public sealed class ConflictedCopyRecommendationTests : IDisposable
     }
 
     [Fact]
+    public async Task A_copy_whose_only_changes_are_a_move_and_a_saved_search_is_not_said_to_hold_nothing()
+    {
+        const string said = "Moved in the copy, so moved here: billing/deploy. Saved searches from the copy: mine.";
+        var clock = new ManualClock(DateTimeOffset.UtcNow.AddHours(1));
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password, clock))
+        {
+            vault.AddEntry(new VaultEntry { Title = "deploy", GroupPath = "work", Password = "p" });
+            Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "billing", out _));
+            vault.Save();
+        }
+
+        File.Copy(_fixture.Path_, Copy);
+        clock.Advance(TimeSpan.FromHours(1));
+        using (var copy = ClaimedVault.Open(Copy, TempVault.Password, clock))
+        {
+            Assert.Equal(OrganizeOutcome.Moved, copy.MoveEntry(new EntryName("work", "deploy"), "billing", out _));
+            copy.WriteSmartGroups([SmartGroups.ForTag("mine")]);
+            copy.Save();
+        }
+
+        using var recommendations = new RecommendationsViewModel(_session, _fixture.Home);
+        var row = new ConflictedCopyRow(recommendations, Copy);
+
+        await recommendations.ReviewAsync(row);
+        Assert.Equal(said, row.Review);
+
+        await recommendations.MergeAsync(row);
+        Assert.EndsWith(said, recommendations.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_copy_equal_to_the_vault_is_said_to_hold_nothing()
+    {
+        File.Copy(_fixture.Path_, Copy);
+        using var recommendations = new RecommendationsViewModel(_session, _fixture.Home);
+        var row = new ConflictedCopyRow(recommendations, Copy);
+
+        await recommendations.ReviewAsync(row);
+
+        Assert.Equal("This copy has nothing your vault doesn't. Merging only moves it in with the backups.", row.Review);
+    }
+
+    [Fact]
     public void What_is_open_can_be_saved_back_when_the_file_is_gone()
     {
         File.Delete(_fixture.Path_);

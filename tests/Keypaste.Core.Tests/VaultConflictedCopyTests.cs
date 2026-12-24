@@ -1,3 +1,8 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using KeePassLib;
+using KeePassLib.Keys;
+using KeePassLib.Serialization;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -406,6 +411,289 @@ public sealed class VaultConflictedCopyTests : IDisposable
     }
 
     [Fact]
+    public void A_move_made_only_in_the_copy_reaches_the_vault()
+    {
+        AddFolder("billing");
+        ShareAnEditOf("github");
+        Change(CopyPath, vault => Move(vault, _stripe, "billing"));
+
+        var report = MergeCopy();
+
+        Assert.Equal("billing", FolderOf("stripe"));
+        Assert.Equal(new MergePlace(new EntryName("billing", "stripe"), MergePlaceOutcome.Moved), Assert.Single(report.Places));
+    }
+
+    /// <summary>Both sides moved the item, so the later place wins and the item is named either way.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_item_moved_on_both_sides_takes_the_later_place_and_is_named(bool copyLater)
+    {
+        AddFolder("billing");
+        AddFolder("archive");
+        ShareAnEditOf("github");
+        Change(copyLater ? VaultPath : CopyPath, vault => Move(vault, _stripe, copyLater ? "archive" : "billing"));
+        Change(copyLater ? CopyPath : VaultPath, vault => Move(vault, _stripe, copyLater ? "billing" : "archive"));
+
+        var report = MergeCopy();
+
+        var place = copyLater ? "billing" : "archive";
+        Assert.Equal(place, FolderOf("stripe"));
+        Assert.Equal(
+            new MergePlace(new EntryName(place, "stripe"), copyLater ? MergePlaceOutcome.Moved : MergePlaceOutcome.KeptInPlace),
+            Assert.Single(report.Places));
+    }
+
+    [Fact]
+    public void An_item_only_the_copy_put_in_the_bin_goes_to_the_bin_and_is_named()
+    {
+        ShareAnEditOf("github");
+        Change(CopyPath, vault => Recycle(vault, _stripe));
+
+        var report = MergeCopy();
+
+        Assert.Null(FolderOf("stripe"));
+        Assert.Equal("stripe-0", PasswordKept("stripe"));
+        Assert.Equal(new MergePlace(_stripe, MergePlaceOutcome.Recycled), Assert.Single(report.Places));
+    }
+
+    /// <summary>Whichever clock was ahead, an edit the copy does not hold keeps the item where the vault has it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Recycling_in_the_copy_never_overrides_an_edit_it_did_not_see(bool recycledLater)
+    {
+        ShareAnEditOf("github");
+        Action edit = () => Change(VaultPath, vault => Update(vault, "stripe", "edited"));
+        Action recycle = () => Change(CopyPath, vault => Recycle(vault, _stripe));
+        (recycledLater ? edit : recycle)();
+        (recycledLater ? recycle : edit)();
+
+        var report = MergeCopy();
+
+        Assert.Equal(_work, FolderOf("stripe"));
+        Assert.Equal("edited", PasswordKept("stripe"));
+        Assert.Equal(new MergePlace(_stripe, MergePlaceOutcome.KeptFromBin), Assert.Single(report.Places));
+    }
+
+    [Fact]
+    public void Recycling_in_the_copy_does_not_override_a_move_in_the_vault()
+    {
+        AddFolder("billing");
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => Move(vault, _stripe, "billing"));
+        Change(CopyPath, vault => Recycle(vault, _stripe));
+
+        var report = MergeCopy();
+
+        Assert.Equal("billing", FolderOf("stripe"));
+        Assert.Equal(MergePlaceOutcome.KeptFromBin, Assert.Single(report.Places).Outcome);
+    }
+
+    [Fact]
+    public void An_item_restored_only_in_the_copy_is_restored_in_the_vault()
+    {
+        Change(VaultPath, vault => Recycle(vault, _stripe));
+        ShareAnEditOf("github");
+        Change(CopyPath, vault => Assert.Equal(RestoreOutcome.Restored, vault.RestoreRecycled(Assert.Single(vault.ReadRecycled()).Id)));
+
+        var report = MergeCopy();
+
+        Assert.Equal(_work, FolderOf("stripe"));
+        Assert.Equal(new MergePlace(_stripe, MergePlaceOutcome.Moved), Assert.Single(report.Places));
+    }
+
+    /// <summary>A move into a folder the vault has since put in the bin would bury the item, so it stays and is named.</summary>
+    [Fact]
+    public void A_move_into_a_folder_the_vault_recycled_leaves_the_item_in_place()
+    {
+        AddFolder("billing");
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("billing")));
+        Change(CopyPath, vault => Move(vault, _stripe, "billing"));
+
+        var report = MergeCopy();
+
+        Assert.Equal(_work, FolderOf("stripe"));
+        Assert.Contains(new MergePlace(_stripe, MergePlaceOutcome.KeptInPlace), report.Places);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("edit")]
+    [InlineData("add")]
+    [InlineData("rename")]
+    public void A_folder_the_copy_recycled_goes_only_when_the_vault_changed_nothing_in_it(string? change)
+    {
+        ShareAnEditOf("github");
+        if (change is not null)
+        {
+            Change(VaultPath, vault =>
+            {
+                switch (change)
+                {
+                    case "edit":
+                        Update(vault, "stripe", "edited");
+                        break;
+                    case "add":
+                        vault.AddEntry(new VaultEntry { Title = "new", GroupPath = _work, Password = "new-0" });
+                        break;
+                    default:
+                        Assert.Equal(GroupOutcome.Renamed, vault.RenameGroup(_work, "office", out _));
+                        break;
+                }
+            });
+        }
+
+        Change(CopyPath, vault => Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup(_work)));
+
+        var report = MergeCopy();
+
+        var folder = change == "rename" ? "office" : _work;
+        Assert.Equal(change is null ? null : folder, FolderOf("stripe"));
+        Assert.Contains(new MergePlace(new EntryName(string.Empty, folder), change is null ? MergePlaceOutcome.Recycled : MergePlaceOutcome.KeptFromBin), report.Places);
+    }
+
+    [Fact]
+    public void A_folder_moved_only_in_the_copy_moves_in_the_vault()
+    {
+        AddFolder("clients");
+        ShareAnEditOf("github");
+        Change(CopyPath, vault => Assert.Equal(GroupOutcome.Moved, vault.MoveGroup(_work, "clients", out _)));
+
+        var report = MergeCopy();
+
+        Assert.Equal("clients/work", FolderOf("stripe"));
+        Assert.Equal(new MergePlace(new EntryName("clients", _work), MergePlaceOutcome.Moved), Assert.Single(report.Places));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_empty_folder_renamed_on_one_side_survives_its_deletion_on_the_other_and_an_unchanged_one_goes(bool deletedInVault)
+    {
+        AddFolder("old");
+        AddFolder("empty");
+        ShareAnEditOf("github");
+        Change(deletedInVault ? CopyPath : VaultPath, vault => Assert.Equal(GroupOutcome.Renamed, vault.RenameGroup("old", "renamed", out _)));
+        Change(deletedInVault ? VaultPath : CopyPath, vault =>
+        {
+            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("old"));
+            Assert.Equal(GroupOutcome.Recycled, vault.DeleteGroup("empty"));
+            vault.EmptyRecycleBin();
+        });
+
+        var report = MergeCopy();
+
+        using var merged = ClaimedVault.Open(VaultPath, _password, _clock);
+        var folders = merged.ReadGroupPaths();
+        Assert.Contains("renamed", folders);
+        Assert.DoesNotContain("empty", folders);
+        Assert.Contains(new MergePlace(new EntryName(string.Empty, "renamed"), MergePlaceOutcome.FolderKept), report.Places);
+        Assert.Contains(new MergePlace(new EntryName(string.Empty, "empty"), MergePlaceOutcome.FolderRemoved), report.Places);
+    }
+
+    /// <summary>Editing an item stamps its folder, so a rename made only in the copy can read as older; it is then named, not lost silently.</summary>
+    [Fact]
+    public void A_folders_name_in_the_copy_that_reads_as_older_is_named()
+    {
+        ShareAnEditOf("github");
+        Change(CopyPath, vault => Assert.Equal(GroupOutcome.Renamed, vault.RenameGroup(_work, "office", out _)));
+        Change(VaultPath, vault => Update(vault, "github", "later"));
+
+        var report = MergeCopy();
+
+        Assert.Equal(new MergePlace(new EntryName(string.Empty, _work), MergePlaceOutcome.FolderDetailsKept), Assert.Single(report.Places));
+        Assert.Equal(new MergeRenamedGroup(_work, "office"), Assert.Single(report.RenamedGroups));
+    }
+
+    [Fact]
+    public void A_folder_and_a_folders_name_only_the_copy_has_come_in_and_are_named()
+    {
+        ShareAnEditOf("github");
+        Change(CopyPath, vault =>
+        {
+            Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "fresh", out _));
+            Assert.Equal(GroupOutcome.Renamed, vault.RenameGroup(_work, "office", out _));
+        });
+
+        var report = MergeCopy();
+
+        Assert.Equal("office", FolderOf("stripe"));
+        Assert.Equivalent(
+            new[]
+            {
+                new MergePlace(new EntryName(string.Empty, "fresh"), MergePlaceOutcome.FolderAdded),
+                new MergePlace(new EntryName(string.Empty, "office"), MergePlaceOutcome.FolderDetailsTaken),
+            },
+            report.Places,
+            strict: true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_saved_search_one_side_made_is_kept_and_named(bool madeInVault)
+    {
+        ShareAnEditOf("github");
+        Change(madeInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("mine")]));
+
+        var report = MergeCopy();
+
+        Assert.Equal(["mine"], SavedSearches());
+        Assert.Equal(new MergeSmartGroup("mine", madeInVault ? MergeSmartGroupOutcome.Kept : MergeSmartGroupOutcome.Added), Assert.Single(report.SmartGroups));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_saved_search_one_side_deleted_stays_deleted_and_is_named(bool deletedInVault)
+    {
+        Change(VaultPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("shared")]));
+        ShareAnEditOf("github");
+        Change(deletedInVault ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([]));
+
+        var report = MergeCopy();
+
+        Assert.Empty(SavedSearches());
+        Assert.Equal(new MergeSmartGroup("shared", deletedInVault ? MergeSmartGroupOutcome.LeftOut : MergeSmartGroupOutcome.Removed), Assert.Single(report.SmartGroups));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_saved_search_changed_on_both_sides_is_the_laters_and_the_other_is_named(bool copyLater)
+    {
+        var search = SmartGroups.ForTag("shared");
+        Change(VaultPath, vault => vault.WriteSmartGroups([search]));
+        ShareAnEditOf("github");
+        Change(copyLater ? VaultPath : CopyPath, vault => vault.WriteSmartGroups([search with { Name = "earlier" }]));
+        Change(copyLater ? CopyPath : VaultPath, vault => vault.WriteSmartGroups([search with { Name = "later" }]));
+
+        var report = MergeCopy();
+
+        Assert.Equal(["later"], SavedSearches());
+        Assert.Equal(["earlier"], report.ReplacedSmartGroups);
+    }
+
+    /// <summary>A search an earlier keypaste saved has no date, so a copy's comes in once, dated, and a later deletion of it then holds.</summary>
+    [Fact]
+    public void A_saved_search_without_a_date_comes_back_once_and_its_next_deletion_holds()
+    {
+        ShareAnEditOf("github");
+        Change(CopyPath, vault => vault.WriteSmartGroups([SmartGroups.ForTag("undated")]));
+        Undate(CopyPath);
+
+        Assert.Equal(MergeSmartGroupOutcome.Added, Assert.Single(MergeCopy().SmartGroups).Outcome);
+        Assert.Equal(["undated"], SavedSearches());
+
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => vault.WriteSmartGroups([]));
+        Assert.Equal(MergeSmartGroupOutcome.LeftOut, Assert.Single(MergeCopy().SmartGroups).Outcome);
+        Assert.Empty(SavedSearches());
+    }
+
+    [Fact]
     public void A_copy_that_opens_with_other_credentials_is_refused_and_left_alone()
     {
         using (var phone = ClaimedVault.Open(CopyPath, _password))
@@ -449,6 +737,44 @@ public sealed class VaultConflictedCopyTests : IDisposable
 
     private static void Update(Vault vault, string title, string password) =>
         Assert.True(vault.UpdateEntry(new VaultEntry { Title = title, GroupPath = _work, Username = "user", Password = password }));
+
+    private static void Move(Vault vault, EntryName item, string folder) => Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(item, folder, out _));
+
+    private static void Recycle(Vault vault, EntryName item) => Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(item));
+
+    private void AddFolder(string name) => Change(VaultPath, vault => Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, name, out _)));
+
+    /// <summary>Takes the date off every saved search in a closed file, as keypaste 1.0.2 wrote them.</summary>
+    private static void Undate(string path)
+    {
+        CompositeKey key = new();
+        key.AddUserKey(new KcpPassword(Encoding.UTF8.GetBytes(_password), false));
+        PwDatabase database = new();
+
+        try
+        {
+            database.Open(IOConnectionInfo.FromPath(path), key, null);
+            var data = database.RootGroup.CustomData;
+            data.Set(SmartGroups.CustomDataKey, Regex.Replace(data.Get(SmartGroups.CustomDataKey), "\"changed\":\"[^\"]*\",", string.Empty));
+            database.Save(null);
+        }
+        finally
+        {
+            database.Close();
+        }
+    }
+
+    private string? FolderOf(string title)
+    {
+        using var vault = ClaimedVault.Open(VaultPath, _password, _clock);
+        return vault.ReadEntries().SingleOrDefault(entry => entry.Title == title)?.GroupPath;
+    }
+
+    private IEnumerable<string> SavedSearches()
+    {
+        using var vault = ClaimedVault.Open(VaultPath, _password, _clock);
+        return [.. vault.ReadSmartGroups().Select(group => group.Name)];
+    }
 
     private static void Purge(Vault vault, string title)
     {

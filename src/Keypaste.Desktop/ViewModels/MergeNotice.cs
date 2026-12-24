@@ -55,10 +55,10 @@ internal static class MergeNotice
     }
 
     /// <summary>
-    /// What merging a conflicted copy does with items one side had deleted, a sentence for each kind of outcome; empty for none. Every
-    /// item is named, however many, since for one that goes this is the only word of it.
+    /// What merging a conflicted copy does with deletions, places, folders and saved searches the two sides disagree on, a sentence for
+    /// each kind of outcome; empty for none. Everything is named, however many, since for what goes this is the only word of it.
     /// </summary>
-    internal static string DeletionsOfConflictedCopy(VaultMergeReport report)
+    internal static string DifferencesOfConflictedCopy(VaultMergeReport report)
     {
         ArgumentNullException.ThrowIfNull(report);
 
@@ -72,9 +72,41 @@ internal static class MergeNotice
             ? $"Deleted in this vault, so left out: {All(side.Select(removed => removed.Item))}."
             : $"Deleted in the copy, so deleted here: {All(side.Select(removed => removed.Item))}.");
 
-        return string.Join(' ', kept.Concat(removed));
+        var places = report.Places.GroupBy(place => place.Outcome).OrderBy(group => group.Key).Select(group => $"{Said(group.Key)}: {All(group.Select(place => place.Item))}.");
+        var renamed = report.RenamedGroups.Select(folder => $"The folder {EntryNameSanitizer.SanitizePath(folder.GroupPath).Text} was named {Shown(folder.LostName)} on the other side, a name not kept.");
+        var changed = report.Conflicts.Where(conflict => !conflict.OpenCopyCurrent).Select(conflict => conflict.Item).ToList();
+        IEnumerable<string> conflicts = changed.Count == 0 ? [] : [$"Changed on both sides, so the copy's version is only in the history: {All(changed)}."];
+        var searches = report.SmartGroups.GroupBy(search => search.Outcome).OrderBy(group => group.Key).Select(group => $"{SaidOfSearches(group.Key)}: {Names(group.Select(search => search.Name))}.");
+        IEnumerable<string> replaced = report.ReplacedSmartGroups.Count == 0
+            ? []
+            : [$"Saved searches that differ, so the later is kept and not the one named: {Names(report.ReplacedSmartGroups)}."];
+
+        return string.Join(' ', [.. kept, .. removed, .. places, .. renamed, .. conflicts, .. searches, .. replaced]);
 
         static string All(IEnumerable<EntryName> items) => Listed([.. items.Select(EntryName.Shown)]);
+
+        static string Names(IEnumerable<string> names) => Listed([.. names.Select(Shown)]);
+
+        static string Said(MergePlaceOutcome outcome) => outcome switch
+        {
+            MergePlaceOutcome.Moved => "Moved in the copy, so moved here",
+            MergePlaceOutcome.Recycled => "In Trash in the copy, so put in Trash here",
+            MergePlaceOutcome.KeptInPlace => "In another place in the copy, but left where this vault has them",
+            MergePlaceOutcome.KeptFromBin => "In Trash in the copy but maybe changed here since, so left in place",
+            MergePlaceOutcome.FolderAdded => "New folders from the copy",
+            MergePlaceOutcome.FolderRemoved => "Empty folders one side deleted, so removed",
+            MergePlaceOutcome.FolderKept => "Empty folders one side deleted but the other maybe changed since, so kept",
+            MergePlaceOutcome.FolderDetailsKept => "Folders whose details are older in the copy, so left as they are here",
+            _ => "Folders whose details are later in the copy, so taken from it",
+        };
+
+        static string SaidOfSearches(MergeSmartGroupOutcome outcome) => outcome switch
+        {
+            MergeSmartGroupOutcome.Added => "Saved searches from the copy",
+            MergeSmartGroupOutcome.LeftOut => "Saved searches deleted in this vault, so left out",
+            MergeSmartGroupOutcome.Removed => "Saved searches deleted in the copy, so deleted here",
+            _ => "Saved searches the copy doesn't have, kept here",
+        };
     }
 
     /// <summary>The items the open copy had changed and the merge saved.</summary>
