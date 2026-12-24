@@ -3269,15 +3269,15 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>Every live item's place, every live folder's UUID and every project record, read together, for finding what an access sentence names.</summary>
-    internal (IReadOnlyList<Agents.MappedItem> Items, IReadOnlySet<string> Folders, IReadOnlyList<Projects.StoredProjectRecord> Records) ReadAccessPlaces()
+    /// <summary>The vault's own ID, which moving its file keeps, and every live item's place, every live folder's UUID and every project record, read together, for finding what an access sentence names.</summary>
+    internal (string Id, IReadOnlyList<Agents.MappedItem> Items, IReadOnlySet<string> Folders, IReadOnlyList<Projects.StoredProjectRecord> Records) ReadAccessPlaces()
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             var (items, folders) = _interop.ReadAccessPlaces();
-            return (items, folders, _interop.ReadProjectRecords());
+            return (_interop.RootGroupHex, items, folders, _interop.ReadProjectRecords());
         }
     }
 

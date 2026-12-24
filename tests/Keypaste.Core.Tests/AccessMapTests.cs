@@ -8,8 +8,8 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Integration")]
 public sealed class AccessMapTests : IDisposable
 {
-    private const string _agent = "claude-code";
-    private const string _key = "v1";
+    private static readonly Who _agent = Who.Agent("claude-code");
+    private static readonly RuledType _secret = new(FieldType.Secret);
     private static readonly EntryName _login = new("Work/AWS", "console");
 
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-access-map-").FullName;
@@ -47,7 +47,7 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal(AccessRule.Block, Decide(now, Home("store")));
         Assert.Equal(AccessRule.Block, Decide(now, Home("store", "prod")));
         Assert.Equal(AccessRule.Allow, Decide(now, Home("blog")));
-        Assert.Equal(hasRecord ? PlaceState.Linked : PlaceState.Held, now.StateOf("never"));
+        Assert.Equal(hasRecord ? [] : [new AccessAttention("never", PlaceState.Held)], now.Attention);
 
         if (hasRecord)
         {
@@ -60,7 +60,7 @@ public sealed class AccessMapTests : IDisposable
     public void ARenamedProject_KeepsItsYesOnlyWhereItsRecordSaysItIsTheSame()
     {
         ProjectRecords.Ensure(_vault, "shop");
-        var kept = Follow(Written(Yes(Shop), Yes(new AccessPlace { Vault = _key, Project = "blog" }) with { Id = "blog" })).Sentences;
+        var kept = Follow(Written(Yes(Shop), Yes(new AccessPlace { Vault = Id, Project = "blog" }) with { Id = "blog" })).Sentences;
         Rename("shop", "store");
         Rename("blog", "news");
         var now = Follow(kept);
@@ -109,7 +109,6 @@ public sealed class AccessMapTests : IDisposable
     public void ASecondRecordOfOneProject_IsTheSameProject()
     {
         ProjectRecords.Ensure(_vault, "shop");
-        var first = ProjectRecords.Find(_vault, "shop")!;
         _vault.WriteProjectRecord(null, "shop", new Dictionary<string, string>
         {
             [ProjectRecords.IdField] = "second23",
@@ -118,11 +117,7 @@ public sealed class AccessMapTests : IDisposable
         });
 
         Assert.Equal(2, ProjectRecords.Read(_vault).Count);
-        Assert.Equal("prod", ProjectRecords.FindStageById(_vault, first.Id, "stage234")?.Name);
-        Assert.Equal(ProjectRecords.FindStageById(_vault, first.Id, "stage234"), ProjectRecords.FindStageById(_vault, "second23", first.Stages.Single(stage => stage.Name == "prod").Id));
-        Assert.Null(ProjectRecords.FindStageById(_vault, first.Id, "nothere2"));
-
-        var never = Never(Shop with { Stage = "prod" }) with { Links = [new PlaceLink(_key, "shop", "prod") { ProjectId = "second23", StageId = "stage234" }] };
+        var never = Never(Shop with { Stage = "prod" }) with { Links = [new PlaceLink(Id, "shop", "prod") { ProjectId = "second23", StageId = "stage234" }] };
         var kept = Follow(Written(never, Yes(AccessPlace.Everywhere))).Sentences;
         Rename("shop", "store");
         var now = Follow(kept);
@@ -152,11 +147,15 @@ public sealed class AccessMapTests : IDisposable
     [Fact]
     public void ANeverOfWhichNothingIsFound_LeavesNoYes()
     {
-        var lost = Never(new AccessPlace { Vault = _key, Project = "gone" }) with { Links = [new PlaceLink(_key, "gone", null) { ProjectId = "nothere2" }] };
+        var lost = Never(new AccessPlace { Vault = Id, Project = "gone" }) with { Links = [new PlaceLink(Id, "gone", null) { ProjectId = "nothere2" }] };
         var now = Follow(Written(lost, Yes(AccessPlace.Everywhere)));
 
-        Assert.Equal(new AccessDecision(AccessRule.Ask, "never"), now.Decide(Asking(Home("blog"))));
+        Assert.Equal(new AccessDecision(AccessRule.Ask, "never"), Asking(now, IdOf(Home("blog"))).Decide(default));
         Assert.Equal([new AccessAttention("never", PlaceState.Unknown)], now.Attention);
+
+        // So does one about what may be seen, which would have refused every action.
+        var unseen = Follow(Written(Yes(AccessPlace.Everywhere)) with { Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("unseen", Who.AllAgents, lost.Place, Sight.Never) { Links = lost.Links }] });
+        Assert.Equal(new AccessDecision(AccessRule.Ask, "unseen"), Asking(unseen, IdOf(_login)).Decide(default));
 
         // The same loss leaves a yes covering nothing.
         Assert.Equal(AccessRule.Ask, Decide(Follow(Written(Yes(lost.Place) with { Links = lost.Links })), Home("blog")));
@@ -177,7 +176,7 @@ public sealed class AccessMapTests : IDisposable
         var id = ProjectRecords.Find(_vault, "shop")?.Id;
         var yes = Follow(Written(Yes(Shop), Yes(Shop with { Stage = "prod" }) with { Id = "yes-prod" })).Sentences;
         var never = Follow(Written(Never(Shop), Yes(AccessPlace.Everywhere))).Sentences;
-        Assert.Equal(AccessRule.Allow, Decide(Follow(yes), Home("shop", "prod")));
+        Assert.Equal(hasRecord ? AccessRule.Allow : AccessRule.Ask, Decide(Follow(yes), Home("shop", "prod")));
 
         var deletion = ProjectDeletion.Preview(_vault, "shop");
         Assert.True(deletion.TryApply(_vault, out var problem), problem);
@@ -204,49 +203,107 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal(AccessRule.Block, Decide(Follow(never), Home("shop", "prod")));
 
         // Written again, the yes is for the new project.
-        Assert.Equal(AccessRule.Allow, Decide(Follow(now.Sentences.With(Yes(Shop) with { Id = "again" })), Home("shop")));
+        Assert.Equal(AccessRule.Allow, Decide(Follow(now.With(Yes(Shop) with { Id = "again" })), Home("shop")));
     }
 
-    /// <summary>Deleting a project no item is in changes nothing in the vault, so a yes can't wait to be told.</summary>
+    /// <summary>A project emptied of its keys is the same project, and so is one allowed before it had any, until it is deleted.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AnEmptyProjectMadeAgain_InheritsNoYes(bool hadItems)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnEmptyProject_KeepsItsYesUntilItIsDeleted(bool hadItems, bool isDeleted)
     {
-        ProjectRecords.Ensure(_vault, "shop");
+        var project = hadItems ? "shop" : "new";
+        var place = Shop with { Project = project };
+        ProjectRecords.EnsurePlace(_vault, project, "prod");
+        var kept = Follow(Written(Yes(place), Yes(place with { Stage = "prod" }) with { Id = "yes-prod" }) with { Seen = [.. AccessSentences.Defaults.Seen, new SightSentence("seen", _agent, place, Sight.Shown)] }).Sentences;
+        Empty(project);
+        kept = Follow(kept).Sentences;
 
-        if (!hadItems)
+        if (isDeleted)
         {
-            Empty("shop");
+            Assert.True(ProjectDeletion.Preview(_vault, project).TryApply(_vault, out var problem), problem);
         }
 
-        var kept = Follow(Written(Yes(Shop), Yes(Shop with { Stage = "prod" }) with { Id = "yes-prod" })).Sentences;
-
-        if (hadItems)
-        {
-            Empty("shop");
-        }
-
-        ProjectVariables.Set(_vault, "shop", "prod", "API_KEY", "another");
+        ProjectVariables.Set(_vault, project, "prod", "API_KEY", "another");
+        ProjectRecords.Ensure(_vault, project);
         var now = Follow(kept);
 
-        Assert.Equal(AccessRule.Ask, Decide(now, Home("shop", "prod")));
-        Assert.Equal([new AccessAttention("yes", PlaceState.Ended), new AccessAttention("yes-prod", PlaceState.Ended)], now.Attention);
+        Assert.Equal(isDeleted ? AccessRule.Ask : AccessRule.Allow, Decide(now, Home(project, "prod")));
+        Assert.Equal(isDeleted ? ["yes", "yes-prod", "seen"] : [], now.Attention.Where(told => told.State == PlaceState.Ended).Select(told => told.Id));
     }
 
-    /// <summary>A stage with no key yet has no item of its own to be known by, so its project's items say whether it is the same one.</summary>
     [Fact]
-    public void AYesForAStageWithNoKeyYet_CoversItsFirst_ButNotInAProjectMadeAgain()
+    public void AYesForAStageWithNoKeys_CoversItsFirst_AndKeepsWhenItIsEmptied()
     {
-        ProjectRecords.Ensure(_vault, "blog");
-        var kept = Follow(Written(Yes(new AccessPlace { Vault = _key, Project = "blog", Stage = "staging" }))).Sentences;
+        ProjectRecords.EnsurePlace(_vault, "blog", "staging");
+        var kept = Follow(Written(Yes(new AccessPlace { Vault = Id, Project = "blog", Stage = "staging" }))).Sentences;
         ProjectVariables.Set(_vault, "blog", "staging", "API_KEY", "first");
+        kept = Follow(kept).Sentences;
         Assert.Equal(AccessRule.Allow, Decide(Follow(kept), Home("blog", "staging")));
 
-        Empty("blog");
-        ProjectVariables.Set(_vault, "blog", "API_KEY", "another");
+        Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(Home("blog", "staging")));
+        kept = Follow(kept).Sentences;
         ProjectVariables.Set(_vault, "blog", "staging", "API_KEY", "another");
-        Assert.Equal(AccessRule.Ask, Decide(Follow(kept), Home("blog", "staging")));
+        Assert.Equal(AccessRule.Allow, Decide(Follow(kept), Home("blog", "staging")));
+    }
+
+    /// <summary>Another app that takes a project's record away leaves nothing to know the project by, even with its items there.</summary>
+    [Fact]
+    public void AProjectWhoseRecordIsGone_LosesItsYes()
+    {
+        ProjectRecords.Ensure(_vault, "blog");
+        var kept = Follow(Written(Yes(Shop with { Project = "blog" }))).Sentences;
+        ForgetRecords();
+        ProjectRecords.Ensure(_vault, "blog");
+        var now = Follow(kept);
+
+        Assert.Equal(AccessRule.Ask, Decide(now, Home("blog")));
+        Assert.Equal([new AccessAttention("yes", PlaceState.Ended)], now.Attention);
+    }
+
+    [Fact]
+    public void DeletingAProject_MarksEveryRecordOfIt_AndKeepsItsIds()
+    {
+        ProjectRecords.Ensure(_vault, "shop");
+        var before = ProjectRecords.Find(_vault, "shop")!;
+        Assert.Null(before.Life);
+
+        Assert.True(ProjectRecords.Retire(_vault, "shop"));
+        var once = ProjectRecords.Find(_vault, "shop")!;
+        ProjectRecords.Ensure(_vault, "shop");
+        Rename("shop", "store");
+        var kept = ProjectRecords.Find(_vault, "store")!;
+        Assert.True(ProjectRecords.Retire(_vault, "store"));
+
+        Assert.NotNull(once.Life);
+        Assert.Equal((before.Id, once.Life), (kept.Id, kept.Life));
+        Assert.NotEqual(once.Life, ProjectRecords.Find(_vault, "store")!.Life);
+        Assert.False(ProjectRecords.Retire(_vault, "blog"));
+
+        // Nothing is in it and nothing records it, so there is nothing to delete.
+        Assert.False(ProjectDeletion.Preview(_vault, "never-made").ChangesVault);
+        Assert.False(ProjectDeletion.Preview(_vault, "never-made").TryApply(_vault, out _));
+    }
+
+    [Fact]
+    public void FollowingAgain_ChangesNothingUntilTheVaultDoes()
+    {
+        ProjectRecords.Ensure(_vault, "shop");
+        var folder = new AccessPlace { Vault = Id, Folder = FolderOf(_login) };
+        var written = Written(Never(Shop), Yes(Shop with { Stage = "prod" }), Never(folder) with { Id = "folder" }) with { Seen = [new SightSentence("seen", _agent, Shop, Sight.Shown)] };
+        var first = Follow(written);
+        var second = Follow(first.Sentences);
+
+        Assert.True(first.HasChanged);
+        Assert.False(second.HasChanged);
+        Assert.Same(first.Sentences, second.Sentences);
+
+        ProjectVariables.Set(_vault, "blog", "OTHER", "x");
+        Assert.False(Follow(first.Sentences).HasChanged);
+        Rename("shop", "store");
+        Assert.True(Follow(first.Sentences).HasChanged);
     }
 
     /// <summary>An item in Trash keeps the tag it had, so restoring it brings the project's former name back.</summary>
@@ -277,8 +334,8 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal(RestoreOutcome.Restored, _vault.RestoreRecycled(recycled));
         var now = Follow(kept);
 
-        Assert.Equal(AccessRule.Block, now.Decide(Asking(item)).Answer);
-        Assert.Equal(AccessRule.Block, now.Decide(Asking(item, new KeyStage("shop", "prod"))).Answer);
+        Assert.Equal(AccessRule.Block, Asking(now, item).Decide(default).Answer);
+        Assert.Equal(AccessRule.Block, Asking(now, item, new KeyStage("shop", "prod")).Decide(default).Answer);
         Assert.Equal(AccessRule.Block, Decide(now, Home("store")));
         Assert.Equal(AccessRule.Allow, Decide(now, Home("blog")));
         Assert.Equal([new AccessAttention("never", PlaceState.Held)], now.Attention);
@@ -317,14 +374,14 @@ public sealed class AccessMapTests : IDisposable
 
         using var merged = ClaimedVault.Open(copy, EnvStoreTests.MasterPassword);
         Assert.Equal(VaultMergeOutcome.Merged, _vault.MergeInto(merged, out _));
-        var map = AccessMap.Read(merged, _key);
+        var map = AccessMap.Read(merged);
         var now = map.Follow(kept);
         List<string> projects = ["shop", "store", "market"];
         List<MappedItem> items = [.. projects.SelectMany(project => ItemsOf(project, merged)).Distinct()];
 
         Assert.NotEmpty(ItemsOf("store", merged));
         Assert.NotEmpty(ItemsOf("market", merged));
-        Assert.All(items, item => Assert.Equal(AccessRule.Block, now.Decide(map.Request(_agent, AccessActions.Read, item.Id, "API_KEY", new RuledType(FieldType.Secret))!).Answer));
+        Assert.All(items, item => Assert.Equal(AccessRule.Block, Asking(now, item.Id).Decide(default).Answer));
     }
 
     /// <summary>A pattern that names a project keeps to that project, whoever has the name later.</summary>
@@ -335,7 +392,7 @@ public sealed class AccessMapTests : IDisposable
     public void APatternThatNamesAProject_FollowsItsRename_AndNeverPassesToAnother(string pattern)
     {
         ProjectRecords.Ensure(_vault, "shop");
-        var written = AccessSentences.Defaults with { Seen = AccessConversion.Seen(_agent, [pattern], [_key]) };
+        var written = AccessSentences.Defaults with { Seen = AccessConversion.Seen(_agent.Name!, [pattern], Id, isReached: true) };
         var kept = Follow(written).Sentences;
         Assert.Equal(Sight.Shown, Sees(Follow(written), Home("shop", "prod")));
         Rename("shop", "store");
@@ -367,8 +424,7 @@ public sealed class AccessMapTests : IDisposable
     [Fact]
     public void ARenamedOrMovedFolder_KeepsItsSentences_AndADeletedOneCoversNothing()
     {
-        var folder = AccessMap.Read(_vault, _key).Request(_agent, AccessActions.Read, IdOf(_login), "password", new RuledType(FieldType.Secret))!.Folders[^1];
-        var place = new AccessPlace { Vault = _key, Folder = folder };
+        var place = new AccessPlace { Vault = Id, Folder = FolderOf(_login) };
         var sentences = Written(Yes(place));
         Assert.Equal(AccessRule.Allow, Decide(Follow(sentences), _login));
 
@@ -388,64 +444,166 @@ public sealed class AccessMapTests : IDisposable
         Assert.Equal(GroupOutcome.Deleted, _vault.DeleteGroup("Archive/Office"));
         var now = Follow(sentences);
         Assert.Equal([new AccessAttention("yes", PlaceState.Missing)], now.Attention);
-        Assert.Null(AccessMap.Read(_vault, _key).Request(_agent, AccessActions.Read, item, "password", new RuledType(FieldType.Secret)));
+        Assert.Null(now.Request(_agent, AccessActions.Read, item, "password", _secret));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AFoldersNever_StaysOnItsItemsWhenTheFolderIsGone(bool wasFollowedBetween)
+    {
+        var sentences = Follow(Written(Never(new AccessPlace { Vault = Id, Folder = FolderOf(_login) }), Yes(AccessPlace.Everywhere))).Sentences;
+        Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(_login, out var recycled));
+        Assert.Equal(GroupOutcome.Deleted, _vault.DeleteGroup("Work"));
+
+        if (wasFollowedBetween)
+        {
+            sentences = Follow(sentences).Sentences;
+        }
+
+        Assert.NotEqual(RestoreOutcome.NothingMatched, _vault.RestoreRecycled(recycled));
+        var restored = Assert.Single(_vault.ReadAccessPlaces().Items, held => held.Name!.Title == _login.Title);
+        var now = Follow(sentences);
+
+        Assert.Equal(AccessRule.Block, Asking(now, restored.Id).Decide(default).Answer);
+        Assert.Equal(AccessRule.Allow, Decide(now, Home("blog")));
+        Assert.Equal([new AccessAttention("never", PlaceState.Held)], now.Attention);
+    }
+
+    /// <summary>An item moved out of a folder that is still there leaves its never, as one taken out of a project does.</summary>
+    [Fact]
+    public void AnItemMovedOutOfAFolder_LeavesItsNever()
+    {
+        _vault.AddEntry(new VaultEntry { GroupPath = _login.GroupPath, Title = "other" });
+        var kept = Follow(Written(Never(new AccessPlace { Vault = Id, Folder = FolderOf(_login) }), Yes(AccessPlace.Everywhere))).Sentences;
+        Assert.Equal(GroupOutcome.Created, _vault.CreateGroup(string.Empty, "Archive", out _));
+        var item = IdOf(_login);
+        Assert.Equal(OrganizeOutcome.Moved, _vault.MoveEntry(_login, "Archive", out _));
+        var now = Follow(kept);
+
+        Assert.Equal(AccessRule.Allow, Asking(now, item).Decide(default).Answer);
+        Assert.Equal(AccessRule.Block, Decide(now, new EntryName(_login.GroupPath, "other")));
+        Assert.Empty(now.Attention);
+    }
+
+    /// <summary>A vault is known by what is in it, so its sentences go on when its file is moved.</summary>
+    [Fact]
+    public void AMovedVaultFile_KeepsItsSentences()
+    {
+        var kept = Follow(Written(Never(Shop), Yes(AccessPlace.Everywhere))).Sentences;
+        _vault.Save();
+        var moved = Path.Combine(_directory, "moved.kdbx");
+        File.Copy(_vault.Path, moved);
+        using var opened = ClaimedVault.Open(moved, EnvStoreTests.MasterPassword);
+        var now = AccessMap.Read(opened).Follow(kept);
+
+        Assert.Equal(AccessRule.Block, Asking(now, IdOf(Home("shop"))).Decide(default).Answer);
+        using var another = ClaimedVault.Create(Path.Combine(_directory, "another.kdbx"), EnvStoreTests.MasterPassword);
+        Assert.NotEqual(Id, AccessMap.Read(another).Vault);
     }
 
     [Fact]
-    public void ASentenceWithNoRecordToGoBy_GoesByTheNameUntilThereIsOne()
+    public void WithNoRecord_ANeverGoesByTheName_AndAYesIsNotGiven()
     {
-        var first = Follow(Written(Yes(Shop with { Stage = "prod" })));
-        Assert.Equal(PlaceState.NotLinked, first.StateOf("yes"));
-        Assert.Equal(AccessRule.Allow, Decide(first, Home("shop", "prod")));
+        var first = Follow(Written(Never(Shop with { Stage = "prod" }), Yes(Shop)));
+        Assert.Equal([new AccessAttention("yes", PlaceState.Ended)], first.Attention);
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (Decide(first, Home("shop", "prod")), Decide(first, Home("shop"))));
 
         ProjectRecords.Ensure(_vault, "shop");
         var linked = Follow(first.Sentences);
-        var link = Assert.Single(linked.Sentences.Access.Single(sentence => sentence.Id == "yes").Links);
+        var link = Assert.Single(linked.Sentences.Access.Single(sentence => sentence.Id == "never").Links);
         var record = ProjectRecords.Find(_vault, "shop")!;
 
-        Assert.Equal(PlaceState.Linked, linked.StateOf("yes"));
         Assert.Equal((record.Id, record.Stages.Single(stage => stage.Name == "prod").Id), (link.ProjectId, link.StageId));
+        Assert.Equal(AccessRule.Ask, Decide(linked, Home("shop")));
+    }
+
+    /// <summary>A never can be about a name in every vault, and is then followed in each; a yes says which vault's project it is about.</summary>
+    [Fact]
+    public void ANeverForEveryVault_IsFollowedInEach_AndAYesForNoneCoversNothing()
+    {
+        ProjectRecords.Ensure(_vault, "shop");
+        var place = new AccessPlace { Project = "shop" };
+        var other = new AccessMap("v2", [], [new MappedItem("0f", new EntryName("env/shop", "x"), ["env:shop"], [])], new HashSet<string>());
+        var kept = other.Follow(Follow(Written(Never(place), Yes(AccessPlace.Everywhere))).Sentences).Sentences;
+        Rename("shop", "store");
+        kept = Follow(kept).Sentences;
+
+        Assert.Equal(AccessRule.Block, Decide(Follow(kept), Home("store")));
+        Assert.Equal("store", Follow(kept).PlaceOf("never")!.Project);
+        Assert.Equal(AccessRule.Block, Asking(other.Follow(kept), "0f").Decide(default).Answer);
+        Assert.Empty(new AccessMap("v3", [], [], new HashSet<string>()).Follow(kept).Attention);
+
+        // Answered under the new name, the old one is left where the project still has it.
+        var answered = Follow(kept).With(Never(new AccessPlace { Project = "store" }) with { Id = "ask", Answer = AccessRule.Ask });
+        Assert.Equal(AccessRule.Ask, Decide(Follow(answered), Home("store")));
+        Assert.Equal(AccessRule.Block, Asking(other.Follow(answered), "0f").Decide(default).Answer);
+
+        // Answered under the old one, it is left on the project that has another now.
+        answered = Follow(kept).With(Never(place) with { Id = "ask", Answer = AccessRule.Ask });
+        Assert.Equal(AccessRule.Block, Decide(Follow(answered), Home("store")));
+        Assert.Equal(AccessRule.Ask, Asking(other.Follow(answered), "0f").Decide(default).Answer);
+
+        var yes = Follow(Written(Yes(place with { Project = "store" })));
+        Assert.Equal(AccessRule.Ask, Decide(yes, Home("store")));
+        Assert.Equal([new AccessAttention("yes", PlaceState.Missing)], yes.Attention);
+    }
+
+    /// <summary>A stage whose key was moved out by the person isn't gone, so nothing is said of it and its never doesn't follow the key.</summary>
+    [Fact]
+    public void AnItemTakenOutOfAStage_LeavesItsNever_AndNothingIsReported()
+    {
+        AddTagged("shared", "env:shop:prod", _vault);
+        var shared = new EntryName("services", "shared");
+        ProjectRecords.Ensure(_vault, "shop");
+        var kept = Follow(Written(Never(Shop with { Stage = "prod" }), Yes(AccessPlace.Everywhere))).Sentences;
+        Assert.True(StageRemoval.Preview(_vault, "shop", "prod").TryApply(_vault, out var problem), problem);
+        var now = Follow(kept);
+
+        Assert.Equal(AccessRule.Allow, Decide(now, shared));
+        Assert.Empty(now.Attention);
     }
 
     [Fact]
-    public void ASentenceAboutANameInEveryVault_IsFollowedInEachApart()
+    public void ASentenceAboutOneVault_IsKeptAsItIsInAnother_AndReplacedByItsNewName()
     {
-        var named = Written(Never(new AccessPlace { Project = "shop" }), Yes(AccessPlace.Everywhere));
         ProjectRecords.Ensure(_vault, "shop");
-        var other = new AccessMap("v2", [], [new MappedItem("0f", new EntryName("env/shop", "x"), ["env:shop"], [])], new HashSet<string>());
-        var kept = other.Follow(Follow(named).Sentences).Sentences;
+        var kept = Follow(Written(Never(Shop), Yes(AccessPlace.Everywhere))).Sentences;
+        var other = new AccessMap("v2", [], [new MappedItem("0f", new EntryName("env/shop", "x"), ["env:shop"], [])], new HashSet<string>()).Follow(kept);
+
+        Assert.False(other.HasChanged);
+        Assert.Empty(other.Attention);
+        Assert.Equal(AccessRule.Allow, Asking(other, "0f").Decide(default).Answer);
+
         Rename("shop", "store");
-
-        Assert.Equal(AccessRule.Block, Decide(Follow(kept), Home("store")));
-        Assert.Equal(AccessRule.Block, other.Follow(kept).Decide(other.Request(_agent, AccessActions.Read, "0f", "API_KEY", new RuledType(FieldType.Secret))!).Answer);
-
-        // A vault that has no such project has nothing to look at.
-        Assert.Empty(new AccessMap("v3", [], [], new HashSet<string>()).Follow(kept).Attention);
+        var renamed = Follow(kept).With(Never(Shop with { Project = "store" }) with { Id = "ask", Answer = AccessRule.Ask });
+        Assert.DoesNotContain(renamed.Access, sentence => sentence.Id == "never");
     }
 
-    private static AccessPlace Shop => new() { Vault = _key, Project = "shop" };
+    private string Id => LinkedAccess.Read(_vault, AccessSentences.Defaults).Vault;
+
+    private AccessPlace Shop => new() { Vault = Id, Project = "shop" };
 
     private static EntryName Home(string project, string stage = "dev") => ProjectVariables.Home(project, stage);
 
-    private static AccessSentence Never(AccessPlace place) => new("never", null, AccessActions.Read, place, null, AccessRule.Block);
+    private static AccessSentence Never(AccessPlace place) => new("never", Who.AllAgents, AccessActions.Read, place, null, AccessRule.Block);
 
     private static AccessSentence Yes(AccessPlace place) => new("yes", _agent, AccessActions.Read, place, null, AccessRule.Allow);
 
     private static AccessSentences Written(params AccessSentence[] written) => AccessSentences.Defaults with { Access = [.. AccessSentences.Defaults.Access, .. written] };
 
-    private LinkedAccess Follow(AccessSentences sentences) => AccessMap.Read(_vault, _key).Follow(sentences);
+    private LinkedAccess Follow(AccessSentences sentences) => LinkedAccess.Read(_vault, sentences);
 
-    private AccessRule Decide(LinkedAccess access, EntryName item, KeyStage? asked = null) => access.Decide(Asking(item, asked)).Answer;
+    private AccessRule Decide(LinkedAccess access, EntryName item, KeyStage? asked = null) => Asking(access, IdOf(item), asked).Decide(default).Answer;
 
-    private AccessRequest Asking(EntryName item, KeyStage? asked = null) => Asking(IdOf(item), asked);
-
-    private AccessRequest Asking(string item, KeyStage? asked = null) =>
-        AccessMap.Read(_vault, _key).Request(_agent, AccessActions.Read, item, "API_KEY", new RuledType(FieldType.Secret), asked)!;
+    private static AccessRequest Asking(LinkedAccess access, string item, KeyStage? asked = null) => access.Request(_agent, AccessActions.Read, item, "API_KEY", _secret, asked)!;
 
     private string IdOf(EntryName item) =>
         _vault.EntryUuid(item) ?? throw new InvalidOperationException($"{item} is not in the vault");
 
-    private Sight Sees(LinkedAccess access, EntryName item) => access.Sees(Asking(item)).Sight;
+    private Sight Sees(LinkedAccess access, EntryName item) => Asking(access, IdOf(item)).Sees(default).Sight;
+
+    private string FolderOf(EntryName item) => _vault.ReadAccessPlaces().Items.Single(held => held.Id == IdOf(item)).Folders[^1];
 
     private void Rename(string project, string renamed, Vault? vault = null)
     {
@@ -464,7 +622,7 @@ public sealed class AccessMapTests : IDisposable
     {
         foreach (var item in ItemsOf(project, _vault))
         {
-            Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(item.Name));
+            Assert.Equal(DeletionOutcome.Recycled, _vault.RemoveEntry(item.Name!));
         }
     }
 

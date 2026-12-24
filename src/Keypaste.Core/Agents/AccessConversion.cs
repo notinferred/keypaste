@@ -12,17 +12,20 @@ public static class AccessConversion
 
     /// <summary>The sentences for one vault's rules, over the defaults: a never for each Block, and an ask wherever another rule won over one.</summary>
     /// <param name="rules">The rules, as this vault reads them.</param>
-    /// <param name="vault">The vault's key, which its own rules are written for.</param>
-    /// <param name="kindsOf">Each kind a request for an item's field is decided as, by the item's UUID and the field; none when it is gone.</param>
+    /// <param name="vault">The vault, as <see cref="LinkedAccess.Vault"/> gives it.</param>
+    /// <param name="fields">Each field the vault holds and its kind now, a one-time code also as its setup key.</param>
     /// <returns>The sentences; the same rules always give the same IDs.</returns>
-    public static AccessSentences Convert(AgentRules rules, string vault, Func<string, RequestSubject, IReadOnlyList<RuledType>> kindsOf)
+    public static AccessSentences Convert(AgentRules rules, string vault, IReadOnlyList<FieldKind> fields)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        ArgumentNullException.ThrowIfNull(kindsOf);
+        ArgumentNullException.ThrowIfNull(fields);
         ArgumentException.ThrowIfNullOrEmpty(vault);
+
+        var kinds = fields.Concat(Recorded(rules, fields)).Distinct().ToList();
 
         return AccessSentences.Defaults with
         {
+            KeptKinds = [.. kinds.Where(held => IsKept(rules.Rules, held, fields))],
             Access =
             [
                 .. AccessSentences.Defaults.Access,
@@ -32,7 +35,7 @@ public static class AccessConversion
                     .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Item = answer.Item, Field = answer.Field }, null, AccessRule.Block)),
                 .. rules.Answers
                     .Where(answer => answer.Rule == AccessRule.Allow && !rules.Answers.Any(block => IsBlockOver(block, answer)))
-                    .SelectMany(answer => kindsOf(answer.Item, answer.Field).Where(kind => IsUnderABlock(rules.Rules, answer.Agent, kind)).Distinct()
+                    .SelectMany(answer => kinds.Where(held => SameItem(held.Item, answer.Item) && held.Field == answer.Field).Select(held => held.Kind).Distinct().Where(kind => IsUnderABlock(rules.Rules, answer.Agent, kind))
                         .Select(kind => Says(answer.Agent, _ruled, new AccessPlace { Item = answer.Item, Field = answer.Field }, kind, AccessRule.Ask))),
                 .. rules.Agents
                     .Where(agent => agent.Run == false)
@@ -41,17 +44,18 @@ public static class AccessConversion
         };
     }
 
-    /// <summary>What an agent sees where its AI tool's settings narrow it: the same patterns, in the same vaults.</summary>
+    /// <summary>What an agent sees of one vault where its AI tool's settings narrow it: the same patterns, or nothing.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="patterns">Its <c>--expose</c> patterns, none when it was given none.</param>
-    /// <param name="vaults">The keys of the only vaults it reaches, none when nothing limits them.</param>
+    /// <param name="vault">The vault, as <see cref="LinkedAccess.Vault"/> gives it.</param>
+    /// <param name="isReached">Whether those settings let it reach this vault.</param>
     /// <returns>The sentences, none where neither narrows anything; what they don't show, the agent can only ask for by describing it.</returns>
     /// <exception cref="ArgumentException">A pattern is not one, which refuses the agent today as well.</exception>
-    public static IReadOnlyList<SightSentence> Seen(string agent, IReadOnlyList<string> patterns, IReadOnlyList<string> vaults)
+    public static IReadOnlyList<SightSentence> Seen(string agent, IReadOnlyList<string> patterns, string vault, bool isReached)
     {
         ArgumentException.ThrowIfNullOrEmpty(agent);
         ArgumentNullException.ThrowIfNull(patterns);
-        ArgumentNullException.ThrowIfNull(vaults);
+        ArgumentException.ThrowIfNullOrEmpty(vault);
 
         if (!EntryExposure.TryCreate(patterns, out var exposure, out var error) || !EntryExposure.TryCreate([EntryExposure.DoubleStar], out var everything, out error))
         {
@@ -60,20 +64,32 @@ public static class AccessConversion
 
         var isNarrower = patterns.Count > 0 && !exposure.Covers(everything) && !patterns.SequenceEqual([EntryExposure.DefaultGlob], StringComparer.Ordinal);
 
-        if (!isNarrower && vaults.Count == 0)
+        if (!isNarrower && isReached)
         {
             return [];
         }
 
-        IEnumerable<AccessPlace> shown = isNarrower ? patterns.Distinct(StringComparer.Ordinal).Select(pattern => new AccessPlace { Pattern = pattern }) : [new AccessPlace { Stages = StageKind.Any }];
-        string?[] within = vaults.Count == 0 ? [null] : [.. vaults.Distinct(StringComparer.Ordinal)];
-
         return
         [
             Sees(agent, AccessPlace.Everywhere, Sight.Unlisted),
-            .. within.SelectMany(vault => shown.Select(place => Sees(agent, place with { Vault = vault }, Sight.Shown))),
+            .. patterns.Distinct(StringComparer.Ordinal).Where(_ => isReached).Select(pattern => Sees(agent, new AccessPlace { Vault = vault, Pattern = pattern }, Sight.Shown)),
         ];
     }
+
+    /// <summary>The kinds this computer recorded for fields, where they aren't the ones the fields have now.</summary>
+    private static IEnumerable<FieldKind> Recorded(AgentRules rules, IReadOnlyList<FieldKind> fields) =>
+        from held in fields
+        let recorded = held.Field.IsAttachment || CredentialFields.IsRequestWord(held.Field.Name) ? rules.RecordsFull ? FieldType.Secret : null : rules.ConfirmedFor(held.Item, held.Field.Name)
+        where recorded is not null && recorded != held.Kind.Type
+        select held with { Kind = new RuledType(recorded.Value) };
+
+    /// <summary>
+    /// Whether a field goes on being judged as a kind: one a Block names, or one recorded for it that a Block covers or that must be named,
+    /// since the stricter of the two answers held until now.
+    /// </summary>
+    private static bool IsKept(IReadOnlyList<TypeRule> rules, FieldKind held, IReadOnlyList<FieldKind> fields) =>
+        rules.Any(rule => rule.Rule == AccessRule.Block && (rule.Type == held.Kind || (rule.Type is null && !fields.Contains(held))))
+        || (held.Kind.NamedOnly && !fields.Contains(held));
 
     /// <summary>
     /// The rules to keep as sentences, each a Block or an Ask. Today the most specific rule decides, an agent's before a project's before a
@@ -135,6 +151,8 @@ public static class AccessConversion
         return scopes;
     }
 
+    private static bool SameItem(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
+
     private static TypeRule? Overlap(TypeRule one, TypeRule other) =>
         (one.Type is null || other.Type is null || one.Type == other.Type)
         && (one.Agent is null || other.Agent is null || string.Equals(one.Agent, other.Agent, StringComparison.Ordinal))
@@ -151,7 +169,7 @@ public static class AccessConversion
     private static bool IsBlockOver(RememberedAnswer block, RememberedAnswer answer) =>
         block.Rule == AccessRule.Block
         && string.Equals(block.Agent, answer.Agent, StringComparison.Ordinal)
-        && string.Equals(block.Item, answer.Item, StringComparison.OrdinalIgnoreCase)
+        && SameItem(block.Item, answer.Item)
         && answer.Field.IsUnderBlockOf(block.Field);
 
     /// <summary>Whether an Always allow won over some Block, which it never did for a kind that must be named.</summary>
@@ -160,9 +178,9 @@ public static class AccessConversion
         && rules.Any(rule => rule.Rule == AccessRule.Block && (rule.Type is null || rule.Type == kind) && (rule.Agent is null || string.Equals(rule.Agent, agent, StringComparison.Ordinal)));
 
     private static AccessSentence Says(string? agent, AccessActions actions, AccessPlace place, RuledType? kind, AccessRule answer) =>
-        new(IdOf(agent, $"{actions}", place, kind?.Token), agent, actions, place, kind, answer);
+        new(IdOf(agent, $"{actions}", place, kind?.Token), agent is null ? Who.AllAgents : Who.Agent(agent), actions, place, kind, answer);
 
-    private static SightSentence Sees(string agent, AccessPlace place, Sight sight) => new(IdOf(agent, "see", place, null), agent, place, sight);
+    private static SightSentence Sees(string agent, AccessPlace place, Sight sight) => new(IdOf(agent, "see", place, null), Who.Agent(agent), place, sight);
 
     private static string IdOf(string? agent, string about, AccessPlace place, string? kind) =>
         System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', agent, about, place.Vault, place.Project, place.Stages, place.Item, place.Field?.Key, place.Pattern, kind))))[..16];

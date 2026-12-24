@@ -1,5 +1,6 @@
 using Keypaste.Core.Agents;
 using Keypaste.Core.Audit;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Xunit;
 
@@ -36,16 +37,15 @@ public sealed class AccessConversionTests : IDisposable
 
             foreach (var kind in RuledType.All)
             {
-                var converted = AccessConversion.Convert(rules, _vault, (_, _) => [kind]);
-
-                Assert.DoesNotContain(converted.Access, sentence => sentence.Answer == AccessRule.Allow);
-                Assert.Equal(converted.Access.Count, converted.Access.Select(sentence => sentence.Id).Distinct().Count());
-                Assert.Equal(converted.Access, AccessConversion.Convert(rules, _vault, (_, _) => [kind]).Access);
-
                 foreach (var vault in new[] { _vault, "v2" })
                 {
                     // Another vault has none of this one's rules.
                     var today = vault == _vault ? rules : rules.Read([.. rules.Rules.Where(rule => !rule.ThisVault)], rules.Records, rules.RecordsFull, rules.Answers, rules.Picks);
+                    var converted = AccessConversion.Convert(today, vault, Fields(kind));
+
+                    Assert.DoesNotContain(converted.Access, sentence => sentence.Answer == AccessRule.Allow);
+                    Assert.Equal(converted.Access.Count, converted.Access.Select(sentence => sentence.Id).Distinct().Count());
+                    Assert.Equal(converted.Access, AccessConversion.Convert(today, vault, Fields(kind)).Access);
 
                     foreach (var (item, project, stage) in Places())
                     {
@@ -71,8 +71,8 @@ public sealed class AccessConversionTests : IDisposable
 
                             foreach (var action in new[] { AccessActions.Read, AccessActions.Commands, AccessActions.WebRequests })
                             {
-                                var now = access.Decide(map.Request(agent, action, id, _field, kind)!).Answer;
-                                var isOff = (action == AccessActions.Commands && agent is not null && today.RunFor(agent) == false) || (agent is null && action != AccessActions.Read);
+                                var now = Ask(access, agent, action, id, kind);
+                                var isOff = action == AccessActions.Commands && agent is not null && today.RunFor(agent) == false;
 
                                 // Only reading keeps a type's own default: it is not a Block the person set.
                                 var expected = isOff || (decided.Rule == AccessRule.Block && (decided.Level != RuleLevel.Default || action == AccessActions.Read)) ? AccessRule.Block : AccessRule.Ask;
@@ -100,7 +100,7 @@ public sealed class AccessConversionTests : IDisposable
         var map = new AccessMap(_vault, [], [new MappedItem(id, item, ["env:shop"], [])], new HashSet<string>());
         var block = new TypeRule(secret, null, ThisVault: false, null, AccessRule.Block);
         AccessRule Now(AgentRules rules, string agent, RuledType kind) =>
-            map.Follow(AccessConversion.Convert(rules, _vault, (_, _) => [kind])).Decide(map.Request(agent, AccessActions.Read, id, _field, kind)!).Answer;
+            Ask(map.Follow(AccessConversion.Convert(rules, _vault, Fields(kind))), agent, AccessActions.Read, id, kind);
 
         AgentRules[] won =
         [
@@ -143,10 +143,10 @@ public sealed class AccessConversionTests : IDisposable
             Assert.Equal(AuditMethod.Blocked, reply.Method);
 
             var map = new AccessMap(_vault, [], [new MappedItem(id, item, ["env:shop"], [])], new HashSet<string>());
-            var access = map.Follow(AccessConversion.Convert(rules, _vault, (_, _) => [secret]));
+            var access = map.Follow(AccessConversion.Convert(rules, _vault, Fields(secret)));
             Assert.All(
                 new[] { AccessActions.Read, AccessActions.Commands, AccessActions.WebRequests },
-                action => Assert.Equal(AccessRule.Block, access.Decide(map.Request(ApproverFixture.Agent, action, id, _field, secret)!).Answer));
+                action => Assert.Equal(AccessRule.Block, Ask(access, ApproverFixture.Agent, action, id, secret)));
         }
     }
 
@@ -158,8 +158,8 @@ public sealed class AccessConversionTests : IDisposable
             .WithRun("codex", true)
             .Remembering(new RememberedAnswer("codex", "00000000000000000000000000000001", _field, AccessRule.Allow), confirmed: true);
 
-        Assert.Equal(AccessSentences.Defaults.Access, AccessConversion.Convert(AgentRules.Defaults, _vault, Secret).Access);
-        Assert.Equal(AccessSentences.Defaults.Access, AccessConversion.Convert(allowed, _vault, Secret).Access);
+        Assert.Equal(AccessSentences.Defaults.Access, AccessConversion.Convert(AgentRules.Defaults, _vault, Fields(new(FieldType.Secret))).Access);
+        Assert.Equal(AccessSentences.Defaults.Access, AccessConversion.Convert(allowed, _vault, Fields(new(FieldType.Secret))).Access);
     }
 
     [Fact]
@@ -167,8 +167,8 @@ public sealed class AccessConversionTests : IDisposable
     {
         var item = _fixture.Source.ItemId(_items[0])!;
         var map = new AccessMap(_vault, [], [new MappedItem(item, _items[0], [], [])], new HashSet<string>());
-        var access = map.Follow(AccessConversion.Convert((AgentRules.Defaults with { EveryAgentRuns = true }).WithRun("codex", false), _vault, Secret));
-        AccessRule Now(string agent, AccessActions action) => access.Decide(map.Request(agent, action, item, _field, new RuledType(FieldType.Secret))!).Answer;
+        var access = map.Follow(AccessConversion.Convert((AgentRules.Defaults with { EveryAgentRuns = true }).WithRun("codex", false), _vault, Fields(new(FieldType.Secret))));
+        AccessRule Now(string agent, AccessActions action) => Ask(access, agent, action, item, new RuledType(FieldType.Secret));
 
         Assert.Equal((AccessRule.Block, AccessRule.Ask, AccessRule.Ask), (Now("codex", AccessActions.Commands), Now("codex", AccessActions.WebRequests), Now("codex", AccessActions.Read)));
         Assert.Equal(AccessRule.Ask, Now("claude-code", AccessActions.Commands));
@@ -187,34 +187,52 @@ public sealed class AccessConversionTests : IDisposable
             new("01", _items[1], [], []), new("02", _items[0], ["env:shop"], []), new("03", _items[0], ["env:shop:prod"], []),
             new("04", _items[0], ["env:blog"], []), new("05", new EntryName("personal/deep", "x"), ["env:blog:prod"], []),
         ];
-        var map = new AccessMap(_vault, [], items, new HashSet<string>());
-        var access = map.Follow(AccessSentences.Defaults with { Seen = [.. AccessSentences.Defaults.Seen, .. AccessConversion.Seen("codex", [pattern], [])] });
+        var map = new AccessMap(_vault, [new("shopshop", "shop", [new ProjectStageId("stage1", "prod")], [])], items, new HashSet<string>());
+        var access = map.Follow(AccessSentences.Defaults with { Seen = [.. AccessSentences.Defaults.Seen, .. AccessConversion.Seen("codex", [pattern], _vault, isReached: true)] });
 
         Assert.All(items, item => Assert.All(new[] { _field, "password" }, field => Assert.Equal(
-            exposure.Permits(item.Name, item.Tags, field) ? Sight.Shown : Sight.Unlisted,
-            access.Sees(map.Request("codex", AccessActions.Read, item.Id, field, new RuledType(FieldType.Secret))!).Sight)));
-        Assert.Contains(items, item => exposure.Permits(item.Name, item.Tags, _field));
+            exposure.Permits(item.Name!, item.Tags, field) ? Sight.Shown : Sight.Unlisted,
+            access.Request(Who.Agent("codex"), AccessActions.Read, item.Id, RequestSubject.OfField(field), new RuledType(FieldType.Secret))!.Sees(default).Sight)));
+        Assert.Contains(items, item => exposure.Permits(item.Name!, item.Tags, _field));
     }
 
     [Fact]
     public void WhatAnAgentSees_IsKeptOnlyWhereItWasNarrowed()
     {
-        Assert.Empty(AccessConversion.Seen("codex", [], []));
-        Assert.Empty(AccessConversion.Seen("codex", ["**"], []));
-        Assert.Empty(AccessConversion.Seen("codex", [EntryExposure.DefaultGlob], []));
-        Assert.Throws<ArgumentException>(() => AccessConversion.Seen("codex", ["tag:nonsense"], []));
+        Assert.Empty(AccessConversion.Seen("codex", [], _vault, isReached: true));
+        Assert.Empty(AccessConversion.Seen("codex", ["**"], _vault, isReached: true));
+        Assert.Empty(AccessConversion.Seen("codex", [EntryExposure.DefaultGlob], _vault, isReached: true));
+        Assert.Throws<ArgumentException>(() => AccessConversion.Seen("codex", ["tag:nonsense"], _vault, isReached: true));
 
-        var limited = AccessSentences.Defaults with { Seen = [.. AccessSentences.Defaults.Seen, .. AccessConversion.Seen("codex", ["**"], [_vault])] };
-        Sight In(string vault)
-        {
-            var map = new AccessMap(vault, [], [new MappedItem("01", _items[0], ["env:shop"], [])], new HashSet<string>());
-            return map.Follow(limited).Sees(map.Request("codex", AccessActions.Read, "01", _field, new RuledType(FieldType.Secret))!).Sight;
-        }
+        var limited = AccessSentences.Defaults with { Seen = [.. AccessSentences.Defaults.Seen, .. AccessConversion.Seen("codex", ["**"], _vault, isReached: false)] };
+        var access = new AccessMap(_vault, [], [new MappedItem("01", _items[0], ["env:shop"], [])], new HashSet<string>()).Follow(limited);
+        Sight Of(string agent) => access.Request(Who.Agent(agent), AccessActions.Read, "01", RequestSubject.OfField(_field), new RuledType(FieldType.Secret))!.Sees(default).Sight;
 
-        Assert.Equal((Sight.Shown, Sight.Unlisted), (In(_vault), In("v2")));
+        Assert.Equal((Sight.Unlisted, Sight.Shown), (Of("codex"), Of("claude-code")));
     }
 
-    private static IReadOnlyList<RuledType> Secret(string item, RequestSubject field) => [new(FieldType.Secret)];
+    /// <summary>A Block on a kind goes on holding for each field that was that kind, by its type then or by the one recorded for it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AKeptBlockOnAType_HoldsForItsFields_WhateverTypeTheyGetLater(bool wasRecordedAs)
+    {
+        var (secret, text) = (new RuledType(FieldType.Secret), new RuledType(FieldType.Text));
+        var id = _fixture.Source.ItemId(_items[0])!;
+        var other = _fixture.Source.ItemId(_items[1])!;
+        var rules = Set(new TypeRule(secret, null, ThisVault: false, null, AccessRule.Block)).Seeing(new Dictionary<string, FieldType> { [AgentRules.RecordKey(id, _field)] = FieldType.Secret });
+        FieldKind[] fields = [new(id, RequestSubject.OfField(_field), wasRecordedAs ? text : secret), new(other, RequestSubject.OfField(_field), text)];
+        var map = new AccessMap(_vault, [], [.. _items.Select(item => new MappedItem(_fixture.Source.ItemId(item)!, item, ["env:shop"], []))], new HashSet<string>());
+        var access = map.Follow(AccessConversion.Convert(rules, _vault, fields));
+
+        Assert.Equal(AccessRule.Block, Ask(access, "codex", AccessActions.Read, id, text));
+        Assert.Equal(AccessRule.Ask, Ask(access, "codex", AccessActions.Read, other, text));
+    }
+
+    private FieldKind[] Fields(RuledType kind) => [.. _items.Select(item => new FieldKind(_fixture.Source.ItemId(item)!, RequestSubject.OfField(_field), kind))];
+
+    private static AccessRule Ask(LinkedAccess access, string? agent, AccessActions action, string item, RuledType kind) =>
+        access.Request(Who.Asking(agent), action, item, RequestSubject.OfField(_field), kind)!.Decide(default).Answer;
 
     private static AgentRules Set(params TypeRule[] rules) =>
         rules.Aggregate(AgentRules.Defaults, (held, rule) => held.Setting(rule, rule.Rule, confirmed: true));

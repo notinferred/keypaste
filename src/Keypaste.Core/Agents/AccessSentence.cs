@@ -1,3 +1,6 @@
+using System.Numerics;
+using Keypaste.Core.Projects;
+
 namespace Keypaste.Core.Agents;
 
 /// <summary>What an agent may do. Each is answered apart, and a sentence may name several.</summary>
@@ -61,6 +64,72 @@ public enum SuggestWhen
     Never = 2,
 }
 
+/// <summary>Which askers a <see cref="Who"/> means.</summary>
+public enum AskerKind
+{
+    /// <summary>Every agent, one without a name included. A terminal isn't an agent.</summary>
+    AllAgents = 0,
+
+    /// <summary>One agent, by its name.</summary>
+    Agent = 1,
+
+    /// <summary>Terminals, which can't say what is asking in them.</summary>
+    Terminals = 2,
+}
+
+/// <summary>Who a sentence is for, or who asks.</summary>
+public sealed record Who
+{
+    private Who(AskerKind kind, string? name) => (Kind, Name) = (kind, name);
+
+    /// <summary>All agents.</summary>
+    public static Who AllAgents { get; } = new(AskerKind.AllAgents, null);
+
+    /// <summary>Terminals.</summary>
+    public static Who Terminals { get; } = new(AskerKind.Terminals, null);
+
+    /// <summary>Which.</summary>
+    public AskerKind Kind { get; }
+
+    /// <summary>The agent's name, for one agent.</summary>
+    public string? Name { get; }
+
+    /// <summary>One agent.</summary>
+    /// <param name="name">Its name.</param>
+    /// <returns>The agent.</returns>
+    /// <exception cref="ArgumentException">It isn't a name one agent can have.</exception>
+    public static Who Agent(string name) =>
+        AgentNames.IsNamed(name) ? new Who(AskerKind.Agent, name) : throw new ArgumentException("an agent's settings need its name", nameof(name));
+
+    /// <summary>The agent asking through a bridge; one without a name of its own is held to what all agents are.</summary>
+    /// <param name="label">The bridge's raw label, or null.</param>
+    /// <returns>The agent, or all agents.</returns>
+    public static Who Asking(string? label) => AgentNames.IsNamed(label) ? new Who(AskerKind.Agent, label) : AllAgents;
+
+    /// <summary>Whether a sentence for this one is about an asker.</summary>
+    internal bool Includes(Who asker) => this == asker || (Kind == AskerKind.AllAgents && asker.Kind == AskerKind.Agent);
+}
+
+/// <summary>When a sentence stops holding, if it does.</summary>
+public sealed record AccessEnd
+{
+    private AccessEnd(DateTimeOffset? time) => Time = time;
+
+    /// <summary>When keypaste locks, which <see cref="AccessSentences.Lasting"/> is told of.</summary>
+    public static AccessEnd AtLock { get; } = new((DateTimeOffset?)null);
+
+    /// <summary>The time, or null for when keypaste locks.</summary>
+    public DateTimeOffset? Time { get; }
+
+    /// <summary>At a time.</summary>
+    /// <param name="time">The first moment it no longer holds.</param>
+    /// <returns>The end.</returns>
+    public static AccessEnd At(DateTimeOffset time) => new(time);
+
+    /// <summary>Whether a time has come; a lock is told apart, since no clock says it.</summary>
+    internal bool HasPassed(DateTimeOffset now) => Time <= now;
+}
+
 /// <summary>Stages by kind, in every project.</summary>
 public enum StageKind
 {
@@ -70,7 +139,7 @@ public enum StageKind
     /// <summary>Those that are not production.</summary>
     Development = 1,
 
-    /// <summary>Those whose name is production's (<see cref="EnvProfileNames.IsProtected"/>).</summary>
+    /// <summary>Those whose name is production's (<see cref="EnvProfileNames.IsProtected"/>), and those the person put there (<see cref="AccessSentences.ProductionStages"/>).</summary>
     Production = 2,
 }
 
@@ -83,10 +152,16 @@ public sealed record AccessPlace
     /// <summary>Everywhere.</summary>
     public static AccessPlace Everywhere { get; } = new();
 
-    /// <summary>One vault, by its key.</summary>
+    /// <summary>One vault, by <see cref="LinkedAccess.Vault"/>.</summary>
     public string? Vault { get; init; }
 
-    /// <summary>One project, by name. The sentence's <see cref="AccessStatement.Links"/> hold the ID it is found by, whatever it is called.</summary>
+    /// <summary>
+    /// Everything the asker can see, in <see cref="Vault"/> or in every vault, so it grows with that. It lies just inside the vault or
+    /// everywhere, and every narrower place lies inside it. No other part goes with it.
+    /// </summary>
+    public bool InSight { get; init; }
+
+    /// <summary>One project, by name. The sentence's <see cref="AccessStatement.Links"/> hold the ID it is found by, whatever it is called. A yes is about one vault's project, so it needs <see cref="Vault"/> too.</summary>
     public string? Project { get; init; }
 
     /// <summary>One stage of <see cref="Project"/>, by name, found as the project is.</summary>
@@ -114,62 +189,83 @@ public sealed record AccessPlace
 
     /// <summary>
     /// What one <c>--expose</c> pattern reaches, kept as the pattern since it also covers items added later. One that names a project by its
-    /// tag becomes that <see cref="Project"/> once <see cref="AccessMap.Follow"/> has read it, so it never passes to another under the name.
+    /// tag becomes that <see cref="Project"/> once <see cref="LinkedAccess.Read"/> has read it, so it never passes to another under the name.
     /// </summary>
     public string? Pattern { get; init; }
 
-    /// <summary>Whether the parts fit together: a stage is a project's, and a field an item's.</summary>
-    internal bool IsWhole => (Stage is null || Project is not null) && (Field is null || Item is not null);
+    /// <summary>Whether it has a part narrower than a vault.</summary>
+    internal bool IsPartOfAVault => Project is not null || Stages is not null || Folder is not null || Item is not null || Pattern is not null;
+
+    /// <summary>Whether the parts fit together: a stage a project's, a field an item's, and what is in sight or in a folder goes by that alone.</summary>
+    internal bool IsWhole =>
+        (Stage is null || Project is not null) && (Field is null || Item is not null)
+        && !(InSight && IsPartOfAVault) && (Folder is null || Project is null);
 }
 
-/// <summary>What a sentence naming a project or stage was last found to mean in one vault.</summary>
-/// <param name="Vault">The vault's key.</param>
-/// <param name="Project">The project's name there when last found.</param>
-/// <param name="Stage">The stage's name there when last found, or null for a sentence about the whole project.</param>
-public sealed record PlaceLink(string Vault, string Project, string? Stage)
+/// <summary>What a sentence about a project, a stage or a folder was found to mean in one vault, which finds it again and is kept with it.</summary>
+/// <param name="Vault">The vault, by <see cref="LinkedAccess.Vault"/>.</param>
+/// <param name="Project">The project's name when last found, or null for a folder.</param>
+/// <param name="Stage">The stage's name when last found, or null for the whole project.</param>
+public sealed record PlaceLink(string Vault, string? Project, string? Stage)
 {
-    /// <summary>The project's ID, or null while no record gives it one.</summary>
+    /// <summary>The project's ID, or null while no record gives it one, which only an ask or never does without.</summary>
     public string? ProjectId { get; init; }
 
     /// <summary>The stage's ID, or null while no record gives it one.</summary>
     public string? StageId { get; init; }
 
-    /// <summary>The items in the place when last found. A place that shares none of them now is another one under the same name.</summary>
+    /// <summary>The project's last deletion then (<see cref="ProjectRecord.Life"/>): another one since means that the project is gone.</summary>
+    public string? Life { get; init; }
+
+    /// <summary>For an ask or never, the items it covers and those in Trash it covered.</summary>
     public IReadOnlyList<string> Items { get; init; } = [];
 
-    /// <summary>Items an ask or never still covers though the place they were in is gone or is another one now.</summary>
-    public IReadOnlyList<string> Held { get; init; } = [];
-
-    /// <summary>The whole project's items when a yes last found it, which tell it from one made later even where the yes is about a stage with none.</summary>
-    public IReadOnlyList<string> ProjectItems { get; init; } = [];
-
-    /// <summary>Every item an ask or never has covered, which it knows again under a name the place had before.</summary>
-    public IReadOnlyList<string> Had { get; init; } = [];
-
-    /// <summary>The project's names before this one, which an item restored from Trash or a copy synced later may still carry.</summary>
+    /// <summary>For an ask or never, the project's names before this one, which an item restored from Trash or a copy synced later may still carry.</summary>
     public IReadOnlyList<string> FormerProjects { get; init; } = [];
 
-    /// <summary>The stage's names before this one.</summary>
+    /// <summary>For an ask or never, the stage's names before this one.</summary>
     public IReadOnlyList<string> FormerStages { get; init; } = [];
 
-    /// <summary>The project's stages when last found, which <see cref="Held"/> never reaches into for a sentence about one stage.</summary>
+    /// <summary>For an ask or never about a stage, the project's stages when the stage last had a key; its keys in any other since are in the stage under a new name.</summary>
     public IReadOnlyList<string> KnownStages { get; init; } = [];
 
-    /// <summary>Whether the place a yes was given for is gone, which ends it for good.</summary>
-    public bool Ended { get; init; }
+    /// <summary>Whether the project is gone, which ends a yes for good and leaves an ask or never on the items it had.</summary>
+    public bool IsLost { get; init; }
+
+    /// <summary>Whether a later sentence took this one's place in this vault alone.</summary>
+    public bool IsReplaced { get; init; }
+
+    /// <inheritdoc/>
+    public bool Equals(PlaceLink? other) =>
+        other is not null
+        && (Vault, Project, Stage, ProjectId, StageId, Life) == (other.Vault, other.Project, other.Stage, other.ProjectId, other.StageId, other.Life)
+        && (IsLost, IsReplaced) == (other.IsLost, other.IsReplaced)
+        && Items.SequenceEqual(other.Items, StringComparer.Ordinal)
+        && FormerProjects.SequenceEqual(other.FormerProjects, StringComparer.Ordinal)
+        && FormerStages.SequenceEqual(other.FormerStages, StringComparer.Ordinal)
+        && KnownStages.SequenceEqual(other.KnownStages, StringComparer.Ordinal);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() => HashCode.Combine(Vault, Project, Stage, ProjectId, StageId, Life, IsLost, Items.Count);
 }
 
 /// <summary>What every sentence has: who it is for, where, and an ID that stays its own.</summary>
 /// <param name="Id">Its ID, which a decision names it by.</param>
-/// <param name="Agent">The agent it is an override for, or null for all agents.</param>
-/// <param name="Place">Where.</param>
-public abstract record AccessStatement(string Id, string? Agent, AccessPlace Place)
+/// <param name="Who">Who it is for.</param>
+/// <param name="Place">Where, as it was written; <see cref="LinkedAccess.PlaceOf"/> names a project as it is called now.</param>
+public abstract record AccessStatement(string Id, Who Who, AccessPlace Place)
 {
     /// <summary>Whether keypaste supplied it, so anything the person wrote beats it.</summary>
     public bool IsDefault { get; init; }
 
-    /// <summary>What <see cref="AccessPlace.Project"/> means in each vault it was found in.</summary>
+    /// <summary>When it stops holding, or null for no end.</summary>
+    public AccessEnd? End { get; init; }
+
+    /// <summary>What its project, stage or folder was last found to be in each vault it was found in.</summary>
     public IReadOnlyList<PlaceLink> Links { get; init; } = [];
+
+    /// <summary>For one about every vault, whether a later sentence took its place wherever the name in <see cref="Place"/> is meant, so that only <see cref="Links"/> are left.</summary>
+    public bool IsNameReplaced { get; init; }
 
     /// <summary>A new random ID.</summary>
     /// <returns>Sixteen lower-case hex characters.</returns>
@@ -178,69 +274,100 @@ public abstract record AccessStatement(string Id, string? Agent, AccessPlace Pla
 
 /// <summary>One sentence about access: who may do what, where, with which kind of value, and whether they are asked.</summary>
 /// <param name="Id">Its ID.</param>
-/// <param name="Agent">The agent it is an override for, or null for all agents.</param>
+/// <param name="Who">Who it is for.</param>
 /// <param name="Actions">What it is about.</param>
 /// <param name="Place">Where.</param>
 /// <param name="Kind">The kind of value, or null for every kind; a yes reaches a <see cref="RuledType.NamedOnly"/> kind only by naming it.</param>
 /// <param name="Answer"><see cref="AccessRule.Allow"/> is without asking, and <see cref="AccessRule.Block"/> is never.</param>
-public sealed record AccessSentence(string Id, string? Agent, AccessActions Actions, AccessPlace Place, RuledType? Kind, AccessRule Answer)
-    : AccessStatement(Id, Agent, Place);
+public sealed record AccessSentence(string Id, Who Who, AccessActions Actions, AccessPlace Place, RuledType? Kind, AccessRule Answer)
+    : AccessStatement(Id, Who, Place);
 
 /// <summary>One sentence about what an agent can see.</summary>
 /// <param name="Id">Its ID.</param>
-/// <param name="Agent">The agent it is an override for, or null for all agents.</param>
+/// <param name="Who">Who it is for.</param>
 /// <param name="Place">Where.</param>
 /// <param name="Sight">How much it knows there.</param>
-public sealed record SightSentence(string Id, string? Agent, AccessPlace Place, Sight Sight) : AccessStatement(Id, Agent, Place);
+public sealed record SightSentence(string Id, Who Who, AccessPlace Place, Sight Sight) : AccessStatement(Id, Who, Place);
 
 /// <summary>When one agent, or all of them, may suggest a setting.</summary>
 /// <param name="Id">Its ID.</param>
-/// <param name="Agent">The agent it is an override for, or null for all agents.</param>
+/// <param name="Who">Who it is for.</param>
 /// <param name="When">When.</param>
-public sealed record SuggestSentence(string Id, string? Agent, SuggestWhen When);
+public sealed record SuggestSentence(string Id, Who Who, SuggestWhen When);
 
 /// <summary>One stage of a project a key is used in.</summary>
 /// <param name="Project">The project.</param>
 /// <param name="Stage">The stage.</param>
-public sealed record KeyStage(string Project, string Stage)
-{
-    /// <summary>Whether it is a production stage.</summary>
-    public bool IsProduction => EnvProfileNames.IsProtected(Stage);
-}
+public sealed record KeyStage(string Project, string Stage);
 
-/// <summary>One request, as sentences are read against it: one action on one field of one item, or on one an item is to be made for.</summary>
-/// <param name="Agent">The asking agent's name, or null when it has none.</param>
-/// <param name="Action">The one thing asked for.</param>
-/// <param name="Vault">The vault's key.</param>
-/// <param name="Item">The item's UUID as hex, or null for one not made yet.</param>
+/// <summary>A kind of value one field holds, or held.</summary>
+/// <param name="Item">The item's UUID as hex, lower-case.</param>
 /// <param name="Field">The field.</param>
-/// <param name="Kind">The kind of value it holds.</param>
-public sealed record AccessRequest(string? Agent, AccessActions Action, string Vault, string? Item, RequestSubject Field, RuledType Kind)
+/// <param name="Kind">The kind.</param>
+public sealed record FieldKind(string Item, RequestSubject Field, RuledType Kind);
+
+/// <summary>
+/// One request: one action on one field of one item, or on one an item is to be made for. Only <see cref="LinkedAccess"/> makes one, and
+/// what made it decides it, so sentences and places read at different moments never meet.
+/// </summary>
+public sealed class AccessRequest
 {
-    /// <summary>The item's name, which a pattern is matched with, or null for one not made yet.</summary>
-    public EntryName? Name { get; init; }
+    private readonly LinkedAccess _access;
 
-    /// <summary>The item's own tags, or those it is to be made with.</summary>
-    public IReadOnlyList<string> Tags { get; init; } = [];
+    internal AccessRequest(LinkedAccess access, Who who, AccessActions action, IReadOnlyList<MappedItem> items, RequestSubject field, RuledType kind, KeyStage? askedIn)
+    {
+        ArgumentNullException.ThrowIfNull(who);
+        ArgumentNullException.ThrowIfNull(field);
 
-    /// <summary>The UUIDs of the folders it is in as hex, the innermost first.</summary>
-    public IReadOnlyList<string> Folders { get; init; } = [];
+        if (!BitOperations.IsPow2((int)action))
+        {
+            throw new ArgumentException("a request is about one action", nameof(action));
+        }
 
-    /// <summary>The stage the agent asked for the key in, or null when it named none.</summary>
-    public KeyStage? AskedIn { get; init; }
+        (_access, Who, Action, Field, Kind) = (access, who, action, field, kind);
+        JudgedIn = [.. items.SelectMany(item => askedIn is not null && StagesOf(item).Contains(askedIn) ? [(item, askedIn)] : StagesOf(item).Select(stage => (item, stage)))];
+    }
+
+    /// <summary>Every stage an item is in, or one null for none.</summary>
+    internal static List<KeyStage?> StagesOf(MappedItem item)
+    {
+        List<KeyStage?> stages = [.. item.Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new KeyStage(tag.Project!, tag.Environment!)).Distinct()];
+        return stages.Count == 0 ? [null] : stages;
+    }
+
+    internal Who Who { get; }
+
+    internal AccessActions Action { get; }
+
+    internal RequestSubject Field { get; }
+
+    internal RuledType Kind { get; }
 
     /// <summary>
-    /// The stages it is judged in: the one asked for, or every stage the key is in when none was named or the key isn't in the one
-    /// that was, so neither gets more. One null for a key in no project.
+    /// What it is judged as: the item, with an empty ID for one not made yet, in the stage asked for, or in every stage it is in when none
+    /// was named or it isn't in the one that was, so neither gets more; no stage for a key in no project. Two live items with one ID are both judged.
     /// </summary>
-    internal IReadOnlyList<KeyStage?> JudgedIn
+    internal IReadOnlyList<(MappedItem Item, KeyStage? Stage)> JudgedIn { get; }
+
+    /// <summary>One answer to several requests made together, such as each key of a command or each field of an item to be moved.</summary>
+    /// <param name="requests">The requests.</param>
+    /// <param name="now">The time.</param>
+    /// <returns>The strictest of their answers; <see cref="AccessRule.Block"/> for none.</returns>
+    public static AccessDecision DecideAll(IEnumerable<AccessRequest> requests, DateTimeOffset now)
     {
-        get
-        {
-            List<KeyStage?> stages = [.. Tags.Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => new KeyStage(tag.Project!, tag.Environment!)).Distinct()];
-            return stages.Count == 0 ? [null] : AskedIn is not null && stages.Contains(AskedIn) ? [AskedIn] : stages;
-        }
+        ArgumentNullException.ThrowIfNull(requests);
+        return LinkedAccess.Strictest(requests.Select(request => request.Decide(now)));
     }
+
+    /// <summary>The answer.</summary>
+    /// <param name="now">The time, which ends a sentence that holds until one.</param>
+    /// <returns>The answer; <see cref="AccessRule.Block"/> where no sentence covers it.</returns>
+    public AccessDecision Decide(DateTimeOffset now) => _access.Decide(this, now);
+
+    /// <summary>How much of the item the asker knows, whatever it asks to do: the most any stage judged shows, unless every one says never.</summary>
+    /// <param name="now">The time.</param>
+    /// <returns>How much, and the deciding sentence's ID.</returns>
+    public (Sight Sight, string? By) Sees(DateTimeOffset now) => _access.Sees(this, now);
 }
 
 /// <summary>The answer to a request and the sentence it came from.</summary>
