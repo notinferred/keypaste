@@ -26,6 +26,7 @@ public sealed class UseTextTests
     {
         ["HardwareKey.slot"] = "a hardware key's slot, named as Slot 1 or Slot 2",
         ["YubiKeySlot.slot"] = "a hardware key's slot, named as Slot 1 or Slot 2",
+        ["SharePassphraseLength.least"] = "the shortest passphrase a link takes, a limit far above one",
         ["Line.line"] = "a line's number in a file",
         ["SecondsShort.seconds"] = "an abbreviation, the same for every count: 1s, 2s",
         ["ClipboardClearsIn.seconds"] = "an abbreviation, the same for every count: 1 s, 2 s",

@@ -3331,7 +3331,7 @@ internal static partial class ScreenDrawing
         shares.Answer = null;
         Wait(dialog.RetryCommand.PressAsync());
         Save(window, output, "12-items-share-made");
-        dialog.DoneCommand.Press();
+        dialog.CancelCommand.Press();
         Wait(shell.Clipboard.ClearNowAsync());
 
         // A link someone sent, of the demo's AWS login: its sender and what opening tells them before a view is spent, the sheet once open, and its close question.

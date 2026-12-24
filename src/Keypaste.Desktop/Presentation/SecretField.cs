@@ -142,6 +142,9 @@ internal sealed partial class SecretField(ClipboardCountdown clipboard) : Observ
         return _wordBits is { } drawn && HasValue ? Math.Min(bits ?? drawn, drawn) : bits;
     }
 
+    /// <summary>Whether the value passes <paramref name="rule"/>, which reads it in place.</summary>
+    internal bool Meets(Func<ReadOnlySpan<char>, bool> rule) => !_disposed && rule(_buffer.Value);
+
     /// <inheritdoc/>
     public void Type(char value)
     {

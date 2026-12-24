@@ -345,11 +345,6 @@ internal static class UseText
     /// <summary>"It expires in 6 days.", rounded down so it never claims more time than is left, as the link's page says it.</summary>
     internal static string ShareExpiresIn(TimeSpan left) => string.Format(CultureInfo.CurrentCulture, Strings.ShareExpiresInValue, ShareTimeLeft(left));
 
-    /// <summary>A link's terms as the Share sheet says them once made: "Opens once. Expires in 24 hours."</summary>
-    internal static string ShareTerms(int views, TimeSpan lifetime) => views == 1
-        ? string.Format(CultureInfo.CurrentCulture, Strings.OpensOnceExpiresInValue, ShareTimeLeft(lifetime))
-        : string.Format(CultureInfo.CurrentCulture, Strings.OpensValueTimesExpiresInValue, views, ShareTimeLeft(lifetime));
-
     /// <summary>A link's time left in the largest whole unit that reads naturally: minutes under two hours, hours under two days, then days.</summary>
     internal static string ShareTimeLeft(TimeSpan left)
     {
@@ -753,6 +748,11 @@ internal static class UseText
 
     /// <summary>A received share's Save, naming its vault: "Save to Personal".</summary>
     internal static string SaveTo(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.SaveToValue, vault);
+
+    /// <summary>What a made link carries when it is the whole item: "Whole item · 6 fields".</summary>
+    internal static string SharedWhole(int count) => $"{Strings.WholeItem} · {FieldsCount(count)}";
+
+    internal static string SharePassphraseLength(int least) => string.Format(CultureInfo.CurrentCulture, Strings.SharePassphraseAtLeastValue, least);
 
     /// <summary>How many fields Share's Whole item carries: "6 fields".</summary>
     internal static string FieldsCount(int count) => Plural(count, Strings.ValueFieldsOne, Strings.ValueFields);

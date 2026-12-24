@@ -101,11 +101,10 @@ public sealed class SharingViewModelTests : IDisposable
             choice.IsChecked = choice.Name == name;
         }
 
-        var passphrase = sheet.Passphrase.Compose();
         await sheet.CreateCommand.PressAsync();
 
         Assert.True(ShareLink.TryParse(sheet.Link!, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out var payload, out var refusal), refusal);
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, [], out var payload, out var refusal), refusal);
         Assert.Equal([(name, "the-one-shared")], payload.Fields.Select(field => (field.Name, field.Value)));
     }
 
@@ -278,8 +277,9 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal("24h", screen.Ttl);
         Assert.Equal(1, screen.Views);
         Assert.Equal(ShareContents.Whole, screen.Contents);
-        Assert.True(screen.Passphrase.IsGenerated);
-        Assert.True(screen.Passphrase.MaskedLength >= ShareService.MinimumPassphraseLength);
+        Assert.Same(SharePassphraseChoice.None, screen.PassphraseChoice);
+        Assert.False(screen.Passphrase.HasValue);
+        Assert.Equal("Anyone with the link can open it.", screen.WhoOpensIt);
         Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
         Assert.Equal([1, 3, 10], screen.ViewChoices);
         Assert.Empty(screen.Rows);
@@ -305,20 +305,22 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.True(_clipboard.ContentWasSetAsASecret);
         Assert.True(_countdown.IsCounting);
         Assert.True(ShareLink.TryParse(_clipboard.Content, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, screen.MadePassphrase.Compose(), out var payload, out _));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, [], out var payload, out _));
         Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
 
-        // The link stays on screen with its terms, and nothing hurries the person: no toast, no countdown of its own.
+        // The link stays on screen with what it carries and its limits, and nothing hurries the person: no toast, no countdown of its own.
         Assert.Empty(_toasts);
         Assert.True(screen.IsMade);
         Assert.Equal(_clipboard.Content, screen.Link);
-        Assert.Equal("Opens 3 times. Expires in 24 hours.", screen.MadeTerms);
-        Assert.Same(screen.DoneCommand, screen.ConfirmCommand);
+        Assert.Equal(("24 hours", "3"), (screen.MadeExpires, screen.MadeViews));
+        Assert.Equal("Anyone with the link can open it. Copy it now, keypaste can't show it again.", screen.WhoOpensIt);
+        Assert.False(screen.HasMadePassphrase);
+        Assert.Same(screen.CopyLinkCommand, screen.ConfirmCommand);
 
         var row = Assert.Single(screen.Rows);
         Assert.Equal(id, row.Id);
         Assert.Equal("env/acme-api/STRIPE_KEY", row.What);
-        Assert.Equal("Anyone with the link · 3 views · 24 hours · needs a passphrase", row.Detail);
+        Assert.Equal("Anyone with the link · 3 views · 24 hours", row.Detail);
         Assert.Equal("Not opened yet", row.Status);
         Assert.Equal(ShareStatusTone.Ok, row.StatusTone);
         Assert.StartsWith("Status checked ", screen.CheckedText, StringComparison.Ordinal);
@@ -328,16 +330,20 @@ public sealed class SharingViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Create_ByDefault_SealsWithAGeneratedPassphraseShownBesideTheLinkAndCopiedOnlyWhenAsked()
+    public async Task Create_WithAGeneratedPassphrase_ShowsItBesideTheLinkAndCopiesItOnlyWhenAsked()
     {
         using var screen = Screen();
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
+        var chosen = screen.ChosenPassphrase.Reveal();
 
         await screen.CreateCommand.PressAsync();
 
         Assert.Null(screen.Error);
         var passphrase = screen.ShownPassphrase.Reveal()!;
+        Assert.Equal(chosen, passphrase);
         Assert.Equal(passphrase.Length, screen.ShownPassphrase.MaskedLength);
+        Assert.Equal("Anyone with the link and the passphrase can open it. Copy both now, keypaste can't show them again.", screen.WhoOpensIt);
         Assert.Equal(6, passphrase.Split('.').Length);
         Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
         Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
@@ -357,6 +363,66 @@ public sealed class SharingViewModelTests : IDisposable
         screen.Dispose();
         Assert.True(screen.MadePassphrase.IsZeroed, "the passphrase outlived the sheet");
         Assert.Null(screen.ShownPassphrase.Reveal());
+    }
+
+    /// <summary>A typed passphrase makes no link until it is long enough and can be typed anywhere, by Create or by Try again; another choice starts from none of it.</summary>
+    [Fact]
+    public async Task A_typed_passphrase_that_cannot_seal_a_link_makes_none()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Typed;
+
+        Assert.Equal("Use at least 20 characters.", screen.PassphraseRule);
+        Type("nineteen characters");
+        Assert.Equal(19, screen.Passphrase.MaskedLength);
+        Assert.Equal("Use at least 20 characters.", screen.PassphraseRule);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+        Assert.False(screen.RetryCommand.CanExecute(null));
+        await screen.RetryCommand.ExecuteAsync(null);
+        Assert.Empty(_server.Shares);
+
+        Type("!");
+        Assert.Null(screen.PassphraseRule);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+
+        Type("\u0416");
+        Assert.Equal("Use only Latin letters, digits, spaces and punctuation.", screen.PassphraseRule);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+
+        screen.PassphraseChoice = SharePassphraseChoice.None;
+        Assert.False(screen.Passphrase.HasValue);
+        Assert.Null(screen.PassphraseRule);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+
+        void Type(string typed)
+        {
+            foreach (var c in typed)
+            {
+                screen.Passphrase.Type(c);
+            }
+        }
+    }
+
+    /// <summary>The passphrase shown beside a link is the one that sealed it, even where the form changed while the link was made.</summary>
+    [Fact]
+    public async Task The_passphrase_beside_a_link_is_the_one_that_sealed_it()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
+        var sealing = screen.Passphrase.Compose();
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+
+        var creating = screen.CreateCommand.PressAsync();
+        screen.PassphraseChoice = SharePassphraseChoice.None;
+        held.SetResult();
+        await creating;
+
+        Assert.Equal(sealing, screen.MadePassphrase.Compose());
+        Assert.True(ShareLink.TryParse(screen.Link!, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, sealing, out _, out _));
     }
 
     [Fact]
@@ -662,7 +728,9 @@ public sealed class SharingViewModelTests : IDisposable
     {
         var screen = Screen();
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
         await screen.CreateCommand.PressAsync();
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
 
         screen.Dispose();
 
@@ -671,6 +739,7 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Null(screen.SelectedWhat);
         Assert.Null(screen.Error);
         Assert.True(screen.Passphrase.IsZeroed);
+        Assert.True(screen.MadePassphrase.IsZeroed);
     }
 
     [Fact]
