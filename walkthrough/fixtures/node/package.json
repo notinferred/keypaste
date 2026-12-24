@@ -6,6 +6,7 @@
     "start": "node index.js",
     "dev": "vite --port 5173 --strictPort",
     "serve": "node server.js",
+    "kp": "keypaste run -- node index.js",
     "both": "concurrently -k -s first \"keypaste run --stage dev -- node index.js\""
   },
   "dependencies": { "dotenv": "17.2.3", "vite": "7.1.12", "concurrently": "9.2.1" }

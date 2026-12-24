@@ -34,17 +34,21 @@ if WIN:
 
 
 class App:
-    """The app's own authority with the vault unlocked, headless; every click a person makes is answered yes."""
+    """The app's own authority and prompt windows on a headless display; each window is answered with its yes button, in place of a person's click."""
     def __init__(self, *opts):
         exe = TOOLS / "driver" / ("Keypaste.AppDriver.exe" if WIN else "Keypaste.AppDriver")
         self.lines = []
-        self.p = subprocess.Popen([str(exe), "hold", str(VAULT), *opts, "--approving-prompt"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  text=True, encoding="utf-8", env={**os.environ, "HOME": str(HOME), **({"USERPROFILE": str(HOME)} if WIN else {}), "KEYPASTE_HOME": str(KP_HOME), "KEYPASTE_DRIVER_PASSWORD": MASTER})
+        self.p = subprocess.Popen([str(exe), *(["launch"] if "launch" in opts else ["hold", str(VAULT), *opts])], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, encoding="utf-8", env={**os.environ, "HOME": str(HOME), **({"USERPROFILE": str(HOME)} if WIN else {}), "KEYPASTE_HOME": str(KP_HOME), "KEYPASTE_DRIVER_PASSWORD": MASTER, "KEYPASTE_DRIVER_NEW_PASSWORD": "FAKE_typed_in_app"})
         threading.Thread(target=self._read, daemon=True).start()
-        self.wait("status" if "--locked" in opts else "holding session")
-        print("   (app: started, vault %s)" % ("locked" if "--locked" in opts else "unlocked"))
+        self.wait("screen unlock" if "launch" in opts else "holding session")
+        print("   (app: started, vault %s)" % ("locked" if "launch" in opts else "unlocked"))
     def _read(self):
-        for line in self.p.stdout: self.lines.append(line.rstrip())
+        for line in self.p.stdout:
+            line = line.rstrip(); self.lines.append(line)
+            if re.match(r"([a-z]+-)?prompt (?!withdrawn|expired|raised)", line):
+                for answer in (["type", "once"] if line.startswith("value-prompt") else ["allow"] if line.startswith("edit-prompt") else ["once"]):
+                    self.p.stdin.write(answer + "\n"); self.p.stdin.flush()
     def wait(self, text, secs=60, since=0):
         end = time.time() + secs
         while time.time() < end:
@@ -122,12 +126,12 @@ class Term:
         body = MARK.sub("", out).split("\n")
         if cmd and body and cmd[:20] in body[0]: body = body[1:]
         time.sleep(.05)
-        app = [l for l in (APP.lines[a0:] if APP else []) if "asking" in l]
+        app = [l for l in (APP.lines[a0:] if APP else []) if re.match(r"([a-z]+-)?prompt (?!withdrawn|raised)|waiting row|driver could", l)]
         r = dict(cmd=cmd, out="\n".join(body).strip("\n"), code=code, secs=round(secs, 2), asked=asked, app=app, hang=hang)
         if not quiet:
             if cmd: print(f"\n   $ {cmd}")
             for l in r["out"].split("\n"):
-                if l.strip(): print("   | " + l[:400])
+                if l.strip() and not re.match(r"^\s*(\([0-9.]+s\)|\S*csproj net.*|[\u2800-\u28ff])\s*$", l): print("   | " + l[:400])
             print(f"   = exit {code}, {secs:.2f}s, terminal asked {asked or 'nothing'}, app asked {app or 'nothing'}{', GAVE UP WAITING' if hang else ''}")
         return r
     def close(self):
@@ -192,6 +196,20 @@ sh("git config --global user.email fake@example.com && git config --global user.
 for k in KINDS: sh("git init -q && git add -A && git commit -qm start", CODE / k)
 
 
+def vite(label, prefix=""):
+    t = Term(CODE / "node"); t.start(prefix + "npm run dev")
+    end = time.time() + 60; url = None
+    while time.time() < end and url is None:
+        try: url = urllib.request.urlopen("http://localhost:5173/env.js", timeout=3).read().decode()
+        except Exception: time.sleep(.5)
+    print(f"   {label}: browser code gets " + str(re.findall(r'"?VITE_API_URL"?: ?"[^"]*"', url or "") or url))
+    t.send("\x03"); time.sleep(1)
+    r = t.finish(timeout=25); t.close()
+
+def global_app():
+    global APP
+    if APP is None: APP = App()
+
 @section("0", "Set keypaste up")
 def _():
     t = Term(HOME, hook=False)
@@ -214,6 +232,15 @@ def _():
         t.close()
         # Where the import refused, the walk goes on with what it can.
 
+@section("1c", "Lines real .env files hold")
+def _():
+    d = CODE / "messy"; d.mkdir(); t = Term(d, hook=False)
+    for name, text in [("expansion, export and empty", "APP_NAME=FAKE_shop\nEXPAND=FAKE_${APP_NAME}\nexport EXPORTED=FAKE_exported\nEMPTY=\nTRAILING=FAKE_x # a note\n"),
+                       ("a name given twice", "TWICE=FAKE_1\nOTHER=FAKE\nTWICE=FAKE_2\n"), ("a name with a dash", "my-key=FAKE\nOTHER=FAKE\n"), ("a value of a private key's form", "APP_NAME=FAKE_shop\nSIGNING_KEY=\"-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\"\n")]:
+        print("   " + name); (d / ".env").write_text(text, newline="\n"); n = "messy" + str(len(name)); t.run(f"keypaste project import {n} --yes --keep")
+        t.run(f'keypaste run {n} -- node -p "JSON.stringify([\'EXPAND\',\'EXPORTED\',\'EMPTY\',\'TRAILING\',\'TWICE\',\'SIGNING_KEY\',\'OTHER\'].map(k => [k, process.env[k]]))"')
+    t.close()
+
 @section("2", "The usual way, a new terminal with the hook, app unlocked")
 def _():
     global APP; APP = App()
@@ -221,16 +248,6 @@ def _():
         t = Term(HOME); t.run(f"cd {CODE / k}"); check(k + " the usual way", t.run(RUNAPP[k]), wants(k)); t.close()
     t = Term(CODE / "node"); t.close()
     vite("vite dev server, hook, no .env")
-
-def vite(label, prefix=""):
-    t = Term(CODE / "node"); t.start(prefix + "npm run dev")
-    end = time.time() + 60; url = None
-    while time.time() < end and url is None:
-        try: url = urllib.request.urlopen("http://localhost:5173/env.js", timeout=3).read().decode()
-        except Exception: time.sleep(.5)
-    print(f"   {label}: browser code gets " + str(re.findall(r'"?VITE_API_URL"?: ?"[^"]*"', url or "") or url))
-    t.send("\x03"); time.sleep(1)
-    r = t.finish(timeout=25); t.close()
 
 @section("3", "Ten runs in a row")
 def _():
@@ -241,7 +258,7 @@ def _():
     t.close(); t = Term(CODE / "node", hook=False)
     rs = [t.run("npm start", quiet=True) for _ in range(3)]; print("   npm start, no hook, seconds", [r["secs"] for r in rs])
     t.close()
-    a = [Term(CODE / "node") for _ in range(3)]; print("   three new terminals were each asked as shown by the app's lines:", [l for l in APP.lines if "shell-asking" in l][-3:])
+    a = [Term(CODE / "node") for _ in range(3)]; print("   three new terminals were each asked as shown by the app's lines:", [l for l in APP.lines if re.match(r"([a-z]+-)?prompt (?!withdrawn)", l)][-3:])
     for x in a: x.close()
 
 @section("4", "The old .env is still there with other values")
@@ -298,10 +315,6 @@ def _():
     t = Term(CODE / "clone"); t.run("npm start"); t.close()
     shutil.move(CODE / "clone", CODE / "moved"); print("   the clone's folder moved:"); t = Term(CODE / "moved"); t.run("npm start"); t.run("keypaste run -- npm start"); t.close()
 
-def global_app():
-    global APP
-    if APP is None: APP = App()
-
 @section("8", "Hot reload, child process, Ctrl+C, exit codes, piped input")
 def _():
     global_app(); n = CODE / "node"
@@ -316,16 +329,18 @@ def _():
     t.run('echo hello | keypaste run --session --stage dev -- node -e "process.stdin.pipe(process.stdout)"')
     if not WIN: t.run("keypaste run -- npm start < /dev/null"); t.run("keypaste run --stage dev -- npm start < /dev/null"); t.run("keypaste run --session --stage dev -- npm start < /dev/null")
     t.run("keypaste run -- npm start > out.txt"); print("   out.txt:", (n / "out.txt").read_text(errors="replace")[:200])
-    print("   inside a package.json script that starts programs side by side:"); t.run("npm run both"); t.close()
+    print("   inside a package.json script that starts programs side by side:"); t.run("npm run both", timeout=25)
+    print("   a package.json script that calls keypaste run:"); t.run("npm run kp"); t.close()
 
 @section("9", "keypaste locked, not running, not installed")
 def _():
-    global_app(); n = CODE / "node"
+    global APP; global_app(); n = CODE / "node"
     t = Term(n); t.run("npm start"); APP.say("lock", "locked"); print("   the same terminal after the vault locked:"); t.run("npm start"); t.run("npm start")
-    t.run("keypaste run -- npm start", timeout=60)
-    print("   unlocked while keypaste run waits:"); t.start("keypaste run -- npm start"); time.sleep(4); APP.say("unlock", "holding session"); t.finish(timeout=60)
-    print("   the hooked terminal after unlocking:"); t.run("npm start"); t.close()
+    APP.say("unlock", "holding session"); print("   the same terminal after unlocking:"); t.run("npm start"); t.run("npm start"); t.close()
     APP.quit(); print("   app not running:"); t = Term(n); t.run("npm start"); t.run("keypaste run -- npm start"); t.run("keypaste run -- npm start"); t.close()
+    print("   the whole app, started locked on a headless display (its windows are not answered here):")
+    APP = App("launch"); t = Term(n); t.run("npm start"); t.run("keypaste run -- npm start", timeout=60)
+    print("   unlocked while keypaste run waits:"); t.start("keypaste run -- npm start"); time.sleep(4); APP.say("unlock " + str(VAULT), "screen shell"); t.finish(timeout=60); t.close(); APP.quit()
     print("   keypaste not installed:"); t = Term(n, path=CLEANPATH); t.run("npm start"); t.run("keypaste run -- npm start"); t.close()
 
 if APP: APP.quit()
