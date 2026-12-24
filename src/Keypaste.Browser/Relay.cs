@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
+using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ipc;
@@ -507,11 +508,26 @@ internal sealed class Relay : IAsyncDisposable
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
 
+        var settings = inner.GetValueOrDefault("settings");
+        var used = inner.GetValueOrDefault("used");
+
+        if ((settings is not null && used is not null) || settings?.Length > BrowserGeneratorSettings.LongestText || used?.Length > AttachClient.MaximumLength)
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
+        }
+
         var (page, refusal) = await PageAsync(GeneratePassword, inner, knock, stop).ConfigureAwait(false);
 
         if (page is null)
         {
             return refusal!;
+        }
+
+        // Asked of the owner this page was just checked with: one that doesn't know them would make a password the person didn't ask for,
+        // or a second one where one was used.
+        if ((settings is not null || used is not null) && !Decides(BrowserFeatures.Generator))
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
 
         var request = new BrowserGenerateRequest(page.Paired.Id, page.Paired.Key, page.Url)
@@ -520,6 +536,8 @@ internal sealed class Relay : IAsyncDisposable
             MinLength = minimum,
             MaxLength = maximum,
             Pattern = inner.GetValueOrDefault("pattern") ?? string.Empty,
+            Settings = settings,
+            Used = used,
             Vault = VaultPath,
             Session = page.Session,
         };
@@ -538,6 +556,17 @@ internal sealed class Relay : IAsyncDisposable
             {
                 writer.WriteString("password", reply.Password);
                 writer.WriteString("generated", reply.Generated);
+
+                // As strings, since a message's members are read as strings on both sides.
+                if (reply.Bits is { } bits)
+                {
+                    writer.WriteString("bits", bits.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (reply.Limits is { Length: > 0 } limits)
+                {
+                    writer.WriteString("limits", limits);
+                }
             }),
             _ => Refusal(GeneratePassword, reply?.Outcome, requestId),
         };

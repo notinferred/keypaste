@@ -21,7 +21,7 @@ public static class PasswordStrength
     public const uint StrongBits = 100;
 
     /// <summary>How strong a value is, from its estimate.</summary>
-    /// <param name="bits">The estimate from <see cref="EstimateBits"/>.</param>
+    /// <param name="bits">The estimate from <see cref="EstimateBits(ReadOnlySpan{char})"/>.</param>
     /// <returns>Weak below <see cref="GoodBits"/>, strong from <see cref="StrongBits"/>, good between.</returns>
     public static PasswordStrengthLevel LevelOf(uint bits) => bits switch
     {
@@ -34,6 +34,16 @@ public static class PasswordStrength
     /// <param name="value">The value, which is not kept.</param>
     /// <returns>The estimate, or null when the value is empty or longer than 256 characters, past which the estimator is not run.</returns>
     public static uint? EstimateBits(ReadOnlySpan<char> value) => KeePassInterop.EstimateBits(value);
+
+    /// <summary>The estimate of a value just drawn from a recipe: a passphrase's is what its words carry, since KeePass's estimator doesn't know they come from a list.</summary>
+    /// <param name="value">The value, which is not kept.</param>
+    /// <param name="recipe">The recipe it was drawn from.</param>
+    /// <returns>The estimate, or null when there is none.</returns>
+    internal static uint? EstimateBits(ReadOnlySpan<char> value, SecretRecipe recipe)
+    {
+        var bits = EstimateBits(value);
+        return recipe.Kind == SecretRecipeKind.Words ? Math.Min(bits ?? uint.MaxValue, (uint)recipe.Bits) : bits;
+    }
 }
 
 /// <summary>How strong a value is rated, one rule for every screen and the command line.</summary>

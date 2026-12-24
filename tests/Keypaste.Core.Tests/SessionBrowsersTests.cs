@@ -32,6 +32,9 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private readonly ApproverFixture _fixture = new();
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
+    private AgentSave? _writeRefusal;
+    private Exception? _writeFailure;
+    private Action? _duringWrite;
     private Vault _vault;
     private Action? _onBrowserRead;
     private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -1017,8 +1020,16 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal(name, (await link.PairAsync(Pair(), Token))?.Pairing);
     }
 
-    private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply) =>
-        !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : OwnersWrite.To(_vault, apply);
+    private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply)
+    {
+        var during = _duringWrite;
+        _duringWrite = null;
+        during?.Invoke();
+
+        return _writeFailure is { } failure ? throw failure
+        : _writeRefusal is { } refusal ? refusal
+        : !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : OwnersWrite.To(_vault, apply);
+    }
 
     /// <summary>An owner of the test's vault on its own pipe, pairing through <see cref="SessionBrowsers"/>.</summary>
     private sealed class Owner : IAsyncDisposable
