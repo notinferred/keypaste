@@ -13,7 +13,8 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// </code>
 /// With KEYPASTE_STATES naming the list of drawn states, it also draws each state the seeder shows from the drawing's own sample,
 /// writes <c>missing.txt</c>, each listed state the app can't render yet with the reason, and fails on a state the list doesn't hold,
-/// so a state renders only under an ID a drawing has.
+/// so a state renders only under an ID a drawing has. A state whose drawing goes wrong is written there too, the rest are still drawn, and
+/// the run fails at the end naming each one.
 /// </summary>
 [Collection(nameof(ScreenDrawing))]
 [Trait("Level", "UI")]
@@ -40,10 +41,13 @@ public sealed class StateExport
         {
             var listed = DrawnStates.Listed(list);
             Assert.True(drawn.All(listed.Contains), "states the list doesn't hold: " + string.Join(", ", drawn.Except(listed)));
-            var unseeded = ScreenDrawing.DrawSeededStates(list, output);
+            Dictionary<string, string> failures = new(StringComparer.Ordinal);
+            var unseeded = ScreenDrawing.DrawSeededStates(list, output, failures: failures);
             File.WriteAllLines(
                 Path.Combine(output, "missing.txt"),
-                listed.Except(drawn).Where(unseeded.ContainsKey).Select(id => $"{id}: {unseeded[id]}"));
+                listed.Except(drawn).Where(unseeded.ContainsKey).Select(id => $"{id}: {unseeded[id]}")
+                    .Concat(failures.Select(failure => $"{failure.Key}: failed: {failure.Value.ReplaceLineEndings(" ")}")));
+            Assert.True(failures.Count == 0, "states whose drawing went wrong:\n" + string.Join('\n', failures.Select(failure => $"{failure.Key}: {failure.Value}")));
         }
     });
 
