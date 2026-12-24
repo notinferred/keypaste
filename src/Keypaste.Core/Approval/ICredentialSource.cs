@@ -83,7 +83,8 @@ public interface ICredentialSource
     /// <remarks>
     /// Handles are tried first and an exact path match is the fallback, because an entry may
     /// legitimately be <em>titled</em> something handle-shaped (<see cref="EntryHandle.Classify"/>).
-    /// An argument matching more than one entry is <see cref="CredentialFailure.Ambiguous"/>.
+    /// An argument matching more than one entry is <see cref="CredentialFailure.Ambiguous"/>. A name read from a vault carries its
+    /// UUID, so what follows reaches that entry and never another of its name.
     /// </remarks>
     bool TryResolve(
         string entryArgument,

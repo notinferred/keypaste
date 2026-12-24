@@ -360,6 +360,12 @@ public sealed partial class ApproverHandler
         }
 
         var admitted = AccessIndex.Admitted(index, exposure);
+
+        if (AccessIndex.IsAmbiguous(admitted, query))
+        {
+            return ValueTask.FromResult(new FindReply(false, [], AmbiguousRelated, true) { Refusal = AuditMethod.InvalidRequest });
+        }
+
         var found = AccessIndex.Find(admitted, query, AccessIndex.MaximumResults + 1);
         List<FoundAccess> kept = [.. found.Take(AccessIndex.MaximumResults)];
 
@@ -484,7 +490,7 @@ public sealed partial class ApproverHandler
             name,
             item,
             display,
-            ApprovalGate.FieldKey(EntryHandle.For(name), Subject(request)),
+            CooldownKey(name, Subject(request)),
             client,
             ApprovalAnswer.ApprovedOnce,
             string.Empty,
@@ -505,6 +511,22 @@ public sealed partial class ApproverHandler
         _ when IsStale(failure) => Refused(AuditMethod.VaultChanged, Stale(failure, "a request")),
         _ => Refused(AuditMethod.OutOfScope, Explain(failure)),
     };
+
+    /// <summary>Why a handle more than one item the agent sees answers to is refused: the agent, not the person, knows which it was given.</summary>
+    internal const string AmbiguousHandle =
+        "more than one item answers to that handle, which was made from a name they share; search again with find_access and use the handle it gives the item you mean now, or give the item's path, so the person picks";
+
+    /// <summary>Why a search for what is related to such a handle is refused.</summary>
+    internal const string AmbiguousRelated =
+        "more than one item answers to the related_to handle, which was made from a name they share; search for the item by its name and use the handle that search gives it now";
+
+    /// <summary>How many of the items a request names the agent can see at all.</summary>
+    private int Seen(EntryExposure exposure, IReadOnlyList<AnsweringItem> items) =>
+        items.Count(item => exposure.Reach(item.Name, _source.Tags(item.Name)) != ExposureReach.None);
+
+    /// <summary>The cooldown key for one field of one item, the same whether it was named by a handle, by its path or by a run.</summary>
+    internal string CooldownKey(EntryName name, RequestSubject subject) =>
+        ApprovalGate.FieldKey(EntryHandle.For(name.Uuid is null && _source.ItemId(name) is { } item ? name with { Uuid = item } : name), subject);
 
     /// <summary>Whether the bridge lets the agent name this field of this item.</summary>
     private bool Reaches(EntryExposure exposure, EntryName name, string field) =>
@@ -627,7 +649,7 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, lacking, display) with { Item = itemId };
         }
 
-        var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(name), subject);
+        var cooldownKey = CooldownKey(name, subject);
 
         // A refusal answered a question about the field's type then; a field typed otherwise since is a new question.
         if (_askedAs.TryGetValue(cooldownKey, out var askedAs) && askedAs != decided.Type)
@@ -760,7 +782,8 @@ public sealed partial class ApproverHandler
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
-    /// there; when that leaves one, the request is decided as one naming it. Of those, the ones that hold the field are put to the person. Exactly the picked item's field is read, by its
+    /// there; when that leaves one, the request is decided as one naming it. A handle more than one of them answers to is refused
+    /// instead, since a handle stands for one item (<see cref="AmbiguousHandle"/>). Of those, the ones that hold the field are put to the person. Exactly the picked item's field is read, by its
     /// UUID, once the person allows it.
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
@@ -773,6 +796,12 @@ public sealed partial class ApproverHandler
     {
         var agent = Named(request);
         var subject = Subject(request);
+
+        if (EntryHandle.LooksLikeHandle(request.Entry) && Seen(exposure, items) > 1)
+        {
+            return Refused(AuditMethod.InvalidRequest, AmbiguousHandle);
+        }
+
         List<AnsweringItem> seen = [.. items.Where(item => Reaches(exposure, item.Name, request.Field))];
 
         List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, subject).Rule != AccessRule.Block)];
@@ -806,9 +835,9 @@ public sealed partial class ApproverHandler
 
         var shared = offered[0].Name;
         var display = EntryName.Shown(shared);
-        var cooldownKey = ApprovalGate.FieldKey(EntryHandle.For(shared), subject);
+        List<string> cooldownKeys = [.. offered.Select(item => CooldownKey(item.Name, subject)).Distinct(StringComparer.Ordinal)];
 
-        if (_gate.IsInCooldown(cooldownKey))
+        if (cooldownKeys.Any(_gate.IsInCooldown))
         {
             _narrate?.Invoke($"refused {display}: {Explain(ApprovalAnswer.Cooldown)}");
             return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display);
@@ -828,7 +857,7 @@ public sealed partial class ApproverHandler
                 always.Name,
                 always.Name.Uuid,
                 display,
-                cooldownKey,
+                CooldownKey(always.Name, subject),
                 "released without asking: the person always picks this item for that name for this agent",
                 "this pick always allowed",
                 pickedRule,
@@ -848,7 +877,7 @@ public sealed partial class ApproverHandler
                 chosen.Name,
                 chosen.Name.Uuid,
                 display,
-                cooldownKey,
+                CooldownKey(chosen.Name, subject),
                 "released without asking: the person picks this item for that name for this agent until the vault locks",
                 "this pick allowed until the vault locks",
                 chosenRule,
@@ -866,7 +895,7 @@ public sealed partial class ApproverHandler
             AlwaysLasts = lasts,
             Typed = string.Join(", ", offered.Select(item => Decide(rules, agent, item.Name, subject).Named).Distinct(StringComparer.Ordinal)),
         };
-        var pick = await _gate.AskPickingAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var pick = await _gate.AskPickingAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
         var picked = pick.Picked is { } index ? candidates[index] : null;
         var unremembered = (pick.Answer, picked, lasts) switch
         {
@@ -887,7 +916,7 @@ public sealed partial class ApproverHandler
             picked?.Name ?? shared,
             picked?.Item,
             display,
-            cooldownKey,
+            CooldownKey(picked?.Name ?? shared, subject),
             prompt.Client,
             pick.Answer,
             Lasting(pick.Answer, lasts, unremembered),

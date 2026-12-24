@@ -46,9 +46,17 @@ public sealed partial class ApproverHandler
         {
             if (!_source.TryResolve(item.Entry, out var name, out var failure))
             {
-                return failure == CredentialFailure.Ambiguous
-                    ? SetRefused(AuditMethod.OutOfScope, "more than one item answers to a name in the set; a set names each item by its handle", shown)
-                    : ForSet(Unresolved(failure), shown);
+                if (failure != CredentialFailure.Ambiguous)
+                {
+                    return ForSet(Unresolved(failure), shown);
+                }
+
+                // Only an agent that sees more than one of them is told, so an item outside what it sees is never shown to be there.
+                var several = _source.TryChoose(item.Entry, out var items, out _) && Seen(exposure, items) > 1;
+                return SetRefused(
+                    several ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope,
+                    "more than one item answers to a name in the set; search again with find_access and name each item by the handle it gives now",
+                    shown);
             }
 
             shown.Add(EntryName.Shown(name));
@@ -61,7 +69,7 @@ public sealed partial class ApproverHandler
             asked.Add((name, item.Field));
         }
 
-        if (asked.Distinct().Count() != asked.Count)
+        if (asked.DistinctBy(field => (EntryHandle.For(field.Entry), field.Field)).Count() != asked.Count)
         {
             return SetRefused(AuditMethod.InvalidRequest, "the request's items must name each field once", shown);
         }
@@ -93,7 +101,7 @@ public sealed partial class ApproverHandler
             decisions.Add(decided);
         }
 
-        List<string> cooldownKeys = [.. asked.Select(field => ApprovalGate.FieldKey(EntryHandle.For(field.Entry), field.Field)).Distinct(StringComparer.Ordinal)];
+        List<string> cooldownKeys = [.. asked.Select(field => CooldownKey(field.Entry, field.Field)).Distinct(StringComparer.Ordinal)];
 
         if (cooldownKeys.Any(_gate.IsInCooldown))
         {
@@ -145,7 +153,7 @@ public sealed partial class ApproverHandler
         var anchor = asked[0].Entry;
         var admitted = AccessIndex.Admitted(index, exposure);
 
-        if (admitted.FirstOrDefault(entry => entry.Listing.Name.Equals(anchor)) is not { } indexed)
+        if (admitted.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(anchor)) is not { } indexed)
         {
             return SetRefused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge", shown);
         }
@@ -154,7 +162,7 @@ public sealed partial class ApproverHandler
 
         foreach (var (entry, _) in asked)
         {
-            if (!entry.Equals(anchor) && !links.Any(link => link.Name.Equals(entry)))
+            if (!entry.IsSameItem(anchor) && !links.Any(link => link.Name.IsSameItem(entry)))
             {
                 var reason = $"{EntryName.Shown(entry)} is not linked to {shown[0]}, the set's first item, as find_access links items";
                 _narrate?.Invoke($"refused a set: {reason}");
@@ -177,7 +185,7 @@ public sealed partial class ApproverHandler
             for (var index = 0; index < asked.Count; index++)
             {
                 var (entry, field) = asked[index];
-                var key = ApprovalGate.FieldKey(EntryHandle.For(entry), field);
+                var key = CooldownKey(entry, field);
 
                 if (Retyped(entry, field, decisions[index], shown[index]) is { } retyped)
                 {

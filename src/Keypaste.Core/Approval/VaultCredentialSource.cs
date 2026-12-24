@@ -242,12 +242,12 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         {
             var byHandle = Single(
                 entries,
-                entry => string.Equals(EntryHandle.For(EntryName.Of(entry)), entryArgument, StringComparison.Ordinal),
+                entry => EntryHandle.Names(entryArgument, Named(entry)),
                 out failure);
 
             if (byHandle is not null)
             {
-                name = EntryName.Of(byHandle);
+                name = Named(byHandle);
                 return true;
             }
 
@@ -267,9 +267,12 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             return false;
         }
 
-        name = EntryName.Of(byPath);
+        name = Named(byPath);
         return true;
     }
+
+    /// <summary>An entry's name with its UUID, so what is decided and read next is that item and never another of its name.</summary>
+    private static EntryName Named(VaultEntry entry) => EntryName.Of(entry) with { Uuid = entry.Uuid };
 
     /// <inheritdoc/>
     public bool TryChoose(string entryArgument, out IReadOnlyList<AnsweringItem> items, out CredentialFailure failure)
@@ -284,7 +287,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
         }
 
         List<VaultEntry> named = EntryHandle.LooksLikeHandle(entryArgument)
-            ? [.. entries.Where(entry => string.Equals(EntryHandle.For(EntryName.Of(entry)), entryArgument, StringComparison.Ordinal))]
+            ? [.. entries.Where(entry => EntryHandle.Names(entryArgument, Named(entry)))]
             : [];
 
         if (named.Count == 0)
@@ -292,7 +295,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             named = [.. entries.Where(entry => string.Equals(entry.Path, entryArgument, StringComparison.Ordinal))];
         }
 
-        items = [.. named.Where(entry => entry.Uuid is not null).Select(entry => new AnsweringItem(EntryName.Of(entry) with { Uuid = entry.Uuid }, entry.Username, entry.Url))];
+        items = [.. named.Where(entry => entry.Uuid is not null).Select(entry => new AnsweringItem(Named(entry), entry.Username, entry.Url))];
         return true;
     }
 
@@ -313,7 +316,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
             }
 
             vault.ReadSavedIndex(showsUsername: false, showsLinkedHosts: false, out var index);
-            var listed = index?.FirstOrDefault(entry => entry.Listing.Name == name && (name.Uuid is null || string.Equals(entry.Listing.Name.Uuid, name.Uuid, StringComparison.Ordinal)))?.Listing;
+            var listed = index?.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(name))?.Listing;
 
             if (listed is null)
             {
@@ -322,7 +325,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
             var custom = vault.Fields(name)?.Any(held => string.Equals(held.Name, field, StringComparison.Ordinal)) == true;
 
-            // A listing names a custom field that is empty, unlike a standard one.
+            // A listing leaves out a custom field whose type never leaves, which the item still holds.
             if (custom ? !vault.IsFieldEmpty(name, field) : listed.Fields.Contains(field, StringComparer.Ordinal))
             {
                 return true;
@@ -366,8 +369,8 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
 
         // Looked up by name rather than carried over from TryResolve, because the vault can be
         // edited while the human is deciding, and the entry they approved is the one identified by
-        // name — not a position in a list read before they answered. One the person picked from several
-        // is the item with its UUID, and only while it still has the name they saw.
+        // name — not a position in a list read before they answered. A name carrying a UUID is that item
+        // alone, and only while it still has the name they saw.
         var entry = Single(
             entries,
             candidate => string.Equals(candidate.GroupPath, name.GroupPath, StringComparison.Ordinal)

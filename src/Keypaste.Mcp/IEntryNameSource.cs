@@ -50,6 +50,9 @@ internal enum VaultAvailability
 
     /// <summary>No process holding the vault could be reached.</summary>
     NoApprover = 8,
+
+    /// <summary>The owner refused the search as asked, and its reason says what to ask instead.</summary>
+    Invalid = 9,
 }
 
 /// <summary>What the vault had to say when asked for its entry names or searched.</summary>
@@ -99,6 +102,7 @@ internal sealed record EntryNameListing(
         VaultAvailability.Changed => AuditMethod.VaultChanged,
         VaultAvailability.Cancelled => AuditMethod.Cancelled,
         VaultAvailability.NoApprover => AuditMethod.NoApprover,
+        VaultAvailability.Invalid => AuditMethod.InvalidRequest,
         VaultAvailability.Failed or VaultAvailability.Unrecorded => AuditMethod.Failed,
         _ => throw new InvalidOperationException("a vault that was read refused nothing"),
     };
@@ -283,6 +287,11 @@ internal sealed class ApproverEntryNameSource(ApproverConnection approver, Serve
                 Session = answer.Session,
                 Recorded = true,
             };
+        }
+
+        if (answer.Refusal == AuditMethod.InvalidRequest)
+        {
+            return new EntryNameListing(VaultAvailability.Invalid, [], ToolText.RelatedAmbiguous, true) { Session = answer.Session, Recorded = true };
         }
 
         return answer.VaultUnlocked

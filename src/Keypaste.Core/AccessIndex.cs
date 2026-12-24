@@ -6,7 +6,7 @@ namespace Keypaste.Core;
 /// <param name="Text">Words, each found ignoring case in a title, host, username, group, project, stage or field name, as <see cref="SearchMatcher"/> matches them.</param>
 /// <param name="Host">A host or URL, matched by its registrable domain, its own host ranked first.</param>
 /// <param name="Kind">The kind of item.</param>
-/// <param name="RelatedTo">An entry's handle as <see cref="EntryHandle.For"/> makes it, matching the items linked to that one.</param>
+/// <param name="RelatedTo">An entry's handle as <see cref="EntryHandle.For"/> makes it, matching the items linked to that one; one two entries answer to matches nothing (<see cref="AccessIndex.IsAmbiguous"/>).</param>
 /// <param name="Project">A project, matched ordinally, matching its members in any environment.</param>
 public sealed record AccessQuery(string? Text = null, string? Host = null, ItemKind? Kind = null, string? RelatedTo = null, string? Project = null)
 {
@@ -137,7 +137,7 @@ public static class AccessIndex
             return [];
         }
 
-        var related = handle is null ? null : entries.FirstOrDefault(entry => EntryHandle.For(entry.Listing.Name) == handle);
+        var related = handle is null || IsAmbiguous(entries, query) ? null : entries.FirstOrDefault(entry => EntryHandle.Names(handle, entry.Listing.Name));
 
         if (handle is not null && related is null)
         {
@@ -166,6 +166,20 @@ public static class AccessIndex
                 .Take(limit)
                 .Select(match => new FoundAccess(match.Entry, Linked(match.Entry, entries))),
         ];
+    }
+
+    /// <summary>Whether more than one entry answers to the handle a query asks for the items related to, so there is no one item to relate them to.</summary>
+    /// <param name="entries">The entries searched, which the exposure has already admitted, so an entry it leaves out is never counted.</param>
+    /// <param name="query">The query.</param>
+    /// <returns><see langword="true"/> for a handle made from a name two of the entries share.</returns>
+    public static bool IsAmbiguous(IReadOnlyList<IndexedEntry> entries, AccessQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(query);
+
+        return !string.IsNullOrWhiteSpace(query.RelatedTo)
+            && query.RelatedTo.Trim() is var handle
+            && entries.Where(entry => EntryHandle.Names(handle, entry.Listing.Name)).Skip(1).Any();
     }
 
     /// <summary>The projects the items found are members of, each with the environments and the count of its members among <paramref name="entries"/>.</summary>

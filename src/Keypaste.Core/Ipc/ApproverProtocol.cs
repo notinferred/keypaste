@@ -574,13 +574,14 @@ public static partial class ApproverProtocol
                 if (element.ValueKind != JsonValueKind.Object
                     || !TryString(element, "group", out var group)
                     || !TryString(element, "title", out var title)
+                    || !TryItemHandle(element, out var handle)
                     || !TryFieldRows(element, out var fields, out var types)
                     || !TryStrings(element, "tags", out var tags))
                 {
                     return false;
                 }
 
-                decoded.Add(new ListedEntry(new EntryName(group, title), fields, tags) { Types = types });
+                decoded.Add(new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types });
             }
 
             reply = new NamesReply(

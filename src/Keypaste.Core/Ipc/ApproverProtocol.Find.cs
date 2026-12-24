@@ -157,6 +157,7 @@ public static partial class ApproverProtocol
         if (row.ValueKind != JsonValueKind.Object
             || !TryString(row, "group", out var group)
             || !TryString(row, "title", out var title)
+            || !TryItemHandle(row, out var handle)
             || !TryInteger(row, "kind", out var kind)
             || !Enum.IsDefined((ItemKind)kind)
             || !TryOptionalString(row, "origin", out var originText)
@@ -178,6 +179,7 @@ public static partial class ApproverProtocol
             if (link.ValueKind != JsonValueKind.Object
                 || !TryString(link, "group", out var linkGroup)
                 || !TryString(link, "title", out var linkTitle)
+                || !TryItemHandle(link, out var linkHandle)
                 || !TryOptionalString(link, "site", out var site)
                 || !TryStrings(link, "projects", out var projects)
                 || !TryOptionalBoolean(link, "same_account", out var sameAccount)
@@ -187,7 +189,7 @@ public static partial class ApproverProtocol
                 return false;
             }
 
-            linked.Add(new AccessLink(new EntryName(linkGroup, linkTitle), site, projects)
+            linked.Add(new AccessLink(new EntryName(linkGroup, linkTitle) { Handle = linkHandle }, site, projects)
             {
                 SameAccount = sameAccount,
                 References = references,
@@ -195,7 +197,7 @@ public static partial class ApproverProtocol
             });
         }
 
-        var listing = new ListedEntry(new EntryName(group, title), fields, tags) { Types = types };
+        var listing = new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types };
         found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked);
         return true;
     }
@@ -272,6 +274,10 @@ public static partial class ApproverProtocol
         kind = (ItemKind)number;
         return true;
     }
+
+    /// <summary>A row's item handle: absent, as an owner from before items had their own sends it, reads as null, and one present must be a handle.</summary>
+    private static bool TryItemHandle(JsonElement row, out string? handle) =>
+        TryOptionalString(row, "handle", out handle) && (handle is null || EntryHandle.LooksLikeHandle(handle));
 
     /// <summary>An optional string: absent reads as null, and one present must be a string.</summary>
     private static bool TryOptionalString(JsonElement root, string name, out string? value)

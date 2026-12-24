@@ -91,7 +91,7 @@ public sealed class SessionItemChanger
         {
             return failure switch
             {
-                CredentialFailure.Ambiguous => Refused(AuditMethod.InvalidRequest, "more than one item answers to that path; name the item by its handle"),
+                CredentialFailure.Ambiguous => Refused(AuditMethod.InvalidRequest, "more than one item answers to that handle or path; name the item by the handle find_access gives it now"),
                 CredentialFailure.VaultLocked => Refused(AuditMethod.VaultLocked, "no vault is unlocked"),
                 CredentialFailure.NotFound => Refused(AuditMethod.OutOfScope, "no item answers to that handle or path"),
                 _ => Refused(AuditMethod.VaultChanged, "the vault could not be read as its file holds it"),

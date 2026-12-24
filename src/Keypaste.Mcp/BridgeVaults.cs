@@ -30,6 +30,7 @@ internal sealed record VaultAnswer(VaultRoute Route, EntryNameListing Listing)
         VaultAvailability.Changed => "changed",
         VaultAvailability.Unrecorded => "not recorded",
         VaultAvailability.NoSession => "not reached",
+        VaultAvailability.Invalid => "not searched, since more than one item answers to that handle",
         _ => "not answering",
     };
 }
@@ -323,8 +324,8 @@ internal sealed class BridgeVaults : IAsyncDisposable
         "more than one vault this bridge serves could hold the item",
         ToolText.VaultAmbiguous(routes.Select(route => route.Vault?.Name).OfType<string>()));
 
-    /// <summary>How a request may name an item: by its handle or by its path.</summary>
-    private static IEnumerable<string> Keys(EntryName name) => [EntryHandle.For(name), PathOf(name)];
+    /// <summary>How a request may name an item: by its handle, by the handle its name alone made before, or by its path.</summary>
+    private static IEnumerable<string> Keys(EntryName name) => [EntryHandle.For(name), EntryHandle.OfName(name), PathOf(name)];
 
     /// <summary>An item's path as a request gives it: its group and title, or its title alone in the root group.</summary>
     internal static string PathOf(EntryName name) => name.GroupPath.Length == 0 ? name.Title : $"{name.GroupPath}/{name.Title}";

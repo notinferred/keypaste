@@ -135,7 +135,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
                 : candidate.GroupPath + "/" + candidate.Title;
 
             if (string.Equals(path, entryArgument, StringComparison.Ordinal)
-                || string.Equals(EntryHandle.For(candidate), entryArgument, StringComparison.Ordinal))
+                || EntryHandle.Names(entryArgument, candidate.Uuid is null ? candidate with { Uuid = ItemId(candidate) } : candidate))
             {
                 name = candidate;
                 failure = CredentialFailure.None;

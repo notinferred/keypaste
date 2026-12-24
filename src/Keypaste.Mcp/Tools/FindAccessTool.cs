@@ -196,7 +196,7 @@ internal sealed class FindAccessTool(
     private AccessLink? Linked(IndexedEntry entry, AccessLink link, List<IndexedEntry> entries)
     {
         List<string> projects = [.. link.Projects.Intersect(entry.Projects, StringComparer.Ordinal)];
-        var other = entries.FirstOrDefault(each => !ReferenceEquals(each, entry) && each.Listing.Name == link.Name);
+        var other = entries.FirstOrDefault(each => !ReferenceEquals(each, entry) && each.Listing.Name.IsSameItem(link.Name));
 
         if (other is null && !options.Exposure.ReachesWithoutTags(link.Name, projects))
         {

@@ -58,6 +58,31 @@ public sealed class EntryHandleTests
         Assert.NotEqual(EntryHandle.For(slashInTitle), EntryHandle.For(nestedGroup));
     }
 
+    /// <summary>The expected value is <c>shasum -a 256</c>'s, for the reason the names' are independent.</summary>
+    [Theory]
+    [InlineData("env/billing", "STRIPE_KEY")]
+    [InlineData("archive", "Old Stripe key")]
+    public void AnItemsHandle_IsItsUuids_WhateverItIsCalled(string group, string title)
+    {
+        Assert.Equal("k2_cd6c1f7d1dc6717d", EntryHandle.For(new EntryName(group, title) { Uuid = "0123456789ABCDEF0123456789ABCDEF" }));
+        Assert.Equal("k2_cd6c1f7d1dc6717d", EntryHandle.For(new EntryName(group, title) { Uuid = "0123456789abcdef0123456789abcdef" }));
+        Assert.Equal("k2_cd6c1f7d1dc6717d", EntryHandle.For(new EntryName(group, title) { Handle = "k2_cd6c1f7d1dc6717d" }));
+    }
+
+    [Fact]
+    public void ANamesHandle_AnswersToEveryItemOfThatName_AndAnItemsToItAlone()
+    {
+        var first = new EntryName("env/billing", "STRIPE_KEY") { Uuid = new string('A', 32) };
+        var second = first with { Uuid = new string('B', 32) };
+
+        Assert.All([first, second], item => Assert.True(EntryHandle.Names("k1_385cd57ab277d5e7", item)));
+        Assert.True(EntryHandle.Names(EntryHandle.For(first), first));
+        Assert.False(EntryHandle.Names(EntryHandle.For(first), second));
+        Assert.False(first.IsSameItem(second));
+        Assert.True(first.IsSameItem(new EntryName("env/billing", "STRIPE_KEY")));
+        Assert.Equal(first, second);
+    }
+
     [Fact]
     public void TheSeparatorCannotBeForgedByConcatenation()
     {
@@ -104,7 +129,8 @@ public sealed class EntryHandleTests
     [InlineData("k1_0123456789ABCDEF", false)]
     [InlineData("k1_0123456789abcde", false)]
     [InlineData("k1_0123456789abcdef0", false)]
-    [InlineData("k2_0123456789abcdef", false)]
+    [InlineData("k2_0123456789abcdef", true)]
+    [InlineData("k3_0123456789abcdef", false)]
     [InlineData("0123456789abcdef", false)]
     [InlineData("k1_0123456789abcdeg", false)]
     [InlineData("", false)]

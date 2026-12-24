@@ -97,6 +97,7 @@ internal sealed class NameRow(ListedEntry entry)
 {
     public string Group => entry.Name.GroupPath;
     public string Title => entry.Name.Title;
+    public string? Handle => EntryHandle.OfItem(entry.Name);
     public IEnumerable<ListedFieldRow> Fields => ListedFieldRow.Of(entry);
     public IReadOnlyList<string> Tags => entry.Tags;
 
@@ -154,6 +155,7 @@ internal sealed class FoundRow(FoundAccess found)
 {
     public string Group => found.Entry.Listing.Name.GroupPath;
     public string Title => found.Entry.Listing.Name.Title;
+    public string? Handle => EntryHandle.OfItem(found.Entry.Listing.Name);
     public int Kind => (int)found.Entry.Kind;
     public string? Origin => found.Entry.Origin?.ToString();
     public string? Username => found.Entry.Username;
@@ -168,6 +170,7 @@ internal sealed class LinkRow(AccessLink link)
 {
     public string Group => link.Name.GroupPath;
     public string Title => link.Name.Title;
+    public string? Handle => EntryHandle.OfItem(link.Name);
     public string? Site => link.Site;
     public IReadOnlyList<string> Projects => link.Projects;
     public bool SameAccount => link.SameAccount;

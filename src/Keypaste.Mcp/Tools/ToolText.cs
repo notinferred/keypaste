@@ -238,6 +238,13 @@ internal static class ToolText
         call was recorded in the audit log.
         """;
 
+    /// <summary>Why a search related to a handle more than one item answers to was refused.</summary>
+    internal const string RelatedAmbiguous = """
+        keypaste: DENIED. More than one item answers to the related_to handle, which was made from a name they share.
+        Search for the item by its name and use the handle that search gives it now. Nothing was searched. This call was
+        recorded in the audit log.
+        """;
+
     /// <summary>Said when more items matched than one reply carries.</summary>
     internal const string FindIncomplete = """
         keypaste: more items match than one reply carries, so these are only the best of them. Narrow the search,
@@ -429,7 +436,7 @@ internal static class ToolText
     /// <summary>Why a change keypaste will not put to the person was refused, such as a delete of an item this agent did not create.</summary>
     internal const string ItemChangeRefused = """
         keypaste: DENIED. keypaste does not put this change to the user: the item may already carry it,
-        the vault's Trash may be off, more than one item may have that path, so name it by its handle, or,
+        the vault's Trash may be off, more than one item may answer to that handle or path, so name it by the handle find_access gives it now, or,
         for delete, the item is not one you created through request_save under this agent label. Nothing
         was changed. This call was recorded in the audit log.
         """;
