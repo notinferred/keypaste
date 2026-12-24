@@ -103,6 +103,11 @@ public sealed class KeyDerivationStrengthTests : IDisposable
         Assert.NotEmpty(reopened.ReadEntries());
     }
 
+    /// <summary>It prints its parts, not Strengthened, which is one of these as well and would print another without end.</summary>
+    [Fact]
+    public void A_key_derivation_prints_its_function_and_costs() =>
+        Assert.Equal("VaultKeyDerivation { Function = Argon2id, Iterations = 10, Memory = 65536, Parallelism = 2 }", new VaultKeyDerivation(KeyDerivationFunction.Argon2id, 10, 65536, 2).ToString());
+
     [Fact]
     public void A_vault_at_keypastes_cost_is_left_as_it_is()
     {

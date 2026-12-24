@@ -89,12 +89,6 @@ internal sealed class SuppliedValueOwner : IDisposable
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
         }
 
-        if (!apply(Vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        Vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(Vault, apply);
     }
 }

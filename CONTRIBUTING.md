@@ -148,6 +148,8 @@ Restore with `dotnet restore --locked-mode`. Don't pass `-r`: the lock files rec
 
 A dependency or `RuntimeIdentifiers` change regenerates the lock files with `dotnet restore --force-evaluate` over `keypaste.slnx`, `keypaste.app.slnx` and the consistency project.
 
+An Avalonia update can also change how the whole app looks on macOS, since a library built with a newer SDK gives keypaste that SDK's look: compare pictures of the app before and after, then take it.
+
 ## Pushing a branch
 
 Work on a branch, commit, and run `bash scripts/verify.sh prepush`, which records the commit it passed at. `bash scripts/dev.sh` names prepush when it has not passed at the commit it pushes, and never runs it. It pushes a release branch and follows the `ci` run the push starts, which runs every job [the plan](#the-plan) says the whole release can affect, on every runner ([Every run](#ci)); on a task branch, whose push starts no run, it refuses at once. It prints each job as it finishes and stops at the first failure with that job's log and [ci-verdict.sh](scripts/ci-verdict.sh)'s label for it: the command that reruns it, or the one that reproduces it. `--wait` waits for every job instead. It opens no pull request. It follows only a run created after its own push, and refuses when origin already holds the commit or the branch is not a release branch, since ci runs on no other branch's push. GitHub can deliver a push event minutes late, so `dev.sh` waits up to 30 minutes for the run to appear and says so while it waits; it follows the run for up to 90 minutes, and stops after 5 failed `gh` calls in a row with the error. A wait that runs out exits 2 with the run's address.

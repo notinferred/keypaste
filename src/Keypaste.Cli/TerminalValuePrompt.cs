@@ -1,4 +1,5 @@
 using Keypaste.Cli.Commands;
+using Keypaste.Cli.Prompting;
 using Keypaste.Core;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
@@ -109,7 +110,12 @@ internal static class TerminalValuePrompt
                 }
             }
 
-            using var secret = context.Prompt.ReadSecret(EditLines.Ask(context, $"{variable} (hidden): "));
+            using var secret = context.Prompt.ReadNewSecret(EditLines.Ask(context, $"{variable} (hidden): "), out var problem);
+
+            if (problem == SecretProblem.SeveralLines)
+            {
+                return new Answered([], wrote, $"more lines were pasted for {variable} than this prompt reads (keypaste project set --value-file saves a value of several lines)");
+            }
 
             if (secret is not { Length: > 0 })
             {

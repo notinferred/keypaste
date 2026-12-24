@@ -328,7 +328,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal(PairingCheck.Unknown, pairings.Verify([other], "laptop", BrowserIdentity.ChromeWebStore, _key, out _));
         Assert.Equal(PairingCheck.Valid, pairings.Verify([other, _vault], "laptop", BrowserIdentity.ChromeWebStore, _key, out _));
 
-        besides.Add(new PairingVault(other, edit => Saving(other, edit)));
+        besides.Add(new PairingVault(other, edit => OwnersWrite.To(other, edit)));
         await using var link = await owner.AttachAsync(BrowserIdentity.ChromeWebStore);
         Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check("laptop", _key), Token))?.Outcome);
 
@@ -859,18 +859,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
     }
 
     private AgentSave Write(SessionLifetime asked, Func<Vault, bool> apply) =>
-        !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : Saving(_vault, apply);
-
-    private static AgentSave Saving(Vault vault, Func<Vault, bool> apply)
-    {
-        if (!apply(vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        vault.Save();
-        return AgentSave.Saved;
-    }
+        !ReferenceEquals(asked, _lifetime) || !_lifetime.IsLive ? new AgentSave(AgentSaveOutcome.Locked, "the vault is locked") : OwnersWrite.To(_vault, apply);
 
     /// <summary>An owner of the test's vault on its own pipe, pairing through <see cref="SessionBrowsers"/>.</summary>
     private sealed class Owner : IAsyncDisposable
@@ -946,7 +935,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
             _path = Path.Combine(test._directory, name + ".kdbx");
             _vault = ClaimedVault.Create(_path, _master);
             _vault.Save();
-            Pairing = new PairingVault(_vault, edit => Saving(_vault, edit));
+            Pairing = new PairingVault(_vault, edit => OwnersWrite.To(_vault, edit));
         }
 
         internal SessionLifetime Lifetime { get; } = new("session-acme");
@@ -967,7 +956,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 Lifetime,
                 _test._fixture.Gate,
                 lifetime => ReferenceEquals(lifetime, Lifetime) && lifetime.IsLive ? _vault : null,
-                (_, edit) => Saving(_vault, edit),
+                (_, edit) => OwnersWrite.To(_vault, edit),
                 () => _test._log.Log,
                 owner.Pairings,
                 _test._fixture.Clock,

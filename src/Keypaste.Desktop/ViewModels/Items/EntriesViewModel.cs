@@ -29,7 +29,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, IHoldsDraft
 {
     private readonly AppVaultSession _session;
-    private readonly IReadOnlyList<AppVaultSession> _alsoListed;
+    private IReadOnlyList<AppVaultSession> _alsoListed;
     private readonly Func<AppVaultSession, string> _titleOf;
     private readonly ClipboardCountdown _clipboard;
 
@@ -189,11 +189,53 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Whether the list holds the items of several vaults, as Favorites, Shared with me and a search of All vaults do, each row naming its vault.</summary>
     internal bool ListsSeveralVaults => _alsoListed.Count > 0;
 
+    /// <summary>The vault the list is of, whose items come first and which New item adds to.</summary>
+    internal AppVaultSession Home => _session;
+
     /// <summary>The vaults whose items the list holds, this one first.</summary>
     private IEnumerable<AppVaultSession> ListedVaults => [_session, .. _alsoListed];
 
     /// <summary>The vaults whose items the list holds, this one first, which a lock of any of them makes the shell read again.</summary>
     internal IReadOnlyList<AppVaultSession> Vaults => [.. ListedVaults];
+
+    /// <summary>Lists other vaults beside this one from now on, reading the list again and leaving an open form as it is typed.</summary>
+    /// <param name="others">The unlocked vaults to list after this one.</param>
+    internal void ListBeside(IReadOnlyList<AppVaultSession> others)
+    {
+        ArgumentNullException.ThrowIfNull(others);
+
+        foreach (var listed in _alsoListed)
+        {
+            listed.Edited -= OnVaultEdited;
+            listed.Used -= OnUsed;
+        }
+
+        _alsoListed = [.. others.Where(other => !ReferenceEquals(other, _session))];
+
+        foreach (var listed in _alsoListed)
+        {
+            listed.Edited += OnVaultEdited;
+            listed.Used += OnUsed;
+        }
+
+        if (_undo is { Vault.IsUnlocked: false })
+        {
+            Offer(null, null);
+        }
+
+        OnPropertyChanged(nameof(ListsSeveralVaults));
+
+        if (Detail is not { IsEditing: true })
+        {
+            Reload();
+            return;
+        }
+
+        // The edited item can be renamed or gone in what the list now reads, which its pane takes in once the edit closes.
+        ReadRows();
+        ApplyActivity();
+        _changeHeldOff = true;
+    }
 
     /// <summary>The vault a row's item is in.</summary>
     private AppVaultSession SessionOf(EntryRow row) => row.Vault ?? _session;
@@ -568,7 +610,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ShowsPlaceholder));
                 // Disposed on the way out, not left to a collection: it holds a username, a URL and
                 // a notes field read from an open vault, and the lock has to mean something.
-                previous?.Dispose();
+                LetGo(previous);
             }
         }
     }
@@ -652,6 +694,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 if (value is not null)
                 {
                     value.PropertyChanged += OnNewItemChanged;
+                    value.Created = created => ShowCreated(value, created);
                 }
 
                 _newRow = null;
@@ -669,9 +712,86 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 ConfirmAddCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
                 DuplicateCommand.NotifyCanExecuteChanged();
-                old?.Dispose();
+
+                LetGo(old);
             }
         }
+    }
+
+    private bool _handsOver;
+    private bool _disposed;
+
+    /// <summary>The form open over the list, New item or the open item's Edit, or null.</summary>
+    internal IItemForm? OpenForm => (IItemForm?)_newItem ?? (Detail is { IsEditing: true } editing ? editing : null);
+
+    /// <summary>Keeps a form left while it is being saved, so a save that fails brings it back; none closes it at once.</summary>
+    internal Action<IItemForm>? KeepUntilSaved { get; init; }
+
+    // Closed, a form or a pane drops what it holds, unless another screen shows it next or its save may still need it.
+    private void LetGo(IItemForm? form)
+    {
+        if (form is null || _handsOver)
+        {
+            return;
+        }
+
+        if (KeepUntilSaved is { } keep && form is { IsWriting: true, IsLockedOut: false })
+        {
+            keep(form);
+        }
+        else
+        {
+            form.Dispose();
+        }
+    }
+
+    /// <summary>Lets go of the open form with what is typed in it, for <see cref="TakeOver"/> to show on the screen that replaces this one; null where another vault's lock would lose nothing.</summary>
+    internal IItemForm? HandOver()
+    {
+        if (OpenForm is not { OutlivesAnotherVaultsLock: true } form)
+        {
+            return null;
+        }
+
+        _handsOver = true;
+
+        if (IsAdding)
+        {
+            NewItem = null;
+        }
+        else
+        {
+            Select(null);
+        }
+
+        _handsOver = false;
+        return form;
+    }
+
+    /// <summary>Whether the form can show beside this list: New item only in the vault it adds to, an Edit in any the list holds.</summary>
+    internal bool CanShow(IItemForm form) => form is NewItemViewModel ? ReferenceEquals(form.SavesIn, _session) : ListedVaults.Contains(form.SavesIn);
+
+    /// <summary>Shows a form another screen handed over, or one whose save failed after it was left, as it was typed.</summary>
+    internal void TakeOver(IItemForm form)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+
+        if (form is NewItemViewModel adding)
+        {
+            adding.MoveTo(_clipboard, Toast);
+            NewItem = adding;
+            return;
+        }
+
+        var pane = (EntryDetailViewModel)form;
+        pane.MoveTo(_clipboard, message => Error = message, moved => Reselect(moved, pane.SavesIn));
+        Connect(pane, pane.SavesIn);
+        Error = null;
+        Select(pane.Name, pane.SavesIn, pane);
+        HoldInList();
+
+        // What another program or a terminal changed since the edit opened shows once it closes.
+        _changeHeldOff = true;
     }
 
     // A form being saved is not cancelled: its item may already be written, and its fields are being read.
@@ -769,7 +889,24 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         var wanted = _selection;
         var wantedVault = _selectionVault;
+        ReadRows();
 
+        if (holdsOpenItem || OpenRow is not null)
+        {
+            SelectIfListed(wanted, wantedVault);
+        }
+        else
+        {
+            Select(null);
+        }
+
+        TellPaneAboutItsName(Detail);
+        ApplyActivity();
+    }
+
+    /// <summary>Reads the list's rows again from the vaults it holds, leaving the open item's pane alone.</summary>
+    private void ReadRows()
+    {
         _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
         _sorted = null;
         OnPropertyChanged(nameof(TotalCount));
@@ -784,18 +921,6 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
         Filter();
         ApplyAttention();
-
-        if (holdsOpenItem || OpenRow is not null)
-        {
-            SelectIfListed(wanted, wantedVault);
-        }
-        else
-        {
-            Select(null);
-        }
-
-        TellPaneAboutItsName(Detail);
-        ApplyActivity();
     }
 
     /// <summary>One vault's items as the list's rows, naming the vault where the list holds several; names and times, never a value.</summary>
@@ -973,6 +1098,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>Nothing derived from the vault outlives this.</summary>
     public void Dispose()
     {
+        _disposed = true;
+
         foreach (var listed in ListedVaults)
         {
             listed.Edited -= OnVaultEdited;
@@ -1020,10 +1147,24 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, Withdraw = notice => Error = Error == notice ? null : Error, Tell = (said, saved) => ReportAttachment(said, saved, session), VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays, AskDiscard = AskDiscard, FormClosed = ShowHeldChange, ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null, OpenStage = stage => OpenStage?.Invoke(stage, session), OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice) };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays };
+        Connect(detail, session);
         TellPaneAboutItsName(detail);
-        detail.FollowSecurity(SecurityChecks?.Invoke(session));
         return detail;
+    }
+
+    /// <summary>Gives the pane what it asks of the screen it is on, which another screen gives it again when it moves there.</summary>
+    private void Connect(EntryDetailViewModel detail, AppVaultSession session)
+    {
+        var name = detail.Name;
+        detail.Withdraw = notice => Error = Error == notice ? null : Error;
+        detail.Tell = (said, saved) => ReportAttachment(said, saved, session);
+        detail.AskDiscard = AskDiscard;
+        detail.FormClosed = ShowHeldChange;
+        detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
+        detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
+        detail.OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice);
+        detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 
     /// <summary>Tells the pane whether another item has its name now, which a write elsewhere can change while it stays open.</summary>
@@ -1063,7 +1204,11 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         var row = _all.FirstOrDefault(row => row.Is(name) && SameVault(row, vault));
         Select(row?.Name, row is null ? null : SessionOf(row));
+        HoldInList();
+    }
 
+    private void HoldInList()
+    {
         if (_selection is { } selected && !Rows.Any(IsSelected))
         {
             Pin(selected, _selectionVault);
@@ -1232,11 +1377,14 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// somebody opened it. Replacing it would dispose the pane in the middle of the interaction
     /// that asked for the reload.
     /// </remarks>
-    private void Select(EntryName? name, AppVaultSession? vault = null)
+    /// <param name="name">The item, or null for none.</param>
+    /// <param name="vault">The vault it is in; the list's own when left out.</param>
+    /// <param name="pane">The item's pane from another screen, shown in place of a new one.</param>
+    private void Select(EntryName? name, AppVaultSession? vault = null, EntryDetailViewModel? pane = null)
     {
         vault = name is null ? null : vault ?? _session;
-        var moved = _selection?.Uuid != name?.Uuid || _selection != name || !ReferenceEquals(_selectionVault, vault);
-        var followed = moved && Detail is not null && _selection is { } was && was.Uuid == name?.Uuid && was.Title == name?.Title
+        var moved = pane is not null || _selection?.Uuid != name?.Uuid || _selection != name || !ReferenceEquals(_selectionVault, vault);
+        var followed = pane is null && moved && Detail is not null && _selection is { } was && was.Uuid == name?.Uuid && was.Title == name?.Title
             && ReferenceEquals(_selectionVault, vault) && !_all.Any(row => row.SharesItsUuid && row.Uuid == was.Uuid);
         _selection = name;
         _selectionVault = vault;
@@ -1253,7 +1401,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 CloseAdd();
             }
 
-            Detail = name is null ? null : Build(name, vault!);
+            Detail = name is null ? null : pane ?? Build(name, vault!);
 
             if (Detail is not null && _activity?.Current is { } picture)
             {
@@ -1332,12 +1480,29 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task ConfirmAddAsync()
     {
-        if (_newItem is not { } form || await form.CreateAsync().ConfigureAwait(true) is not { } name)
+        if (_newItem is { } form && await form.CreateAsync().ConfigureAwait(true) is { } name)
         {
+            form.Created?.Invoke(name);
+        }
+    }
+
+    private void ShowCreated(NewItemViewModel form, EntryName name)
+    {
+        var handBack = form.HandBack;
+
+        // Left while it was saving: what the person went on to stays as it is.
+        if (_disposed || !ReferenceEquals(form, _newItem))
+        {
+            if (!_disposed)
+            {
+                ShowChangeFromElsewhere();
+            }
+
+            SaySaved(name);
+            SayTypesUnrecorded(form);
+            handBack?.Invoke();
             return;
         }
-
-        var handBack = form.HandBack;
 
         NewItem = null;
         Error = null;
@@ -1347,17 +1512,22 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         // An item of a kind its place does not list is not in view to select.
         if (Selected is null)
         {
-            Toast?.Invoke($"Saved {EntryNameSanitizer.Sanitize(name.Title).Text} in {VaultTitle}.", ToastTone.Success);
+            SaySaved(name);
         }
 
         ShowHeldChange();
+        SayTypesUnrecorded(form);
+        handBack?.Invoke();
+    }
 
+    private void SaySaved(EntryName name) => Toast?.Invoke($"Saved {EntryNameSanitizer.Sanitize(name.Title).Text} in {VaultTitle}.", ToastTone.Success);
+
+    private void SayTypesUnrecorded(NewItemViewModel form)
+    {
         if (form.TypesUnrecorded is { } unrecorded)
         {
             Toast?.Invoke(unrecorded, ToastTone.Warning);
         }
-
-        handBack?.Invoke();
     }
 
     private async Task DeleteOrAskAsync()
@@ -1440,7 +1610,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             return;
         }
 
-        var write = await (last.Vault ?? _session).WriteOrTakeBackAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
+        var write = await (last.Vault ?? _session).WriteAsync(last.Reverse, reversed => reversed).ConfigureAwait(true);
 
         if (write.Problem("undo this again") is { } problem)
         {

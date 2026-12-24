@@ -3,8 +3,11 @@ using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
-/// <summary>An item whose open edit a lock dropped: its name as people read it, and where to open it again after the unlock; never a value.</summary>
-internal sealed record DroppedEdit(string Item, string ItemUuid, string VaultKey)
+/// <summary>
+/// An item whose open edit a lock dropped: its name as people read it, and where to open it again after the unlock; never a value. A new item
+/// has neither, since nothing typed for it outlives the lock.
+/// </summary>
+internal sealed record DroppedEdit(string? Item, string? ItemUuid, string VaultKey)
 {
     // A lock can close the pane before a queued save answers. Only the outcome crosses that boundary.
     internal bool? Saved { get; set; } = false;
@@ -14,6 +17,6 @@ internal sealed record DroppedEdit(string Item, string ItemUuid, string VaultKey
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        return session.Identity?.Key == VaultKey ? session.Read(vault => vault.EntryNameOf(ItemUuid), null) : null;
+        return ItemUuid is { } uuid && session.Identity?.Key == VaultKey ? session.Read(vault => vault.EntryNameOf(uuid), null) : null;
     }
 }

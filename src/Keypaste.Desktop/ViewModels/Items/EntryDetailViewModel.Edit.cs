@@ -1,5 +1,8 @@
 using Keypaste.Core;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Shell;
 
 namespace Keypaste.Desktop.ViewModels.Items;
 
@@ -145,11 +148,48 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>Whether the website row shows: it holds one, or the item's kind uses one.</summary>
     internal bool ShowsUrlRow => HasUrl || Uses(NewItemField.Url);
 
-    /// <summary>The item whose changes a lock is about to drop, never a value; null while no edit holds a change.</summary>
-    internal DroppedEdit? EditDroppedByLock => _unlock is { IsLive: false } ? EditIfClosed : null;
+    /// <inheritdoc/>
+    public AppVaultSession SavesIn => _session;
 
-    // Replacing the shell for a different vault's lock may close this pane too.
-    internal DroppedEdit? EditIfClosed => _savingEdit ?? (EditDraft() is not null ? EditIdentity : null);
+    /// <inheritdoc/>
+    public string? UnsavedChanges => EditDraft();
+
+    /// <inheritdoc/>
+    public bool IsWriting => IsEditing && IsSaving && SaveCommand.IsRunning;
+
+    /// <inheritdoc/>
+    public bool IsLockedOut => _unlock is not { IsLive: true };
+
+    /// <inheritdoc/>
+    public DroppedEdit? DraftIfClosed => _savingEdit ?? (EditDraft() is not null ? EditIdentity : null);
+
+    // Set while the edit waits off the screen for its save.
+    private Action<bool>? _saveEnded;
+
+    /// <inheritdoc/>
+    public void WaitOffScreen(Action<string, ToastTone> say, Action<bool> saveEnded)
+    {
+        CloseGenerator();
+        _saveEnded = saveEnded;
+        Report = message =>
+        {
+            if (message is not null)
+            {
+                say(message, ToastTone.Warning);
+            }
+        };
+    }
+
+    /// <summary>Follows the pane to the screen that shows it now, whose clipboard and notices it uses from then on.</summary>
+    internal void MoveTo(ClipboardCountdown clipboard, Action<string?> report, Action<EntryName> restored)
+    {
+        CloseGenerator();
+        _clipboard = clipboard;
+        _restored = restored;
+        Report = report;
+        _saveEnded = null;
+        ReadGeneratedPasswords();
+    }
 
     private DroppedEdit? EditIdentity => _vaultKey is not null && _uuid is not null
         ? new DroppedEdit(DisplayTitle, _uuid, _vaultKey)
@@ -403,7 +443,7 @@ internal sealed partial class EntryDetailViewModel
     private RelayCommand<EntryFieldRow>? _deleteField;
 
     /// <summary>How the screen offers Undo for a field this pane deleted: the notice's words, and the write that puts the item back as it was.</summary>
-    internal Action<string, Func<Vault, bool>>? OfferUndo { get; init; }
+    internal Action<string, Func<Vault, bool>>? OfferUndo { get; set; }
 
     /// <summary>The write that undoes a field's deletion: the item's newest revision, the one the deletion kept, made current again.</summary>
     private static Func<Vault, bool> PutBackField(EntryName item) => vault =>

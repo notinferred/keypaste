@@ -836,10 +836,10 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        // Closing the window quits unless the app stays in the tray, so it asks about a received share as Quit does.
+        // Closing the window quits unless the app stays in the tray, so it asks about a received share, a new item and an edit as Quit does.
         if (_preferences?.StaysInTray != true)
         {
-            e.Cancel = AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow);
+            e.Cancel = AskedBeforeQuitting(QuitNow);
             return;
         }
 
@@ -948,10 +948,10 @@ internal sealed partial class App : Application, IDisposable
         _ = _vaults?.LockAllAsync(VaultLockReason.Manual);
     }
 
-    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again is asked about first, in the window.</summary>
+    /// <summary>Quit, from a menu, the tray or the Dock: a received share that will not open again, or a new item or an edit not saved, is asked about first, in the window.</summary>
     private void Quit()
     {
-        if (AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow))
+        if (AskedBeforeQuitting(QuitNow))
         {
             return;
         }
@@ -968,7 +968,7 @@ internal sealed partial class App : Application, IDisposable
             QuitNow();
         }
 
-        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go, () => _updates?.StayedOpen()))
+        if (!AskedBeforeQuitting(Go, () => _updates?.StayedOpen()))
         {
             Go();
         }
@@ -1029,7 +1029,7 @@ internal sealed partial class App : Application, IDisposable
             QuitNow();
         }
 
-        if (!AskedBeforeDroppingShare(ShareLeave.Quit, Go, stayed))
+        if (!AskedBeforeQuitting(Go, stayed))
         {
             Go();
         }
@@ -1117,6 +1117,29 @@ internal sealed partial class App : Application, IDisposable
     private bool AskedBeforeDroppingShare(ShareLeave leave, Action then, Action? stayed = null)
     {
         if (_shell?.AsksBeforeDroppingShare(leave, then, stayed) != true)
+        {
+            return false;
+        }
+
+        OpenWindow();
+        return true;
+    }
+
+    // A share first, whose question ends in leaving; a form typed in the window behind it is then asked about in turn.
+    private bool AskedBeforeQuitting(Action then, Action? stayed = null) =>
+        AskedBeforeDroppingShare(ShareLeave.Quit, () => AskThenQuit(then, stayed), stayed) || AskedBeforeDroppingForm(then, stayed);
+
+    private void AskThenQuit(Action then, Action? stayed)
+    {
+        if (!AskedBeforeDroppingForm(then, stayed))
+        {
+            then();
+        }
+    }
+
+    private bool AskedBeforeDroppingForm(Action then, Action? stayed)
+    {
+        if (_shell?.AsksBeforeDroppingForm(then, stayed) != true)
         {
             return false;
         }
@@ -1318,8 +1341,8 @@ internal sealed partial class App : Application, IDisposable
     {
         ArgumentNullException.ThrowIfNull(e);
 
-        // A quit the system asked for, such as the Dock's, asks about a received share as Quit does; the person's Quit already asked.
-        if (!_quitting && !_shuttingDown && AskedBeforeDroppingShare(ShareLeave.Quit, QuitNow))
+        // A quit the system asked for, such as the Dock's, asks about a received share, a new item and an edit as Quit does; the person's Quit already asked.
+        if (!_quitting && !_shuttingDown && AskedBeforeQuitting(QuitNow))
         {
             e.Cancel = true;
             return;
@@ -1412,11 +1435,19 @@ internal sealed partial class App : Application, IDisposable
             {
                 if (ReferenceEquals(sender, shell.Anchor))
                 {
-                    shell.RememberDroppedEdit(replacing: true);
+                    var handed = shell.HandOver();
+                    shell.RememberDroppedEdit();
                     var copies = shell.Toasts.SavedCopies;
                     KeepWindowLayout();
                     ShowShell(open, LockMessage(reason));
-                    _shell?.ShowVaultOf(shell.Anchor);
+
+                    _shell?.TakeOver(handed);
+
+                    if (handed.Form is null)
+                    {
+                        _shell?.ShowVaultOf(shell.Anchor);
+                    }
+
                     foreach (var copy in copies)
                     {
                         if (vaults.Unlocked.Any(vault => vault.Session.Identity?.Key == copy.VaultKey))
@@ -1541,7 +1572,7 @@ internal sealed partial class App : Application, IDisposable
         // nothing derived from an open vault can outlive the lock, the search bar's hand back included.
         _agreeing?.Close();
         message = SayDroppedShare(message);
-        _shell?.RememberDroppedEdit(replacing: reason is not null);
+        _shell?.RememberDroppedEdit();
         _shell?.Dispose();
         _shell = null;
 

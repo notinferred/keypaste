@@ -56,6 +56,9 @@ internal sealed class CliHarness : IDisposable
 
     internal FakeSecretPrompt Prompt { get; } = new();
 
+    /// <summary>What reads input instead of <see cref="Prompt"/>, for a test that pipes bytes through the real one.</summary>
+    internal ISecretPrompt? Input { get; set; }
+
     internal FakeClipboard Clipboard { get; } = new();
 
     internal FakeClearStrategy ClearStrategy { get; } = new();
@@ -138,7 +141,7 @@ internal sealed class CliHarness : IDisposable
         Stdout = Stdout,
         Stderr = stderr ?? Stderr,
         KeyDerivation = CheapKeyDerivation.Policy,
-        Prompt = Prompt,
+        Prompt = Input ?? Prompt,
         Clipboard = Clipboard,
         ClipboardClear = ClearStrategy,
         Environment = new FakeEnvironment(Environment),
@@ -243,6 +246,9 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
 
     internal bool Interactive { get => IsInteractive; set => IsInteractive = value; }
 
+    /// <summary>The end of the prompt at which several lines are pasted, or null for none.</summary>
+    internal string? PastesLinesAt { get; set; }
+
     /// <summary>Every prompt string the CLI passed in, in order.</summary>
     internal List<string> PromptsSeen { get; } = [];
 
@@ -283,6 +289,20 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
 
     public SecretBuffer? ReadSecretUntilWithdrawn(string prompt, CancellationToken cancellationToken) => ReadSecret(prompt);
 
+    public SecretBuffer? ReadNewSecret(string prompt, out SecretProblem problem)
+    {
+        var read = ReadSecret(prompt);
+        problem = PastesLinesAt is { } at && prompt.EndsWith(at, StringComparison.Ordinal) ? SecretProblem.SeveralLines : SecretProblem.None;
+
+        if (problem == SecretProblem.None)
+        {
+            return read;
+        }
+
+        read?.Dispose();
+        return null;
+    }
+
     public SecretBuffer? ReadSecret(string prompt)
     {
         PromptsSeen.Add(prompt);
@@ -299,6 +319,11 @@ internal sealed class FakeSecretPrompt : ISecretPrompt
         IssuedSecrets.Add(buffer);
         return buffer;
     }
+
+    /// <summary>Drops what a run refused before it read, since each run of the command has an input of its own.</summary>
+    internal void Forget() => _answers.Clear();
+
+    public bool HoldsMore() => _answers.Count > 0;
 
     public string? ReadLine(string prompt)
     {

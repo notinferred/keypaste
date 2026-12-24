@@ -137,10 +137,16 @@ internal static class UnlockMethodsCommand
         VaultAccessResult result;
         if (change.SetPassword)
         {
-            using var next = VaultSession.ReadNewMasterPassword(context);
+            using var next = VaultSession.ReadNewMasterPassword(context, verb["keypaste ".Length..], out var unread);
             if (next is null)
             {
-                return ExitCode.AuthFailed;
+                return unread;
+            }
+
+            // An empty password is refused as one below, whatever follows it.
+            if (next.Password.Length > 0 && WholeInput.RefusesMore(context, verb["keypaste ".Length..], VaultSession.OneLineMasterPassword))
+            {
+                return ExitCode.UsageError;
             }
 
             result = vault.ChangeAccess(change, next.Password.Value, next.Confirmation.Value);

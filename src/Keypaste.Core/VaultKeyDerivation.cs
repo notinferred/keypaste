@@ -48,6 +48,13 @@ public sealed record VaultKeyDerivation(KeyDerivationFunction Function, ulong It
         _ => "unknown",
     };
 
+    // Printed from its parts alone: Strengthened is one of these too, so a printed property would print another without end.
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append(System.Globalization.CultureInfo.InvariantCulture, $"{nameof(Function)} = {Function}, {nameof(Iterations)} = {Iterations}, {nameof(Memory)} = {Memory}, {nameof(Parallelism)} = {Parallelism}");
+        return true;
+    }
+
     /// <summary>Reads it from a vault's unencrypted outer header, which needs no key.</summary>
     /// <param name="path">The vault.</param>
     /// <returns>What the header states, or null when the file is not a KDBX 3 or 4 file whose header is whole.</returns>
