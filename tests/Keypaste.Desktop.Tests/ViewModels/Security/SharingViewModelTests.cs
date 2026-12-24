@@ -9,7 +9,6 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
-using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Terms;
@@ -371,7 +370,7 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal(id, row.Id);
         Assert.Equal("env/acme-api/STRIPE_KEY", row.What);
         Assert.Equal("env/acme-api/STRIPE_KEY", row.Title);
-        Assert.Equal("Whole item", row.Detail);
+        Assert.Equal("Whole item · No passphrase", row.Detail);
         Assert.Equal("Active · 0 of 3 views", row.State);
         Assert.Equal("Expires in 24 hours", row.When);
         Assert.StartsWith("Checked ", screen.CheckedText, StringComparison.Ordinal);
@@ -401,6 +400,7 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.False(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out _, out _));
         Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out _, out _));
         Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        Assert.Equal("Whole item", Assert.Single(screen.Rows).Detail);
         using (var log = new FileStream(KeypasteHome.AuditPath(_vault.Home), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         using (var reader = new StreamReader(log))
         {
@@ -937,21 +937,59 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal(during == "nothing" ? "Active · 0 of 1 views" : "", string.Join(";", screen.Rows.Select(row => row.State)));
     }
 
-    [Fact]
-    public async Task The_checks_time_says_its_day_once_that_day_is_over()
+    [Theory]
+    [InlineData("answers", "Revoked. The link no longer opens.", null)]
+    [InlineData("refuses", null, "The link still opens.")]
+    [InlineData("locked", null, null)]
+    public async Task A_revoke_that_ends_after_the_page_was_left_still_says_its_result(string during, string? done, string? failed)
     {
-        using var screen = Screen();
+        using var held = new Held(_server);
+        List<string> failures = [];
+        using var screen = On(held, failures.Add);
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
         await screen.CreateCommand.PressAsync();
-        var at = _clock.GetLocalNow();
-        Assert.Equal($"Checked {PersonTime.Clock(at)}", screen.CheckedText);
+        _toasts.Clear();
+        var gate = held.Gate = new TaskCompletionSource();
+        screen.Selected = screen.Rows[0];
+        screen.RevokeCommand.Execute(null);
+        if (during == "locked")
+        {
+            _session.Lock(VaultLockReason.Manual);
+        }
 
-        _clock.Advance(TimeSpan.FromDays(1));
+        held.Refuses = during == "refuses";
+        screen.Dispose();
+        gate.SetResult();
+        await Until(() => !screen.RevokeCommand.IsRunning);
 
-        Assert.Equal($"Checked {PersonTime.DayMonth(at.DateTime)}, {PersonTime.Clock(at)}", screen.CheckedText);
+        Assert.Equal(done, _toasts.SingleOrDefault());
+        Assert.Equal(failed is not null, failures.Count == 1);
+        Assert.All(failures, why => Assert.EndsWith(failed!, why, StringComparison.Ordinal));
+        Assert.Empty(screen.Rows);
+        Assert.Null(screen.Error);
     }
 
-    private SharingViewModel On(HttpMessageHandler handler) => new(
+    [Fact]
+    public async Task Who_opened_an_ended_link_outlives_a_check_that_does_not_say()
+    {
+        using var held = new Held(_server);
+        using var screen = On(held);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        var id = Assert.Single(screen.Rows).Id;
+        _server.Opens[id] = [(_server.Now, "bob@example.com")];
+        _server.OpenAll(id);
+        await screen.RefreshCommand.PressAsync();
+        var receipt = Assert.Single(screen.Rows).Receipt;
+        Assert.Contains("bob@example.com", receipt, StringComparison.Ordinal);
+
+        held.HidesReceipts = true;
+        await screen.RefreshCommand.PressAsync();
+
+        Assert.Equal(receipt, Assert.Single(screen.Rows).Receipt);
+    }
+
+    private SharingViewModel On(HttpMessageHandler handler, Action<string>? showFailure = null) => new(
         _session,
         _countdown,
         new ShareService(
@@ -960,14 +998,17 @@ public sealed class SharingViewModelTests : IDisposable
             _vault.Home,
             AuditActor.Person,
             () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
-        _toasts.Add);
+        _toasts.Add,
+        showFailure: showFailure);
 
-    /// <summary>A server whose answers wait while <see cref="Gate"/> is set, and that can't be reached while <see cref="Refuses"/>.</summary>
+    /// <summary>A server whose answers wait while <see cref="Gate"/> is set, that can't be reached while <see cref="Refuses"/>, and that doesn't say who opened a link while <see cref="HidesReceipts"/>.</summary>
     private sealed class Held(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         internal TaskCompletionSource? Gate { get; set; }
 
         internal bool Refuses { get; set; }
+
+        internal bool HidesReceipts { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -976,7 +1017,7 @@ public sealed class SharingViewModelTests : IDisposable
                 await gate.Task.ConfigureAwait(false);
             }
 
-            return Refuses ? throw new HttpRequestException("no route") : await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            return Refuses || (HidesReceipts && request.RequestUri!.AbsolutePath.EndsWith("/receipt", StringComparison.Ordinal)) ? throw new HttpRequestException("no route") : await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
         }
     }
 

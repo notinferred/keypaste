@@ -33,7 +33,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     private readonly ClipboardCountdown _clipboard;
     private readonly ShareService _service;
     private readonly Action<string> _showToast;
-    private readonly Action<Action> _post;
+    private readonly Action<string> _showFailure;
     private readonly bool _cannotShare;
     private readonly TermsGate? _terms;
     private Dictionary<string, EntryName> _entries = new(StringComparer.Ordinal);
@@ -41,8 +41,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
 
     // What the last check learned of each link by its id, so a reload that asks nothing says what is known; an ended link stays ended.
     private Dictionary<string, (string Status, int? ViewsLeft, string Receipt)> _answers = new(StringComparer.Ordinal);
-    private DateTimeOffset? _checkedAt;
-    private ITimer? _dayTurns;
     private bool _closed;
 
     private string _ttl = "24h";
@@ -56,7 +54,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     /// <param name="cancel">What the dialog's Cancel and Close do.</param>
     /// <param name="account">Signs this computer in to the keypaste account links on keypaste.com need; null where links go elsewhere.</param>
     /// <param name="terms">Asks for the terms of use before a link on keypaste.com is made or signed in for; null asks nothing.</param>
-    /// <param name="post">Runs work on the window's thread; null runs it where it is.</param>
+    /// <param name="showFailure">Says why a link was not revoked once the page that asked is gone; the page says it itself while open.</param>
     internal SharingViewModel(
         AppVaultSession session,
         ClipboardCountdown clipboard,
@@ -67,7 +65,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         Action? cancel = null,
         AccountSignIn? account = null,
         TermsGate? terms = null,
-        Action<Action>? post = null)
+        Action<string>? showFailure = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -77,7 +75,7 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         _clipboard = clipboard;
         _service = service;
         _showToast = showToast ?? (_ => { });
-        _post = post ?? (action => action());
+        _showFailure = showFailure ?? (_ => { });
         unavailable ??= session.Internet.IsOffline ? Sentence(InternetAccess.OfflineMessage) : null;
         _cannotShare = unavailable is not null;
         Passphrase = new SecretField(clipboard);
@@ -502,7 +500,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _closed = true;
-        _dayTurns?.Dispose();
         _answers = new(StringComparer.Ordinal);
         Rows = [];
         Candidates = [];
@@ -656,6 +653,31 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         }
 
         var outcome = await _service.RevokeAsync(vault, row.Id, CancellationToken.None).ConfigureAwait(true);
+        using var after = _session.Read();
+        if (after.Vault is null)
+        {
+            return;
+        }
+
+        if (outcome.Ok)
+        {
+            _showToast(row.Opens ? "Revoked. The link no longer opens." : "Removed from the list.");
+        }
+        else
+        {
+            var why = outcome.Failure == ShareFailure.None
+                ? Sentence(outcome.Message)
+                : $"{Sentence(outcome.Message)} The link still opens.";
+            if (_closed)
+            {
+                _showFailure(why);
+            }
+            else
+            {
+                Error = why;
+            }
+        }
+
         if (_closed)
         {
             return;
@@ -666,17 +688,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             _answers[revoked.Id] = ("gone", null, string.Empty);
         }
 
-        if (outcome.Ok)
-        {
-            _showToast(row.Opens ? "Revoked. The link no longer opens." : "Removed from the list.");
-        }
-        else
-        {
-            Error = outcome.Failure == ShareFailure.None
-                ? Sentence(outcome.Message)
-                : $"{Sentence(outcome.Message)} The link still opens.";
-        }
-
         await LoadAsync(online: false).ConfigureAwait(true);
     }
 
@@ -685,7 +696,6 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
         if (online && _session.Internet.IsOffline)
         {
             Learn(new(StringComparer.Ordinal));
-            _checkedAt = null;
             CheckedText = Sentence(InternetAccess.OfflineMessage);
             online = false;
         }
@@ -778,51 +788,25 @@ internal sealed partial class SharingViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        _checkedAt = answers.Count > 0 && answers.Values.All(answer => answer.Status == "unknown") ? null : _session.Clock.GetLocalNow();
+        CheckedText = answers.Count > 0 && answers.Values.All(answer => answer.Status == "unknown")
+            ? "Couldn't check the links"
+            : $"Checked {PersonTime.Clock(_session.Clock.GetLocalNow())}";
         Learn(answers);
-        SayWhenChecked();
         return true;
     }
 
-    /// <summary>Takes a check's answers for what is known, keeping that a link has ended, which no later answer changes.</summary>
+    /// <summary>Takes a check's answers for what is known, keeping that a link has ended, and who opened it unless this check says.</summary>
     private void Learn(Dictionary<string, (string Status, int? ViewsLeft, string Receipt)> answers)
     {
         foreach (var (id, known) in _answers)
         {
-            if (known.Status == "gone" && (!answers.TryGetValue(id, out var answer) || answer.Status != "gone"))
+            if (known.Status == "gone" && !(answers.TryGetValue(id, out var answer) && answer is { Status: "gone", Receipt.Length: > 0 }))
             {
                 answers[id] = known;
             }
         }
 
         _answers = answers;
-    }
-
-    /// <summary>Says when the server last answered, by its time today and with its day once that is over, or that it didn't.</summary>
-    private void SayWhenChecked()
-    {
-        if (_closed)
-        {
-            return;
-        }
-
-        _dayTurns?.Dispose();
-        _dayTurns = null;
-        if (_checkedAt is not { } at)
-        {
-            CheckedText = "Couldn't check the links";
-            return;
-        }
-
-        var now = _session.Clock.GetLocalNow();
-        if (at.Date != now.Date)
-        {
-            CheckedText = $"Checked {UseText.DayAndClock(PersonTime.DayMonth(at.DateTime), PersonTime.Clock(at))}";
-            return;
-        }
-
-        CheckedText = $"Checked {PersonTime.Clock(at)}";
-        _dayTurns = _session.Clock.CreateTimer(_ => _post(SayWhenChecked), null, now.Date.AddDays(1) - now.DateTime, Timeout.InfiniteTimeSpan);
     }
 
     private SharingRow Row(ShareInfo info, string recorded, SameNameTells tells)
