@@ -7,7 +7,7 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>The selected path, its resolved directory and the project record as they stood at Choose.</summary>
-internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTime Created, string Project, string? RecordId, bool Existing)
+internal sealed record ProjectFolderChoice(string Picked, string Folder, FolderIdentity Identity, string Project, string? RecordId, bool Existing)
 {
     private DiscoveredEnvFile FileInFolder => new(Folder, Path.Combine(Folder, EnvReferenceFile.FileName));
 
@@ -47,8 +47,13 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
                 return null;
             }
 
+            if (FolderIdentity.Of(folder) is not { } identity)
+            {
+                return null;
+            }
+
             var recordId = ProjectRecords.Find(vault, project)?.Id;
-            var choice = new ProjectFolderChoice(picked, folder, Directory.GetCreationTimeUtc(folder), project, recordId, allow is not null);
+            var choice = new ProjectFolderChoice(picked, folder, identity, project, recordId, allow is not null);
 
             if (allow is null ? !choice.IsFree() : recordId is null || !folders.Allows(folder, recordId) || !Verified(choice.FileInFolder, vault, recordId, out _))
             {
@@ -127,7 +132,7 @@ internal sealed record ProjectFolderChoice(string Picked, string Folder, DateTim
     private bool IsFree() => !Path.Exists(FileInFolder.Path) && new FileInfo(FileInFolder.Path).LinkTarget is null;
 
     internal bool Unchanged(FolderAllowances folders, bool converted = false) =>
-        !Waiting.IsCancellationRequested && SamePath() && Directory.GetCreationTimeUtc(Folder) == Created
+        !Waiting.IsCancellationRequested && SamePath() && FolderIdentity.Of(Folder) == Identity
         && (converted || IsFree()) && folders.Of(Folder) is null && folders.Ignored is null;
 
     internal static bool Verified(DiscoveredEnvFile reference, Vault vault, string recordId, out VerifiedEnvFile? verified, string? expected = null)

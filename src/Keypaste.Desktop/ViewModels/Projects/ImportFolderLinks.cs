@@ -6,7 +6,7 @@ using Keypaste.Desktop.Session;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>The two permissions a first import can make, as shown in its review before converting.</summary>
-internal sealed record ImportFolderLinks(ProjectFolderChoice Selected, string Source, DateTime Created, string? PreviousId, bool SourceAutomatic)
+internal sealed record ImportFolderLinks(ProjectFolderChoice Selected, string Source, FolderIdentity Identity, string? PreviousId, bool SourceAutomatic)
 {
     internal bool SameFolder => string.Equals(Selected.Folder, Source, PathIdentity.Comparison);
 
@@ -26,8 +26,8 @@ internal sealed record ImportFolderLinks(ProjectFolderChoice Selected, string So
             var previous = folders.Of(canonical);
 
             // Converting a different directory cannot replace another project's permission there.
-            return folders.Ignored is not null || (previous is not null && (selected.RecordId is null || !folders.Allows(canonical, selected.RecordId)))
-                ? null : new ImportFolderLinks(selected, canonical, Directory.GetCreationTimeUtc(canonical), previous?.ProjectId, previous?.AutomaticLoading ?? true);
+            return folders.Ignored is not null || FolderIdentity.Of(canonical) is not { } identity || (previous is not null && (selected.RecordId is null || !folders.Allows(canonical, selected.RecordId)))
+                ? null : new ImportFolderLinks(selected, canonical, identity, previous?.ProjectId, previous?.AutomaticLoading ?? true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or VaultException)
         {
@@ -41,7 +41,7 @@ internal sealed record ImportFolderLinks(ProjectFolderChoice Selected, string So
         {
             var current = folders.Of(Source);
             return !Selected.Waiting.IsCancellationRequested && Directory.Exists(folder) && string.Equals(Source, PathIdentity.Canonical(folder), PathIdentity.Comparison)
-                && Created == Directory.GetCreationTimeUtc(Source) && folders.Ignored is null
+                && Identity == FolderIdentity.Of(Source) && folders.Ignored is null
                 && string.Equals(current?.ProjectId, PreviousId, StringComparison.Ordinal) && (current?.AutomaticLoading ?? true) == SourceAutomatic;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

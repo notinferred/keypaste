@@ -744,6 +744,47 @@ public sealed class NewProjectTests : IDisposable
     }
 
     [Fact]
+    public async Task Files_added_to_the_chosen_folder_before_the_first_save_leave_it_linked()
+    {
+        var folder = FolderWithFile();
+        using var screen = Adding();
+        var project = await ChooseAsync(screen, folder);
+        var before = Directory.GetLastWriteTimeUtc(folder);
+        Eventually.Holds(() =>
+        {
+            File.WriteAllText(Path.Combine(folder, $"{Guid.NewGuid()}.txt"), "made up");
+            Directory.CreateDirectory(Path.Combine(folder, $"{Guid.NewGuid()}"));
+            return Directory.GetLastWriteTimeUtc(folder) > before;
+        }, TimeSpan.FromSeconds(10), "the file system's clock did not move");
+
+        await EnvPasting.SaveAsync(project, "PORT=8080");
+        Assert.Null(screen.Error);
+        Assert.Equal(PathIdentity.Canonical(folder), Assert.Single(project.Seal.AllowedFolders).Folder);
+        Assert.True(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+    }
+
+    [Fact]
+    public async Task Deleting_and_remaking_the_selected_directory_cannot_link_the_new_one()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows can hand a deleted folder's creation time to the next one of its name");
+        var folder = FolderWithFile();
+        using var screen = Adding();
+        var project = await ChooseAsync(screen, folder);
+        var before = Directory.GetLastWriteTimeUtc(folder);
+        Eventually.Holds(() =>
+        {
+            Directory.Delete(folder, recursive: true);
+            Directory.CreateDirectory(folder);
+            return Directory.GetLastWriteTimeUtc(folder) > before;
+        }, TimeSpan.FromSeconds(10), "the file system's clock did not move");
+
+        await EnvPasting.SaveAsync(project, "PORT=8080");
+        Assert.Equal(Strings.FolderLinkChanged, screen.Error);
+        Assert.Empty(project.Seal.AllowedFolders);
+        Assert.False(File.Exists(Path.Combine(folder, EnvReferenceFile.FileName)));
+    }
+
+    [Fact]
     public async Task Replacing_the_selected_directory_cannot_redirect_the_draft_to_another_folder()
     {
         var folder = FolderWithFile();
