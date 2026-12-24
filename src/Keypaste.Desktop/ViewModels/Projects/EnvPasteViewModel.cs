@@ -138,13 +138,13 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
     /// <summary>A paste into the Name: lines with <c>=</c> are previewed, a lone name is the name, anything else goes into the Value.</summary>
     internal AsyncRelayCommand PasteIntoNameCommand { get; }
 
-    /// <summary>Asks the Name for the keyboard; the view focuses it each time this changes.</summary>
+    /// <summary>Gives the Name the keyboard.</summary>
     [ObservableProperty]
-    internal partial int FocusRequests { get; private set; }
+    internal partial FocusRequest? NameFocusRequest { get; private set; }
 
-    /// <summary>Asks the Value for the keyboard; the view focuses it each time this changes.</summary>
+    /// <summary>Gives the Value the keyboard.</summary>
     [ObservableProperty]
-    internal partial int ValueFocusRequests { get; private set; }
+    internal partial FocusRequest? ValueFocusRequest { get; private set; }
 
     /// <summary>Whether the add row shows: opened by Add a variable, a missing name's value or a paste into it, and while it holds a draft.</summary>
     internal bool ShowsAddRow => _addRowOpen || HasDraft;
@@ -216,11 +216,11 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         Cancel();
         ClearRow();
         SetNameAsIs(key);
-        ValueFocusRequests++;
+        ValueFocusRequest = new FocusRequest();
     }
 
     /// <summary>Gives the Name the keyboard, as Add variable does.</summary>
-    internal void AskForFocus() => FocusRequests++;
+    internal void AskForFocus() => NameFocusRequest = new FocusRequest();
 
     /// <summary>Forgets everything entered, pasted and planned, as Cancel, a lock or a change of stage does.</summary>
     internal void Forget()
@@ -469,7 +469,7 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
         text.Dispose();
         await NewValue.Paste().ConfigureAwait(true);
         _announce(NewValue.Note.Length > 0 ? NewValue.Note : Strings.PastedIntoValue, NewValue.Note.Length > 0 ? ToastTone.Warning : ToastTone.Information);
-        ValueFocusRequests++;
+        ValueFocusRequest = new FocusRequest();
     }
 
     private async Task PasteDotEnvAsync()
@@ -727,9 +727,9 @@ internal sealed partial class EnvPasteViewModel : ObservableObject, IDisposable
 
     partial void OnRowsChanged(IReadOnlyList<EnvPastePreviewRow> value) => Lines = EnvReviewLine.Showing(value, Lines);
 
-    partial void OnFocusRequestsChanged(int value) => ShowAddRow(true);
+    partial void OnNameFocusRequestChanged(FocusRequest? value) => ShowAddRow(true);
 
-    partial void OnValueFocusRequestsChanged(int value) => ShowAddRow(true);
+    partial void OnValueFocusRequestChanged(FocusRequest? value) => ShowAddRow(true);
 
     private void ShowAddRow(bool open)
     {

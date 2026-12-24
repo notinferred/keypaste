@@ -2,42 +2,51 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Keypaste.Desktop.Presentation;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>Gives a control the keyboard each time a view model's request count goes up, such as Add variable asking for the paste row.</summary>
+/// <summary>Gives a control the keyboard when a view model asks for it, such as Add variable asking for the paste row.</summary>
 internal sealed class FocusOn : AvaloniaObject
 {
-    public static readonly AttachedProperty<int> RequestsProperty =
-        AvaloniaProperty.RegisterAttached<FocusOn, InputElement, int>("Requests");
+    public static readonly AttachedProperty<FocusRequest?> RequestProperty =
+        AvaloniaProperty.RegisterAttached<FocusOn, InputElement, FocusRequest?>("Request");
 
-    static FocusOn() => RequestsProperty.Changed.AddClassHandler<InputElement>(OnRequested);
+    static FocusOn() => RequestProperty.Changed.AddClassHandler<InputElement>(OnRequested);
 
     private FocusOn()
     {
     }
 
-    public static int GetRequests(InputElement element) => element.GetValue(RequestsProperty);
+    public static FocusRequest? GetRequest(InputElement element) => element.GetValue(RequestProperty);
 
-    public static void SetRequests(InputElement element, int value) => element.SetValue(RequestsProperty, value);
+    public static void SetRequest(InputElement element, FocusRequest? value) => element.SetValue(RequestProperty, value);
 
     private static void OnRequested(InputElement element, AvaloniaPropertyChangedEventArgs change)
     {
-        // The first value is the binding arriving, not a request.
-        if (change.OldValue is not int before || change.NewValue is not int after || after <= before)
+        if (change.NewValue is not FocusRequest request)
         {
             return;
         }
 
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                if (element.IsEffectivelyVisible)
-                {
-                    (element as Control)?.BringIntoView();
-                    element.Focus(NavigationMethod.Tab);
-                }
-            },
-            DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(() => Answer(element, request), DispatcherPriority.Loaded);
+    }
+
+    private static void Answer(InputElement element, FocusRequest request)
+    {
+        // A row replaced since it was asked is off the screen, and leaves the request to the one drawn in its place.
+        if (!element.IsEffectivelyVisible || TopLevel.GetTopLevel(element)?.FocusManager is not { } keyboard)
+        {
+            return;
+        }
+
+        // A control drawn again brings its old request, which takes the keyboard back only if nothing else has it.
+        if (request.IsAnswered && keyboard.GetFocusedElement() is Control { IsEffectivelyVisible: true })
+        {
+            return;
+        }
+
+        (element as Control)?.BringIntoView();
+        request.IsAnswered |= element.Focus(NavigationMethod.Tab);
     }
 }

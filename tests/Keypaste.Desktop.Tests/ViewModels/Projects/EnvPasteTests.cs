@@ -244,7 +244,7 @@ public sealed class EnvPasteTests : IDisposable
     {
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
-        var focus = project.Paste.FocusRequests;
+        var focus = project.Paste.NameFocusRequest;
         EnvPasting.Fill(project, "API_TOKEN=" + _typedValue);
         Assert.Equal("this new variable", project.Paste.Draft());
 
@@ -258,7 +258,7 @@ public sealed class EnvPasteTests : IDisposable
         Assert.Equal(string.Empty, project.Paste.NewName);
         Assert.True(project.Paste.IsZeroed);
         Assert.Null(project.Paste.Draft());
-        Assert.Equal(focus + 1, project.Paste.FocusRequests);
+        Assert.NotSame(focus, project.Paste.NameFocusRequest);
     }
 
     /// <summary>A name the stage holds already replaces its value, which is asked first; Cancel writes nothing.</summary>
@@ -565,11 +565,11 @@ public sealed class EnvPasteTests : IDisposable
         _clipboard.Plant(_pastedValue);
         using var screen = new EnvSetsViewModel(_session, _countdown);
         var project = Open(screen);
-        var valueFocus = project.Paste.ValueFocusRequests;
+        var valueFocus = project.Paste.ValueFocusRequest;
 
         project.Paste.BeginSet("api_url");
         Assert.Equal("api_url", project.Paste.NewName);
-        Assert.Equal(valueFocus + 1, project.Paste.ValueFocusRequests);
+        Assert.NotSame(valueFocus, project.Paste.ValueFocusRequest);
         await project.Paste.NewValue.Paste();
         Assert.Equal(_pastedValue.Length, project.Paste.NewValue.MaskedLength);
 

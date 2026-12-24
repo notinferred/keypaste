@@ -38,7 +38,7 @@
         <ctl:KpIcon Classes="muted small" Icon="braces" />
         <TextBlock Grid.Column="1" Text="{Binding Summary}" ctl:Announcer.Says="{Binding Spoken}" />
         <Button x:Name="KeepPasteWhole" Grid.Column="2" Classes="ghost sm" Content="{x:Static res:Strings.KeepAsOneValue}" Command="{Binding KeepWholeCommand}" />
-        <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddLabel}" Command="{Binding AddCommand}" ctl:FocusOn.Requests="{Binding OfferRequests}" />
+        <Button x:Name="AddPastedLines" Grid.Column="3" Classes="primary sm" Content="{Binding AddLabel}" Command="{Binding AddCommand}" ctl:FocusOn.Request="{Binding OfferRequest}" />
       </Grid>
     </ctl:Note>
     <!-- In a panel of its own, so what scrolls in is this line and not the rows of a long paste above it. -->

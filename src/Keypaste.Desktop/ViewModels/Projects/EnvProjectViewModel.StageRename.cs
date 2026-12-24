@@ -51,9 +51,9 @@ internal sealed partial class EnvProjectViewModel
 
     internal bool HasStageRenameProblem => StageRenameProblem is not null;
 
-    /// <summary>Asks the in-place name for the keyboard.</summary>
+    /// <summary>Gives the in-place name the keyboard.</summary>
     [ObservableProperty]
-    internal partial int StageRenameFocusRequests { get; private set; }
+    internal partial FocusRequest? StageRenameFocusRequest { get; private set; }
 
     /// <summary>What the rename asks about first, or null: a new name that drops the stage's protection.</summary>
     [ObservableProperty]
@@ -86,7 +86,7 @@ internal sealed partial class EnvProjectViewModel
         StageRenameProblem = null;
         RenamingStage = stage;
         Layout();
-        StageRenameFocusRequests++;
+        StageRenameFocusRequest = new FocusRequest();
         _report(null);
     }
 
@@ -137,7 +137,7 @@ internal sealed partial class EnvProjectViewModel
         {
             _report(stopped is { Length: > 0 } ? EntryNameSanitizer.SanitizeProse(stopped, 1024).Text.TrimEnd('.') + "." : write.Problem("rename it again"));
             PreviewStageRename();
-            StageRenameFocusRequests++;
+            StageRenameFocusRequest = new FocusRequest();
             return;
         }
 
@@ -171,6 +171,6 @@ internal sealed partial class EnvProjectViewModel
     private void CancelLoosening()
     {
         Loosening = null;
-        StageRenameFocusRequests++;
+        StageRenameFocusRequest = new FocusRequest();
     }
 }
