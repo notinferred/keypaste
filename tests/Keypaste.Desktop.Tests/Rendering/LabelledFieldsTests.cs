@@ -7,7 +7,7 @@ namespace Keypaste.Desktop.Tests.Rendering;
 
 /// <summary>
 /// The labelled-fields check: a choice at the end of a boxed table's row, past a description, is labelled when its row's label is linked to
-/// it as its name or by LabeledBy, and unlabelled when the row's label is only near it in the row, or when no label is anywhere near.
+/// it as its name or by LabeledBy, as is a number past its slider in a grid's row, and unlabelled when the row's label is only near it in the row, or when no label is anywhere near.
 /// </summary>
 [Trait("Level", "UI")]
 public sealed class LabelledFieldsTests
@@ -59,6 +59,28 @@ public sealed class LabelledFieldsTests
         var problems = Problems(new Window { Width = 800, Height = 200, Content = new BoxedTable { Content = rows } });
 
         Assert.Equal(unlabelled, problems.Contains($"the field {first ?? nameof(ComboBox)} has no label above it or beside it"));
+    });
+
+    /// <summary>A number past its slider is labelled by the grid row's label only as its name, and never by a label in another row.</summary>
+    [Theory]
+    [InlineData("Length", 0, false)]
+    [InlineData("Words", 0, true)]
+    [InlineData(null, 0, true)]
+    [InlineData("Length", 1, true)]
+    public Task A_number_past_its_slider_is_labelled_only_by_its_own_name_in_its_row(string? name, int labelRow, bool unlabelled) => HeadlessSession.On(() =>
+    {
+        var label = new TextBlock { Text = "Length", Classes = { "label" } };
+        var slider = new Slider();
+        var number = new NumericUpDown { Width = 80 };
+        AutomationProperties.SetName(number, name);
+        Grid.SetRow(label, labelRow);
+        Grid.SetColumn(slider, 1);
+        Grid.SetColumn(number, 2);
+        var grid = new Grid { ColumnDefinitions = new("Auto,*,Auto"), RowDefinitions = new("40,40"), Children = { label, slider, number } };
+
+        Assert.Equal(
+            unlabelled ? [$"the field {name ?? nameof(NumericUpDown)} has no label above it or beside it"] : [],
+            Problems(new Window { Width = 400, Height = 200, Content = grid }));
     });
 
     /// <summary>A name typed where it reads needs no label drawn, and still needs one said.</summary>
