@@ -70,6 +70,19 @@ public sealed class AccessStripViewModelTests : IDisposable
     }
 
     [Fact]
+    public void The_items_agents_hold_access_to_are_named_until_it_ends()
+    {
+        Keep(_claude, 1);
+        Keep(_cursor, 2);
+
+        Assert.Equal([$"{1:x32}", $"{2:x32}"], _strip.Items.Order(StringComparer.Ordinal));
+
+        _answers.EndByPerson(_claude);
+
+        Assert.Equal([$"{2:x32}"], _strip.Items);
+    }
+
+    [Fact]
     public void Several_agents_are_counted_with_Review_alone_which_opens_the_list()
     {
         Keep(_claude, 1);

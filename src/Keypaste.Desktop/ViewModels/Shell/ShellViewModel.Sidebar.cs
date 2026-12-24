@@ -160,7 +160,7 @@ internal sealed partial class ShellViewModel
         static object? Uncounted(object? row) => row switch
         {
             PlaceRow place => place with { Count = string.Empty },
-            ProjectRow project => project with { Count = 0 },
+            ProjectRow project => project with { Count = 0, HasAgentMark = false },
             FolderRow folder => folder with { Items = 0 },
             _ => row,
         };
@@ -184,6 +184,16 @@ internal sealed partial class ShellViewModel
             OnPropertyChanged();
             RebuildSidebar();
         }
+    }
+
+    private IReadOnlyList<ProjectRow> ProjectRows()
+    {
+        // Agents reach one vault, and a copy of it opened beside it holds the same UUIDs.
+        var held = ReferenceEquals(_itemsVault.Session, _session) ? AccessStrip.Items : null;
+        return [.. _listedProjects.Select(project => new ProjectRow(project.Name, project.Items.Count)
+        {
+            HasAgentMark = project.Items.Any(item => item.Uuid is { } uuid && held?.Contains(uuid) == true),
+        })];
     }
 
     /// <summary>The sidebar row for where the shell is, or null on a place the sidebar does not list. Choosing a row goes there.</summary>
@@ -933,7 +943,8 @@ internal sealed partial class ShellViewModel
             projects = listed;
         }
 
-        _projects = [.. projects.Select(project => new ProjectRow(project.Name, project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid)).Count()))];
+        _listedProjects = [.. projects.Select(project => (project.Name, (IReadOnlyList<EntryName>)[.. project.Environments.SelectMany(environment => environment.Items).DistinctBy(item => (item, item.Uuid))]))];
+        _projects = ProjectRows();
         OnPropertyChanged(nameof(Projects));
         RebuildSidebar();
     }

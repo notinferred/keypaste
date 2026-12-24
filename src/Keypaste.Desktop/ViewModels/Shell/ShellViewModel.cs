@@ -50,6 +50,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private Destination _current;
     private string _search = string.Empty;
     private IReadOnlyList<ProjectRow> _projects = [];
+    private IReadOnlyList<(string Name, IReadOnlyList<EntryName> Items)> _listedProjects = [];
     private string? _openProject;
     private ItemPlace _kind = ItemPlace.All;
     private int _conflictedCopiesSaid;
@@ -2656,12 +2657,16 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     });
 
-    // Agents carries the agent mark while the strip says an agent holds access.
+    // Agents carries the agent mark while the strip says an agent holds access, and a project while the access is to one of its items.
     private void OnAccessStripChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(AccessStripViewModel.IsShown))
         {
             AgentsRow.HasAgentMark = AccessStrip.IsShown;
+        }
+        else if (e.PropertyName == nameof(AccessStripViewModel.Items))
+        {
+            Projects = ProjectRows();
         }
     }
 
