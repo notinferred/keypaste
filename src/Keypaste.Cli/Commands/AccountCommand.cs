@@ -154,6 +154,11 @@ internal static class AccountCommand
             return ExitCode.Success;
         }
 
+        if (OnlineTerms.Offline(context) is { } offline)
+        {
+            return Refuse(context, $"{offline}. This computer is still signed in", OnlineTerms.ExitOf(offline));
+        }
+
         var change = signIn.SignOutAsync(everywhere, CancellationToken.None).GetAwaiter().GetResult();
         return change.Ok
             ? Done(context, everywhere ? "signed out of every computer" : "signed out")
@@ -163,10 +168,15 @@ internal static class AccountCommand
     /// <summary>This computer's sign-in, read before an uninstall takes its file.</summary>
     internal static SignedInAccount? SignedIn(CliContext context) => new AccountStore(KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable))).Read();
 
-    /// <summary>Ends <paramref name="account"/> on the service and here as keypaste is uninstalled.</summary>
+    /// <summary>Ends <paramref name="account"/> on the service and here as keypaste is uninstalled, saying so when the service still holds it.</summary>
     internal static void SignOutToUninstall(CliContext context, SignedInAccount? account) => _ = Signing(context, signIn =>
     {
-        signIn.EndForRemovalAsync(account).GetAwaiter().GetResult();
+        if (!signIn.EndForRemovalAsync(account).GetAwaiter().GetResult())
+        {
+            var why = OnlineTerms.Offline(context) is null ? "keypaste's server couldn't be reached" : "Offline mode is on";
+            context.Stderr.WriteLine($"  {why}, so your sign-in is gone from this computer but wasn't ended on the server");
+        }
+
         return ExitCode.Success;
     });
 
@@ -175,12 +185,7 @@ internal static class AccountCommand
     {
         var home = KeypasteHome.Resolve(context.Environment.Get(KeypasteHome.EnvironmentVariable));
 
-        if (context.ShareTransport is { } given)
-        {
-            return body(new AccountSignIn(new AccountClient(given), new AccountStore(home), context.Clock));
-        }
-
-        using var handler = ShareClient.CreateTransport();
+        using var handler = context.NewServiceTransport();
         return body(new AccountSignIn(new AccountClient(handler), new AccountStore(home), context.Clock));
     }
 

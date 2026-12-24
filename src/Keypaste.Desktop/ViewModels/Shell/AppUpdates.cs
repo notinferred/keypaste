@@ -1,9 +1,11 @@
 using Keypaste.Core.Install;
+using Keypaste.Core.Online;
 using Keypaste.Core.Settings;
 using Keypaste.Core.Updates;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Infrastructure;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
@@ -53,7 +55,9 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     private UpdateRefusal? _refusal;
     private UpdateProgress _progress;
     private UpdateInstall? _readiedMove;
+    private CancellationTokenSource? _underWay;
     private bool _started;
+    private bool _heldOffline;
     private bool _finished;
     private bool _noticeDismissed;
     private bool _justUpdated;
@@ -185,7 +189,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     internal bool HasNotes => Notes is not null;
 
     /// <summary>Where updates stand, in a sentence.</summary>
-    internal string Status => _state switch
+    internal string Status => _heldOffline ? OfflineText : _state switch
     {
         UpdateState.Unavailable => CannotUpdateItself(Route),
         UpdateState.Moving => Strings.MovingKeypasteToApplications,
@@ -197,7 +201,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateState.Preparing => _progress.Stage == UpdateStage.Verifying
             ? UseText.Version(Strings.VerifyingKeypasteValue, OfferedVersion)
             : UseText.Version(Strings.DownloadingKeypasteValue, OfferedVersion),
-        UpdateState.Ready => ReadyText + " " + InstallsWhen,
+        UpdateState.Ready => ReadyText + " " + (IsOffline ? OfflineText : InstallsWhen),
         UpdateState.Installing => Strings.RestartingKeypaste,
         UpdateState.Refused => Refused(_refusal),
         _ => Strings.UpdatesNotCheckedYet,
@@ -208,7 +212,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// or the first start after one. A download that could not reach dl.keypaste.com says so only in Settings, since the next
     /// check tries again. Dismiss hides it until the next start.
     /// </summary>
-    internal bool ShowsNotice => !_noticeDismissed && (_state switch
+    internal bool ShowsNotice => !_noticeDismissed && (_heldOffline && IsOffered || _state switch
     {
         UpdateState.Ready => true,
         UpdateState.Refused => _refusal != UpdateRefusal.Unreachable,
@@ -216,14 +220,14 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         _ => _justUpdated && !IsOffered && !IsUpdating,
     });
 
-    internal bool ShowsReadyStrip => ShowsNotice && IsReady;
+    internal bool ShowsReadyStrip => ShowsNotice && IsReady && !_heldOffline;
 
-    internal bool ShowsResult => ShowsNotice && !IsReady;
+    internal bool ShowsResult => ShowsNotice && !ShowsReadyStrip;
 
-    internal bool ResultIsWarning => _state == UpdateState.Refused || (_state == UpdateState.Current && _message is not null);
+    internal bool ResultIsWarning => _heldOffline || _state == UpdateState.Refused || (_state == UpdateState.Current && _message is not null);
 
     // A refusal points to the fixed download page. Settings keeps the retry when one is allowed.
-    internal string? ResultAction => !ShowsResult || Web is null ? null
+    internal string? ResultAction => !ShowsResult || Web is null || _heldOffline ? null
         : _state == UpdateState.Refused ? Strings.OpenKeypasteCom
         : !ResultIsWarning && NoticeOffersWhatsNew ? Strings.WhatsNew : null;
 
@@ -231,7 +235,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         : _state == UpdateState.Refused ? OpenUpdateSiteCommand : WhatsNewCommand;
 
     /// <summary>What the notice says.</summary>
-    internal string NoticeText => _state switch
+    internal string NoticeText => _heldOffline ? OfflineText : _state switch
     {
         UpdateState.Ready => ReadyText,
         UpdateState.Refused => Refused(_refusal),
@@ -244,7 +248,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     internal string? NoticeNotes => _justUpdated && !IsOffered && !ResultIsWarning ? _updatedNotes : null;
 
     /// <summary>Whether the notice offers Update now, as its last link.</summary>
-    internal bool NoticeOffersUpdateNow => IsReady && OffersUpdateNow;
+    internal bool NoticeOffersUpdateNow => IsReady && OffersUpdateNow && !_heldOffline;
 
     /// <summary>Whether the notice offers What's new.</summary>
     internal bool NoticeOffersWhatsNew => _state is not UpdateState.Refused && WhatsNewVersion is not null;
@@ -252,10 +256,25 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>
     /// The one answer to whether a quit now installs the ready update unasked: both of Settings' switches on, 48 hours since
     /// this computer first found the release, and the most recent check answered within <see cref="LastCheckFresh"/>, still
-    /// offering it.
+    /// offering it; never while Offline mode is on, which leaves the settings as they are.
     /// </summary>
-    /// <remarks>A later mode that holds every request, such as local-only, answers here too, leaving the settings as they are.</remarks>
     internal bool MayInstallAtQuit => QuitInstall() is { Possible: true, Confirmed: true } install && install.From <= _clock.GetUtcNow();
+
+    private bool IsOffline => _preferences.Internet.IsOffline;
+
+    private static string OfflineText => SharingViewModel.Sentence(InternetAccess.OfflineMessage);
+
+    /// <summary>What a check or a download runs under: the app's end, or Offline mode turned on, ends it.</summary>
+    private CancellationToken UnderWay
+    {
+        get
+        {
+            _underWay ??= CancellationTokenSource.CreateLinkedTokenSource(_ending.Token);
+            return _underWay.Token;
+        }
+    }
+
+    private bool ChecksWhenDue => _preferences.Current.CheckForUpdates && !IsOffline;
 
     private string OfferedVersion => _offer?.Version.ToString() ?? string.Empty;
 
@@ -283,7 +302,8 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// </summary>
     private (bool Possible, bool Confirmed, DateTimeOffset From) QuitInstall()
     {
-        if (_staged is not { } staged
+        if (IsOffline
+            || _staged is not { } staged
             || _state != UpdateState.Ready
             || _preferences.Current is not { CheckForUpdates: true, InstallUpdatesAutomatically: true, UpdateFound: { } found }
             || !string.Equals(found.Version, staged.Version.ToString(), StringComparison.Ordinal))
@@ -322,7 +342,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         }
 
         _started = true;
-        Follow(_preferences.Current.CheckForUpdates, FirstCheck);
+        Follow(ChecksWhenDue, FirstCheck);
         Refresh();
     }
 
@@ -370,6 +390,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         _preferences.Changed -= OnPreferencesChanged;
         _timer?.Dispose();
         _ending.Cancel();
+        _underWay?.Dispose();
         _ending.Dispose();
         _updater?.Dispose();
     }
@@ -383,9 +404,20 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     private void OnPreferencesChanged(object? sender, EventArgs e)
     {
+        if (IsOffline)
+        {
+            _underWay?.Cancel();
+            _underWay?.Dispose();
+            _underWay = null;
+        }
+        else
+        {
+            _heldOffline = false;
+        }
+
         if (_started)
         {
-            Follow(_preferences.Current.CheckForUpdates, TimeSpan.Zero);
+            Follow(ChecksWhenDue, TimeSpan.Zero);
         }
 
         Refresh();
@@ -410,6 +442,11 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
             return;
         }
 
+        if (HoldOffline())
+        {
+            return;
+        }
+
         var before = _state;
 
         // A ready update stays drawn as ready while a later check confirms it.
@@ -422,14 +459,44 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
         try
         {
-            check = await _updater.CheckAsync(_ending.Token).ConfigureAwait(true);
+            check = await _updater.CheckAsync(UnderWay).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
+            PutBack(before);
+            return;
+        }
+
+        if (!check.Answered && IsOffline)
+        {
+            PutBack(before);
             return;
         }
 
         await TakeAsync(check, before).ConfigureAwait(true);
+    }
+
+    /// <summary>Whether Offline mode holds what was asked, which then says so where it was asked.</summary>
+    private bool HoldOffline()
+    {
+        if (!IsOffline)
+        {
+            return false;
+        }
+
+        _heldOffline = true;
+        _noticeDismissed = false;
+        Refresh();
+        return true;
+    }
+
+    /// <summary>Returns to where updates stood before Offline mode ended a request; at the app's end nothing is drawn.</summary>
+    private void PutBack(UpdateState state)
+    {
+        if (!_ending.IsCancellationRequested)
+        {
+            State = state;
+        }
     }
 
     /// <summary>Acts on one check: keeps, readies, replaces or drops the release it offers.</summary>
@@ -485,7 +552,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
             Drop();
         }
 
-        if (!_preferences.Current.CheckForUpdates)
+        if (!ChecksWhenDue)
         {
             // With the automatic checks off nothing downloads until Update now.
             State = UpdateState.Available;
@@ -504,15 +571,22 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
         try
         {
-            install = await _updater!.PrepareAsync(offer, new Reported(this), _ending.Token).ConfigureAwait(true);
+            install = await _updater!.PrepareAsync(offer, new Reported(this), UnderWay).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
+            PutBack(UpdateState.Available);
             return false;
         }
 
         if (install.Refusal is { } refusal)
         {
+            if (refusal == UpdateRefusal.Unreachable && IsOffline)
+            {
+                PutBack(UpdateState.Available);
+                return false;
+            }
+
             _refusal = refusal;
             State = UpdateState.Refused;
             return false;
@@ -532,7 +606,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     private async Task UpdateAsync()
     {
-        if (_updater is null || _offer is not { } offer || !IsOffered)
+        if (_updater is null || _offer is not { } offer || !IsOffered || HoldOffline())
         {
             return;
         }
@@ -573,10 +647,17 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
         try
         {
-            check = await _updater!.CheckAsync(_ending.Token).ConfigureAwait(true);
+            check = await _updater!.CheckAsync(UnderWay).ConfigureAwait(true);
         }
         catch (OperationCanceledException)
         {
+            PutBack(UpdateState.Ready);
+            return false;
+        }
+
+        if (!check.Answered && IsOffline)
+        {
+            PutBack(UpdateState.Ready);
             return false;
         }
 

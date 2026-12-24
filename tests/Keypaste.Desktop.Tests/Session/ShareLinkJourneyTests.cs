@@ -939,7 +939,7 @@ public sealed class ShareLinkJourneyTests : IDisposable
             e.Cancel = true;
         };
         using var updater = new QuitIntoUpdateTests.ReadyUpdater();
-        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), UpdaterFor = _ => updater };
+        using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = new DesktopPreferences(_fixture.Home), QuickUnlockKeys = () => null, ShareTransport = _server, HandedLink = Handed(link), UpdaterFor = (_, _) => updater };
         app.Launch(lifetime);
         var main = lifetime.MainWindow!;
         main.Show();

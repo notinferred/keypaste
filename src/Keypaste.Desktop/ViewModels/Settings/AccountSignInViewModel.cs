@@ -30,7 +30,8 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
     /// <param name="signIn">Signs this computer in.</param>
     /// <param name="clock">What time it is, for how long the link lasts.</param>
     /// <param name="terms">Asks for the terms of use before the first send; null sends without asking.</param>
-    internal AccountSignInViewModel(AccountSignIn signIn, TimeProvider clock, TermsGate? terms = null)
+    /// <param name="unavailable">Whether the sheet around the form already says why nothing can be sent, so Send can't be pressed.</param>
+    internal AccountSignInViewModel(AccountSignIn signIn, TimeProvider clock, TermsGate? terms = null, bool unavailable = false)
     {
         ArgumentNullException.ThrowIfNull(signIn);
         ArgumentNullException.ThrowIfNull(clock);
@@ -38,7 +39,7 @@ internal sealed partial class AccountSignInViewModel : ObservableObject, IDispos
         _signIn = signIn;
         _clock = clock;
         _terms = terms;
-        SendCommand = new AsyncRelayCommand(SendFirstAsync, () => !IsSending && !IsWaiting && Email.Trim().Length > 0);
+        SendCommand = new AsyncRelayCommand(SendFirstAsync, () => !unavailable && !IsSending && !IsWaiting && Email.Trim().Length > 0);
         SendAgainCommand = new AsyncRelayCommand(() => SendAsync(_sentTo), () => !IsSending && IsWaiting);
         StopCommand = new RelayCommand(Stop, () => IsWaiting);
         ConfirmCodeCommand = new AsyncRelayCommand(ConfirmCodeAsync, () => IsWaiting && TypedCode.Trim().Length > 0);

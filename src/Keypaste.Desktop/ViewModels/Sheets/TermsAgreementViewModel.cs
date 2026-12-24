@@ -4,8 +4,8 @@ using Keypaste.Desktop.Resources;
 namespace Keypaste.Desktop.ViewModels.Sheets;
 
 /// <summary>
-/// The terms of use, asked the first time something needs keypaste's online services: signing in, making a share link or
-/// turning crash reports on. Agree accepts them and goes on with what asked; Cancel leaves everything as it was.
+/// The terms of use, asked the first time something needs keypaste's online services: signing in or making a share
+/// link. Agree accepts them and goes on with what asked; Cancel leaves everything as it was.
 /// </summary>
 internal sealed class TermsAgreementViewModel
 {

@@ -168,9 +168,9 @@ public sealed class ShareServiceTests : IDisposable
     [Fact]
     public void The_transport_follows_no_redirect_and_keeps_no_cookie()
     {
-        using var transport = ShareClient.CreateTransport();
+        using var transport = ShareClient.CreateTransport(new InternetAccess(() => false));
 
-        var sockets = Assert.IsType<SocketsHttpHandler>(transport);
+        var sockets = Assert.IsType<SocketsHttpHandler>(Assert.IsAssignableFrom<DelegatingHandler>(transport).InnerHandler);
         Assert.False(sockets.AllowAutoRedirect);
         Assert.False(sockets.UseCookies);
         Assert.Equal(DecompressionMethods.None, sockets.AutomaticDecompression);

@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
@@ -362,7 +361,7 @@ public sealed class SearchShortcutHandBackTests
             }
 
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
+            preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
 
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(Lifetime);

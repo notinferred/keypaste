@@ -12,8 +12,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests;
 
 /// <summary>
-/// The app's crash reports for a run: kept only once the person turned the switch on and agreed to the terms this build
-/// carries, and while the switch stays on, deleted when it is turned off, the run marker turned into a report at the next start, and the
+/// The app's crash reports for a run: kept until the person turns the switch off, deleted when it is turned off, the run marker turned into a report at the next start, and the
 /// sender started only while on and only where an endpoint is named.
 /// </summary>
 /// <remarks>None of these sets the process's hooks, which <c>Keypaste.Processes.Tests.CrashReportTests</c> drives in a process of its own.</remarks>
@@ -32,29 +31,30 @@ public sealed partial class CrashReportingTests : IDisposable
     public void Dispose() => _home.Dispose();
 
     [Fact]
-    public void Before_the_person_turns_reports_on_and_agrees_nothing_is_kept_or_written()
+    public void Untouched_reports_are_on_and_the_first_start_writes_no_answer_and_agrees_to_nothing()
     {
-        using var crashes = Reporting();
+        using var server = new FakeCrashServer();
+        using var crashes = new CrashReporting(_home.Path, new DesktopPreferences(_home.Path), CrashSender.KeypasteApi, _clock, () => new Forwarding(server));
 
         crashes.Start();
 
-        Assert.False(crashes.IsOn);
-        Assert.False(crashes.HasSender);
-        Assert.False(crashes.Crash(Thrown("SENTINEL-UNANSWERED")));
-        Assert.False(Directory.Exists(Folder));
+        Assert.True(crashes.IsOn);
+        Assert.True(crashes.HasSender);
+        Assert.True(crashes.Crash(Thrown("SENTINEL-UNTOUCHED")));
+        Assert.Single(crashes.Waiting());
         Assert.False(File.Exists(SettingsFile));
     }
 
     [Fact]
-    public void Agreeing_is_saved_under_the_carried_terms_and_a_crash_is_kept_with_its_screen_and_uptime()
+    public void Turning_them_on_is_saved_agrees_to_no_terms_and_a_crash_is_kept_with_its_screen_and_uptime()
     {
         const string message = "SENTINEL-KEPT-MESSAGE-41ac";
         using var crashes = Reporting();
 
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
 
         var saved = AppSettings.Load(SettingsFile);
-        Assert.Equal((true, TermsOfUse.Carried.Version), (saved.SendCrashReports, saved.TermsAgreed));
+        Assert.Equal((true, null), (saved.SendCrashReports, saved.TermsAgreed));
         Assert.True(File.Exists(Marker));
 
         crashes.Screen = CrashReporting.ScreenOf(DestinationKind.AgentActivity);
@@ -71,58 +71,10 @@ public sealed partial class CrashReportingTests : IDisposable
     }
 
     [Fact]
-    public void Agreeing_to_the_terms_alone_keeps_and_sends_nothing_and_says_no_to_reports()
-    {
-        using var server = new FakeCrashServer();
-        var sendersStarted = 0;
-        using var crashes = new CrashReporting(
-            _home.Path,
-            new DesktopPreferences(_home.Path),
-            CrashSender.KeypasteApi,
-            _clock,
-            () =>
-            {
-                sendersStarted++;
-                return new Forwarding(server);
-            });
-        crashes.Start();
-
-        crashes.Agree(send: false);
-
-        var saved = AppSettings.Load(SettingsFile);
-        Assert.Equal((false, TermsOfUse.Carried.Version), (saved.SendCrashReports, saved.TermsAgreed));
-        Assert.False(crashes.IsOn);
-        Assert.False(crashes.Crash(Thrown("SENTINEL-TERMS-ALONE")));
-        Assert.Equal(0, sendersStarted);
-        Assert.Empty(server.Requests);
-        Assert.False(Directory.Exists(Folder));
-    }
-
-    [Fact]
-    public void An_earlier_install_whose_yes_came_with_the_terms_sends_nothing_until_it_answers_again()
-    {
-        File.WriteAllText(SettingsFile, "[[settings]]\ncrash_reports = 1\nterms = \"" + TermsOfUse.Carried.Version + "\"\n");
-        Assert.True(new CrashOutbox(Folder, _clock).MarkRunning());
-
-        using var crashes = Reporting();
-        crashes.Start();
-
-        Assert.False(crashes.IsOn);
-        Assert.False(crashes.HasSender);
-        Assert.False(crashes.Crash(Thrown("SENTINEL-EARLIER-INSTALL")));
-        Assert.Empty(crashes.Waiting());
-
-        crashes.Agree(send: false);
-
-        Assert.False(Directory.Exists(Folder));
-        Assert.DoesNotContain("\ncrash_reports", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void A_catch_everything_block_is_reported_with_its_site()
     {
         using var crashes = Reporting();
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
 
         crashes.Unexpected(Thrown("SENTINEL-UNEXPECTED"), CrashSites.PromptSite);
 
@@ -134,7 +86,7 @@ public sealed partial class CrashReportingTests : IDisposable
     public void An_exception_off_the_ui_thread_keeps_a_crash_report_that_stands_for_the_run_and_takes_its_marker()
     {
         using var crashes = Reporting();
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
 
         crashes.OnUnhandled(null, new UnhandledExceptionEventArgs(Thrown("SENTINEL-THREAD"), isTerminating: true));
 
@@ -151,7 +103,7 @@ public sealed partial class CrashReportingTests : IDisposable
         crashes.OnUnhandled(null, new UnhandledExceptionEventArgs(Thrown("SENTINEL-OFF-THREAD"), isTerminating: true));
         Assert.False(Directory.Exists(Folder));
 
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         crashes.OnUnhandled(null, new UnhandledExceptionEventArgs("not an exception", isTerminating: true));
         Assert.Empty(crashes.Waiting());
         Assert.True(File.Exists(Marker));
@@ -161,7 +113,7 @@ public sealed partial class CrashReportingTests : IDisposable
     public void A_failed_task_nobody_awaited_keeps_an_unobserved_task_report_and_the_marker()
     {
         using var crashes = Reporting();
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
 
         crashes.OnUnobserved(null, new UnobservedTaskExceptionEventArgs(new AggregateException(Thrown("SENTINEL-UNOBSERVED"))));
 
@@ -175,7 +127,7 @@ public sealed partial class CrashReportingTests : IDisposable
     public void A_crash_whose_failed_task_goes_unobserved_is_reported_once()
     {
         using var crashes = Reporting();
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         var crash = Thrown("SENTINEL-POSTED");
 
         // Work posted to the UI thread that throws is reported as the crash, and its task fails with that exception.
@@ -193,11 +145,11 @@ public sealed partial class CrashReportingTests : IDisposable
     public void Turning_it_off_is_saved_and_deletes_the_reports_waiting_and_the_marker()
     {
         using var crashes = Reporting();
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         crashes.Crash(Thrown("SENTINEL-BEFORE-OFF"));
         Assert.Single(crashes.Waiting());
 
-        Assert.True(crashes.SetSending(false));
+        Assert.Null(crashes.SetSending(false));
 
         Assert.False(AppSettings.Load(SettingsFile).SendCrashReports);
         Assert.False(Directory.Exists(Folder));
@@ -207,15 +159,16 @@ public sealed partial class CrashReportingTests : IDisposable
     }
 
     [Theory]
-    [InlineData("send_crash_reports = 1\nterms = \"2026-01-01\"\n", false)]
-    [InlineData("send_crash_reports = 2\nterms = \"{terms}\"\n", false)]
     [InlineData("send_crash_reports = 0\nterms = \"{terms}\"\n", false)]
-    [InlineData("send_crash_reports = 1\n", false)]
-    [InlineData("send_crash_reports = 1\nterms = \"{terms}\"\n", true)]
-    [InlineData("terms = \"{terms}\"\n", false)]
-    [InlineData("crash_reports = 1\nterms = \"{terms}\"\n", false)]
-    [InlineData("crash_reports = 0\nterms = \"{terms}\"\n", false)]
-    public void Only_a_yes_under_the_terms_this_build_carries_sends(string keys, bool on)
+    [InlineData("send_crash_reports = 0\n", false)]
+    [InlineData("send_crash_reports = 2\n", false)]
+    [InlineData("send_crash_reports = \"no\"\n", false)]
+    [InlineData("crash_reports = 0\n", false)]
+    [InlineData("crash_reports = 1\n", true)]
+    [InlineData("send_crash_reports = 1\nterms = \"2026-01-01\"\n", true)]
+    [InlineData("send_crash_reports = 1\n", true)]
+    [InlineData("stay_in_tray = 1\n", true)]
+    public void A_no_stays_a_no_and_everything_else_sends_whatever_terms_were_agreed_to(string keys, bool on)
     {
         File.WriteAllText(SettingsFile, "[[settings]]\n" + keys.Replace("{terms}", TermsOfUse.Carried.Version, StringComparison.Ordinal));
 
@@ -225,7 +178,7 @@ public sealed partial class CrashReportingTests : IDisposable
     }
 
     [Fact]
-    public void Only_the_switch_replaces_a_file_that_does_not_read()
+    public void Nothing_replaces_a_file_that_does_not_read_and_the_switch_says_so()
     {
         const string handEdit = "[[settings]\nhalf an edit";
         Directory.CreateDirectory(_home.Path);
@@ -235,20 +188,20 @@ public sealed partial class CrashReportingTests : IDisposable
         {
             Assert.Equal(handEdit, File.ReadAllText(SettingsFile));
 
-            Assert.True(crashes.SetSending(false));
+            Assert.Equal(DesktopPreferences.NotRead, crashes.SetSending(true));
+            Assert.False(crashes.IsOn);
         }
 
-        Assert.Equal((false, null), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
+        Assert.Equal(handEdit, File.ReadAllText(SettingsFile));
     }
 
     [Fact]
-    public void A_screens_older_copy_of_the_settings_does_not_undo_what_was_recorded()
+    public void A_change_does_not_undo_what_was_recorded()
     {
         var preferences = new DesktopPreferences(_home.Path);
-        var older = preferences.Current;
 
         preferences.Record(settings => settings with { Window = new WindowLayout(1, 2, 800, 600, WindowMode.Normal, false) });
-        preferences.Update(older with { LockOnSleep = false });
+        preferences.Update(settings => settings with { LockOnSleep = false });
 
         var saved = AppSettings.Load(SettingsFile);
         Assert.Equal((true, false), (saved.Window is not null, saved.LockOnSleep));
@@ -268,61 +221,6 @@ public sealed partial class CrashReportingTests : IDisposable
         Assert.False(crashes.Crash(Thrown("SENTINEL-UNREADABLE")));
         Assert.Equal(written, File.ReadAllText(SettingsFile));
         Assert.False(Directory.Exists(Folder));
-    }
-
-    [Theory]
-    [InlineData("[[settings]]\nsend_crash_reports = 0\nterms = \"2020-01-01\"\n")]
-    [InlineData("[[settings]]\nsend_crash_reports = 0\n")]
-    [InlineData("[[settings]\nhalf an edit")]
-    public void The_switch_alone_never_starts_reports_under_terms_not_agreed_to(string written)
-    {
-        File.WriteAllText(SettingsFile, written);
-        using var crashes = Reporting();
-        crashes.Start();
-        Assert.False(crashes.HasAgreed);
-
-        crashes.SetSending(true);
-
-        Assert.False(crashes.IsOn);
-        Assert.False(crashes.Crash(Thrown("SENTINEL-SWITCH-ALONE")));
-        Assert.NotEqual(TermsOfUse.Carried.Version, AppSettings.Load(SettingsFile).TermsAgreed);
-        Assert.False(Directory.Exists(Folder));
-    }
-
-    [Fact]
-    public void Agreeing_over_a_file_that_does_not_read_holds_for_the_run_and_leaves_the_file()
-    {
-        const string handEdit = "[[settings]\nhalf an edit";
-        File.WriteAllText(SettingsFile, handEdit);
-        using var crashes = Reporting();
-
-        Assert.False(crashes.Agree(send: true));
-
-        Assert.True(crashes.IsOn);
-        Assert.Equal(handEdit, File.ReadAllText(SettingsFile));
-    }
-
-    [Fact]
-    public void A_killed_run_under_older_terms_waits_until_the_new_terms_are_agreed_to_and_is_then_reported()
-    {
-        File.WriteAllText(SettingsFile, "[[settings]]\nsend_crash_reports = 1\nterms = \"2020-01-01\"\n");
-        Assert.True(new CrashOutbox(Folder, _clock).MarkRunning());
-
-        using (var left = Reporting())
-        {
-            left.Start();
-            Assert.False(left.IsOn);
-        }
-
-        Assert.True(File.Exists(Marker));
-
-        using var next = Reporting();
-        next.Start();
-        Assert.Empty(next.Waiting());
-
-        next.Agree(send: true);
-
-        Assert.Contains("\"kind\":\"ended-unexpectedly\"", Assert.Single(next.Waiting()).Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -352,7 +250,7 @@ public sealed partial class CrashReportingTests : IDisposable
     {
         using (var on = Reporting())
         {
-            on.Agree(send: true);
+            on.SetSending(true);
             on.Crash(Thrown("SENTINEL-PLANTED"));
         }
 
@@ -371,7 +269,7 @@ public sealed partial class CrashReportingTests : IDisposable
         using var server = new FakeCrashServer();
         using var crashes = new CrashReporting(_home.Path, new DesktopPreferences(_home.Path), CrashSender.KeypasteApi, _clock, () => new Forwarding(server));
 
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         Assert.True(crashes.HasSender);
         crashes.Crash(Thrown("SENTINEL-SENT"));
         var waiting = Assert.Single(crashes.Waiting());
@@ -403,7 +301,7 @@ public sealed partial class CrashReportingTests : IDisposable
         using var server = new FakeCrashServer();
         using var crashes = new CrashReporting(_home.Path, new DesktopPreferences(_home.Path), endpoint: null, _clock, () => new Forwarding(server));
 
-        crashes.Agree(send: true);
+        crashes.SetSending(true);
         crashes.Crash(Thrown("SENTINEL-UNSENT"));
         _clock.Advance(TimeSpan.FromHours(2));
 

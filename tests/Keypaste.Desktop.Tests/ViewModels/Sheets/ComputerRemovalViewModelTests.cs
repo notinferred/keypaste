@@ -537,12 +537,22 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         Assert.Equal(package ? "The app and its command" : "The app", screen.Rows[0].Text);
     }
 
+    [Fact]
+    public async Task With_offline_mode_on_the_list_says_the_sign_in_is_not_ended_on_the_server()
+    {
+        using var screen = Whole(link: null, signInStays: true);
+
+        await screen.AskCommand.ExecuteAsync(null);
+
+        Assert.Equal("Offline mode is on, so your sign-in goes from this computer but isn't ended on the server.", Assert.Single(screen.Lines).Text);
+    }
+
     private static RemovalRow ClaudeLeft(Agents.FakeTools tools, string reason) => new(
         "Claude Code",
         "Still connected",
         Reason: $"{reason} Delete \"keypaste\" under \"mcpServers\" in {HomeFolder.Shorten(Path.Combine(tools.Home, ".claude.json"))}.");
 
-    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null, Agents.FakeTools? tools = null) => new(
+    private ComputerRemovalViewModel Whole(ICliLink? link, IWindowsHelloKey? helloKey = null, bool stays = false, AppRemoval? app = null, Agents.FakeTools? tools = null, bool signInStays = false) => new(
         () => new ComputerRemoval(tools?.Machine ?? Machine, tools is null ? new NothingRuns() : tools.Runner) { TerminalLink = link, Login = _login, WindowsHelloKey = helloKey },
         Kept,
         _route,
@@ -551,6 +561,7 @@ public sealed class ComputerRemovalViewModelTests : IDisposable
         () => _happened.Add("started setting up browsers"),
         () => _happened.Add("quit"))
     {
+        SignInStaysOnServer = () => signInStays,
         App = app ?? _launcher.App(),
         QuitThenRemove = stayed =>
         {

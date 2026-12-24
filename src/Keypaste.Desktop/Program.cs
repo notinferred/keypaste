@@ -117,6 +117,7 @@ internal static class Program
                         GlobalShortcutFor = PlatformShortcut.ForThisProcess,
                         AwayFor = PlatformAway.ForThisProcess,
                         UpdaterFor = CoreUpdater.ForThisProcess,
+                        SiteIconsFor = SiteIcons.FromLibrary,
                         RouteFor = () => InstallRoute.ForThisProcess(KeypasteProgram.App),
                         MoveFor = MoveToApplications.ForThisProcess,
                         AppRemovalFor = route => AppRemoval.ForThisProcess(route, KeypasteProgram.App),

@@ -1,3 +1,4 @@
+using Keypaste.Core.Online;
 using Keypaste.Core.Updates;
 using Keypaste.Infrastructure;
 
@@ -9,7 +10,7 @@ internal sealed class CoreUpdater(Updater updater) : IAppUpdater
     public SemanticVersion Running => updater.Running;
 
     /// <summary>The running copy's updater, or null where it cannot update itself.</summary>
-    internal static CoreUpdater? ForThisProcess(string home) => Updater.ForThisProcess(home) is { } updater ? new CoreUpdater(updater) : null;
+    internal static CoreUpdater? ForThisProcess(string home, InternetAccess internet) => Updater.ForThisProcess(home, internet) is { } updater ? new CoreUpdater(updater) : null;
 
     public Task<UpdateCheck> CheckAsync(CancellationToken ct) => updater.CheckAsync(ct);
 

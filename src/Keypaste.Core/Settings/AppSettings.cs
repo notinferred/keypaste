@@ -12,7 +12,7 @@ namespace Keypaste.Core.Settings;
 /// <remarks>
 /// <para>
 /// <b>An unreadable file costs a preference and never costs a lock.</b> Every failure here — no
-/// file, no permission, a half-finished hand edit — produces <see cref="Default"/>, which locks
+/// file, no permission, a half-finished hand edit — produces the defaults, which lock
 /// after thirty minutes. That is the same direction <c>clients.toml</c> fails in (SECURITY.md law 7): the
 /// fallback has to be the state that protects the vault, never the state the file happened to ask
 /// for.
@@ -115,6 +115,8 @@ public sealed record AppSettings
     internal const string CloseAskedKey = "close_asked";
     internal const string ScreenSectionName = "screen";
     internal const string HideFromCaptureKey = "hide_from_capture";
+    internal const string InternetSectionName = "internet";
+    internal const string OfflineModeKey = "offline_mode";
     internal const string ProtectionSectionName = "protection";
     internal const string LockOnSleepKey = "lock_on_sleep";
     internal const string LockWithScreenKey = "lock_with_screen";
@@ -176,6 +178,9 @@ public sealed record AppSettings
         IdleTimeoutSeconds = 1800,
     };
 
+    /// <summary>What the app runs as when a file is there and can't be read: the defaults, but nothing sent, since the file may say so.</summary>
+    internal static AppSettings Unread { get; } = Default with { OfflineMode = true, SendCrashReports = false };
+
     /// <summary>How long the vault stays unlocked with nobody touching it.</summary>
     /// <value>
     /// Always between <see cref="MinimumIdleTimeoutSeconds"/> and
@@ -193,14 +198,14 @@ public sealed record AppSettings
     /// <remarks>A full path and never anything read from the vault.</remarks>
     public string? Vault { get; init; }
 
-    /// <summary>Whether the desktop app's crash reports are sent: the person's own answer on the first-launch screen or Settings' switch, never the terms of use; null until given.</summary>
+    /// <summary>Whether the desktop app's crash reports are sent: the person's own answer in Settings; null until given, when they are.</summary>
     /// <remarks>
-    /// Only <c>1</c> in a file that reads whole turns them on, since every failure to read gives <see cref="Default"/>. An earlier
-    /// <c>crash_reports</c> key reads as an answer only when it is 0, and a save drops it.
+    /// Any value but <c>1</c> is a no, and so is a file that can't be read. An earlier <c>crash_reports</c> key reads as an answer
+    /// only when it is no, and a save drops it.
     /// </remarks>
     public bool? SendCrashReports { get; init; }
 
-    /// <summary>The version of the terms of use the person last agreed to or changed crash reports under, or null.</summary>
+    /// <summary>The version of the terms of use the person last agreed to, or null.</summary>
     public string? TermsAgreed { get; init; }
 
     /// <summary>The desktop generator's choices, or null until changed.</summary>
@@ -288,6 +293,13 @@ public sealed record AppSettings
     /// <remarks>In its own section, <c>[[screen]]</c>, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool HideFromCapture { get; init; }
 
+    /// <summary>Whether keypaste sends nothing over the internet, whatever its other settings say, which it leaves as they are; off until turned on.</summary>
+    /// <remarks>
+    /// In its own section, <c>[[internet]]</c>. Only a 0 in the file is off: a value this version doesn't know is on and is written back as it was, and so is a
+    /// file that can't be read.
+    /// </remarks>
+    public bool OfflineMode { get; init; }
+
     /// <summary>Whether every vault locks as the computer goes to sleep; on until turned off, and only a 0 in the file turns it off.</summary>
     /// <remarks>In its own section, <c>[[protection]]</c>, with the three beside it, since a section holds eight keys and <c>[[settings]]</c> can already carry eight from an earlier version's file.</remarks>
     public bool LockOnSleep { get; init; } = true;
@@ -349,7 +361,7 @@ public sealed record AppSettings
 
     /// <summary>Reads the preferences.</summary>
     /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
-    /// <returns>What the file asked for, or <see cref="Default"/> when it asked for nothing usable.</returns>
+    /// <returns>What the file asked for, <see cref="Default"/> when there is none, or the defaults with nothing sent when it can't be read.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <remarks>
     /// <para>
@@ -396,6 +408,7 @@ public sealed record AppSettings
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            settings = Unread;
             problem = ex.Message;
             return false;
         }
@@ -403,12 +416,13 @@ public sealed record AppSettings
         if (!Toml.TryDecode(bytes, TomlLimits.Paths, out var text, out problem)
             || !Toml.TryParse(text, TomlLimits.Paths, out var document, out problem))
         {
+            settings = Unread;
             return false;
         }
 
         foreach (var table in document.Tables)
         {
-            if (string.Equals(table.Name, SectionName, StringComparison.Ordinal))
+            if (IsSettingsSection(table))
             {
                 settings = Read(table);
                 break;
@@ -451,9 +465,9 @@ public sealed record AppSettings
         }
 
         if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updates
-            && updates.TryGet(CheckForUpdatesKey, out var check) && check.Value.Kind == TomlValueKind.Number)
+            && updates.TryGet(CheckForUpdatesKey, out var check))
         {
-            settings = settings with { CheckForUpdates = check.Value.Number != 0 };
+            settings = settings with { CheckForUpdates = IsYes(check.Value) };
         }
 
         if (document.Tables.FirstOrDefault(IsUpdatesSection) is { } updatesRead)
@@ -471,6 +485,11 @@ public sealed record AppSettings
             && screen.TryGet(HideFromCaptureKey, out var hide) && hide.Value.Kind == TomlValueKind.Number)
         {
             settings = settings with { HideFromCapture = hide.Value.Number != 0 };
+        }
+
+        if (document.Tables.FirstOrDefault(IsInternetSection) is { } internet && internet.TryGet(OfflineModeKey, out var offline))
+        {
+            settings = settings with { OfflineMode = IsOffline(offline.Value) };
         }
 
         if (document.Tables.FirstOrDefault(IsProtectionSection) is { } protection)
@@ -540,7 +559,7 @@ public sealed record AppSettings
     /// <para>
     /// A key of <c>[[settings]]</c> or a section this version does not read is written back as it was read,
     /// after the preferences, so a version older than the one that wrote it does not drop it. A
-    /// file that does not parse is replaced, as before. When what is kept cannot be written back as itself, or
+    /// file that is there and can't be read is never replaced, since it holds choices nobody has seen. When it is, when what is kept cannot be written back as itself, or
     /// the file would no longer read whole, nothing is written and this returns <see langword="false"/>.
     /// </para>
     /// <para>
@@ -556,6 +575,11 @@ public sealed record AppSettings
         ArgumentNullException.ThrowIfNull(settings);
 
         var writer = new TomlWriter(TomlLimits.Paths);
+
+        if (Existing(path) is not { } existing)
+        {
+            return false;
+        }
 
         foreach (var line in _header)
         {
@@ -579,7 +603,12 @@ public sealed record AppSettings
 
         if (settings.SendCrashReports is { } crashReports)
         {
-            writer.Number(CrashReportsKey, crashReports ? 1 : 0, "1 sends the app's crash reports to api.keypaste.com");
+            var kept = existing.Tables.FirstOrDefault(IsSettingsSection);
+
+            if (!TryKeepAnswer(writer, kept, CrashReportsKey, value => IsYes(value) == crashReports))
+            {
+                writer.Number(CrashReportsKey, crashReports ? 1 : 0, "0 stops the app's crash reports to api.keypaste.com");
+            }
         }
 
         if (settings.TermsAgreed is { } terms && writer.CanWrite(TermsKey, terms))
@@ -587,7 +616,7 @@ public sealed record AppSettings
             writer.Text(TermsKey, terms, "the terms of use agreed to");
         }
 
-        if (!TryKeep(writer, Existing(path), settings))
+        if (!TryKeep(writer, existing, settings))
         {
             return false;
         }
@@ -610,19 +639,23 @@ public sealed record AppSettings
         }
     }
 
-    /// <summary>The sections the file at <paramref name="path"/> holds, or none when it is absent or does not read whole.</summary>
-    private static TomlDocument Existing(string path)
+    /// <summary>The sections the file at <paramref name="path"/> holds, or null when it is there and does not read whole.</summary>
+    private static TomlDocument? Existing(string path)
     {
         try
         {
             return Toml.TryDecode(File.ReadAllBytes(path), TomlLimits.Paths, out var text, out _)
                 && Toml.TryParse(text, TomlLimits.Paths, out var document, out _)
                     ? document
-                    : TomlDocument.Empty;
+                    : null;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return TomlDocument.Empty;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return TomlDocument.Empty;
+            return null;
         }
     }
 
@@ -631,7 +664,7 @@ public sealed record AppSettings
     private static bool TryKeep(TomlWriter writer, TomlDocument existing, AppSettings settings)
     {
         var layout = settings.Window;
-        var section = existing.Tables.FirstOrDefault(table => string.Equals(table.Name, SectionName, StringComparison.Ordinal));
+        var section = existing.Tables.FirstOrDefault(IsSettingsSection);
 
         // With no layout to write, a [[window]] whose bounds did not read stays as a hand edit left it, among the other sections.
         var generator = settings.Generator is null ? null : existing.Tables.FirstOrDefault(IsGeneratorSection);
@@ -643,6 +676,7 @@ public sealed record AppSettings
         var updates = existing.Tables.FirstOrDefault(IsUpdatesSection);
         var tray = existing.Tables.FirstOrDefault(IsTraySection);
         var screen = existing.Tables.FirstOrDefault(IsScreenSection);
+        var internet = existing.Tables.FirstOrDefault(IsInternetSection);
         var protection = existing.Tables.FirstOrDefault(IsProtectionSection);
         var searches = existing.Tables.FirstOrDefault(IsRetiredSearchSection);
 
@@ -768,6 +802,21 @@ public sealed record AppSettings
                 }
             }
 
+            if (internet is not null || settings.OfflineMode)
+            {
+                writer.BlankLine().Table(InternetSectionName);
+
+                if (!TryKeepAnswer(writer, internet, OfflineModeKey, value => IsOffline(value) == settings.OfflineMode))
+                {
+                    writer.Number(OfflineModeKey, settings.OfflineMode ? 1 : 0, "1 is Offline mode: keypaste sends nothing over the internet");
+                }
+
+                if (internet is not null && !TryWrite(writer, internet.Pairs.Where(pair => !string.Equals(pair.Key, OfflineModeKey, StringComparison.Ordinal))))
+                {
+                    return false;
+                }
+            }
+
             if (protection is not null || !settings.LockOnSleep || !settings.LockWithScreen
                 || settings.ClearCopiedSeconds != DefaultClearCopiedSeconds || settings.HideRevealedSeconds != DefaultHideRevealedSeconds)
             {
@@ -798,7 +847,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(HiddenSuggestionSectionName).Text(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
             {
                 var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
 
@@ -844,6 +893,18 @@ public sealed record AppSettings
         }
     }
 
+    /// <summary>Writes a value this version doesn't know back as it was, while the setting still means what that value reads as here.</summary>
+    /// <returns><see langword="false"/> when there is none to keep, or the person has chosen otherwise since.</returns>
+    private static bool TryKeepAnswer(TomlWriter writer, TomlTable? table, string key, Func<TomlValue, bool> meansTheSame) =>
+        table is not null && table.TryGet(key, out var pair)
+        && !(pair.Value.Kind == TomlValueKind.Number && pair.Value.Number is 0 or 1)
+        && meansTheSame(pair.Value) && TryWrite(writer, [pair]);
+
+    private static bool IsYes(TomlValue value) => value.Kind == TomlValueKind.Number && value.Number == 1;
+
+    // A value a later version wrote is not known to allow sending, so only a 0 is off.
+    private static bool IsOffline(TomlValue value) => value.Kind != TomlValueKind.Number || value.Number != 0;
+
     private static bool TryWrite(TomlWriter writer, IEnumerable<TomlPair> pairs)
     {
         foreach (var pair in pairs)
@@ -871,6 +932,8 @@ public sealed record AppSettings
     /// <remarks>A path holding a quote, a control character or, on Unix, a backslash cannot; nor can one longer than the file's strings.</remarks>
     internal static bool CanRecord(string vaultPath) =>
         new TomlWriter(TomlLimits.Paths).CanWrite(VaultKey, RecentVaults.Portable(vaultPath), _vaultComment);
+
+    private static bool IsSettingsSection(TomlTable table) => string.Equals(table.Name, SectionName, StringComparison.Ordinal);
 
     private static bool IsGeneratorSection(TomlTable table) => string.Equals(table.Name, GeneratorOptions.Section, StringComparison.Ordinal);
 
@@ -910,6 +973,8 @@ public sealed record AppSettings
     private static bool IsUpdatesSection(TomlTable table) => string.Equals(table.Name, UpdatesSectionName, StringComparison.Ordinal);
 
     private static bool IsTraySection(TomlTable table) => string.Equals(table.Name, TraySectionName, StringComparison.Ordinal);
+
+    private static bool IsInternetSection(TomlTable table) => string.Equals(table.Name, InternetSectionName, StringComparison.Ordinal);
 
     private static bool IsProtectionSection(TomlTable table) => string.Equals(table.Name, ProtectionSectionName, StringComparison.Ordinal);
 
@@ -981,9 +1046,9 @@ public sealed record AppSettings
         Vault = table.TryGet(VaultKey, out var vault) && vault.Value.Kind == TomlValueKind.Text
             ? ChosenVault.FullPath(vault.Value.Text)
             : null,
-        SendCrashReports = table.TryGet(CrashReportsKey, out var crashReports) && crashReports.Value.Kind == TomlValueKind.Number
-            ? crashReports.Value.Number == 1
-            : table.TryGet(EarlierCrashReportsKey, out var earlier) && earlier.Value.Kind == TomlValueKind.Number && earlier.Value.Number != 1
+        SendCrashReports = table.TryGet(CrashReportsKey, out var crashReports)
+            ? IsYes(crashReports.Value)
+            : table.TryGet(EarlierCrashReportsKey, out var earlier) && !IsYes(earlier.Value)
                 ? false
                 : null,
         TermsAgreed = table.TryGet(TermsKey, out var terms) && terms.Value.Kind == TomlValueKind.Text ? terms.Value.Text : null,

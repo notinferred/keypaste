@@ -374,18 +374,20 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
     /// service answered, since offline it can't be told.
     /// </summary>
     /// <param name="account">The sign-in read before the removal began, whose file may be gone by now.</param>
-    public async Task EndForRemovalAsync(SignedInAccount? account)
+    /// <returns>Whether no sign-in is left on the service.</returns>
+    public async Task<bool> EndForRemovalAsync(SignedInAccount? account)
     {
         if (account is null)
         {
-            return;
+            return true;
         }
 
+        var ended = false;
         using var limit = new CancellationTokenSource(_removalWait);
 
         try
         {
-            _ = await _client.SignOutAsync(account.Token, everywhere: false, limit.Token).ConfigureAwait(false);
+            ended = await _client.SignOutAsync(account.Token, everywhere: false, limit.Token).ConfigureAwait(false) is ShareFailure.None or ShareFailure.AccountRequired;
         }
         catch (OperationCanceledException)
         {
@@ -393,6 +395,7 @@ public sealed class AccountSignIn(AccountClient client, AccountStore store, Time
         }
 
         _store.Forget(account.Token);
+        return ended;
     }
 
     /// <summary>Forgets the token the service ended; a sign-in made meanwhile holds another token and stays, and a file still there that could not be read or removed is said.</summary>

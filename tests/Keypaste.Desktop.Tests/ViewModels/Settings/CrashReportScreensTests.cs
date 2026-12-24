@@ -1,13 +1,11 @@
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Home;
 using Keypaste.Core.Settings;
-using Keypaste.Core.Terms;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Settings;
-using Keypaste.Desktop.ViewModels.Sheets;
 using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
@@ -46,7 +44,7 @@ public sealed class CrashReportScreensTests : IDisposable
     [Fact]
     public void The_switch_shows_the_state_and_turning_it_off_deletes_what_waits_and_saves_zero()
     {
-        _crashes.Agree(send: true);
+        _crashes.SetSending(true);
         _crashes.Crash(Thrown());
         var settings = Diagnostics();
 
@@ -65,13 +63,13 @@ public sealed class CrashReportScreensTests : IDisposable
         settings.SendCrashReports = true;
 
         Assert.True(_crashes.IsOn);
-        Assert.Equal((true, TermsOfUse.Carried.Version), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
+        Assert.Equal((true, null), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
     }
 
     [Fact]
     public void A_preference_changed_after_the_switch_keeps_it()
     {
-        _crashes.Agree(send: true);
+        _crashes.SetSending(true);
         _crashes.SetSending(false);
         Diagnostics().SendCrashReports = true;
         using var settings = new SettingsViewModel(_session, _fixture.Home, _preferences);
@@ -84,44 +82,10 @@ public sealed class CrashReportScreensTests : IDisposable
     }
 
     [Fact]
-    public void Turned_on_under_terms_not_agreed_to_the_switch_asks_and_only_Agree_starts_reports()
+    public void Untouched_the_switch_shows_on()
     {
-        File.WriteAllText(SettingsFile, "[[settings]]\nsend_crash_reports = 0\nterms = \"2020-01-01\"\n");
-        var preferences = new DesktopPreferences(_fixture.Home);
-        using var crashes = new CrashReporting(_fixture.Home, preferences, endpoint: null, _clock);
-        var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes) { Toast = _said.Tell };
-        TermsAgreementViewModel? asked = null;
-        settings.AskTerms = terms => asked = terms;
-
-        settings.SendCrashReports = true;
-
-        Assert.NotNull(asked);
-        Assert.Equal("Agreeing accepts the terms for keypaste's online services and turns crash reports on.", asked.Agreement);
-        Assert.False(settings.SendCrashReports);
-        Assert.Equal((false, "2020-01-01"), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
-
-        asked.AgreeCommand.Press();
-
-        Assert.True(settings.SendCrashReports);
-        Assert.Equal((true, TermsOfUse.Carried.Version), (AppSettings.Load(SettingsFile).SendCrashReports, AppSettings.Load(SettingsFile).TermsAgreed));
-        Assert.Empty(_said.All);
-    }
-
-    [Fact]
-    public void Agreeing_from_the_switch_over_a_file_that_does_not_read_says_it_lasts_the_run_and_leaves_the_file()
-    {
-        const string handEdit = "[[settings]\nhalf an edit";
-        File.WriteAllText(SettingsFile, handEdit);
-        var preferences = new DesktopPreferences(_fixture.Home);
-        using var crashes = new CrashReporting(_fixture.Home, preferences, endpoint: null, _clock);
-        var settings = new DiagnosticsViewModel(_session, _fixture.Home, crashes) { Toast = _said.Tell };
-        settings.AskTerms = terms => terms.AgreeCommand.Press();
-
-        settings.SendCrashReports = true;
-
-        Assert.True(crashes.IsOn);
-        Assert.Equal(handEdit, File.ReadAllText(SettingsFile));
-        Assert.Contains("until you quit", _said.Last, StringComparison.Ordinal);
+        Assert.True(Diagnostics().SendCrashReports);
+        Assert.False(File.Exists(SettingsFile));
     }
 
     [Fact]
@@ -140,7 +104,7 @@ public sealed class CrashReportScreensTests : IDisposable
     [Fact]
     public void Diagnostics_lists_each_waiting_report_as_its_exact_json_and_delete_removes_it()
     {
-        _crashes.Agree(send: true);
+        _crashes.SetSending(true);
         _crashes.Crash(Thrown());
         _crashes.Unexpected(Thrown(), CrashSites.PromptSite);
         var waiting = _crashes.Waiting();
@@ -175,7 +139,7 @@ public sealed class CrashReportScreensTests : IDisposable
     [Fact]
     public void A_waiting_report_reads_as_its_day_and_exception_and_View_opens_and_closes_its_json()
     {
-        _crashes.Agree(send: true);
+        _crashes.SetSending(true);
         _crashes.Crash(Thrown());
 
         var row = Assert.Single(Diagnostics().Reports);
@@ -198,7 +162,7 @@ public sealed class CrashReportScreensTests : IDisposable
     [Fact]
     public void Diagnostics_says_when_the_switch_is_off_and_where_nothing_is_composed_shows_no_list()
     {
-        _crashes.Agree(send: true);
+        _crashes.SetSending(true);
         _crashes.SetSending(false);
 
         Assert.Equal("Send crash reports is off, so none are kept.", new DiagnosticsViewModel(_session, _fixture.Home, _crashes).ReportsSummary);
@@ -212,7 +176,7 @@ public sealed class CrashReportScreensTests : IDisposable
     public void Diagnostics_names_reports_a_sending_build_has_waiting_with_nothing_more()
     {
         using var sending = new CrashReporting(_fixture.Home, _preferences, CrashSender.KeypasteApi, _clock, () => new FakeCrashServer());
-        sending.Agree(send: true);
+        sending.SetSending(true);
         sending.Crash(Thrown());
 
         Assert.Equal(

@@ -167,7 +167,7 @@ internal sealed class CliHarness : IDisposable
         HostRegistryRoot = HostRegistryRoot,
         InstallRoute = () => Route,
         RunningVersion = RunningVersion,
-        AskLatestRelease = (_, _) => Task.FromResult(LatestRelease),
+        AskLatestRelease = (_, _, _) => Task.FromResult(LatestRelease),
         OnInterrupt = interrupted =>
         {
             Interrupt = interrupted;

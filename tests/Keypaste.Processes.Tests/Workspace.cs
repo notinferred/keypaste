@@ -49,7 +49,7 @@ internal sealed class Workspace : IDisposable
     internal void AddLogin(string entry, string secret, string username, string url)
     {
         Add(entry, secret);
-        Keypaste("set", Master, string.Empty, entry, "--username", username, "--url", url, "--vault", Vault);
+        Keypaste("set", Master, null, entry, "--username", username, "--url", url, "--vault", Vault);
     }
 
     /// <summary>The owner's or bridge's log lines from <paramref name="after"/> on.</summary>
@@ -74,12 +74,17 @@ internal sealed class Workspace : IDisposable
         return [.. reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r'))];
     }
 
-    /// <summary>Runs the built keypaste with <paramref name="first"/> and <paramref name="second"/> as its two lines of standard input, which must succeed.</summary>
-    internal void Keypaste(string verb, string first, string second, params string[] arguments)
+    /// <summary>Runs the built keypaste with <paramref name="first"/> and any <paramref name="second"/> as the lines of its standard input, which must succeed.</summary>
+    internal void Keypaste(string verb, string first, string? second, params string[] arguments)
     {
         using var run = RunningProcess.Start(Built.Keypaste, Environment, [verb, .. arguments]);
         run.Send(first);
-        run.Send(second);
+
+        if (second is not null)
+        {
+            run.Send(second);
+        }
+
         run.CloseInput();
         Assert.True(run.WaitForExit() == 0, $"keypaste {verb} failed: {string.Join('\n', run.Error)}");
     }

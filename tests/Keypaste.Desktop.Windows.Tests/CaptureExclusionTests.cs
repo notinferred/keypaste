@@ -83,7 +83,7 @@ public sealed class CaptureExclusionTests
         try
         {
             var preferences = new DesktopPreferences(home.FullName);
-            Assert.True(preferences.Update(preferences.Current with { HideFromCapture = true }));
+            Assert.Null(preferences.Update(settings => settings with { HideFromCapture = true }));
             var accepted = new Dictionary<TopLevel, bool>();
             using var exclusion = new CaptureExclusion(preferences, (root, hide) =>
             {
@@ -112,7 +112,7 @@ public sealed class CaptureExclusionTests
                 Assert.True(accepted[window]);
                 Assert.True(accepted[root]);
 
-                Assert.True(preferences.Update(preferences.Current with { HideFromCapture = false }));
+                Assert.Null(preferences.Update(settings => settings with { HideFromCapture = false }));
                 Assert.False(accepted[window]);
                 Assert.False(accepted[root]);
             }

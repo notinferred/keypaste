@@ -263,7 +263,7 @@ internal sealed partial class App : Application, IDisposable
         }
 
         _activity = Observe(_window, _vaults, TimeProvider.System, () => _shell?.ClearCountdown());
-        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home)), preferences, Clock, action => Dispatcher.UIThread.Post(action))
+        _updates = new AppUpdates(UpdaterFor?.Invoke(KeypasteHome.Resolve(home), preferences.Internet), preferences, Clock, action => Dispatcher.UIThread.Post(action))
         {
             Relaunch = QuitIntoUpdate,
             Route = RouteFor?.Invoke(),
@@ -409,7 +409,12 @@ internal sealed partial class App : Application, IDisposable
     internal Func<ISystemAway>? AwayFor { get; init; }
 
     /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
-    internal Func<string, IAppUpdater?>? UpdaterFor { get; init; }
+    internal Func<string, InternetAccess, IAppUpdater?>? UpdaterFor { get; init; }
+
+    /// <summary>The websites' icons an unlocked vault shows; the icon library's when <c>Program</c> starts the app, none unless a test gives them, so no test reaches icons.notinferred.com.</summary>
+    internal Func<DesktopPreferences, SiteIconLimits, TimeProvider, Action<Action>, SiteIcons>? SiteIconsFor { get; init; }
+
+    private readonly SiteIconLimits _siteIconLimits = new();
 
     /// <summary>How the running copy was installed, which Settings names when it can't update itself; Core's when <c>Program</c> starts the app.</summary>
     internal Func<InstallRoute>? RouteFor { get; init; }
@@ -895,7 +900,7 @@ internal sealed partial class App : Application, IDisposable
             return;
         }
 
-        preferences.Update(preferences.Current with { StayInTray = keepRunning, CloseAsked = true });
+        preferences.Record(settings => settings with { StayInTray = keepRunning, CloseAsked = true });
         _tray?.Show(keepRunning);
         _window?.Close();
     }
@@ -1034,6 +1039,7 @@ internal sealed partial class App : Application, IDisposable
             KnownVaults(home))
         {
             App = app,
+            SignInStaysOnServer = () => _preferences!.Internet.IsOffline && new AccountStore(home).Read() is not null,
             QuitThenRemove = stayed => QuitThenRemove(app, () => removal!.Taken(HomeContents.Read(home)), () => SignOutAsync(home), stayed, () => removal!.ShowAppStayed()),
         };
 
@@ -1042,8 +1048,8 @@ internal sealed partial class App : Application, IDisposable
 
     private async Task SignOutAsync(string home)
     {
-        using var own = ShareTransport is null ? ShellViewModel.NewServiceTransport() : null;
-        var signIn = ShellViewModel.AccountSignInOver(ShareTransport ?? own!, home, TimeProvider.System);
+        using var transport = ShellViewModel.NewServiceTransport(_preferences!.Internet, ShareTransport);
+        var signIn = ShellViewModel.AccountSignInOver(transport, home, TimeProvider.System);
         await signIn.EndForRemovalAsync(signIn.Current).ConfigureAwait(true);
     }
 
@@ -1262,7 +1268,10 @@ internal sealed partial class App : Application, IDisposable
             preferences.IdleTimeout,
             home,
             HardwareKeys(),
-            QuickUnlockKeys is { } keys ? keys() : MachineKeys(home));
+            QuickUnlockKeys is { } keys ? keys() : MachineKeys(home))
+        {
+            Internet = preferences.Internet,
+        };
     }
 
     // One for the process, since Touch ID deletes what an earlier run under this home left when it is made.
@@ -1470,6 +1479,7 @@ internal sealed partial class App : Application, IDisposable
             }
 
             _tray?.Refresh();
+            _shell?.SiteIcons?.Forget();
 
             // A card left up to say its request expired goes with the lock, as the requests still asking did.
             vaults.Turns.DismissHeld();
@@ -1826,6 +1836,7 @@ internal sealed partial class App : Application, IDisposable
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
+            SiteIcons = SiteIconsFor?.Invoke(_preferences!, _siteIconLimits, Clock, action => Dispatcher.UIThread.Post(action)),
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),

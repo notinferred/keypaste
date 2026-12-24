@@ -70,7 +70,7 @@ What an agent is given goes to that AI tool and its model's provider. A run hand
 
 ### Local by default
 
-- **No account, no network**: using your vault sends nothing. The app checks for updates unless you turn that off, and [What keypaste sends](docs/network.md) lists every request it can make.
+- **No account, no network**: using your vault needs neither. The app asks for the icons of your items' websites by the site's name alone, checks for updates and sends a crash report if it stops working; Offline mode in Settings stops every request, updates and reports each have their own switch, and [What keypaste sends](docs/network.md) lists every request it can make.
 
 ## Getting started
 

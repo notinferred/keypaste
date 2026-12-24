@@ -4,7 +4,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
-using Keypaste.Core.Settings;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Preferences;
@@ -77,7 +76,7 @@ public sealed class ProjectsJourneyTests
                 using var lifetime = new ClassicDesktopStyleApplicationLifetime();
                 Attach(lifetime);
                 var preferences = new DesktopPreferences(fixture.Home);
-                preferences.Update(AppSettings.Default with { StayInTray = true, CloseAsked = true });
+                preferences.Update(settings => settings with { StayInTray = true, CloseAsked = true });
 
                 using var app = new App
                 {

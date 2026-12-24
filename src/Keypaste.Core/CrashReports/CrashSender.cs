@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
+using Keypaste.Core.Online;
 using Polly;
 
 namespace Keypaste.Core.CrashReports;
@@ -90,19 +91,13 @@ public sealed class CrashSender
         return endpoint is not null;
     }
 
-    /// <summary>The transport the app sends over, owned and disposed by the caller.</summary>
-    /// <returns>
-    /// A handler that follows no redirect, keeps no cookie, decompresses nothing, adds no trace header and gives a connection
-    /// 10 seconds.
-    /// </returns>
-    public static HttpMessageHandler CreateTransport() => new SocketsHttpHandler
+    /// <summary>The transport the app sends over, owned and disposed by the caller; a connection gets 10 seconds.</summary>
+    /// <param name="internet">The app's way to the internet.</param>
+    public static HttpMessageHandler CreateTransport(InternetAccess internet)
     {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-        AutomaticDecompression = DecompressionMethods.None,
-        ActivityHeadersPropagator = null,
-        ConnectTimeout = RequestTime,
-    };
+        ArgumentNullException.ThrowIfNull(internet);
+        return internet.Transport(RequestTime);
+    }
 
     /// <summary>Waits <see cref="FirstPass"/>, then sends a pass every <see cref="BetweenPasses"/> until cancelled.</summary>
     /// <param name="ct">Ends it.</param>

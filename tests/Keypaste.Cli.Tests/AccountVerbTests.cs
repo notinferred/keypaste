@@ -270,6 +270,19 @@ public sealed class AccountVerbTests : IDisposable
     }
 
     [Fact]
+    public void Logout_InOfflineMode_IsRefusedAndLeavesThisComputerSignedIn()
+    {
+        TestAccount.SignIn(Home);
+        File.WriteAllText(KeypasteHome.SettingsPath(Home), "[[internet]]\noffline_mode = 1\n");
+
+        _cli.AssertExit(ExitCode.Refused, Account("logout"));
+
+        Assert.Equal(Lines("keypaste account: Offline mode is on; turn it off in keypaste's Settings. This computer is still signed in"), _cli.Err);
+        Assert.Empty(_server.Requests);
+        Assert.NotNull(Store.Read());
+    }
+
+    [Fact]
     public void Logout_SignedOut_HasNothingToDo()
     {
         _cli.AssertExit(ExitCode.Success, Account("logout"));

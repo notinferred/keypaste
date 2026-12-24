@@ -202,9 +202,9 @@ public sealed class AccountClientTests : IDisposable
     [Fact]
     public void TheTransport_FollowsNoRedirect()
     {
-        using var transport = ShareClient.CreateTransport();
+        using var transport = ShareClient.CreateTransport(new InternetAccess(() => false));
 
-        Assert.False(Assert.IsType<SocketsHttpHandler>(transport).AllowAutoRedirect);
+        Assert.False(Assert.IsType<SocketsHttpHandler>(Assert.IsAssignableFrom<DelegatingHandler>(transport).InnerHandler).AllowAutoRedirect);
     }
 
     [Fact]
@@ -373,9 +373,9 @@ public sealed class AccountClientTests : IDisposable
     [Fact]
     public void TheTransport_KeepsTheSystemsProxy()
     {
-        using var transport = ShareClient.CreateTransport();
+        using var transport = ShareClient.CreateTransport(new InternetAccess(() => false));
 
-        Assert.True(Assert.IsType<SocketsHttpHandler>(transport).UseProxy);
+        Assert.True(Assert.IsType<SocketsHttpHandler>(Assert.IsAssignableFrom<DelegatingHandler>(transport).InnerHandler).UseProxy);
     }
 
     [Fact]

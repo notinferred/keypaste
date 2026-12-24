@@ -111,7 +111,7 @@ internal static partial class ScreenDrawing
         if (Count(sample.Table(Keypaste.Desktop.Resources.Strings.ClearCopiedValuesAfter)?.Split(' ')[0]) is { } seconds)
         {
             var preferences = new DesktopPreferences(home);
-            Assert.True(preferences.Update(preferences.Current with { ClearCopiedSeconds = seconds }));
+            Assert.Null(preferences.Update(settings => settings with { ClearCopiedSeconds = seconds }));
         }
     }
 
@@ -125,7 +125,7 @@ internal static partial class ScreenDrawing
 
         var chord = GlobalChord.Offered(mac: true).First(offered => ShortcutText.Global(offered, mac: true) == shown);
         var preferences = new DesktopPreferences(home);
-        Assert.True(preferences.Update(preferences.Current with { SearchShortcut = chord.Text }));
+        Assert.Null(preferences.Update(settings => settings with { SearchShortcut = chord.Text }));
 #pragma warning disable CA2000 // The shortcut owns the system's chord it registers and disposes it.
         return new SearchShortcut(new FakeGlobalShortcut(), preferences, () => { }, mac: true);
 #pragma warning restore CA2000
@@ -237,7 +237,7 @@ internal static partial class ScreenDrawing
 
         if (sample.Table(Keypaste.Desktop.Resources.Strings.SendCrashReports) is not null)
         {
-            crashes.Agree(send: true);
+            crashes.SetSending(true);
         }
 
         foreach (var row in reports)
@@ -311,7 +311,7 @@ internal static partial class ScreenDrawing
         var automatic = row?.Contains("Installs when you quit", StringComparison.Ordinal) == true;
         var now = new ManualClock(_sampleNow);
         var preferences = new DesktopPreferences(home);
-        Assert.True(preferences.Update(preferences.Current with { CheckForUpdates = checking, InstallUpdatesAutomatically = automatic }));
+        Assert.Null(preferences.Update(settings => settings with { CheckForUpdates = checking, InstallUpdatesAutomatically = automatic }));
         UpdateFeed? offer = null;
         if (ready is { } version)
         {

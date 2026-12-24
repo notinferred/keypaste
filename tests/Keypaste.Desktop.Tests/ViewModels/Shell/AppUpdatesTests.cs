@@ -62,7 +62,7 @@ public sealed class AppUpdatesTests : IDisposable
     {
         _updater.Offer = Feed("1.0.1");
         var preferences = new DesktopPreferences(_home.Path);
-        preferences.Update(preferences.Current with { CheckForUpdates = false });
+        preferences.Update(settings => settings with { CheckForUpdates = false });
         using var updates = Updates(preferences);
         updates.Start();
 
@@ -79,12 +79,102 @@ public sealed class AppUpdatesTests : IDisposable
         Assert.Empty(_updater.Prepares);
         Assert.False(updates.ShowsNotice);
 
-        preferences.Update(preferences.Current with { CheckForUpdates = true });
+        preferences.Update(settings => settings with { CheckForUpdates = true });
         _clock.Advance(TimeSpan.Zero);
         await Drained();
         Assert.Equal(2, _updater.Checks);
         Assert.Equal(["1.0.1"], _updater.Prepares);
         Assert.Equal(UpdateState.Ready, updates.State);
+    }
+
+    [Fact]
+    public async Task Offline_mode_holds_every_check_says_why_at_check_now_and_checks_at_once_when_it_is_off()
+    {
+        _updater.Offer = Feed("1.0.1");
+        var preferences = new DesktopPreferences(_home.Path);
+        preferences.Update(settings => settings with { OfflineMode = true });
+        using var updates = Updates(preferences);
+        updates.Start();
+
+        Assert.False(updates.ChecksAutomatically);
+        Assert.Equal(Strings.UpdatesNotCheckedYet, updates.Status);
+        _clock.Advance(AppUpdates.BetweenChecks * 3);
+        await Drained();
+        await updates.CheckNowCommand.ExecuteAsync(null);
+
+        Assert.Equal(0, _updater.Checks);
+        Assert.Equal("Offline mode is on; turn it off in keypaste's Settings.", updates.Status);
+        Assert.True(updates.OffersCheckNow);
+        Assert.False(updates.ShowsNotice);
+        Assert.True(preferences.Current.CheckForUpdates);
+
+        preferences.Update(settings => settings with { OfflineMode = false });
+        _clock.Advance(TimeSpan.Zero);
+        await Drained();
+        Assert.True(updates.ChecksAutomatically);
+        Assert.Equal(1, _updater.Checks);
+        Assert.Equal(UpdateState.Ready, updates.State);
+    }
+
+    [Fact]
+    public async Task Offline_mode_holds_a_ready_update_at_update_now_and_at_a_quit_and_says_so_in_the_notice()
+    {
+        InstallUpdatesAutomatically();
+        _updater.Offer = Feed("1.0.1");
+        var preferences = new DesktopPreferences(_home.Path);
+        using var updates = Updates(preferences);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        _clock.Advance(AppUpdates.InstallAtQuitAfter);
+        await updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.True(updates.MayInstallAtQuit);
+
+        preferences.Update(settings => settings with { OfflineMode = true });
+
+        Assert.False(updates.MayInstallAtQuit);
+        Assert.False(updates.InstallAtQuit(4242));
+        Assert.Equal("keypaste 1.0.1 is ready. Offline mode is on; turn it off in keypaste's Settings.", updates.Status);
+        Assert.True(updates.ShowsReadyStrip);
+        updates.DismissNoticeCommand.Execute(null);
+
+        await updates.UpdateCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, _updater.Checks);
+        Assert.Empty(_relaunched);
+        Assert.True(updates.ShowsResult);
+        Assert.False(updates.ShowsReadyStrip);
+        Assert.Null(updates.ResultAction);
+        Assert.Equal("Offline mode is on; turn it off in keypaste's Settings.", updates.NoticeText);
+
+        preferences.Update(settings => settings with { OfflineMode = false });
+        Assert.True(updates.MayInstallAtQuit);
+        Assert.Equal("keypaste 1.0.1 is ready.", updates.NoticeText);
+        await updates.UpdateCommand.ExecuteAsync(null);
+        Assert.Single(_relaunched);
+    }
+
+    [Fact]
+    public async Task Turning_offline_mode_on_ends_a_check_and_a_download_under_way()
+    {
+        var preferences = new DesktopPreferences(_home.Path);
+        using var updates = Updates(preferences);
+        _updater.Holds = true;
+
+        var checking = updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateState.Checking, updates.State);
+        preferences.Update(settings => settings with { OfflineMode = true });
+        await checking.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(UpdateState.Unchecked, updates.State);
+
+        _updater.Holds = false;
+        _updater.HoldsPrepare = true;
+        _updater.Offer = Feed("1.0.1");
+        preferences.Update(settings => settings with { OfflineMode = false });
+        var readying = updates.CheckNowCommand.ExecuteAsync(null);
+        Assert.Equal(UpdateState.Preparing, updates.State);
+        preferences.Update(settings => settings with { OfflineMode = true });
+        await readying.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(UpdateState.Available, updates.State);
+        Assert.False(updates.ShowsNotice);
     }
 
     [Fact]
@@ -451,7 +541,7 @@ public sealed class AppUpdatesTests : IDisposable
         using var updates = Updates(preferences);
         await updates.CheckNowCommand.ExecuteAsync(null);
 
-        preferences.Update(preferences.Current with { CheckForUpdates = false });
+        preferences.Update(settings => settings with { CheckForUpdates = false });
         _clock.Advance(AppUpdates.InstallAtQuitAfter);
 
         Assert.False(updates.InstallAtQuit(1));
@@ -469,7 +559,7 @@ public sealed class AppUpdatesTests : IDisposable
         var redrawn = 0;
         updates.PropertyChanged += (_, _) => redrawn++;
 
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = false });
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = false });
 
         Assert.True(redrawn > 0);
         Assert.True(updates.ShowsNotice);
@@ -796,7 +886,7 @@ public sealed class AppUpdatesTests : IDisposable
     private void InstallUpdatesAutomatically()
     {
         var preferences = new DesktopPreferences(_home.Path);
-        preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+        preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
     }
 
     private AppUpdates Updates(DesktopPreferences preferences) =>
@@ -848,9 +938,25 @@ public sealed class AppUpdatesTests : IDisposable
 
         internal TaskCompletionSource<UpdateCheck>? Next { get; set; }
 
+        /// <summary>Whether a check, or a download, goes on until it is cancelled.</summary>
+        internal bool Holds { get; set; }
+
+        internal bool HoldsPrepare { get; set; }
+
+        private static async Task<T> CancelledAsync<T>(CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            throw new InvalidOperationException("only a cancel ends this");
+        }
+
         public Task<UpdateCheck> CheckAsync(CancellationToken ct)
         {
             Checks++;
+
+            if (Holds)
+            {
+                return CancelledAsync<UpdateCheck>(ct);
+            }
 
             if (Next is { } next)
             {
@@ -865,6 +971,12 @@ public sealed class AppUpdatesTests : IDisposable
         {
             Prepares.Add(offer.Version.ToString());
             progress?.Report(new UpdateProgress(UpdateStage.Downloading, 0.5));
+
+            if (HoldsPrepare)
+            {
+                return CancelledAsync<UpdateInstall>(ct);
+            }
+
             return Task.FromResult(Refusal is { } refusal ? UpdateInstall.Refused(refusal) : UpdateInstall.Ready((id, reopen) => Finished.Add((id, reopen))));
         }
 

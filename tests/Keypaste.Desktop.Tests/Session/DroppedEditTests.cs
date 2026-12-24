@@ -396,7 +396,7 @@ public sealed class DroppedEditTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(lifetime);
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(Core.Settings.AppSettings.Default with { StayInTray = false, CloseAsked = true });
+            preferences.Update(settings => settings with { StayInTray = false, CloseAsked = true });
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, QuickUnlockKeys = () => null };
             app.Launch(lifetime);
             var main = lifetime.MainWindow!;
@@ -478,14 +478,14 @@ public sealed class DroppedEditTests
             var removal = new RecordedRemoval();
             var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? fixture.Home : null, McpClientMachine.CurrentPlatform);
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+            preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
             using var app = new App
             {
                 KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = preferences,
                 QuickUnlockKeys = () => null,
                 Clock = clock,
-                UpdaterFor = _ => updater,
+                UpdaterFor = (_, _) => updater,
                 RemovalFor = () => new ComputerRemoval(machine, new NothingRuns()) { Login = new RecordingLoginItem() },
                 AppRemovalFor = _ => removal.App(),
             };

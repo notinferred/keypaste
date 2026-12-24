@@ -27,6 +27,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
     private static readonly TimeSpan _wait = TimeSpan.FromSeconds(10);
 
+    private bool _offline;
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-session-browsers-").FullName;
     private readonly ApproverFixture _fixture = new();
     private readonly OwnerLog _log;
@@ -229,6 +230,12 @@ public sealed partial class SessionBrowsersTests : IDisposable
 
         // The first version heard and each change re-read Settings; the same version again does not.
         Assert.Equal(3, changes);
+
+        // An extension that looks for an update asks its browser's store, so Offline mode asks for none.
+        _offline = true;
+        var offline = await chrome.CheckAsync(Check("laptop", _key) with { ExtensionVersion = older }, Token);
+        Assert.Equal(BrowserOutcome.Done, offline?.Outcome);
+        Assert.False(offline?.CheckForUpdate);
     }
 
     [Fact]
@@ -1042,7 +1049,8 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 pairings,
                 test._fixture.Clock,
                 narrate: null,
-                notKept: null);
+                notKept: null)
+            { IsOffline = () => test._offline };
             var authority = new SessionAuthority(
                 identity,
                 () => test._lifetime.IsLive ? test._lifetime : null,

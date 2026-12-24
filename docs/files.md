@@ -17,7 +17,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 |---|---|
 | `audit.jsonl` | The [audit log](audit-log.md): one line per call, never a value. |
 | `agents/` | The [agents' rules](policy.md#where-they-are-kept) for each vault, sealed with a key the vault holds. |
-| `app.toml` | App settings, your answer on crash reports, the suggestions you hid, and the date of the terms of use you agreed to, shared by the app and the CLI. |
+| `app.toml` | App settings, your answer on crash reports, the suggestions you hid, and the date of the terms of use you agreed to, shared by the app and the CLI. If you edit `offline_mode` by hand while the app runs, the `keypaste` command follows it at once and the app from its next start. |
 | `recent.toml` | Recent vaults, their key file paths and YubiKey slots. |
 | `browser-hosts.toml` | The browsers keypaste set up for its extension and those you turned off, which it never sets up on its own. Deleting it lets keypaste set up every browser its extension is in. |
 | `browser-hosts.toml.lock` | Empty. Held while the app, Settings or `keypaste browser` changes the browsers, so none writes over another's change. |
@@ -26,7 +26,7 @@ Where keypaste keeps things on your computer, and the environment variables that
 | `recommendations.json` | Security findings you dismissed on this computer. A weak password you dismiss is kept in the vault instead, as the item left out of Security's checks. |
 | `save-counts/` | Each vault's last seen save count, so an older copy is noticed. |
 | `browsers.json` | [Browser pairings](browser-fill.md#2-pair-the-browser), as a hash of each extension's key, and the sign-in frames you trusted, each sealed by the vaults open when it was made. |
-| `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on. |
+| `crash-reports/` | Reports waiting to be sent, only while Send crash reports is on, as it is until you turn it off. |
 | `uninstalled` | The time an uninstall finished, there until you next open keypaste or the uninstall takes the folder, so an AI tool, a terminal or a browser doesn't start keypaste meanwhile. |
 
 Each vault's file in `folders/` uses version 1 while every link allows automatic loading. Turning it off for any folder writes version 2, which records the choice for every link. Both versions are sealed. An older app or command ignores a version 2 file for the whole vault. Granting folder permission again with that older version replaces the list and allows the hook for the newly authorized folder. Use the same current version for the app and commands to keep your choices.

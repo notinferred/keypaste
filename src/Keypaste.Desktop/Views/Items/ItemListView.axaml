@@ -95,13 +95,13 @@
                       </Button>
                     </DataTemplate>
                     <DataTemplate DataType="itemsvm:EntryRow">
-                      <!-- The icon the vault stores for it, else its kind's, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
+                      <!-- Its website's icon, else its kind's, the name, in the monospace for a machine name, then only what says why the row is here at its end (A13),
                            or what tells it from another of its title on a line under its name (A11); when it last changed is the row's tooltip, and the
                            pane's Modified line. -->
                       <Grid Classes="item-row" Classes.two="{Binding TellsBelow}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto"
                             Background="Transparent" ToolTip.Tip="{Binding ChangedTip}">
                         <Panel Name="KindMark" Grid.RowSpan="2" Background="Transparent" ToolTip.Tip="{Binding KindLabel}" AutomationProperties.Name="{Binding KindLabel}">
-                          <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" />
+                          <ctl:IconTile Classes="row-kind" Icon="{Binding Icon}" Website="{Binding Url}" />
                         </Panel>
                         <!-- Measure the name with room left for both its mark and the warning at the row's end. -->
                         <DockPanel Grid.Column="1" HorizontalSpacing="{DynamicResource KpItemRowColumnSpacing}">

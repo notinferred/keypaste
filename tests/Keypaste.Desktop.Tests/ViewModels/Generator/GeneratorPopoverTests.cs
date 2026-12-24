@@ -404,7 +404,6 @@ public sealed class GeneratorPopoverTests : IDisposable
     public Task A_devices_choices_reach_all_generators_without_overwriting_a_database_rule_or_the_original_form() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-generator-options-");
-        var stale = shell.Shell.Preferences.Current;
         shell.Shell.OpenGeneratorCommand.Execute(null);
         var first = shell.Shell.GeneratorPopover!;
         first.Generator.Length = 44;
@@ -418,7 +417,7 @@ public sealed class GeneratorPopoverTests : IDisposable
         first.CancelCommand.Execute(null);
         shell.Settle();
 
-        Assert.True(shell.Shell.Preferences.Update(stale with { IdleTimeoutSeconds = 600 }));
+        Assert.Null(shell.Shell.Preferences.Update(settings => settings with { IdleTimeoutSeconds = 600 }));
         var file = Keypaste.Core.Home.KeypasteHome.SettingsPath(shell.Home);
         var settings = Keypaste.Core.Settings.AppSettings.Load(file);
         var options = Assert.IsType<Keypaste.Core.Settings.GeneratorOptions>(settings.Generator);

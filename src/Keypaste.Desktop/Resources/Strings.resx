@@ -332,7 +332,6 @@
   <data name="TermsOfUse" xml:space="preserve"><value>Terms of use</value></data>
   <data name="KeyFileLabel" xml:space="preserve"><value>Key file…</value></data>
   <data name="KeePassXcLastOpened" xml:space="preserve"><value>KeePassXC last opened</value></data>
-  <data name="AgreeingTurnsCrashReportsOn" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and turns crash reports on.</value></data>
   <data name="AgreeingSendsYourSignInLink" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and sends your sign-in link.</value></data>
   <data name="AgreeingMakesTheShareLink" xml:space="preserve"><value>Agreeing accepts the terms for keypaste&apos;s online services and makes the share link.</value></data>
   <data name="ReadTheTerms" xml:space="preserve"><value>Read the terms</value></data>
@@ -409,6 +408,11 @@
   <data name="CopyGroupValue" xml:space="preserve"><value>Copy {0}</value></data>
   <data name="DisconnectLabel" xml:space="preserve"><value>Disconnect…</value></data>
   <data name="ThisComputer" xml:space="preserve"><value>This computer</value></data>
+  <data name="Internet" xml:space="preserve"><value>Internet</value></data>
+  <data name="OfflineMode" xml:space="preserve"><value>Offline mode</value></data>
+  <data name="NothingIsSentOverTheInternet" xml:space="preserve"><value>Nothing is sent over the internet. Share links, signing in and updates don't work until you turn it off.</value></data>
+  <data name="OfflineSinceSettingsCantBeRead" xml:space="preserve"><value>keypaste can't read app.toml, its settings file, which may say Offline mode is on. Nothing is sent over the internet until it can.</value></data>
+  <data name="OfflineSoSignInStaysOnServer" xml:space="preserve"><value>Offline mode is on, so your sign-in goes from this computer but isn't ended on the server.</value></data>
   <data name="ClearTheClipboardNow" xml:space="preserve"><value>Clear the clipboard now</value></data>
   <data name="SettingsScreens" xml:space="preserve"><value>Settings screens</value></data>
   <data name="ExitFullScreen" xml:space="preserve"><value>Exit full screen</value></data>

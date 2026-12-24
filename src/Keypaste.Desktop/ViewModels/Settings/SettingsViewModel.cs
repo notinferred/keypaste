@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -249,10 +250,9 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _idle;
         set
         {
-            if (value is not null && SetProperty(ref _idle, value))
+            if (Take(ref _idle, value, settings => settings with { IdleTimeoutSeconds = value.Seconds }))
             {
                 _session.IdleTimeout = TimeSpan.FromSeconds(value.Seconds);
-                Persist(_settings with { IdleTimeoutSeconds = value.Seconds });
             }
         }
     }
@@ -270,10 +270,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _clearCopied;
         set
         {
-            if (value is not null && SetProperty(ref _clearCopied, value))
-            {
-                Persist(_settings with { ClearCopiedSeconds = value.Seconds });
-            }
+            Take(ref _clearCopied, value, settings => settings with { ClearCopiedSeconds = value.Seconds });
         }
     }
 
@@ -290,10 +287,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _hideRevealed;
         set
         {
-            if (value is not null && SetProperty(ref _hideRevealed, value))
-            {
-                Persist(_settings with { HideRevealedSeconds = value.Seconds });
-            }
+            Take(ref _hideRevealed, value, settings => settings with { HideRevealedSeconds = value.Seconds });
         }
     }
 
@@ -314,7 +308,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (_settings.LockOnSleep != value)
             {
-                Persist(_settings with { LockOnSleep = value });
+                Persist(settings => settings with { LockOnSleep = value });
                 OnPropertyChanged();
             }
         }
@@ -328,7 +322,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (_settings.LockWithScreen != value)
             {
-                Persist(_settings with { LockWithScreen = value });
+                Persist(settings => settings with { LockWithScreen = value });
                 OnPropertyChanged();
             }
         }
@@ -352,10 +346,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _keepLog;
         set
         {
-            if (value is not null && SetProperty(ref _keepLog, value))
-            {
-                Persist(_settings with { KeepLogDays = value.Days });
-            }
+            Take(ref _keepLog, value, settings => settings with { KeepLogDays = value.Days });
         }
     }
 
@@ -377,10 +368,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _expiryReminder;
         set
         {
-            if (value is not null && SetProperty(ref _expiryReminder, value))
-            {
-                Persist(_settings with { ExpiryReminderDays = value.Days });
-            }
+            Take(ref _expiryReminder, value, settings => settings with { ExpiryReminderDays = value.Days });
         }
     }
 
@@ -405,10 +393,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _certificateWarning;
         set
         {
-            if (value is not null && SetProperty(ref _certificateWarning, value))
-            {
-                Persist(_settings with { CertificateWarningDays = value.Days });
-            }
+            Take(ref _certificateWarning, value, settings => settings with { CertificateWarningDays = value.Days });
         }
     }
 
@@ -425,7 +410,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (_settings.HideFromCapture != value)
             {
-                Persist(_settings with { HideFromCapture = value });
+                Persist(settings => settings with { HideFromCapture = value });
                 OnPropertyChanged();
             }
         }
@@ -442,7 +427,27 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (_settings.ReduceTransparency != value)
             {
-                Persist(_settings with { ReduceTransparency = value });
+                Persist(settings => settings with { ReduceTransparency = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>Shows Settings anew after a change was refused, or once a file that couldn't be read has been; set by the shell.</summary>
+    internal Action? ShowAgain { get; init; }
+
+    /// <summary>What Offline mode does, or why keypaste is offline without the person having chosen it.</summary>
+    internal string OfflineModeNote => _preferences.IsUnread ? Strings.OfflineSinceSettingsCantBeRead : Strings.NothingIsSentOverTheInternet;
+
+    /// <summary>Settings › General's Offline mode: nothing is sent over the internet while it is on, whatever the other settings say.</summary>
+    internal bool OfflineMode
+    {
+        get => _settings.OfflineMode;
+        set
+        {
+            if (_settings.OfflineMode != value)
+            {
+                Persist(settings => settings with { OfflineMode = value });
                 OnPropertyChanged();
             }
         }
@@ -459,7 +464,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (_settings.CheckForUpdates != value)
             {
-                Persist(_settings with { CheckForUpdates = value });
+                Persist(settings => settings with { CheckForUpdates = value });
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(InstallUpdatesHeldOff));
             }
@@ -477,7 +482,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (_settings.InstallUpdatesAutomatically != value)
             {
-                Persist(_settings with { InstallUpdatesAutomatically = value });
+                Persist(settings => settings with { InstallUpdatesAutomatically = value });
                 OnPropertyChanged();
             }
         }
@@ -496,10 +501,12 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         get => _stayInTray;
         set
         {
-            if (SetProperty(ref _stayInTray, value))
+            if (_stayInTray != value && Persist(settings => settings with { StayInTray = value }))
             {
-                Persist(_settings with { StayInTray = value });
+                _stayInTray = value;
             }
+
+            OnPropertyChanged();
         }
     }
 
@@ -578,7 +585,7 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         {
             if (value is not null && SearchShortcut is not null && !Equals(value, SearchShortcutChoice))
             {
-                Persist(_settings with { SearchShortcut = value.Text });
+                Persist(settings => settings with { SearchShortcut = value.Text });
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SearchShortcutShown));
                 OnPropertyChanged(nameof(SearchShortcutName));
@@ -1069,22 +1076,52 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         OnPropertyChanged(nameof(HasRecentVaults));
     }
 
-    /// <summary>
-    /// Writes the file, and says so only when it could not.
-    /// </summary>
-    /// <remarks>
-    /// A failed write costs a preference and never costs a lock — the session was already told
-    /// about the new timeout before this ran, so an unwritable file means the setting holds for
-    /// this run and not the next one, which is worth saying rather than swallowing.
-    /// </remarks>
-    private void Persist(AppSettings settings)
+    /// <summary>Takes a change and writes it, saying so only when it could not.</summary>
+    /// <returns>Whether the change is in force; one that could not be written still is, for this run.</returns>
+    private bool Persist(Func<AppSettings, AppSettings> change)
     {
-        _settings = settings;
+        var assumed = _preferences.IsUnread;
 
-        if (!_preferences.Update(settings))
+        if (_preferences.Update(change) is { } why)
         {
-            Toast?.Invoke("That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.", ToastTone.Warning);
+            Toast?.Invoke(why, ToastTone.Warning);
+
+            if (why == DesktopPreferences.NotRead)
+            {
+                ShowAgain?.Invoke();
+                return false;
+            }
         }
+
+        _settings = _preferences.Current;
+
+        if (assumed)
+        {
+            ShowAgain?.Invoke();
+        }
+
+        return true;
+    }
+
+    /// <summary>Takes a choice from a list, which shows the one in force again when it was refused.</summary>
+    /// <returns>Whether it is in force now and was not before.</returns>
+    private bool Take<T>(ref T inForce, T? value, Func<AppSettings, AppSettings> change, [CallerMemberName] string? name = null)
+        where T : class
+    {
+        if (value is null || value.Equals(inForce))
+        {
+            return false;
+        }
+
+        var taken = Persist(change);
+
+        if (taken)
+        {
+            inForce = value;
+        }
+
+        OnPropertyChanged(name);
+        return taken;
     }
 
     /// <summary>The offered periods, widened by the one in force if it is not among them, forever last.</summary>

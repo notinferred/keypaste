@@ -210,6 +210,9 @@ internal sealed class DrawnFrame
         return new PixelRect(pixels.X - 4, pixels.Y - 4, pixels.Width + 8, pixels.Height + 8).Intersect(Everywhere);
     }
 
+    /// <summary>How light the pixel under a point of the window is, from 0 to 1.</summary>
+    internal float LightAt(Point point) => _luminance[((int)(point.Y * Scaling) * Width) + (int)(point.X * Scaling)];
+
     /// <summary>Which pixels of <paramref name="within"/> are more than halfway from its top-left corner's ground to its strongest ink: what is drawn there as a silhouette, whatever its colour or contrast.</summary>
     internal bool[] Shape(PixelRect within)
     {

@@ -79,7 +79,7 @@ public sealed class QuitIntoUpdateTests
     {
         using var run = await Running.StartAsync();
 
-        run.Preferences.Update(run.Preferences.Current with { CheckForUpdates = false });
+        run.Preferences.Update(settings => settings with { CheckForUpdates = false });
         run.App.Menus!.All.Single(command => command.Header == Resources.Strings.QuitKeypaste).Run();
         WindowInput.Drain();
 
@@ -229,7 +229,7 @@ public sealed class QuitIntoUpdateTests
         {
             var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? _home.Path : null, McpClientMachine.CurrentPlatform);
             Preferences = new DesktopPreferences(_home.Path);
-            Preferences.Update(Preferences.Current with { InstallUpdatesAutomatically = true });
+            Preferences.Update(settings => settings with { InstallUpdatesAutomatically = true });
             Preferences.KeepUpdateRecords(new FoundRelease("1.0.1", Clock.GetUtcNow() - TimeSpan.FromHours(49)), null);
             Lifetime = new ClassicDesktopStyleApplicationLifetime();
             ClosingTheMainWindowTests.Attach(Lifetime);
@@ -238,7 +238,7 @@ public sealed class QuitIntoUpdateTests
                 KeyDerivation = CheapKeyDerivation.Policy,
                 Preferences = Preferences,
                 Clock = Clock,
-                UpdaterFor = _ => Updater,
+                UpdaterFor = (_, _) => Updater,
                 RemovalFor = () => new ComputerRemoval(machine, new NothingRuns()) { Login = login },
                 AppRemovalFor = removal is null ? null : _ => removal.App(),
                 NotRemoved = notRemoved,

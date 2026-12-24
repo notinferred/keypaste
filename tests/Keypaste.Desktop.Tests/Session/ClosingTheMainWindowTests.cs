@@ -161,7 +161,7 @@ public sealed class ClosingTheMainWindowTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = stayed, Window = new WindowLayout(40, 40, 1280, 800, WindowMode.Normal, false) });
+            preferences.Update(settings => settings with { StayInTray = stayed, Window = new WindowLayout(40, 40, 1280, 800, WindowMode.Normal, false) });
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, TrayHostsIcons = true };
             app.Launch(lifetime);
             lifetime.ShutdownRequested += (_, e) => e.Cancel = true;
@@ -185,7 +185,7 @@ public sealed class ClosingTheMainWindowTests
             using var lifetime = new ClassicDesktopStyleApplicationLifetime();
             Attach(lifetime);
             var preferences = new DesktopPreferences(fixture.Home);
-            preferences.Update(AppSettings.Default with { StayInTray = false });
+            preferences.Update(settings => settings with { StayInTray = false });
             using var app = new App { KeyDerivation = CheapKeyDerivation.Policy, Preferences = preferences, TrayHostsIcons = false };
             app.Launch(lifetime);
             var requested = false;
@@ -578,7 +578,7 @@ public sealed class ClosingTheMainWindowTests
     internal static DesktopPreferences Tray(TempVault fixture, bool stays)
     {
         var preferences = new DesktopPreferences(fixture.Home);
-        preferences.Update(AppSettings.Default with { StayInTray = stays, CloseAsked = true });
+        preferences.Update(settings => settings with { StayInTray = stays, CloseAsked = true });
         return preferences;
     }
 

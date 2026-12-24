@@ -226,6 +226,21 @@ public sealed class UninstallVerbTests : IDisposable
 
         Assert.Equal("/v1/account/token", Assert.Single(_server.Requests).Uri.AbsolutePath);
         Assert.Equal(offline, _server.Tokens.ContainsKey(TestAccount.Token));
+        Assert.Equal(offline, _harness.Err.Contains("keypaste's server couldn't be reached, so your sign-in is gone from this computer but wasn't ended on the server", StringComparison.Ordinal));
+        Assert.False(File.Exists(Path.Combine(Home, KeypasteHome.AccountFileName)));
+    }
+
+    [Fact]
+    public void In_offline_mode_it_says_the_sign_in_was_not_ended_on_the_server()
+    {
+        TestAccount.SignIn(Home);
+        File.WriteAllText(KeypasteHome.SettingsPath(Home), "[[internet]]\noffline_mode = 1\n");
+        Removes(exitCode: 0);
+
+        _ = CliApp.Run(["uninstall", "--keep-settings", "--keep-log"], _harness.NewContext(shareTransport: _server));
+
+        Assert.Empty(_server.Requests);
+        Assert.Contains("Offline mode is on, so your sign-in is gone from this computer but wasn't ended on the server", _harness.Err, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(Home, KeypasteHome.AccountFileName)));
     }
 

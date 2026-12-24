@@ -1,4 +1,5 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Online;
 using Keypaste.Core.Settings;
 
 namespace Keypaste.Desktop.Preferences;
@@ -10,13 +11,12 @@ namespace Keypaste.Desktop.Preferences;
 /// <para>
 /// <b>Read once, at composition, and shared from there.</b> The Settings screen and the session
 /// hold the same object, so the idle timeout shown is the one in force
-/// rather than a second read that happens to agree with the first. Only the chosen vault, and what
-/// this version does not read, are read again when saving; any other edit made by hand while the
-/// app is running takes effect at the next launch.
+/// rather than a second read that happens to agree with the first. A save writes the change alone into the
+/// file as it reads then, so an edit made by hand while the app is running stays, and takes effect at the next launch.
 /// </para>
 /// <para>
 /// <b>Loading never writes.</b> <see cref="AppSettings.Load"/> answers a file it cannot parse with
-/// <see cref="AppSettings.Default"/> and leaves the bytes exactly as they are; saving the
+/// the defaults, sending nothing, and leaves the bytes exactly as they are; saving the
 /// defaults back would destroy a hand edit at the moment its author was most likely to be part-way
 /// through making it.
 /// </para>
@@ -25,16 +25,37 @@ internal sealed class DesktopPreferences
 {
     private readonly string _path;
 
+    // Whether this run has seen the file, so one that is gone was deleted while the app runs.
+    private bool _wasThere;
+
     /// <summary>Reads the preferences for a <c>KEYPASTE_HOME</c>.</summary>
     /// <param name="home">The value of <c>KEYPASTE_HOME</c>, or null for the default location.</param>
     internal DesktopPreferences(string? home)
     {
         _path = KeypasteHome.SettingsPath(home);
-        Current = AppSettings.Load(_path);
+        IsUnread = !AppSettings.TryLoad(_path, out var onDisk);
+        Current = onDisk;
+        _wasThere = File.Exists(_path);
+        Internet = new InternetAccess(() => Current.OfflineMode);
     }
+
+    /// <summary>What a change that was refused says: the file is there and can't be read, so nothing was changed.</summary>
+    internal const string NotRead = "keypaste can't read app.toml, its settings file, so nothing was changed. Correct or delete the file, then try again.";
+
+    /// <summary>What a change that holds for this run alone says.</summary>
+    internal const string NotKept = "That preference could not be saved, so it will not survive a restart. Check that keypaste's folder can be written, then change it again.";
+
+    /// <summary>What a change that stops something being sent says when the file can't be read: it holds for this run alone.</summary>
+    internal const string NotKeptUnread = "keypaste can't read app.toml, its settings file, so that change will not survive a restart. Correct or delete the file, then change it again.";
+
+    /// <summary>Whether the file is there and has not been read, so the app runs on the defaults and sends nothing.</summary>
+    internal bool IsUnread { get; private set; }
 
     /// <summary>What the app is running as.</summary>
     internal AppSettings Current { get; private set; }
+
+    /// <summary>The app's one way to the internet, which Offline mode closes; everything the app sends goes over a transport from here.</summary>
+    internal InternetAccess Internet { get; }
 
     /// <summary>The idle timeout in the shape the session takes it.</summary>
     /// <remarks>
@@ -65,41 +86,113 @@ internal sealed class DesktopPreferences
     /// <summary>Whether Hide keypaste from screen capture is on; it acts only where <c>CaptureExclusion</c> is offered.</summary>
     internal bool HidesFromCapture => Current.HideFromCapture;
 
-    /// <summary>Raised after <see cref="Update"/>, so what a setting drives follows it at once.</summary>
+    /// <summary>Raised after <see cref="Update"/> and <see cref="ReadAgain"/>, so what a setting drives follows it at once.</summary>
     internal event EventHandler? Changed;
 
-    /// <summary>Takes a change and writes it.</summary>
-    /// <param name="settings">The new preferences.</param>
-    /// <returns><see langword="false"/> when the file could not be written.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="settings"/> is null.</exception>
+    /// <summary>Takes a change the person made and writes it.</summary>
+    /// <param name="change">The change alone, applied to this copy and to the file's.</param>
+    /// <returns>Why it was not saved, or null once it is.</returns>
     /// <remarks>
-    /// The in-memory copy moves whether or not the write landed: a preference that cannot reach the
-    /// disk still holds for this run, and the caller says so rather than pretending it did not
-    /// happen. The chosen vault and the local account's vaults are kept as the file has them, because the first unlock,
-    /// each vault's unlock and <c>keypaste use</c> write them behind this copy, and the window's layout, the generator options, the kinds New item made last, whether Terminal's offer was answered, the suggestions hidden and the updater's own records as this copy has them, since a
-    /// screen may hold a copy older than it. The agreement to the terms of use is kept as the file has it too, since the CLI
-    /// records it behind this copy. A file that does not read whole is replaced.
+    /// The file is read again and gets the change alone, so nothing this copy only assumed becomes a choice. A file deleted since it was
+    /// read gets everything the app runs as, so no choice goes back to its default. While the file can't be read, a change that only stops
+    /// something being sent holds for this run (<see cref="NotKeptUnread"/>), and any other changes nothing (<see cref="NotRead"/>); a file
+    /// that reads but can't be written leaves the change for this run. The chosen vault, the local account's vaults and the agreement to the
+    /// terms of use are taken from the file, since an unlock, <c>keypaste use</c> and the CLI write them behind this copy.
     /// </remarks>
-    internal bool Update(AppSettings settings)
+    internal string? Update(Func<AppSettings, AppSettings> change)
     {
-        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(change);
 
-        var read = AppSettings.TryLoad(_path, out var onDisk);
-
-        Current = settings with
+        if (!TryRead(out var onDisk))
         {
-            Vault = read ? onDisk.Vault : Current.Vault,
-            AccountVaults = read ? onDisk.AccountVaults : Current.AccountVaults,
-            TermsAgreed = read && onDisk.TermsAgreed is { } agreed ? agreed : Current.TermsAgreed,
-            Window = Current.Window,
-            Generator = Current.Generator,
-            HiddenSuggestions = Current.HiddenSuggestions,
-            UpdateFound = Current.UpdateFound,
-            UpdateInstalled = Current.UpdateInstalled,
-        };
-        var saved = AppSettings.Save(_path, Current);
-        Changed?.Invoke(this, EventArgs.Empty);
+            // A run that never read the file sends nothing already.
+            if (IsUnread || !OnlyStopsSending(Current, change(Current)))
+            {
+                return NotRead;
+            }
+
+            Current = change(Current);
+            Told();
+            return NotKeptUnread;
+        }
+
+        onDisk = onDisk with { TermsAgreed = onDisk.TermsAgreed ?? Current.TermsAgreed };
+        Current = change(IsUnread ? onDisk : Current) with { Vault = onDisk.Vault, AccountVaults = onDisk.AccountVaults, TermsAgreed = onDisk.TermsAgreed };
+        IsUnread = false;
+
+        var saved = Save(change(onDisk));
+        Told();
+        return saved ? null : NotKept;
+    }
+
+    /// <summary>Writes a file deleted since it was read again, with what the app runs as, before another writer of keypaste's makes one from the defaults.</summary>
+    internal void PutBack()
+    {
+        if (IsGone)
+        {
+            Save(Current);
+        }
+    }
+
+    /// <summary>Reads a file that couldn't be read at the start again, so one that reads now is in force, and puts back one deleted since it was read.</summary>
+    internal void ReadAgain()
+    {
+        PutBack();
+
+        if (IsUnread && AppSettings.TryLoad(_path, out var onDisk))
+        {
+            Current = onDisk;
+            IsUnread = false;
+            Told();
+        }
+    }
+
+    private bool IsGone => _wasThere && !IsUnread && !File.Exists(_path);
+
+    /// <summary>Reads what a change is written onto: the file, or what the app runs as once a file it had read is gone.</summary>
+    private bool TryRead(out AppSettings settings)
+    {
+        if (!AppSettings.TryLoad(_path, out settings))
+        {
+            return false;
+        }
+
+        if (IsGone)
+        {
+            settings = Current;
+        }
+
+        return true;
+    }
+
+    private bool Save(AppSettings settings)
+    {
+        var saved = AppSettings.Save(_path, settings);
+        _wasThere |= saved;
         return saved;
+    }
+
+    /// <summary>Whether a change turns off something the app sends by itself, or all it sends, and turns none of it on.</summary>
+    private static bool OnlyStopsSending(AppSettings before, AppSettings after)
+    {
+        (bool Was, bool Is)[] sending =
+        [
+            (!before.OfflineMode, !after.OfflineMode),
+            (before.SendCrashReports != false, after.SendCrashReports != false),
+            (before.CheckForUpdates, after.CheckForUpdates),
+        ];
+
+        return sending.Any(each => each.Was && !each.Is) && sending.All(each => each.Was || !each.Is);
+    }
+
+    private void Told()
+    {
+        if (Current.OfflineMode)
+        {
+            Internet.EndRequests();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Writes the generator options once at close, leaving other preferences and hand edits alone.</summary>
@@ -159,8 +252,9 @@ internal sealed class DesktopPreferences
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        var read = TryRead(out var onDisk);
         Current = change(Current);
 
-        return AppSettings.TryLoad(_path, out var onDisk) && AppSettings.Save(_path, change(onDisk));
+        return read && Save(change(onDisk));
     }
 }
