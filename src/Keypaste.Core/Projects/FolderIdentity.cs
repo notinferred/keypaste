@@ -70,7 +70,7 @@ public sealed record FolderIdentity(ulong Device, ulong Number, DateTime? Born)
         long Long(int at) => BitConverter.ToInt64(status, at);
     }
 
-    // glibc and musl both export it, and unlike stat its fields do not move between processors.
+    // glibc exports it, as musl does only from 1.2.5, and unlike stat its fields do not move between processors.
     [DllImport("libc", EntryPoint = "statx", ExactSpelling = true)]
     private static extern int statx(int from, byte[] path, int flags, uint wanted, byte[] status);
 }

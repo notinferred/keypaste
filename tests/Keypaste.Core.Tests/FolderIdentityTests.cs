@@ -43,14 +43,14 @@ public sealed class FolderIdentityTests : IDisposable
         var other = Path.Combine(_root, "other");
         MakeLater(Directory.GetLastWriteTimeUtc(Folder), other);
 
+        Directory.Move(Folder, Folder + "-moved");
+        Directory.Move(other, Folder);
+
         if (OperatingSystem.IsWindows())
         {
             // Windows can hand a name's earlier creation time to what takes the name within seconds.
-            Directory.SetCreationTimeUtc(other, DateTime.UnixEpoch);
+            Directory.SetCreationTimeUtc(Folder, DateTime.UnixEpoch);
         }
-
-        Directory.Move(Folder, Folder + "-moved");
-        Directory.Move(other, Folder);
 
         Assert.NotEqual(chosen, FolderIdentity.Of(Folder));
         Assert.Equal(chosen, FolderIdentity.Of(Folder + "-moved"));
