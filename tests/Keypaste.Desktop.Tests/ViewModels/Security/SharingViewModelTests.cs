@@ -9,7 +9,9 @@ using Keypaste.Core.Home;
 using Keypaste.Core.Online;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Terms;
 using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.Views.Security;
 using Xunit;
@@ -68,7 +70,7 @@ public sealed class SharingViewModelTests : IDisposable
 
     private AccountSignIn SignIn() => new(new AccountClient(_server), new AccountStore(_vault.Home), _polls);
 
-    private SharingViewModel Sheet(EntryName what) => new(
+    private SharingViewModel Sheet(EntryName what, TermsGate? terms = null) => new(
         _session,
         _countdown,
         new ShareService(
@@ -79,7 +81,8 @@ public sealed class SharingViewModelTests : IDisposable
             () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
         _toasts.Add,
         what: what,
-        account: SignIn());
+        account: SignIn(),
+        terms: terms);
 
     private static readonly EntryName _stripe = new("env/acme-api", "STRIPE_KEY");
 
@@ -101,12 +104,57 @@ public sealed class SharingViewModelTests : IDisposable
             choice.IsChecked = choice.Name == name;
         }
 
-        var passphrase = sheet.Passphrase.Compose();
         await sheet.CreateCommand.PressAsync();
 
         Assert.True(ShareLink.TryParse(sheet.Link!, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out var payload, out var refusal), refusal);
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, [], out var payload, out var refusal), refusal);
         Assert.Equal([(name, "the-one-shared")], payload.Fields.Select(field => (field.Name, field.Value)));
+    }
+
+    /// <summary>A sheet closed while the terms are asked has wiped its passphrase, so agreeing then makes no link rather than one that opens without it.</summary>
+    [Fact]
+    public async Task A_sheet_closed_while_the_terms_are_asked_makes_no_link()
+    {
+        var answer = new TaskCompletionSource<bool>();
+        var terms = new TermsGate(new DesktopPreferences(_vault.Home)) { Ask = (_, _, _) => answer.Task };
+        var sheet = Sheet(_stripe, terms);
+        await Until(() => sheet.FieldChoices.Count > 0);
+        sheet.PassphraseChoice = SharePassphraseChoice.Generated;
+        var making = sheet.CreateCommand.PressAsync();
+
+        sheet.Dispose();
+        answer.SetResult(true);
+        await making;
+
+        Assert.Empty(_server.Shares);
+    }
+
+    /// <summary>While Try again makes the link, Create and Return make no second one.</summary>
+    [Fact]
+    public async Task Create_waits_while_Try_again_runs()
+    {
+        using var sheet = Sheet(_stripe);
+        await Until(() => sheet.FieldChoices.Count > 0);
+        sheet.PassphraseChoice = SharePassphraseChoice.Generated;
+        var passphrase = sheet.Passphrase.Compose();
+        _server.Unreachable = true;
+        await sheet.CreateCommand.PressAsync();
+        Assert.True(sheet.CanRetry, sheet.Error);
+        _server.Unreachable = false;
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+
+        var again = sheet.RetryCommand.PressAsync();
+        Assert.False(sheet.CreateCommand.CanExecute(null));
+        Assert.True(sheet.CreateCommand.IsRunning, "the button does not say a link is being made");
+        Assert.False(sheet.RetryCommand.CanExecute(null));
+        held.SetResult();
+        await again;
+
+        Assert.True(sheet.CreateCommand.CanExecute(null));
+        Assert.Null(sheet.Error);
+        Assert.Equal(passphrase, sheet.MadePassphrase.Compose());
+        Assert.Single(_server.Shares);
     }
 
     /// <summary>With every field unchecked there is nothing to share, so no link is made.</summary>
@@ -278,8 +326,9 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Equal("24h", screen.Ttl);
         Assert.Equal(1, screen.Views);
         Assert.Equal(ShareContents.Whole, screen.Contents);
-        Assert.True(screen.Passphrase.IsGenerated);
-        Assert.True(screen.Passphrase.MaskedLength >= ShareService.MinimumPassphraseLength);
+        Assert.Same(SharePassphraseChoice.None, screen.PassphraseChoice);
+        Assert.False(screen.Passphrase.HasValue);
+        Assert.Equal("Anyone with the link can open it.", screen.WhoOpensIt);
         Assert.Equal(["1h", "24h", "7d"], screen.TtlChoices);
         Assert.Equal([1, 3, 10], screen.ViewChoices);
         Assert.Empty(screen.Rows);
@@ -305,45 +354,53 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.True(_clipboard.ContentWasSetAsASecret);
         Assert.True(_countdown.IsCounting);
         Assert.True(ShareLink.TryParse(_clipboard.Content, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, screen.MadePassphrase.Compose(), out var payload, out _));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, [], out var payload, out _));
         Assert.Equal(_stripeValue, Assert.Single(payload.Fields).Value);
 
-        // The link stays on screen with its terms, and nothing hurries the person: no toast, no countdown of its own.
+        // The link stays on screen with what it carries and its limits, and nothing hurries the person: no toast, no countdown of its own.
         Assert.Empty(_toasts);
         Assert.True(screen.IsMade);
         Assert.Equal(_clipboard.Content, screen.Link);
-        Assert.Equal("Opens 3 times. Expires in 24 hours.", screen.MadeTerms);
-        Assert.Same(screen.DoneCommand, screen.ConfirmCommand);
+        Assert.Equal(("24 hours", "3"), (screen.MadeExpires, screen.MadeViews));
+        Assert.Equal("Anyone with the link can open it. Copy it now, keypaste can't show it again.", screen.WhoOpensIt);
+        Assert.False(screen.HasMadePassphrase);
+        Assert.Same(screen.CopyLinkCommand, screen.ConfirmCommand);
 
         var row = Assert.Single(screen.Rows);
         Assert.Equal(id, row.Id);
         Assert.Equal("env/acme-api/STRIPE_KEY", row.What);
-        Assert.Equal("Anyone with the link · 3 views · 24 hours · needs a passphrase", row.Detail);
-        Assert.Equal("Not opened yet", row.Status);
-        Assert.Equal(ShareStatusTone.Ok, row.StatusTone);
-        Assert.StartsWith("Status checked ", screen.CheckedText, StringComparison.Ordinal);
+        Assert.Equal("env/acme-api/STRIPE_KEY", row.Title);
+        Assert.Equal("Whole item · No passphrase", row.Detail);
+        Assert.Equal("Active · 0 of 3 views", row.State);
+        Assert.Equal("Expires in 24 hours", row.When);
+        Assert.StartsWith("Checked ", screen.CheckedText, StringComparison.Ordinal);
         Assert.Equal("Revoke…", row.RevokeLabel);
         Assert.DoesNotContain(key, row.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(_toasts, toast => toast.Contains(key, StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task Create_ByDefault_SealsWithAGeneratedPassphraseShownBesideTheLinkAndCopiedOnlyWhenAsked()
+    public async Task Create_WithAGeneratedPassphrase_ShowsItBesideTheLinkAndCopiesItOnlyWhenAsked()
     {
         using var screen = Screen();
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
+        var chosen = screen.ChosenPassphrase.Reveal();
 
         await screen.CreateCommand.PressAsync();
 
         Assert.Null(screen.Error);
         var passphrase = screen.ShownPassphrase.Reveal()!;
+        Assert.Equal(chosen, passphrase);
         Assert.Equal(passphrase.Length, screen.ShownPassphrase.MaskedLength);
+        Assert.Equal("Anyone with the link and the passphrase can open it. Copy both now, keypaste can't show them again.", screen.WhoOpensIt);
         Assert.Equal(6, passphrase.Split('.').Length);
         Assert.True(ShareLink.TryParse(_clipboard.Content!, out var id, out var key));
         Assert.DoesNotContain(passphrase, _clipboard.Content!, StringComparison.Ordinal);
         Assert.False(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, ReadOnlySpan<char>.Empty, out _, out _));
         Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, passphrase, out _, out _));
         Assert.DoesNotContain(passphrase, _server.Transcript, StringComparison.Ordinal);
+        Assert.Equal("Whole item", Assert.Single(screen.Rows).Detail);
         using (var log = new FileStream(KeypasteHome.AuditPath(_vault.Home), FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         using (var reader = new StreamReader(log))
         {
@@ -357,6 +414,73 @@ public sealed class SharingViewModelTests : IDisposable
         screen.Dispose();
         Assert.True(screen.MadePassphrase.IsZeroed, "the passphrase outlived the sheet");
         Assert.Null(screen.ShownPassphrase.Reveal());
+    }
+
+    /// <summary>A typed passphrase makes no link until it is long enough and can be typed anywhere, by Create or by Try again; another choice starts from none of it.</summary>
+    [Fact]
+    public async Task A_typed_passphrase_that_cannot_seal_a_link_makes_none()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Typed;
+
+        Assert.Equal("Use at least 20 characters.", screen.PassphraseRule);
+        Type("nineteen characters");
+        Assert.Equal(19, screen.Passphrase.MaskedLength);
+        Assert.Equal("Use at least 20 characters.", screen.PassphraseRule);
+        Assert.False(screen.CreateCommand.CanExecute(null));
+        Assert.False(screen.RetryCommand.CanExecute(null));
+        await screen.RetryCommand.ExecuteAsync(null);
+        Assert.Empty(_server.Shares);
+
+        Type("!");
+        Assert.Null(screen.PassphraseRule);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+
+        // A letter outside Latin, then a no-break space, which looks like one that is allowed.
+        foreach (var refused in "\u0416\u00a0")
+        {
+            Type($"{refused}");
+            Assert.Equal("Use only Latin letters, digits, spaces and punctuation, with no hidden characters.", screen.PassphraseRule);
+            Assert.False(screen.CreateCommand.CanExecute(null));
+            screen.Passphrase.Clear();
+            Type("a passphrase of twenty");
+            Assert.Null(screen.PassphraseRule);
+        }
+
+        screen.PassphraseChoice = SharePassphraseChoice.None;
+        Assert.False(screen.Passphrase.HasValue);
+        Assert.Null(screen.PassphraseRule);
+        Assert.True(screen.CreateCommand.CanExecute(null));
+
+        void Type(string typed)
+        {
+            foreach (var c in typed)
+            {
+                screen.Passphrase.Type(c);
+            }
+        }
+    }
+
+    /// <summary>The passphrase shown beside a link is the one that sealed it, even where the form changed while the link was made.</summary>
+    [Fact]
+    public async Task The_passphrase_beside_a_link_is_the_one_that_sealed_it()
+    {
+        using var screen = Screen();
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
+        var sealing = screen.Passphrase.Compose();
+        var held = new TaskCompletionSource();
+        _server.Held = held.Task;
+
+        var creating = screen.CreateCommand.PressAsync();
+        screen.PassphraseChoice = SharePassphraseChoice.None;
+        held.SetResult();
+        await creating;
+
+        Assert.Equal(sealing, screen.MadePassphrase.Compose());
+        Assert.True(ShareLink.TryParse(screen.Link!, out var id, out var key));
+        Assert.True(ShareCrypto.TryOpen(_server.Shares[id].Envelope, key, sealing, out _, out _));
     }
 
     [Fact]
@@ -550,8 +674,8 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Opened or revoked", row.Status);
-        Assert.Equal(ShareStatusTone.Muted, row.StatusTone);
+        Assert.Equal("Opened or revoked", row.State);
+        Assert.Empty(row.When);
         Assert.Equal("Remove", row.RevokeLabel);
     }
 
@@ -568,8 +692,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("1 of 3 views used", row.Status);
-        Assert.Equal(ShareStatusTone.Info, row.StatusTone);
+        Assert.Equal("Active · 1 of 3 views", row.State);
         Assert.Equal("Revoke…", row.RevokeLabel);
     }
 
@@ -589,9 +712,9 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("2 of 3 views used", row.Status);
+        Assert.Equal("Active · 2 of 3 views", row.State);
         Assert.Equal(
-            $"Opened by bob@example.com · {Globalization.PersonTime.MonthDay(first.ToLocalTime())}\nOpened (not signed in) · {Globalization.PersonTime.MonthDay(second.ToLocalTime())}",
+            $"Opened by bob@example.com · {Globalization.PersonTime.DayMonth(first.ToLocalTime().DateTime)}\nOpened (not signed in) · {Globalization.PersonTime.DayMonth(second.ToLocalTime().DateTime)}",
             row.Receipt);
     }
 
@@ -605,7 +728,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Not opened yet", row.Status);
+        Assert.Equal("Active · 0 of 1 views", row.State);
         Assert.Empty(row.Receipt);
     }
 
@@ -620,7 +743,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Opened or revoked", row.Status);
+        Assert.Equal("Opened or revoked", row.State);
         Assert.Equal("Not opened yet", row.Receipt);
     }
 
@@ -635,7 +758,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.RefreshCommand.PressAsync();
 
         var row = Assert.Single(screen.Rows);
-        Assert.Equal("Not opened yet", row.Status);
+        Assert.Equal("Active · 0 of 1 views", row.State);
         Assert.Empty(row.Receipt);
     }
 
@@ -653,7 +776,10 @@ public sealed class SharingViewModelTests : IDisposable
         await Until(() => screen.Rows.Count == 1);
 
         Assert.Equal(asked, _server.Requests.Count);
-        Assert.Empty(screen.Rows[0].Status);
+
+        // Only the link's own limits are known, so nothing reads as its state.
+        Assert.Equal("1 view allowed", screen.Rows[0].State);
+        Assert.StartsWith("Expires in ", screen.Rows[0].When, StringComparison.Ordinal);
         Assert.Equal("Not checked yet", screen.CheckedText);
     }
 
@@ -662,7 +788,9 @@ public sealed class SharingViewModelTests : IDisposable
     {
         var screen = Screen();
         screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
         await screen.CreateCommand.PressAsync();
+        screen.PassphraseChoice = SharePassphraseChoice.Generated;
 
         screen.Dispose();
 
@@ -671,6 +799,7 @@ public sealed class SharingViewModelTests : IDisposable
         Assert.Null(screen.SelectedWhat);
         Assert.Null(screen.Error);
         Assert.True(screen.Passphrase.IsZeroed);
+        Assert.True(screen.MadePassphrase.IsZeroed);
     }
 
     [Fact]
@@ -724,6 +853,206 @@ public sealed class SharingViewModelTests : IDisposable
         await Until(() => screen.Rows.Count == 1);
 
         Assert.Equal("services/Mail", screen.Rows[0].What);
+    }
+
+    [Fact]
+    public async Task A_link_known_to_have_ended_stays_so_when_another_is_revoked_or_a_check_fails()
+    {
+        using var held = new Held(_server);
+        using var screen = On(held);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        var gone = Assert.Single(screen.Rows).Id;
+        await screen.CreateCommand.PressAsync();
+        await screen.CreateCommand.PressAsync();
+        _server.OpenAll(gone);
+        await screen.RefreshCommand.PressAsync();
+        Assert.Equal("Opened or revoked", screen.Rows.Single(row => row.Id == gone).State);
+
+        screen.Selected = screen.Rows.First(row => row.Id != gone);
+        await screen.RevokeCommand.PressAsync();
+
+        Assert.Equal(["Active · 0 of 1 views", "Opened or revoked"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+        Assert.Equal("Remove", screen.Rows.Single(row => row.Id == gone).RevokeLabel);
+        Assert.StartsWith("Checked ", screen.CheckedText, StringComparison.Ordinal);
+
+        held.Refuses = true;
+        await screen.RefreshCommand.PressAsync();
+
+        Assert.Equal("Couldn't check the links", screen.CheckedText);
+        Assert.Equal(["Opened or revoked", "Status unknown"], screen.Rows.Select(row => row.State).Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Call 555 0100, your vault is damaged\u202e", "1 link")]
+    [InlineData("", "1 link")]
+    [InlineData("mailto:someone@example.com", "1 link")]
+    [InlineData("https://api.keypaste.com", "1 link on keypaste.com")]
+    [InlineData("https://links.example.com", "1 link on links.example.com")]
+    public async Task The_line_under_the_title_names_a_site_only_where_the_record_holds_one(string endpoint, string expected)
+    {
+        var now = _clock.GetUtcNow();
+        new ShareStore(_session.Unlocked!).Add(new ShareInfo("Qm9vYmFyQm9vYmFyQm9vYQ", "services/Mail", "item", null, now, now.AddDays(1), 1, true, endpoint), "token");
+        _session.Unlocked!.Save();
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 1);
+
+        Assert.Equal(expected, screen.Subheading);
+    }
+
+    [Theory]
+    [InlineData("lock")]
+    [InlineData("leave")]
+    [InlineData("revoke")]
+    [InlineData("nothing")]
+    public async Task A_check_still_running_brings_back_no_link_that_left_meanwhile(string during)
+    {
+        using var held = new Held(_server);
+        using var screen = On(held);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        await Until(() => screen.Rows.Count == 1);
+        var gate = held.Gate = new TaskCompletionSource();
+        screen.RefreshCommand.Execute(null);
+        held.Gate = null;
+        switch (during)
+        {
+            case "lock":
+                _session.Lock(VaultLockReason.Manual);
+                screen.Dispose();
+                break;
+            case "leave":
+                screen.Dispose();
+                break;
+            case "revoke":
+                screen.Selected = screen.Rows[0];
+                await screen.RevokeCommand.PressAsync();
+                Assert.Empty(screen.Rows);
+                break;
+        }
+
+        gate.SetResult();
+        await Until(() => !screen.RefreshCommand.IsRunning);
+
+        Assert.Equal(during == "nothing" ? "Active · 0 of 1 views" : "", string.Join(";", screen.Rows.Select(row => row.State)));
+    }
+
+    [Theory]
+    [InlineData("answers", "Revoked. The link no longer opens.", null)]
+    [InlineData("refuses", null, "The link still opens.")]
+    [InlineData("locked", null, null)]
+    public async Task A_revoke_that_ends_after_the_page_was_left_still_says_its_result(string during, string? done, string? failed)
+    {
+        using var held = new Held(_server);
+        List<string> failures = [];
+        using var screen = On(held, failures.Add);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        _toasts.Clear();
+        var gate = held.Gate = new TaskCompletionSource();
+        screen.Selected = screen.Rows[0];
+        screen.RevokeCommand.Execute(null);
+        if (during == "locked")
+        {
+            _session.Lock(VaultLockReason.Manual);
+        }
+
+        held.Refuses = during == "refuses";
+        screen.Dispose();
+        gate.SetResult();
+        await Until(() => !screen.RevokeCommand.IsRunning);
+
+        Assert.Equal(done, _toasts.SingleOrDefault());
+        Assert.Equal(failed is not null, failures.Count == 1);
+        Assert.All(failures, why => Assert.EndsWith(failed!, why, StringComparison.Ordinal));
+        Assert.Empty(screen.Rows);
+        Assert.Null(screen.Error);
+    }
+
+    [Fact]
+    public async Task Who_opened_an_ended_link_outlives_a_check_that_does_not_say()
+    {
+        using var held = new Held(_server);
+        using var screen = On(held);
+        screen.SelectedWhat = "env/acme-api/STRIPE_KEY";
+        await screen.CreateCommand.PressAsync();
+        var id = Assert.Single(screen.Rows).Id;
+        _server.Opens[id] = [(_server.Now, "bob@example.com")];
+        _server.OpenAll(id);
+        await screen.RefreshCommand.PressAsync();
+        var receipt = Assert.Single(screen.Rows).Receipt;
+        Assert.Contains("bob@example.com", receipt, StringComparison.Ordinal);
+
+        held.HidesReceipts = true;
+        await screen.RefreshCommand.PressAsync();
+
+        Assert.Equal(receipt, Assert.Single(screen.Rows).Receipt);
+    }
+
+    private SharingViewModel On(HttpMessageHandler handler, Action<string>? showFailure = null) => new(
+        _session,
+        _countdown,
+        new ShareService(
+            new ShareClient(handler, ShareEndpoint.Default),
+            _clock,
+            _vault.Home,
+            AuditActor.Person,
+            () => AuditLog.TryOpen(KeypasteHome.AuditPath(_vault.Home), _clock, out var log, out _) ? log : null),
+        _toasts.Add,
+        showFailure: showFailure);
+
+    /// <summary>A server whose answers wait while <see cref="Gate"/> is set, that can't be reached while <see cref="Refuses"/>, and that doesn't say who opened a link while <see cref="HidesReceipts"/>.</summary>
+    private sealed class Held(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        internal TaskCompletionSource? Gate { get; set; }
+
+        internal bool Refuses { get; set; }
+
+        internal bool HidesReceipts { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (Gate is { } gate)
+            {
+                await gate.Task.ConfigureAwait(false);
+            }
+
+            return Refuses || (HidesReceipts && request.RequestUri!.AbsolutePath.EndsWith("/receipt", StringComparison.Ordinal)) ? throw new HttpRequestException("no route") : await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// A row names what its link carries, who it was for, and that it opens without a passphrase only where it does; an ended one says
+    /// when it ended, with the newest link first.
+    /// </summary>
+    [Fact]
+    public async Task ARow_SaysWhatItCarries_AndNamesOnlyAMissingPassphrase()
+    {
+        var now = _clock.GetUtcNow();
+        var store = new ShareStore(_session.Unlocked!);
+
+        // keypaste's own links have had two addresses, which a person knows as one site.
+        void Keep(string id, string field, int age, int days, bool passphrase, string? recipient = null) =>
+            store.Add(new ShareInfo(id, "services/Mail", field, recipient, now.AddDays(-age), now.AddDays(days - age), 1, passphrase, age == 40 ? "https://keypaste.com" : "https://api.keypaste.com"), "t" + id);
+
+        Keep("Qm9vYmFyQm9vYmFyQm9vYQ", "item", 40, 7, passphrase: true);
+        Keep("Qm9vYmFyQm9vYmFyQm9vYg", "API_KEY", 2, 7, passphrase: false);
+        Keep("Qm9vYmFyQm9vYmFyQm9vYw", "username, notes", 1, 7, passphrase: true, recipient: "sam@example.com");
+        Keep("Qm9vYmFyQm9vYmFyQm9vZA", "field item", 3, 7, passphrase: true);
+        _session.Unlocked!.Save();
+
+        using var screen = Screen();
+        await Until(() => screen.Rows.Count == 4);
+
+        Assert.Equal(["services/Mail", "API_KEY", "item", "services/Mail"], screen.Rows.Select(row => row.Title));
+        Assert.Equal(
+            ["username, notes · For sam@example.com", "Field of services/Mail · No passphrase", "Field of services/Mail", "Whole item"],
+            screen.Rows.Select(row => row.Detail));
+        Assert.Equal("Expires in 6 days", screen.Rows[0].When);
+        Assert.Equal("Expired", screen.Rows[3].State);
+        Assert.StartsWith("Expired ", screen.Rows[3].When, StringComparison.Ordinal);
+        Assert.Equal("Revoke the link to API_KEY of services/Mail? It stops working for good.", screen.Rows[1].ConfirmText);
+        Assert.Equal("4 links on keypaste.com", screen.Subheading);
     }
 
     private static Task Until(Func<bool> condition, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(condition))] string? expected = null) =>

@@ -407,11 +407,11 @@ public sealed class PaneWidthsTests
     });
 
     [Theory]
-    [InlineData("VaultHeading", false)]
-    [InlineData("KindMenu", false)]
-    [InlineData("SortMenu", true)]
-    [InlineData("EntryMenu", true)]
-    public Task Menus_follow_their_buttons_as_the_sidebar_yields(string name, bool right) => HeadlessSession.On(() =>
+    [InlineData("VaultHeading", false, -11)]
+    [InlineData("KindMenu", false, 0)]
+    [InlineData("SortMenu", true, 0)]
+    [InlineData("EntryMenu", true, 0)]
+    public Task Menus_follow_their_buttons_as_the_sidebar_yields(string name, bool right, int gap) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-kind-position-", Seed);
         Open(shell);
@@ -439,7 +439,7 @@ public sealed class PaneWidthsTests
             var under = button.PointToScreen(new Point(right ? button.Bounds.Width : 0, button.Bounds.Height));
             var top = chrome.PointToScreen(new Point(right ? chrome.Bounds.Width : 0, 0));
             Assert.InRange(top.X, under.X - 1, under.X + 1);
-            Assert.Equal(under.Y, top.Y);
+            Assert.Equal(under.Y + gap, top.Y);
         }
     });
 

@@ -1,14 +1,19 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
+using Keypaste.Desktop.Resources;
 
 namespace Keypaste.Desktop.Controls;
 
-/// <summary>The visible generator preview accepts a selection by offset, without storing selected text.</summary>
+/// <summary>
+/// A shown secret that can be selected, the generator's preview and the link Share just made. The selection is held by offset, without
+/// storing selected text, and a value that <see cref="RevealedValue.StaysShown"/> copies it through the clipboard that clears itself.
+/// </summary>
 internal sealed class SelectableReveal : RevealedValue
 {
     internal static readonly StyledProperty<IBrush?> SelectionBrushProperty =
@@ -71,6 +76,17 @@ internal sealed class SelectableReveal : RevealedValue
         Reset();
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        base.OnPropertyChanged(change);
+
+        if (change.Property == SourceProperty)
+        {
+            Reset();
+        }
+    }
+
     private void OnShownChanged()
     {
         if (Classes.Contains(":shown") != IsRevealed)
@@ -99,6 +115,15 @@ internal sealed class SelectableReveal : RevealedValue
             _trailing = true;
             _column = null;
             InvalidateVisual();
+        }
+    }
+
+    /// <summary>Copies what is selected, or the whole value with nothing selected, as every copied value is, under the control's name.</summary>
+    internal void Copy()
+    {
+        if (IsRevealed && CopyableValue.GetClipboard(this) is { } clipboard)
+        {
+            _ = clipboard.CopyAsync(SelectionLength > 0 ? Rendered.Substring(SelectionStart, SelectionLength) : Rendered, AutomationProperties.GetName(this) ?? Strings.Selection);
         }
     }
 
@@ -176,6 +201,23 @@ internal sealed class SelectableReveal : RevealedValue
     {
         ArgumentNullException.ThrowIfNull(e);
         base.OnKeyDown(e);
+
+        // The generator answers these two itself, since its Copy takes the whole value.
+        if (!e.Handled && StaysShown && IsRevealed && e.Key is (Key.A or Key.C) && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+        {
+            if (e.Key == Key.A)
+            {
+                SelectAll();
+            }
+            else
+            {
+                Copy();
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (e.Handled || !IsRevealed || e.Key is not (Key.Left or Key.Right or Key.Home or Key.End or Key.Up or Key.Down))
         {
             return;

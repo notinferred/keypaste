@@ -152,7 +152,7 @@ public sealed class OfflineModeTests
         using var app = new Opened(signedIn: true);
         TestAccount.AgreeToTerms(app.Home);
         await app.OpenShare().CreateCommand.ExecuteAsync(null);
-        app.Shell.Share!.DoneCommand.Execute(null);
+        app.Shell.Share!.CancelCommand.Execute(null);
         var made = app.Server.Requests.Count;
 
         app.TurnOffline(true);
@@ -169,7 +169,7 @@ public sealed class OfflineModeTests
 
         app.TurnOffline(false);
         await links.RefreshCommand.ExecuteAsync(null);
-        Assert.StartsWith("Status checked ", links.CheckedText, StringComparison.Ordinal);
+        Assert.StartsWith("Checked ", links.CheckedText, StringComparison.Ordinal);
         Assert.True(app.Server.Requests.Count > made);
     });
 

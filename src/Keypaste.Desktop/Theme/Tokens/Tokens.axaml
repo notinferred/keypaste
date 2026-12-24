@@ -465,6 +465,7 @@
   <x:Double x:Key="KpItemHeaderSpacing">14</x:Double>
   <x:Double x:Key="KpItemToolbarSpacing">6</x:Double>
   <x:Double x:Key="KpItemSaveStateSpacing">8</x:Double>
+  <Thickness x:Key="KpItemSaveStateGap">0,0,10,0</Thickness>
   <Thickness x:Key="KpReadOnlyNoteMargin">36,0,36,10</Thickness>
   <x:Double x:Key="KpReadOnlyNoteSpacing">10</x:Double>
   <Thickness x:Key="KpItemColumnMargin">36,0,36,24</Thickness>
@@ -1066,11 +1067,14 @@
   <x:Double x:Key="KpLogStatusGap">8</x:Double>
   <Thickness x:Key="KpLogStatusMargin">0,0,0,18</Thickness>
   <Thickness x:Key="KpLogVerdictMargin">0,0,0,14</Thickness>
+  <x:Double x:Key="KpLogVerdictLinkGap">12</x:Double>
+  <x:Double x:Key="KpLogVerdictLineGap">4</x:Double>
   <x:Double x:Key="KpLogFiltersGap">6</x:Double>
   <Thickness x:Key="KpLogFiltersMargin">0,0,0,10</Thickness>
   <x:Double x:Key="KpLogFilterWordsWidth">220</x:Double>
   <!-- The summary and the divider below the whole record take 34 together. -->
   <x:Double x:Key="KpLogSummaryHeight">33</x:Double>
+  <Thickness x:Key="KpLogSentencePad">0,8</Thickness>
   <x:Double x:Key="KpLogTimeWidth">118</x:Double>
   <x:Double x:Key="KpLogActorWidth">136</x:Double>
   <x:Double x:Key="KpLogCellGap">8</x:Double>
@@ -1090,6 +1094,8 @@
   <!-- Projects (Theme/Patterns/Projects.axaml): the stage's rows, notes and add row, its forms, a paste's review and the items in each stage. -->
   <x:Double x:Key="KpValueSourceSpacing">12</x:Double>
   <x:Double x:Key="KpNotSetSpacing">12</x:Double>
+  <x:Double x:Key="KpBrokenValueSpacing">7</x:Double>
+  <x:Double x:Key="KpRefusedLineSpacing">4</x:Double>
   <x:Double x:Key="KpEditInRowSpacing">4</x:Double>
   <Thickness x:Key="KpNameTitleMargin">0,8</Thickness>
   <Thickness x:Key="KpNameProblemMargin">28,5,12,2</Thickness>
@@ -1146,10 +1152,12 @@
   <Thickness x:Key="KpInRowMargin">14,0,12,10</Thickness>
   <Thickness x:Key="KpInSheetDisclosurePad">0</Thickness>
   <Thickness x:Key="KpHeadingDisclosureMargin">0,-6</Thickness>
+  <Thickness x:Key="KpHeadingDisclosureRingMargin">0,4</Thickness>
   <x:Double x:Key="KpSheetLabelWidth">110</x:Double>
   <!-- A finding's page (210): its tables and how to fix it 30 apart; a login's icon 10 from its name; the steps 10 apart, each number
        a 20 circle 12 before its words; the vault menu over Security's list 18 in from its left and 16 from its right. -->
-  <x:Double x:Key="KpFindingPageGap">30</x:Double>
+  <x:Double x:Key="KpFindingPageGap">22</x:Double>
+  <x:Double x:Key="KpFindingLoginGap">18</x:Double>
   <x:Double x:Key="KpFixStepsGap">10</x:Double>
   <x:Double x:Key="KpFixStepGap">12</x:Double>
   <x:Double x:Key="KpStepNumberSize">20</x:Double>

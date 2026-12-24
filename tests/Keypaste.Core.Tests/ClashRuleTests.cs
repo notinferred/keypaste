@@ -138,6 +138,33 @@ public sealed class ClashRuleTests : IDisposable
         Assert.Equal("terminal", Assert.Single(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Pick).GetProperty("actor").GetString());
     }
 
+    /// <summary>One of the two gives no value: the run asks all the same, and the other one answers.</summary>
+    [Theory]
+    [InlineData("deleted")]
+    [InlineData("expired")]
+    public async Task A_terminal_run_asks_though_one_of_the_two_gives_no_value(string cause)
+    {
+        var home = ProjectVariables.Home("acme", "dev");
+
+        if (cause == "expired")
+        {
+            _vault.SetExpiryUnchecked(home, new DateTimeOffset(2020, 1, 2, 3, 4, 5, TimeSpan.Zero));
+        }
+        else
+        {
+            Assert.True(_vault.SetFields(home, [new FieldWrite("STRIPE_KEY", "kp:///work/Gone#KEY")]));
+        }
+
+        _vault.Save();
+        _channel.AnswerClash = prompt => new ClashAnswer(ApprovalAnswer.ApprovedOnce, prompt.Options.ToList().FindIndex(option => option.Title == "Payments"));
+
+        var run = await ReleaseEnvAsync();
+
+        Assert.Single(_channel.ClashPrompts);
+        Assert.Equal(EnvOutcome.Resolved, run.Set.Outcome);
+        Assert.Equal(_other, Assert.Single(run.Set.Variables).Value);
+    }
+
     [Fact]
     public async Task A_denied_pick_starts_nothing_and_writes_nothing()
     {
@@ -164,6 +191,34 @@ public sealed class ClashRuleTests : IDisposable
         Assert.True(ProjectRecords.Pick(_vault, clash, clash.Holders.ToList().FindIndex(holder => holder.Source.Entry != _payments)));
         Assert.Equal(_mine, Assert.Single(EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow()).Variables).Value);
         Assert.Single(ProjectRecords.Find(_vault, "acme")!.Picks);
+    }
+
+    /// <summary>What a screen shows and copies for a variable several items hold is what a run releases, or nothing.</summary>
+    [Fact]
+    public void The_item_that_answers_is_the_one_a_run_takes_the_value_from()
+    {
+        ProjectVariables.Set(_vault, "acme", "dev", "PORT", "8080");
+        var held = EnvResolution.List(_vault, "acme", "dev").Sources;
+        var clash = Assert.Single(Resolved().Clashes);
+        Assert.Equal("PORT", Assert.Single(Answers()).Key);
+
+        foreach (var index in new[] { 0, 1 })
+        {
+            Assert.True(ProjectRecords.Pick(_vault, clash, index));
+            AssertAsARun();
+            Assert.Single(held, clash.Holders[index].Source.IsSameField);
+            Assert.True(clash.Holders[index].Source.IsSameField(Answers().Single(answer => answer.Key == "STRIPE_KEY")));
+            Assert.False(clash.Holders[1 - index].Source.IsSameField(Answers().Single(answer => answer.Key == "STRIPE_KEY")));
+        }
+
+        Assert.True(_vault.SetFields(_payments, [new FieldWrite("STRIPE_KEY", _mine)]));
+        AssertAsARun();
+
+        EnvResolved Resolved() => EnvResolution.Resolve(_vault.ReadEnvSnapshot(), "acme", "dev", null, _clock.GetUtcNow());
+        IReadOnlyList<EnvSource> Answers() => EnvResolution.Answering(_vault, "acme", "dev");
+        void AssertAsARun() => Assert.Equal(
+            Resolved().Sources.Select(source => (source.Key, source.Item)).Order(),
+            Answers().Select(source => (source.Key, source.Item)).Order());
     }
 
     /// <summary>S-0001j: picks were read back one per variable, so the same item picked in a second stage dropped the first stage's pick.</summary>

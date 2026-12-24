@@ -1,6 +1,10 @@
 using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Tests;
@@ -250,6 +254,42 @@ public sealed partial class BrowserHostSettingsTests : IDisposable
             .Select(block => (block.Text ?? string.Empty).Replace(_browsers.Root, string.Empty, StringComparison.Ordinal)).ToList();
         Assert.Contains("Browsers on this computer", said);
         Assert.DoesNotContain(said, text => Retired().IsMatch(text));
+
+        window.Close();
+    });
+
+    [Fact]
+    public Task The_browsers_heading_opens_and_closes_from_its_top_edge_to_its_bottom_one() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        using var authority = new AppAuthority(new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home), null, () => new NobodyToAsk());
+
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, authority.Session.TryUnlock(fixture.Path_, master.Value));
+        }
+
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority, clipboard: new FakeClipboard(), clock: new ManualClock(AppClock.Start)) { BrowserHosts = _browsers.Setup };
+        shell.OpenSettings(SettingsSectionChoice.Browser);
+        var window = new Window { Width = 1280, Height = 800, Content = new SettingsView { DataContext = shell.Content } };
+        window.Show();
+        WindowInput.Drain();
+        var disclosure = window.GetVisualDescendants().OfType<Expander>().Single(expander => expander.Name == "BrowserHostsDisclosure");
+        var header = disclosure.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "PART_ExpanderHeader");
+        disclosure.IsExpanded = false;
+        WindowInput.Reveal(window, header);
+
+        Assert.Equal(28, header.Bounds.Height);
+        Assert.Equal(16, disclosure.Bounds.Height);
+        foreach (var (y, open) in new[] { (1d, true), (27d, false), (27d, true), (1d, false) })
+        {
+            DrawnFrame.AssertDrawn(window);
+            var edge = header.TranslatePoint(new Point(10, y), window)!.Value;
+            window.MouseDown(edge, MouseButton.Left);
+            window.MouseUp(edge, MouseButton.Left);
+            WindowInput.Drain();
+            Assert.Equal((y, open), (y, disclosure.IsExpanded));
+        }
 
         window.Close();
     });

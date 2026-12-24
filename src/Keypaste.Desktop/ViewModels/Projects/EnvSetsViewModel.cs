@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -38,6 +39,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     private readonly ProjectConnections _connections;
 
     private EnvProjectViewModel? _open;
+    private bool _closed;
 
     internal EnvSetsViewModel(
         AppVaultSession session,
@@ -185,9 +187,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>The line under the name: the vault the project is made in.</summary>
     internal string NewProjectLine => UseText.NewProjectIn(EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(_session.VaultPath ?? string.Empty)).Text);
 
-    /// <summary>Raised as New project opens, so its name takes the keyboard.</summary>
+    /// <summary>Asked as New project opens, which gives its name the keyboard.</summary>
     [ObservableProperty]
-    internal partial int NameFocusRequests { get; private set; }
+    internal partial FocusRequest? NameFocusRequest { get; private set; }
 
     /// <summary>Whether the starts can be chosen: each needs a name nothing refuses, and none is chosen while a folder is read.</summary>
     internal bool StartsReady => IsAdding && _addingTo is { IsLive: true } && !string.IsNullOrWhiteSpace(NewProject) && NewProjectProblem is null && ReadingFolder is null;
@@ -260,6 +262,11 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>Reads the project list again, keeping the open card if it survived.</summary>
     internal void Reload()
     {
+        if (_closed)
+        {
+            return;
+        }
+
         using var read = _session.Read();
 
         if (read.Vault is not { } vault)
@@ -297,11 +304,29 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// </remarks>
     internal void RefreshProjects()
     {
+        if (_closed)
+        {
+            return;
+        }
+
         using var read = _session.Read();
 
         if (read.Vault is { } vault)
         {
             ReadCatalog(vault);
+        }
+    }
+
+    /// <summary>Reads the vault again after a change this project didn't make; with something half typed, only the project list, so what is typed stays.</summary>
+    internal void ShowChangeFromElsewhere()
+    {
+        if (UnsavedDraft is null)
+        {
+            Reload();
+        }
+        else
+        {
+            RefreshProjects();
         }
     }
 
@@ -355,6 +380,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
             CancelAdd();
         }
 
+        _closed = true;
         OpenProject = null;
         Projects = [];
         MalformedTags = [];
@@ -366,38 +392,67 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         Error = null;
         Notice = null;
 
-        OpenProject = project is null
-            ? null
-            : new EnvProjectViewModel(
-                _session,
-                _clipboard,
-                project,
-                message => Error = message,
-                Announce,
-                _picker,
-                Reload,
-                RefreshProjects,
-                _connections.FolderGit)
+        if (project is null)
+        {
+            OpenProject = null;
+            return;
+        }
+
+        EnvProjectViewModel? opened = null;
+        OpenProject = opened = new EnvProjectViewModel(
+            _session,
+            _clipboard,
+            project,
+            message =>
             {
-                GeneratorPreferences = _connections.GeneratorPreferences,
-                RunCommandCopied = _connections.RunCommandCopied,
-                ShellHookNeedsLink = _connections.ShellHookNeedsLink,
-                TerminalGrantsOf = _connections.TerminalGrantsOf,
-                AskDiscard = _connections.AskDiscard,
-                OpenItem = _openItem,
-                OfferUndo = _connections.OfferUndo,
-                UndoneElsewhere = _connections.UndoneElsewhere,
-                Renamed = renamed =>
+                // What a project says once it is left still shows, but it clears nothing the one in view said.
+                if (message is not null || IsInView())
+                {
+                    Error = message;
+                }
+            },
+            Announce,
+            _picker,
+            Reload,
+            RefreshProjects,
+            _connections.FolderGit)
+        {
+            GeneratorPreferences = _connections.GeneratorPreferences,
+            RunCommandCopied = _connections.RunCommandCopied,
+            ShellHookNeedsLink = _connections.ShellHookNeedsLink,
+            TerminalGrantsOf = _connections.TerminalGrantsOf,
+            AskDiscard = _connections.AskDiscard,
+            OpenItem = _openItem,
+            OfferUndo = _connections.OfferUndo,
+            ChangedElsewhere = _connections.ChangedElsewhere,
+            Renamed = renamed =>
+            {
+                if (IsInView())
                 {
                     RefreshProjects();
                     Open(renamed);
-                },
-                Deleted = () =>
+                }
+                else
+                {
+                    _connections.ChangedElsewhere?.Invoke();
+                }
+            },
+            Deleted = () =>
+            {
+                if (IsInView())
                 {
                     OpenProject = null;
                     Reload();
-                },
-            };
+                }
+                else
+                {
+                    _connections.ChangedElsewhere?.Invoke();
+                }
+            },
+        };
+
+        // A save can end after another project was opened, or after this screen was left.
+        bool IsInView() => ReferenceEquals(OpenProject, opened);
     }
 
     private void Announce(string? outcome, ToastTone tone)
@@ -437,7 +492,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         RefuseNewProject(null);
         IsAdding = true;
         Error = null;
-        NameFocusRequests++;
+        NameFocusRequest = new FocusRequest();
     }
 
     private void CancelAdd()

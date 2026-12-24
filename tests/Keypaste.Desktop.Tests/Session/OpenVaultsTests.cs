@@ -1087,6 +1087,33 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.False(_acme.Session.IsUnlocked);
     }
 
+    /// <summary>Security's kinds keep one order whichever vault holds them: a kind only the second vault has takes its own place, not the end.</summary>
+    [Fact]
+    public async Task Security_lists_every_vaults_findings_in_one_order_of_kinds()
+    {
+        using (var personal = ClaimedVault.Open(_fixture.Path_, TempVault.Password))
+        {
+            personal.AddEntry(new VaultEntry { Title = "Mail", Password = "hunter2" });
+            personal.Save();
+        }
+
+        using (var acme = ClaimedVault.Open(AcmePath, TempVault.Password))
+        {
+            acme.AddEntry(new VaultEntry { Title = "GitLab", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^" });
+            acme.AddEntry(new VaultEntry { Title = "Jira", Password = "Zq8#vT2!pL9@xR4$mN7&wB5^" });
+            acme.Save();
+        }
+
+        UnlockBoth();
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
+        shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Recommendations);
+        var security = Assert.IsType<RecommendationsViewModel>(shell.Content);
+        await Task.WhenAll([security.Checking, .. security.AlsoShown.Select(other => other.Checking)]).WaitAsync(_connect, Token);
+
+        Assert.Equal(["Reused", "Weak"], security.Sections.Where(section => section.IsHeading).Select(section => section.Title).Take(2));
+        Assert.Same(_acme.Session, security.Sections[1].Finding!.Owner.Session);
+    }
+
     [Fact]
     public void Settings_Agents_and_Security_act_on_the_vault_their_picker_chose()
     {
@@ -1153,11 +1180,10 @@ public sealed class OpenVaultsTests : IDisposable
         await shell.Share!.CreateCommand.PressAsync();
 
         Assert.True(shell.Share.IsMade, shell.Share.Error);
-        var passphrase = shell.Share.MadePassphrase.Compose();
-        shell.Share.DoneCommand.Execute(null);
+        shell.Share.CancelCommand.Execute(null);
         Assert.False(shell.HasShare);
         Assert.True(ShareLink.TryParse(clipboard.Content!, out var id, out var key));
-        Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, passphrase, out var payload, out var error), error);
+        Assert.True(ShareCrypto.TryOpen(server.Shares[id].Envelope, key, [], out var payload, out var error), error);
         Assert.Equal("acme-secret-5Rt8Lw2", Assert.Single(payload.Fields).Value);
         Assert.Single(new ShareStore(_acme.Session.Unlocked!).List());
         Assert.Empty(new ShareStore(_personal.Session.Unlocked!).List());
@@ -1181,11 +1207,14 @@ public sealed class OpenVaultsTests : IDisposable
         items = Assert.IsType<EntriesViewModel>(shell.Content);
         items.Selected = items.Rows.Single(row => row.Title == "example");
         shell.ShareCommand.Press(items.Detail!.Name);
-        Assert.True(shell.HasShare);
+        var share = shell.Share!;
+        share.PassphraseChoice = SharePassphraseChoice.Generated;
+        Assert.True(share.Passphrase.HasValue);
 
         _vaults.LockAlone(_acme);
         _clock.Advance(TimeSpan.FromSeconds(1));
         Assert.False(shell.HasShare);
+        Assert.True(share.Passphrase.IsZeroed, "the passphrase outlived its vault's lock");
 
         Unlock(_acme.Session, AcmePath);
         _clock.Advance(TimeSpan.FromSeconds(1));

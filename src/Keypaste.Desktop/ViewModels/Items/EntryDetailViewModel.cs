@@ -229,7 +229,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's custom fields, by name, in ordinal order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey))]
+    [NotifyPropertyChangedFor(nameof(ListedFields), nameof(HasListedFields), nameof(LeadFields), nameof(TrailFields), nameof(FieldsSummary), nameof(CanRemoveTotp), nameof(HasPublicKey), nameof(DotsInMonospace))]
     [NotifyCanExecuteChangedFor(nameof(BeginRemoveTotpCommand))]
     internal partial IReadOnlyList<EntryFieldRow> Fields { get; private set; } = [];
 
@@ -247,6 +247,9 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// code from, and without the template's own, which the item's card draws in the template's order.
     /// </summary>
     internal IReadOnlyList<EntryFieldRow> ListedFields => [.. Shown.Where(row => Layout.Place(row.Name) is null)];
+
+    /// <summary>Whether its hidden values' dots are the monospace's width: one item's dots are all one width, and the monospace's only where a machine name names every hidden value, as in an item of variables.</summary>
+    internal bool DotsInMonospace => !HasPassword && !(Notes.Length > 0 && NotesStartHidden) && Fields.All(row => row.IsMachineName || !row.StartsHidden);
 
     internal bool HasListedFields => ListedFields.Count > 0;
 
@@ -1536,7 +1539,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     internal partial string Url { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsNotes), nameof(DisplayNotes))]
+    [NotifyPropertyChangedFor(nameof(ShowsNotes), nameof(DisplayNotes), nameof(DotsInMonospace))]
     internal partial string Notes { get; private set; }
 
     /// <summary>
@@ -1548,7 +1551,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// it is visible to anyone who can already see that an entry exists.
     /// </remarks>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(HasPassword))]
+    [NotifyPropertyChangedFor(nameof(MaskedLength), nameof(HasPassword), nameof(DotsInMonospace))]
     [NotifyCanExecuteChangedFor(nameof(CopyPasswordCommand), nameof(RotateCommand), nameof(GeneratePasswordCommand))]
     internal partial int PasswordLength { get; private set; }
 
@@ -2431,7 +2434,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     }
 
     private EditedFieldRow NewEditedField(EntryField? field, PresetField? preset = null, string? text = null) =>
-        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
+        new(field, _clipboard, EditedRowChanged, RemoveEditedField, OpenGeneratorFor, MoveEditedField, row => EditedFieldAsksType?.Invoke(row), EditSecrets, AddPastedFields, preset, text, Layout.Kind) { Picks = PickFields };
 
     /// <summary>
     /// Add N fields: each <c>KEY=value</c> line pasted into a new field after the first becomes a field of its own under it, named by its key, with
@@ -2468,6 +2471,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>Raised with a row the person moved, so the view keeps the keyboard on it.</summary>
     internal event Action<EditedFieldRow>? EditedFieldMoved;
+
+    /// <summary>Raised once with the row whose type the person asked to change, so the view opens the type menu on it.</summary>
+    internal event Action<EditedFieldRow>? EditedFieldAsksType;
+
+    /// <summary>Raised with the row Save refused for its name, so the view gives the name the keyboard.</summary>
+    internal event Action<EditedFieldRow>? EditedFieldRefused;
 
     private void AddEditedField()
     {
@@ -2640,6 +2649,20 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         if (AllEditedFields.Any(row => row.Paste.Refuses()))
         {
             Report(null);
+            return;
+        }
+
+        // A name is refused in its own row, which takes the keyboard.
+        if (TitleProblem is null && AllEditedFields.FirstOrDefault(row => row.NameProblem is not null) is { } unnamed)
+        {
+            Report(null);
+
+            foreach (var row in AllEditedFields)
+            {
+                row.NameIsDue();
+            }
+
+            EditedFieldRefused?.Invoke(unnamed);
             return;
         }
 

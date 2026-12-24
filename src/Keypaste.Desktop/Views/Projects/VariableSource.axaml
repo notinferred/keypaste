@@ -3,5 +3,5 @@
              xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
              x:Class="Keypaste.Desktop.Views.Projects.VariableSource"
              x:DataType="vm:EnvKeyRow">
-  <TextBlock Classes="value-source" Classes.warn="{Binding NeedsPick}" Text="{Binding Source}" ToolTip.Tip="{Binding FromTip}" />
+  <TextBlock Classes="value-source" Classes.warn="{Binding Warns}" Text="{Binding Source}" ToolTip.Tip="{Binding FromTip}" />
 </UserControl>

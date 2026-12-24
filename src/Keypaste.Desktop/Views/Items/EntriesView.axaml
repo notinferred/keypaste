@@ -92,13 +92,14 @@
                    IsEnabled="{Binding IsWritable}"
                    Text="{Binding Name}"
                    ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}"
-                   PlaceholderText="{x:Static res:Strings.FieldName}"
-                   ctl:FocusOn.Requests="{Binding Paste.NameRequests}"
+                   PlaceholderText="{x:Static res:Strings.Name}"
+                   ctl:FocusOn.Request="{Binding Paste.NameRequest}"
                    AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <StackPanel>
+          <!-- The type chip ends the row; the menu's place before it stays empty until the row is pointed at or typed in. -->
+          <ctl:ValueAndType>
           <ctl:FieldCell Classes="in-place" IsEnabled="{Binding IsWritable}">
-            <ctl:ValueAndType>
             <Panel ctl:EditorSwap.KeepsKeyboard="True" ctl:EditorSwap.Settle="{Binding SettleTypeCommand}" ctl:EditorSwap.Paste="{Binding Paste.PasteCommand}">
               <TextBox x:Name="EditedFieldText"
                        Classes="bare lines"
@@ -116,6 +117,7 @@
                                 ShowsWhileInFront="True"
                                 Masked="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).Detail.IsEditMasked, FallbackValue=True}"
                                 IsVisible="{Binding TakesSecret}"
+                                PlaceholderText="{Binding ValuePlaceholder}"
                                 Sink="{Binding Value}"
                                 MaskedLength="{Binding Value.MaskedLength}"
                                 AutomationProperties.Name="{x:Static res:Strings.FieldValue}" />
@@ -138,27 +140,7 @@
                      ShouldUseOverlayLayer="True">
                 <Border Classes="popover field-picker"
                         AutomationProperties.Name="{x:Static res:Strings.LinkToAField}">
-                  <StackPanel>
-                    <ItemsControl ItemsSource="{Binding PickOptions}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="itemsvm:FieldPick">
-                          <Button Classes="menu-row"
-                                  Command="{Binding $parent[ItemsControl].((itemsvm:EditedFieldRow)DataContext).ChoosePickCommand}" CommandParameter="{Binding}"
-                                  AutomationProperties.Name="{Binding Shown}">
-                            <Grid ColumnDefinitions="Auto,*,Auto">
-                              <ctl:KpIcon Icon="{Binding Icon}" />
-                              <TextBlock Grid.Column="1" Text="{Binding Shown}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TypeName}" VerticalAlignment="Center" />
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel Classes="mark-words picker-note">
-                      <ctl:KpIcon Classes="muted small" Icon="info" VerticalAlignment="Center" />
-                      <TextBlock Classes="caption" Text="{x:Static res:Strings.AgentsGetWhatItsFieldGives}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </StackPanel>
+                  <items:FieldPicks />
                 </Border>
               </Popup>
               <CheckBox x:Name="EditedFieldCheck"
@@ -166,8 +148,6 @@
                         IsChecked="{Binding IsChecked}"
                         AutomationProperties.Name="{Binding DisplayName}" />
             </Panel>
-                <items:FieldTypeChip />
-            </ctl:ValueAndType>
             <ctl:FieldCell.Actions>
               <Grid Classes="cell-actions">
                 <Grid.ColumnDefinitions>
@@ -184,6 +164,10 @@
                     <ctl:ButtonMenu Placement="BottomEdgeAlignedRight">
                       <MenuItem x:Name="EditedFieldGenerate" Header="{x:Static res:Strings.GenerateAValue}" IsVisible="{Binding CanGenerate}" Command="{Binding GenerateCommand}">
                         <MenuItem.Icon><ctl:KpIcon Icon="wand-2" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="EditedFieldChangeType" Header="{x:Static res:Strings.ChangeTypeEllipsis}" IsVisible="{Binding !OffersType}" Command="{Binding ChangeTypeCommand}"
+                                AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.ChangeTypeOfValue}}">
+                        <MenuItem.Icon><ctl:KpIcon Icon="pencil" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="EditedFieldUp" Header="{x:Static res:Strings.MoveUp}" Command="{Binding MoveUpCommand}"
                                 AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoveValueUp}}">
@@ -204,6 +188,8 @@
               </Grid>
             </ctl:FieldCell.Actions>
           </ctl:FieldCell>
+          <items:FieldTypeChip />
+          </ctl:ValueAndType>
           <!-- A protected field given a plain type says so before Save, as Save's own lines do. -->
           <TextBlock x:Name="LosesProtection"
                      Classes="caption field-note"
@@ -217,6 +203,9 @@
       </ctl:FieldRow>
       <ContentControl Classes="item-field-problem" IsVisible="{Binding HasNameProblem}"
                       ctl:Announcer.Says="{Binding ShownNameProblem}" Content="{Binding ShownNameProblem}" />
+      <!-- Said only while the person is in the row, under it. -->
+      <ContentControl x:Name="EditedFieldStartsHidden" Classes="item-field-problem help" IsHitTestVisible="False" IsVisible="{Binding SaysStartsHidden}"
+                      ctl:Announcer.Says="{Binding StartsHiddenNote}" Content="{Binding StartsHiddenNote}" />
       </StackPanel>
     </DataTemplate>
 
@@ -236,7 +225,7 @@
       <items:ItemFieldTemplate.Row>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <ctl:FieldRow Classes="item-field" IsVisible="{Binding IsShown}" Classes.editing="{Binding IsEditing}" Classes.top-label="{Binding HasLinesUnder}"
-                        Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}"
+                        Classes.mono-label="{Binding IsMachineName}" Classes.mono-value="{Binding IsMachineName}" Classes.mono-dots="{Binding Owner.DotsInMonospace}"
                         Label="{Binding DisplayName}" HasAgentMark="{Binding HasAgentMark}" AgentMarkWords="{Binding AgentMarkWords}"
                         ctl:RowClick.Command="{Binding RowCommand}" ctl:RowKeys.Edit="{Binding Owner.EditCommand}">
             <StackPanel Classes="field-lines">
@@ -541,7 +530,7 @@
         </Border>
 
         <Panel>
-        <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding ShowsPlaceholder}" />
+        <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItem}" IsVisible="{Binding ShowsPlaceholder}" />
 
       <!-- The item's pane (DX-026): its header, its rows on the pane, each a name in the 220 column and its value, the health line and Details.
            The password is dots until its eye shows it, and no binding here carries it. A click selects a value. An empty field can offer Edit, which opens every row. -->
@@ -958,7 +947,7 @@
                               </StackPanel>
                             </Button>
                             <ctl:FieldActionButton x:Name="AddItemNote" Classes="field-add" DataContext="{Binding NotesField}" x:DataType="itemsvm:BuiltInField"
-                                    IsVisible="{Binding Owner.ShowsAddNote}" Command="{Binding RowCommand}" AutomationProperties.Name="{x:Static res:Strings.AddANote}">
+                                    IsVisible="{Binding Owner.ShowsAddNote}" Command="{Binding Owner.AddNoteCommand}" AutomationProperties.Name="{x:Static res:Strings.AddANote}">
                               <StackPanel>
                                 <ctl:KpIcon Classes="small" Icon="plus" />
                                 <TextBlock Text="{x:Static res:Strings.AddANote}" />

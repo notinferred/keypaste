@@ -1,0 +1,23 @@
+<UserControl xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:securityvm="using:Keypaste.Desktop.ViewModels.Security"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             x:Class="Keypaste.Desktop.Views.Security.CheckLinksButton"
+             x:DataType="securityvm:SharingViewModel">
+
+  <!-- Shared links' header button (202): asks the share server about each link; nothing asks it before this is pressed. -->
+  <Button x:Name="CheckStatus"
+          IsVisible="{Binding HasRows}"
+          Classes.busy="{Binding RefreshCommand.IsRunning}"
+          ToolTip.Tip="{x:Static res:Strings.AskTheShareServerHowManyViewsXbaa6a2}"
+          Command="{Binding RefreshCommand}"
+          AutomationProperties.Name="{x:Static res:Strings.CheckStatus}">
+    <StackPanel Classes="icon-label">
+      <ctl:KpIcon Classes="small" Icon="refresh-cw" Classes.spinning="{Binding RefreshCommand.IsRunning}" />
+      <TextBlock Text="{x:Static res:Strings.CheckStatus}" IsVisible="{Binding !RefreshCommand.IsRunning}" />
+      <TextBlock Text="{x:Static res:Strings.CheckingStatus}" IsVisible="{Binding RefreshCommand.IsRunning}" />
+    </StackPanel>
+  </Button>
+
+</UserControl>

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -24,6 +25,7 @@ namespace Keypaste.Desktop.Tests.Views.Projects;
 [Trait("Level", "UI")]
 public sealed class VariableSourceTests
 {
+    private const string _shown = "wqk-7Hd2-mZ";
     private static readonly EntryName _resend = new("services", "Resend");
     private static readonly EntryName _backup = new("services", "Resend backup");
 
@@ -455,6 +457,236 @@ public sealed class VariableSourceTests
         Assert.Equal(["env:billing:prod"], reopened.Tags(_resend));
     });
 
+    /// <summary>What the row says of the value's source goes as the keyboard shows the value while the pointer rests on the source.</summary>
+    [Fact]
+    public Task The_sources_tooltip_is_closed_over_a_value_just_shown() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-tip-", vault => SeedShown(vault, _shown));
+        shell.OpenProject();
+        shell.Settle();
+        var line = ShownLine(shell);
+        var cell = line.FindAncestorOfType<CopyableValue>()!;
+        var source = line.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("value-source"));
+        var tips = source.GetSelfAndVisualAncestors().OfType<Control>().TakeWhile(control => control is not FieldRow).Where(control => ToolTip.GetTip(control) is not null).ToList();
+
+        foreach (var tipped in tips)
+        {
+            ToolTip.SetShowDelay(tipped, 0);
+        }
+
+        shell.Hover(source);
+        shell.Settle();
+        Assert.Contains(tips, ToolTip.GetIsOpen);
+
+        Assert.True(cell.RevealToggle.Focus());
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+        Assert.True(line.GetVisualDescendants().OfType<RevealedValue>().Single().IsRevealed);
+        Assert.DoesNotContain(tips, ToolTip.GetIsOpen);
+    });
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task A_shown_row_draws_and_copies_the_value_and_not_its_source(double width, double height) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-shown-source-", vault => SeedShown(vault, _shown));
+        shell.OpenProject();
+        (shell.Window.Width, shell.Window.Height) = (width, height);
+        shell.Settle();
+        var line = ShownLine(shell);
+        var cell = line.FindAncestorOfType<CopyableValue>()!;
+        var value = line.GetVisualDescendants().OfType<RevealedValue>().Single();
+        var source = line.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("value-source"));
+        Assert.Equal("Resend", source.Text);
+        var sourceStyle = TextStyle.Of(source);
+        var masked = shell.Frame();
+        Assert.True(masked.Shows("Resend", sourceStyle, masked.Of(line, shell.Window)), "the source isn't drawn at rest");
+
+        shell.Hover(cell);
+        shell.Tap(cell.RevealToggle);
+        shell.Settle();
+        var frame = shell.Frame();
+        var style = TextStyle.Of(value) with { Size = value.RenderedFontSize };
+        var within = frame.Of(line, shell.Window);
+        var (drawn, name, nameAsValue) = (frame.Score(_shown, style, within), frame.Score("Resend", sourceStyle, within), frame.Score("Resend", style, within));
+        Assert.Equal(_shown, value.Rendered);
+        Assert.True(drawn >= DrawnFrame.Threshold, $"the value isn't drawn: {drawn}");
+        Assert.True(name < DrawnFrame.Threshold && nameAsValue < DrawnFrame.Threshold, $"the source is drawn: {name}, {nameAsValue}");
+
+        shell.Tap(cell.CopyButton);
+        await shell.Session.WritingAsync(() => true);
+        shell.Settle();
+        Assert.Equal(_shown, shell.Clipboard.Content);
+        Assert.True(shell.Clipboard.ContentWasSetAsASecret);
+
+        shell.Tap(cell.RevealToggle);
+        shell.Settle();
+        var hidden = shell.Frame();
+        Assert.True(hidden.Score(_shown, style, hidden.Of(line, shell.Window)) < DrawnFrame.Threshold, "the value stays drawn");
+        Assert.True(hidden.Shows("Resend", sourceStyle, hidden.Of(line, shell.Window)), "the source isn't back");
+    });
+
+    [Theory]
+    [InlineData("hide")]
+    [InlineData("time")]
+    [InlineData("another row")]
+    [InlineData("lock")]
+    public Task A_cut_values_tooltip_goes_with_it_and_nothing_names_the_value(string way) => HeadlessSession.On(() =>
+    {
+        var text = string.Concat(Enumerable.Repeat("wqk7Hd2mZ", 30));
+        using var shell = new RenderedShell("keypaste-shown-cut-", vault => SeedShown(vault, text));
+        shell.Window.SetValue(CopyableValue.ClockProperty, shell.Clock);
+        shell.OpenProject();
+        shell.Settle();
+        var line = ShownLine(shell);
+        var cell = line.FindAncestorOfType<CopyableValue>()!;
+        var value = line.GetVisualDescendants().OfType<RevealedValue>().Single();
+        shell.Hover(cell);
+        cell.RevealToggle.Toggle();
+        shell.Frame();
+        Assert.True(value.IsCut);
+        ToolTip.SetIsOpen(value, true);
+        shell.Settle();
+        Assert.NotNull(ToolTip.GetTip(value));
+        AssertUnnamed(shell.Window);
+
+        switch (way)
+        {
+            case "hide":
+                cell.RevealToggle.Toggle();
+                break;
+            case "time":
+                shell.Clock.Advance(Mask.HideRevealedAfter);
+                RenderedShell.Drain();
+                break;
+            case "another row":
+                shell.Window.GetVisualDescendants().OfType<RevealedValue>().First(found => found.IsEffectivelyVisible && !ReferenceEquals(found, value) && found.Source is EnvVariableRow { Key: "PORT" }).BeginReveal();
+                break;
+            default:
+                shell.PressLock();
+                break;
+        }
+
+        RenderedShell.Drain();
+        Assert.False(value.IsRevealed);
+        Assert.Null(ToolTip.GetTip(value));
+        Assert.False(ToolTip.GetIsOpen(value));
+        Assert.DoesNotContain("wqk", value.Rendered, StringComparison.Ordinal);
+        AssertUnnamed(shell.Window);
+
+        static void AssertUnnamed(Window window)
+        {
+            var named = window.GetVisualDescendants().OfType<Control>().Where(control =>
+            {
+                var peer = ControlAutomationPeer.CreatePeerForElement(control);
+                return peer.GetName()?.Contains("wqk7", StringComparison.Ordinal) == true || peer.GetHelpText()?.Contains("wqk7", StringComparison.Ordinal) == true;
+            });
+            Assert.Empty(named);
+        }
+    });
+
+    [Theory]
+    [InlineData("tag", "Resend")]
+    [InlineData("rename", "billing")]
+    public Task A_tag_fix_or_project_rename_waiting_at_a_lock_is_named(string change, string named) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-lost-more-", vault =>
+        {
+            SeedShown(vault, _shown);
+            Assert.True(vault.AddTag(_resend, "env:billing:Prod"));
+        });
+        var project = shell.OpenProject();
+        shell.Settle();
+        var screen = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+        var path = shell.Session.VaultPath!;
+        var before = shell.Session.Unlocked!.Tags(_resend)!.Order(StringComparer.Ordinal).ToList();
+        List<string?> lost = [];
+        shell.Session.NotSavedAtLock += (_, dropped) =>
+        {
+            lock (lost)
+            {
+                lost.Add(dropped.Item);
+            }
+        };
+
+        if (change == "rename")
+        {
+            project.BeginRenameCommand.Execute(null);
+            project.RenameTo = "payments";
+        }
+
+        using var held = LockDuringASaveTests.Held.At(shell.Session.Unlocked!, "writing");
+        var saving = shell.Session.WriteAsync(vault => { ProjectVariables.Set(vault, "other", "dev", "FIRST", "1"); return true; }, added => added);
+        held.WaitUntilReached();
+        var waiting = change == "tag" ? screen.IgnoredTag!.Change.ExecuteAsync(null) : project.ConfirmRenameCommand.ExecuteAsync(null);
+        var locking = shell.Session.LockAsync(VaultLockReason.Manual);
+        held.Release();
+        await locking;
+        await saving;
+        await waiting;
+        await shell.Session.LockFinished;
+
+        Assert.Equal([named], lost);
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Equal(before, reopened.Tags(_resend)!.Order(StringComparer.Ordinal));
+        Assert.Contains("billing", ProjectCatalog.Read(reopened).Names);
+        Assert.DoesNotContain("payments", ProjectCatalog.Read(reopened).Names);
+    });
+
+    /// <summary>A rename, stage removal or delete over two items of one name that can't be saved puts all of it back, and a later save carries none of it.</summary>
+    [Theory]
+    [InlineData("rename")]
+    [InlineData("remove stage")]
+    [InlineData("delete")]
+    public Task A_failed_save_over_two_of_one_name_puts_everything_back(string change) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-twins-fail-", vault =>
+        {
+            SeedShown(vault, _shown);
+            ProjectVariables.Set(vault, "billing", "prod", "HOME_KEY", "home");
+            ProjectVariables.AddTwin(vault, "billing", "prod", "TWIN_KEY", "twin");
+            Assert.True(ProjectRecords.Ensure(vault, "billing").Changed);
+        });
+        var project = shell.OpenProject();
+        shell.Settle();
+        var path = shell.Session.VaultPath!;
+        var before = Held(shell.Session.Unlocked!);
+        var good = File.ReadAllBytes(path);
+        File.WriteAllText(path, "not a vault");
+
+        switch (change)
+        {
+            case "rename":
+                project.BeginRenameCommand.Execute(null);
+                project.RenameTo = "payments";
+                await project.ConfirmRenameCommand.ExecuteAsync(null);
+                break;
+            case "remove stage":
+                project.BeginRemoveStage("prod");
+                await project.ConfirmRemovalCommand.ExecuteAsync(null);
+                break;
+            default:
+                project.BeginDeleteCommand.Execute(null);
+                await project.ConfirmRemovalCommand.ExecuteAsync(null);
+                break;
+        }
+
+        shell.Settle();
+        Assert.Equal(before, Held(shell.Session.Unlocked!));
+
+        File.WriteAllBytes(path, good);
+        Assert.Equal(WriteOutcome.Saved, (await shell.Session.WriteAsync(vault => vault.AddTag(_resend, "later"), added => added)).Outcome);
+        using var reopened = ClaimedVault.Open(path, RenderedShell.Master);
+        Assert.Equal([.. before.Select(line => line.StartsWith("services/Resend", StringComparison.Ordinal) ? line + ",later" : line)], Held(reopened));
+
+        static List<string> Held(Vault vault)
+        {
+            var tags = vault.ReadTags().ToDictionary(tagged => tagged.Name.Uuid!, tagged => string.Join(',', tagged.Tags.Order(StringComparer.Ordinal)));
+            return [.. vault.ReadEntries().Select(entry => $"{entry.GroupPath}/{entry.Title} {entry.Uuid} {tags.GetValueOrDefault(entry.Uuid!)}").Order(StringComparer.Ordinal), $"trash {vault.ReadRecycled().Count}"];
+        }
+    });
+
     private static Task TakeOut(EnvProjectViewModel project) => Row(project, "RESEND_API_KEY").TakeOut!.ExecuteAsync(null);
 
     private static EnvKeyRow Row(EnvProjectViewModel project, string key) => project.Rows.Single(row => row.Key == key);
@@ -493,5 +725,16 @@ public sealed class VariableSourceTests
         Assert.True(vault.AddTag(_resend, "env:billing"));
         ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
         ProjectVariables.Set(vault, "billing", "dev", "MAIL_KEY", "kp:///services/Resend#RESEND_API_KEY");
+    }
+
+    private static SourcedValue ShownLine(RenderedShell shell) =>
+        shell.Window.GetVisualDescendants().OfType<SourcedValue>().Single(found => found is { IsEffectivelyVisible: true, DataContext: EnvVariableRow { Key: "RESEND_API_KEY" } });
+
+    private static void SeedShown(Vault vault, string value)
+    {
+        vault.AddEntry(new VaultEntry { GroupPath = _resend.GroupPath, Title = _resend.Title });
+        Assert.True(vault.SetFields(_resend, [new FieldWrite("RESEND_API_KEY", value)]));
+        Assert.True(vault.AddTag(_resend, "env:billing"));
+        ProjectVariables.Set(vault, "billing", "dev", "PORT", "80");
     }
 }

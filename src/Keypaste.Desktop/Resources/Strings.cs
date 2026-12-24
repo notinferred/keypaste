@@ -207,6 +207,8 @@ public static class Strings
     public static string ChangeTheTypeBackToGiveLess => Manager.GetString("ChangeTheTypeBackToGiveLess", CultureInfo.CurrentUICulture)!;
     public static string ChangeTheYubiKey => Manager.GetString("ChangeTheYubiKey", CultureInfo.CurrentUICulture)!;
     public static string ChangeToValue => Manager.GetString("ChangeToValue", CultureInfo.CurrentUICulture)!;
+    public static string ChangeTypeEllipsis => Manager.GetString("ChangeTypeEllipsis", CultureInfo.CurrentUICulture)!;
+    public static string ChangeTypeOfValue => Manager.GetString("ChangeTypeOfValue", CultureInfo.CurrentUICulture)!;
     public static string ChangeTypes => Manager.GetString("ChangeTypes", CultureInfo.CurrentUICulture)!;
     public static string ChangeValue => Manager.GetString("ChangeValue", CultureInfo.CurrentUICulture)!;
     public static string ChangeWhichItem => Manager.GetString("ChangeWhichItem", CultureInfo.CurrentUICulture)!;
@@ -216,6 +218,7 @@ public static class Strings
     public static string ChangeYubiKey => Manager.GetString("ChangeYubiKey", CultureInfo.CurrentUICulture)!;
     public static string Changed => Manager.GetString("Changed", CultureInfo.CurrentUICulture)!;
     public static string ChangedAtValue => Manager.GetString("ChangedAtValue", CultureInfo.CurrentUICulture)!;
+    public static string ChangedSinceSoNotLinked => Manager.GetString("ChangedSinceSoNotLinked", CultureInfo.CurrentUICulture)!;
     public static string ChangedValue => Manager.GetString("ChangedValue", CultureInfo.CurrentUICulture)!;
     public static string ChangedWithinDays => Manager.GetString("ChangedWithinDays", CultureInfo.CurrentUICulture)!;
     public static string ChangesFromAnotherDevice => Manager.GetString("ChangesFromAnotherDevice", CultureInfo.CurrentUICulture)!;
@@ -240,7 +243,7 @@ public static class Strings
     public static string ChooseAKeyFile => Manager.GetString("ChooseAKeyFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseAProject => Manager.GetString("ChooseAProject", CultureInfo.CurrentUICulture)!;
     public static string ChooseAVaultToUnlock => Manager.GetString("ChooseAVaultToUnlock", CultureInfo.CurrentUICulture)!;
-    public static string ChooseAnItemToSeeItHere => Manager.GetString("ChooseAnItemToSeeItHere", CultureInfo.CurrentUICulture)!;
+    public static string ChooseAnItem => Manager.GetString("ChooseAnItem", CultureInfo.CurrentUICulture)!;
     public static string ChooseAnotherFile => Manager.GetString("ChooseAnotherFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseKeyFile => Manager.GetString("ChooseKeyFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseReviewFile => Manager.GetString("ChooseReviewFile", CultureInfo.CurrentUICulture)!;
@@ -325,7 +328,6 @@ public static class Strings
     public static string CopyDiagnostics => Manager.GetString("CopyDiagnostics", CultureInfo.CurrentUICulture)!;
     public static string CopyGroupValue => Manager.GetString("CopyGroupValue", CultureInfo.CurrentUICulture)!;
     public static string CopyIntoValue => Manager.GetString("CopyIntoValue", CultureInfo.CurrentUICulture)!;
-    public static string CopyItNowKeypasteDoesntKeepTheKey => Manager.GetString("CopyItNowKeypasteDoesntKeepTheKey", CultureInfo.CurrentUICulture)!;
     public static string CopyLatestHash => Manager.GetString("CopyLatestHash", CultureInfo.CurrentUICulture)!;
     public static string CopyLink => Manager.GetString("CopyLink", CultureInfo.CurrentUICulture)!;
     public static string CopyName => Manager.GetString("CopyName", CultureInfo.CurrentUICulture)!;
@@ -522,6 +524,7 @@ public static class Strings
     public static string FillLoginsInYourBrowser => Manager.GetString("FillLoginsInYourBrowser", CultureInfo.CurrentUICulture)!;
     public static string Filter => Manager.GetString("Filter", CultureInfo.CurrentUICulture)!;
     public static string FilterSearch => Manager.GetString("FilterSearch", CultureInfo.CurrentUICulture)!;
+    public static string FindAField => Manager.GetString("FindAField", CultureInfo.CurrentUICulture)!;
     public static string FindAnItem => Manager.GetString("FindAnItem", CultureInfo.CurrentUICulture)!;
     public static string FindMenu => Manager.GetString("FindMenu", CultureInfo.CurrentUICulture)!;
     public static string Findings => Manager.GetString("Findings", CultureInfo.CurrentUICulture)!;
@@ -571,6 +574,7 @@ public static class Strings
     public static string GenerateANewPasswordLabel => Manager.GetString("GenerateANewPasswordLabel", CultureInfo.CurrentUICulture)!;
     public static string GenerateAPassword => Manager.GetString("GenerateAPassword", CultureInfo.CurrentUICulture)!;
     public static string GenerateAValue => Manager.GetString("GenerateAValue", CultureInfo.CurrentUICulture)!;
+    public static string GenerateOne => Manager.GetString("GenerateOne", CultureInfo.CurrentUICulture)!;
     public static string GeneratePassword => Manager.GetString("GeneratePassword", CultureInfo.CurrentUICulture)!;
     public static string GeneratePasswordXf22f07 => Manager.GetString("GeneratePasswordXf22f07", CultureInfo.CurrentUICulture)!;
     public static string GenerateValueLabel => Manager.GetString("GenerateValueLabel", CultureInfo.CurrentUICulture)!;
@@ -579,6 +583,7 @@ public static class Strings
     public static string GeneratedValue => Manager.GetString("GeneratedValue", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValueName => Manager.GetString("GeneratedValueName", CultureInfo.CurrentUICulture)!;
     public static string GeneratedValueNotKept => Manager.GetString("GeneratedValueNotKept", CultureInfo.CurrentUICulture)!;
+    public static string GeneratedWord => Manager.GetString("GeneratedWord", CultureInfo.CurrentUICulture)!;
     public static string GeneratorHistory => Manager.GetString("GeneratorHistory", CultureInfo.CurrentUICulture)!;
     public static string GeneratorHistoryEmpty => Manager.GetString("GeneratorHistoryEmpty", CultureInfo.CurrentUICulture)!;
     public static string GeneratorHistoryMenuLabel => Manager.GetString("GeneratorHistoryMenuLabel", CultureInfo.CurrentUICulture)!;
@@ -763,6 +768,7 @@ public static class Strings
     public static string KeypasteOnThisComputer => Manager.GetString("KeypasteOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string KeypasteOpensOnlyWebAddressesStartingHttpX58cb44 => Manager.GetString("KeypasteOpensOnlyWebAddressesStartingHttpX58cb44", CultureInfo.CurrentUICulture)!;
     public static string KeypasteRemovesTheseLines => Manager.GetString("KeypasteRemovesTheseLines", CultureInfo.CurrentUICulture)!;
+    public static string KeypasteRunStopsBeforeItStarts => Manager.GetString("KeypasteRunStopsBeforeItStarts", CultureInfo.CurrentUICulture)!;
     public static string KeypasteRunsThisCommand => Manager.GetString("KeypasteRunsThisCommand", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsAvailable => Manager.GetString("KeypasteValueIsAvailable", CultureInfo.CurrentUICulture)!;
     public static string KeypasteValueIsReady => Manager.GetString("KeypasteValueIsReady", CultureInfo.CurrentUICulture)!;
@@ -801,16 +807,24 @@ public static class Strings
     public static string LinesOfThisLogCouldNotBeRead => Manager.GetString("LinesOfThisLogCouldNotBeRead", CultureInfo.CurrentUICulture)!;
     public static string LinesReading => Manager.GetString("LinesReading", CultureInfo.CurrentUICulture)!;
     public static string Link => Manager.GetString("Link", CultureInfo.CurrentUICulture)!;
+    public static string LinkCount => Manager.GetString("LinkCount", CultureInfo.CurrentUICulture)!;
+    public static string LinkCountOne => Manager.GetString("LinkCountOne", CultureInfo.CurrentUICulture)!;
     public static string LinkCreated => Manager.GetString("LinkCreated", CultureInfo.CurrentUICulture)!;
     public static string LinkKeypasteBeforeTheShellHook => Manager.GetString("LinkKeypasteBeforeTheShellHook", CultureInfo.CurrentUICulture)!;
+    public static string LinkLoops => Manager.GetString("LinkLoops", CultureInfo.CurrentUICulture)!;
+    public static string LinkNamesSeveral => Manager.GetString("LinkNamesSeveral", CultureInfo.CurrentUICulture)!;
+    public static string LinkNotFollowed => Manager.GetString("LinkNotFollowed", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommand => Manager.GetString("LinkTheKeypasteCommand", CultureInfo.CurrentUICulture)!;
     public static string LinkTheKeypasteCommandEllipsis => Manager.GetString("LinkTheKeypasteCommandEllipsis", CultureInfo.CurrentUICulture)!;
     public static string LinkThisFolder => Manager.GetString("LinkThisFolder", CultureInfo.CurrentUICulture)!;
     public static string LinkToAField => Manager.GetString("LinkToAField", CultureInfo.CurrentUICulture)!;
+    public static string LinkTooLong => Manager.GetString("LinkTooLong", CultureInfo.CurrentUICulture)!;
+    public static string LinkValueToAField => Manager.GetString("LinkValueToAField", CultureInfo.CurrentUICulture)!;
     public static string LinkedFolder => Manager.GetString("LinkedFolder", CultureInfo.CurrentUICulture)!;
     public static string LinkedValues => Manager.GetString("LinkedValues", CultureInfo.CurrentUICulture)!;
     public static string LinkedValuesOne => Manager.GetString("LinkedValuesOne", CultureInfo.CurrentUICulture)!;
-    public static string LinksCantBeShownAgain => Manager.GetString("LinksCantBeShownAgain", CultureInfo.CurrentUICulture)!;
+    public static string LinksFieldReadBy => Manager.GetString("LinksFieldReadBy", CultureInfo.CurrentUICulture)!;
+    public static string LinksHeading => Manager.GetString("LinksHeading", CultureInfo.CurrentUICulture)!;
     public static string LinksMadeFromThisVaultOnKeypasteCom => Manager.GetString("LinksMadeFromThisVaultOnKeypasteCom", CultureInfo.CurrentUICulture)!;
     public static string LoadAutomatically => Manager.GetString("LoadAutomatically", CultureInfo.CurrentUICulture)!;
     public static string LocateEllipsis => Manager.GetString("LocateEllipsis", CultureInfo.CurrentUICulture)!;
@@ -866,9 +880,13 @@ public static class Strings
     public static string MergedAnotherSaveOfValue => Manager.GetString("MergedAnotherSaveOfValue", CultureInfo.CurrentUICulture)!;
     public static string Minimize => Manager.GetString("Minimize", CultureInfo.CurrentUICulture)!;
     public static string Missing => Manager.GetString("Missing", CultureInfo.CurrentUICulture)!;
+    public static string MissingField => Manager.GetString("MissingField", CultureInfo.CurrentUICulture)!;
     public static string MissingInValue => Manager.GetString("MissingInValue", CultureInfo.CurrentUICulture)!;
+    public static string MissingItsItem => Manager.GetString("MissingItsItem", CultureInfo.CurrentUICulture)!;
+    public static string MissingNotInThisVault => Manager.GetString("MissingNotInThisVault", CultureInfo.CurrentUICulture)!;
     public static string MissingValueCount => Manager.GetString("MissingValueCount", CultureInfo.CurrentUICulture)!;
     public static string MissingValueCountOne => Manager.GetString("MissingValueCountOne", CultureInfo.CurrentUICulture)!;
+    public static string MissingWasDeleted => Manager.GetString("MissingWasDeleted", CultureInfo.CurrentUICulture)!;
     public static string Modified => Manager.GetString("Modified", CultureInfo.CurrentUICulture)!;
     public static string More => Manager.GetString("More", CultureInfo.CurrentUICulture)!;
     public static string MoreActions => Manager.GetString("MoreActions", CultureInfo.CurrentUICulture)!;
@@ -948,6 +966,8 @@ public static class Strings
     public static string NoKeyFile => Manager.GetString("NoKeyFile", CultureInfo.CurrentUICulture)!;
     public static string NoKeysFoundInNotesNoWeakX50d3ee => Manager.GetString("NoKeysFoundInNotesNoWeakX50d3ee", CultureInfo.CurrentUICulture)!;
     public static string NoLinksYet => Manager.GetString("NoLinksYet", CultureInfo.CurrentUICulture)!;
+    public static string NoLongerGivesValue => Manager.GetString("NoLongerGivesValue", CultureInfo.CurrentUICulture)!;
+    public static string NoLongerGivesValueWhileTyping => Manager.GetString("NoLongerGivesValueWhileTyping", CultureInfo.CurrentUICulture)!;
     public static string NoNameSoItUsesTheDefaults => Manager.GetString("NoNameSoItUsesTheDefaults", CultureInfo.CurrentUICulture)!;
     public static string NoNewLinkValue => Manager.GetString("NoNewLinkValue", CultureInfo.CurrentUICulture)!;
     public static string NoProjectYetCreateOneInProjects => Manager.GetString("NoProjectYetCreateOneInProjects", CultureInfo.CurrentUICulture)!;
@@ -1022,8 +1042,6 @@ public static class Strings
     public static string OpenVault => Manager.GetString("OpenVault", CultureInfo.CurrentUICulture)!;
     public static string OpenedItOnAnotherComputer => Manager.GetString("OpenedItOnAnotherComputer", CultureInfo.CurrentUICulture)!;
     public static string OpeningTheLink => Manager.GetString("OpeningTheLink", CultureInfo.CurrentUICulture)!;
-    public static string OpensOnceExpiresInValue => Manager.GetString("OpensOnceExpiresInValue", CultureInfo.CurrentUICulture)!;
-    public static string OpensValueTimesExpiresInValue => Manager.GetString("OpensValueTimesExpiresInValue", CultureInfo.CurrentUICulture)!;
     public static string OptionalTheSetupKeyOrOtpauthLink => Manager.GetString("OptionalTheSetupKeyOrOtpauthLink", CultureInfo.CurrentUICulture)!;
     public static string OrClickHereThenTypeTheVaultPassword => Manager.GetString("OrClickHereThenTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string OrTypeTheVaultPassword => Manager.GetString("OrTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
@@ -1098,6 +1116,7 @@ public static class Strings
     public static string ReadingFolderValue => Manager.GetString("ReadingFolderValue", CultureInfo.CurrentUICulture)!;
     public static string ReadingKeptLiteral => Manager.GetString("ReadingKeptLiteral", CultureInfo.CurrentUICulture)!;
     public static string ReadingLeftOutComment => Manager.GetString("ReadingLeftOutComment", CultureInfo.CurrentUICulture)!;
+    public static string ReasonThenReason => Manager.GetString("ReasonThenReason", CultureInfo.CurrentUICulture)!;
     public static string Recent => Manager.GetString("Recent", CultureInfo.CurrentUICulture)!;
     public static string RecentSearches => Manager.GetString("RecentSearches", CultureInfo.CurrentUICulture)!;
     public static string RecentUse => Manager.GetString("RecentUse", CultureInfo.CurrentUICulture)!;
@@ -1206,6 +1225,7 @@ public static class Strings
     public static string Rotated => Manager.GetString("Rotated", CultureInfo.CurrentUICulture)!;
     public static string Rule => Manager.GetString("Rule", CultureInfo.CurrentUICulture)!;
     public static string RunCommandCopiedButATerminalCantFindKeypaste => Manager.GetString("RunCommandCopiedButATerminalCantFindKeypaste", CultureInfo.CurrentUICulture)!;
+    public static string RunRefuses => Manager.GetString("RunRefuses", CultureInfo.CurrentUICulture)!;
     public static string RunWithProjectVariables => Manager.GetString("RunWithProjectVariables", CultureInfo.CurrentUICulture)!;
     public static string RunningIn => Manager.GetString("RunningIn", CultureInfo.CurrentUICulture)!;
     public static string SaidByTheAgentNotVerified => Manager.GetString("SaidByTheAgentNotVerified", CultureInfo.CurrentUICulture)!;
@@ -1263,7 +1283,6 @@ public static class Strings
     public static string SendAgain => Manager.GetString("SendAgain", CultureInfo.CurrentUICulture)!;
     public static string SendCrashReports => Manager.GetString("SendCrashReports", CultureInfo.CurrentUICulture)!;
     public static string SendSignInLink => Manager.GetString("SendSignInLink", CultureInfo.CurrentUICulture)!;
-    public static string SendThePassphraseAnotherWayThanTheLink => Manager.GetString("SendThePassphraseAnotherWayThanTheLink", CultureInfo.CurrentUICulture)!;
     public static string SendTheTwoSeparately => Manager.GetString("SendTheTwoSeparately", CultureInfo.CurrentUICulture)!;
     public static string SendsWhatFailedNeverAnythingFromYourVault => Manager.GetString("SendsWhatFailedNeverAnythingFromYourVault", CultureInfo.CurrentUICulture)!;
     public static string ServedFromAnEarlierApprovalUnderAXde6ddd => Manager.GetString("ServedFromAnEarlierApprovalUnderAXde6ddd", CultureInfo.CurrentUICulture)!;
@@ -1297,6 +1316,8 @@ public static class Strings
     public static string ShareLinks => Manager.GetString("ShareLinks", CultureInfo.CurrentUICulture)!;
     public static string ShareLinksAccountExplanation => Manager.GetString("ShareLinksAccountExplanation", CultureInfo.CurrentUICulture)!;
     public static string ShareLinksNeedAFreeKeypasteAccount => Manager.GetString("ShareLinksNeedAFreeKeypasteAccount", CultureInfo.CurrentUICulture)!;
+    public static string ShareMadeWithLink => Manager.GetString("ShareMadeWithLink", CultureInfo.CurrentUICulture)!;
+    public static string ShareMadeWithLinkAndPassphrase => Manager.GetString("ShareMadeWithLinkAndPassphrase", CultureInfo.CurrentUICulture)!;
     public static string ShareNeedsAnAccount => Manager.GetString("ShareNeedsAnAccount", CultureInfo.CurrentUICulture)!;
     public static string ShareNotOpenedYet => Manager.GetString("ShareNotOpenedYet", CultureInfo.CurrentUICulture)!;
     public static string ShareOpenedByValueOnValue => Manager.GetString("ShareOpenedByValueOnValue", CultureInfo.CurrentUICulture)!;
@@ -1308,7 +1329,10 @@ public static class Strings
     public static string ShareOpeningTellsThemItWasOpened => Manager.GetString("ShareOpeningTellsThemItWasOpened", CultureInfo.CurrentUICulture)!;
     public static string ShareOpensOnce => Manager.GetString("ShareOpensOnce", CultureInfo.CurrentUICulture)!;
     public static string ShareOpensValueMoreTimes => Manager.GetString("ShareOpensValueMoreTimes", CultureInfo.CurrentUICulture)!;
+    public static string ShareOpensWithLink => Manager.GetString("ShareOpensWithLink", CultureInfo.CurrentUICulture)!;
     public static string ShareOpensWithLinkAndPassphrase => Manager.GetString("ShareOpensWithLinkAndPassphrase", CultureInfo.CurrentUICulture)!;
+    public static string SharePassphraseAtLeastValue => Manager.GetString("SharePassphraseAtLeastValue", CultureInfo.CurrentUICulture)!;
+    public static string SharePassphraseCharacters => Manager.GetString("SharePassphraseCharacters", CultureInfo.CurrentUICulture)!;
     public static string ShareSheetTitle => Manager.GetString("ShareSheetTitle", CultureInfo.CurrentUICulture)!;
     public static string ShareSignInExpired => Manager.GetString("ShareSignInExpired", CultureInfo.CurrentUICulture)!;
     public static string ShareThisItem => Manager.GetString("ShareThisItem", CultureInfo.CurrentUICulture)!;
@@ -1391,6 +1415,7 @@ public static class Strings
     public static string StartsHidden => Manager.GetString("StartsHidden", CultureInfo.CurrentUICulture)!;
     public static string StartsHiddenLabel => Manager.GetString("StartsHiddenLabel", CultureInfo.CurrentUICulture)!;
     public static string StartsHiddenOnceYouLeaveTheRow => Manager.GetString("StartsHiddenOnceYouLeaveTheRow", CultureInfo.CurrentUICulture)!;
+    public static string StartsHiddenOnceYouSave => Manager.GetString("StartsHiddenOnceYouSave", CultureInfo.CurrentUICulture)!;
     public static string StartsLockedWithNoWindow => Manager.GetString("StartsLockedWithNoWindow", CultureInfo.CurrentUICulture)!;
     public static string StatusThenReading => Manager.GetString("StatusThenReading", CultureInfo.CurrentUICulture)!;
     public static string StaysHiddenAfterYouSave => Manager.GetString("StaysHiddenAfterYouSave", CultureInfo.CurrentUICulture)!;
@@ -1523,6 +1548,7 @@ public static class Strings
     public static string TypeOfXIsY => Manager.GetString("TypeOfXIsY", CultureInfo.CurrentUICulture)!;
     public static string TypeOrGenerateOne => Manager.GetString("TypeOrGenerateOne", CultureInfo.CurrentUICulture)!;
     public static string TypeTheVaultPassword => Manager.GetString("TypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
+    public static string TypeYourOwnEllipsis => Manager.GetString("TypeYourOwnEllipsis", CultureInfo.CurrentUICulture)!;
     public static string TypedInErasedValue => Manager.GetString("TypedInErasedValue", CultureInfo.CurrentUICulture)!;
     public static string TypedInToTrashValue => Manager.GetString("TypedInToTrashValue", CultureInfo.CurrentUICulture)!;
     public static string TypedXElsewhereAgentsGetItAsYUntilYouConfirm => Manager.GetString("TypedXElsewhereAgentsGetItAsYUntilYouConfirm", CultureInfo.CurrentUICulture)!;
@@ -1623,15 +1649,19 @@ public static class Strings
     public static string ValueLinesPastedOne => Manager.GetString("ValueLinesPastedOne", CultureInfo.CurrentUICulture)!;
     public static string ValueMergedFromAnotherProgram => Manager.GetString("ValueMergedFromAnotherProgram", CultureInfo.CurrentUICulture)!;
     public static string ValueMinutes => Manager.GetString("ValueMinutes", CultureInfo.CurrentUICulture)!;
+    public static string ValueMissingOne => Manager.GetString("ValueMissingOne", CultureInfo.CurrentUICulture)!;
     public static string ValueMovedToTrash => Manager.GetString("ValueMovedToTrash", CultureInfo.CurrentUICulture)!;
     public static string ValueOrValue => Manager.GetString("ValueOrValue", CultureInfo.CurrentUICulture)!;
     public static string ValueProtected => Manager.GetString("ValueProtected", CultureInfo.CurrentUICulture)!;
     public static string ValueResults => Manager.GetString("ValueResults", CultureInfo.CurrentUICulture)!;
     public static string ValueStaysBecauseValue => Manager.GetString("ValueStaysBecauseValue", CultureInfo.CurrentUICulture)!;
+    public static string ValueUnusableOne => Manager.GetString("ValueUnusableOne", CultureInfo.CurrentUICulture)!;
     public static string ValueUsersOnThisServer => Manager.GetString("ValueUsersOnThisServer", CultureInfo.CurrentUICulture)!;
     public static string ValueValueAndValue => Manager.GetString("ValueValueAndValue", CultureInfo.CurrentUICulture)!;
     public static string ValueWasntTurnedOn => Manager.GetString("ValueWasntTurnedOn", CultureInfo.CurrentUICulture)!;
+    public static string ValuesMissing => Manager.GetString("ValuesMissing", CultureInfo.CurrentUICulture)!;
     public static string ValuesTagValueIsntAStageName => Manager.GetString("ValuesTagValueIsntAStageName", CultureInfo.CurrentUICulture)!;
+    public static string ValuesUnusable => Manager.GetString("ValuesUnusable", CultureInfo.CurrentUICulture)!;
     public static string Variable => Manager.GetString("Variable", CultureInfo.CurrentUICulture)!;
     public static string VariableCount => Manager.GetString("VariableCount", CultureInfo.CurrentUICulture)!;
     public static string VariableCountOne => Manager.GetString("VariableCountOne", CultureInfo.CurrentUICulture)!;
@@ -1674,9 +1704,11 @@ public static class Strings
     public static string WebsitePlaceholder => Manager.GetString("WebsitePlaceholder", CultureInfo.CurrentUICulture)!;
     public static string WhatComesIn => Manager.GetString("WhatComesIn", CultureInfo.CurrentUICulture)!;
     public static string WhatFailedNeverAnythingFromYourVault => Manager.GetString("WhatFailedNeverAnythingFromYourVault", CultureInfo.CurrentUICulture)!;
+    public static string WhatIsShared => Manager.GetString("WhatIsShared", CultureInfo.CurrentUICulture)!;
     public static string WhatKeypasteChanges => Manager.GetString("WhatKeypasteChanges", CultureInfo.CurrentUICulture)!;
     public static string WhatKeypasteSends => Manager.GetString("WhatKeypasteSends", CultureInfo.CurrentUICulture)!;
     public static string WhatToShare => Manager.GetString("WhatToShare", CultureInfo.CurrentUICulture)!;
+    public static string WhatWord => Manager.GetString("WhatWord", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedHasNotBeenSaved => Manager.GetString("WhatYouTypedHasNotBeenSaved", CultureInfo.CurrentUICulture)!;
     public static string WhatYouTypedInItems => Manager.GetString("WhatYouTypedInItems", CultureInfo.CurrentUICulture)!;
     public static string WhatsNew => Manager.GetString("WhatsNew", CultureInfo.CurrentUICulture)!;
@@ -1715,6 +1747,7 @@ public static class Strings
     public static string YourBrowser => Manager.GetString("YourBrowser", CultureInfo.CurrentUICulture)!;
     public static string YourComputerAsksForAnAdministratorsPassword => Manager.GetString("YourComputerAsksForAnAdministratorsPassword", CultureInfo.CurrentUICulture)!;
     public static string YourHardwareKeyAsksForATouchWhenItSaves => Manager.GetString("YourHardwareKeyAsksForATouchWhenItSaves", CultureInfo.CurrentUICulture)!;
+    public static string YourOwn => Manager.GetString("YourOwn", CultureInfo.CurrentUICulture)!;
     public static string YourRuleForX => Manager.GetString("YourRuleForX", CultureInfo.CurrentUICulture)!;
     public static string YourVaultAndItsBackupsStay => Manager.GetString("YourVaultAndItsBackupsStay", CultureInfo.CurrentUICulture)!;
     public static string YourVaultFileStays => Manager.GetString("YourVaultFileStays", CultureInfo.CurrentUICulture)!;

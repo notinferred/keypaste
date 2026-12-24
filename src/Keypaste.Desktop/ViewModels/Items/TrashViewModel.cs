@@ -451,37 +451,13 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var write = await _session.WriteAsync(
-            vault => vault.RestoreRecycled(row.Id),
-            outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot,
-            DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
+        var restored = await TrashRestore.RunAsync(_session, row).ConfigureAwait(true);
+        Report(restored.Said, restored.Problem);
 
-        if (write.Problem("restore this again") is { } problem)
+        if (restored.IsStale)
         {
-            Report(null, problem);
-            return;
+            Load();
         }
-
-        switch (write.Value)
-        {
-            case RestoreOutcome.Restored:
-                Report($"{row.DisplayNameBesideFolder} is back in {row.Where}.", null);
-                break;
-
-            case RestoreOutcome.RestoredToRoot:
-                Report(UseText.RestoredWithoutFolder([row.DisplayName]), null);
-                break;
-
-            case RestoreOutcome.DestinationOccupied:
-                Report(null, $"Something else is called {row.DisplayTitle} in {row.Where} now, so this cannot go back under its own name. Rename or delete that one first.");
-                break;
-
-            default:
-                Report(null, $"{row.DisplayName} is not in the Trash any more. Check the list.");
-                break;
-        }
-
-        Load();
     }
 
     private async Task PurgeAsync()

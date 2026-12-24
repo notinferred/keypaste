@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -32,7 +33,19 @@ internal static class LinuxCaptionButtons
                 new Setter(Layoutable.MarginProperty, Token.Of<Thickness>("KpCaptionCircleMargin")),
                 new Setter(Layoutable.VerticalAlignmentProperty, VerticalAlignment.Center),
                 new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(Size / 2)),
-                new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("KpFillControl")),
+                new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("ButtonBackgroundPointerOver")),
+            },
+            Children = { WindowsCaptionButtons.MutedSigns(), CircleAtRest() },
+        };
+
+    // Avalonia shows a caption button's own background only under the pointer, so the circle at rest is its presenter's.
+    private static Style CircleAtRest() =>
+        new(selector => selector.Nesting().Not(button => button.Class(":pointerover")).Template().OfType<ContentPresenter>())
+        {
+            Setters =
+            {
+                new Setter(ContentPresenter.BackgroundProperty, new DynamicResourceExtension("KpFillControl")),
+                new Setter(ContentPresenter.CornerRadiusProperty, new CornerRadius(Size / 2)),
             },
         };
 }

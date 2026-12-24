@@ -296,7 +296,7 @@ public sealed class ItemFieldTemplateTests
         var height = editing.Bounds.Height;
         Assert.Equal(editing.FindResource(editing.ActualThemeVariant, "KpEditLine"), line.BoxShadow);
 
-        name.Text = string.Empty;
+        name.Text = "Password";
         shell.Settle();
         var problem = shell.Window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.IsEffectivelyVisible && text.Classes.Contains("field-problem"));
         Assert.Equal(Assert.IsType<EditedFieldRow>(editing.DataContext).NameProblem, problem.Text);

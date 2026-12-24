@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Resources;
@@ -31,6 +32,16 @@ internal sealed partial class FieldTypeChip : UserControl
     {
         get => GetValue(MenuPlacementProperty);
         set => SetValue(MenuPlacementProperty, value);
+    }
+
+    /// <summary>Opens the type menu with the keyboard on the chip, as Change type… in the field's menu asks.</summary>
+    internal void OpenMenu()
+    {
+        if (this.FindControl<Button>("EditedFieldType") is { IsEffectivelyVisible: true } chip)
+        {
+            chip.Focus(NavigationMethod.Tab);
+            _menu.ShowAt(chip);
+        }
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

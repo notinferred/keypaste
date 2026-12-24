@@ -187,7 +187,8 @@ public sealed class FourPlacesJourneyTests
             AccentElements.AssertOne(main, Named<Button>(main, "CreateLink"), $"the share dialog ({CreateLinkState(main, shell.Share)})");
             Press(main, Named<Button>(main, "CreateLink"));
             await Until(() => main.GetVisualDescendants().OfType<Control>().Any(control => control.Name == "SharedLink" && control.IsEffectivelyVisible));
-            Press(main, Named<Button>(main, "DoneShare"));
+            AccentElements.AssertOne(main, Named<Button>(main, "CopySharedLink"), "the share dialog with its link made");
+            WindowInput.Escape(main);
             Assert.False(shell.HasShare);
             Assert.Single(server.Shares);
 

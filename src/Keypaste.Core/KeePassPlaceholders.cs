@@ -110,6 +110,20 @@ public static class KeePassPlaceholders
             : PlaceholderFill.Refused(filling.Refusal!);
     }
 
+    /// <summary>The item's fields <see cref="Fill"/> reads for a value, at any depth, up to the one that refuses it: a change to any of them changes what the value gives.</summary>
+    /// <param name="value">The value as the vault holds it.</param>
+    /// <param name="fields">Reads the item's fields, called at most once and only when a placeholder could fill in.</param>
+    /// <returns>Their names, such as <c>Password</c> or <c>API_KEY</c>.</returns>
+    internal static IReadOnlySet<string> Reads(string value, Func<PlaceholderFields> fields)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(fields);
+
+        var filling = new Filling(fields, null);
+        filling.Text(value, 1);
+        return filling.Reads;
+    }
+
     /// <summary>The placeholders a value an edit writes plants, judged by name before any value is read.</summary>
     /// <param name="value">The value the edit writes.</param>
     /// <param name="held">Each custom field its item has once the edit is written, with whether it is protected.</param>
@@ -424,6 +438,7 @@ public static class KeePassPlaceholders
         // A draft replaces its field. Following a reference back to it must never release the previous value.
         private readonly HashSet<string> _open = draftField is null ? new(StringComparer.Ordinal) : new(StringComparer.Ordinal) { draftField };
         private readonly List<string> _parts = [];
+        private readonly HashSet<string> _reads = new(StringComparer.Ordinal);
         private PlaceholderFields? _fields;
 
         /// <summary>Why the value was refused, once it was.</summary>
@@ -431,6 +446,9 @@ public static class KeePassPlaceholders
 
         /// <summary>Each distinct non-empty secret text filled in, innermost first: a known plain field's counts only once a placeholder in it filled something in.</summary>
         internal IReadOnlyList<string> Parts => _parts;
+
+        /// <summary>Each field a placeholder named, whether or not it could be read.</summary>
+        internal IReadOnlySet<string> Reads => _reads;
 
         private PlaceholderFields Fields => _fields ??= read();
 
@@ -493,6 +511,8 @@ public static class KeePassPlaceholders
             {
                 return Refuse(placeholder, _notFilled);
             }
+
+            _reads.Add(field);
 
             if (Fields.Value(field) is not { } value)
             {

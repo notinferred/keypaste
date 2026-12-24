@@ -1,11 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Styling;
 
 namespace Keypaste.Desktop.Theme.Controls;
 
-/// <summary>The caption buttons Avalonia draws over the title bar on Windows, made as tall as the bar, as Windows' own are.</summary>
+/// <summary>The caption buttons Avalonia draws over the title bar on Windows, made as tall as the bar, as Windows' own are, their signs in the muted text as the title bar's other buttons.</summary>
 internal static class WindowsCaptionButtons
 {
     /// <summary>
@@ -17,5 +18,13 @@ internal static class WindowsCaptionButtons
         new(selector => selector.OfType<WindowDrawnDecorations>().Template().OfType<StackPanel>().Name("PART_OverlayPanel").Child().OfType<Button>())
         {
             Setters = { new Setter(Layoutable.HeightProperty, double.NaN) },
+            Children = { MutedSigns() },
+        };
+
+    /// <summary>Each button's sign in the muted text, which Avalonia draws at full strength; one pointed at keeps Avalonia's.</summary>
+    internal static Style MutedSigns() =>
+        new(selector => selector.Nesting().Not(button => button.Class(":pointerover")).Descendant().OfType<Avalonia.Controls.Shapes.Path>())
+        {
+            Setters = { new Setter(Avalonia.Controls.Shapes.Shape.FillProperty, new DynamicResourceExtension("KpMuted")) },
         };
 }

@@ -213,6 +213,21 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
             .Select(cluster => new ReusedPassword([.. cluster])),
     ];
 
+    // The kinds in the order one vault's list builds them.
+    private static readonly List<string> _kindOrder =
+    [
+        Resources.Strings.Reused,
+        Resources.Strings.Weak,
+        Resources.Strings.Expired,
+        Resources.Strings.KeysLeftInNotes,
+        .. Enum.GetValues<ReminderReason>().Select(ReminderRow.Heading),
+        Resources.Strings.ProjectTagsDropped,
+        Resources.Strings.GuessedTypes,
+        Resources.Strings.ChangesFromAnotherDevice,
+        Resources.Strings.ThisVault,
+        Resources.Strings.LeftOutOfChecksHeading,
+    ];
+
     /// <summary>Lists this vault's findings, and Security's list over them and the other vaults' listed with it.</summary>
     private void ListFindings()
     {
@@ -241,7 +256,8 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
         var everyone = FindingRows.Concat(AlsoShown.SelectMany(other => other.FindingRows)).ToList();
         List<PlaceSection> sections = [];
 
-        foreach (var kind in everyone.Select(finding => finding.Kind).Distinct(StringComparer.Ordinal))
+        // One order of kinds whichever vaults hold them, so another vault's findings never move this one's headings.
+        foreach (var kind in everyone.Select(finding => finding.Kind).Distinct(StringComparer.Ordinal).OrderBy(kind => _kindOrder.IndexOf(kind)))
         {
             sections.Add(PlaceSection.Heading(kind));
             sections.AddRange(everyone.Where(finding => finding.Kind == kind).Select(PlaceSection.Of));

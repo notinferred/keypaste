@@ -123,6 +123,7 @@ internal sealed partial class App : Application, IDisposable
         AvaloniaXamlLoader.Load(this);
         _ = FontWeights.Pin(this, FontManager.Current);
         LightDismiss.Install();
+        ChoiceWheel.Install();
         TextCopies.Install();
 
         if (ReadingDirection.Of(CultureInfo.CurrentUICulture) == FlowDirection.RightToLeft)
