@@ -15,7 +15,7 @@ namespace Keypaste.Desktop.Tests.Session;
 /// its terminal edit is refused as locked, so the lock returns, its endpoint stopped, while the other still holds the
 /// save gate.
 /// </summary>
-/// <remarks>Alone, because the save gate is the whole process's and this test holds it.</remarks>
+/// <remarks>Alone, because the save gate is the whole process's and these tests hold it.</remarks>
 [Collection(nameof(SaveGateHeld))]
 [Trait("Level", "Integration")]
 public sealed class LockWhileASaveWaitsTests
@@ -93,6 +93,48 @@ public sealed class LockWhileASaveWaitsTests
         }
 
         Assert.Equal(before, await File.ReadAllBytesAsync(fixture.Path_, Token));
+    }
+
+    /// <summary>
+    /// With two vaults open, a change whose bytes were made before the lock is still refused, and named, when it reaches the gate while the
+    /// other vault's save holds it; that other save finishes.
+    /// </summary>
+    [Fact]
+    public async Task A_lock_refuses_a_change_already_made_ready_that_finds_another_vaults_save_at_the_gate()
+    {
+        using var fixture = new TempVault();
+        using var elsewhere = new TempVault();
+        using var session = Opened(fixture);
+        using var other = Opened(elsewhere);
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+        var before = await File.ReadAllBytesAsync(fixture.Path_, Token);
+        using var ready = LockDuringASaveTests.Held.At(session.Unlocked!, "making");
+        var saving = session.WriteAsync(vault => vault.AddTag(_example, "changed"), added => added);
+        ready.WaitUntilReached();
+        using var writing = LockDuringASaveTests.Held.At(other.Unlocked!, "writing");
+        var otherSaving = other.WriteAsync(vault => vault.AddTag(_example, "changed"), added => added);
+        writing.WaitUntilReached();
+
+        await session.LockAsync(VaultLockReason.Idle).WaitAsync(_wait, Token);
+        ready.Release();
+
+        Assert.Equal(WriteOutcome.Locked, (await saving.WaitAsync(_wait, Token)).Outcome);
+        Assert.False(otherSaving.IsCompleted, "the other vault's save had already left the gate");
+        Assert.Single(lost);
+        writing.Release();
+        Assert.Equal(WriteOutcome.Saved, (await otherSaving.WaitAsync(_wait, Token)).Outcome);
+        Assert.Equal(before, await File.ReadAllBytesAsync(fixture.Path_, Token));
+    }
+
+    private static readonly EntryName _example = new(string.Empty, "example");
+
+    private static AppVaultSession Opened(TempVault fixture)
+    {
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home);
+        using var master = TempVault.Secret(TempVault.Password);
+        Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(fixture.Path_, master.Value));
+        return session;
     }
 
     /// <summary>A person who allows every terminal edit at once.</summary>

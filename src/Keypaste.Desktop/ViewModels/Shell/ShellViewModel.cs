@@ -1610,6 +1610,10 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         var resolved = ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _);
         var auditPath = KeypasteHome.AuditPath(Home);
+
+        // The unlock this opens in, so a link asked for before a lock is never recorded in the vault a later unlock opens.
+        var unlock = vault.Lifetime;
+        var about = DroppedEdit.Of(vault.Identity, Strings.SharedLinksChanged);
         var service = new ShareService(
 #pragma warning disable RS0030 // The shell makes the share service's client.
             new ShareClient(ServiceTransport, endpoint ?? ShareEndpoint.Default),
@@ -1617,7 +1621,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             _clock,
             KeypasteHome.Resolve(Home),
             Core.Audit.AuditActor.Person,
-            () => Core.Audit.AuditLog.TryOpen(auditPath, _clock, out var log, out _) ? log : null);
+            () => Core.Audit.AuditLog.TryOpen(auditPath, _clock, out var log, out _) ? log : null)
+        {
+            Save = change =>
+            {
+                var saved = unlock is null ? Core.Agents.AgentSave.LockedFirst : SessionHost.Saved(vault.WriteFor(
+                    unlock,
+                    open =>
+                    {
+                        change(open);
+                        return true;
+                    },
+                    changed => changed,
+                    lockApart: false,
+                    about));
+                return saved.Holds ? null : saved.Reason;
+            },
+        };
 
         return new SharingViewModel(
             vault,

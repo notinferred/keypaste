@@ -21,7 +21,7 @@ public sealed partial class SessionEditor
     internal async ValueTask<EditReply> ShareAsync(
         EditRequest request,
         SessionLifetime lifetime,
-        Func<Func<Action, string?>, ShareService> shares,
+        Func<Func<Action<Vault>, string?>, ShareService> shares,
         Func<EditReply, bool> record,
         CancellationToken waiting,
         CancellationToken cancellationToken)
@@ -92,7 +92,7 @@ public sealed partial class SessionEditor
     /// <param name="shares">Makes the share service that saves through the save it is given.</param>
     /// <param name="id">The link's id.</param>
     /// <returns>Whether the link no longer opens.</returns>
-    internal async Task<bool> EndUndeliveredAsync(SessionLifetime? lifetime, Func<Func<Action, string?>, ShareService> shares, string id)
+    internal async Task<bool> EndUndeliveredAsync(SessionLifetime? lifetime, Func<Func<Action<Vault>, string?>, ShareService> shares, string id)
     {
         if (lifetime is null || _unlockedFor(lifetime) is not { } vault)
         {
@@ -108,13 +108,13 @@ public sealed partial class SessionEditor
     }
 
     /// <summary>The share service for one unlock, saving through the owner's save.</summary>
-    private ShareService ServiceFor(SessionLifetime lifetime, Func<Func<Action, string?>, ShareService> shares) => shares(change =>
+    private ShareService ServiceFor(SessionLifetime lifetime, Func<Func<Action<Vault>, string?>, ShareService> shares) => shares(change =>
     {
         try
         {
-            var saved = _write(lifetime, _ =>
+            var saved = _write(lifetime, vault =>
             {
-                change();
+                change(vault);
                 return true;
             });
             return saved.Holds ? null : saved.Reason;

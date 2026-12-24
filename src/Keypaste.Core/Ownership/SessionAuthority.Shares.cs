@@ -14,7 +14,7 @@ public sealed partial class SessionAuthority
     internal const string TakesNoShareRevokes = "this keypaste process does not make or end share links for a terminal";
 
     /// <summary>Makes the share service a terminal's share and share revoke go through, which saves through the save it is given; null when this owner ends none.</summary>
-    public Func<Func<Action, string?>, ShareService>? Shares { get; init; }
+    public Func<Func<Action<Vault>, string?>, ShareService>? Shares { get; init; }
 
     /// <summary>How long a terminal that asked for a receipt has to send it once its link's reply is written, before the link is ended.</summary>
     internal static readonly TimeSpan ReceiptWait = TimeSpan.FromSeconds(10);

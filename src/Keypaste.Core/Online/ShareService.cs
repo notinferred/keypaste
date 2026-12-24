@@ -116,10 +116,10 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private readonly Func<AuditLog?> _openAudit = openAudit ?? throw new ArgumentNullException(nameof(openAudit));
 
     /// <summary>
-    /// Makes a change to the vault and saves it, returning why it was not saved, or null; by default the change is made and
-    /// the vault saved here, and the app that holds the vault for a terminal saves through its own write instead.
+    /// Makes a change to the open vault and saves it, returning why it was not saved, or null; by default the change is made and
+    /// the vault saved here, and the app, which can hold a newer copy of the vault by then, saves through its own write instead.
     /// </summary>
-    public Func<Action, string?>? Save { get; init; }
+    public Func<Action<Vault>, string?>? Save { get; init; }
 
     /// <summary>Uploads a sealed share, records it and audits it, then returns its link.</summary>
     public async Task<ShareOutcome> CreateAsync(Vault vault, ShareRequest request, CancellationToken ct)
@@ -235,7 +235,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             matches[0].Uuid);
 
         var store = new ShareStore(vault);
-        if (!TryWrite(vault, () => store.Add(info, revokeToken), out var unsaved))
+        if (!TryWrite(vault, open => new ShareStore(open).Add(info, revokeToken), out var unsaved))
         {
             await _client.RevokeAsync(info.Id, revokeToken, CancellationToken.None).ConfigureAwait(false);
             TryForget(vault, store, info.Id, save: false);
@@ -278,7 +278,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
             return new ShareOutcome(false, null, info, failure, recorded.Describe(failure));
         }
 
-        if (!TryWrite(vault, () => store.Remove(info.Id), out var unsaved))
+        if (!TryWrite(vault, open => new ShareStore(open).Remove(info.Id), out var unsaved))
         {
             return new ShareOutcome(false, null, info, ShareFailure.None, $"the link was revoked, but the vault could not be saved ({unsaved})");
         }
@@ -308,7 +308,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
         List<ShareInfo> forgotten = [];
 
-        if (!TryWrite(vault, () => forgotten.AddRange(expired.Where(info => store.Remove(info.Id))), out var unsaved))
+        if (!TryWrite(vault, open => forgotten.AddRange(expired.Where(info => new ShareStore(open).Remove(info.Id))), out var unsaved))
         {
             return new ExpiredShares(0, $"the expired links were not forgotten, because the vault could not be saved ({unsaved})");
         }
@@ -601,7 +601,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     private static string Path(EntryName name) => name.GroupPath.Length == 0 ? name.Title : name.GroupPath + "/" + name.Title;
 
     /// <summary>Makes a change and saves it. A vault locked meanwhile is a failure like any other, so the caller still withdraws.</summary>
-    private bool TryWrite(Vault vault, Action change, out string error)
+    private bool TryWrite(Vault vault, Action<Vault> change, out string error)
     {
         if (Save is { } save)
         {
@@ -611,7 +611,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
 
         try
         {
-            change();
+            change(vault);
             vault.Save();
             error = string.Empty;
             return true;
@@ -627,7 +627,7 @@ public sealed class ShareService(ShareClient client, TimeProvider clock, string 
     {
         if (save && Save is not null)
         {
-            TryWrite(vault, () => store.Remove(id), out _);
+            TryWrite(vault, open => new ShareStore(open).Remove(id), out _);
             return;
         }
 

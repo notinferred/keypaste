@@ -650,7 +650,7 @@ internal sealed class SessionHost : IDisposable
     /// The share service a terminal's share and share revoke go through, saving through the save it is given: links are made on the
     /// service the app's share sheet uses and ended on the host their record names; null where that sheet says sharing is off.
     /// </summary>
-    private static Func<Func<Action, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
+    private static Func<Func<Action<Core.Vault>, string?>, ShareService>? TerminalShares(AppVaultSession session, string auditPath) =>
         ShareEndpoint.TryResolve(null, Environment.GetEnvironmentVariable(ShareEndpoint.EnvironmentVariable), out var endpoint, out _)
             ? save => new ShareService(
                 new ShareClient(_shareTransports.GetValue(session.Internet, ShareClient.CreateTransport), endpoint),

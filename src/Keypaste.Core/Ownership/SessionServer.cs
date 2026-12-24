@@ -95,7 +95,7 @@ public sealed record SessionServerOptions
     public Action<EditDone>? Edited { get; init; }
 
     /// <summary>Makes the share service a terminal's <c>share</c> and <c>share revoke</c> go through, saving through the save it is given; null when this owner makes and ends no share links.</summary>
-    public Func<Func<Action, string?>, ShareService>? Shares { get; init; }
+    public Func<Func<Action<Vault>, string?>, ShareService>? Shares { get; init; }
 
     /// <summary>Told of an exception no rule expected while a request was decided, or null (<see cref="SessionAuthority.Unexpected"/>).</summary>
     public Action<Exception>? Unexpected { get; init; }
