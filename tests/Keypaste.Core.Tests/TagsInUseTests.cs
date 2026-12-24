@@ -11,7 +11,7 @@ public sealed class TagsInUseTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     [Fact]
-    public void Every_tag_an_item_carries_is_listed_once_in_order_but_a_malformed_project_tag_and_reserved_groups_are_not()
+    public void Every_tag_an_item_carries_is_listed_once_in_order_but_a_project_tag_and_reserved_groups_are_not()
     {
         using var vault = ClaimedVault.Create(Path.Combine(_directory, "vault.kdbx"), "correct horse battery staple");
         vault.AddEntry(new VaultEntry { Title = "github", GroupPath = "Work" });
@@ -24,6 +24,6 @@ public sealed class TagsInUseTests : IDisposable
         vault.AddTag(new EntryName(string.Empty, "gmail"), "Env:billing:qa");
         vault.AddTag(new EntryName(ReservedGroups.Agents, "record"), "secret-label");
 
-        Assert.Equal(["Personal", "env:billing:prod", "work"], TagsInUse.Of(vault));
+        Assert.Equal(["Personal", "work"], TagsInUse.Of(vault));
     }
 }

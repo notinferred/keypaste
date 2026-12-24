@@ -138,6 +138,7 @@ public sealed class FieldTypeRequestTests : IDisposable
         { FieldType.Note, "work/github", "notes" },
         { FieldType.Note, "work/every type", "NOTE" },
         { FieldType.Certificate, "work/every type", "CERT" },
+        { FieldType.Secret, "work/every type", "BUNDLE" },
         { FieldType.OneTimeCode, "work/every type", "GITHUB_2FA" },
     };
 
@@ -248,15 +249,31 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.Equal((AuditMethod.Allowed, value), (named.Method, named.Value));
     }
 
-    /// <summary>A text field typed File is no file, which only an attachment is,, and a Reference to no item leads nowhere, so neither leaves as stored, whatever the answer (law 7).</summary>
+    /// <summary>A text field an earlier build typed File is no file, which only an attachment is, so the rules for Secret decide it and those for files don't.</summary>
     [Theory]
-    [InlineData("BUNDLE")]
-    [InlineData("LINKED")]
-    public async Task A_file_or_a_reference_to_nothing_is_refused(string field)
+    [InlineData(AccessRule.Allow)]
+    [InlineData(AccessRule.Block)]
+    public async Task A_rule_for_files_does_not_decide_a_text_field_stored_as_one(AccessRule files)
+    {
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), files, confirmed: true);
+
+        var asked = await RequestAsync("work/every type", "BUNDLE");
+        _rules.Rules = _rules.Rules.Setting(Every(FieldType.Secret), AccessRule.Block, confirmed: true);
+        var blocked = await RequestAsync("work/every type", "BUNDLE");
+
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt), (asked.Decision, asked.Method));
+        Assert.Equal((AuditDecision.Denied, AuditMethod.Blocked, null), (blocked.Decision, blocked.Method, blocked.Value));
+        Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>A Reference to no item leads nowhere, so it doesn't leave as stored, whatever the answer (law 7).</summary>
+    [Fact]
+    public async Task A_reference_to_nothing_is_refused()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
 
-        var reply = await RequestAsync("work/every type", field);
+        var reply = await RequestAsync("work/every type", "LINKED");
 
         Assert.Equal((AuditDecision.Denied, null), (reply.Decision, reply.Value));
         Assert.DoesNotContain("SENTINEL-TYPED", _log.Text(), StringComparison.Ordinal);

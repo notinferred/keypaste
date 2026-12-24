@@ -170,7 +170,17 @@ public static class FieldTypes
     /// confirms a type.
     /// </returns>
     internal static (FieldType Type, bool Guessed) Read(string token) =>
-        TryParse(token, out FieldType type) ? (type, false) : (FieldType.Secret, true);
+        TryParse(token, out FieldType type) ? (OfText(type), false) : (FieldType.Secret, true);
+
+    /// <summary>Whether a person may give a field of text this type: any but a File, which is an attachment, and a Passkey, which has no value to type.</summary>
+    /// <param name="type">The type.</param>
+    /// <returns>Whether a type menu offers it and <c>--type</c> may name it.</returns>
+    public static bool IsForText(FieldType type) => type is not (FieldType.File or FieldType.Passkey);
+
+    /// <summary>The type a field of text counts as when its stored or recorded type is this one: a Secret for a File, which only an attachment is.</summary>
+    /// <param name="type">The type kept for the field.</param>
+    /// <returns>The type that decides the field.</returns>
+    internal static FieldType OfText(FieldType type) => type == FieldType.File ? FieldType.Secret : type;
 
     /// <summary>How a field shows.</summary>
     /// <param name="field">The field, with the type stored for it.</param>

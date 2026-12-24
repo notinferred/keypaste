@@ -218,7 +218,7 @@ internal static class GetCommand
 
             var release = FieldRelease.ForTerminal(vault, context.Environment.Get(KeypasteHome.EnvironmentVariable), vaultPath, type);
 
-            if (release is ReleaseForm.Never or ReleaseForm.UseUnseen || type is FieldType.File or FieldType.Reference)
+            if (release is ReleaseForm.Never or ReleaseForm.UseUnseen || type == FieldType.Reference)
             {
                 context.Refuse($"keypaste get: the field '{EditLines.Named(field)}' of '{EditLines.Shown(entryPath)}' {FieldRelease.Refusal(type)}");
                 return (ExitCode.UsageError, null);

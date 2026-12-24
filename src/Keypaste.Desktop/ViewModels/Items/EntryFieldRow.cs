@@ -226,9 +226,9 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <summary>Whether the field can be changed from here.</summary>
     internal bool IsWritable => !IsReadOnly;
 
-    // Template rows have no date picker. A checkbox toggles directly, and File and Passkey have no editable value here.
+    // Template rows have no date picker. A checkbox toggles directly, and Passkey has no editable value here.
     internal override string? FieldToCheck =>
-        IsWritable && IsShown && Value is null or "" && Type is not (FieldType.File or FieldType.Passkey or FieldType.Checkbox)
+        IsWritable && IsShown && Value is null or "" && Type is not (FieldType.Passkey or FieldType.Checkbox)
             && (Type != FieldType.Date || Owner.Layout.Place(Name) is null) ? Name : null;
 
     /// <summary>Whether Generate is offered: on a protected field keypaste may write.</summary>
@@ -240,7 +240,7 @@ internal sealed partial class EntryFieldRow : ItemField, IRevealSource, IDisposa
     /// <inheritdoc/>
     public int MaskedLength => MaskWidth;
 
-    internal override IRevealSource? RevealSource => IsMasked && Type != FieldType.File ? this : null;
+    internal override IRevealSource? RevealSource => IsMasked ? this : null;
 
     internal override AsyncRelayCommand CopyValueCommand { get; }
 

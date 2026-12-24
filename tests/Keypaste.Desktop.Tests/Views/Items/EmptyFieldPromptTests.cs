@@ -291,14 +291,13 @@ public sealed class EmptyFieldPromptTests
             var vault = read.Vault!;
             var item = new EntryName(string.Empty, "Sample");
             vault.SetFields(item, [new FieldWrite("Whitespace", " ", Type: FieldType.Note),
-                new FieldWrite("Export", "", Type: FieldType.File),
                 new FieldWrite("Instructions", _sentinel),
                 new FieldWrite("Alias", " ", Protect: false)]);
             Assert.True(vault.SetNoteHidden(item, "Instructions", true));
             vault.SetFieldsUnchecked(item, [new FieldWrite("otp", "", Protect: true)]);
         }
         var detail = Open(shell).Detail!;
-        foreach (var name in new[] { "Whitespace", "Export", "Instructions", "Alias", "Held", "otp" })
+        foreach (var name in new[] { "Whitespace", "Instructions", "Alias", "Held", "otp" })
         {
             var row = ItemEditTests.FieldRowOf(shell, name);
             WindowInput.Reveal(shell.Window, row);

@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Keypaste.Core.Tests;
+using Keypaste.Core;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
@@ -11,12 +11,12 @@ using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
 
-/// <summary>Edit's tag box offers the vault's project tags as one is typed, and Return adds the highlighted one. What is half typed stays typed until Return or Save adds it or a lock drops it.</summary>
+/// <summary>Edit's tag box offers the vault's tags as one is typed, and Return adds the highlighted one. What is half typed stays typed until Return or Save adds it or a lock drops it.</summary>
 [Trait("Level", "UI")]
 public sealed class EntryTagSuggestionsKeyboardTests
 {
     [Fact]
-    public Task Typing_offers_a_project_tag_that_Down_and_Return_add() =>
+    public Task Typing_offers_a_tag_that_Down_and_Return_add() =>
         HeadlessSession.On(() =>
         {
             using var shell = Shell();
@@ -24,12 +24,12 @@ public sealed class EntryTagSuggestionsKeyboardTests
             var box = shell.Named<AutoCompleteBox>("EditTag");
 
             Press(shell, PhysicalKey.ArrowDown);
-            Assert.Equal("env:billing:prod", item.DraftTag);
+            Assert.Equal("production", item.DraftTag);
             Assert.Empty(item.DraftTags);
 
             Press(shell, PhysicalKey.Enter);
             Assert.False(box.IsDropDownOpen);
-            Assert.Equal("env:billing:prod", Assert.Single(item.DraftTags).Tag);
+            Assert.Equal("production", Assert.Single(item.DraftTags).Tag);
             Assert.Empty(item.DraftTag);
             Assert.True(box.IsKeyboardFocusWithin);
         });
@@ -77,9 +77,13 @@ public sealed class EntryTagSuggestionsKeyboardTests
 
     private static RenderedShell Shell() => new(
         "keypaste-tag-suggestions-",
-        vault => ProjectVariables.Set(vault, "billing", "prod", "PROD_KEY", "SENTINEL-PROD-VALUE-2c7a19"));
+        vault =>
+        {
+            vault.AddEntry(new VaultEntry { GroupPath = "services", Title = "Tagged", Password = "p" });
+            vault.AddTag(new EntryName("services", "Tagged"), "production");
+        });
 
-    /// <summary>Edits an item with no tag and types part of a project's, with the suggestions open.</summary>
+    /// <summary>Edits an item with no tag and types part of another item's, with the suggestions open.</summary>
     private static EntryDetailViewModel HalfTyped(RenderedShell shell)
     {
         var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);

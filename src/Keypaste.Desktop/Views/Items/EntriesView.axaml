@@ -280,11 +280,6 @@
           </ctl:FoldedLines>
         </DataTemplate>
       </items:ItemFieldTemplate.Note>
-      <items:ItemFieldTemplate.MaskOnly>
-        <DataTemplate x:DataType="itemsvm:EntryFieldRow">
-          <ctl:RevealedValue MaskedLength="{Binding MaskedLength}" AutomationProperties.Name="{Binding ValueName}" />
-        </DataTemplate>
-      </items:ItemFieldTemplate.MaskOnly>
       <items:ItemFieldTemplate.Code>
         <DataTemplate x:DataType="itemsvm:ItemField">
           <Panel>
@@ -688,7 +683,7 @@
                         <MenuItem.Icon><ctl:KpIcon Icon="history" /></MenuItem.Icon>
                       </MenuItem>
                       <!-- Add tag, for an item with no tags, which shows no Tags row to add one in. -->
-                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding IsLoose}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
+                      <MenuItem x:Name="AddTagFromPane" Header="{x:Static res:Strings.AddTag}" IsVisible="{Binding OffersAddTag}" Command="{Binding EditCommand}" CommandParameter="{x:Static itemsvm:NewItemField.Tags}">
                         <MenuItem.Icon><ctl:KpIcon Icon="tag" /></MenuItem.Icon>
                       </MenuItem>
                       <MenuItem x:Name="DuplicateEntry" Header="{x:Static res:Strings.Duplicate}" InputGesture="{x:Static app:AppCommands.DuplicateShown}" Command="{Binding $parent[items:EntriesView].((itemsvm:EntriesViewModel)DataContext).DuplicateCommand}">
@@ -907,7 +902,7 @@
                           </Panel>
                         </ctl:FieldRow>
 
-                        <!-- The item's own tags, edited in Edit, where a project's is a chip too. -->
+                        <!-- The item's own tags, edited in Edit; Details' Projects says a project's. -->
                         <ctl:FieldRow x:Name="TagsRow" Classes="item-field" Classes.top-label="{Binding IsEditing}" Classes.editing="{Binding IsEditing}" Label="{x:Static res:Strings.Tags}" IsVisible="{Binding ShowsTagsRow}"
                                       ctl:RowKeys.Edit="{Binding EditCommand}">
                           <Panel>

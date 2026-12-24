@@ -200,6 +200,11 @@ public sealed class FieldTypesTests
     public void A_value_of_several_lines_is_guessed_a_type_that_keeps_them(FieldType guessed, string value, FieldType given) =>
         Assert.Equal(given, FieldTypes.KeepingLines(guessed, value));
 
+    /// <summary>Only an attachment is a File, and a Passkey has no value to type, so a text field is offered neither.</summary>
+    [Fact]
+    public void A_text_field_can_be_given_every_type_but_File_and_Passkey() =>
+        Assert.Equal([FieldType.File, FieldType.Passkey], FieldTypes.All.Select(descriptor => descriptor.Type).Where(type => !FieldTypes.IsForText(type)));
+
     /// <summary>What a type takes doesn't follow from how it shows: a Note is readable and takes several lines.</summary>
     [Fact]
     public void Only_a_note_and_the_types_that_start_hidden_take_several_lines() =>

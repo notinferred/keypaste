@@ -116,7 +116,7 @@ internal sealed partial class NewItemCustomField : ObservableObject, ITypedField
     internal partial FieldType Type { get; private set; }
 
     /// <inheritdoc/>
-    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type), type => type is not (FieldType.Passkey or FieldType.File));
+    public FieldTypeMenu TypeChooser => new(Type, IsTypeGuessed, type => TypeChoice = FieldTypeChoice.Of(type));
 
     /// <inheritdoc/>
     public string TypeName => FieldTypeWords.Name(Type);

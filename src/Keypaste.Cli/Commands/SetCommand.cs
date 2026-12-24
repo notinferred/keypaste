@@ -302,7 +302,7 @@ internal static class SetCommand
     }
 
     /// <summary>The type tokens <c>--type</c> takes, in menu order.</summary>
-    private static IEnumerable<string> Settable => FieldTypes.All.Where(descriptor => SetFields.Takes(descriptor.Type)).Select(descriptor => descriptor.Token);
+    private static IEnumerable<string> Settable => FieldTypes.All.Where(descriptor => FieldTypes.IsForText(descriptor.Type)).Select(descriptor => descriptor.Token);
 
     /// <summary>Reads <c>--type</c>, when given, as one of <see cref="Settable"/>.</summary>
     private static bool TryReadType(string? token, out FieldType? type, out string error)
@@ -315,7 +315,7 @@ internal static class SetCommand
             return true;
         }
 
-        if (!FieldTypes.TryParse(token, out var named) || !SetFields.Takes(named))
+        if (!FieldTypes.TryParse(token, out var named) || !FieldTypes.IsForText(named))
         {
             error = named == FieldType.File && FieldTypes.TryParse(token, out _)
                 ? "--type file is an attachment; give it with --attach"

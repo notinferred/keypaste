@@ -467,16 +467,24 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The entry's own tags, never its group's.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(RowTags), nameof(HasRowTags), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
+    [NotifyPropertyChangedFor(nameof(TagsSummary), nameof(IsFavorite), nameof(FavoriteLabel), nameof(RowTags), nameof(HasRowTags), nameof(OffersAddTag), nameof(Subtitle), nameof(LocationLine), nameof(LocationName))]
     internal partial IReadOnlyList<EntryTagChip> Tags { get; private set; } = [];
 
     /// <summary>
-    /// The tags the Tags row draws: all but a project's, which Details' Projects says, and a card's or an identity's, which its kind says. A malformed
-    /// project tag stays, as it puts the item in no project and nothing else would show it.
+    /// The tags the Tags row draws: all but those shown elsewhere (<see cref="IsShownElsewhere"/>).
     /// </summary>
-    internal IReadOnlyList<EntryTagChip> RowTags => [.. Tags.Where(chip => !IsKindTag(chip.Tag) && !chip.IsProject)];
+    internal IReadOnlyList<EntryTagChip> RowTags => [.. Tags.Where(chip => !IsShownElsewhere(chip.Tag))];
 
     internal bool HasRowTags => RowTags.Count > 0;
+
+    /// <summary>Whether ⋯ offers Add tag: only while the item shows no Tags row, which Edit adds one in.</summary>
+    internal bool OffersAddTag => IsLoose && !HasRowTags;
+
+    /// <summary>
+    /// Whether a tag is said elsewhere than the Tags row, so neither the row nor Edit draws it and Save keeps it: a project's in Details' Projects, a
+    /// card's or an identity's by its kind. A malformed project tag puts the item in no project and nothing else would show it, so it is not.
+    /// </summary>
+    private static bool IsShownElsewhere(string tag) => IsKindTag(tag) || ProjectTag.Read(tag).Kind == ProjectTagKind.Member;
 
     /// <summary>What leaving would lose: the first form here holding what was typed; null when none does, or while a change here is being saved, which lands whether or not the pane stays.</summary>
     internal string? UnsavedDraft =>
@@ -497,7 +505,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         DraftTitle != _editOpenedWith.Title || DraftUsername != _editOpenedWith.Username || DraftUrl != _editOpenedWith.Url
         || NotesChanged || PasswordChanged || DraftTag.Trim().Length > 0
         || _editRemovedFields.Count > 0 || _editOrderChanged || ComposeExpiry() is not null
-        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsKindTag(tag)), StringComparer.Ordinal);
+        || !DraftTags.Select(chip => chip.Tag).SequenceEqual(_editOpenedTags.Where(tag => !IsShownElsewhere(tag)), StringComparer.Ordinal);
 
     internal Func<string?> SetTotpDraft => () => IsSettingTotp && NewTotp.HasValue ? "this one-time code" : null;
 
@@ -575,7 +583,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <summary>Raised with the row a field added to the edit, so the view hands it the keyboard.</summary>
     internal event Action<EditedFieldRow>? EditedFieldAdded;
 
-    /// <summary>The item's own tags while it is edited; a project's among them, which the edit's Tags row draws as any other, and never a card's or an identity's, which the edit keeps.</summary>
+    /// <summary>The tags Edit draws: the item's own but those shown elsewhere, which Save keeps, and each one typed, a project's among them.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<EntryTagChip> DraftTags { get; private set; } = [];
 
@@ -632,7 +640,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>Every tag the vault's items carry that this item does not, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
+    /// <summary>Every tag but a project's that the vault's items carry and this item does not, which the tag box offers as a tag is typed; choosing one only fills <see cref="DraftTag"/>.</summary>
     [ObservableProperty]
     internal partial IReadOnlyList<string> TagSuggestions { get; private set; } = [];
 
@@ -1253,7 +1261,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>What sort of entry this is, by Core's one rule.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(ShowsEnvironments))]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(IsProjectItem), nameof(IsLoose), nameof(OffersCopyAsDotEnv), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(Subtitle), nameof(LocationLine), nameof(LocationLead), nameof(LocationName), nameof(RowTags), nameof(HasRowTags), nameof(OffersAddTag), nameof(ShowsEnvironments))]
     internal partial EntryKind Kind { get; private set; }
 
     internal string KindLabel => IsVariable ? Strings.Variable : EntryKinds.Label(Kind);
@@ -2349,7 +2357,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             return false;
         }
 
-        if (!HasDraftTag(tag))
+        // One the item already has and shows elsewhere is not added again.
+        if (!HasDraftTag(tag) && !(IsShownElsewhere(tag) && _editOpenedTags.Contains(tag, StringComparer.Ordinal)))
         {
             DraftTags = [.. DraftTags, new EntryTagChip(tag, RemoveDraftTag)];
             TagChange = null;
@@ -2383,7 +2392,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         NewNotes.Load(Notes);
         NewPassword.Clear();
         OpenEditedRows();
-        DraftTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag)).Select(tag => new EntryTagChip(tag, RemoveDraftTag))];
+        DraftTags = [.. _editOpenedTags.Where(tag => !IsShownElsewhere(tag)).Select(tag => new EntryTagChip(tag, RemoveDraftTag))];
         DraftTag = string.Empty;
         SaveLines = [];
         IsEditing = true;
@@ -2771,7 +2780,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             Fields = [.. _editRemovedFields.Select(name => new FieldEdit(name, null)), .. AllEditedFields.Select(row => row.ToEdit()).OfType<FieldEdit>()],
             Order = _editOrderChanged ? [.. AllEditedFields.Where(row => !row.IsNew || row.IsChanged).Select(row => row.Name.Trim())] : null,
             AddedTags = [.. drafted.Where(tag => !opened.Contains(tag))],
-            RemovedTags = [.. _editOpenedTags.Where(tag => !IsKindTag(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
+            RemovedTags = [.. _editOpenedTags.Where(tag => !IsShownElsewhere(tag) && !drafted.Contains(tag, StringComparer.Ordinal))],
             Expires = ComposeExpiry(),
         };
     }

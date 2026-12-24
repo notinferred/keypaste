@@ -43,7 +43,7 @@ internal abstract partial class ItemField(EntryDetailViewModel owner) : Observab
     internal virtual bool HideKeptByNewer => false;
 
     /// <summary>Whether its cell draws its value, as dots until shown, rather than holding it as text.</summary>
-    internal bool IsMasked => Type is FieldType.Secret or FieldType.File || (IsMultiline && StartsHidden);
+    internal bool IsMasked => Type == FieldType.Secret || (IsMultiline && StartsHidden);
 
     /// <summary>Whether its stored value is text on the row that a person can select and copy a part of.</summary>
     internal bool ShowsText => IsMultiline ? !StartsHidden : FieldTypes.Of(Type).Group == FieldMenuGroup.CanBeShown;
