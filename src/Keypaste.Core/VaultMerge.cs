@@ -117,6 +117,9 @@ public sealed record VaultMergeReport(
     /// <summary>Each item the merged copy took from the open copy, added or changed.</summary>
     public IReadOnlyList<EntryName> Taken { get; init; } = [];
 
+    /// <summary>Each item merging a conflicted copy left out of the merged copy because one side had deleted it; empty for a merge of another program's save.</summary>
+    public IReadOnlyList<MergeRemovedItem> Removed { get; init; } = [];
+
     /// <summary>The name of each smart group's version both copies changed and the later replaced, which nothing keeps.</summary>
     public IReadOnlyList<string> ReplacedSmartGroups { get; init; } = [];
 }
@@ -131,6 +134,11 @@ public sealed record MergeConflict(EntryName Item, bool OpenCopyCurrent);
 /// <param name="DeletedInFile">Whether the file deleted it; otherwise the open copy did.</param>
 /// <param name="Recycled">Whether it is kept in the recycle bin rather than where that copy held it.</param>
 public sealed record MergeKeptItem(EntryName Item, bool DeletedInFile, bool Recycled);
+
+/// <summary>An item merging a conflicted copy left out, since one side had deleted it and seemed to have seen it as the other held it.</summary>
+/// <param name="Item">Its name where the copy that still held it held it.</param>
+/// <param name="DeletedInFile">Whether the vault's file deleted it; otherwise the conflicted copy did.</param>
+public sealed record MergeRemovedItem(EntryName Item, bool DeletedInFile);
 
 /// <summary>A group both copies changed under different names.</summary>
 /// <param name="GroupPath">Its path in the merged copy.</param>

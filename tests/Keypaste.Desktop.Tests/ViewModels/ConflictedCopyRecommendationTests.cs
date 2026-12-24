@@ -81,6 +81,49 @@ public sealed class ConflictedCopyRecommendationTests : IDisposable
         Assert.EndsWith(kept, recommendations.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "Deleted in this vault, so left out: ")]
+    [InlineData(false, "Deleted in the copy, so deleted here: ")]
+    public async Task Every_item_a_merge_removes_is_named_before_and_after_it(bool deletedInVault, string said)
+    {
+        string[] titles = ["a", "b", "c", "d", "e"];
+        var clock = new ManualClock(DateTimeOffset.UtcNow.AddHours(1));
+        using (var vault = ClaimedVault.Open(_fixture.Path_, TempVault.Password, clock))
+        {
+            foreach (var title in titles)
+            {
+                vault.AddEntry(new VaultEntry { Title = title, GroupPath = "work", Password = "p" });
+            }
+
+            clock.Advance(TimeSpan.FromHours(1));
+            vault.AddEntry(new VaultEntry { Title = "later", GroupPath = "work", Password = "p" });
+            vault.Save();
+        }
+
+        File.Copy(_fixture.Path_, Copy);
+        clock.Advance(TimeSpan.FromHours(1));
+        using (var deleting = ClaimedVault.Open(deletedInVault ? _fixture.Path_ : Copy, TempVault.Password, clock))
+        {
+            foreach (var title in titles)
+            {
+                Assert.Equal(DeletionOutcome.Recycled, deleting.RemoveEntry(new EntryName("work", title)));
+            }
+
+            Assert.Equal(titles.Length, deleting.EmptyRecycleBin());
+            deleting.Save();
+        }
+
+        said += "work/a, work/b, work/c, work/d and work/e.";
+        using var recommendations = new RecommendationsViewModel(_session, _fixture.Home);
+        var row = new ConflictedCopyRow(recommendations, Copy);
+
+        await recommendations.ReviewAsync(row);
+        Assert.Equal(said, row.Review);
+
+        await recommendations.MergeAsync(row);
+        Assert.EndsWith(said, recommendations.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void What_is_open_can_be_saved_back_when_the_file_is_gone()
     {

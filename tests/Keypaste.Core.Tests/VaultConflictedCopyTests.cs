@@ -215,6 +215,141 @@ public sealed class VaultConflictedCopyTests : IDisposable
         Assert.Null(PasswordKept("stripe"));
         Assert.Equal("later", PasswordKept("github"));
         Assert.Empty(report.Kept);
+        Assert.Equal(new MergeRemovedItem(_stripe, deletedInVault), Assert.Single(report.Removed));
+    }
+
+    /// <summary>Merging one copy makes its later change shared, which says nothing of what a second copy's deletion had seen: the item goes, and is named.</summary>
+    [Fact]
+    public void An_item_a_second_copy_deleted_after_the_first_was_merged_is_named()
+    {
+        var secondCopy = Path.Combine(_directory, "vault (conflicted copy 2026-11-10 120000).kdbx");
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => Update(vault, "stripe", "edited"));
+        Change(CopyPath, vault => Update(vault, "github", "later"));
+        File.Copy(CopyPath, secondCopy);
+        Purge(secondCopy, "stripe");
+        MergeCopy();
+
+        var report = MergeCopy(secondCopy);
+
+        AssertNamedOrKept(report, "edited", deletedInFile: false);
+    }
+
+    /// <summary>An edit stamped by a clock that was behind reads as older than what the copies share, so the item goes, and is named.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_item_edited_by_a_clock_that_was_behind_is_named(bool deletedInVault)
+    {
+        ShareAnEditOf("github");
+        var behind = new ManualClock(_clock.GetUtcNow().AddMinutes(-30));
+        Purge(deletedInVault ? VaultPath : CopyPath, "stripe");
+        using (var editing = ClaimedVault.Open(deletedInVault ? CopyPath : VaultPath, _password, behind))
+        {
+            Update(editing, "stripe", "edited");
+            editing.Save();
+        }
+
+        var report = MergeCopy();
+
+        AssertNamedOrKept(report, "edited", deletedInVault);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_edit_in_the_second_of_the_last_shared_change_is_kept(bool deletedInVault)
+    {
+        ShareAnEditOf("github");
+        using (var editing = ClaimedVault.Open(deletedInVault ? CopyPath : VaultPath, _password, _clock))
+        {
+            Update(editing, "stripe", "edited");
+            editing.Save();
+        }
+
+        Purge(deletedInVault ? VaultPath : CopyPath, "stripe");
+
+        var report = MergeCopy();
+
+        Assert.Equal("edited", PasswordKept("stripe"));
+        Assert.Equal(new MergeKeptItem(_stripe, DeletedInFile: deletedInVault, Recycled: true), Assert.Single(report.Kept));
+    }
+
+    /// <summary>A generated value forgotten for good is a secret the person removed, so its deletion wins and nothing of keypaste's own is named.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_generated_value_forgotten_on_one_device_stays_forgotten(bool forgottenInVault)
+    {
+        var id = string.Empty;
+        Change(VaultPath, vault =>
+        {
+            using var value = new SecretBuffer();
+            PasswordGenerator.Append(PasswordRecipe.Default, value);
+            id = vault.KeepGenerated(value, itemUuid: null);
+        });
+        File.Copy(VaultPath, CopyPath, overwrite: true);
+        Change(forgottenInVault ? VaultPath : CopyPath, vault => Assert.True(vault.ForgetGenerated(id)));
+
+        var report = MergeCopy();
+
+        using var merged = ClaimedVault.Open(VaultPath, _password, _clock);
+        Assert.Empty(merged.ReadGeneratorHistory());
+        Assert.Empty(merged.ReadRecycled());
+        Assert.Empty(report.Kept);
+        Assert.Empty(report.Removed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Items_both_copies_had_in_the_bin_stay_gone_once_one_empties_it(bool emptiedInVault)
+    {
+        ShareAnEditOf("github");
+        Change(VaultPath, vault => Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(_stripe, out _)));
+        File.Copy(VaultPath, CopyPath, overwrite: true);
+        Change(emptiedInVault ? VaultPath : CopyPath, vault => Assert.Equal(1, vault.EmptyRecycleBin()));
+
+        var report = MergeCopy();
+
+        Assert.Null(PasswordKept("stripe"));
+        Assert.Empty(report.Kept);
+        Assert.Equal("stripe", Assert.Single(report.Removed).Item.Title);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_move_both_copies_share_shows_a_deletion_saw_an_earlier_one(bool deletedInVault)
+    {
+        Change(VaultPath, vault => Assert.Equal(GroupOutcome.Created, vault.CreateGroup(string.Empty, "billing", out _)));
+        Change(VaultPath, vault => Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(_stripe, "billing", out _)));
+        Change(VaultPath, vault => Assert.Equal(OrganizeOutcome.Moved, vault.MoveEntry(new EntryName(_work, "github"), "billing", out _)));
+        File.Copy(VaultPath, CopyPath, overwrite: true);
+        Change(deletedInVault ? VaultPath : CopyPath, vault =>
+        {
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName("billing", "stripe"), out var recycled));
+            Assert.True(vault.PurgeRecycled(recycled));
+        });
+
+        var report = MergeCopy();
+
+        Assert.Null(PasswordKept("stripe"));
+        Assert.Empty(report.Kept);
+    }
+
+    [Fact]
+    public void A_vault_that_does_not_recycle_keeps_the_item_where_it_was()
+    {
+        ShareAnEditOf("stripe");
+        Change(CopyPath, vault => Purge(vault, "stripe"));
+        Change(VaultPath, vault => vault.SetRecyclesDeletedEntries(false));
+
+        var report = MergeCopy();
+
+        using var merged = ClaimedVault.Open(VaultPath, _password, _clock);
+        Assert.Equal("shared", merged.Find(_stripe)!.Password);
+        Assert.Equal(new MergeKeptItem(_stripe, DeletedInFile: false, Recycled: false), Assert.Single(report.Kept));
     }
 
     /// <summary>Nothing in either file shows the deletion saw the item's last change, so the item is kept in the bin and reported rather than lost.</summary>
@@ -339,10 +474,23 @@ public sealed class VaultConflictedCopyTests : IDisposable
         File.Copy(VaultPath, CopyPath, overwrite: true);
     }
 
-    private VaultMergeReport MergeCopy()
+    /// <summary>The item of the edit is still in the vault or its bin, or the report names it as gone; never neither.</summary>
+    private void AssertNamedOrKept(VaultMergeReport report, string password, bool deletedInFile)
+    {
+        if (PasswordKept("stripe") is { } kept)
+        {
+            Assert.Equal(password, kept);
+            Assert.Equal(_stripe, Assert.Single(report.Kept).Item);
+            return;
+        }
+
+        Assert.Equal(new MergeRemovedItem(_stripe, deletedInFile), Assert.Single(report.Removed));
+    }
+
+    private VaultMergeReport MergeCopy(string? copy = null)
     {
         using var open = ClaimedVault.Open(VaultPath, _password, _clock);
-        var result = open.MergeConflictedCopy(CopyPath, save: true);
+        var result = open.MergeConflictedCopy(copy ?? CopyPath, save: true);
         Assert.Equal(VaultMergeSaveOutcome.Saved, result.Outcome);
         return result.Report!;
     }

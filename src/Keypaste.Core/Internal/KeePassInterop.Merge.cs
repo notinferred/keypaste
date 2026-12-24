@@ -158,7 +158,9 @@ internal sealed partial class KeePassInterop
         private readonly List<(PwGroup Group, string LostName)> _renamed = [];
         private readonly List<string> _replacedSmartGroups = [];
 
-        // The second of the latest version or deletion a forked copy and the file share, up to which each had seen the other's changes; null when not forked.
+        private readonly List<MergeRemovedItem> _removed = [];
+
+        // The second of the latest change a forked copy and the file share, before which each seems to have seen the other's changes; null when not forked.
         private readonly long? _sharedUntil;
 
         // The file's smart groups before its root group can take the open copy's custom data whole.
@@ -232,6 +234,7 @@ internal sealed partial class KeePassInterop
             {
                 Combined = [.. _combined.Select(entry => NameIn(_file, entry))],
                 Taken = [.. _taken.Select(entry => NameIn(_file, entry)).Where(name => !ReservedGroups.IsReserved(name.GroupPath))],
+                Removed = [.. _removed],
                 ReplacedSmartGroups = [.. _replacedSmartGroups],
             };
         }
@@ -719,19 +722,22 @@ internal sealed partial class KeePassInterop
 
             _base.Entries.TryGetValue(mine.Uuid, out BaseRecord? known);
 
-            if (known is not null && !Changed(mine, known) && SeenByTheOther(mine))
+            EntryName name = NameIn(_open, mine);
+            bool recycled = IsRecycled(mine, _myBin);
+
+            if (known is not null && !Changed(mine, known) && SeenByTheOther(mine, name, recycled))
             {
+                ReportRemoved(name, deletedInFile: true);
                 return;
             }
 
-            bool recycled = IsRecycled(mine, _myBin);
             bool restored = known is { Recycled: true } && !recycled;
             PwGroup? bin = restored || recycled ? null : KeepingBin();
             PwEntry kept = mine.CloneDeep();
 
             Add(kept, _groups[mine.ParentGroup.Uuid]);
             Keep(kept, deleted, bin);
-            Report(NameIn(_open, mine), deletedInFile: true, recycled: bin is not null || recycled);
+            Report(name, deletedInFile: true, recycled: bin is not null || recycled);
         }
 
         /// <summary>An entry only the file holds: kept, unless the open copy deleted it and the file had not changed it since the base, or a deletion already written outdates it.</summary>
@@ -751,15 +757,17 @@ internal sealed partial class KeePassInterop
 
             _base.Entries.TryGetValue(theirs.Uuid, out BaseRecord? known);
 
+            EntryName name = NameIn(_file, theirs);
+            bool recycled = IsRecycled(theirs, _theirBin);
+
             // A deletion already written removes again an entry the file brings back older than it, as KeePass decides.
-            if ((written || (known is not null && !Changed(theirs, known))) && SeenByTheOther(theirs))
+            if ((written || (known is not null && !Changed(theirs, known))) && SeenByTheOther(theirs, name, recycled))
             {
                 theirs.ParentGroup.Entries.Remove(theirs);
+                ReportRemoved(name, deletedInFile: false);
                 return;
             }
 
-            EntryName name = NameIn(_file, theirs);
-            bool recycled = IsRecycled(theirs, _theirBin);
             bool restored = known is { Recycled: true } && !recycled;
             PwGroup? bin = restored || recycled ? null : KeepingBin();
 
@@ -768,13 +776,17 @@ internal sealed partial class KeePassInterop
         }
 
         /// <summary>
-        /// Whether the copy that deleted an entry had seen it as it is now. A forked copy's times are the only evidence: it had when both
-        /// copies share something written at or after the entry's last change or move.
+        /// Whether the copy that deleted an entry seems to have seen it as it is now. A forked copy's times are the only evidence, and it takes
+        /// something both copies share from a later second than the entry's last change or move. A move to the bin asks for the same end as
+        /// the deletion, so it is no change to protect, and keypaste's own records follow their deletion, as a value forgotten for good must.
         /// </summary>
-        private bool SeenByTheOther(PwEntry entry) =>
-            _sharedUntil is not { } shared || Math.Max(Second(entry.LastModificationTime), Second(entry.LocationChanged)) <= shared;
+        /// <remarks>Clocks that disagree, and a copy merged earlier, can still mislead it, so what goes is named in <see cref="VaultMergeReport.Removed"/>.</remarks>
+        private bool SeenByTheOther(PwEntry entry, EntryName name, bool recycled) =>
+            _sharedUntil is not { } shared
+            || ReservedGroups.IsReserved(name.GroupPath)
+            || (Second(entry.LastModificationTime) < shared && (recycled || Second(entry.LocationChanged) < shared));
 
-        /// <summary>The second of the latest entry version or deletion both copies hold, or -1 when they share none.</summary>
+        /// <summary>The second of the latest entry version, move or deletion both copies hold, or -1 when they share none.</summary>
         private long SharedUntil()
         {
             long shared = -1;
@@ -784,6 +796,11 @@ internal sealed partial class KeePassInterop
                 if (!_theirEntries.TryGetValue(id, out PwEntry? theirs))
                 {
                     continue;
+                }
+
+                if (mine.ParentGroup.Uuid.Equals(theirs.ParentGroup.Uuid) && Second(mine.LocationChanged) == Second(theirs.LocationChanged))
+                {
+                    shared = Math.Max(shared, Second(mine.LocationChanged));
                 }
 
                 // Matched without custom data, which KeePassXC leaves out of the versions it keeps.
@@ -807,6 +824,15 @@ internal sealed partial class KeePassInterop
             }
 
             return shared;
+        }
+
+        /// <summary>Names an item a forked copy's merge leaves out, so none goes silently.</summary>
+        private void ReportRemoved(EntryName name, bool deletedInFile)
+        {
+            if (_sharedUntil is not null && !ReservedGroups.IsReserved(name.GroupPath))
+            {
+                _removed.Add(new MergeRemovedItem(name, deletedInFile));
+            }
         }
 
         private bool Changed(PwEntry entry, BaseRecord known) => !Same(_digests.Of(entry), known.Digest) || Moved(entry, known);
