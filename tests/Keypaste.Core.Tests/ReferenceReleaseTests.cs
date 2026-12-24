@@ -279,7 +279,9 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Matches("^[0-9]{6}$", picked.Variables.Single(variable => variable.Key == "STRIPE_CODE").Value);
         Assert.Equal(EnvOutcome.Unusable, all.Outcome);
         Assert.Contains(all.Problems, problem => problem.Key == "SIGNING_KEY" && problem.Reason.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", StringComparison.Ordinal));
-        Assert.Equal(["DATABASE_URL", "DEPLOY_URL", "SIGNING_KEY"], refused.Select(problem => problem.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            [("DATABASE_URL", EnvProblemKind.Placeholder), ("DEPLOY_URL", EnvProblemKind.Placeholder), ("SIGNING_KEY", EnvProblemKind.Reference)],
+            refused.Select(problem => (problem.Key, problem.Kind)).OrderBy(problem => problem.Key, StringComparer.Ordinal));
         Assert.DoesNotContain(listed.Variables, variable => variable.Value.Contains(_setupKey, StringComparison.Ordinal) || variable.Value.Contains(_privateKey, StringComparison.Ordinal) || variable.Value.Contains("{REF:", StringComparison.Ordinal) || variable.Value.StartsWith("kp://", StringComparison.Ordinal));
     }
 
@@ -372,6 +374,42 @@ public sealed class ReferenceReleaseTests : IDisposable
         Assert.Null(ShareService.Unshareable(_vault, _variables, ShareContents.OfWord("STRIPE_KEY")));
         Assert.Contains("reference to work/Stripe › GITHUB_2FA, which is a one-time code", ShareService.Unshareable(_vault, _variables, ShareContents.OfWord("STRIPE_CODE")), StringComparison.Ordinal);
         Assert.Contains("reference to work/Stripe › DEPLOY_KEY, which is a private key", ShareService.Unshareable(_vault, _variables, ShareContents.OfWord("SIGNING_KEY")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_reference_that_leads_nowhere_says_which_item_or_field_it_ends_short_of()
+    {
+        var stripe = _stripe with { Uuid = _vault.EntryUuid(_stripe) };
+        var link = new EntryName("work", "Links");
+        _vault.AddEntry(new VaultEntry { GroupPath = link.GroupPath, Title = link.Title });
+        _vault.AddEntry(new VaultEntry { GroupPath = "twins", Title = "Twin" });
+        _vault.AddEntry(new VaultEntry { GroupPath = "twins", Title = "Twin" });
+        var own = link with { Uuid = _vault.EntryUuid(link) };
+        List<FieldWrite> links =
+        [
+            new("GONE", _missing),
+            new("GONE_BY_NAME", "kp:///work/Closed#API_KEY"),
+            new("NO_FIELD", FieldReferences.To(stripe, "Old key")),
+            new("THROUGH", FieldReferences.To(own, "NO_FIELD")),
+            new("LOOP", FieldReferences.To(own, "LOOP")),
+            new("TWINS", "kp:///twins/Twin#API_KEY"),
+            new("SEARCH", "{REF:P@T:Stripe}"),
+            new("WORKS", FieldReferences.To(stripe, "Secret key")),
+        ];
+        links.AddRange(Enumerable.Range(0, FieldReferences.MaximumDepth + 1).Select(step => new FieldWrite($"STEP_{step}", FieldReferences.To(own, $"STEP_{step + 1}"))));
+        links.Add(new FieldWrite($"STEP_{FieldReferences.MaximumDepth + 1}", "end"));
+        Assert.True(_vault.SetFields(link, links));
+
+        FollowedReference Follow(string field) => _vault.FollowReference(link, field)!;
+
+        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget("00000000000000000000000000000000", null, "password")), (Follow("GONE").Problem, Follow("GONE").Missing));
+        Assert.Equal((ReferenceProblem.ItemGone, new ReferenceTarget(null, new EntryName("work", "Closed"), "API_KEY")), (Follow("GONE_BY_NAME").Problem, Follow("GONE_BY_NAME").Missing));
+        Assert.All(["NO_FIELD", "THROUGH"], field =>
+            Assert.Equal((ReferenceProblem.FieldGone, new ReferenceTarget(stripe.Uuid, null, "Old key"), stripe), (Follow(field).Problem, Follow(field).Missing, Follow(field).Lacking)));
+        Assert.Equal(
+            [ReferenceProblem.Loop, ReferenceProblem.SeveralItems, ReferenceProblem.NotFollowed, ReferenceProblem.TooLong, ReferenceProblem.None],
+            new[] { "LOOP", "TWINS", "SEARCH", "STEP_0", "WORKS" }.Select(field => Follow(field).Problem));
+        Assert.All(["LOOP", "TWINS", "SEARCH", "STEP_0", "WORKS"], field => Assert.Null(Follow(field).Missing));
     }
 
     private EnvResolved Resolve(string text)

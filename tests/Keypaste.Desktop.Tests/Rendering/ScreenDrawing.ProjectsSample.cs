@@ -25,7 +25,6 @@ internal static partial class ScreenDrawing
     // an action brings up.
     private static readonly Dictionary<string, string> _beyondProjectsSample = new(StringComparer.Ordinal)
     {
-        ["421-stage-unset-missing"] = "its values are links to other items' fields, one to a deleted item with Link and Restore, which the seeder doesn't write and the stage's page doesn't offer",
         ["1113-reference"] = "a stage's value takes no @ search of other items' fields; only an item's own field does",
         ["1116b-type-rules-variable"] = "a stage's variable offers no Type and rules; only an item's own field does",
         ["315-confirm-loosen"] = "a project's Rules for agents page and its loosening ask aren't a stage, which is all the seeder shows of a project",
@@ -164,6 +163,7 @@ internal static partial class ScreenDrawing
     {
         var stages = StagesOf(sample);
         var chosen = sample.Item!.Title;
+        List<string> deleted = [];
         Dictionary<string, List<FieldWrite>> held = stages.ToDictionary(stage => stage, _ => new List<FieldWrite>(), StringComparer.Ordinal);
 
         foreach (var (field, index) in (sample.Fields ?? []).Select((field, index) => (field, index)))
@@ -180,6 +180,11 @@ internal static partial class ScreenDrawing
             else if (_linkedValue.Match(value) is { Success: true } linked)
             {
                 held[chosen].Add(new FieldWrite(field.Name, LinkTo(vault, linked.Groups["item"].Value, linked.Groups["field"].Value, demo), Protect: false, Type: FieldType.Reference));
+
+                if (linked.Groups["deleted"].Success)
+                {
+                    deleted.Add(linked.Groups["item"].Value);
+                }
             }
             else if (field.Plain && field.Hover)
             {
@@ -215,10 +220,15 @@ internal static partial class ScreenDrawing
                 Assert.True(plan.Refusal is null, plan.Refusal);
             }
         }
+
+        foreach (var item in deleted)
+        {
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(string.Empty, item)));
+        }
     }
 
-    // A linked value as the page draws it: the dots, then the item and the field it comes from.
-    private static readonly Regex _linkedValue = new(@"^\u2022+(?<item>.+) \u203A (?<field>.+)$");
+    // A linked value as the page draws it: the item and the field it comes from, after its dots or, once that item is deleted, "Missing".
+    private static readonly Regex _linkedValue = new(@"^(?:\u2022+|(?<deleted>Missing: ))(?<item>.+) \u203A (?<field>.+?)(?: was deleted)?$");
 
     // The reference to a field of the item it names, made once and given the field if it lacks it.
     private static string LinkTo(Vault vault, string item, string field, string value)

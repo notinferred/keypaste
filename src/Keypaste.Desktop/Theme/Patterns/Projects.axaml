@@ -12,8 +12,10 @@
       Border.project-command           the command and its Copy button, together in the code chip
       StackPanel.project-page           the stage's page under its header: its notes, forms and variables, 16 apart
       ctl:FieldRow.variable-row         a variable's row, which answers a click anywhere on it
-      TextBlock.value-source            where a variable's value comes from, after its dots in a SourcedValue; warn where no run can use it
-                                        until one of several items is picked
+      TextBlock.value-source            where a variable's value comes from, after its dots in a SourcedValue; warn where it says instead
+                                        that one of several items is to be picked, or why a run refuses the value
+      Grid.broken-value                 why a variable's link gives no value, its icon and its words 7 apart in the interface font
+      WrapPanel.refused-line            in the table's label's place: how many values stop a run, in warn, and that it stops
       Button.not-set                    Not set, as high as a value's cell, in the dim text, and the stages that hold it after it in the small muted text, 12 apart
       StackPanel.edit-in-row            a value edited in its row: the input and its buttons over its notes, 4 apart
       Grid.projects-form-row            an input or a question and its buttons, 8 apart
@@ -133,6 +135,22 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.value-source.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
+  </Style>
+  <Style Selector="Grid.broken-value">
+    <Setter Property="ColumnSpacing" Value="{StaticResource KpBrokenValueSpacing}" />
+  </Style>
+  <Style Selector="Grid.broken-value > :is(Control)">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Grid.broken-value > TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource KpSans}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+  <Style Selector="WrapPanel.refused-line">
+    <Setter Property="ItemSpacing" Value="{StaticResource KpRefusedLineSpacing}" />
+  </Style>
+  <Style Selector="WrapPanel.refused-line > TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <!-- A value's cell keeps a line's width around its padding, so this does too and its words start where the values do. -->

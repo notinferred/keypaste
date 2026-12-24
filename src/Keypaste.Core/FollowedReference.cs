@@ -6,6 +6,31 @@ namespace Keypaste.Core;
 /// <param name="Shown">How a prompt and a log line name it, such as <c>work/Stripe › password</c>.</param>
 public sealed record ReferenceSource(EntryName Item, string Field, string Shown);
 
+/// <summary>Why a reference leads nowhere, which a front end says in its own words.</summary>
+public enum ReferenceProblem
+{
+    /// <summary>It reached a source.</summary>
+    None = 0,
+
+    /// <summary>It is a kind of reference keypaste does not follow.</summary>
+    NotFollowed = 1,
+
+    /// <summary>The vault no longer has the item it names.</summary>
+    ItemGone = 2,
+
+    /// <summary>The item it names doesn't have the field.</summary>
+    FieldGone = 3,
+
+    /// <summary>More than one item has the name it gives.</summary>
+    SeveralItems = 4,
+
+    /// <summary>It leads back to itself.</summary>
+    Loop = 5,
+
+    /// <summary>It passes through more references than keypaste follows.</summary>
+    TooLong = 6,
+}
+
 /// <summary>Where a field whose whole value is a reference led: the field it gives the value of, or why it leads nowhere keypaste releases.</summary>
 /// <remarks><see cref="ToString"/> never shows a value.</remarks>
 public sealed class FollowedReference
@@ -29,6 +54,15 @@ public sealed class FollowedReference
     /// <summary>Why it gives nothing, completing a sentence about the referring field, such as <c>is a reference to an item the vault no longer has</c>; null when it reached a source.</summary>
     public string? Refusal { get; }
 
+    /// <summary>The kind of <see cref="Refusal"/>.</summary>
+    public ReferenceProblem Problem { get; private init; }
+
+    /// <summary>The item and field the chain ends short of, for <see cref="ReferenceProblem.ItemGone"/> and <see cref="ReferenceProblem.FieldGone"/>; null otherwise.</summary>
+    public ReferenceTarget? Missing { get; private init; }
+
+    /// <summary>The item that doesn't have the field, for <see cref="ReferenceProblem.FieldGone"/>; null otherwise.</summary>
+    public EntryName? Lacking { get; private init; }
+
     /// <summary>The source's value as stored, never itself a reference; empty with a refusal.</summary>
     internal string Value { get; }
 
@@ -47,7 +81,8 @@ public sealed class FollowedReference
     internal static FollowedReference To(EntryName source, string field, string value, FieldType type, PlaceholderFields fields) =>
         new(source, field, null, value, type, fields);
 
-    internal static FollowedReference Refused(string refusal) => new(null, string.Empty, refusal, string.Empty, FieldType.Secret, null);
+    internal static FollowedReference Refused(ReferenceProblem problem, string refusal, ReferenceTarget? missing = null, EntryName? lacking = null) =>
+        new(null, string.Empty, refusal, string.Empty, FieldType.Secret, null) { Problem = problem, Missing = missing, Lacking = lacking };
 
     /// <summary>The source, or the refusal.</summary>
     /// <returns>Never a value.</returns>

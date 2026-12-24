@@ -26,6 +26,7 @@
   "301-cards-pick-clash",
   "304-cards-shell-terminal",
   "420-card-linked-set",
+  "421-stage-unset-missing",
   "A53-card-arming--arming",
   "A53-card-arming--focused",
   "A53-card-arming--next-in-line",
@@ -15976,6 +15977,134 @@
       "Open KeePass file…",
       "Add a shared vault…"
      ]
+    ],
+    "strip": "Claude Code has access until lock"
+   }
+  },
+  {
+   "id": "421-stage-unset-missing",
+   "file": "final-2026-12-13/screens/421-stage-unset-missing.html",
+   "sample": {
+    "vault": "Personal",
+    "sidebar": [
+     {
+      "place": "All items",
+      "count": "341"
+     },
+     {
+      "place": "Favorites"
+     },
+     {
+      "place": "Trash"
+     },
+     {
+      "place": "keypaste-services",
+      "section": "Projects",
+      "count": "3",
+      "agent": true,
+      "selected": true
+     },
+     {
+      "place": "CV",
+      "section": "Folders",
+      "count": "9"
+     },
+     {
+      "place": "Host",
+      "section": "Folders",
+      "count": "8"
+     },
+     {
+      "place": "imports",
+      "section": "Folders",
+      "count": "7"
+     },
+     {
+      "place": "KeePassXC-Browser",
+      "section": "Folders"
+     },
+     {
+      "place": "Security",
+      "count": "3"
+     },
+     {
+      "place": "Agents",
+      "count": "3",
+      "agent": true
+     },
+     {
+      "place": "Settings"
+     }
+    ],
+    "list": {
+     "title": "keypaste-services",
+     "rows": [
+      {
+       "name": "dev",
+       "icon": "braces",
+       "heading": "Stages",
+       "selected": true
+      },
+      {
+       "name": "prod",
+       "sub": "protected",
+       "heading": "Stages"
+      },
+      {
+       "name": "Add a stage",
+       "heading": "Stages"
+      },
+      {
+       "name": "Linked folders",
+       "heading": "Project"
+      },
+      {
+       "name": "Rules for agents",
+       "heading": "Project"
+      },
+      {
+       "name": "Sharing",
+       "heading": "Project"
+      }
+     ]
+    },
+    "item": {
+     "title": "dev",
+     "sub": "keypaste-services",
+     "icon": "braces",
+     "actions": [
+      "Copy as .env"
+     ]
+    },
+    "fields": [
+     {
+      "name": "DATABASE_URL",
+      "value": "••••••••••••••Postgres - Default › URL",
+      "agent": true
+     },
+     {
+      "name": "RESEND_API_KEY",
+      "value": "••••••••••••••Resend › Test key"
+     },
+     {
+      "name": "NEWSLETTER_FROM",
+      "value": "news@acme.dev",
+      "plain": true
+     },
+     {
+      "name": "NEWSLETTER_LIST_ID",
+      "value": "Not set"
+     },
+     {
+      "name": "SENTRY_DSN",
+      "value": "Missing: Sentry › DSN was deleted",
+      "hover": true
+     },
+     {
+      "name": "NODE_ENV",
+      "value": "development",
+      "plain": true
+     }
     ],
     "strip": "Claude Code has access until lock"
    }

@@ -46,8 +46,14 @@ internal sealed class EnvVariableRow : ObservableObject, IRevealSource, ICountsC
     /// <summary>The entry and field holding the value, which a copy, reveal, replace or removal addresses.</summary>
     internal EnvSource Source { get; }
 
-    /// <summary>Where a Reference leads, or null for a value of its own.</summary>
-    internal ReferenceSource? Follows { get; init; }
+    /// <summary>Where a Reference leads, or why nowhere; null for a value of its own.</summary>
+    internal FollowedReference? Followed { get; init; }
+
+    /// <summary>Whether it is a link that gives no value, so its row has nothing to show or copy.</summary>
+    internal bool IsBroken { get; init; }
+
+    /// <summary>The deleted item its link needs back, while Trash holds it.</summary>
+    internal RecycledEntry? Deleted { get; init; }
 
     /// <summary>The icon of the item its value comes from.</summary>
     internal string ItemIcon { get; init; } = string.Empty;

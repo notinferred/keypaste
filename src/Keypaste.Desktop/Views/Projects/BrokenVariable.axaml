@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.BrokenVariable"
+             x:DataType="vm:EnvKeyRow">
+  <ctl:FieldCell Classes="words">
+    <ctl:FieldCell.Actions>
+      <StackPanel Classes="slot-buttons">
+        <Button Name="LinkVariable" Classes="hover-button" Command="{Binding Broken.Link}" ToolTip.Tip="{x:Static res:Strings.LinkToAField}" AutomationProperties.Name="{Binding Broken.LinkName}">
+          <StackPanel Classes="action-words">
+            <ctl:KpIcon Classes="small" Icon="link" />
+            <TextBlock Classes="gives-way" Text="{x:Static res:Strings.Link}" />
+          </StackPanel>
+        </Button>
+        <Button Name="RestoreSource" Classes="hover-button" Command="{Binding Broken.Restore}" IsVisible="{Binding Broken.CanRestore, FallbackValue=False}" ToolTip.Tip="{Binding Broken.RestoreLabel}" AutomationProperties.Name="{Binding Broken.RestoreLabel}">
+          <StackPanel Classes="action-words">
+            <ctl:KpIcon Classes="small" Icon="restore" />
+            <TextBlock Classes="gives-way" Text="{Binding Broken.RestoreLabel}" />
+          </StackPanel>
+        </Button>
+        <projects:VariableMenu IsVisible="{Binding HasMenu, FallbackValue=False}" />
+      </StackPanel>
+    </ctl:FieldCell.Actions>
+    <Grid Classes="broken-value value-line" ColumnDefinitions="Auto,*">
+      <ctl:KpIcon Classes="warn small" Icon="alert-triangle" />
+      <TextBlock Name="BrokenWords" Grid.Column="1" Classes="warn" Text="{Binding Broken.Words}" />
+    </Grid>
+  </ctl:FieldCell>
+</UserControl>
