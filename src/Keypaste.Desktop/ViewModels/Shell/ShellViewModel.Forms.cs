@@ -18,12 +18,14 @@ internal sealed partial class ShellViewModel
     /// <returns>Whether it asks, so <paramref name="then"/> waits for the answer.</returns>
     internal bool AsksBeforeDroppingForm(Action then, Action? stayed = null)
     {
-        if ((EntriesInView?.OpenForm?.UnsavedChanges ?? _offScreen.Select(form => form.UnsavedChanges).FirstOrDefault(draft => draft is not null)) is not { } draft)
+        List<string> drafts = [.. _offScreen.Prepend(EntriesInView?.OpenForm).Select(form => form?.UnsavedChanges).OfType<string>()];
+
+        if (drafts.Count == 0)
         {
             return false;
         }
 
-        AskDiscard(draft, then, stayed);
+        AskDiscard(drafts is [var only] ? only : Resources.UseText.WhatYouTypedIn(drafts.Count), then, stayed);
         return true;
     }
 

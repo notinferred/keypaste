@@ -366,6 +366,22 @@ public sealed class FailedSaveTests : IDisposable
         AssertWritten(kind);
     }
 
+    /// <summary>With a form waiting off the screen and another typed since, the quit's question counts both.</summary>
+    [Theory]
+    [InlineData("new")]
+    [InlineData("edit")]
+    public async Task Two_forms_a_quit_would_lose_are_both_said(string kind)
+    {
+        AddOther();
+        using var shell = Shell();
+        var form = Fill(shell, kind);
+        Break();
+        await SaveAndLeaveAsync(shell, form, "another item", () => NewItemForm.Open(shell.EntriesInView!, "since"));
+
+        Assert.True(shell.AsksBeforeDroppingForm(() => { }));
+        Assert.Equal("Discard what you typed in 2 items?", shell.DiscardPrompt);
+    }
+
     /// <summary>A form kept until its save answers holds nothing once its vault locks or the window closes, however the save ends.</summary>
     [Theory]
     [InlineData("new", true)]
