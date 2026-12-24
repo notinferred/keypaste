@@ -241,7 +241,8 @@
                 <ctl:KpIcon Grid.Column="1" Classes="dim chevron" Icon="chevron-down" VerticalAlignment="Center" />
               </Grid>
               <Button.Flyout>
-                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />
+                <!-- Drawn against the vault's name, inside the taller button that holds it. -->
+                <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" Gap="-11" />
               </Button.Flyout>
             </Button>
 
@@ -638,9 +639,9 @@
     <Border Classes="backdrop" IsVisible="{Binding IsWaitingForTouch}">
       <!-- Keep Cancel available while the hardware key confirms the save. -->
       <ctl:SheetBox Name="TouchDialog" Classes="sheet touch">
-        <StackPanel Classes="sheet-body">
+        <StackPanel>
           <TextBlock Text="{x:Static res:Strings.TouchYourYubiKey}" Classes="dialog-title" />
-          <TextBlock Classes="sheet-sub" Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
+          <TextBlock Classes="sheets-sub" Text="{x:Static res:Strings.TheVaultIsSavedOnceTheKeyX6aa2e0}" />
           <ctl:Note Classes="touch-key">
             <Grid ColumnDefinitions="Auto,*,Auto">
               <ctl:KpIcon Classes="small muted" Icon="usb" />
@@ -648,7 +649,7 @@
               <ctl:Spinner Grid.Column="2" />
             </Grid>
           </ctl:Note>
-          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+          <Grid Classes="sheet-foot sheets-foot" ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="1">
               <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelTouchCommand}" />
             </StackPanel>
