@@ -3,6 +3,10 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Clients;
+using Keypaste.Core.Home;
+using Keypaste.Core.Install;
+using Keypaste.Core.Removal;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
@@ -449,6 +453,102 @@ public sealed class DroppedEditTests
             Assert.Null(shell.DiscardPrompt);
             await ClosingTheMainWindowTests.Until(() => app.Vaults is null);
             Assert.True(notes.IsZeroed);
+        });
+
+    /// <summary>A lock that closes the quit's question answers it as staying, whether the window stays, is built again or goes back to the unlock screen, so what the quit was for is taken back.</summary>
+    [Theory]
+    [InlineData("update", "the form's own vault")]
+    [InlineData("update", "the window's own vault")]
+    [InlineData("update", "every vault")]
+    [InlineData("uninstall", "the form's own vault")]
+    [InlineData("uninstall", "the window's own vault")]
+    [InlineData("uninstall", "every vault")]
+    public Task A_lock_that_closes_the_quits_question_answers_that_the_person_stayed(string quit, string locks) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var other = new TempVault();
+            using var lifetime = new ClassicDesktopStyleApplicationLifetime();
+            ClosingTheMainWindowTests.Attach(lifetime);
+            var clock = new ManualClock(AppClock.Start);
+            var updater = new QuitIntoUpdateTests.ReadyUpdater();
+            var removal = new RecordedRemoval();
+            var machine = McpClientMachine.From(name => name is "HOME" or "USERPROFILE" ? fixture.Home : null, McpClientMachine.CurrentPlatform);
+            var preferences = new DesktopPreferences(fixture.Home);
+            preferences.Update(preferences.Current with { InstallUpdatesAutomatically = true });
+            using var app = new App
+            {
+                KeyDerivation = CheapKeyDerivation.Policy,
+                Preferences = preferences,
+                QuickUnlockKeys = () => null,
+                Clock = clock,
+                UpdaterFor = _ => updater,
+                RemovalFor = () => new ComputerRemoval(machine, new NothingRuns()) { Login = new RecordingLoginItem() },
+                AppRemovalFor = _ => removal.App(),
+            };
+            app.Launch(lifetime);
+            var main = lifetime.MainWindow!;
+            main.Show();
+            clock.Advance(AppUpdates.FirstCheck);
+            await ClosingTheMainWindowTests.Until(() => app.Updates!.IsReady);
+            await UnlockAsync(main, fixture.Path_);
+            var vaults = app.Vaults!;
+            var first = vaults.InView;
+            var second = vaults.Add(other.Path_);
+
+            using (var master = TempVault.Secret(TempVault.Password))
+            {
+                Assert.Equal(UnlockOutcome.Opened, second.Session.TryUnlock(other.Path_, master.Value));
+            }
+
+            var shell = Current(main);
+            shell.UnlockedElsewhere(second.Session);
+            var home = KeypasteHome.Resolve(Environment.GetEnvironmentVariable(KeypasteHome.EnvironmentVariable));
+
+            if (quit == "uninstall")
+            {
+                app.Menus!.All.Single(command => command.Header == Resources.Strings.UninstallKeypasteEllipsis).Run();
+                await ClosingTheMainWindowTests.Until(() => shell.Removal is { IsConfirming: true });
+            }
+
+            Draft(shell, second.Session);
+
+            if (quit == "update")
+            {
+                await app.Updates!.UpdateCommand.ExecuteAsync(null);
+                Assert.Equal(UpdateState.Installing, app.Updates.State);
+            }
+            else
+            {
+                await shell.Removal!.RemoveCommand.ExecuteAsync(null);
+                Assert.True(UninstalledMark.IsLeft(home));
+            }
+
+            Rendering.WindowInput.Drain();
+            Assert.Equal("Discard your changes to this item?", shell.DiscardPrompt);
+
+            if (locks == "every vault")
+            {
+                await vaults.LockAllAsync(VaultLockReason.Manual);
+            }
+            else
+            {
+                vaults.LockAlone(locks == "the form's own vault" ? second : first);
+            }
+
+            Rendering.WindowInput.Drain();
+
+            Assert.Null(shell.DiscardPrompt);
+            Assert.Equal(UpdateState.Ready, app.Updates!.State);
+            Assert.False(UninstalledMark.IsLeft(home));
+            Assert.Empty(updater.Finished);
+            Assert.Empty(removal.Started);
+
+            if (locks != "every vault")
+            {
+                Assert.Equal(locks == "the form's own vault", ReferenceEquals(shell, Current(main)));
+                Assert.False(Current(main).HasDiscardPrompt);
+            }
         });
 
     private static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;

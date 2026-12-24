@@ -899,8 +899,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         var write = await _session.WriteAsync(
             vault =>
             {
-                var before = vault.Checkpoint();
-
                 if (!ProjectRecords.Pick(vault, clash, holder))
                 {
                     return false;
@@ -912,7 +910,6 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
                 }
 
                 unrecorded = true;
-                vault.Restore(before);
                 return false;
             },
             picked => picked).ConfigureAwait(true);

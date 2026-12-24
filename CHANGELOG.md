@@ -274,6 +274,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Choosing two items after New item:** Clicking an item with a New item form open, then Command- or Ctrl-clicking another, chooses both, where it left only the second.
 - **Quitting while you type:** Quitting, or closing the window where that quits, asks before it discards a new item or an edit; it quit without a word.
 - **Leaving a form while it saves:** When you go to another item or page while a new item or an edit is still saving and the save fails, the form comes back with what you typed. Only a notice was left of it.
+- **A lock while keypaste asks before quitting:** When a vault locks and closes the question Update now or Uninstall keypaste asks about unsaved typing, the update is ready again and the uninstall is called off. Update now stayed on Restarting keypaste until you quit.
+- **Saving while an agent or a browser changes the vault:** A change you save is kept when an agent's, a terminal's or a browser's change just before it is refused or can't be saved. Your change could disappear from the open vault although the file had it, and every later save was refused.
 - **Undo of a move from another screen:** Undo in a move's notice works after you leave the list, where it did nothing. Undoing a move or a folder's deletion with its keys also takes the notice away.
 - **Gaps in the icon rail:** In a narrow window, the icons keep their places after an item or folder changes, where blank gaps opened between them.
 - **Dragging onto a folder:** The outline around a folder you drag items onto has the shape of its row, and the caption stands above it instead of covering its name.

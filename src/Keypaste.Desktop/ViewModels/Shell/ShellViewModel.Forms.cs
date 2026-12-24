@@ -116,6 +116,7 @@ internal sealed partial class ShellViewModel
         foreach (var form in _offScreen.FindAll(form => form.IsLockedOut))
         {
             _offScreen.Remove(form);
+            KeepDraft();
             Drop(form);
         }
     }

@@ -2217,7 +2217,8 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
                     changed,
                     out edited);
                 merging = written.Outcome == WriteOutcome.ChangedOnDisk ? MergeNow(again: true) : Merging.None;
-                kept = written.Outcome is not (WriteOutcome.ChangedOnDisk or WriteOutcome.Failed) || merging.Result is { Merged: true };
+                kept = written.Outcome == WriteOutcome.Saved || merging.Result is { Merged: true }
+                    || (written.Outcome == WriteOutcome.NothingToSave && before is { } same && !same.Vault.HasChangedSince(same.Checkpoint));
             }
             finally
             {
@@ -2242,7 +2243,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             : written with { Merged = true };
     }
 
-    /// <summary>Puts the open vault, and what it holds unsaved, back as they were before an edit no save could write.</summary>
+    /// <summary>Puts the open vault, and what it holds unsaved, back as they were before an edit that did not end saved.</summary>
     private void TakeBack(Vault vault, VaultCheckpoint checkpoint, IReadOnlyList<EntryName> unsaved)
     {
         lock (_unsavedGate)

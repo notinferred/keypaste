@@ -3031,6 +3031,19 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Whether anything in the vault changed, or was saved, since <paramref name="checkpoint"/>; a counted use is neither.</summary>
+    /// <param name="checkpoint">What <see cref="Checkpoint"/> took of this vault.</param>
+    /// <returns>Whether <see cref="Restore"/> would put anything back.</returns>
+    public bool HasChangedSince(VaultCheckpoint checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(checkpoint);
+
+        lock (_state)
+        {
+            return _changes != checkpoint.Changes;
+        }
+    }
+
     /// <summary>
     /// Puts the vault back as <paramref name="checkpoint"/> found it, so no later save writes an edit whose
     /// own save failed, and says the vault matches its file again when it did then and nothing was saved since.
@@ -4262,6 +4275,10 @@ public sealed class Vault : IDisposable
     /// <summary>Sets a group's Auto-Type settings. A test seam; keypaste writes none, and KeePass and KeePassXC are what write them.</summary>
     internal void SetGroupAutoTypeUnchecked(string groupPath, bool? enabled, string sequence) =>
         Change(() => _interop.SetGroupAutoTypeUnchecked(groupPath, enabled, sequence));
+
+    /// <summary>Sets a group's notes. A test seam; KeePass and KeePassXC are what write them.</summary>
+    internal void SetGroupNotesUnchecked(string groupPath, string notes) =>
+        Change(() => _interop.SetGroupNotesUnchecked(groupPath, notes));
 
     /// <summary>Sets custom fields without <see cref="FieldNameRules"/>. A test seam; KeePassXC is what writes its own attributes, such as <c>otp</c>.</summary>
     internal void SetFieldsUnchecked(EntryName name, IReadOnlyList<FieldWrite> writes) =>

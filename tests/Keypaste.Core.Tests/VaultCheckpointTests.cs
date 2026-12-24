@@ -1,4 +1,5 @@
 using Keypaste.Core.Editing;
+using Keypaste.Core.Import;
 using Keypaste.Core.Requests;
 using KeePassLib;
 using Xunit;
@@ -152,6 +153,43 @@ public sealed class VaultCheckpointTests : IDisposable
 
         static string Settings(Vault vault) =>
             $"{vault.ReadSmartGroups().Count} saved searches, {vault.KeyDerivation.Iterations} passes, recycles {vault.RecyclesDeletedEntries}, {vault.ReadGeneratorHistory().Count} generated";
+    }
+
+    /// <summary>What another KeePass program keeps in a vault and an edit can change, an icon and a folder's notes, comes back in the file the next save writes.</summary>
+    [Theory]
+    [InlineData("icons")]
+    [InlineData("folder notes")]
+    public void Icons_and_a_folders_notes_come_back(string change)
+    {
+        var before = Shown();
+        var checkpoint = _vault.Checkpoint();
+        Change();
+
+        _vault.Restore(checkpoint);
+
+        Assert.Equal(VaultSaveStatus.Saved, _vault.SaveState().Status);
+        _vault.Save();
+        Assert.Equal(before, Shown());
+        Change();
+        _vault.Save();
+        Assert.NotEqual(before, Shown());
+
+        void Change()
+        {
+            if (change == "folder notes")
+            {
+                _vault.SetGroupNotesUnchecked("work", "typed");
+                return;
+            }
+
+            var source = Path.Combine(_directory, "other.kdbx");
+            KdbxImportTests.WriteForeign(source, _master);
+            using var opened = KdbxImport.Open(source, _master, null);
+            opened.ApplyTo(_vault, opened.DefaultPlan(_vault, null));
+        }
+
+        string Shown() => ForeignEdit.Read(_vault.Path, _master, database =>
+            $"{database.CustomIcons.Count} icons, notes: {string.Join(", ", database.RootGroup.GetGroups(true).Select(group => group.Notes))}");
     }
 
     /// <summary>A change to a folder comes back whole: its place, name, items and times, with no deletion record, in the vault and in the file its next save writes.</summary>

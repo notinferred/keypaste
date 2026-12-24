@@ -845,6 +845,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         DiscardPrompt = $"Discard {draft}?";
     }
 
+    /// <summary>Closes the question without discarding, which answers its asker once that the person stayed, whoever or whatever closed it.</summary>
     [RelayCommand]
     private void KeepDraft()
     {
@@ -1098,6 +1099,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     /// <summary>Builds the current destination's content.</summary>
     private void Show(Destination destination)
     {
+        // A lock can replace the screen while the question about what was typed on it is still open.
+        KeepDraft();
+
         if (Content is EnvSetsViewModel previousProjects)
         {
             previousProjects.PropertyChanged -= OnProjectsChanged;
@@ -2728,7 +2732,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _scans.Clear();
-        CloseDiscardPrompt();
+        KeepDraft();
         CloseShare();
         CloseReceived();
         CloseGenerator();

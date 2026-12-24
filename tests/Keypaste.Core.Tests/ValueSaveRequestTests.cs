@@ -213,18 +213,7 @@ public sealed class ValueSaveRequestTests : IDisposable
 
         _beforeApply?.Invoke();
 
-        if (!apply(_vault))
-        {
-            return AgentSave.Unchanged;
-        }
-
-        if (_saveFails)
-        {
-            return new AgentSave(AgentSaveOutcome.Failed, "the disk is full");
-        }
-
-        _vault.Save();
-        return AgentSave.Saved;
+        return OwnersWrite.To(_vault, apply, _saveFails ? new AgentSave(AgentSaveOutcome.Failed, "the disk is full") : null);
     }
 
     private T Reopened<T>(Func<Vault, T> read)
