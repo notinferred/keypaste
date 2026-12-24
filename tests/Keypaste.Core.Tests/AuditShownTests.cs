@@ -115,7 +115,7 @@ public sealed class AuditShownTests : IDisposable
         Write(_today, Listing(Names(2)));
         var before = File.ReadAllBytes(LogPath);
 
-        Assert.Throws<IOException>(() => AuditCompaction.Compact(LogPath, _key, 365, _today, "session", () => throw new IOException("cut off")));
+        Assert.Throws<InvalidOperationException>(() => AuditCompaction.Compact(LogPath, _key, 365, _today, "session", () => throw new InvalidOperationException("cut off")));
 
         Assert.Equal(before, File.ReadAllBytes(LogPath));
         Assert.Equal(AuditChainVerdict.Intact, AuditChainVerifier.Verify(LogPath).Verdict);

@@ -41,7 +41,7 @@ public sealed class ShownItemsTests : IDisposable
         _gate = new ApprovalGate(_channel, _clock, ApprovalLimits.Default);
         _vault = ClaimedVault.Create(VaultPath, EnvStoreTests.MasterPassword);
         Add(_stripe, _site);
-        Add(_github);
+        Add(_github, username: "octocat");
         _vault.Save();
         Assert.True(AuditLog.TryOpen(LogPath, _clock, out var log, out var error), error);
         _log = log;
@@ -245,8 +245,8 @@ public sealed class ShownItemsTests : IDisposable
         return EntryActivity.Build(entries, Identity.Key, ApproverActivity.None, [], _clock.GetUtcNow());
     }
 
-    private void Add(EntryName name, string url = "") =>
-        _vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Username = _username, Password = _value, Url = url });
+    private void Add(EntryName name, string url = "", string username = _username) =>
+        _vault.AddEntry(new VaultEntry { GroupPath = name.GroupPath, Title = name.Title, Username = username, Password = _value, Url = url });
 
     private List<string> IdsOf(IEnumerable<EntryName> names) => [.. names.Select(name => _vault.EntryUuid(name)!)];
 
