@@ -340,7 +340,7 @@ public sealed class CopyableValueTests
         Assert.True(password.RevealToggle!.IsVisible, "a masked value offers no reveal");
     });
 
-    /// <summary>A row's buttons stand 4 apart, words or icons alone, and what the value may draw in ends before the first of them however many there are.</summary>
+    /// <summary>A row's buttons stand 4 apart, words or icons alone, and the room for the value's first line ends before the first of them however many there are.</summary>
     [Theory]
     [InlineData(1280, 800)]
     [InlineData(720, 520)]
@@ -374,7 +374,8 @@ public sealed class CopyableValueTests
                 });
                 Assert.True(width > 1000 || buttons.All(button => button.Bounds.Width == 26), "the words fit in the smallest window, so no icon stood alone");
                 var secret = shell.Named<RevealedValue>("CurrentPassword");
-                Assert.True(Right(secret) <= Left(buttons[0]), $"{(shown ? "shown" : "masked")}, the value ends at {Right(secret)}, over the buttons at {Left(buttons[0])}");
+                var first = Right(secret) - FieldCell.GetBesideFirstLine(secret);
+                Assert.True(first <= Left(buttons[0]), $"{(shown ? "shown" : "masked")}, the first line ends at {first}, over the buttons at {Left(buttons[0])}");
             }
         }
     });

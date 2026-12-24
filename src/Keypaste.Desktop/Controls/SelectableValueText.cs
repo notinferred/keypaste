@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -18,6 +19,8 @@ internal sealed class SelectableValueText : SelectableTextBlock
 
     private Rect? _inView;
 
+    static SelectableValueText() => AffectsMeasure<SelectableValueText>(FieldCell.BesideFirstLineProperty);
+
     public SelectableValueText()
     {
         Focusable = true;
@@ -33,6 +36,58 @@ internal sealed class SelectableValueText : SelectableTextBlock
     }
 
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
+
+    // Kept from the measure, since it is then arranged no wider than its longest line.
+    private double _rowWidth = double.PositiveInfinity;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        _rowWidth = availableSize.Width;
+        return base.MeasureOverride(availableSize);
+    }
+
+    // The first line ends before the buttons beside it and the rest at the row's end, in one layout, so a click, a selection and the drawn text agree.
+    protected override TextLayout CreateTextLayout(string? text)
+    {
+        var even = base.CreateTextLayout(text);
+        var beside = FieldCell.GetBesideFirstLine(this);
+        var stop = Math.Max(1, _rowWidth - beside);
+
+        if (beside <= 0 || string.IsNullOrEmpty(text) || TextWrapping == TextWrapping.NoWrap || even.TextLines[0].Width <= stop)
+        {
+            return even;
+        }
+
+        var (width, most) = (even.MaxWidth, even.TextLines[0].Length);
+        even.Dispose();
+        var face = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
+        var style = new GenericTextRunProperties(face, FontSize, TextDecorations, Foreground, fontFeatures: FontFeatures);
+        using var first = new TextLayout(text[..most], face, FontSize, Foreground, TextAlignment, TextWrapping, maxWidth: stop, lineHeight: LineHeight, maxLines: 1, fontFeatures: FontFeatures, letterSpacing: LetterSpacing);
+        return new TextLayout(
+            new BrokenOnce(text, first.TextLines[0].Length, style),
+            new GenericTextParagraphProperties(FlowDirection, TextAlignment, true, false, style, TextWrapping, LineHeight, 0, LetterSpacing),
+            TextTrimming,
+            width,
+            maxLines: MaxLines);
+    }
+
+    /// <summary>A text whose first line ends at a place of its own; the text and where each character stands in it stay as they are.</summary>
+    private sealed class BrokenOnce(string text, int at, TextRunProperties style) : ITextSource
+    {
+        private bool _broken;
+
+        public TextRun? GetTextRun(int textSourceIndex)
+        {
+            if (!_broken && textSourceIndex == at)
+            {
+                _broken = true;
+                return null;
+            }
+
+            var end = _broken ? text.Length : at;
+            return textSourceIndex < end ? new TextCharacters(text.AsMemory(textSourceIndex, end - textSourceIndex), style) : new TextEndOfParagraph();
+        }
+    }
 
     protected override void RenderTextLayout(DrawingContext context, Point origin)
     {

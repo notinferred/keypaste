@@ -148,7 +148,7 @@ internal class RevealedValue : Control
     static RevealedValue()
     {
         AffectsRender<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, ForegroundProperty, RevealBackgroundProperty, KeepsToEndProperty, HugsShownValueProperty, DigitBrushProperty, SymbolBrushProperty, MaskBrushProperty, MaskSpacingProperty);
-        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty);
+        AffectsMeasure<RevealedValue>(MaskedLengthProperty, FontFamilyProperty, ShownFontFamilyProperty, FontSizeProperty, ShownFontSizeProperty, LineHeightProperty, MaxLinesProperty, LinesFontSizeProperty, WrapsShownValueProperty, MaskSpacingProperty, FieldCell.BesideFirstLineProperty);
     }
 
     /// <summary>Whichever cell is showing a value now: the app shows one at a time.</summary>
@@ -335,6 +335,9 @@ internal class RevealedValue : Control
     internal double RoomForASecret(bool besideKeys) =>
         Layout(new string('0', besideKeys ? SecretRoomBesideKeys : SecretRoom), isValue: false, ShownFontFamily ?? FontFamily).WidthIncludingTrailingWhitespace;
 
+    /// <summary>Whether a shown value needs more than the room kept for it beside its row's buttons and their keys.</summary>
+    internal bool PassesItsRoom => _shown is not null && WrapsShownValue && !FitsOneLine(RoomForASecret(besideKeys: true));
+
     /// <summary>
     /// What is on screen: the value while shown, otherwise dots.
     /// </summary>
@@ -384,7 +387,7 @@ internal class RevealedValue : Control
         Shown = this;
         ShownChanged?.Invoke();
         InvalidateVisual();
-        InvalidateMeasure();
+        MeasureAgain();
     }
 
     /// <summary>Stops drawing the value and tells the row, even when nothing was shown, since a row may still hold the view model's single slot.</summary>
@@ -393,7 +396,7 @@ internal class RevealedValue : Control
         StopShowing();
         Source?.Conceal();
         InvalidateVisual();
-        InvalidateMeasure();
+        MeasureAgain();
     }
 
     /// <summary>
@@ -418,7 +421,14 @@ internal class RevealedValue : Control
         StopShowing();
         (change.OldValue as IRevealSource)?.Conceal();
         InvalidateVisual();
+        MeasureAgain();
+    }
+
+    // Its cell measures too, since what the row's buttons may show depends on what is shown beside them.
+    private void MeasureAgain()
+    {
         InvalidateMeasure();
+        this.FindAncestorOfType<FieldCell>()?.InvalidateMeasure();
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -435,8 +445,9 @@ internal class RevealedValue : Control
         {
             var width = Math.Max(1, availableSize.Width - ShownEndInset);
             _takesLines = false;
-            _takesLines = LinesFontSize is not null && !FitsOneLine(width);
-            _lines.Measure(_shown, LinesStyle, width, MaxLines);
+            var beside = FieldCell.GetBesideFirstLine(this);
+            _takesLines = LinesFontSize is not null && !FitsOneLine(width - beside);
+            _lines.Measure(_shown, LinesStyle, width, MaxLines, beside);
             // The lines wrap in the room the row gives. Asking for their own width would show a value's length in the measures of what holds it.
             return new Size(mask, _lines.Height);
         }
@@ -687,7 +698,7 @@ internal class RevealedValue : Control
         }
 
         InvalidateVisual();
-        InvalidateMeasure();
+        MeasureAgain();
     }
 
     /// <summary>How wide a shown value may be drawn: the control's own width, inside the insets of a face that hugs it, or with another face, up to the clipping ancestor's edge.</summary>

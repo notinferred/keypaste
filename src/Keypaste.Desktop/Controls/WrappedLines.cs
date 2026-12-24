@@ -12,7 +12,7 @@ namespace Keypaste.Desktop.Controls;
 internal sealed class WrappedLines
 {
     private readonly List<(int Start, int Length, double Top)> _places = [];
-    private (double Width, int Most, double Size, FontFamily? Face, double Step) _for;
+    private (double Width, int Most, double Size, FontFamily? Face, double Step, double Beside) _for;
 
     internal double Height { get; private set; }
 
@@ -28,9 +28,10 @@ internal sealed class WrappedLines
     /// <param name="style">How it is drawn.</param>
     /// <param name="width">Where a line wraps.</param>
     /// <param name="most">The most lines to place, or 0 for all.</param>
-    internal void Measure(string shown, in LineStyle style, double width, int most)
+    /// <param name="beside">The room the first line leaves at its end, for what stands beside it.</param>
+    internal void Measure(string shown, in LineStyle style, double width, int most, double beside = 0)
     {
-        var wanted = (width, most, style.Size, style.Face, style.LineHeight);
+        var wanted = (width, most, style.Size, style.Face, style.LineHeight, beside);
 
         if (_places.Count > 0 && _for == wanted)
         {
@@ -45,6 +46,18 @@ internal sealed class WrappedLines
             var end = shown.IndexOf('\n', start, StringComparison.Ordinal);
             end = end < 0 ? shown.Length : end;
             var last = end > start && end < shown.Length && shown[end - 1] == '\r' ? end - 1 : end;
+
+            if (_places.Count == 0 && beside > 0 && last > start)
+            {
+                using var first = style.Layout(shown[start..last], Math.Max(1, width - beside), 1);
+
+                if (first.TextLines[0].Length is var length && length < last - start)
+                {
+                    Place(start, length);
+                    start += length;
+                    continue;
+                }
+            }
 
             if (last == start)
             {
