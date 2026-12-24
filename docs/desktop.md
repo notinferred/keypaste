@@ -216,7 +216,7 @@ The share button beside an item's star, or Share… in its menu, makes a link th
 
 ### Terms of use
 
-keypaste's online services, keypaste accounts, share links on keypaste.com and crash reports, have terms of use. keypaste asks for them the first time you use one: sending a sign-in link, making a share link on keypaste.com, or turning Send crash reports on. Read the terms opens them in full, with the date they last changed and a link to them on keypaste.com; Agree accepts them and goes on, and Cancel sends nothing. One agreement covers every service until the terms' date changes, and the app and the CLI keep it in `app.toml`, so agreeing in one is agreeing in the other. A share to your own service with `--endpoint`, and opening a link someone sent you, ask nothing.
+keypaste's online services, keypaste accounts, share links on keypaste.com and crash reports, have terms of use. keypaste asks for them the first time you send a sign-in link or make a share link on keypaste.com. Read the terms opens them in full, with the date they last changed and a link to them on keypaste.com; Agree accepts them and goes on, and Cancel sends nothing. One agreement covers every service until the terms' date changes, and the app and the CLI keep it in `app.toml`, so agreeing in one is agreeing in the other. A share to your own service with `--endpoint`, and opening a link someone sent you, ask nothing.
 
 ### Copy and select values
 
@@ -391,7 +391,9 @@ Locking refuses waiting and later agent requests until you unlock. Values alread
 
 Locking a vault also ends every Always allow kept until it locks; another open vault keeps its own.
 
-Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app) and crash reports. Send crash reports stays off until you turn it on and agree to the [terms of use](#terms-of-use).
+Settings also holds Open keypaste at login, the [search shortcut](#search-from-any-app) and crash reports. Send crash reports, under About › Diagnostics, is on until you turn it off.
+
+Offline mode, the last section of General, stops everything keypaste sends over the internet: update checks, crash reports, website icons, share links and signing in. What needs the internet says that Offline mode is on. Your other settings keep their values and work again when you turn it off. The `keypaste` command follows it too, and agents and your browser still reach keypaste, since they never leave this computer.
 
 ### Files it keeps
 
