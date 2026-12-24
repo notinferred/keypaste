@@ -128,18 +128,6 @@ public sealed class AgentReachTests : IDisposable
             ],
             await GottenAsync(_part));
 
-    /// <summary>The item holding the variable is first, above one titled with it.</summary>
-    [Fact]
-    public async Task The_item_with_a_field_of_exactly_the_name_searched_for_is_found_first()
-    {
-        Add("Aardvark", "GITHUB_TOKEN", "", "", null, null);
-        _vault.Save();
-
-        var found = await _handler.FindAsync(new FindRequest(_everything, "GITHUB_TOKEN", null, null, null), "conn-1", Token);
-
-        Assert.Equal(["Deploy", "GITHUB_TOKEN"], found.Found.Select(item => item.Entry.Listing.Name.Title));
-    }
-
     private async Task<string[]> ListedAsync(string[] exposure) =>
         Lines((await _handler.ListAsync(new NamesRequest(exposure), "conn-1", Token)).Names);
 

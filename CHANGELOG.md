@@ -54,6 +54,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 ### Improved
 
+- **Agents find the right item sooner:** An agent's search now puts an item with a field of exactly the name asked for first, such as `STRIPE_SECRET_KEY`, and shows five items, each with why it matched and which service it is for where keypaste can tell, then how many more match and how to see them. Fields that hold nothing are no longer listed.
+- **Each item has its own handle:** The handle an agent names an item by now stays the same when you rename or move the item, and two items of one name have two. Handles an agent already holds still work; one that two items answer to is refused, and the agent is told to search again.
 - **Sidebar order.** Trash moves up under All items and Favorites. A line sets Projects and Folders apart from them, and another line sets apart Security, Agents and Settings, which stay in view as a long list of folders scrolls. The strip of icons keeps the same order and lines.
 - **Favorites when you have some.** The sidebar lists Favorites once the vault in view has a starred item.
 - **New stands out.** New in the title bar is drawn as the window's main button.

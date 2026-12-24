@@ -233,7 +233,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 **Threat.** An agent, or its model's provider, uses `find_access` to learn which hosts, accounts, projects and references go together.
 
-**Mitigation.** A search reaches only the bridge's `--expose`, applied to every item and both ends of every link, and a reply holds at most 25 items. An origin is the Website's scheme, host and port, never its path. Hosts and references is off by default, a referenced value is never read, and every search is recorded (T-6).
+**Mitigation.** A search reaches only the bridge's `--expose`, applied to every item and both ends of every link, and a reply shows at most 5 items and counts the rest it reaches; the owner sends a bridge at most 25 at once. A handle is a digest of the item's UUID, which itself never leaves the owner, so one handle never names two items. A handle from an earlier version, made from the name, is refused when more than one item the agent reaches answers to it. An origin is the Website's scheme, host and port, never its path. Hosts and references is off by default, a referenced value is never read, and every search is recorded (T-6).
 
 **Limit.** Under `--expose "**"`, repeated searches can name every host, username and shared project, and with hosts and references on, every `Host` field and reference. Reading references decrypts every field of each item into the approver's memory.
 
