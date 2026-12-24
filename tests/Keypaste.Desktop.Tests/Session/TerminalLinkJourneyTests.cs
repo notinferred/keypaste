@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core.Install;
+using Keypaste.Core.Ipc;
 using Keypaste.Core.Linking;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Tests;
@@ -167,11 +168,14 @@ public sealed class TerminalLinkJourneyTests
     {
         using var home = new TempHome();
         using var claim = Claim(home);
-        using var listening = claim.Listen(() => Task.CompletedTask, _ => { });
+        string? unreachable = null;
+        using var listening = claim.Listen(() => Task.CompletedTask, why => unreachable = why);
         var link = FakeCliLink.At(CliLinkState.OtherCopy, linkedTo: _olderImage);
+        using var said = new StringWriter();
 
-        Assert.Equal(0, Program.Run(atLogin ? ["--background"] : [], home.Path, link, NoSecondApp, TextWriter.Null, Wait));
+        var exit = Program.Run(atLogin ? ["--background"] : [], home.Path, link, NoSecondApp, said, Wait);
 
+        Assert.True(exit == 0, $"the second start returned {exit} and said \"{said.ToString().Trim()}\"; {Listener(claim, unreachable)}; requests that had arrived: {claim.Requests}");
         Assert.Equal(atLogin ? 0 : 1, claim.Requests);
         Assert.Equal(1, link.KeepCurrents);
     }
@@ -234,6 +238,12 @@ public sealed class TerminalLinkJourneyTests
 
     private static int NoSecondApp(AppClaim _) =>
         throw new InvalidOperationException("a start ran a second app beside the running one");
+
+    // Asked once a start has failed, since a listener can also close after it opened.
+    private static string Listener(AppClaim claim, string? unreachable) =>
+        unreachable is not null ? $"the running app's listener failed: {unreachable}"
+        : ApproverEndpoint.MayListen(claim.Endpoint) ? "the running app's listener was open"
+        : "the running app's listener was not open";
 
     private static AppClaim Claim(TempHome home)
     {
