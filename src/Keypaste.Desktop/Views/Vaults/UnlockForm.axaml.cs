@@ -95,8 +95,8 @@ internal sealed partial class UnlockForm : UserControl
 
     /// <summary>
     /// Puts the keyboard in the field the form shows now, unless the field sleeps until the person presses Unlock (THREATS.md T-7). While another
-    /// of keypaste's windows, or a sheet, is over the form it waits until that closes or the person comes to the form's own window: one element has the focus in all of keypaste's windows, so
-    /// what is typed there would land in the password.
+    /// of keypaste's windows, or a sheet, is over the form it waits until that closes or the person comes to the form's own window: one element
+    /// has the focus in all of keypaste's windows, so what is typed there would land in the password.
     /// </summary>
     internal void FocusForm()
     {

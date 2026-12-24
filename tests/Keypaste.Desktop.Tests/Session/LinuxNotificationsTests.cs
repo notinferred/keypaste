@@ -112,6 +112,41 @@ public sealed class LinuxNotificationsTests
         Assert.Equal(["default", "Open Settings", "press", "Open Settings"], notified.Actions);
     }
 
+    /// <summary>A session bus that drops takes one post with it at most: the next connects to the one that came back, and its press is heard.</summary>
+    [Fact]
+    public async Task A_bus_that_came_back_takes_the_next_notice_and_its_press()
+    {
+        var socket = Path.Combine(Path.GetTempPath(), $"kp-bus-{Guid.NewGuid():N}");
+        var bus = PrivateBus.Start(socket);
+        var server = await FakeServer.StartAsync(bus.Address, ["actions"]);
+
+        try
+        {
+            using var notifications = new LinuxNotifications($"unix:path={socket}");
+            using var pressed = new SemaphoreSlim(0);
+            Assert.NotNull(await notifications.PostAsync(SystemNotice.BrowserTaken, () => { }).WaitAsync(_wait, Token));
+
+            server.Dispose();
+            bus.Dispose();
+            bus = PrivateBus.Start(socket);
+            server = await FakeServer.StartAsync(bus.Address, ["actions"]);
+
+            if (await notifications.PostAsync(SystemNotice.BrowserTaken, () => pressed.Release()).WaitAsync(_wait, Token) is null)
+            {
+                Assert.NotNull(await notifications.PostAsync(SystemNotice.BrowserTaken, () => pressed.Release()).WaitAsync(_wait, Token));
+            }
+
+            server.Invoke(server.Notified[^1].Id);
+            Assert.True(await pressed.WaitAsync(_wait, Token), "a press on the bus that came back never reached keypaste");
+        }
+        finally
+        {
+            server.Dispose();
+            bus.Dispose();
+            File.Delete(socket);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
