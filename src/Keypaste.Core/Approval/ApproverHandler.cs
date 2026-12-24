@@ -769,8 +769,8 @@ public sealed partial class ApproverHandler
     /// </summary>
     /// <remarks>
     /// Only the items the agent can see whose field is not Blocked are offered, so one it cannot get is never shown to be
-    /// there; when that leaves one, the request is decided as one naming it. Of those, the ones
-    /// that hold the field are put to the person. Exactly the picked item's field is read, by its UUID, once the person allows it.
+    /// there; when that leaves one, the request is decided as one naming it. Of those,
+    /// the ones that hold the field are put to the person. Exactly the picked item's field is read, by its UUID, once the person allows it.
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
         CredentialRequest request,

@@ -82,7 +82,8 @@ public interface ICredentialSource
     /// <exception cref="ArgumentNullException"><paramref name="entryArgument"/> is null.</exception>
     /// <remarks>
     /// An argument shaped like a handle (<see cref="EntryHandle.Classify"/>) is only ever tried as one, so an item titled
-    /// like a handle is never reached by that title. An argument matching more than one entry is <see cref="CredentialFailure.Ambiguous"/>. A name read from a vault carries its
+    /// like a handle is never reached by that title. An argument matching more than one entry is
+    /// <see cref="CredentialFailure.Ambiguous"/>. A name read from a vault carries its
     /// UUID, so what follows reaches that entry and never another of its name.
     /// </remarks>
     bool TryResolve(

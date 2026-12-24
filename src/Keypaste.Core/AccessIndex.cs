@@ -128,7 +128,8 @@ public static class AccessIndex
     /// <returns>
     /// The page, how many matched and how many of those come before it. With <see cref="AccessQuery.After"/> it starts just after that item
     /// wherever it stands now, but never later than <see cref="AccessQuery.Skip"/>, and at the first match when the item no longer matches:
-    /// a vault that changed between two pages may show an item again and never passes one over in silence. The order is <see cref="AccessMatch.Rank"/>'s: a field of exactly that name, then the exact host, then every word
+    /// so an item removed or added between two pages may show one again and never makes the page pass one over; only an item that itself
+    /// moved ahead of the last one shown is not on it. The order is <see cref="AccessMatch.Rank"/>'s: a field of exactly that name, then the exact host, then every word
     /// in the title, then the same site, then every word in its other names; within each, the host above its site, then the text's score
     /// (<see cref="SearchMatcher"/>), then how much each shares with the related item, then group, title and UUID ordinally, so asking again
     /// gives the same order. A host that does not parse, or a handle no entry or more than one has, matches nothing; a project matches its

@@ -131,6 +131,32 @@ public sealed class ItemHandleTests : IDisposable
         Assert.Equal("planted-password", (await AskAsync(await HandleOf("planted"))).Value);
     }
 
+    /// <summary>A damaged file can hold one UUID twice, and then its handle names neither item rather than either.</summary>
+    [Fact]
+    public async Task A_handle_two_items_hold_is_refused_and_no_person_is_asked_to_pick()
+    {
+        var path = Path.Combine(_directory, "damaged.kdbx");
+        using (var written = ClaimedVault.Create(path, EnvStoreTests.MasterPassword))
+        {
+            written.AddEntry(new VaultEntry { GroupPath = "services", Title = "Mail", Password = "first-password" });
+            written.Save();
+        }
+
+        ForeignEdit.CloneKeepingItsUuid(path, EnvStoreTests.MasterPassword, "Mail", "Twin", "second-password");
+        using var damaged = ClaimedVault.Open(path, EnvStoreTests.MasterPassword);
+        var handler = new ApproverHandler(new VaultCredentialSource(() => damaged), new VaultEntryNameLister(() => damaged), _fixture.Gate, _fixture.Rules);
+        var handles = (await handler.ListAsync(new NamesRequest(["**"]), "conn-1", Token)).Names.Select(entry => EntryHandle.For(entry.Name)).ToList();
+
+        var reply = await handler.RequestAsync(Request(handles[0], "password", "**"), "conn-1", Token);
+        var related = await handler.FindAsync(new FindRequest(["**"], null, null, null, handles[0]), "conn-1", Token);
+
+        Assert.Equal(2, handles.Count);
+        Assert.Single(handles.Distinct());
+        Assert.Equal((AuditMethod.OutOfScope, null), (reply.Method, reply.Value));
+        Assert.Empty(related.Found);
+        Assert.Equal(0, _fixture.Channel.Asked);
+    }
+
     /// <summary>The path two items share still goes to the person, who can tell them apart.</summary>
     [Fact]
     public async Task A_path_two_items_answer_to_is_still_the_person_s_to_pick()
