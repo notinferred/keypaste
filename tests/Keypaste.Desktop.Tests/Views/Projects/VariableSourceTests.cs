@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
@@ -58,6 +59,33 @@ public sealed class VariableSourceTests
         Row(project, "MAIL_KEY").Open!.Execute(null);
         shell.Settle();
         Assert.Equal("Resend", Assert.IsType<EntriesViewModel>(shell.Shell.Content).Detail?.Title);
+    });
+
+    /// <summary>The row's Reveal, Copy and ⋯ stand 4 apart, as an item's do, and stay where they are while Reveal says Hide.</summary>
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(720, 520)]
+    public Task The_rows_buttons_stand_4_apart_and_keep_their_places_while_the_value_shows(double width, double height) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-variable-buttons-", Seed);
+        shell.OpenProject();
+        (shell.Window.Width, shell.Window.Height) = (width, height);
+        shell.Settle();
+        var value = shell.Window.GetVisualDescendants().OfType<CopyableValue>().Single(found => found is { Name: "CopyVariable", IsEffectivelyVisible: true, Subject: "RESEND_API_KEY" });
+        var masked = Drawn();
+        value.RevealToggle.Toggle();
+        var shown = Drawn();
+
+        Assert.Equal(masked, shown);
+        Assert.All(masked.Zip(masked.Skip(1)), pair => Assert.Equal(4, pair.Second.X - pair.First.Right, 0.5));
+
+        Rect[] Drawn()
+        {
+            shell.Hover(value);
+            shell.Frame();
+            var more = value.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "VariableMore");
+            return [.. new[] { value.RevealToggle, value.CopyButton, more }.Select(button => new Rect(button.TranslatePoint(default, shell.Window)!.Value, button.Bounds.Size))];
+        }
     });
 
     [Fact]
