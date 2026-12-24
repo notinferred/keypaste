@@ -2363,6 +2363,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         if (merged.Merged)
         {
+            _finderIsStale = true;
             var shown = ReadsVault(session);
 
             if (shown)
@@ -2731,6 +2732,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _updatedAt.Remove(session);
+        _finderIsStale = true;
         Count(session);
         ReadVaultStatus();
     });

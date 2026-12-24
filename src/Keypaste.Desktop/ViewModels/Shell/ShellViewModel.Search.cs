@@ -11,6 +11,9 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 {
     private SearchBarViewModel? _searchBar;
     private EntriesViewModel? _finder;
+
+    // An edit or a merge since the finder read its vaults, which it reads again only when the search next asks.
+    private bool _finderIsStale;
     private SearchScope _finderScope;
     private IReadOnlyList<AppVaultSession> _finderVaults = [];
     private (ItemPlace, string?, string?) _finderPlace;
@@ -112,7 +115,7 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
     ItemPlace? ISearchBarHost.SpanningPlace => _allAccounts ? _place : null;
 
-    bool ISearchBarHost.OnlyOtherVaultsOpen => _allAccounts && _itemsVault.IsLocked && UnlockedSections.Count > 0;
+    bool ISearchBarHost.OnlyOtherVaultsOpen => _itemsVault.IsLocked && UnlockedSections.Count > 0;
 
     private string PlaceName() => _place switch
     {
@@ -177,11 +180,18 @@ internal sealed partial class ShellViewModel : ISearchBarHost
 
         if (_finder is not null && _finderScope == scope && _finderPlace == place && _finderVaults.SequenceEqual(vaults.Select(vault => vault.Session)))
         {
+            if (_finderIsStale)
+            {
+                _finderIsStale = false;
+                _finder.Reload();
+            }
+
             return _finder;
         }
 
         _finder?.Dispose();
         _finder = null;
+        _finderIsStale = false;
         _finderScope = scope;
         _finderPlace = place;
         _finderVaults = [.. vaults.Select(vault => vault.Session)];

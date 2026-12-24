@@ -14,6 +14,7 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Search;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Search;
@@ -240,6 +241,30 @@ public sealed class SearchBarTests
 
         Assert.False(shell.Named<Button>("SearchEveryVault").IsEffectivelyVisible);
         Assert.Same(shell.Named<Button>("ClearSearch"), shell.Window.FocusManager!.GetFocusedElement());
+    });
+
+    /// <summary>The window's hidden live text keeps no name of an item whose vault has gone, once the field is left.</summary>
+    [Fact]
+    public Task The_live_text_lets_go_of_a_gone_vaults_item() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-live-", secondVault: "acme");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var bar = shell.Shell.SearchBar;
+        bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+        shell.Named<TextBox>(ShellView.SearchName).Focus();
+        bar.Text = "example";
+        bar.MoveActive(1);
+        RenderedShell.Drain();
+        var live = shell.Window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live"));
+        Assert.Contains("example", live.Text, StringComparison.Ordinal);
+
+        shell.Named<Button>("SortMenu").Focus();
+        RenderedShell.Drain();
+        Assert.False(bar.IsFocused);
+        Assert.Contains("example", live.Text, StringComparison.Ordinal);
+        shell.Shell.CloseVault(shell.Shell.Account.Vaults.Single(vault => vault.Title == "acme"));
+        RenderedShell.Drain();
+        Assert.DoesNotContain("example", live.Text ?? string.Empty, StringComparison.Ordinal);
     });
 
     /// <summary>A kind chosen from the list's menu can be why a search finds nothing, so the menu stays to lift it and the words stay typed.</summary>
