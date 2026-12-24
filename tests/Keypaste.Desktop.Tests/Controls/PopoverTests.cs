@@ -193,6 +193,33 @@ public sealed class PopoverTests
             menu.Hide();
         }));
 
+    /// <summary>A menu that marks the choice in effect starts on it, whether its rows are its own or a list's, so one row alone is lit; any other starts at its top.</summary>
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    public Task A_menu_starts_on_the_choice_in_effect(bool fromAList, int? chosen) => HeadlessSession.On(() =>
+        AtEverySpot(100, (window, button, spot) =>
+        {
+            var menu = new ButtonMenu();
+            var rows = Enumerable.Range(0, 4).Select(index => new MenuItem { Header = $"Choice {index}", ToggleType = MenuItemToggleType.CheckBox, IsChecked = index == chosen }).ToList();
+
+            if (fromAList)
+            {
+                menu.ItemsSource = rows;
+            }
+            else
+            {
+                rows.ForEach(row => menu.Items.Add(row));
+            }
+
+            menu.ShowAt(button);
+            WindowInput.Drain();
+            Assert.Equal([rows[chosen ?? 0]], rows.Where(row => row.IsSelected || row.IsFocused));
+            menu.Hide();
+        }));
+
     public static TheoryData<PlacementMode, int> PlacementsAndZooms()
     {
         var cases = new TheoryData<PlacementMode, int>();

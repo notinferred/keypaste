@@ -313,6 +313,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 - **Agents in projects:** While an agent has access to one of a project's items, the project carries the agent mark in the sidebar, as the item does in its list, so the access can be seen when only the project is listed. In a narrow window, the sidebar's Projects icon carries it.
 - **Search's places:** The title bar's search left an empty gap before its placeholder while a folder was open, and the headings in its dropdown stood far to the right of their rows. Both start where they should everywhere.
 - **Security's cards:** A finding of several lines, such as a key left in notes, touched the edges of its card. It has room above and below again.
+- **Menus of choices:** A menu that marks the choice in effect, such as the vault menu, opened with its first row lit too. It starts on the choice.
 - **A scroll bar with nothing below:** An item's pane could scroll by a few pixels though all of it was in view. It scrolls only when there is more.
 - **A password shared by thousands of items:** Unlocking and Security slowed down with the square of the items sharing one password. A vault where 3,000 items share one now unlocks as quickly as one where every password differs.
 - **A folder that holds Trash:** When another KeePass app keeps the vault's Trash inside a folder, deleting that folder is refused with "This folder holds the vault's Trash, so it can't be deleted." It said before that keypaste keeps the name for itself.
