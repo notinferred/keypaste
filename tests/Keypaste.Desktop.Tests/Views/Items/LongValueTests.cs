@@ -163,6 +163,10 @@ public sealed class LongValueTests
         detail.EditCommand.Press();
         shell.Settle();
         var key = EditedRow(shell, "Signing key").GetVisualDescendants().OfType<SecretEditor>().Single(part => part.IsEffectivelyVisible);
+
+        // Edit's own dots go as the window comes to the front, which alone would lay the value out again.
+        key.SetCurrentValue(SecretEditor.MaskedProperty, false);
+        shell.Settle();
         Assert.False(key.ShowsValue);
         Assert.Equal(_line, key.Bounds.Height, 1);
 
