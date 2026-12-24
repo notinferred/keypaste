@@ -541,7 +541,10 @@ public sealed partial class SessionAuthority : IApproverHandler
                 reply.Session,
                 VaultNamed(request.Vault),
                 reply.Item,
-                reply.Typed) with { Decided = reply.Decided });
+                reply.Typed) with
+            {
+                Decided = reply.Decided,
+            });
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var lifetime, out var refusal))
         {
@@ -1513,7 +1516,11 @@ public sealed partial class SessionAuthority : IApproverHandler
                 request.Exposure,
                 reply.Session,
                 VaultNamed(request.Vault),
-                reply.Typed) with { Items = reply.Items, Decided = reply.Decided });
+                reply.Typed) with
+            {
+                Items = reply.Items,
+                Decided = reply.Decided,
+            });
 
         if (!TryAdmit(request.Vault, request.Session, connectionId, out var admitted, out var refusal))
         {

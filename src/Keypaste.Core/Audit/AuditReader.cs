@@ -621,7 +621,7 @@ public static class AuditReader
     }
 
     /// <summary>The items' IDs a line lists; a text that is no item's UUID is dropped, and one that repeats across lines is kept once.</summary>
-    private static IReadOnlyList<string> Items(JsonElement parent, Dictionary<string, string> sanitized)
+    private static List<string> Items(JsonElement parent, Dictionary<string, string> sanitized)
     {
         if (!parent.TryGetProperty("items", out var array) || array.ValueKind != JsonValueKind.Array)
         {
