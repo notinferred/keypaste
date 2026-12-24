@@ -27,10 +27,10 @@ namespace Keypaste.Core.Ownership;
 /// <param name="locked">The names of the vaults open in this process and locked now, or null for an owner that holds one vault alone.</param>
 /// <param name="show">
 /// Brings keypaste forward for what the person pressed in a page's list, on whichever thread asked: what was pressed, the vault the
-/// list named, a locked one for an unlock or the site's for a new login, and what a new login starts with; null in an owner with no
-/// window, which refuses it.
+/// list named, a locked one for an unlock or the site's for a new login, and what a new login starts with. It answers null once shown,
+/// or why not. Null in an owner with no window, which refuses it.
 /// </param>
-public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<PairingVault>>? unlocked = null, Func<IReadOnlyList<string>>? locked = null, Action<BrowserShow, string, NewLoginPage, string>? show = null)
+public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<PairingVault>>? unlocked = null, Func<IReadOnlyList<string>>? locked = null, Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? show = null)
 {
     /// <summary>How long the first refusal holds the next request to pair back.</summary>
     public static readonly TimeSpan FirstHoldBack = TimeSpan.FromMinutes(1);
@@ -67,7 +67,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Dictionary<string, ContinuedFill> _continued = new(StringComparer.Ordinal);
     private readonly Func<IReadOnlyList<PairingVault>> _unlocked = unlocked ?? (() => []);
     private readonly Func<IReadOnlyList<string>> _locked = locked ?? (() => []);
-    private readonly Action<BrowserShow, string, NewLoginPage, string>? _show = show;
+    private readonly Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? _show = show;
     private readonly List<SessionBrowsers> _serving = [];
     private readonly Lock _gate = new();
     private bool _asking;
@@ -85,17 +85,10 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <param name="vault">The vault the list named, a locked one for an unlock or the site's for a new login, or empty to open the window.</param>
     /// <param name="page">What a new login starts with.</param>
     /// <param name="browser">The browser it was pressed in, which an unlock it needs is asked for by.</param>
-    /// <returns>False in an owner with no window, which refuses it.</returns>
-    public bool Show(BrowserShow what, string vault, NewLoginPage page, string browser)
-    {
-        if (_show is not { } show)
-        {
-            return false;
-        }
-
-        show(what, vault, page, browser);
-        return true;
-    }
+    /// <param name="cancellationToken">Stops waiting for the answer.</param>
+    /// <returns>Null once shown, or keypaste's own words for why not.</returns>
+    public Task<string?> ShowAsync(BrowserShow what, string vault, NewLoginPage page, string browser, CancellationToken cancellationToken) =>
+        _show is { } show ? show(what, vault, page, browser, cancellationToken) : Task.FromResult<string?>("this keypaste has no window to show");
 
     /// <summary>When the pairing was last paired or checked here, or null when it has not been since this process started.</summary>
     /// <param name="pairing">The pairing's name.</param>
@@ -1079,19 +1072,18 @@ public sealed class SessionBrowsers : IBrowserRequests
 
     /// <inheritdoc/>
     /// <remarks>Releases nothing and is not recorded, except an unlock it needs that is refused or left to expire; an owner with no window refuses it.</remarks>
-    public ValueTask<BrowserReply> ShowAsync(BrowserShowRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+    public async ValueTask<BrowserReply> ShowAsync(BrowserShowRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var shown = _pairings.Show(
+        var refusal = await _pairings.ShowAsync(
             request.What,
             request.What == BrowserShow.Open ? string.Empty : request.VaultName,
             request.What == BrowserShow.NewLogin ? NewLoginPage.Of(request.Url) : NewLoginPage.None,
-            browser.Browser);
+            browser.Browser,
+            cancellationToken).ConfigureAwait(false);
 
-        return ValueTask.FromResult(shown
-            ? new BrowserReply(BrowserOutcome.Done, string.Empty)
-            : new BrowserReply(BrowserOutcome.Refused, "this keypaste has no window to show"));
+        return refusal is null ? new BrowserReply(BrowserOutcome.Done, string.Empty) : new BrowserReply(BrowserOutcome.Refused, refusal);
     }
 
     /// <inheritdoc/>

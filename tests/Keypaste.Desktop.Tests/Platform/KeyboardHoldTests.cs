@@ -31,7 +31,7 @@ public sealed class KeyboardHoldTests
     {
         WindowInput.Deactivate(main);
         keyboard.Gives = false;
-        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "test", NewLoginPage.None, "Chrome"));
+        _ = app.Vaults!.Pairings.ShowAsync(BrowserShow.Unlock, "test", NewLoginPage.None, "Chrome", CancellationToken.None);
         main.Activate();
         WindowInput.Drain();
         clock.Advance(TimeSpan.FromSeconds(3));
@@ -212,7 +212,7 @@ public sealed class KeyboardHoldTests
         await ClosingTheMainWindowTests.Until(() => main.FindControl<ContentControl>("Root")!.Content is ShellView);
         WindowInput.Deactivate(main);
         keyboard.Gives = false;
-        Assert.True(app.Vaults!.Pairings.Show(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        _ = app.Vaults!.Pairings.ShowAsync(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login"), "Chrome", CancellationToken.None);
         await ClosingTheMainWindowTests.Until(() => Named<TextBox>(main, "NewItemTitle") is not null);
         main.Activate();
         await ClosingTheMainWindowTests.Until(() => main.IsActive && Named<TextBox>(main, "NewItemTitle") is { IsKeyboardFocusWithin: true });

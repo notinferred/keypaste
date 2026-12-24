@@ -45,7 +45,7 @@ public sealed class BrowserHandBackTests
             Assert.Equal(0, hidden);
 
             await LockAsync(app, main);
-            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
+            _ = app.Vaults!.Pairings.ShowAsync(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome", CancellationToken.None);
             AskedShown(main, vault);
             await UnlockOnScreenAsync(main, vault, offer: false);
             await ClosingTheMainWindowTests.Until(() => hidden == 1);
@@ -53,7 +53,7 @@ public sealed class BrowserHandBackTests
 
             // Brought forward by the person after the browser's ask, the window is theirs again.
             await LockAsync(app, main);
-            Assert.True(app.Vaults.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
+            _ = app.Vaults.Pairings.ShowAsync(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome", CancellationToken.None);
             AskedShown(main, vault);
             app.OpenWindowAtPersonsAct();
             await UnlockOnScreenAsync(main, vault, offer: false);
@@ -84,7 +84,7 @@ public sealed class BrowserHandBackTests
             await ClosingTheMainWindowTests.Until(() => Root(main) is ShellView);
             Assert.True(app.Authority!.Session.KeepsQuickUnlock);
             await LockAsync(app, main);
-            Assert.True(app.Vaults!.Pairings.Show(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome"));
+            _ = app.Vaults!.Pairings.ShowAsync(BrowserShow.Unlock, "agents", NewLoginPage.None, "Chrome", CancellationToken.None);
 
             await ClosingTheMainWindowTests.Until(() => app.Authority.Session.IsUnlocked);
             await ClosingTheMainWindowTests.Until(() => !main.IsVisible);
@@ -128,7 +128,7 @@ public sealed class BrowserHandBackTests
             Drain();
             Assert.Equal(0, hidden);
 
-            Assert.True(vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome"));
+            _ = vaults.Pairings.ShowAsync(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome", CancellationToken.None);
             var shell = Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(Root(main)).DataContext);
             Drain();
             var form = Assert.IsType<LockedVaultViewModel>(shell.Content).Unlock;

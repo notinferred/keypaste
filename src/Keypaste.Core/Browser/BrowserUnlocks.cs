@@ -74,6 +74,8 @@ public sealed class BrowserUnlocks
     /// <summary>The longest a refusal holds the next browser's request back.</summary>
     public static readonly TimeSpan LongestHoldBack = TimeSpan.FromHours(1);
 
+    private const string _heldBack = "an unlock for a browser was cancelled or left unanswered a moment ago; ask again later";
+
     private readonly BrowserPairings _pairings;
     private readonly TimeProvider _clock;
     private readonly Func<bool> _everyVaultLocked;
@@ -148,7 +150,7 @@ public sealed class BrowserUnlocks
 
             if (IsHeldBack(now))
             {
-                refusal = "an unlock for a browser was cancelled or left unanswered a moment ago; ask again later";
+                refusal = _heldBack;
                 return null;
             }
 
@@ -169,10 +171,12 @@ public sealed class BrowserUnlocks
     /// <param name="browser">The browser.</param>
     /// <param name="vault">The locked vault.</param>
     /// <param name="asked">What was pressed, starting with its verb.</param>
+    /// <param name="refusal">keypaste's own words for why it was not held, or empty.</param>
     /// <returns>The request's token, or null while a refusal or an expiry holds a browser's requests back, or the list is full.</returns>
-    public string? TryAsk(string browser, VaultIdentity vault, string asked)
+    public string? TryAsk(string browser, VaultIdentity vault, string asked, out string refusal)
     {
         ArgumentNullException.ThrowIfNull(vault);
+        refusal = string.Empty;
 
         lock (_gate)
         {
@@ -181,7 +185,13 @@ public sealed class BrowserUnlocks
                 return same.Token;
             }
 
-            return IsHeldBack(_clock.GetUtcNow()) ? null : Waiting.TryAdd(UnlockWaitKind.Browser, browser, vault, asked, out _)?.Token;
+            if (IsHeldBack(_clock.GetUtcNow()))
+            {
+                refusal = _heldBack;
+                return null;
+            }
+
+            return Waiting.TryAdd(UnlockWaitKind.Browser, browser, vault, asked, out refusal)?.Token;
         }
     }
 

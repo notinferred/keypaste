@@ -101,10 +101,13 @@ internal sealed class WaitingList : IDisposable
     /// <param name="browser">The browser.</param>
     /// <param name="vault">The locked vault's path.</param>
     /// <param name="asked">What it asked, starting with its verb.</param>
+    /// <param name="refusal">keypaste's own words for why it isn't held, or empty.</param>
     /// <returns>The request's token, or null where it isn't held, as for a while after the person refused one.</returns>
-    internal string? AddFromBrowser(string browser, string vault, string asked)
+    internal string? AddFromBrowser(string browser, string vault, string asked, out string refusal)
     {
-        if (BrowserUnlocks?.TryAsk(browser, VaultIdentity.Of(Home, vault), asked) is not { } token)
+        refusal = string.Empty;
+
+        if (BrowserUnlocks?.TryAsk(browser, VaultIdentity.Of(Home, vault), asked, out refusal) is not { } token)
         {
             return null;
         }

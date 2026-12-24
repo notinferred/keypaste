@@ -48,14 +48,14 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     /// <param name="serve">Composes the authority serving a session, sharing <see cref="Turns"/> and <see cref="KeysBesides"/>.</param>
     /// <param name="preferences">The preferences whose idle timeout every vault follows as it changes, or null.</param>
     /// <param name="turns">The one prompt queue every open vault's gate takes its turn from, which the prompt on screen counts behind it, or null for one of its own.</param>
-    /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.Show"/> says, or null where nothing has a window.</param>
+    /// <param name="showForBrowser">Brings keypaste forward for what the person pressed in a page's list, as <see cref="OwnerPairings.ShowAsync"/> says, or null where nothing has a window.</param>
     internal OpenVaults(
         AppVaultSession inView,
         Func<AppVaultSession> newSession,
         Func<OpenVaults, AppVaultSession, AppAuthority> serve,
         DesktopPreferences? preferences = null,
         PromptTurns? turns = null,
-        Action<BrowserShow, string, NewLoginPage, string>? showForBrowser = null)
+        Func<BrowserShow, string, NewLoginPage, string, CancellationToken, Task<string?>>? showForBrowser = null)
     {
         ArgumentNullException.ThrowIfNull(inView);
         ArgumentNullException.ThrowIfNull(newSession);

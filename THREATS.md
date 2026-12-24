@@ -1079,7 +1079,7 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 - A fill still needs the pick in keypaste's list. A save or update still needs the person's answer.
 - One such request is held at a time; another is refused while it waits.
 - It expires after 45 seconds. Unreleased: closing the card, or the window where that asks, refuses it. Cancelling Touch ID or Windows Hello doesn't, because "Use Password…" in the system's prompt arrives as the same cancel: the card stays with the keyboard, its password box ready. In 1.0.2 the cancel refuses it.
-- A refusal or an expiry holds the next request back, Unlock… and New login… in keypaste's list on a page included, and nothing is asked meanwhile, Touch ID and Windows Hello neither. What was to follow the unlock ends with its request, so it never opens at a later unlock. The request is logged as any other.
+- A refusal or an expiry holds the next request back, Unlock… and New login… in keypaste's list on a page included, and nothing is asked meanwhile, Touch ID and Windows Hello neither; keypaste answers the browser with the reason. What was to follow the unlock ends with its request, so it never opens at a later unlock. The request is logged as any other.
 - After the unlock on the card, the keyboard goes back to the browser; after one in the window, keypaste hands back to the browser unless another request waited beside it.
 
 **Limit.** Whoever holds a pairing's key can put keypaste's unlock card in front of the person at any time. A page can draw a fake unlock in the page; keypaste never asks there, which only the person can tell. Unlocking for a browser opens the vault for every agent and browser, not only that request.

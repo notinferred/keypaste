@@ -890,6 +890,20 @@ public sealed class RelayTests
     }
 
     [Fact]
+    public async Task Open_keypaste_the_owner_refuses_is_answered_with_its_reason()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        await CheckAsync(rig, Key());
+        rig.Owner.ShowReply = new BrowserReply(BrowserOutcome.Refused, "ask again later");
+
+        var answer = await rig.Browser.RequestAsync("open-keypaste", new JsonObject { ["what"] = "unlock", ["vault"] = "Acme", ["url"] = string.Empty }, Token);
+
+        Assert.Null(answer.Message);
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Equal("ask again later", (string?)answer.Reply["error"]);
+    }
+
+    [Fact]
     public async Task A_fill_before_a_check_is_answered_with_error_8_and_reaches_no_owner()
     {
         await using var rig = await RelayRig.KeyedAsync();
