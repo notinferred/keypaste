@@ -40,11 +40,8 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
     /// <summary>How often a read that can be withdrawn looks for a key, and so how soon it notices a withdrawal.</summary>
     internal static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-    /// <summary>How soon after Return the next key of a paste comes, since a terminal hands a long one on in parts.</summary>
-    private static readonly TimeSpan _pasteGap = TimeSpan.FromMilliseconds(100);
-
-    /// <summary>How long a paste being discarded must have stopped before it counts as over.</summary>
-    private static readonly TimeSpan _pasteEnd = TimeSpan.FromMilliseconds(300);
+    /// <summary>How long no key may come before a paste counts as over, since a slow connection hands one on in parts.</summary>
+    private static readonly TimeSpan _pasteGap = TimeSpan.FromMilliseconds(300);
 
     private static readonly UTF8Encoding _strictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -229,7 +226,7 @@ internal sealed class ConsoleSecretPrompt : ISecretPrompt
             return false;
         }
 
-        while (KeyComesWithin(_pasteEnd))
+        while (KeyComesWithin(_pasteGap))
         {
             _readKey();
         }

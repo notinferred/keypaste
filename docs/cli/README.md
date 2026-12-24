@@ -37,7 +37,7 @@ A private key gets the type `private-key`, which keypaste never gives to a comma
 - A type shown on one line, such as `text` or `url`, takes no value of several lines. A new field or variable gets a guessed type that keeps them.
 - keypaste only reads the file, which still holds the secret afterwards.
 
-Standard input gives one line of UTF-8 for each value, after the master password when the vault isn't open in the app; other bytes are refused, and a byte order mark is left out. When it holds more, `set`, `project set`, `share`, `init` and `unlock-methods` save nothing and exit 1, so a value is never cut to its first line. The same holds for several lines pasted at a prompt, and none of them reaches your shell. An input left open and silent for two seconds counts as finished.
+Standard input gives one line of UTF-8 for each value, after the master password when the vault isn't open in the app; other bytes are refused, and a byte order mark is left out. When it holds more, `set`, `project set`, `share`, `init` and `unlock-methods` save nothing and exit 1, so a value is never cut to its first line. The same holds for several lines pasted at a prompt, and none of them reaches your shell. A paste that pauses for more than 300 ms after a line, as over a slow connection, can still save that line and leave the rest to your shell. An input left open and silent for two seconds counts as finished.
 
 ## Projects
 

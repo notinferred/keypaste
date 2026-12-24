@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using Keypaste.Cli.Prompting;
@@ -279,6 +280,36 @@ public sealed class ConsoleSecretPromptTests
             Assert.Equal(SecretProblem.SeveralLines, problem);
             Assert.Equal(0, left);
         }
+    }
+
+    /// <summary>A paste whose next line comes 200 ms after the first, as over a slow connection, is still one paste.</summary>
+    [Fact]
+    public void Interactive_ANewSecret_PastedWithAPauseAfterItsFirstLine_IsRefused()
+    {
+        using var prompts = new StringWriter(CultureInfo.InvariantCulture);
+        var keys = new Queue<char>("first\rsecond\r");
+        var returned = 0L;
+
+        bool Available() => keys.Count > 0 && Stopwatch.GetElapsedTime(returned) >= TimeSpan.FromMilliseconds(200);
+
+        ConsoleKeyInfo Next()
+        {
+            var next = keys.Dequeue();
+
+            if (next == '\r' && returned == 0)
+            {
+                returned = Stopwatch.GetTimestamp();
+            }
+
+            return Key(next);
+        }
+
+        var prompt = new ConsoleSecretPrompt(prompts, Next, Available, () => false, null);
+        using var secret = prompt.ReadNewSecret("Value: ", out var problem);
+
+        Assert.Null(secret);
+        Assert.Equal(SecretProblem.SeveralLines, problem);
+        Assert.Empty(keys);
     }
 
     [Theory]
