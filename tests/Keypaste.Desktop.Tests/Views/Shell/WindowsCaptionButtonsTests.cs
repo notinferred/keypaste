@@ -50,6 +50,7 @@ public sealed class WindowsCaptionButtonsTests
             {
                 var bounds = InHost(Part(host, name), host);
                 Assert.Equal(0, bounds.Top);
+                AssertMuted(Part(host, name));
                 Assert.Equal(bar, bounds.Height);
             }
 
@@ -87,6 +88,11 @@ public sealed class WindowsCaptionButtonsTests
                 Assert.Equal((LinuxCaptionButtons.Size, LinuxCaptionButtons.Size), (bounds.Width, bounds.Height));
                 Assert.Equal((WindowChrome.TitleBarHeight - LinuxCaptionButtons.Size) / 2, bounds.Top, 0.5);
                 Assert.Equal(new CornerRadius(LinuxCaptionButtons.Size / 2), button.CornerRadius);
+                AssertMuted(button);
+                var circle = button.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First();
+                Assert.True(button.TryFindResource("KpFillControl", button.ActualThemeVariant, out var fill));
+                Assert.Equal(((Avalonia.Media.ISolidColorBrush)fill!).Color, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(circle.Background).Color);
+                Assert.Equal(new CornerRadius(LinuxCaptionButtons.Size / 2), circle.CornerRadius);
             }
 
             Assert.Equal(LinuxCaptionButtons.Gap, InHost(buttons[1], host).Left - InHost(buttons[0], host).Right, 0.5);
@@ -125,6 +131,13 @@ public sealed class WindowsCaptionButtonsTests
         var host = DrawnDecorations.Show(window, zoom, state);
         DrawnFrame.Capture(window);
         return (window, host);
+    }
+
+    // The signs are in the colour of the title bar's other buttons.
+    private static void AssertMuted(Button button)
+    {
+        Assert.True(button.TryFindResource("KpMuted", button.ActualThemeVariant, out var muted));
+        Assert.Equal(((Avalonia.Media.ISolidColorBrush)muted!).Color, ((Avalonia.Media.ISolidColorBrush)button.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Fill!).Color);
     }
 
     private static Button Part(Visual host, string name) =>

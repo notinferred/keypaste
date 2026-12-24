@@ -62,7 +62,7 @@
   <data name="Choose" xml:space="preserve"><value>Choose…</value></data>
   <data name="ChooseAFileToAttach" xml:space="preserve"><value>Choose a file to attach</value></data>
   <data name="ChooseAKeyFile" xml:space="preserve"><value>Choose a key file</value></data>
-  <data name="ChooseAnItemToSeeItHere" xml:space="preserve"><value>Choose an item to see it here.</value></data>
+  <data name="ChooseAnItem" xml:space="preserve"><value>Choose an item</value></data>
   <data name="ChooseAnotherFile" xml:space="preserve"><value>Choose another file…</value></data>
   <data name="ChooseKeyFile" xml:space="preserve"><value>Choose key file…</value></data>
   <data name="ChooseTheProjectsDirectory" xml:space="preserve"><value>Choose the project's folder</value></data>

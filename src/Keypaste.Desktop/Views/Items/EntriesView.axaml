@@ -530,7 +530,7 @@
         </Border>
 
         <Panel>
-        <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItemToSeeItHere}" IsVisible="{Binding ShowsPlaceholder}" />
+        <ctl:EmptyState Classes="unselected" Text="{x:Static res:Strings.ChooseAnItem}" IsVisible="{Binding ShowsPlaceholder}" />
 
       <!-- The item's pane (DX-026): its header, its rows on the pane, each a name in the 220 column and its value, the health line and Details.
            The password is dots until its eye shows it, and no binding here carries it. A click selects a value. An empty field can offer Edit, which opens every row. -->

@@ -243,7 +243,7 @@ public static class Strings
     public static string ChooseAKeyFile => Manager.GetString("ChooseAKeyFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseAProject => Manager.GetString("ChooseAProject", CultureInfo.CurrentUICulture)!;
     public static string ChooseAVaultToUnlock => Manager.GetString("ChooseAVaultToUnlock", CultureInfo.CurrentUICulture)!;
-    public static string ChooseAnItemToSeeItHere => Manager.GetString("ChooseAnItemToSeeItHere", CultureInfo.CurrentUICulture)!;
+    public static string ChooseAnItem => Manager.GetString("ChooseAnItem", CultureInfo.CurrentUICulture)!;
     public static string ChooseAnotherFile => Manager.GetString("ChooseAnotherFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseKeyFile => Manager.GetString("ChooseKeyFile", CultureInfo.CurrentUICulture)!;
     public static string ChooseReviewFile => Manager.GetString("ChooseReviewFile", CultureInfo.CurrentUICulture)!;
