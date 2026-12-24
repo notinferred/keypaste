@@ -381,49 +381,96 @@ public sealed class UninstallVerbTests : IDisposable
         Assert.EndsWith("keypaste added nothing here that needs removing. Delete the files you unpacked from keypaste's archive to finish.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
     }
 
+    /// <summary>A tool that can't be checked holds nothing back: everything else goes, and it is named last with its file and what to look for.</summary>
     [Fact]
-    public void An_AI_tool_it_could_not_check_leaves_the_removal_unfinished_and_says_which()
+    public void An_AI_tool_it_could_not_check_is_named_with_its_file_and_holds_nothing_back()
     {
-        var vsCode = McpClientCatalog.Find("vscode")!.Configuration!.PathOn(McpClientMachine.From(name => _harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform))!;
-        Directory.CreateDirectory(Path.GetDirectoryName(vsCode)!);
-        File.WriteAllText(vsCode, "{ not json");
+        var vsCode = SeedTool("vscode", "{ not json");
         _login.Entry = LoginEntry.Keypaste;
 
-        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall", "--yes"));
+        _harness.AssertExit(ExitCode.ToolsLeft, _harness.Run("uninstall", "--yes"));
 
-        Assert.Contains("keypaste uninstall: could not check VS Code: ", _harness.Err, StringComparison.Ordinal);
-        Assert.EndsWith("Not finished: keypaste couldn't check VS Code, so keypaste may still be there. Remove it by hand as keypaste's docs say, then delete the files you unpacked from keypaste's archive.", _harness.Out.TrimEnd(), StringComparison.Ordinal);
+        Assert.Contains("  AI tool          VS Code: couldn't be checked", Lines(_harness.Out));
+        Assert.StartsWith($"keypaste uninstall: could not check VS Code: {vsCode} ", Lines(_harness.Err)[^1], StringComparison.Ordinal);
+        Assert.EndsWith(". If keypaste is there, delete \"keypaste\" under \"servers\" in that file.", Lines(_harness.Err)[^1], StringComparison.Ordinal);
+        Assert.Equal("Delete the files you unpacked from keypaste's archive to finish.", Lines(_harness.Out)[^1]);
         Assert.Equal(1, _login.Disables);
         Assert.Equal("{ not json", File.ReadAllText(vsCode));
     }
 
-    /// <summary>A tool whose command doesn't start still holds keypaste, so it is listed and named as left, and the installer that ran this hears it is unfinished.</summary>
-    [Fact]
-    public void An_AI_tool_that_does_not_start_is_listed_and_leaves_the_removal_unfinished()
+    /// <summary>A tool that still holds keypaste has a code of its own, so an installer goes on past it, and the last thing said is where keypaste is.</summary>
+    [Theory]
+    [InlineData(true, "Claude Code could not be started")]
+    [InlineData(false, "its command, claude, was not found")]
+    public void An_AI_tool_keypaste_cannot_be_taken_out_of_is_named_with_its_file_and_holds_nothing_back(bool there, string reason)
     {
-        var machine = McpClientMachine.From(name => _harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform);
-        var settings = McpClientCatalog.Find("claude-code")!.Configuration!.PathOn(machine)!;
-        Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
-        File.WriteAllText(settings, _holdingKeypaste);
-        var command = Path.Combine(_harness.Environment["PATH"], OperatingSystem.IsWindows() ? "claude.exe" : "claude");
-        Directory.CreateDirectory(Path.GetDirectoryName(command)!);
-        File.WriteAllText(command, "#!/bin/sh\n");
+        var settings = SeedTool("claude-code", _holdingKeypaste);
 
-        if (!OperatingSystem.IsWindows())
+        if (there)
         {
-            File.SetUnixFileMode(command, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Plant("claude");
+        }
+        else
+        {
+            // Where a real one is installed, the uninstall finds it and the harness's runner doesn't start it.
+            var machine = McpClientMachine.From(name => _harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform).ForARemoval();
+            Assert.SkipWhen(McpClientSetup.Locate(McpClientCatalog.Find("claude-code")!, machine).Found, "this computer has Claude Code in an install folder");
         }
 
         _login.Entry = LoginEntry.Keypaste;
 
-        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall", "--yes"));
+        _harness.AssertExit(ExitCode.ToolsLeft, _harness.Run("uninstall", "--yes"));
 
-        Assert.Contains(Lines(_harness.Out), line => line.EndsWith("Claude Code", StringComparison.Ordinal));
-        Assert.Contains("Claude Code could not be started; remove it by hand", _harness.Err, StringComparison.Ordinal);
-        Assert.EndsWith("mcp remove --scope user keypaste", Assert.Single(_harness.ProcessRunner.Calls), StringComparison.Ordinal);
+        Assert.Contains(there ? "  AI tool          keypaste in Claude Code" : "  AI tool          Claude Code: still connected", Lines(_harness.Out));
+        Assert.Equal($"keypaste uninstall: Claude Code still holds keypaste: {reason}. Delete \"keypaste\" under \"mcpServers\" in {settings}.", Lines(_harness.Err)[^1]);
+        Assert.DoesNotContain("again", _harness.Err, StringComparison.Ordinal);
+        Assert.DoesNotContain("Not finished", _harness.Out, StringComparison.Ordinal);
+        Assert.Equal(there ? 1 : 0, _harness.ProcessRunner.Calls.Count);
         Assert.Equal(1, _login.Disables);
         Assert.Equal(_holdingKeypaste, File.ReadAllText(settings));
-        Assert.False(UninstalledMark.IsLeft(Home), "an unfinished removal left the mark");
+        Assert.True(UninstalledMark.IsLeft(Home), "without the mark a request could start keypaste while its installer removes it");
+    }
+
+    [Fact]
+    public void In_a_terminal_keypaste_removes_itself_and_signs_out_with_an_AI_tool_left_and_names_it_last()
+    {
+        SetUpEverything();
+        var settings = SeedTool("claude-code", _holdingKeypaste);
+        Plant("claude");
+        var removal = Removes(exitCode: 0);
+
+        _harness.AssertExit(ExitCode.ToolsLeft, _harness.Run("uninstall"));
+
+        Assert.Single(removal.Runs);
+        Assert.Equal("keypaste is removed from this computer.", Lines(_harness.Out)[^1]);
+        Assert.Equal($"keypaste uninstall: Claude Code still holds keypaste: Claude Code could not be started. Delete \"keypaste\" under \"mcpServers\" in {settings}.", Lines(_harness.Err)[^1]);
+    }
+
+    [Fact]
+    public void An_AI_tool_left_does_not_hide_that_something_else_was()
+    {
+        SetUpEverything();
+        SeedTool("claude-code", _holdingKeypaste);
+        Plant("claude");
+        _link.Answer = new CliLinkResult(CliLinkOutcome.Cancelled);
+
+        _harness.AssertExit(ExitCode.InternalError, _harness.Run("uninstall", "--yes"));
+
+        Assert.Contains("Claude Code still holds keypaste", _harness.Err, StringComparison.Ordinal);
+        Assert.StartsWith("Not finished: ", Lines(_harness.Out)[^1], StringComparison.Ordinal);
+        Assert.False(UninstalledMark.IsLeft(Home));
+    }
+
+    [Fact]
+    public void An_AI_tool_without_keypaste_is_not_mentioned_when_its_command_does_not_start()
+    {
+        SeedTool("claude-code", """{"mcpServers": {}}""");
+        Plant("claude");
+
+        _harness.AssertExit(ExitCode.Success, _harness.Run("uninstall", "--yes"));
+
+        Assert.DoesNotContain("Claude Code", _harness.Out + _harness.Err, StringComparison.Ordinal);
+        Assert.Empty(_harness.ProcessRunner.Calls);
     }
 
     [Fact]
@@ -595,6 +642,27 @@ public sealed class UninstallVerbTests : IDisposable
     private static string Chrome => OperatingSystem.IsLinux() ? "Chrome" : "Chrome and Brave";
 
     private static List<string> Lines(string text) => [.. text.TrimEnd('\n').Split('\n').Select(line => line.TrimEnd('\r'))];
+
+    private string SeedTool(string id, string settings)
+    {
+        var path = McpClientCatalog.Find(id)!.Configuration!.PathOn(McpClientMachine.From(name => _harness.Environment.GetValueOrDefault(name), McpClientMachine.CurrentPlatform))!;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, settings);
+        return path;
+    }
+
+    // A command the harness's runner finds nowhere, so it is there and doesn't start.
+    private void Plant(string command)
+    {
+        var path = Path.Combine(_harness.Environment["PATH"], OperatingSystem.IsWindows() ? command + ".exe" : command);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "#!/bin/sh\n");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 
     private string SetUpEverything()
     {

@@ -39,6 +39,35 @@ public sealed record McpClientMachine(
     Func<string, string?> Variable,
     bool LooksInInstallFolders)
 {
+    /// <summary>Folders searched for a tool's command after every other, whose <c>node</c> starts a script found there.</summary>
+    public IReadOnlyList<string> NodeFolders { get; init; } = [];
+
+    /// <summary>
+    /// The machine an uninstall looks on. Its <c>PATH</c> may be the short one Finder, Homebrew or an installer gives, so outside Windows it
+    /// also searches the tools' install folders and each version of Node nvm installed, where a terminal finds a tool npm put there.
+    /// </summary>
+    public McpClientMachine ForARemoval()
+    {
+        if (Platform == McpClientPlatform.Windows)
+        {
+            return this;
+        }
+
+        var nvm = Variable("NVM_DIR") is { Length: > 0 } set && IsAbsolute(set, Platform) ? set : Home is { } home ? Path.Combine(home, ".nvm") : null;
+        string[] versions = [];
+
+        try
+        {
+            versions = nvm is null ? [] : Directory.GetDirectories(Path.Combine(nvm, "versions", "node"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // No nvm, or one that can't be read, adds no folder.
+        }
+
+        return this with { LooksInInstallFolders = true, NodeFolders = [.. versions.Order(StringComparer.Ordinal).Select(version => Path.Combine(version, "bin"))] };
+    }
+
     /// <summary>The platform this process runs on.</summary>
     public static McpClientPlatform CurrentPlatform =>
         OperatingSystem.IsWindows() ? McpClientPlatform.Windows

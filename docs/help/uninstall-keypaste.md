@@ -17,7 +17,7 @@ If keypaste can't remove itself, it says what is left: see [By hand](#by-hand).
 
 ## What goes and what stays
 
-- **Removed:** keypaste in each AI tool, browser fill in each browser, Open at login, the `keypaste` command, `keypaste:` links, keypaste's Windows Hello or Touch ID keys, and the app.
+- **Removed:** keypaste in each AI tool, or the tool's settings file named where keypaste can't, browser fill in each browser, Open at login, the `keypaste` command, `keypaste:` links, keypaste's Windows Hello or Touch ID keys, and the app.
 - **Moved to the Trash,** or the Recycle Bin on Windows: your settings and the agents' rules, and the activity log, in one folder, unless you untick them. Empty the Trash to delete them for good.
 - **Kept if you untick it:** your settings and agent rules, or your activity log, in the `.keypaste` folder. It works again if you install keypaste later. If you keep activity for more than a year, keep both: that choice is one of the settings.
 - **Kept:** your vaults and their backups, your key files, your keypaste account, which this computer is signed out of, and any file in the `.keypaste` folder that keypaste didn't write. Each AI tool's settings file as it was before keypaste stays beside it, named `<name>.keypaste-backup`.
@@ -59,7 +59,8 @@ You can also let the way you installed keypaste remove it. These keep the `.keyp
 - **`keypaste uninstall` says keypaste is open.** Quit keypaste, then run it again.
 - **keypaste opens again and says it couldn't remove all of it.** The password was cancelled or a step failed. Uninstall again, or remove what it lists [by hand](#by-hand).
 - **keypaste is gone and its settings or activity log are still there.** A file another program holds open can't go, and keypaste is no longer there to say so. Look in the `.keypaste` folder in your home folder: the files, or a folder named "keypaste settings and activity log", may be left. Move anything of yours out, then delete them.
-- **An AI tool "could not be started".** The tool is still connected to keypaste, but its installation is broken. Reinstall the tool, or delete keypaste's entry from its settings file, then uninstall keypaste again.
+- **keypaste names an AI tool that is "Still connected", or that it couldn't check.** The rest is removed all the same. Open the settings file it names, such as `~/.claude.json`, and delete what it says, such as `"keypaste"` under `"mcpServers"`. In the window, note them before you choose **Quit keypaste**.
+- **Claude Code still lists keypaste in one project.** keypaste was added for that project alone, where it doesn't look. Run `claude mcp remove keypaste` in the project's folder.
 - **`keypaste uninstall` says "Not finished".** Remove what it names by hand, as [the full details](../desktop.md#when-the-app-is-already-gone) say.
 - **keypaste is already deleted, or is 1.0.1 or earlier,** which has no **Help › Uninstall keypaste…**. Remove its parts [by hand](../desktop.md#when-the-app-is-already-gone).
 

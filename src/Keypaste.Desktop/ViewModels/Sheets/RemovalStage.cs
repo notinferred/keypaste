@@ -6,7 +6,7 @@ internal enum RemovalStage
     /// <summary>Nothing shows.</summary>
     Idle,
 
-    /// <summary>keypaste is asking each AI tool and reading each browser.</summary>
+    /// <summary>keypaste is reading each AI tool's settings and each browser.</summary>
     Looking,
 
     /// <summary>The list of what will be removed waits for the person's word.</summary>
@@ -17,4 +17,7 @@ internal enum RemovalStage
 
     /// <summary>Something could not be removed or checked, and the person reads what before quitting or staying.</summary>
     Unfinished,
+
+    /// <summary>All that is left is keypaste in AI tools it can't be taken out of; the person reads which and where, and the app then goes.</summary>
+    ToolsLeft,
 }

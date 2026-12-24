@@ -83,7 +83,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     internal Action<Action> QuitThenRemove { get; init; } = _ => { };
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLooking), nameof(IsConfirming), nameof(IsRemoving), nameof(IsUnfinished), nameof(ShowsForm), nameof(Status), nameof(IsOpen), nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(IsLooking), nameof(IsConfirming), nameof(IsRemoving), nameof(IsUnfinished), nameof(CanStay), nameof(ShowsForm), nameof(Status), nameof(IsOpen), nameof(Title))]
     [NotifyCanExecuteChangedFor(nameof(AskCommand), nameof(CancelCommand), nameof(RemoveCommand), nameof(CloseCommand))]
     internal partial RemovalStage Stage { get; private set; }
 
@@ -93,9 +93,12 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
     internal bool IsRemoving => Stage == RemovalStage.Removing;
 
-    internal bool IsUnfinished => Stage == RemovalStage.Unfinished;
+    internal bool IsUnfinished => Stage is RemovalStage.Unfinished or RemovalStage.ToolsLeft;
 
-    internal bool ShowsForm => Stage is RemovalStage.Confirming or RemovalStage.Removing or RemovalStage.Unfinished;
+    /// <summary>Whether the person can stay in keypaste after what is left: not when only AI tools are, since keypaste goes all the same.</summary>
+    internal bool CanStay => Stage == RemovalStage.Unfinished;
+
+    internal bool ShowsForm => IsConfirming || IsRemoving || IsUnfinished;
 
     /// <summary>Whether the dialog shows: a look, a list, a removal, or what the last look found.</summary>
     internal bool IsOpen => Stage != RemovalStage.Idle || Found is not null;
@@ -104,7 +107,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     internal string Title => Stage switch
     {
         RemovalStage.Confirming => Strings.RemoveKeypasteFromThisComputerAsked,
-        RemovalStage.Unfinished => Strings.KeypasteCouldntRemoveAllOfIt,
+        RemovalStage.Unfinished or RemovalStage.ToolsLeft => Strings.KeypasteCouldntRemoveAllOfIt,
         _ => Strings.UninstallKeypaste,
     };
 
@@ -162,7 +165,7 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
         _disposed = true;
 
-        if (Stage == RemovalStage.Unfinished)
+        if (IsUnfinished)
         {
             ResumeBrowsers();
         }
@@ -185,9 +188,9 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         _finding = removal;
         _plan = plan;
         _contents = contents;
-        Rows = [.. Going(plan), .. Folder(contents, choices: App is not null && contents.StaysBecause is null)];
+        Rows = [.. Going(plan), .. StillConnected(plan.ToolsLeft), .. Folder(contents, choices: App is not null && contents.StaysBecause is null)];
         List<RemovalLine> leftAlone = [.. plan.LeftAlone.Select(note => new RemovalLine(UseText.Leaves(note.Name, Sentence(note.Reason))))];
-        List<RemovalLine> unread = [.. NotRead(plan)];
+        List<RemovalLine> unread = [.. NotRead(plan), .. MayHold(plan.ToolsLeft)];
         Lines = [.. Warnings(plan), .. App is null ? [] : FolderStays(contents), .. Originals(plan.Originals), .. leftAlone, .. unread];
 
         if (plan.IsEmpty && App is null)
@@ -230,39 +233,55 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
         _browsersStopped = true;
         _stopSettingUpBrowsers();
         var results = await Task.Run(() => removal.Remove(plan)).ConfigureAwait(true);
-        var notRemoved = results.Where(result => !result.Removed).ToList();
+        List<ToolLeft> tools = [.. plan.ToolsLeft, .. results.Select(result => result.ToolLeft).OfType<ToolLeft>()];
+        var notRemoved = results.Where(result => result is { Removed: false, ToolLeft: null }).ToList();
+        NotChecked = [.. NotRead(plan), .. MayHold(tools)];
 
         if (notRemoved.Count == 0 && plan.Unchecked.Count == 0)
         {
-            LeaveUninstalledMark();
-
-            if (App is null)
+            if (tools.Count == 0)
             {
-                await SignOut().ConfigureAwait(true);
-                _quit();
+                await FinishAsync().ConfigureAwait(true);
                 return;
             }
 
-            if (UninstalledMark.IsLeft(_home))
-            {
-                QuitThenRemove(Stay);
-                return;
-            }
-
-            // Without the mark nothing tells the removal that keypaste was not opened again, so it would not start.
-            ShowAppStayed();
-            return;
+            // Shown before the app goes, since no window can say it after.
+            NotRemoved = [.. StillConnected(tools), App is null ? new(Strings.TheApp, UseText.YouRemoveIt(_route), Typed: _route.RemoveCommand) : new(Strings.TheApp, Strings.RemovedOnceYouQuit), .. App is null ? Folder(_contents!, choices: false) : []];
+            Stage = RemovalStage.ToolsLeft;
         }
-
-        NotRemoved = [.. notRemoved.Select(result => Left(result.Step, Sentence(result.Reason!))), new(Strings.TheApp, App is null ? UseText.YouRemoveIt(_route) : Strings.StaysUntilTheRestIsRemoved, Typed: App is null ? _route.RemoveCommand : null), .. Folder(_contents!, choices: false)];
-        NotChecked = [.. NotRead(plan)];
-        Stage = RemovalStage.Unfinished;
+        else
+        {
+            NotRemoved = [.. StillConnected(tools), .. notRemoved.Select(result => Left(result.Step, Sentence(result.Reason!))), new(Strings.TheApp, App is null ? UseText.YouRemoveIt(_route) : Strings.StaysUntilTheRestIsRemoved, Typed: App is null ? _route.RemoveCommand : null), .. Folder(_contents!, choices: false)];
+            Stage = RemovalStage.Unfinished;
+        }
 
         // Settings or the unlock screen went away while it removed, so no one stays to read it.
         if (_disposed)
         {
             ResumeBrowsers();
         }
+    }
+
+    // What keypaste added is gone, or named for the person, so the app and its folder go too.
+    private async Task FinishAsync()
+    {
+        LeaveUninstalledMark();
+
+        if (App is null)
+        {
+            await SignOut().ConfigureAwait(true);
+            _quit();
+            return;
+        }
+
+        if (UninstalledMark.IsLeft(_home))
+        {
+            QuitThenRemove(Stay);
+            return;
+        }
+
+        // Without the mark nothing tells the removal that keypaste was not opened again, so it would not start.
+        ShowAppStayed();
     }
 
     private bool CanRemove() => Stage == RemovalStage.Confirming;
@@ -304,8 +323,18 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
 
     private bool CanClose() => Stage is RemovalStage.Looking or RemovalStage.Unfinished || (Stage == RemovalStage.Idle && Found is not null);
 
+    /// <summary>Quits; the app then goes when all that is left is in AI tools, and stays when anything else is.</summary>
     [RelayCommand]
-    private void Quit() => _quit();
+    private async Task QuitAsync()
+    {
+        if (Stage == RemovalStage.ToolsLeft)
+        {
+            await FinishAsync().ConfigureAwait(true);
+            return;
+        }
+
+        _quit();
+    }
 
     // Until the person opens keypaste again, no request starts it while the way it was installed removes its files.
     private void LeaveUninstalledMark() => UninstalledMark.Leave(_home, _clock.GetUtcNow());
@@ -409,6 +438,17 @@ internal sealed partial class ComputerRemovalViewModel : ObservableObject, IDisp
     }
 
     private static IEnumerable<RemovalLine> NotRead(RemovalPlan plan) => plan.Unchecked.Select(note => new RemovalLine(UseText.CouldNotCheck(note.Name, Sentence(note.Reason))));
+
+    private static IEnumerable<RemovalRow> StillConnected(IEnumerable<ToolLeft> tools) => tools.Where(tool => tool.Holds)
+        .Select(tool => new RemovalRow(tool.Tool, Strings.RemovalStillConnected, Reason: $"{Shown(Sentence(tool.Reason))} {UseText.DeleteByHand(tool.Entry, FileOf(tool), known: true)}"));
+
+    private static IEnumerable<RemovalLine> MayHold(IEnumerable<ToolLeft> tools) => tools.Where(tool => !tool.Holds)
+        .Select(tool => new RemovalLine($"{UseText.CouldNotCheck(tool.Tool, Shown(Sentence(Shortened(tool))))} {UseText.DeleteByHand(tool.Entry, tool.Path is null ? null : Strings.ThatFile, known: false)}"));
+
+    private static string? FileOf(ToolLeft tool) => tool.Path is { } path ? Shown(HomeFolder.Shorten(path)) : null;
+
+    // Why a file didn't read names it.
+    private static string Shortened(ToolLeft tool) => tool.Path is { } path ? tool.Reason.Replace(path, HomeFolder.Shorten(path), StringComparison.Ordinal) : tool.Reason;
 
     private static RemovalRow Left(RemovalStep step, string reason) => step.Kind == RemovalKind.TerminalLink
         ? new(UseText.KeypasteCommandAt(Shown(HomeFolder.Shorten(step.Name))), Strings.RemovalStillThere, Typed: _command, Reason: reason)

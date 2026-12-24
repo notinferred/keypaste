@@ -1065,7 +1065,7 @@ internal sealed partial class App : Application, IDisposable
         var tools = ClientConnector.ForThisProcess();
         var (browsers, unreadable) = BrowserHostsFor().Hosts is { } hosts ? (hosts, null) : BrowserHostSetup.ForRemoval();
 
-        return new ComputerRemoval(tools.Machine, tools.Runner)
+        return new ComputerRemoval(tools.Machine.ForARemoval(), tools.Runner)
         {
             Browsers = browsers,
             BrowsersUnreadable = unreadable,

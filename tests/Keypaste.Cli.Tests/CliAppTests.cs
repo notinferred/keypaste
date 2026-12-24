@@ -352,6 +352,7 @@ public sealed class CliAppTests
             "  0 ok  1 usage  2 error  3 not found  4 wrong password  5 audit log tampered",
             "  6 every AI tool refused (setup)  7 something to fix (doctor)",
             "  8 refused: you or a rule you set said no",
+            "  9 only AI tools it names still hold keypaste (uninstall)",
             "  126 run's command cannot run  127 run's command was not found  130 Ctrl+C",
             "  once a `run` command starts, its exit code is keypaste's own.",
             "",
