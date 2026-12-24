@@ -35,7 +35,7 @@ public sealed class ProjectSealKeyTests : IDisposable
         using var vault = Open();
         var bytes = Encoding.UTF8.GetBytes("# local settings\nDB=kp://myapp/dev/DATABASE_URL\nGREETING=\"hello\"\nPORT=8080\n");
 
-        Assert.StartsWith("[myapp id=\u2026]\n", FolderSeal.Adoption(vault, bytes, "myapp").Text, StringComparison.Ordinal);
+        Assert.StartsWith("[unmade id=\u2026]\n", FolderSeal.Adoption(vault, bytes, "unmade").Text, StringComparison.Ordinal);
         ProjectRecords.Ensure(vault, "myapp");
 
         var shown = FolderSeal.Adoption(vault, bytes, "myapp");

@@ -7,7 +7,7 @@ namespace Keypaste.Core.Tests;
 
 /// <summary>
 /// Random runs of edits, merges and other apps' doings over two copies of one vault, from fixed seeds: whatever their order, an item is a
-/// member only of a stage it was put in, a refusal goes on reaching an item where the person had put it, and no value or item is lost or doubled.
+/// member only of a stage it was put in, a refusal goes on reaching an item where the person had put it while the file holds the ID, and no value or item is lost or doubled.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class ProjectIdentitySequenceTests : IDisposable
@@ -191,9 +191,14 @@ public sealed class ProjectIdentitySequenceTests : IDisposable
             }
         }
 
+        var ids = ForeignEdit.Read(vault.Path, _password, database => database.RootGroup.GetEntries(true).SelectMany(entry => entry.History.Append(entry))
+            .SelectMany(entry => entry.CustomData.Select(item => item.Value).Concat(entry.Strings.Select(field => field.Value.ReadString()))).ToList());
+
         foreach (var put in _put[vault.Path].Except(_taken[vault.Path]).Where(put => items.ContainsKey(put.Item)))
         {
-            Assert.True(memberships.Of(put.Item, put.Project, put.Stage) != StageMembership.NotIn, Shown($"a refusal no longer reaches {items[put.Item]} in {put.Project}/{put.Stage}"));
+            // An ID no byte of the file holds any longer is known to nobody, and then no lasting yes is followed either.
+            var isLost = !ids.Any(text => text.Contains(put.Stage, StringComparison.Ordinal));
+            Assert.True(isLost ? !memberships.Knows(put.Stage) : memberships.Of(put.Item, put.Project, put.Stage) != StageMembership.NotIn, Shown($"a refusal no longer reaches {items[put.Item]} in {put.Project}/{put.Stage}"));
         }
     }
 

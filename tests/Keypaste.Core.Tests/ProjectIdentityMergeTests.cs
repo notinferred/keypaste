@@ -338,6 +338,7 @@ public sealed class ProjectIdentityMergeTests : IDisposable
     [Fact]
     public void A_read_only_vault_gives_a_new_variable_no_id_and_writes_nothing()
     {
+        Edit(Mine, vault => vault.SetFields(Item("database"), [new FieldWrite("DATABASE_URL", "value", Protect: true)]));
         using var mark = ReadOnlyMark.Put(ReadOnlyMark.File, Mine);
         using var vault = Open(Mine);
         var before = File.ReadAllBytes(Mine);
@@ -346,6 +347,49 @@ public sealed class ProjectIdentityMergeTests : IDisposable
         Assert.Empty(ProjectRecords.Find(vault, "shop")!.Variables);
         Assert.Equal(StageMembership.Member, ProjectMemberships.Read(vault).Of(Uuid(vault, "database"), Shop));
         Assert.Equal(before, File.ReadAllBytes(Mine));
+    }
+
+    [Fact]
+    public void Two_records_of_one_project_renamed_apart_go_by_the_later_name()
+    {
+        ForeignEdit.InFile(Theirs, _password, database =>
+        {
+            foreach (var record in database.RootGroup.GetEntries(true).Where(entry => entry.ParentGroup.Name == "projects").ToList())
+            {
+                record.ParentGroup.Entries.Remove(record);
+            }
+        });
+        Edit(Mine, vault => Rename(vault, "shop", "store"));
+        Edit(Theirs, vault => Rename(vault, "shop", "shelf"));
+
+        InBothOrders(merged =>
+        {
+            var memberships = ProjectMemberships.Read(merged);
+            Assert.Equal([Shop], memberships.IdsOf("shelf"));
+            Assert.Empty(memberships.IdsOf("store"));
+            Assert.All(ProjectRecords.Read(merged).Where(record => record.Id == Shop), record => Assert.Equal("shelf", record.Name));
+            Assert.NotEqual(StageMembership.NotIn, memberships.Of(Uuid(merged, "database"), Shop));
+        });
+    }
+
+    [Fact]
+    public void A_move_another_apps_merge_put_behind_the_other_copys_keeps_its_refusals()
+    {
+        Edit(Mine, vault =>
+        {
+            vault.RemoveTags(Item("database"), ["env:shop:prod"]);
+            vault.AddTag(Item("database"), "env:bank");
+        });
+        Edit(Theirs, vault =>
+        {
+            vault.RemoveTags(Item("database"), ["env:shop:prod"]);
+            vault.AddTag(Item("database"), "env:other");
+        });
+
+        KeePassXcModel.Merge(Mine, Theirs, _password);
+
+        using var merged = Open(Mine);
+        Assert.Equal(StageMembership.Left, ProjectMemberships.Read(merged).Of(Uuid(merged, "database"), Bank));
     }
 
     private void InBothOrders(Action<Vault> check)

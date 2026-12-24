@@ -8,7 +8,7 @@ namespace Keypaste.Core.Tests.KeePassXC;
 /// and keypaste opens the result with every member, refusal and question it should have.
 /// </summary>
 [Trait("Level", "Process")]
-public sealed class ProjectIdentityMergeTests
+public sealed class IdentityMergeTests
 {
     private static readonly EntryName _login = new("logins", "database");
 
