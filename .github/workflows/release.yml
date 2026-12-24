@@ -939,3 +939,59 @@ jobs:
               *app*) echo "Desktop packages came from ci.yml run ${CI_RUN}, whose attestation was checked before staging." ;;
             esac
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The copy on GitHub starts only once the release is published and verified, so its failure can't stop or change one.
+  mirror:
+    name: mirror on GitHub
+    needs: [guard, stage, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.guard.outputs.suffix == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # creates the release and uploads to it
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      COMPONENTS: ${{ needs.stage.outputs.components }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the release from dl.keypaste.com and check that it is attested
+        timeout-minutes: 12
+        run: scripts/publish-github-release.sh --download "$VERSION" "$RUNNER_TEMP/public"
+
+      - name: Copy it to a draft, check the draft and publish it
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-github-release.sh --publish "$VERSION" "$RUNNER_TEMP/public"
+
+  rehearse-mirror:
+    name: rehearse the GitHub mirror
+    needs: [guard, stage, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.guard.outputs.suffix != '' }}
+    # require-musl-candidate.sh needs the candidate's whole run green, so a failure here must not turn it red.
+    # Each step's own limit is shorter than the job's, since a job over its limit is cancelled, which this may not cover.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      COMPONENTS: ${{ needs.stage.outputs.components }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download the candidate from dl.keypaste.com and check that it is attested
+        timeout-minutes: 12
+        run: scripts/publish-github-release.sh --download "$VERSION" "$RUNNER_TEMP/public"
+
+      - name: Rehearse the copy without writing to GitHub
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/publish-github-release.sh --rehearse "$VERSION" "$RUNNER_TEMP/public"
