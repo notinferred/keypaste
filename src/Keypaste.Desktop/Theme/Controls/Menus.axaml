@@ -192,6 +192,7 @@
   <Style Selector="TextBlock.menu-heading">
     <Setter Property="Margin" Value="{StaticResource KpMenuHeadingPadding}" />
     <Setter Property="MaxWidth" Value="{StaticResource KpMenuHeadingMaxWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <!-- Menus and popovers share the row. A search can keep typing while its active suggestion shows keyboard focus. -->
   <Style Selector="MenuItem[Focusable=True], Button.menu-row">

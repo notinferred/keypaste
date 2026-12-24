@@ -440,6 +440,13 @@ public sealed class SearchBarTests
         Assert.Equal([false, false, false, true], rows.Take(4).Select(row => row.StartsGroup));
         Assert.All(rows.Skip(4), row => Assert.Equal(SuggestionKind.Item, row.Kind));
         var dropdown = shell.Named<Popup>("DropdownPopup").Child!;
+
+        // A heading stands over its rows' icons, however wide the dropdown is.
+        double Left(Visual part) => part.TranslatePoint(default, dropdown)!.Value.X;
+        var icon = dropdown.GetVisualDescendants().OfType<Button>().First(row => row.Classes.Contains("search-row") && row.IsEffectivelyVisible).GetVisualDescendants().OfType<KpIcon>().First();
+        Assert.All(
+            dropdown.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("menu-heading") && text.IsEffectivelyVisible),
+            heading => Assert.InRange(Left(heading), Left(icon) - 6, Left(icon) + 6));
         var labels = dropdown.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("section-heading") && text.IsEffectivelyVisible).ToList();
         Assert.Equal(rows.Where(row => row.IsHeading).Select(row => row.Text), labels.Select(text => text.Text));
         Assert.All(labels, label =>
