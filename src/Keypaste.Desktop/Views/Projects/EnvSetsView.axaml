@@ -174,7 +174,7 @@
               <Panel Classes="title-cells">
                 <ctl:FieldCell Classes="in-place new-title mono" HasError="{Binding HasNewProjectProblem}">
                   <TextBox x:Name="NewProjectName" Classes="bare item-title mono" Text="{Binding NewProject}" PlaceholderText="{x:Static res:Strings.ProjectName}"
-                           ctl:FocusOn.Requests="{Binding NameFocusRequests}" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
+                           ctl:FocusOn.Request="{Binding NameFocusRequest}" AutomationProperties.Name="{x:Static res:Strings.ProjectName}" />
                 </ctl:FieldCell>
               </Panel>
             </Grid>
@@ -647,7 +647,7 @@
                                        PlaceholderText="API_KEY"
                                        ctl:EnvNameInput.Paste="{Binding Paste.PasteIntoNameCommand}"
                                        ctl:EnvNameInput.ValueInput="{Binding #NewVariableValue}"
-                                       ctl:FocusOn.Requests="{Binding Paste.FocusRequests}"
+                                       ctl:FocusOn.Request="{Binding Paste.NameFocusRequest}"
                                        AutomationProperties.Name="{x:Static res:Strings.NewVariableName}" AutomationProperties.HelpText="{x:Static res:Strings.PasteLinesToAddSeveral}" />
                             </ctl:FieldRow.LabelContent>
                             <ctl:FieldCell Classes="in-place">
@@ -655,7 +655,7 @@
                                                 Sink="{Binding Paste.NewValue}"
                                                 MaskedLength="{Binding Paste.NewValue.MaskedLength}"
                                                 PlaceholderText="{x:Static res:Strings.PasteOrTypeTheValue}"
-                                                ctl:FocusOn.Requests="{Binding Paste.ValueFocusRequests}"
+                                                ctl:FocusOn.Request="{Binding Paste.ValueFocusRequest}"
                                                 AutomationProperties.Name="{x:Static res:Strings.NewVariableValue}" />
                             </ctl:FieldCell>
                             <ctl:FieldRow.Actions>

@@ -333,11 +333,11 @@ public sealed class EnvProfilesTests : IDisposable
         Assert.Empty(database.Source);
 
         // Set value puts the name in the add row and gives its Value the keyboard; the value is typed or pasted there.
-        var asked = project.Paste.ValueFocusRequests;
+        var asked = project.Paste.ValueFocusRequest;
         sentry.Selected.Act.Press();
         Assert.Equal("dev", project.SelectedProfile);
         Assert.Equal("SENTRY_DSN", project.Paste.NewName);
-        Assert.Equal(asked + 1, project.Paste.ValueFocusRequests);
+        Assert.NotSame(asked, project.Paste.ValueFocusRequest);
         project.Paste.Forget();
 
         project.Columns.Single(column => column.Name == "prod").Select.Press();
@@ -346,10 +346,10 @@ public sealed class EnvProfilesTests : IDisposable
 
         project.BeginAddProfileCommand.Press();
         project.NewProfile = "staging";
-        var beforeStage = project.Paste.FocusRequests;
+        var beforeStage = project.Paste.NameFocusRequest;
         project.ConfirmAddProfileCommand.Press();
         Assert.Equal(["dev", "staging", "prod"], project.Columns.Select(column => column.Name));
-        Assert.Equal(beforeStage + 1, project.Paste.FocusRequests);
+        Assert.NotSame(beforeStage, project.Paste.NameFocusRequest);
 
         foreach (var text in project.Rows.SelectMany(row => row.Cells).SelectMany(cell => new[] { cell.Label, cell.Note, cell.Tip ?? string.Empty }))
         {

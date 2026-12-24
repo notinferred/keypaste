@@ -2,6 +2,7 @@ using Keypaste.Core;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -186,9 +187,9 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
     /// <summary>The line under the name: the vault the project is made in.</summary>
     internal string NewProjectLine => UseText.NewProjectIn(EntryNameSanitizer.Sanitize(Path.GetFileNameWithoutExtension(_session.VaultPath ?? string.Empty)).Text);
 
-    /// <summary>Raised as New project opens, so its name takes the keyboard.</summary>
+    /// <summary>Asked as New project opens, which gives its name the keyboard.</summary>
     [ObservableProperty]
-    internal partial int NameFocusRequests { get; private set; }
+    internal partial FocusRequest? NameFocusRequest { get; private set; }
 
     /// <summary>Whether the starts can be chosen: each needs a name nothing refuses, and none is chosen while a folder is read.</summary>
     internal bool StartsReady => IsAdding && _addingTo is { IsLive: true } && !string.IsNullOrWhiteSpace(NewProject) && NewProjectProblem is null && ReadingFolder is null;
@@ -491,7 +492,7 @@ internal sealed partial class EnvSetsViewModel : ObservableObject, IDisposable, 
         RefuseNewProject(null);
         IsAdding = true;
         Error = null;
-        NameFocusRequests++;
+        NameFocusRequest = new FocusRequest();
     }
 
     private void CancelAdd()

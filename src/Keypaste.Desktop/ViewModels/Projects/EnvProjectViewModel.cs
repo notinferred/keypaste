@@ -987,9 +987,9 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
 
     internal RelayCommand BeginRenameCommand { get; }
 
-    /// <summary>Asks the new name's box for the keyboard; the view focuses it each time this changes.</summary>
+    /// <summary>Gives the new name's box the keyboard.</summary>
     [ObservableProperty]
-    internal partial int RenameFocusRequests { get; private set; }
+    internal partial FocusRequest? RenameFocusRequest { get; private set; }
 
     internal AsyncRelayCommand ConfirmRenameCommand { get; }
 
@@ -1007,7 +1007,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         _rename = null;
         RenameProblem = null;
         IsRenaming = true;
-        RenameFocusRequests++;
+        RenameFocusRequest = new FocusRequest();
         _report(null);
     }
 

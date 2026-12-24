@@ -21,7 +21,7 @@
       <items:PastedLinesView DataContext="{Binding Paste}" IsVisible="{Binding IsOffered}" />
       <ctl:FieldRow Classes="item-field draft adaptive" IsVisible="{Binding !Paste.IsOffered}" DataValidationErrors.HasErrors="{Binding HasProblem}" Label="{Binding Name}" Classes.mono-label="{Binding IsMachineName}" Classes.top-label="{Binding HasLines}">
         <ctl:FieldRow.LabelContent>
-          <TextBox Classes="bare field-name" Classes.mono="{Binding IsMachineName}" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" ctl:FocusOn.Requests="{Binding Paste.NameRequests}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
+          <TextBox Classes="bare field-name" Classes.mono="{Binding IsMachineName}" IsVisible="{Binding !IsPreset}" Text="{Binding Name}" ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}" PlaceholderText="{x:Static res:Strings.Name}" ctl:FocusOn.Request="{Binding Paste.NameRequest}" AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <ctl:FieldRow.Actions>
           <Button Classes="icon ghost sm" IsVisible="{Binding !IsPreset}" ToolTip.Tip="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding Spoken, StringFormat={x:Static res:Strings.MoreForValue}}">

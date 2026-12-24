@@ -93,7 +93,7 @@
                    Text="{Binding Name}"
                    ctl:EditorSwap.Paste="{Binding NamePaste.PasteCommand}"
                    PlaceholderText="{x:Static res:Strings.Name}"
-                   ctl:FocusOn.Requests="{Binding Paste.NameRequests}"
+                   ctl:FocusOn.Request="{Binding Paste.NameRequest}"
                    AutomationProperties.Name="{x:Static res:Strings.FieldName}" />
         </ctl:FieldRow.LabelContent>
         <StackPanel>

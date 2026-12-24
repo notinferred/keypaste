@@ -83,13 +83,13 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
     /// <summary>Keep as one value: the paste stays this field's value for the person to name, hidden as a secret when any of its lines reads as one.</summary>
     internal RelayCommand KeepWholeCommand { get; }
 
-    /// <summary>Goes up as lines start to wait, which gives Add N fields the keyboard.</summary>
+    /// <summary>Asked as lines start to wait, which gives Add N fields the keyboard.</summary>
     [ObservableProperty]
-    internal partial int OfferRequests { get; private set; }
+    internal partial FocusRequest? OfferRequest { get; private set; }
 
-    /// <summary>Goes up when a choice is made, which gives the field's name the keyboard.</summary>
+    /// <summary>Asked when a choice is made, which gives the field's name the keyboard.</summary>
     [ObservableProperty]
-    internal partial int NameRequests { get; private set; }
+    internal partial FocusRequest? NameRequest { get; private set; }
 
     /// <summary>Whether lines still wait, so Save must too; says under them what to choose first.</summary>
     internal bool Refuses()
@@ -178,7 +178,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
         Secrets.Start();
         _cut = [.. lines.Where((_, at) => document.Notes.Any(note => IsCut(note) && note.Line == variables[at].Line)).Select(line => line.DisplayName)];
         Lines = lines;
-        OfferRequests++;
+        OfferRequest = new FocusRequest();
         return true;
 
         static bool IsCut(DotEnvNote note) => note.Kind == DotEnvNoteKind.InlineCommentRemoved;
@@ -194,7 +194,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
         _add([.. Lines.Skip(1)]);
         _field.Take(Lines[0], typing: false);
         Forget();
-        NameRequests++;
+        NameRequest = new FocusRequest();
     }
 
     private void KeepWhole()
@@ -208,7 +208,7 @@ internal sealed partial class FieldPaste : ObservableObject, IDisposable
         _keptWhole = true;
         Forget();
         _field.Keep(type);
-        NameRequests++;
+        NameRequest = new FocusRequest();
     }
 
     private void Forget()
