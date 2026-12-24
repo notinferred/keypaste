@@ -197,6 +197,7 @@ internal sealed class WindowSheet : Control
         if (_scrim is null)
         {
             _scrim = new Border { Name = Name, Classes = { "backdrop" }, Child = Sheet, DataContext = DataContext, IsVisible = IsOpen };
+            KeyboardNavigation.SetTabNavigation(_scrim, KeyboardNavigationMode.Cycle);
             _scrim.AddHandler(GotFocusEvent, (_, e) => _held = e.NavigationMethod, handledEventsToo: true);
             _scrim.AddHandler(LostFocusEvent, (_, _) => KeepKeyboard(), handledEventsToo: true);
         }

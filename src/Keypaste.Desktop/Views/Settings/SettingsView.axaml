@@ -913,8 +913,8 @@
 
     <!-- DESIGN 121: signing in, once the link is sent, as a sheet over Settings: the code the email holds, Send again and Cancel. -->
     <ctl:WindowSheet Name="SignInSheet" DataContext="{Binding Account}" x:DataType="settingsvm:AccountViewModel"
-                     IsOpen="{Binding SignIn.IsWaiting, FallbackValue=False}">
-      <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}" KeyboardNavigation.TabNavigation="Cycle">
+                     TakesKeyboard="True" IsOpen="{Binding SignIn.IsWaiting, FallbackValue=False}">
+      <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding SignIn.StopCommand}">
         <StackPanel Classes="form-fields">
           <TextBlock Classes="dialog-title" Text="{x:Static res:Strings.SignInToKeypaste}" />
           <settings:AccountSignInView DataContext="{Binding SignIn}" />

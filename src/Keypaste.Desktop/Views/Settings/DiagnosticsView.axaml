@@ -106,10 +106,9 @@
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="settingsvm:CrashReportRow">
-          <ctl:WindowSheet IsOpen="{Binding IsViewing}">
+          <ctl:WindowSheet Name="CrashReportSheet" TakesKeyboard="True" IsOpen="{Binding IsViewing}">
             <!-- Undrawn, built from DESIGN's sheet. -->
-            <ctl:SheetBox Classes="sheet"
-                    ctl:FormKeys.Cancel="{Binding CloseViewCommand}" ctl:ShowInView.OnShow="True">
+            <ctl:SheetBox Classes="sheet" ctl:FormKeys.Cancel="{Binding CloseViewCommand}">
               <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Classes="dialog-title" Margin="{StaticResource KpReportTitleMargin}" Text="{Binding Title}" />
                 <Grid DockPanel.Dock="Bottom" Classes="sheet-foot" ColumnDefinitions="*,Auto" Margin="{StaticResource KpReportFootMargin}">

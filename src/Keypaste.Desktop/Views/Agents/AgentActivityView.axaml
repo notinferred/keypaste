@@ -491,7 +491,7 @@
        connected, whether the tool reaches keypaste and Done. Several ticked are a row each over one Reaches, and connect together. It opens
        with none ticked and Connect off, the keyboard on the first tool to tick, or in Name when a name was asked for. -->
   <ctl:WindowSheet Name="ConnectSheet" TakesKeyboard="True" Foot="{Binding #ConnectFoot}" IsOpen="{Binding HasSheet}">
-    <ctl:SheetBox Classes="sheet" KeyboardNavigation.TabNavigation="Cycle"
+    <ctl:SheetBox Classes="sheet"
             ctl:FormKeys.Cancel="{Binding CloseSheetCommand}">
       <Grid RowDefinitions="*,Auto,Auto">
         <ScrollViewer Classes="sheets-scroll">

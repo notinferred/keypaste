@@ -857,7 +857,7 @@
   <!-- What saving a paste does, as a sheet over the window: the stage and project it goes to, then a line for each name and never a value; written
        only on its button. -->
   <ctl:WindowSheet Name="PasteReview" TakesKeyboard="True" IsOpen="{Binding OpenProject.Paste.IsPreviewing, FallbackValue=False}">
-    <ctl:SheetBox Classes="sheet paste-review" KeyboardNavigation.TabNavigation="Cycle">
+    <ctl:SheetBox Classes="sheet paste-review">
       <Grid DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel" RowDefinitions="Auto,Auto,*,Auto"
             ctl:FormKeys.Confirm="{Binding Paste.ConfirmCommand, FallbackValue={x:Null}}" ctl:FormKeys.Cancel="{Binding Paste.CancelCommand, FallbackValue={x:Null}}">
         <TextBlock Name="PasteTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Paste.ReviewTitle, FallbackValue={x:Null}}" />
@@ -887,7 +887,7 @@
        and never a value, and what git says first; then its two choices, Import and keep the file, which leaves it exactly as it is, or Import and
        convert to references, which replaces it with .env.keypaste. -->
   <ctl:WindowSheet Name="MoveReview" TakesKeyboard="True" IsOpen="{Binding OpenProject.Folder.IsReviewingMove, FallbackValue=False}">
-    <ctl:SheetBox Classes="sheet env-review" KeyboardNavigation.TabNavigation="Cycle">
+    <ctl:SheetBox Classes="sheet env-review">
       <Grid DataContext="{Binding OpenProject}" x:DataType="vm:EnvProjectViewModel" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto"
             ctl:FormKeys.OnlyButtons="True" ctl:FormKeys.Cancel="{Binding Folder.CancelMoveCommand, FallbackValue={x:Null}}">
         <TextBlock Name="MoveTitle" Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Folder.ReviewTitle, FallbackValue={x:Null}}" />
