@@ -417,7 +417,7 @@ public sealed class WriteThroughSessionTests
         if (change == "a browser's, failed")
         {
             using var gate = new ApprovalGate(new NobodyToAsk(), clock, ApprovalLimits.Default);
-            var browsers = new SessionBrowsers(VaultIdentity.Of(fixture.Home, fixture.Path_), lifetime, gate, session.UnlockedFor, Write, () => null, pairings, clock, narrate: null);
+            var browsers = new SessionBrowsers(VaultIdentity.Of(fixture.Home, fixture.Path_), lifetime, gate, session.UnlockedFor, Write, () => null, pairings, clock, narrate: null, notKept: null);
             Assert.False(browsers.Remove("laptop").Removed);
         }
         else

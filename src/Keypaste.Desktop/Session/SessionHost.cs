@@ -809,12 +809,14 @@ internal sealed class SessionHost : IDisposable
                         AgentRulesFile.For(session.Home, vault),
                         () => session.UnlockedFor(lifetime),
                         edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
-                        AgentRulesFile.Shared(session.Home)),
+                        AgentRulesFile.Shared(session.Home),
+                        () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.AgentRules))),
                     Folders = Core.Projects.FolderAllowances.For(
                         session.Home,
                         vault,
                         () => session.UnlockedFor(lifetime),
-                        edit => Saved(session.WriteFor(lifetime, edit, changed => changed))),
+                        edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
+                        session.FoldersNotKept(lifetime, vault)),
                     SaveVault = edit => Saved(session.WriteFor(lifetime, edit, changed => changed)),
                     OtherVaults = otherVaults,
                     Audit = audit.Open,
@@ -834,6 +836,7 @@ internal sealed class SessionHost : IDisposable
 
                     // A browser pairs once the person confirms the code it shows, for every vault open in this app.
                     BrowserPairings = pairings,
+                    PairingNotKept = () => session.SayNotSaved(lifetime, DroppedEdit.Of(vault, Resources.Strings.BrowserPairings)),
                 });
                 started?.Invoke(server.Authority);
 

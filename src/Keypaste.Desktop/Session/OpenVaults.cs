@@ -322,7 +322,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
     internal bool LockRequested(string path)
     {
         var holding = All.Where(vault => vault.Session.Holds(path)).ToList();
-        LockInTurn(holding, VaultLockReason.Requested);
+        LockTogether(holding, VaultLockReason.Requested);
         return holding.Count > 0;
     }
 
@@ -415,7 +415,7 @@ internal sealed class OpenVaults : IIdleWatched, IDisposable
                     NameShown(held) ?? "another vault",
                     identity.Key,
                     () => held.UnlockedFor(lifetime),
-                    Core.Projects.FolderAllowances.For(held.Home, identity, () => held.UnlockedFor(lifetime), save),
+                    Core.Projects.FolderAllowances.For(held.Home, identity, () => held.UnlockedFor(lifetime), save, held.FoldersNotKept(lifetime, identity)),
                     save,
                     lifetime.Id));
             }

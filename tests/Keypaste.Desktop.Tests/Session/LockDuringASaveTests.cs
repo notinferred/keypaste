@@ -8,6 +8,7 @@ using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Core.Tests.HardwareKeys;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Security;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -388,6 +389,231 @@ public sealed class LockDuringASaveTests
         Assert.Equal(asked, device.Asked);
     }
 
+    /// <summary>The lock a change of what unlocks the vault asks for ends only the unlock it was made in: an unlock with the new password meanwhile stays open.</summary>
+    [Fact]
+    public async Task An_unlock_with_the_new_password_while_that_change_is_saved_stays_open()
+    {
+        using var fixture = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        using var held = Held.At(session.Unlocked!, "writing");
+        var changing = Task.Run(
+            () =>
+            {
+                using var current = TempVault.Secret(TempVault.Password);
+                using var next = TempVault.Secret(_newPassword);
+                return session.ChangeAccess(current.Value, new VaultAccessChange(SetPassword: true, AccessKeyfileChange.Keep), next.Value, next.Value);
+            },
+            Token);
+        held.WaitUntilReached();
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+
+        var unlocking = Task.Run(() => Unlock(session, fixture, _newPassword), Token);
+        await Task.Delay(300, Token);
+        Assert.False(unlocking.IsCompleted, "the unlock did not wait for the change");
+        held.Release();
+
+        Assert.Equal(AccessChangeOutcome.ChangedAndLocked, (await changing.WaitAsync(_wait, Token)).Outcome);
+        Assert.Equal(UnlockOutcome.Opened, await unlocking.WaitAsync(_wait, Token));
+        Assert.True(session.IsUnlocked, "the change's own lock ended the new unlock");
+    }
+
+    /// <summary>The lock a refused reload asks for ends only the unlock it was asked in, as an access change's does.</summary>
+    [Fact]
+    public async Task An_unlock_with_the_new_password_while_a_reload_is_refused_stays_open()
+    {
+        using var fixture = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        Assert.True(session.CountUse(_example));
+        using var held = Held.At(session.Unlocked!, "making");
+        var reloading = Task.Run(session.Reload, Token);
+        held.WaitUntilReached();
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+
+        using (var theirs = ClaimedVault.Open(fixture.Path_, TempVault.Password))
+        {
+            Assert.Equal(VaultAccessOutcome.Changed, theirs.ChangeAccess(new VaultAccessChange(SetPassword: true, AccessKeyfileChange.Keep), _newPassword, _newPassword).Outcome);
+        }
+
+        var unlocking = Task.Run(() => Unlock(session, fixture, _newPassword), Token);
+        await Task.Delay(300, Token);
+        Assert.False(unlocking.IsCompleted, "the unlock did not wait for the reload");
+        held.Release();
+
+        Assert.Equal(ReloadOutcome.Locked, (await reloading.WaitAsync(_wait, Token)).Outcome);
+        Assert.Equal(UnlockOutcome.Opened, await unlocking.WaitAsync(_wait, Token));
+        Assert.True(session.IsUnlocked, "the reload's own lock ended the new unlock");
+    }
+
+    /// <summary>A hardware key being added is asked nothing once the vault has locked, whether its touch was not asked for yet or is waited for.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_hardware_key_being_added_is_asked_nothing_after_the_lock(bool waiting)
+    {
+        using var fixture = new TempVault();
+        using var device = new TouchedKey(new SoftwareYubiKey(RandomSecret())) { Holds = waiting };
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, hardwareKeys: device);
+        Assert.Equal(UnlockOutcome.Opened, Unlock(session, fixture));
+        var before = await File.ReadAllBytesAsync(fixture.Path_, Token);
+        using var looked = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+
+        if (!waiting)
+        {
+            device.Finding = () =>
+            {
+                looked.Set();
+                release.Wait(_wait);
+            };
+        }
+
+        var changing = Task.Run(
+            () =>
+            {
+                using var current = TempVault.Secret(TempVault.Password);
+                var change = new VaultAccessChange(SetPassword: false, AccessKeyfileChange.Keep) { HardwareKeyChange = AccessHardwareKeyChange.Attach, HardwareKey = session.NewHardwareKey(2) };
+                return session.ChangeAccess(current.Value, change, [], []);
+            },
+            Token);
+        Assert.True((waiting ? device.Waiting : looked).Wait(_wait, Token), "the change never reached the key");
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        release.Set();
+
+        Assert.Equal(AccessChangeOutcome.Locked, (await changing.WaitAsync(_wait, Token)).Outcome);
+        Assert.Equal(waiting ? 1 : 0, device.Asked);
+        Assert.Equal(before, await File.ReadAllBytesAsync(fixture.Path_, Token));
+        Assert.Single(lost);
+        await session.KeyDropped.WaitAsync(_wait, Token);
+    }
+
+    /// <summary>A merge of a sync tool's conflicted copy is a save like any other: a lock waits for it, and at the limit closes its copies, so it writes nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_conflicted_copys_merge_finishes_at_the_lock_or_writes_nothing_after_the_limit(bool inTime)
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = Opened(fixture, clock);
+        var copy = Path.Combine(fixture.Home, "vault (conflicted copy).kdbx");
+        File.Copy(fixture.Path_, copy);
+
+        using (var theirs = ClaimedVault.Open(copy, TempVault.Password))
+        {
+            theirs.AddEntry(new VaultEntry { Title = "theirs", Password = "x" });
+            theirs.Save();
+        }
+
+        var before = await File.ReadAllBytesAsync(fixture.Path_, Token);
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+        using var recommendations = new RecommendationsViewModel(session, fixture.Home);
+        using var held = Held.At(session.Unlocked!, "writing");
+        var merging = recommendations.MergeAsync(new ConflictedCopyRow(recommendations, copy));
+        held.WaitUntilReached();
+
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        Assert.False(session.LockFinished.IsCompleted, "the lock finished before the merge did");
+        Assert.False(session.KeyDropped.IsCompleted);
+
+        if (!inTime)
+        {
+            clock.Advance(_limit);
+            await session.KeyDropped.WaitAsync(_wait, Token);
+        }
+
+        held.Release();
+        await merging.WaitAsync(_wait, Token);
+        await session.LockFinished.WaitAsync(_wait, Token);
+        await session.KeyDropped.WaitAsync(_wait, Token);
+
+        if (inTime)
+        {
+            using var file = ClaimedVault.Open(fixture.Path_, TempVault.Password);
+            Assert.NotNull(file.Find(new EntryName(string.Empty, "theirs")));
+        }
+        else
+        {
+            Assert.Equal(before, await File.ReadAllBytesAsync(fixture.Path_, Token));
+        }
+
+        Assert.Equal(!inTime, File.Exists(copy));
+        Assert.Equal(inTime ? 0 : 1, lost.Count);
+    }
+
+    /// <summary>A reload that saves what opening the file converted finishes that save at the lock, or closes its copy at the limit and writes nothing.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_reloads_save_finishes_at_the_lock_or_writes_nothing_after_the_limit(bool inTime)
+    {
+        using var fixture = new TempVault();
+        var clock = new ManualClock(AppClock.Start);
+        using var session = Opened(fixture, clock);
+        ForeignEdit.InFile(fixture.Path_, TempVault.Password, database =>
+            database.RootGroup.GetEntries(true).First().Strings.Set("Region", new KeePassLib.Security.ProtectedString(false, "eu-west-1")));
+        var before = await File.ReadAllBytesAsync(fixture.Path_, Token);
+        Vault? saved = null;
+        session.Unlocked!.AddBeforeEachSave(vault =>
+        {
+            saved = vault;
+            return false;
+        });
+        using var held = Held.At(session.Unlocked!, "writing");
+        var reloading = Task.Run(session.Reload, Token);
+        held.WaitUntilReached();
+
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        Assert.False(session.KeyDropped.IsCompleted);
+
+        if (!inTime)
+        {
+            clock.Advance(_limit);
+            await session.KeyDropped.WaitAsync(_wait, Token);
+            Assert.True(saved!.IsClosed, "the reloaded copy kept the key past the limit");
+        }
+
+        held.Release();
+        Assert.Equal(ReloadOutcome.Locked, (await reloading.WaitAsync(_wait, Token)).Outcome);
+        await session.KeyDropped.WaitAsync(_wait, Token);
+        Assert.True(saved!.IsClosed);
+        Assert.Equal(!inTime, Convert.ToHexString(before) == Convert.ToHexString(await File.ReadAllBytesAsync(fixture.Path_, Token)));
+    }
+
+    /// <summary>A merge asked for while another change is being saved waits its turn, and a lock refuses it.</summary>
+    [Fact]
+    public async Task A_conflicted_copys_merge_waits_its_turn_and_a_lock_refuses_it()
+    {
+        using var fixture = new TempVault();
+        using var session = Opened(fixture, new ManualClock(AppClock.Start));
+        var copy = Path.Combine(fixture.Home, "vault (conflicted copy).kdbx");
+        File.Copy(fixture.Path_, copy);
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+        using var recommendations = new RecommendationsViewModel(session, fixture.Home);
+        using var held = Held.At(session.Unlocked!, "writing");
+        var saving = session.WriteWholeAsync((vault, save) =>
+        {
+            vault.AddTag(_example, "changed");
+            save(vault);
+            return true;
+        });
+        held.WaitUntilReached();
+        var merging = recommendations.MergeAsync(new ConflictedCopyRow(recommendations, copy));
+
+        await session.LockAsync(VaultLockReason.Manual).WaitAsync(_wait, Token);
+        held.Release();
+        await merging.WaitAsync(_wait, Token);
+
+        Assert.Equal(WriteOutcome.Saved, (await saving.WaitAsync(_wait, Token)).Outcome);
+        Assert.True(File.Exists(copy), "the merge went on after the lock");
+        Assert.Single(lost);
+    }
+
+    private const string _newPassword = "another long master password";
+
     private static byte[] RandomSecret() => System.Security.Cryptography.RandomNumberGenerator.GetBytes(20);
 
     private static void AnotherProgramSaves(TempVault fixture)
@@ -425,9 +651,9 @@ public sealed class LockDuringASaveTests
         return session;
     }
 
-    private static UnlockOutcome Unlock(AppVaultSession session, TempVault fixture)
+    private static UnlockOutcome Unlock(AppVaultSession session, TempVault fixture, string password = TempVault.Password)
     {
-        using var master = TempVault.Secret(TempVault.Password);
+        using var master = TempVault.Secret(password);
         return session.TryUnlock(fixture.Path_, master.Value);
     }
 
@@ -486,7 +712,14 @@ public sealed class LockDuringASaveTests
 
         internal int Asked => Volatile.Read(ref _asked);
 
-        public IReadOnlyList<HardwareKeyInfo> Find() => inner.Find();
+        /// <summary>Runs as the key is looked for, before anything is asked of it.</summary>
+        internal Action? Finding { get; set; }
+
+        public IReadOnlyList<HardwareKeyInfo> Find()
+        {
+            Finding?.Invoke();
+            return inner.Find();
+        }
 
         public byte[] Respond(int slot, byte[] challenge, Action touchNeeded, CancellationToken cancellationToken)
         {

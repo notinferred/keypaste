@@ -85,6 +85,9 @@ public sealed record SessionServerOptions
     /// </summary>
     public OwnerPairings? BrowserPairings { get; init; }
 
+    /// <summary>Told when a pairing or a trust the person made or removed was not kept, or null.</summary>
+    public Action? PairingNotKept { get; init; }
+
     /// <summary>Told of each terminal's edit once it is saved, or null.</summary>
     public Action<EditDone>? Edited { get; init; }
 
@@ -194,7 +197,7 @@ public sealed class SessionServer : IDisposable
                 : null;
 
             var browsers = options.BrowserPairings is { } pairings && options.WriteEdit is { } pair
-                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate)
+                ? new SessionBrowsers(options.Vault, lifetime, gate, options.UnlockedFor, pair, signing.Watched, pairings, options.Clock, options.Narrate, options.PairingNotKept)
                 : null;
 
             var authority = new SessionAuthority(

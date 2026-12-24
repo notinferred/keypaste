@@ -213,7 +213,7 @@ public sealed class VaultLeftBehindTests : IDisposable
         ForeignXml.AddTo(VaultPath, _password);
         using var open = ClaimedVault.Open(VaultPath, _password);
 
-        var merged = open.MergeConflictedCopy(copyPath, save: true);
+        var merged = open.MergeConflictedCopy(copyPath, save: true, TestContext.Current.CancellationToken);
 
         Assert.Equal(VaultMergeSaveOutcome.Saved, merged.Outcome);
         Assert.True(ForeignXml.Holds(merged.LeftBehind!.Kept.Path, _password));

@@ -325,6 +325,30 @@ public sealed partial class BrowserPairingTests
         return link;
     }
 
+    /// <summary>A removal the vault's lock overtook is named to the person, since the pairing still stands.</summary>
+    [Fact]
+    public Task Removing_a_pairing_the_lock_overtakes_is_named_and_the_pairing_stands() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "work laptop");
+        var session = app.Authority.Session;
+        List<DroppedEdit> lost = [];
+        session.NotSavedAtLock += (_, edit) => lost.Add(edit);
+        using var held = LockDuringASaveTests.Held.At(session.Unlocked!, "writing");
+        var removing = Task.Run(() => app.Authority.RemovePairing("work laptop"), Token);
+        held.WaitUntilReached();
+
+        var locking = session.LockAsync(VaultLockReason.Manual);
+        await Eventually.HoldsAsync(() => !session.IsUnlocked, _wait, "the vault stayed open");
+        app.Clock.Advance(TimeSpan.FromSeconds(10));
+        await session.KeyDropped.WaitAsync(_wait, Token);
+        held.Release();
+        await locking.WaitAsync(_wait, Token);
+
+        Assert.False((await removing.WaitAsync(_wait, Token)).Removed);
+        Assert.Equal("paired browsers", Assert.Single(lost).Item);
+    });
+
     private static async Task PairAsync(PromptedApp app, string name)
     {
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);

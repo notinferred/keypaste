@@ -11,6 +11,7 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.ViewModels.Security;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Shell;
@@ -561,6 +562,9 @@ public sealed class DroppedEditTests
     [InlineData("item", "Changes to example weren’t saved: the vault locked.")]
     [InlineData("import", "The import of export.csv wasn’t saved: the vault locked.")]
     [InlineData("vault", "Changes to {0} weren’t saved: the vault locked.")]
+    [InlineData("merge", "The merge of vault (conflicted copy).kdbx wasn’t saved: the vault locked.")]
+    [InlineData("rules", "Changes to agent rules weren’t saved: the vault locked.")]
+    [InlineData("folders", "Changes to allowed folders weren’t saved: the vault locked.")]
     [InlineData("nothing", null)]
     [InlineData("none", null)]
     public Task A_change_waiting_at_the_lock_is_named_after_the_unlock_and_the_one_being_saved_is_not(string waiting, string? said) =>
@@ -598,6 +602,20 @@ public sealed class DroppedEditTests
                     },
                     DroppedEdit.Import(session.Identity, "export.csv"));
             }
+            else if (waiting == "merge")
+            {
+                var recommendations = new RecommendationsViewModel(session, fixture.Home);
+                _ = recommendations.MergeAsync(new ConflictedCopyRow(recommendations, Path.Combine(fixture.Home, "vault (conflicted copy).kdbx")));
+            }
+            else if (waiting == "rules")
+            {
+                await QueuedAsync(() => shell.Authority!.ChangeRules("claude", rules => rules.WithRun("claude", run: false)));
+            }
+            else if (waiting == "folders")
+            {
+                var folders = session.FoldersFor(session.Lifetime!)!;
+                await QueuedAsync(() => folders.TryAllow(fixture.Home, "5f0c3d6e", string.Empty, DateTimeOffset.UnixEpoch, out _));
+            }
             else if (waiting != "none")
             {
                 _ = session.WriteAsync(vault => vault.AddTag(example, "second"), added => added, waiting == "nothing" ? DroppedEdit.Nothing : null);
@@ -627,6 +645,18 @@ public sealed class DroppedEditTests
             Assert.Equal(expected, Current(main).Toasts.Shown.Select(toast => toast.Message));
             Assert.Equal(["first"], Current(main).Anchor.Unlocked!.Tags(example));
         });
+
+    /// <summary>Starts a change that saves where it is made, and returns once it waits for the save before it.</summary>
+    private static async Task QueuedAsync(Action change)
+    {
+        var thread = new Thread(() => change()) { IsBackground = true };
+        thread.Start();
+        var waits = 0;
+        await Eventually.HoldsAsync(
+            () => (waits = (thread.ThreadState & ThreadState.WaitSleepJoin) != 0 ? waits + 1 : 0) > 5,
+            TimeSpan.FromSeconds(10),
+            "the change never waited for its turn");
+    }
 
     private static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;
 

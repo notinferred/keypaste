@@ -1015,7 +1015,8 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 () => test._log.Log,
                 pairings,
                 test._fixture.Clock,
-                narrate: null);
+                narrate: null,
+                notKept: null);
             var authority = new SessionAuthority(
                 identity,
                 () => test._lifetime.IsLive ? test._lifetime : null,
@@ -1093,7 +1094,8 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 () => _test._log.Log,
                 owner.Pairings,
                 _test._fixture.Clock,
-                narrate: null);
+                narrate: null,
+                notKept: null);
 
         public void Dispose()
         {

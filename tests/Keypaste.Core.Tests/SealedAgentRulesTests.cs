@@ -70,6 +70,23 @@ public sealed class SealedAgentRulesTests : IDisposable
         Assert.Equal(0, _channel.Asked);
     }
 
+    /// <summary>A change somebody asked for that could not be saved is told once, and the types keypaste records by itself are not.</summary>
+    [Fact]
+    public void Only_a_change_somebody_asked_for_is_told_as_not_kept()
+    {
+        var told = 0;
+        var rules = new SealedAgentRules(_file, () => _vault, _ => new AgentSave(AgentSaveOutcome.Refused, "the vault was locked"), notKept: () => told++);
+        Assert.True(rules.TryRead(out _, out _));
+        _ = _vault.Types.Effective("0b1c", "token", FieldType.Secret);
+        Assert.True(SealedAgentRules.HoldsSeenTypes(_vault));
+
+        Assert.False(rules.TryRecordSeen(out _));
+        Assert.Equal(0, told);
+
+        Assert.False(rules.TryChange(held => held.WithRun(_agent, run: false), out _));
+        Assert.Equal(1, told);
+    }
+
     /// <summary>An Allow written into the file by hand, with or without the old seal, is ignored and asked, and the file is left as it is.</summary>
     [Theory]
     [InlineData(true)]

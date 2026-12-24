@@ -1205,6 +1205,9 @@ internal static class UseText
     /// <summary>What the notice after the unlock says of an import a lock lost, naming the file it came from.</summary>
     internal static string ImportNotSavedAtLock(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ImportNotSavedAtLock, file);
 
+    /// <summary>What the notice after the unlock says of a merge a lock lost, naming the conflicted copy it took from.</summary>
+    internal static string MergeNotSavedAtLock(string file) => string.Format(CultureInfo.CurrentCulture, Strings.MergeNotSavedAtLock, file);
+
     /// <summary>What Delete asks before a field goes: <c>Delete API_TOKEN?</c>.</summary>
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 

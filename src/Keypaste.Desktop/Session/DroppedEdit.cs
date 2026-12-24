@@ -15,6 +15,9 @@ internal sealed record DroppedEdit(string? Item, string? ItemUuid, string VaultK
     /// <summary>The file an import was read from, when that import is what was lost.</summary>
     internal string? ImportedFrom { get; private init; }
 
+    /// <summary>The conflicted copy a merge took from, when that merge is what was lost.</summary>
+    internal string? MergedFrom { get; private init; }
+
     /// <summary>A change about what <paramref name="shown"/> names in <paramref name="vault"/>, or null while no vault is open.</summary>
     [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(vault))]
     internal static DroppedEdit? Of(VaultIdentity? vault, string shown) => vault is null ? null : new(EntryNameSanitizer.Sanitize(shown).Text, null, vault.Key);
@@ -24,6 +27,9 @@ internal sealed record DroppedEdit(string? Item, string? ItemUuid, string VaultK
 
     /// <summary>An import into <paramref name="vault"/> of the file named <paramref name="file"/>.</summary>
     internal static DroppedEdit? Import(VaultIdentity? vault, string file) => vault is null ? null : new(null, null, vault.Key) { ImportedFrom = file };
+
+    /// <summary>A merge into <paramref name="vault"/> of the conflicted copy named <paramref name="file"/>.</summary>
+    internal static DroppedEdit? Merge(VaultIdentity? vault, string file) => vault is null ? null : new(null, null, vault.Key) { MergedFrom = file };
 
     // A session can reopen another file, and a file can be replaced at the same path.
     internal EntryName? FindIn(AppVaultSession session)

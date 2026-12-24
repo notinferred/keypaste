@@ -970,6 +970,12 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (dropped.MergedFrom is { } copy)
+        {
+            ShowToast(Resources.UseText.MergeNotSavedAtLock(copy), ToastTone.Information);
+            return;
+        }
+
         if (dropped.Item is null)
         {
             ShowToast(Resources.Strings.NewItemNotSavedAtLock, ToastTone.Information);

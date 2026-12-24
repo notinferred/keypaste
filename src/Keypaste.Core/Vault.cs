@@ -32,7 +32,7 @@ public sealed class Vault : IDisposable
     private long _usesSaved;
     private bool _writing;
     private bool _disposed;
-    private Vault? _merging;
+    private readonly List<Vault> _merging = [];
     private bool _backedUp;
     private bool _rekeyed;
     private VaultBackup? _lastKept;
@@ -501,6 +501,11 @@ public sealed class Vault : IDisposable
 
         if (reloaded is { _pending: true, _asksBeforeUpgrade: false })
         {
+            using var saving = Merging(reloaded);
+
+            // A test holds this save as it holds the open copy's.
+            reloaded._interop.WhileWriting = _interop.WhileWriting;
+
             try
             {
                 reloaded.SaveUnlessCancelled(cancellationToken);
@@ -570,8 +575,10 @@ public sealed class Vault : IDisposable
     /// </summary>
     /// <param name="copyPath">The conflicted copy, opened with this unlock's key.</param>
     /// <param name="save">False only to say what merging would do.</param>
+    /// <param name="cancellationToken">Ends a save waiting on another, which then writes nothing.</param>
     /// <returns>What the merge took from the copy, or why there is no merge.</returns>
-    public VaultMergeSave MergeConflictedCopy(string copyPath, bool save)
+    /// <exception cref="ObjectDisposedException">This vault was closed, which closes the copies it was merging; the file is as it was.</exception>
+    public VaultMergeSave MergeConflictedCopy(string copyPath, bool save, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(copyPath);
         KeePassInterop.KeyCopy key;
@@ -591,7 +598,12 @@ public sealed class Vault : IDisposable
         try
         {
             using var copy = Reread(copyPath, key, claim: null, copyOf: this);
+            using var copyOpen = Merging(copy);
             using var file = Reread(Path, key, _claim, copyOf: this);
+            using var fileOpen = Merging(file);
+
+            // A test holds this save as it holds the open copy's.
+            file._interop.WhileWriting = _interop.WhileWriting;
             var merged = copy.MergeInto(file, out var report);
 
             if (merged != VaultMergeOutcome.Merged)
@@ -608,7 +620,7 @@ public sealed class Vault : IDisposable
 
             if (report!.TookFromOpenCopy)
             {
-                file.Commit(file.HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false);
+                file.Commit(file.HasFileChangedSinceOpen, null, KeePassInterop.SaveAttempts, backUp: true, applyFloor: false, cancellationToken: cancellationToken);
             }
 
             VaultBackups.Archive(Path, copyPath);
@@ -740,7 +752,7 @@ public sealed class Vault : IDisposable
 
             var handedOver = false;
             file.BeforeEachSave = BeforeEachSave;
-            MergingInto(file);
+            var merging = Merging(file);
 
             try
             {
@@ -781,7 +793,7 @@ public sealed class Vault : IDisposable
             }
             finally
             {
-                MergingInto(null);
+                merging.Dispose();
 
                 if (!handedOver)
                 {
@@ -795,18 +807,33 @@ public sealed class Vault : IDisposable
             $"Another program saved '{Path}' again each time keypaste merged it, so keypaste waits for its next save.");
     }
 
-    /// <summary>Notes the copy being merged, which holds the key too, so closing this vault closes it.</summary>
-    private void MergingInto(Vault? file)
+    /// <summary>Notes a copy being merged or saved in this vault's place, which holds the key too, so closing this vault closes it.</summary>
+    /// <returns>Forgets it again once disposed.</returns>
+    private MergedCopy Merging(Vault copy)
     {
         lock (_state)
         {
             if (_disposed)
             {
-                file?.Dispose();
-                return;
+                copy.Dispose();
             }
+            else
+            {
+                _merging.Add(copy);
+            }
+        }
 
-            _merging = file;
+        return new MergedCopy(this, copy);
+    }
+
+    private readonly struct MergedCopy(Vault of, Vault copy) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (of._state)
+            {
+                of._merging.Remove(copy);
+            }
         }
     }
 
@@ -5105,7 +5132,7 @@ public sealed class Vault : IDisposable
     /// <summary>Whether <see cref="Dispose"/> has released the vault's key.</summary>
     public bool IsClosed => Volatile.Read(ref _disposed);
 
-    /// <summary>Releases the vault's key material and decrypted contents, and those of a copy still being merged from it.</summary>
+    /// <summary>Releases the vault's key material and decrypted contents, and those of a copy still being merged or reloaded from it.</summary>
     public void Dispose()
     {
         lock (_state)
@@ -5115,8 +5142,12 @@ public sealed class Vault : IDisposable
                 return;
             }
 
-            _merging?.Dispose();
-            _merging = null;
+            foreach (var copy in _merging)
+            {
+                copy.Dispose();
+            }
+
+            _merging.Clear();
 
             _interop.Dispose();
             CryptographicOperations.ZeroMemory(_baseKey);

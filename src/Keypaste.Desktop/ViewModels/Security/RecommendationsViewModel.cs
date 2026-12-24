@@ -382,7 +382,9 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
 
         try
         {
-            var result = await _session.WritingAsync(() => vault.MergeConflictedCopy(row.Path, save)).ConfigureAwait(true);
+            var result = await (save
+                ? _session.MergeConflictedCopyAsync(row.Path)
+                : _session.WritingAsync(() => vault.MergeConflictedCopy(row.Path, save: false))).ConfigureAwait(true);
 
             if (result.Outcome is VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Unchanged)
             {

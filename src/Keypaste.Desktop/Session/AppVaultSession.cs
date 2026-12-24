@@ -494,15 +494,23 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <param name="vault">The vault borrowed for the read the caller is in.</param>
     /// <returns>The allows.</returns>
     internal Core.Projects.FolderAllowances? FoldersOf(Vault vault) =>
-        Identity is { } identity
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, edit => SessionHost.Saved(Write(edit, changed => changed)))
+        Identity is { } identity && LifetimeNow() is { } lifetime
+            ? Core.Projects.FolderAllowances.For(_home, identity, () => vault, SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
             : null;
 
     /// <summary>A change to a folder choice belongs only to the unlock where the person chose it.</summary>
     internal Core.Projects.FolderAllowances? FoldersFor(SessionLifetime lifetime) =>
         Identity is { } identity && UnlockedFor(lifetime) is not null
-            ? Core.Projects.FolderAllowances.For(_home, identity, () => UnlockedFor(lifetime), edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false)))
+            ? Core.Projects.FolderAllowances.For(_home, identity, () => UnlockedFor(lifetime), SavesFolders(lifetime), FoldersNotKept(lifetime, identity))
             : null;
+
+    // The allows say what a lock loses once for a change, which can take two saves.
+    private Func<Func<Vault, bool>, Core.Agents.AgentSave> SavesFolders(SessionLifetime lifetime) =>
+        edit => SessionHost.Saved(WriteFor(lifetime, edit, changed => changed, lockApart: false, DroppedEdit.Nothing));
+
+    /// <summary>Names the allowed folders in the notice after a lock that lost a change to them.</summary>
+    internal Action FoldersNotKept(SessionLifetime lifetime, VaultIdentity identity) =>
+        () => SayNotSaved(lifetime, DroppedEdit.Of(identity, Resources.Strings.AllowedFolders));
 
     /// <summary>The open vault's identity, or <see langword="null"/> when locked.</summary>
     internal VaultIdentity? Identity
@@ -1894,7 +1902,13 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         {
             lock (_editGate)
             {
-                var changed = Rekey(current, change, newPassword, confirmation, attached, identity, out adopted, out lockNow);
+                if (!TryAttach(attached, lifetime))
+                {
+                    SayNotSaved(lifetime, about: null);
+                    return new AccessChangeResult(AccessChangeOutcome.Locked);
+                }
+
+                var changed = Rekey(current, change, newPassword, confirmation, attached, lifetime, identity, out adopted, out lockNow);
 
                 if (changed.Outcome == AccessChangeOutcome.Locked)
                 {
@@ -1925,8 +1939,26 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             // Outside the edit gate: a lock stops what answers agents, which may be waiting for that gate to write.
             if (lockNow)
             {
-                Lock(VaultLockReason.AccessChanged);
+                LockOnly(lifetime!, VaultLockReason.AccessChanged);
             }
+        }
+    }
+
+    // The key an access change is adding, which the session's own key slot holds only once the change is in place.
+    private HardwareKey? _attaching;
+
+    /// <summary>Notes the key an access change under <paramref name="lifetime"/> asks, so a lock stops it asking; false once that unlock has ended.</summary>
+    private bool TryAttach(HardwareKey? attached, SessionLifetime? lifetime)
+    {
+        lock (_gate)
+        {
+            if (lifetime is null || !ReferenceEquals(_lifetime, lifetime))
+            {
+                return false;
+            }
+
+            _attaching = attached;
+            return true;
         }
     }
 
@@ -1936,6 +1968,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ReadOnlySpan<char> newPassword,
         ReadOnlySpan<char> confirmation,
         HardwareKey? attached,
+        SessionLifetime? lifetime,
         VaultIdentity? identity,
         out bool adopted,
         out bool lockNow)
@@ -1943,7 +1976,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         adopted = false;
         lockNow = false;
 
-        if (Unlocked is not { } vault)
+        if (lifetime is null || UnlockedFor(lifetime) is not { } vault)
         {
             return new AccessChangeResult(AccessChangeOutcome.Locked);
         }
@@ -2178,7 +2211,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     }
 
     /// <summary>Tells the person, once <paramref name="lifetime"/> has ended, that the lock lost a change asked under it.</summary>
-    private void SayNotSaved(SessionLifetime? lifetime, DroppedEdit? about)
+    /// <param name="lifetime">The unlock the change was asked under.</param>
+    /// <param name="about">What the notice names; the vault when null.</param>
+    internal void SayNotSaved(SessionLifetime? lifetime, DroppedEdit? about)
     {
         if (lifetime is { IsLive: false } && !ReferenceEquals(about, DroppedEdit.Nothing) && (about ?? _lockedVault) is { } lost)
         {
@@ -2446,7 +2481,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     internal ReloadResult Reload()
     {
         ReloadResult result;
-        bool keyRefused;
+        SessionLifetime? keyRefused;
 
         lock (_editGate)
         {
@@ -2454,17 +2489,18 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
 
         // Outside the edit gate, as every lock this session asks for itself.
-        if (keyRefused)
+        if (keyRefused is not null)
         {
-            Lock(VaultLockReason.ReloadRefused);
+            LockOnly(keyRefused, VaultLockReason.ReloadRefused);
         }
 
         return result;
     }
 
-    private ReloadResult ReloadNow(out bool keyRefused)
+    /// <param name="keyRefused">The unlock whose key no longer opens the file, which then locks; otherwise null.</param>
+    private ReloadResult ReloadNow(out SessionLifetime? keyRefused)
     {
-        keyRefused = false;
+        keyRefused = null;
         Vault? vault;
         HardwareKey? hardwareKey;
         SessionLifetime? lifetime;
@@ -2497,7 +2533,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
         catch (InvalidMasterPasswordException)
         {
-            keyRefused = true;
+            keyRefused = lifetime;
             return new ReloadResult(ReloadOutcome.Locked);
         }
         catch (VaultException e)
@@ -2555,6 +2591,53 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         Finish(merging);
         return merging.Result;
+    }
+
+    /// <summary>
+    /// Merges a sync tool's conflicted copy into the vault's file and saves that, in its turn among the writes and under the edit gate as every
+    /// save is, so a lock finishes it, or closes its copies at the limit.
+    /// </summary>
+    /// <param name="path">The conflicted copy.</param>
+    /// <returns>What <see cref="Vault.MergeConflictedCopy"/> returned, or <see cref="VaultMergeSaveOutcome.Locked"/>.</returns>
+    internal Task<VaultMergeSave> MergeConflictedCopyAsync(string path)
+    {
+        var lifetime = LifetimeNow();
+        var about = DroppedEdit.Merge(Identity, Path.GetFileName(path));
+        return WritingAsync(() =>
+        {
+            var merged = MergeConflictedCopy(lifetime, path);
+
+            if (merged.Outcome == VaultMergeSaveOutcome.Locked)
+            {
+                SayNotSaved(lifetime, about);
+            }
+
+            return merged;
+        });
+    }
+
+    private VaultMergeSave MergeConflictedCopy(SessionLifetime? lifetime, string path)
+    {
+        VaultMergeSave Locked() => new(VaultMergeSaveOutcome.Locked, _lockedDuringMerge);
+
+        lock (_editGate)
+        {
+            if (lifetime is null || UnlockedUnder(lifetime) is not { } opened)
+            {
+                return Locked();
+            }
+
+            try
+            {
+                var merged = opened.Vault.MergeConflictedCopy(path, save: true, opened.Locked);
+                // Closing the vault under the merge ends its key's touch and its save as failures of their own.
+                return merged.Outcome is VaultMergeSaveOutcome.HardwareKeyUnanswered or VaultMergeSaveOutcome.Unreadable && !lifetime.IsLive ? Locked() : merged;
+            }
+            catch (Exception e) when (LostToTheLock(e, opened))
+            {
+                return Locked();
+            }
+        }
     }
 
     /// <summary>Merges through the owner serving this unlock. Called under the edit gate.</summary>
@@ -2891,25 +2974,44 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         }
     }
 
+    /// <summary>Locks the vault <paramref name="lifetime"/> unlocked, as <see cref="Lock"/> does, and leaves a later unlock open.</summary>
+    private void LockOnly(SessionLifetime lifetime, VaultLockReason reason)
+    {
+        if (CloseNow(reason, lifetime))
+        {
+            SayLocked();
+            StopServing();
+        }
+    }
+
     /// <summary>
     /// The first step of every lock: detaches the vault and ends its lifetime, so nothing reads it, is served from it or changes it from here on,
     /// and starts what the lock left to finish. It waits for nothing, so vaults locked together all close before any of them waits.
     /// </summary>
+    /// <param name="reason">Why it locks.</param>
+    /// <param name="only">The one unlock to end, which nothing is done for once it has ended; null for whichever is open or under way.</param>
     /// <returns>Whether a vault was open and is closed now, for <see cref="SayLocked"/> to say.</returns>
-    internal bool CloseNow(VaultLockReason reason)
+    internal bool CloseNow(VaultLockReason reason, SessionLifetime? only = null)
     {
         SessionLifetime? ended;
         Vault? vault;
         VaultReads? reads;
         HardwareKey? hardwareKey;
+        HardwareKey? attaching;
+        HardwareKey? waiting;
         VaultClaim? claim;
         TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        // A save waiting for a touch fails and writes nothing, rather than asking for one after the lock.
-        CancelHardwareKeyWait();
-
         lock (_gate)
         {
+            if (only is not null && !ReferenceEquals(_lifetime, only))
+            {
+                return false;
+            }
+
+            waiting = _waitingKey;
+            attaching = _attaching;
+            _attaching = null;
             _locks++;
             ended = _lifetime;
             _lifetime = null;
@@ -2974,12 +3076,15 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         ended?.End(quitting: reason == VaultLockReason.Shutdown);
         ended?.Dispose();
 
+        // A save waiting for a touch fails and writes nothing, rather than asking for one after the lock.
+        waiting?.CancelWait();
+        hardwareKey?.StopAsking();
+        attaching?.StopAsking();
+
         if (vault is null || reads is null || claim is null)
         {
             return false;
         }
-
-        hardwareKey?.StopAsking();
 
         // Whoever changes the vault holds the edit gate until its save has ended, so a free gate means none is being saved.
         var saving = !_editGate.TryEnter();
