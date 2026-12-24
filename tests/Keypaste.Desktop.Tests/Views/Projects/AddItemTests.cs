@@ -72,6 +72,26 @@ public sealed class AddItemTests
         Assert.True(project.ShowingItems);
     });
 
+    /// <summary>An item's variables read in the monospace's own size, as every machine name in a row does, and the words for none in the text's.</summary>
+    [Fact]
+    public Task A_stages_items_name_their_variables_at_the_machine_name_size() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-stage-items-size-", vault =>
+        {
+            Seed(vault);
+            vault.AddEntry(new VaultEntry { Title = "Empty" });
+            Assert.True(vault.AddTag(new EntryName(string.Empty, "Empty"), "env:billing:prod"));
+        });
+        shell.OpenProject().ShowItemsCommand.Press();
+        shell.Settle();
+
+        Assert.Equal(12.5, Fields("Resend").FontSize);
+        Assert.Equal(13, Fields("Empty").FontSize);
+
+        TextBlock Fields(string item) => shell.Window.GetVisualDescendants().OfType<TextBlock>()
+            .Single(text => text is { IsEffectivelyVisible: true, DataContext: EnvMemberRow row } && row.Entry.Title == item && text.Text == row.KeysText);
+    });
+
     [Fact]
     public Task A_failed_save_leaves_the_item_out_of_the_stage() => HeadlessSession.On(async () =>
     {

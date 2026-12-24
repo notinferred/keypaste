@@ -694,7 +694,7 @@
                                             <TextBlock Classes="size-13 muted" Text="{Binding AlsoText}" IsVisible="{Binding HasAlso}"
                                                        TextWrapping="Wrap" />
                                           </StackPanel>
-                                          <TextBlock Grid.Column="1" Classes="secondary size-13" Classes.mono="{Binding HasKeys}" VerticalAlignment="Center"
+                                          <TextBlock Grid.Column="1" Classes="secondary" Classes.mono="{Binding HasKeys}" Classes.size-13="{Binding !HasKeys}" VerticalAlignment="Center"
                                                      Text="{Binding KeysText}" TextWrapping="Wrap" />
                                           <ctl:HoverActions Grid.Column="2" VerticalAlignment="Center">
                                             <Button Classes="ghost icon sm" Command="{Binding Remove}"
