@@ -1,7 +1,11 @@
+using System.Reflection;
 using System.Security.Cryptography;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Home;
@@ -17,7 +21,9 @@ using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Platform;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Keypaste.Desktop.Views.Cards;
 using Keypaste.Desktop.Views.Items;
@@ -91,6 +97,168 @@ public sealed class BrowserUnlockCardTests
         Assert.Equal(_browser, running.Keyboard.GivenTo);
         Assert.False(running.Main.IsActive);
         Assert.Equal(0, running.Hidden);
+    });
+
+    /// <summary>What the lock before the card's unlock lost is still named when the person comes back to the window, however late.</summary>
+    [Theory]
+    [InlineData(MainWindow.Behind)]
+    [InlineData(MainWindow.Hidden)]
+    public Task A_change_lost_at_a_lock_is_named_once_the_window_is_in_front(MainWindow window) => With(window, async running =>
+    {
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.Root is ShellView);
+        NewItemForm.Open(running.Shell.EntriesInView!, "typed-title");
+        await running.LockAsync();
+        await running.UnlockOnCardAsync();
+        await Until(() => running.Shell.Toasts.Lost.Any(DroppedEditTests.IsNewItemNotice));
+
+        // The window's own notices keep the system's time.
+        await Task.Delay(ToastStack.DurationOf(Strings.NewItemNotSavedAtLock) + TimeSpan.FromSeconds(1), Token);
+        WindowInput.Drain();
+        Assert.False(running.Main.IsActive);
+
+        running.ToFront();
+        Assert.Single(running.Shell.Toasts.Lost, DroppedEditTests.IsNewItemNotice);
+    });
+
+    /// <summary>A lock before the notice was seen leaves it, with its Open item, for the unlock after, and once answered it is not said again.</summary>
+    [Fact]
+    public Task A_change_lost_at_a_lock_outlasts_another_lock_before_it_is_seen() => With(MainWindow.Hidden, async running =>
+    {
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.Root is ShellView);
+        DroppedEditTests.Draft(running.Shell, running.Shell.Anchor);
+        await running.LockAsync();
+        await running.UnlockOnCardAsync();
+        await Until(() => running.Shell.Toasts.Lost.Any(DroppedEditTests.IsNotice));
+
+        await running.LockAsync();
+        await running.UnlockOnCardAsync(pair: false);
+        await Until(() => running.Shell.Toasts.Lost.Any(DroppedEditTests.IsNotice));
+
+        running.ToFront();
+        Assert.Single(running.Shell.Toasts.Lost, DroppedEditTests.IsNotice).ActCommand.Press();
+        WindowInput.Drain();
+        Assert.Equal("example", running.Shell.EntriesInView!.Detail!.Title);
+
+        await running.LockAsync();
+        await Running.UnlockAsync(running.Form);
+        await Until(() => running.Root is ShellView);
+        WindowInput.Drain();
+        Assert.DoesNotContain(running.Shell.Toasts.Lost, DroppedEditTests.IsNotice);
+    });
+
+    /// <summary>Each change a lock lost is named with its own vault open, in its turn, and none before that vault's unlock.</summary>
+    [Fact]
+    public Task Every_change_lost_across_vaults_is_named_while_its_vault_is_open() => With(MainWindow.Behind, async running =>
+    {
+        var acme = await running.AddLockedAsync();
+        var first = running.Shell.Anchor;
+        Open();
+        using var held = LockDuringASaveTests.Held.At(first.Unlocked!, "writing");
+        var saving = first.WriteAsync(vault => vault.AddTag(new EntryName(string.Empty, "example"), "first"), added => added);
+        held.WaitUntilReached();
+        Import(first, "one.csv");
+        Import(first, "two.csv");
+        Import(acme.Session, "three.csv");
+        var locking = running.App.Vaults!.LockAllAsync(VaultLockReason.Manual);
+        // Draining the window waits for the held save, which the lock screen must not.
+        await Eventually.HoldsAsync(
+            () =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                return running.Root is UnlockView;
+            },
+            TimeSpan.FromSeconds(10),
+            "the lock screen waited for the save");
+        held.Release();
+        await locking;
+        await saving;
+
+        await running.UnlockOnCardAsync();
+        await SaysAsync("one.csv");
+        Open();
+        running.ToFront();
+        Close();
+        await SaysAsync("two.csv");
+        Close();
+        await SaysAsync("three.csv");
+
+        // Its vault locks alone, and takes it away until its next unlock.
+        running.App.Vaults.LockAlone(acme);
+        await Until(() => running.Shell.Toasts.Lost.Count == 0);
+        Open();
+        await SaysAsync("three.csv");
+        Close();
+        Assert.Empty(running.Shell.Toasts.Lost);
+
+        void Close() => Assert.Single(running.Shell.Toasts.Lost).CloseCommand.Press();
+
+        void Open()
+        {
+            using var master = TempVault.Secret(TempVault.Password);
+            Assert.Equal(UnlockOutcome.Opened, acme.Session.TryUnlock(running.PathOf("acme"), master.Value));
+            running.Shell.UnlockedElsewhere(acme.Session);
+            WindowInput.Drain();
+        }
+
+        static void Import(AppVaultSession session, string file) => _ = session.WriteWholeAsync(
+            (vault, save) =>
+            {
+                save(vault);
+                return true;
+            },
+            DroppedEdit.Import(session.Identity, file));
+
+        Task SaysAsync(string file) => Until(() => running.Root is ShellView
+            && running.Shell.Toasts.Lost is [var notice] && notice.Message == UseText.ImportNotSavedAtLock(file));
+    });
+
+    /// <summary>What a terminal saves behind the browser comes and goes as ever, and leaves the lost change's notice in view with all its time.</summary>
+    [Theory]
+    [InlineData(12)]
+    [InlineData(20)]
+    public Task Terminal_saves_behind_the_browser_leave_the_lost_change_in_view(int saves) => With(MainWindow.Behind, async running =>
+    {
+        var acme = await running.AddLockedAsync();
+        NewItemForm.Open(running.Shell.EntriesInView!, "typed-title");
+        await running.LockAsync();
+        await running.UnlockOnCardAsync();
+        await Until(() => running.Shell.Toasts.Lost.Any(DroppedEditTests.IsNewItemNotice));
+        using (var master = TempVault.Secret(TempVault.Password))
+        {
+            Assert.Equal(UnlockOutcome.Opened, acme.Session.TryUnlock(running.PathOf("acme"), master.Value));
+        }
+
+        running.Shell.UnlockedElsewhere(acme.Session);
+        var edited = typeof(ShellViewModel).GetMethod("OnTerminalEdited", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        for (var save = 1; save <= saves; save++)
+        {
+            edited.Invoke(running.Shell, [null, new EditDone(EditAction.Set, EditOutcome.Updated, $"example {save}")]);
+            WindowInput.Drain();
+        }
+
+        // A vault that locks alone leaves no message naming its item up for longer than any other.
+        running.App.Vaults!.LockAlone(acme);
+        await Until(() => !acme.Session.IsUnlocked);
+        Assert.True(running.Shell.Toasts.Shown.Count <= 1);
+        AssertInView();
+        await Task.Delay(ToastStack.DurationOf(Strings.NewItemNotSavedAtLock) + TimeSpan.FromSeconds(1), Token);
+        WindowInput.Drain();
+        Assert.Empty(running.Shell.Toasts.Shown);
+
+        running.ToFront();
+        AssertInView();
+
+        void AssertInView()
+        {
+            var notice = running.Main.GetVisualDescendants().OfType<ToastBox>()
+                .Single(box => box.DataContext is Toast toast && DroppedEditTests.IsNewItemNotice(toast));
+            Assert.True(notice.IsEffectivelyVisible);
+            Assert.DoesNotContain(notice.GetVisualAncestors(), ancestor => ancestor is ScrollViewer { Name: "Reports" });
+            var top = notice.TranslatePoint(default, running.Main)!.Value.Y;
+            Assert.InRange(top, 0, running.Main.Bounds.Height - notice.Bounds.Height);
+        }
     });
 
     /// <summary>A window told it is active while the system keeps the keyboard elsewhere is not the one in use.</summary>
@@ -782,7 +950,7 @@ public sealed class BrowserUnlockCardTests
 
         internal UnlockViewModel Form => Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(Root).DataContext);
 
-        internal Keypaste.Desktop.ViewModels.Shell.ShellViewModel Shell => Assert.IsType<Keypaste.Desktop.ViewModels.Shell.ShellViewModel>(Assert.IsType<ShellView>(Root).DataContext);
+        internal ShellViewModel Shell => Assert.IsType<ShellViewModel>(Assert.IsType<ShellView>(Root).DataContext);
 
         /// <summary>Asks as the browser's relay does, under a pairing this home lists, and returns the token it is held under.</summary>
         /// <param name="pair">Whether to pair the browser first, as it is once.</param>
@@ -833,13 +1001,36 @@ public sealed class BrowserUnlockCardTests
             return card;
         }
 
+        internal async Task LockAsync()
+        {
+            await App.Vaults!.LockAllAsync(VaultLockReason.Manual);
+            await Until(() => Root is UnlockView);
+        }
+
+        /// <summary>Opens the vault on the card over the browser, for what the browser asks.</summary>
+        internal async Task UnlockOnCardAsync(bool pair = true)
+        {
+            await AskAsync(pair);
+            var card = await ArmedCardAsync();
+            WindowInput.Type(card, TempVault.Password);
+            WindowInput.Enter(card);
+            await Until(() => Root is ShellView);
+            Assert.False(Main.IsActive);
+        }
+
+        internal void ToFront()
+        {
+            Main.Show();
+            Main.Activate();
+            WindowInput.Drain();
+        }
+
         /// <summary>Locks every vault with Touch ID able to open the one in the window.</summary>
         internal async Task LockAfterUnlockAsync()
         {
             await UnlockAsync(Form);
             await Until(() => Root is ShellView);
-            await App.Vaults!.LockAllAsync(VaultLockReason.Manual);
-            await Until(() => Root is UnlockView);
+            await LockAsync();
         }
 
         /// <summary>Opens the vault in the window and lists a second one beside it, locked.</summary>

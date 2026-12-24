@@ -49,13 +49,13 @@ public sealed class DroppedEditTests
             {
                 File.Copy(other.Path_, fixture.Path_, overwrite: true);
                 await UnlockAsync(main, fixture.Path_);
-                Assert.DoesNotContain(Current(main).Toasts.Shown, IsNotice);
+                Assert.DoesNotContain(Current(main).Toasts.Lost, IsNotice);
                 return;
             }
 
             await UnlockAsync(main, other.Path_);
             Assert.Same(before.Anchor, Current(main).Anchor);
-            Assert.DoesNotContain(Current(main).Toasts.Shown, IsNotice);
+            Assert.DoesNotContain(Current(main).Toasts.Lost, IsNotice);
             await vaults.LockAllAsync(VaultLockReason.Manual);
             await ClosingTheMainWindowTests.Until(() => Root(main) is UnlockView);
             await UnlockAsync(main, fixture.Path_);
@@ -109,7 +109,7 @@ public sealed class DroppedEditTests
             var stillOpen = Assert.Single(after.Toasts.Shown, toast => toast.Message == active);
             stillOpen.CloseCommand.Press();
             Assert.DoesNotContain(after.Toasts.Shown, toast => toast.Message == active);
-            Assert.DoesNotContain(after.Toasts.Shown, IsNotice);
+            Assert.DoesNotContain(after.Toasts.Lost, IsNotice);
             var form = Assert.IsType<LockedVaultViewModel>(after.Content).Unlock;
             await TypeAndUnlockAsync(form);
             await ClosingTheMainWindowTests.Until(() => target.Session.IsUnlocked && after.Content is not LockedVaultViewModel);
@@ -163,12 +163,12 @@ public sealed class DroppedEditTests
             await UnlockAsync(main, fixture.Path_);
             if (interrupted)
             {
-                await ClosingTheMainWindowTests.Until(() => Current(main).Toasts.Shown.Any(IsNotice));
+                await ClosingTheMainWindowTests.Until(() => Current(main).Toasts.Lost.Any(IsNotice));
                 AssertOpensOnly(Current(main), vault);
             }
             else
             {
-                Assert.DoesNotContain(Current(main).Toasts.Shown, IsNotice);
+                Assert.DoesNotContain(Current(main).Toasts.Lost, IsNotice);
             }
         });
 
@@ -235,20 +235,21 @@ public sealed class DroppedEditTests
 
             if (!says)
             {
-                Assert.DoesNotContain(Current(main).Toasts.Shown, IsNewItemNotice);
+                Assert.DoesNotContain(Current(main).Toasts.Lost, IsNewItemNotice);
                 return;
             }
 
-            await ClosingTheMainWindowTests.Until(() => Current(main).Toasts.Shown.Any(IsNewItemNotice));
-            var notice = Assert.Single(Current(main).Toasts.Shown, IsNewItemNotice);
+            await ClosingTheMainWindowTests.Until(() => Current(main).Toasts.Lost.Any(IsNewItemNotice));
+            var notice = Assert.Single(Current(main).Toasts.Lost, IsNewItemNotice);
             Assert.DoesNotContain("typed-title", notice.Message, StringComparison.Ordinal);
             Assert.Null(Current(main).Anchor.Unlocked!.Find(new EntryName(string.Empty, "typed-title")));
 
-            // Said once: the next lock and unlock have nothing to report.
+            // Said once: after it is read, the next lock and unlock have nothing to report.
+            notice.CloseCommand.Press();
             await app.Vaults!.LockAllAsync(VaultLockReason.Manual);
             await ClosingTheMainWindowTests.Until(() => Root(main) is UnlockView);
             await UnlockAsync(main, fixture.Path_);
-            Assert.DoesNotContain(Current(main).Toasts.Shown, IsNewItemNotice);
+            Assert.DoesNotContain(Current(main).Toasts.Lost, IsNewItemNotice);
         });
 
     /// <summary>The window is built again when the vault it was built on locks; a New item form typed for another open vault moves to the new one.</summary>
@@ -302,7 +303,7 @@ public sealed class DroppedEditTests
             Assert.Same(form, entries.NewItem);
             Assert.Equal(("typed-title", "typed notes", 1), (form.Title, form.Notes, form.Password.Length));
             Assert.Same(second.Session, after.VaultInView.Session);
-            Assert.DoesNotContain(after.Toasts.Shown, IsNewItemNotice);
+            Assert.DoesNotContain(after.Toasts.Lost, IsNewItemNotice);
 
             entries.ConfirmAddCommand.Press();
             Rendering.WindowInput.Drain();
@@ -368,7 +369,7 @@ public sealed class DroppedEditTests
             Assert.Same(pane, entries.Detail);
             Assert.Equal((true, "typed-user", 1), (pane.IsEditing, pane.DraftUsername, pane.NewPassword.Length));
             Assert.Same(second.Session, after.VaultInView.Session);
-            Assert.DoesNotContain(after.Toasts.Shown, IsNotice);
+            Assert.DoesNotContain(after.Toasts.Lost, IsNotice);
 
             pane.SaveCommand.Press();
             Rendering.WindowInput.Drain();
@@ -637,12 +638,12 @@ public sealed class DroppedEditTests
             Assert.Equal(WriteOutcome.Saved, (await saving).Outcome);
 
             await UnlockAsync(main, fixture.Path_);
-            await ClosingTheMainWindowTests.Until(() => said is null || Current(main).Toasts.Shown.Count > 0);
+            await ClosingTheMainWindowTests.Until(() => said is null || Current(main).Toasts.Lost.Count > 0);
             Rendering.WindowInput.Drain();
 
             // The name the vault's own file gives it, for a change no caller named.
             string[] expected = said is null ? [] : [said.Replace("{0}", Path.GetFileNameWithoutExtension(fixture.Path_), StringComparison.Ordinal)];
-            Assert.Equal(expected, Current(main).Toasts.Shown.Select(toast => toast.Message));
+            Assert.Equal(expected, Current(main).Toasts.Lost.Select(toast => toast.Message));
             Assert.Equal(["first"], Current(main).Anchor.Unlocked!.Tags(example));
         });
 
@@ -658,9 +659,9 @@ public sealed class DroppedEditTests
             "the change never waited for its turn");
     }
 
-    private static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;
+    internal static bool IsNewItemNotice(Toast notice) => notice.Message == Resources.Strings.NewItemNotSavedAtLock;
 
-    private static SecretField Draft(ShellViewModel shell, AppVaultSession vault)
+    internal static SecretField Draft(ShellViewModel shell, AppVaultSession vault)
     {
         var item = new EntryName(string.Empty, "example");
         var uuid = vault.Unlocked!.EntryUuid(item);
@@ -678,15 +679,15 @@ public sealed class DroppedEditTests
 
     private static void AssertOpensOnly(ShellViewModel shell, AppVaultSession vault)
     {
-        var notice = Assert.Single(shell.Toasts.Shown, IsNotice);
+        var notice = Assert.Single(shell.Toasts.Lost, IsNotice);
         notice.ActCommand.Press();
         Rendering.WindowInput.Drain();
         Assert.Same(vault, shell.VaultInView.Session);
         Assert.Equal("example", shell.EntriesInView!.Detail!.Title);
-        Assert.DoesNotContain(shell.Toasts.Shown, IsNotice);
+        Assert.DoesNotContain(shell.Toasts.Lost, IsNotice);
     }
 
-    private static bool IsNotice(Toast notice) => notice.Message == Resources.UseText.ChangesNotSavedAtLock("example");
+    internal static bool IsNotice(Toast notice) => notice.Message == Resources.UseText.ChangesNotSavedAtLock("example");
 
     private static async Task UnlockAsync(Window main, string path)
     {

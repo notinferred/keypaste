@@ -120,6 +120,70 @@ public sealed class SayWhatIsHappeningTests
         Assert.Equal(["Moved to Work."], stack.Shown.Select(toast => toast.Message));
     }
 
+    /// <summary>Only a lost change waits for the window: any other report runs out and is replaced behind another app as in front of it.</summary>
+    [Fact]
+    public void A_toast_said_out_of_view_runs_out_and_is_replaced_as_ever()
+    {
+        using var stack = new ToastStack(_clock, action => action()) { IsInView = false };
+        for (var saved = 1; saved <= 20; saved++)
+        {
+            stack.Show($"Saved keypaste set for item {saved}", ToastTone.Success);
+        }
+
+        Assert.Equal("Saved keypaste set for item 20", Assert.Single(stack.Shown).Message);
+        _clock.Advance(TimeSpan.FromSeconds(4));
+        Assert.Empty(stack.Shown);
+    }
+
+    /// <summary>Each lost change has its turn, and is told once its notice had its whole time in view or was answered, and not when the vault's next lock withdraws it.</summary>
+    [Fact]
+    public void Lost_changes_take_turns_and_are_told_only_once_read()
+    {
+        using var stack = new ToastStack(_clock, action => action()) { IsInView = false };
+        var told = new List<string>();
+        Say("one.csv", "first");
+        Say("one.csv", "first");
+        Say("two.csv", "second");
+        Say("three.csv", "first");
+        Say("four.csv", "first");
+        AssertUp("one.csv");
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        AssertUp("one.csv");
+
+        // The vault that locks alone takes its own notice away, and the others keep their turn.
+        stack.KeepReportsFrom(["first"]);
+        AssertUp("one.csv");
+
+        // Leaving the window, or a dialog over it, before the time is up leaves the notice to be read again.
+        stack.IsInView = true;
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        stack.IsInView = false;
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        stack.IsInView = true;
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        stack.Lost[0].Hold();
+        stack.IsHeld = true;
+        Assert.Empty(stack.Lost);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        stack.IsHeld = false;
+        AssertUp("one.csv");
+        Assert.Empty(told);
+
+        // Other reports neither move it nor use up its time.
+        stack.Show("Copied.", ToastTone.Success);
+        _clock.Advance(TimeSpan.FromSeconds(4));
+        AssertUp("three.csv");
+        Assert.Equal(["one.csv"], told);
+        stack.Lost[0].CloseCommand.Press();
+        AssertUp("four.csv");
+        stack.KeepReportsFrom([]);
+        Assert.Empty(stack.Lost);
+        Assert.Equal(["one.csv", "three.csv"], told);
+
+        void Say(string file, string vault) => stack.ShowLost(new DroppedEdit(file, null, vault), file, null, () => told.Add(file));
+        void AssertUp(string file) => Assert.Equal(file, Assert.Single(stack.Lost).Message);
+    }
+
     [Fact]
     public Task Unlocking_moves_and_says_so() => HeadlessSession.On(async () =>
     {

@@ -11,9 +11,10 @@ internal sealed class Toast : IDisposable
     private ITimer? _timer;
     private int _generation;
     private bool _held;
+    private bool _waits;
     private bool _disposed;
 
-    internal Toast(string message, ToastTone tone, TimeProvider clock, Action<Action> post, Action<Toast> remove, ToastAction? offer = null, bool stays = false)
+    internal Toast(string message, ToastTone tone, TimeProvider clock, Action<Action> post, Action<Toast> remove, ToastAction? offer = null, bool stays = false, bool waits = false)
     {
         Message = message;
         Tone = tone;
@@ -22,6 +23,7 @@ internal sealed class Toast : IDisposable
         _post = post;
         _remove = remove;
         _stays = stays;
+        _waits = waits;
         CloseCommand = new RelayCommand(() => _remove(this));
         ActCommand = new RelayCommand(Act, () => offer is not null && !_disposed);
         Restart();
@@ -49,6 +51,20 @@ internal sealed class Toast : IDisposable
 
     internal RelayCommand CloseCommand { get; }
 
+    /// <summary>Whether its time stands still, to have all of it once it no longer waits.</summary>
+    internal bool Waits
+    {
+        get => _waits;
+        set
+        {
+            if (_waits != value)
+            {
+                _waits = value;
+                Restart();
+            }
+        }
+    }
+
     internal void Hold()
     {
         _held = true;
@@ -64,7 +80,7 @@ internal sealed class Toast : IDisposable
     internal void Restart()
     {
         _timer?.Dispose();
-        if (!_stays && !_held && !_disposed)
+        if (!_stays && !_held && !_waits && !_disposed)
         {
             // A timer can have posted its callback before a hover or a repeat restarted the interval.
             var generation = ++_generation;
@@ -89,7 +105,7 @@ internal sealed class Toast : IDisposable
 
     private void Expire(int generation)
     {
-        if (!_disposed && !_held && generation == _generation)
+        if (!_disposed && !_held && !_waits && generation == _generation)
         {
             _remove(this);
         }

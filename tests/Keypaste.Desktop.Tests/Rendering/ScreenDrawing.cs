@@ -664,7 +664,7 @@ internal static partial class ScreenDrawing
 
     private static void DismissNotices(ShellViewModel shell)
     {
-        foreach (var notice in shell.Toasts.Shown.ToList())
+        foreach (var notice in shell.Toasts.Shown.Concat(shell.Toasts.Lost).ToList())
         {
             notice.CloseCommand.Execute(null);
         }

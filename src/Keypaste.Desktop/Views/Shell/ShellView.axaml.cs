@@ -79,6 +79,7 @@ internal sealed partial class ShellView : UserControl
         this.FindControl<StackPanel>("Notices")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("ToastStack")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<ToastBox>("ClipboardToast")!.SizeChanged += (_, _) => PlaceNotices();
+        this.FindControl<ItemsControl>("LostChange")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<Grid>("ContentColumn")!.SizeChanged += (_, _) => PlaceNotices();
         this.FindControl<StackPanel>("FootStrips")!.SizeChanged += (_, _) => PlaceNotices();
 
@@ -747,7 +748,9 @@ internal sealed partial class ShellView : UserControl
 
         var clipboard = this.FindControl<ToastBox>("ClipboardToast")!;
         var copyHeight = clipboard.IsVisible ? clipboard.Bounds.Height + gap : 0;
-        this.FindControl<ScrollViewer>("Reports")!.MaxHeight = Math.Max(0, Bounds.Height - foot.Top - strips - underToasts - copyHeight);
+        var lost = this.FindControl<ItemsControl>("LostChange")!;
+        var lostHeight = lost.IsVisible ? lost.Bounds.Height + gap : 0;
+        this.FindControl<ScrollViewer>("Reports")!.MaxHeight = Math.Max(0, Bounds.Height - foot.Top - strips - underToasts - copyHeight - lostHeight);
         notices.Margin = new Thickness(foot.Left, foot.Top, foot.Right, foot.Bottom + strips);
         toasts.Margin = new Thickness(foot.Left, foot.Top, foot.Right, underToasts + strips);
         ToastClearance.SetFoot(this.FindControl<Border>("ContentArea")!, reach);

@@ -1,8 +1,12 @@
 using System.Collections.ObjectModel;
+using Keypaste.Desktop.Session;
 
 namespace Keypaste.Desktop.ViewModels.Shell;
 
-/// <summary>The most recent timed report and any saved-copy warnings. All wait behind a dialog.</summary>
+/// <summary>
+/// The most recent timed report, any saved-copy warnings and, in a place of its own, the notice of a change a lock lost. All wait behind a dialog.
+/// Nothing else in the app names a lost change, so its notice alone also waits for the window to be in use, and each has its turn.
+/// </summary>
 internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDisposable
 {
     private static readonly TimeSpan _shortest = TimeSpan.FromSeconds(4);
@@ -10,9 +14,14 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
     private readonly Dictionary<Toast, string> _savedCopies = [];
     private (string Message, ToastTone Tone, ToastAction? Offer)? _waiting;
     private Toast? _timed;
+    private readonly List<(DroppedEdit Lost, Toast Notice)> _losses = [];
     private bool _isHeld;
+    private bool _isInView = true;
 
     internal ObservableCollection<Toast> Shown { get; } = [];
+
+    /// <summary>The one notice up of a change a lock lost, or none; the next takes its place once it was read.</summary>
+    internal ObservableCollection<Toast> Lost { get; } = [];
 
     internal static TimeSpan DurationOf(string message) => TimeSpan.FromTicks(Math.Max(_shortest.Ticks, _perCharacter.Ticks * message.Length));
 
@@ -27,6 +36,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
             }
 
             _isHeld = value;
+            ShowNextLoss();
             if (value)
             {
                 if (_timed is { } report)
@@ -49,6 +59,17 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
                 _waiting = null;
                 Show(message, tone, offer);
             }
+        }
+    }
+
+    /// <summary>Whether the window is the one in use, and not hidden or behind another app.</summary>
+    internal bool IsInView
+    {
+        get => _isInView;
+        set
+        {
+            _isInView = value;
+            ShowNextLoss();
         }
     }
 
@@ -75,6 +96,28 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         Shown.Add(_timed);
     }
 
+    /// <summary>Names a change its vault's lock lost, once however often it is asked to before it was read.</summary>
+    /// <param name="lost">The change.</param>
+    /// <param name="message">What to say of it.</param>
+    /// <param name="offer">What the notice offers.</param>
+    /// <param name="told">Run once the notice had its whole time in view or was answered, and not when the vault's next lock withdraws it.</param>
+    internal void ShowLost(DroppedEdit lost, string message, ToastAction? offer, Action told)
+    {
+        if (_losses.Exists(loss => loss.Lost == lost))
+        {
+            return;
+        }
+
+        _losses.Add((lost, new Toast(message, ToastTone.Information, clock, post, Read, offer, waits: true)));
+        ShowNextLoss();
+
+        void Read(Toast notice)
+        {
+            Remove(notice);
+            told();
+        }
+    }
+
     /// <summary>The copy stays outside the vault after saving, so the warning needs an explicit dismissal.</summary>
     internal void SavedCopy(string message, string vaultKey)
     {
@@ -86,10 +129,10 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         }
     }
 
-    /// <summary>Do not name an attachment or its location after the vault is locked or closed.</summary>
-    internal void KeepSavedCopiesFrom(IEnumerable<string?> unlocked)
+    /// <summary>Do not name an attachment, its location or a changed item after the vault is locked or closed.</summary>
+    internal void KeepReportsFrom(IEnumerable<string?> unlocked)
     {
-        if (_savedCopies.Count == 0)
+        if (_savedCopies.Count == 0 && _losses.Count == 0)
         {
             return;
         }
@@ -98,6 +141,11 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         foreach (var copy in _savedCopies.Where(copy => !keys.Contains(copy.Value)).ToList())
         {
             Remove(copy.Key);
+        }
+
+        foreach (var loss in _losses.Where(loss => !keys.Contains(loss.Lost.VaultKey)).ToList())
+        {
+            Remove(loss.Notice);
         }
     }
 
@@ -133,6 +181,35 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         {
             Remove(warning);
         }
+
+        foreach (var loss in _losses.ToList())
+        {
+            Remove(loss.Notice);
+        }
+    }
+
+    private void ShowNextLoss()
+    {
+        var next = _isHeld || _losses.Count == 0 ? null : _losses[0].Notice;
+        if (Lost.FirstOrDefault() is { } up && up != next)
+        {
+            up.Waits = true;
+            // Its box goes, and may never say that the pointer left it.
+            up.Release();
+            Lost.Clear();
+        }
+
+        if (next is null)
+        {
+            return;
+        }
+
+        if (Lost.Count == 0)
+        {
+            Lost.Add(next);
+        }
+
+        next.Waits = !_isInView;
     }
 
     private void Remove(Toast toast)
@@ -145,5 +222,9 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
 
         _savedCopies.Remove(toast);
         Shown.Remove(toast);
+        if (_losses.RemoveAll(loss => loss.Notice == toast) > 0)
+        {
+            ShowNextLoss();
+        }
     }
 }
