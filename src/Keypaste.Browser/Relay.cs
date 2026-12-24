@@ -511,9 +511,7 @@ internal sealed class Relay : IAsyncDisposable
         var settings = inner.GetValueOrDefault("settings");
         var used = inner.GetValueOrDefault("used");
 
-        // An owner that doesn't know them would make a password the person didn't ask for, or a second one where one was used.
-        if (((settings is not null || used is not null) && !Decides(BrowserFeatures.Generator))
-            || (settings is not null && used is not null) || settings?.Length > BrowserGeneratorSettings.LongestText || used?.Length > AttachClient.MaximumLength)
+        if ((settings is not null && used is not null) || settings?.Length > BrowserGeneratorSettings.LongestText || used?.Length > AttachClient.MaximumLength)
         {
             return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
@@ -523,6 +521,13 @@ internal sealed class Relay : IAsyncDisposable
         if (page is null)
         {
             return refusal!;
+        }
+
+        // Asked of the owner this page was just checked with: one that doesn't know them would make a password the person didn't ask for,
+        // or a second one where one was used.
+        if ((settings is not null || used is not null) && !Decides(BrowserFeatures.Generator))
+        {
+            return Error(GeneratePassword, ExtensionError.ActionCancelledOrDenied, requestId);
         }
 
         var request = new BrowserGenerateRequest(page.Paired.Id, page.Paired.Key, page.Url)

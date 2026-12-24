@@ -779,6 +779,13 @@ public sealed class RelayTests
         await rig.Browser.RequestAsync("generate-password", new JsonObject { ["url"] = "https://shop.example/", ["used"] = "g" }, Token);
         Assert.Equal("g", Assert.IsType<BrowserGenerateRequest>(rig.Owner.Asked[^1]).Used);
 
+        // What the owner decides is known only once it has been checked with, so a first request is not refused for it.
+        await using var fresh = await RelayRig.KeyedAsync();
+        fresh.Owner.Features = [BrowserFeatures.Generator];
+        fresh.Owner.GenerateReply = rig.Owner.GenerateReply;
+        var first = new JsonObject { ["url"] = "https://shop.example/", ["settings"] = "password length=20 lower", ["id"] = _pairing, ["key"] = Key() };
+        Assert.Null((await fresh.Browser.RequestAsync("generate-password", first, ExtensionClient.NewNonce(), triggerUnlock: true, Token)).ErrorCode);
+
         var asked = rig.Owner.Asked.Count;
         chosen["used"] = "g";
         Assert.Equal("6", (await rig.Browser.RequestAsync("generate-password", chosen, Token)).ErrorCode);

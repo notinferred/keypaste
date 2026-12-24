@@ -330,11 +330,11 @@ public sealed partial class SessionBrowsersTests
     }
 
     [Fact]
-    public void Held_passwords_are_cleared_as_their_vault_locks_as_newer_ones_come_and_as_they_age()
+    public void Held_passwords_are_cleared_as_their_vault_locks_as_newer_ones_come_as_their_pairing_goes_and_by_themselves_in_time()
     {
+        var clock = _fixture.Clock;
         var pairings = new OwnerPairings(BrowserPairings.In(Path.GetDirectoryName(VaultPath)!));
-        var now = DateTimeOffset.UnixEpoch;
-        List<HeldPassword> held = [.. Enumerable.Range(0, OwnerPairings.MostHeld + 1).Select(i => Hold($"id-{i}", i % 2 == 0 ? "one" : "two"))];
+        List<HeldPassword> held = [.. Enumerable.Range(0, OwnerPairings.MostHeld + 1).Select(i => Hold(i % 2 == 0 ? "one" : "two"))];
 
         Assert.True(held[0].Value.IsZeroed);
         Assert.False(held[1].Value.IsZeroed);
@@ -342,20 +342,29 @@ public sealed partial class SessionBrowsersTests
         pairings.LetGoOf("one");
         Assert.All(held, one => Assert.Equal(one.Vault == "one", one.Value.IsZeroed));
 
-        now += OwnerPairings.RecentWindow;
-        Hold("later", "one");
+        // Nothing else asks for one: the time alone clears them, each at its own.
+        clock.Advance(OwnerPairings.RecentWindow / 2);
+        var later = Hold("one");
+        clock.Advance(OwnerPairings.RecentWindow / 2);
         Assert.All(held, one => Assert.True(one.Value.IsZeroed));
-        Assert.Null(pairings.TakeHeld("another", "https://shop.example", "later", now));
-        Assert.NotNull(pairings.TakeHeld("laptop", "https://shop.example", "later", now));
+        Assert.False(later.Value.IsZeroed);
+        clock.Advance(OwnerPairings.RecentWindow / 2);
+        Assert.True(later.Value.IsZeroed);
 
-        HeldPassword Hold(string id, string vault)
+        var gone = Hold("one");
+        pairings.Forget("another");
+        Assert.False(gone.Value.IsZeroed);
+        pairings.Forget("laptop");
+        Assert.True(gone.Value.IsZeroed);
+
+        HeldPassword Hold(string vault)
         {
             // The pairings own it once held; CA2000 cannot see that handoff.
 #pragma warning disable CA2000
-            var one = new HeldPassword(id, "laptop", "https://shop.example", vault, "the page's rules", new SecretBuffer(), now);
+            var one = new HeldPassword("id", "laptop", "https://shop.example", vault, "the page's rules", new SecretBuffer(), clock.GetUtcNow());
 #pragma warning restore CA2000
             one.Value.Append("held-secret");
-            pairings.Hold(one);
+            pairings.Hold(one, clock);
             return one;
         }
     }

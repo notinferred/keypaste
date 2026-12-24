@@ -227,6 +227,12 @@ public static class PagePasswordRules
             return false;
         }
 
+        if (parsed.MinimumLength > Math.Min(parsed.MaximumLength ?? int.MaxValue, PasswordGenerator.MaximumLength))
+        {
+            error = $"{source}: a password can't be as long as they ask";
+            return false;
+        }
+
         var length = Math.Clamp(
             PasswordGenerator.DefaultLength,
             Math.Max(parsed.MinimumLength ?? 0, PasswordGenerator.MinimumLength),

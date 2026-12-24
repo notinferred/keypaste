@@ -74,6 +74,17 @@ public sealed class BrowserGeneratorSettingsTests
     public void A_passphrase_is_made_only_where_every_one_fits(string rules, string settings, bool made) =>
         Assert.Equal(made, TryRecipe(rules, settings, out _, out _));
 
+    [Theory]
+    [InlineData("minlength: 300;")]
+    [InlineData("minlength: 30; maxlength: 10;")]
+    public void Lengths_no_password_can_have_are_refused_with_a_reason(string rules)
+    {
+        Assert.True(BrowserGeneratorSettings.TryParse(_all, out var settings));
+
+        Assert.False(PagePasswordRules.TryRecipe("unknown-site.example", rules, null, null, string.Empty, settings, out _, out _, out _, out var error));
+        Assert.Contains("as long as they ask", error, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Every_passphrase_a_site_is_said_to_take_meets_its_rules()
     {

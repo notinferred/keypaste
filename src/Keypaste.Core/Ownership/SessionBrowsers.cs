@@ -68,6 +68,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     private readonly Dictionary<(string Pairing, string Origin), List<(string Id, string Vault, DateTimeOffset At)>> _generated = [];
     private readonly Dictionary<(string Pairing, string Origin), BrowserLastWrite> _lastWrites = [];
     private readonly List<HeldPassword> _held = [];
+    private ITimer? _heldExpiry;
     private readonly Dictionary<string, List<DateTimeOffset>> _holds = new(StringComparer.Ordinal);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _uses = new(StringComparer.Ordinal);
@@ -166,6 +167,7 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
         lock (_gate)
         {
             _continued.Remove(pairing);
+            LetGo(held => held.Pairing == pairing);
         }
     }
 
@@ -339,12 +341,10 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     }
 
     /// <summary>Holds a password in memory until the page it was made for reports it used, its vault locks, or <see cref="RecentWindow"/> passes.</summary>
-    internal void Hold(HeldPassword held)
+    internal void Hold(HeldPassword held, TimeProvider clock)
     {
         lock (_gate)
         {
-            LetGo(old => held.At - old.At >= RecentWindow);
-
             while (_held.Count >= MostHeld)
             {
                 _held[0].Value.Dispose();
@@ -352,6 +352,20 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
             }
 
             _held.Add(held);
+            ExpireHeld(clock);
+        }
+    }
+
+    // Lets go of what is due, and looks again when the oldest left will be.
+    private void ExpireHeld(TimeProvider clock)
+    {
+        lock (_gate)
+        {
+            var now = clock.GetUtcNow();
+            LetGo(old => now - old.At >= RecentWindow);
+            _heldExpiry?.Dispose();
+            _heldExpiry = _held.Count == 0 ? null
+                : clock.CreateTimer(_ => ExpireHeld(clock), null, _held.Min(old => old.At) + RecentWindow - now, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -1257,7 +1271,7 @@ public sealed class SessionBrowsers : IBrowserRequests
             Bits = PasswordStrength.EstimateBits(held.Value.Value, recipe),
             Limits = limits,
         };
-        _pairings.Hold(held);
+        _pairings.Hold(held, _clock);
 
         return LetGoOnceLocked(this) ? new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked") : reply;
     }
@@ -1292,12 +1306,23 @@ public sealed class SessionBrowsers : IBrowserRequests
             return new BrowserGenerateReply(BrowserOutcome.Locked, "the vault is locked");
         }
 
-        var (kept, refusal) = owner.Keep(held.Value, browser, pairing, origin, held.Source);
+        string? kept;
+        BrowserGenerateReply? refusal;
+
+        try
+        {
+            (kept, refusal) = owner.Keep(held.Value, browser, pairing, origin, held.Source);
+        }
+        catch
+        {
+            held.Value.Dispose();
+            throw;
+        }
 
         if (kept is null)
         {
             // Still the password on the person's screen, so pressing again can keep it.
-            _pairings.Hold(held);
+            _pairings.Hold(held, _clock);
             LetGoOnceLocked(owner);
             return refusal!;
         }

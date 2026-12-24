@@ -283,7 +283,7 @@ public static partial class ApproverProtocol
         }
     }
 
-    /// <summary>A length a page's field may state: absent or null for none, otherwise a number from 1 to 4096.</summary>
+    /// <summary>A text that may be left out: absent or null for none, otherwise at most <paramref name="longest"/> characters.</summary>
     private static bool TryOptionalText(JsonElement root, string name, int longest, out string? text)
     {
         text = null;
@@ -296,6 +296,7 @@ public static partial class ApproverProtocol
         return TryString(root, name, out text) && text.Length <= longest;
     }
 
+    /// <summary>A length a page's field may state: absent or null for none, otherwise a number from 1 to 4096.</summary>
     private static bool TryOptionalLength(JsonElement root, string name, out int? length)
     {
         length = null;
