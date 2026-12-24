@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Keypaste.Core;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
@@ -165,6 +166,40 @@ public sealed class RenameProjectTests
         Assert.NotNull(Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).Error);
         Assert.Equal(["billing"], shell.Session.Read(vault => ProjectCatalog.Read(vault).Names, []));
         Assert.Equal("STRIPE_KEY=kp://billing/dev/STRIPE_KEY\n", File.ReadAllText(file));
+    });
+
+    /// <summary>What agents are blocked from in the project stays blocked under its new name, and under its own when the save fails.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task What_agents_are_blocked_from_follows_the_name(bool fails) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-rename-rules-", secondVault: "acme");
+        var session = shell.Session;
+        var rules = new SealedAgentRules(
+            AgentRulesFile.For(session.Home, session.Identity!),
+            () => session.Unlocked,
+            edit => SessionHost.Saved(session.Write(edit, changed => changed)));
+        var scope = new TypeRule(new RuledType(FieldType.Secret), Agent: null, ThisVault: false, "billing", AccessRule.Block);
+        Assert.True(rules.TryChange(held => held.Setting(scope, AccessRule.Block, confirmed: true), out var problem), problem);
+        Assert.Equal((AccessRule.Block, AccessRule.Ask), (Rule("billing"), Rule("payments")));
+        Retype(shell, Begin(shell), "payments");
+
+        if (fails)
+        {
+            File.WriteAllText(shell.Session.VaultPath!, "not a vault");
+        }
+
+        await OpenIn(shell)!.ConfirmRenameCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        Assert.Equal(fails ? (AccessRule.Block, AccessRule.Ask) : (AccessRule.Ask, AccessRule.Block), (Rule("billing"), Rule("payments")));
+
+        AccessRule Rule(string project)
+        {
+            using var read = shell.Session.Read();
+            return shell.Session.ReadAgentRules(read.Vault!).ForTarget(new RuledType(FieldType.Secret), null, [project]).Rule;
+        }
     });
 
     /// <summary>Every folder linked to the project follows its new name, and one whose file can't be written is named while the rest follow.</summary>

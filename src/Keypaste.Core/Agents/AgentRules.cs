@@ -763,6 +763,36 @@ public sealed record AgentRules
         _ => "Ask",
     };
 
+    /// <summary>These rules with a renamed project's, every agent's and each agent's, under its new name and none left under the old one.</summary>
+    /// <remarks>
+    /// Rules already under the new name are a project's that is gone. Its Blocks stay, and a rule carried there that covers what a Block or
+    /// an Ask of its covers is made as strict, so the more specific of two never loosens the other; its Allows and its Asks then end.
+    /// </remarks>
+    /// <param name="project">The project's name before.</param>
+    /// <param name="renamed">Its new name.</param>
+    /// <returns>The new rules.</returns>
+    internal AgentRules Renaming(string project, string renamed)
+    {
+        List<TypeRule> there = [.. Rules.Where(rule => Same(renamed, rule.Project))];
+
+        // In place, since the first of two equally specific rules decides an item in two projects.
+        List<TypeRule> rules =
+        [
+            .. Rules.Except(there).Select(rule => !Same(project, rule.Project) ? rule : rule with
+            {
+                Project = renamed,
+                Rule = there.Where(held => Overlap(held, rule)).Select(held => held.Rule).Append(rule.Rule).MaxBy(DecidedRule.Strictness),
+            }),
+        ];
+
+        return this with { Rules = [.. rules, .. there.Where(held => held.Rule == AccessRule.Block && !rules.Exists(held.SameScope))] };
+    }
+
+    /// <summary>Whether some agent's request for some type is covered by both rules.</summary>
+    private static bool Overlap(TypeRule one, TypeRule other) =>
+        (one.Type is null || other.Type is null || one.Type == other.Type)
+        && (one.Agent is null || other.Agent is null || Same(one.Agent, other.Agent));
+
     /// <inheritdoc/>
     public bool Equals(AgentRules? other) =>
         other is not null

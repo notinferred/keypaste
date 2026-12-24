@@ -48,6 +48,8 @@ An agent may run a command with values in its environment only once run is on fo
 
 Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied or restored is ignored: every type follows its default and no agent may run commands until you set the rules again.
 
+Renaming a project in the app moves its rules, every agent's and each agent's, to the new name, on every computer that opens the vault. The vault's own save makes both changes at once, so neither happens without the other. If the new name still has rules of a project that is gone, its Blocks stay and the stricter of two rules decides. `keypaste agents ls` reads the file, which shows the old name until the next change to the rules writes it again.
+
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 
 ## Limits

@@ -1,3 +1,5 @@
+using Keypaste.Core.Agents;
+
 namespace Keypaste.Core.Projects;
 
 /// <summary>One item a deleted or renamed environment changes, and the tags it carries for it.</summary>
@@ -106,7 +108,8 @@ public sealed class ProjectDeletion
 /// <summary>
 /// What renaming an environment does, read before anything is written: every <c>env:&lt;old&gt;[:stage]</c> tag becomes
 /// <c>env:&lt;new&gt;[:stage]</c>, and its own group <c>env/&lt;old&gt;</c> becomes <c>env/&lt;new&gt;</c>, so its own items
-/// stay its own; its record (<see cref="ProjectRecords"/>) takes the new name and keeps its IDs.
+/// stay its own; its record (<see cref="ProjectRecords"/>) takes the new name and keeps its IDs, and agents' rules for it follow
+/// (<see cref="ProjectNameChange"/>).
 /// </summary>
 public sealed class ProjectRename
 {
@@ -217,17 +220,27 @@ public sealed class ProjectRename
             return false;
         }
 
-        foreach (var tagged in Retagged)
-        {
-            var entry = MovesGroup && home.Contains(tagged)
-                ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title) { Uuid = tagged.Entry.Uuid }
-                : tagged.Entry;
-            vault.RemoveTags(entry, tagged.Tags);
+        List<(EntryName Entry, IReadOnlyList<string> Tags)> members =
+        [
+            .. Retagged.Select(tagged => (
+                MovesGroup && home.Contains(tagged) ? new EntryName(EnvConvention.GroupPath(Renamed), tagged.Entry.Title) { Uuid = tagged.Entry.Uuid } : tagged.Entry,
+                tagged.Tags)),
+        ];
 
-            foreach (var tag in tagged.Tags.Select(tag => Retag(tag, Renamed)).Distinct(StringComparer.Ordinal))
+        // Agents are answered meanwhile, so each item is in both projects while the project's rules move from one name to the other.
+        foreach (var (entry, tags) in members)
+        {
+            foreach (var tag in tags.Select(tag => Retag(tag, Renamed)).Distinct(StringComparer.Ordinal))
             {
                 vault.AddTag(entry, tag);
             }
+        }
+
+        ProjectNameChange.Record(vault, Project, Renamed);
+
+        foreach (var (entry, tags) in members)
+        {
+            vault.RemoveTags(entry, tags);
         }
 
         ProjectRecords.Rename(vault, Project, Renamed);

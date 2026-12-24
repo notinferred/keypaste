@@ -30,6 +30,11 @@ namespace Keypaste.Core.Agents;
 /// <c>agents.toml</c> a home kept before moves, whole and as it is, to the first vault whose key sealed it, read while that
 /// vault has no file of its own; one no open vault's key sealed stays where it is, and every vault asks about everything.
 /// </para>
+/// <para>
+/// A project keypaste renamed is a record in the vault, written in the save that changes the project's tags
+/// (<see cref="ProjectNameChange"/>), and the rules follow it as they are read until this home's next sealed write holds it. So the rules
+/// change at the moment the project does, with no second file whose write could fail between.
+/// </para>
 /// </remarks>
 /// <param name="file">This vault's rules in this home.</param>
 /// <param name="vault">The owner's unlocked vault, or null while it is locked.</param>
@@ -66,9 +71,13 @@ public sealed class SealedAgentRules(
     public string? Ignored => _ignored;
 
     /// <inheritdoc/>
-    public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem)
+    public bool TryRead([NotNullWhen(true)] out AgentRules? rules, out string problem) => TryRead(out rules, out _, out problem);
+
+    /// <summary>The rules now, and the renames they follow that the file does not hold yet.</summary>
+    private bool TryRead([NotNullWhen(true)] out AgentRules? rules, out IReadOnlyList<ProjectNameChange> followed, out string problem)
     {
         var open = _vault();
+        followed = [];
         TakeShared(open);
 
         if (!_file.TryReadFile(out var read, out problem))
@@ -77,12 +86,15 @@ public sealed class SealedAgentRules(
             return false;
         }
 
+        // Before the seal's count: a sealed write counts up first and marks the changes it holds after, so changes read as marked never go with the file from before it.
+        var unwritten = Unwritten(open, _file.HomeId());
         var key = KeyOf(open);
         var holds = !read.Present || Sealed(read, open, key);
         _ignored = holds ? null : IgnoredText;
 
         // A file whose seal does not hold may have dropped records to loosen a type, so every field it does not record counts as at least a Secret.
-        rules = (holds ? read.Rules : AgentRules.Defaults.WithRecordsFull()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
+        followed = unwritten;
+        rules = (holds ? unwritten.Aggregate(read.Rules, (held, change) => held.Renaming(change.Project, change.Renamed)) : AgentRules.Defaults.WithRecordsFull()) with { AlwaysAllowLasts = Lasts(open, _file.HomeId()) };
         rules = WithSeen(open, rules);
         return true;
     }
@@ -148,7 +160,7 @@ public sealed class SealedAgentRules(
 
     private bool TryWrite(Func<AgentRules, AgentRules> change, out string problem)
     {
-        if (!TryRead(out var current, out problem))
+        if (!TryRead(out var current, out var followed, out problem))
         {
             problem = $"{problem}; keypaste left it as it is";
             return false;
@@ -171,6 +183,7 @@ public sealed class SealedAgentRules(
         var lasts = next.AlwaysAllowLasts == AlwaysAllowLasts.UntilRemoved ? UntilRemovedWord : string.Empty;
         var saved = _save(vault =>
             vault.WriteRecord(new EntryName(ReservedGroups.Keys, CountTitle(home)), AcafIds.Agent, CountField, counted)
+            | ProjectNameChange.MarkWritten(vault, home, followed)
             | (next.AlwaysAllowLasts != current.AlwaysAllowLasts && vault.WriteRecord(new EntryName(ReservedGroups.Keys, LastsTitle(home)), AcafIds.Agent, LastsField, lasts)));
 
         if (!saved.Holds)
@@ -320,6 +333,19 @@ public sealed class SealedAgentRules(
         catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
         {
             return AlwaysAllowLasts.UntilLocked;
+        }
+    }
+
+    /// <summary>The renames this home's file does not hold yet; none while the vault is locked, when no seal holds either.</summary>
+    private static IReadOnlyList<ProjectNameChange> Unwritten(Vault? vault, string? home)
+    {
+        try
+        {
+            return vault is null || home is null ? [] : ProjectNameChange.Unwritten(vault, home);
+        }
+        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        {
+            return [];
         }
     }
 
