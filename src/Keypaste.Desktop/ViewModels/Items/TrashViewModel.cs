@@ -204,7 +204,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(ConfirmPurgeCommand))]
     [NotifyCanExecuteChangedFor(nameof(CancelPurgeCommand), nameof(EmptyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(PurgePrompt), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(PurgePrompt), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(LeavesLookAlike), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingPurge { get; private set; }
 
     // The items a closed question listed are no one's to erase.
@@ -213,6 +213,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         if (!value)
         {
             _asked = [];
+            LeavesLookAlike = false;
         }
     }
 
@@ -228,7 +229,17 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     private void AskPurge()
     {
         _asked = HasSeveralSelected ? [.. Rows.Where(SelectedRows.Contains)] : _selected is { } row ? [row] : [];
+        LeavesLookAlike = StaysLookingLike([.. _asked.Select(asked => asked.Id)]);
         IsConfirmingPurge = _asked.Count > 0;
+    }
+
+    /// <summary>Whether the bin, read again since a terminal may have added to it, keeps an item that reads the same as one that goes.</summary>
+    private bool StaysLookingLike(HashSet<RecycledEntryId> going)
+    {
+        using var read = _session.Read();
+        var held = read.Vault is { } vault ? TrashRow.Of(vault.ReadRecycled(), _session.Clock.GetUtcNow()) : [];
+
+        return held.Any(stays => !going.Contains(stays.Id) && held.Any(goes => going.Contains(goes.Id) && goes.LooksLike(stays)));
     }
 
     /// <summary>Whether emptying the whole bin is waiting to be confirmed.</summary>
@@ -236,7 +247,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(PurgeCommand), nameof(EmptyCommand))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmEmptyCommand), nameof(CancelEmptyCommand))]
-    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
+    [NotifyPropertyChangedFor(nameof(IsConfirming), nameof(ConfirmTitle), nameof(ConfirmStatement), nameof(ConfirmRows), nameof(ConfirmMore), nameof(LeavesLookAlike), nameof(ConfirmAction), nameof(ConfirmCommand), nameof(CancelConfirmCommand))]
     internal partial bool IsConfirmingEmpty { get; private set; }
 
     /// <summary>What that confirmation asks, naming how many items go.</summary>
@@ -262,6 +273,9 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
     /// <summary>"and 4 more" past the three items, or null.</summary>
     internal string? ConfirmMore => ConfirmedRows.Count > 3 ? $"and {UseText.Count(ConfirmedRows.Count - 3)} more" : null;
+
+    /// <summary>Whether an item that stays in Trash reads the same as one the question erases.</summary>
+    internal bool LeavesLookAlike { get; private set; }
 
     /// <summary>The action button, named for the action.</summary>
     internal string ConfirmAction => UseText.DeleteItemsForever(ConfirmedRows.Count);
@@ -371,7 +385,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
 
         var wanted = _selected?.Id;
 
-        Rows = [.. Arranged(vault.ReadRecycled().Select(recycled => new TrashRow(recycled, _session.Clock.GetUtcNow())))];
+        Rows = [.. Arranged(TrashRow.Of(vault.ReadRecycled(), _session.Clock.GetUtcNow()))];
 
         Selected = wanted is { } id ? Rows.FirstOrDefault(row => row.Id == id) : null;
 
@@ -440,7 +454,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         var write = await _session.WriteAsync(
             vault => vault.RestoreRecycled(row.Id),
             outcome => outcome is RestoreOutcome.Restored or RestoreOutcome.RestoredToRoot,
-            DroppedEdit.Of(_session.Identity, row.DisplayName)).ConfigureAwait(true);
+            DroppedEdit.Of(_session.Identity, row.DisplayTitle)).ConfigureAwait(true);
 
         if (write.Problem("restore this again") is { } problem)
         {
@@ -476,7 +490,7 @@ internal sealed partial class TrashViewModel : ObservableObject, IDisposable
         var write = await _session.WriteAsync(
             vault => asked.ToLookup(row => vault.PurgeRecycled(row.Id)),
             erased => erased.Contains(true),
-            DroppedEdit.Of(_session.Identity, asked is [var only] ? only.DisplayName : UseText.Items(asked.Count))).ConfigureAwait(true);
+            DroppedEdit.Of(_session.Identity, asked is [var only] ? only.DisplayTitle : UseText.Items(asked.Count))).ConfigureAwait(true);
 
         if (write.Problem(asked.Count == 1 ? "delete this forever again" : "delete these forever again") is { } problem)
         {

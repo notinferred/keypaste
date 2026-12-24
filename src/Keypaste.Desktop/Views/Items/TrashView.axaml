@@ -229,6 +229,7 @@
             </Border>
           </StackPanel>
         </ctl:BoxedTable>
+        <TextBlock Name="LookAlikeLeft" TextWrapping="Wrap" Text="{x:Static res:Strings.AnotherDeletedItemLooksTheSame}" IsVisible="{Binding LeavesLookAlike}" />
         <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
           <StackPanel Name="TrashConfirmationFoot" Grid.Column="1">
             <Button Name="CancelTrashConfirmation" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelConfirmCommand}" />

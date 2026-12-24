@@ -125,6 +125,7 @@ public static class Strings
     public static string AnEncryptedCopy => Manager.GetString("AnEncryptedCopy", CultureInfo.CurrentUICulture)!;
     public static string AndValueMore => Manager.GetString("AndValueMore", CultureInfo.CurrentUICulture)!;
     public static string AnotherAppsExport => Manager.GetString("AnotherAppsExport", CultureInfo.CurrentUICulture)!;
+    public static string AnotherDeletedItemLooksTheSame => Manager.GetString("AnotherDeletedItemLooksTheSame", CultureInfo.CurrentUICulture)!;
     public static string AnotherDevicesChangesWerentMerged => Manager.GetString("AnotherDevicesChangesWerentMerged", CultureInfo.CurrentUICulture)!;
     public static string AnotherProgramAnswersItsExtension => Manager.GetString("AnotherProgramAnswersItsExtension", CultureInfo.CurrentUICulture)!;
     public static string AnotherProgramSavedThisVaultSoItWasntStrengthened => Manager.GetString("AnotherProgramSavedThisVaultSoItWasntStrengthened", CultureInfo.CurrentUICulture)!;
@@ -210,6 +211,7 @@ public static class Strings
     public static string ChangeXFieldsTypesOne => Manager.GetString("ChangeXFieldsTypesOne", CultureInfo.CurrentUICulture)!;
     public static string ChangeYubiKey => Manager.GetString("ChangeYubiKey", CultureInfo.CurrentUICulture)!;
     public static string Changed => Manager.GetString("Changed", CultureInfo.CurrentUICulture)!;
+    public static string ChangedAtValue => Manager.GetString("ChangedAtValue", CultureInfo.CurrentUICulture)!;
     public static string ChangedValue => Manager.GetString("ChangedValue", CultureInfo.CurrentUICulture)!;
     public static string ChangedWithinDays => Manager.GetString("ChangedWithinDays", CultureInfo.CurrentUICulture)!;
     public static string ChangesFromAnotherDevice => Manager.GetString("ChangesFromAnotherDevice", CultureInfo.CurrentUICulture)!;

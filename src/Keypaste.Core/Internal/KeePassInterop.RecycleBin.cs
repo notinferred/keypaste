@@ -240,6 +240,7 @@ internal sealed partial class KeePassInterop
             {
                 Kind = KindOf(entry),
                 Tags = TagsOf(entry),
+                ModifiedUtc = entry.LastModificationTime,
             }));
         }
 
@@ -249,14 +250,14 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The rows in order, each of a name another shares carrying what tells it apart; names are alike when they are drawn alike.</summary>
+    /// <summary>The rows in order, each of a name another shares carrying what tells it apart; names are alike when they look alike.</summary>
     private static List<RecycledEntry> ToldApart(List<(PwEntry Entry, RecycledEntry Row)> found)
     {
         List<RecycledEntry> rows = [.. found.Select(each => each.Row)];
 
-        foreach (var alike in Enumerable.Range(0, rows.Count).GroupBy(at => EntryNameSanitizer.Sanitize(rows[at].Title).Text, StringComparer.Ordinal).Select(alike => alike.ToList()).Where(alike => alike.Count > 1))
+        foreach (var alike in Enumerable.Range(0, rows.Count).GroupBy(at => SameNames.AsSeen(EntryNameSanitizer.Sanitize(rows[at].Title).Text), StringComparer.Ordinal).Select(alike => alike.ToList()).Where(alike => alike.Count > 1))
         {
-            var tells = SameNames.Tells([.. alike.Select(at => (ReadField(found[at].Entry, PwDefs.UserNameField), WebsiteOf(found[at].Entry)))]);
+            var tells = SameNames.Tells([.. alike.Select(at => (ReadField(found[at].Entry, PwDefs.UserNameField), HostOf(found[at].Entry)))]);
 
             foreach (var (at, tell) in alike.Zip(tells))
             {
@@ -266,8 +267,11 @@ internal sealed partial class KeePassInterop
 
         return rows;
 
-        // An address that carries a password tells nothing, since a row never holds one.
-        static string WebsiteOf(PwEntry entry) => ReadField(entry, PwDefs.UrlField) is var url && FieldTypeGuesser.HoldsPassword(url) ? string.Empty : url;
+        // The host alone, since any other part of an address can hold a password, and never one word, which can be a password typed as the address.
+        static string HostOf(PwEntry entry) =>
+            ReadField(entry, PwDefs.UrlField) is var url && SearchMatcher.HostIn(url) is { } span && url.Substring(span.Start, span.Length) is var host && host.AsSpan().ContainsAny('.', ':')
+                ? host.ToLowerInvariant()
+                : string.Empty;
     }
 
     /// <summary>

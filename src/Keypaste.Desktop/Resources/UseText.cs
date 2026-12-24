@@ -1081,6 +1081,9 @@ internal static class UseText
     internal static string ErasedForever(int count, string vault) =>
         string.Format(CultureInfo.CurrentCulture, Form(count, Strings.ErasedForeverOne, Strings.ErasedForever), vault);
 
+    /// <summary>When a deleted item last changed, where nothing else tells it from another.</summary>
+    internal static string ChangedAt(string moment) => string.Format(CultureInfo.CurrentCulture, Strings.ChangedAtValue, moment);
+
     /// <summary>What Trash says once several items were deleted for good.</summary>
     internal static string ItemsGoneForever(int count) => Plural(count, Strings.ItemsGoneForeverOne, Strings.ItemsGoneForever);
 

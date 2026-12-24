@@ -24,7 +24,11 @@ namespace Keypaste.Desktop.ViewModels.Items;
 /// </remarks>
 internal sealed class TrashRow
 {
-    internal TrashRow(RecycledEntry recycled, DateTimeOffset now)
+    private readonly string _ownTell;
+
+    private string? _changed;
+
+    private TrashRow(RecycledEntry recycled, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(recycled);
 
@@ -38,8 +42,33 @@ internal sealed class TrashRow
             : OriginalGroupPath is { Length: > 0 } path ? EnvConvention.ProjectOf(path)
             : null;
         Age = UseText.AgoInWords(DeletedAt, now);
-        OwnTell = recycled.Tell is { Length: > 0 } tell ? DisplayTextSanitizer.Sanitize(tell, DisplayTextSanitizer.MaximumLength).Text : string.Empty;
-        Tell = recycled.Tell is null ? null : OwnTell.Length > 0 ? OwnTell : Summary;
+        _ownTell = DisplayTextSanitizer.Sanitize(recycled.Tell ?? string.Empty).Text;
+        SharesName = recycled.Tell is not null;
+        ModifiedUtc = recycled.ModifiedUtc;
+    }
+
+    /// <summary>The bin's rows in its order, those still alike by folder and time saying when each last changed.</summary>
+    /// <param name="recycled">What the bin holds.</param>
+    /// <param name="now">The moment ages are counted to.</param>
+    /// <returns>The rows.</returns>
+    internal static IReadOnlyList<TrashRow> Of(IReadOnlyList<RecycledEntry> recycled, DateTimeOffset now)
+    {
+        List<TrashRow> rows = [.. recycled.Select(each => new TrashRow(each, now))];
+
+        foreach (var alike in rows.Where(row => row.SharesName).GroupBy(row => row.Look).Select(alike => alike.ToList()))
+        {
+            var changed = alike.ConvertAll(row => PersonTime.Moment(Utc(row.ModifiedUtc).ToLocalTime()));
+
+            if (changed.Distinct(StringComparer.Ordinal).Count() > 1)
+            {
+                foreach (var (row, when) in alike.Zip(changed))
+                {
+                    row._changed = when;
+                }
+            }
+        }
+
+        return rows;
     }
 
     /// <summary>The identity to restore or delete for good by.</summary>
@@ -54,7 +83,13 @@ internal sealed class TrashRow
     /// <summary>When it was moved to the bin.</summary>
     internal DateTime DeletedUtc { get; }
 
-    internal DateTimeOffset DeletedAt => new(DateTime.SpecifyKind(DeletedUtc, DateTimeKind.Utc));
+    internal DateTimeOffset DeletedAt => Utc(DeletedUtc);
+
+    private DateTime ModifiedUtc { get; }
+
+    private bool SharesName { get; }
+
+    private static DateTimeOffset Utc(DateTime moment) => new(DateTime.SpecifyKind(moment, DateTimeKind.Utc));
 
     internal EntryKind Kind { get; }
 
@@ -62,24 +97,31 @@ internal sealed class TrashRow
     internal string KindIcon => EntryKinds.Icon(Kind);
 
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
-    public override string ToString() => OwnTell.Length > 0 ? $"{DisplayTitle}, {OwnTell}, {Origin}, {When}" : $"{DisplayTitle}, {Origin}, {When}";
+    public override string ToString() => string.Join(", ", new[] { DisplayTitle, _ownTell, Origin, When, _changed is null ? "" : UseText.ChangedAt(_changed) }.Where(part => part.Length > 0));
 
     /// <summary>The title as the list draws it, scrubbed of anything that misrepresents it.</summary>
     internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
 
     /// <summary>
-    /// What tells it from another deleted item of its name (A11): a username only it has, else a website only it has, else its folder and when it
-    /// went; null when no other has its name.
+    /// What tells it from another deleted item of its name (A11): a username only it has, else its website's host when only it has that, else its
+    /// folder and when it went, and when it last changed where those match too; null when no other has its name.
     /// </summary>
-    internal string? Tell { get; }
+    internal string? Tell => !SharesName ? null : _ownTell.Length > 0 ? _ownTell : $"{Origin} · {WhenAndChanged}";
 
-    private string OwnTell { get; }
+    private string WhenAndChanged => _changed is null ? When : $"{When} · {UseText.ChangedAt(_changed)}";
+
+    private (string Name, string Tell) Look => (SameNames.AsSeen(DisplayTitle), SameNames.AsSeen(Tell ?? string.Empty));
+
+    /// <summary>Whether another deleted item reads the same, name and <see cref="Tell"/> alike.</summary>
+    /// <param name="other">The other item's row.</param>
+    /// <returns>Whether a person can't tell the two apart.</returns>
+    internal bool LooksLike(TrashRow other) => Id != other.Id && Look == other.Look;
 
     /// <summary>The title as a sentence names this item, with <see cref="Tell"/> when another deleted item has its name.</summary>
     internal string DisplayName => SameNameTells.WithTell(DisplayTitle, Tell);
 
-    /// <summary><see cref="DisplayName"/> in a sentence that says the folder itself, so only when it went is told where nothing else is.</summary>
-    internal string DisplayNameBesideFolder => SameNameTells.WithTell(DisplayTitle, Tell is null || OwnTell.Length > 0 ? Tell : When);
+    /// <summary><see cref="DisplayName"/> in a sentence that says the folder itself, so the rest is told where nothing else is.</summary>
+    internal string DisplayNameBesideFolder => SameNameTells.WithTell(DisplayTitle, !SharesName || _ownTell.Length > 0 ? Tell : WhenAndChanged);
 
     /// <summary>Whether its name is a machine name, drawn in the monospace.</summary>
     internal bool IsMachineName => EntryRow.IsMachineTitle(DisplayTitle);

@@ -55,8 +55,8 @@ public sealed class TrashSeveralTests
         foreach (var (folder, title, username, url) in ((string, string, string, string)[])
         [
             ("Work", "github.com", "sam@northwind.example", "https://github.com"),
-            ("Work", "github.com", "deploy", "https://github.example/first"),
-            ("Home", "github.com", "deploy", "https://github.example/second"),
+            ("Work", "github.com", "deploy", "https://first.example/a"),
+            ("Home", "github.com", "deploy", "https://second.example/b"),
             ("Home", "github.com", "", "https://robot:RobotsOwnPassword@github.example"),
             ("Home", "router", "admin", ""),
         ])
@@ -77,7 +77,7 @@ public sealed class TrashSeveralTests
 
         Assert.StartsWith("from Home \u00b7 ", unsaid.Tell, StringComparison.Ordinal);
         Assert.Equal(
-            ["https://github.example/first", "https://github.example/second", "sam@northwind.example", unsaid.Tell],
+            ["first.example", "sam@northwind.example", "second.example", unsaid.Tell],
             named.Select(row => row.Tell).Order(StringComparer.Ordinal).OrderBy(tell => tell == unsaid.Tell));
         Assert.Null(trash.Rows.Single(row => row.DisplayTitle == "router").Tell);
         Assert.Equal(trash.Rows.Select(row => row.Tell).OfType<string>(), Shown<TextBlock>(shell.Named<ListBox>("TrashRows")).Where(text => text.Name == "TrashTell").Select(text => text.Text));
@@ -107,6 +107,45 @@ public sealed class TrashSeveralTests
         shell.Tap(shell.Named<Button>("ConfirmTrashConfirmation"));
         shell.Settle();
         Assert.Equal("router and its history are gone.", trash.Notice);
+    });
+
+    [Fact]
+    public Task The_question_says_when_an_item_that_stays_looks_the_same() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-trash-look-alike-", vault =>
+        {
+            foreach (var title in new[] { "github.com", "github.com", "github.com\u200B", "github.com ", "router" })
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = "Work", Title = title, Username = "sam", Password = RenderedShell.Current, Url = "https://github.com" });
+                vault.RemoveEntry(new EntryName("Work", title));
+            }
+        });
+        var trash = shell.Show<TrashViewModel>(DestinationKind.Trash);
+        shell.Settle();
+        var alike = trash.Rows.Where(row => row.DisplayTitle == "github.com").ToList();
+        Assert.Equal(4, alike.Count);
+
+        // A minute that turned while the items went tells some apart, as it should.
+        var same = alike.GroupBy(row => row.Tell).MaxBy(group => group.Count())!.ToList();
+        Assert.InRange(same.Count, 2, 4);
+
+        Assert.True(Says([same[0]]));
+        Assert.Equal(same.Count > 2, Says(same.Take(2)));
+        Assert.False(Says(alike));
+        Assert.False(Says(trash.Rows.Where(row => row.DisplayTitle == "router")));
+
+        bool Says(IEnumerable<TrashRow> chosen)
+        {
+            trash.SelectedRows.Clear();
+            chosen.ToList().ForEach(trash.SelectedRows.Add);
+            shell.Settle();
+            trash.PurgeCommand.Press();
+            shell.Settle();
+            var said = Shown<TextBlock>(shell.Named<SheetBox>("TrashConfirmationForm")).Any(text => text.Text == "Another deleted item looks the same.");
+            shell.Tap(shell.Named<Button>("CancelTrashConfirmation"));
+            shell.Settle();
+            return said;
+        }
     });
 
     [Fact]

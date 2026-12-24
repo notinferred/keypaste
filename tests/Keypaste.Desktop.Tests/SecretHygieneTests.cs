@@ -388,7 +388,7 @@ public sealed class SecretHygieneTests
         }
     }
 
-    /// <summary>Trash rows of one name hold the username, else the web address, that tells each from the others, and no other value.</summary>
+    /// <summary>Trash rows of one name hold the username, else the website's host, that tells each from the others, and no other value.</summary>
     [Fact]
     public void Trash_rows_of_one_name_hold_only_what_tells_them_apart()
     {
@@ -398,14 +398,14 @@ public sealed class SecretHygieneTests
         var name = new EntryName(SentinelGroup, SentinelTitle);
         Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(name));
 
-        foreach (var url in new[] { "https://twin.example", "https://robot:" + SentinelPassword + "@twin.example" })
+        foreach (var url in new[] { "https://twin.example", "https://robot:" + SentinelPassword + "@robot.example" })
         {
             vault.AddEntry(new VaultEntry { GroupPath = SentinelGroup, Title = SentinelTitle, Username = "twin", Password = SentinelPassword, Url = url, Notes = SentinelNotes });
             Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(name));
         }
 
         var rows = vault.ReadRecycled();
-        Assert.Equal(["", SentinelUsername, "https://twin.example"], rows.Select(row => row.Tell).OrderBy(tell => tell!.Length == 0 ? 0 : tell == SentinelUsername ? 1 : 2));
+        Assert.Equal(["", SentinelUsername, "twin.example"], rows.Select(row => row.Tell).OrderBy(tell => tell!.Length == 0 ? 0 : tell == SentinelUsername ? 1 : 2));
 
         foreach (var text in rows.SelectMany(Surface))
         {

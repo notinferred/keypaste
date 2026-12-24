@@ -2263,6 +2263,24 @@ internal static partial class ScreenDrawing
         trash.Rows.ToList().ForEach(trash.SelectedRows.Add);
         trash.PurgeCommand.Press();
         Save(shell.Window, output, "12j-trash-same-name-confirm");
+        trash.CancelConfirmCommand.Execute(null);
+
+        // Four, so that two still look alike if the minute turns while they go.
+        shell.Session.Write(vault =>
+        {
+            for (var twin = 0; twin < 4; twin++)
+            {
+                vault.AddEntry(new VaultEntry { Title = "Wiki", Username = "carol@example.test", Password = "carol-wiki-horse-battery-staple", GroupPath = "services" });
+                vault.RemoveEntry(new EntryName("services", "Wiki"));
+            }
+
+            return true;
+        }, _ => true);
+        trash.Load();
+        trash.Selected = trash.Rows.First(row => trash.Rows.Any(row.LooksLike));
+        trash.PurgeCommand.Press();
+        Assert.True(trash.LeavesLookAlike);
+        Save(shell.Window, output, "12k-trash-look-alike-confirm");
     }
 
     private static void DrawTerms(string output)

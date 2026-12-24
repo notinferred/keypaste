@@ -959,6 +959,8 @@
   <data name="DeleteItemsForeverQuestion" xml:space="preserve"><value>Delete {0} items forever?</value></data>
   <data name="DeleteItemsForeverQuestionOne" xml:space="preserve"><value>Delete {0} item forever?</value></data>
   <data name="DeleteItemsForeverValue" xml:space="preserve"><value>Delete {0} items forever</value></data>
+  <data name="AnotherDeletedItemLooksTheSame" xml:space="preserve"><value>Another deleted item looks the same.</value></data>
+  <data name="ChangedAtValue" xml:space="preserve"><value>changed {0}</value></data>
   <data name="ItemsGoneForever" xml:space="preserve"><value>{0} items and their history are gone.</value></data>
   <data name="ItemsGoneForeverOne" xml:space="preserve"><value>{0} item and its history are gone.</value></data>
   <data name="ItemsSelected" xml:space="preserve"><value>{0} items selected</value></data>

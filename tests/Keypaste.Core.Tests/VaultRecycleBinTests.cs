@@ -73,9 +73,60 @@ public sealed class VaultRecycleBinTests : IDisposable
         var tells = vault.ReadRecycled().ToDictionary(row => row.OriginalGroupPath!, row => row.Tell, StringComparer.Ordinal);
 
         Assert.Equal("alice", tells["servers/one"]);
-        Assert.Equal("https://two.example", tells["servers/two"]);
+        Assert.Equal("two.example", tells["servers/two"]);
         Assert.Equal("", tells["servers/three"]);
         Assert.Null(tells["servers/four"]);
+    }
+
+    /// <summary>Of a web address only the site's host is told, since a password can stand in any other part of it, or alone in its place.</summary>
+    [Theory]
+    [InlineData("https://H.example:8443/x", "h.example")]
+    [InlineData("https://192.0.2.7/admin", "192.0.2.7")]
+    [InlineData("https://h.example/login?user=robot&password=Hunter2pw", "h.example")]
+    [InlineData("h.example/login?password=Hunter2pw", "h.example")]
+    [InlineData("https://h.example/#access_token=Hunter2pw", "h.example")]
+    [InlineData("https://hooks.example/services/T0/B0/a1b2c3d4e5f6g7h8Hunter2pw", "hooks.example")]
+    [InlineData("https://robot:Hunter2pw@h.example", "")]
+    [InlineData("robot:Hunter2pw@h.example", "")]
+    [InlineData("https://robot:Hunter2pw/x@h.example", "")]
+    [InlineData("postgres://robot:Hunter2pw/x@h.example/db", "")]
+    [InlineData("Server=h.example;User=robot;Password=Hunter2pw", "")]
+    [InlineData(" https://robot:Hunter2pw@h.example", "")]
+    [InlineData("\thttps://robot:Hunter2pw@h.example", "")]
+    [InlineData("https://robot:Hunter2pw x@h.example", "")]
+    [InlineData("https://robot:Hunter2pw/x@h.example/@team", "")]
+    [InlineData("https://robot:Hunter2pw#x@h.example/@team", "")]
+    [InlineData("//robot:Hunter2pw@h.example", "")]
+    [InlineData("cmd://plink robot@h.example -pw Hunter2pw", "")]
+    [InlineData("see https://robot:Hunter2pw@h.example", "")]
+    [InlineData("Hunter2pw", "")]
+    [InlineData("https://Hunter2pw/x@h.example", "")]
+    [InlineData("https://robot:12345/x@h.example", "")]
+    public void Only_the_host_of_a_web_address_tells_recycled_entries_apart(string url, string expected)
+    {
+        using var vault = Seeded(out _);
+
+        foreach (var (group, address) in new[] { ("one", url), ("two", "https://plain.example") })
+        {
+            vault.AddEntry(new VaultEntry { Title = "Mail", Username = "shared", Password = "value", Url = address, GroupPath = group });
+            Assert.Equal(DeletionOutcome.Recycled, vault.RemoveEntry(new EntryName(group, "Mail")));
+        }
+
+        Assert.Equal(expected, vault.ReadRecycled().Single(row => row.OriginalGroupPath == "one").Tell);
+    }
+
+    [Theory]
+    [InlineData("sam", "sam ", true)]
+    [InlineData("sam", "s\u200Bam", false)]
+    [InlineData("sam", "sam\u200B", true)]
+    [InlineData("sam", "sam\u3164", true)]
+    [InlineData("sam smith", "sam\u00A0 smith", true)]
+    [InlineData("sam", "Sam", false)]
+    public void Usernames_that_look_alike_tell_nothing(string first, string second, bool alike)
+    {
+        var tells = SameNames.Tells([(first, ""), (second, "")]);
+
+        Assert.Equal(alike ? ["", ""] : [first, second], tells);
     }
 
     /// <summary>
