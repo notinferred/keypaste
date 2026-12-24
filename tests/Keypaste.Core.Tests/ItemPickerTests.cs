@@ -207,11 +207,13 @@ public sealed class ItemPickerTests : IDisposable
         _fixture.Rules.Rules = AgentRules.Defaults.Setting(new TypeRule(new RuledType(FieldType.Secret), null, ThisVault: false, Project: null, AccessRule.Ask), AccessRule.Block, confirmed: true);
         var held = await AskAsync("services/Forum", "API_KEY");
         var missing = await AskAsync("services/Forum", "API_TOKEN");
+        var several = await AskAsync("services/Mail");
 
         Assert.Equal((AuditMethod.InvalidRequest, "the item has no value in that field; it has password, username, API_KEY"), (empty.Method, empty.Reason));
         Assert.Equal((AuditMethod.Blocked, held.Reason), (missing.Method, missing.Reason));
         Assert.Equal(AuditMethod.Blocked, held.Method);
-        Assert.Equal([false, true, true], _log.Lines().Select(line => line.TryGetProperty("decided", out var decided) && decided.GetProperty("by").GetString() == "rule"));
+        Assert.Equal((AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent"), (several.Method, several.Reason));
+        Assert.Equal([false, true, true, true], _log.Lines().Select(line => line.TryGetProperty("decided", out var decided) && decided.GetProperty("by").GetString() == "rule"));
         Assert.Equal(0, _fixture.Channel.Asked);
     }
 

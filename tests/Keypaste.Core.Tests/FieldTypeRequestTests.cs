@@ -673,7 +673,7 @@ public sealed class FieldTypeRequestTests : IDisposable
     [Fact]
     public async Task A_run_is_refused_a_type_it_never_receives_by_default_even_under_an_Allow()
     {
-        Assert.True(_vault.SetFields(new EntryName("env/acme-api", "variables"), [new FieldWrite("DATABASE_URL", "SENTINEL-RUN-KEY", Protect: true, FieldType.PrivateKey)]));
+        Assert.True(_vault.SetFields(new EntryName("env/acme-api", "variables"), [new FieldWrite("SIGNING_KEY", "SENTINEL-RUN-KEY", Protect: true, FieldType.PrivateKey)]));
         _vault.Save();
         _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true).Setting(Every(FieldType.PrivateKey), AccessRule.Allow, confirmed: true);
 
