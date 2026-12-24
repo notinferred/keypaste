@@ -321,8 +321,8 @@ public sealed class BridgeAcrossVaultsTests
         Assert.Equal(JsonValueKind.Null, second.StructuredContent!.Value.GetProperty("after").ValueKind);
     }
 
-    private static string?[] Names(CallToolResult result) =>
-        [.. result.StructuredContent!.Value.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString())];
+    private static string[] Names(CallToolResult result) =>
+        [.. result.StructuredContent!.Value.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString()!)];
 
     private static Func<FindRequest, FindReply> Pages(params EntryName[] names) => request =>
         Found([.. names.Skip(request.Skip).Take(request.Limit)]) with { Matched = names.Length };

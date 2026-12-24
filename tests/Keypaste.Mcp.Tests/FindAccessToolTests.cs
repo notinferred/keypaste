@@ -368,7 +368,7 @@ public sealed class FindAccessToolTests
         harness.Approver.FindAnswer = Pages(12);
         harness.Approver.Start();
         var client = await harness.StartAsync();
-        List<string?> names = [];
+        List<string> names = [];
         List<int> remaining = [];
         string? after = null;
 
@@ -382,7 +382,7 @@ public sealed class FindAccessToolTests
             }
 
             var page = (await FindAsync(client, arguments)).StructuredContent!.Value;
-            names.AddRange(page.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString()));
+            names.AddRange(page.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString()!));
             remaining.Add(page.GetProperty("remaining").GetInt32());
             Assert.Equal(remaining[^1] > 0, page.GetProperty("truncated").GetBoolean());
             after = page.GetProperty("after").GetString();

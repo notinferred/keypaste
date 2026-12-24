@@ -171,7 +171,7 @@ Unreleased: while another program's save to a vault waits to be reloaded or merg
 
 **Threat.** No attacker: KeePass allows two items with one title in one group, so a release, share or audit line may not say which item it concerned.
 
-**Mitigation.** The desktop acts on items by UUID, and share and credential lines name it. An agent's request that several visible items answer to becomes a picker showing each one's title, group, username and Website, with none picked. A run, a terminal verb or a picker over nine items is refused instead.
+**Mitigation.** The desktop acts on items by UUID, and share and credential lines name it. An agent names either by its own handle (T-55), and its request for a path several visible items answer to becomes a picker showing each one's title, group, username and Website, with none picked. A run, a terminal verb or a picker over nine items is refused instead.
 
 **Limit.** Lines written before lines named UUIDs give only the path, and count for neither item.
 

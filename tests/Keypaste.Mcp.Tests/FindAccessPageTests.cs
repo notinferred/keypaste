@@ -49,8 +49,8 @@ public sealed class FindAccessPageTests
         string.Empty,
         complete);
 
-    private static string?[] Names(CallToolResult result) =>
-        [.. result.StructuredContent!.Value.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString())];
+    private static string[] Names(CallToolResult result) =>
+        [.. result.StructuredContent!.Value.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("name").GetString()!)];
 
     private static string TextOf(CallToolResult result) =>
         string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));

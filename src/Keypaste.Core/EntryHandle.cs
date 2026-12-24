@@ -84,7 +84,7 @@ public static class EntryHandle
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        return name.Handle ?? (name.Uuid is { } uuid ? ItemPrefix + Digest(Encoding.UTF8.GetBytes(uuid.ToUpperInvariant())) : null);
+        return name.Handle ?? (name.Uuid is { } uuid ? ItemPrefix + Digest(Encoding.UTF8.GetBytes(InvariantUpper.Of(uuid))) : null);
     }
 
     /// <summary>The handle made from a name alone, as every handle was before items had their own.</summary>
