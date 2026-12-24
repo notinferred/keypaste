@@ -98,8 +98,7 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone. A field given
-    /// Note that the build which wrote its token masked is marked hidden (<see cref="WasMasked"/>).
+    /// Rewrites every retired field-type token, in every entry and revision, as the type that replaced it, in custom data alone.
     /// </summary>
     /// <returns>How many fields were rewritten.</returns>
     internal int RenameRetiredTokens()
@@ -148,28 +147,12 @@ internal sealed partial class KeePassInterop
         }
 
         WriteStored(entry, rewritten);
-
-        foreach (StoredField field in stored)
-        {
-            if (FieldTokenUpgrade.TryRead(field.Type, out FieldType type) && type == FieldType.Note && WasMasked(entry, field))
-            {
-                MarkHidden(entry, field.Name);
-            }
-        }
-
         return renamed;
     }
 
-    // A build that wrote a retired token masked a protected field, and one another program had given a new value unless its name says it is plain.
-    private static bool WasMasked(PwEntry entry, StoredField field) =>
-        entry.Strings.Get(field.Name) is { } held
-        && (held.IsProtected
-            || (!string.Equals(field.Fingerprint, FingerprintOf(entry, field.Name), StringComparison.Ordinal) && !KnownPlainFields.IsPlain(field.Name, false, KindOf(entry))));
-
     /// <summary>
     /// Gives every custom field without a type, on every live item outside keypaste's own records and the Trash, the type its kind fixes
-    /// or else a guess, safe-first and marked guessed, in custom data alone. A field guessed a Note is marked hidden unless its name is one
-    /// shown in the clear (<see cref="KnownPlainFields"/>), since keypaste masks every other field without a type.
+    /// or else a guess, safe-first and marked guessed, in custom data alone.
     /// </summary>
     /// <returns>How many fields were typed.</returns>
     internal int GuessUntypedFields()
@@ -189,7 +172,6 @@ internal sealed partial class KeePassInterop
 
             ItemKind kind = KindOf(entry);
             List<LayoutField> layout = [];
-            List<string> masked = [];
 
             foreach (EntryField field in fields)
             {
@@ -200,20 +182,13 @@ internal sealed partial class KeePassInterop
                 }
 
                 ProtectedString held = entry.Strings.Get(field.Name)!;
-                LayoutField given = FieldTypes.OfKindField(kind, field.Name) is { } fixedType
+                layout.Add(FieldTypes.OfKindField(kind, field.Name) is { } fixedType
                     ? new LayoutField(field.Name, fixedType, false)
-                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true);
-                layout.Add(given);
+                    : new LayoutField(field.Name, FieldTypeGuesser.Guess(field.Name, held.ReadString(), held.IsProtected), true));
                 typed++;
-
-                if (given.Type == FieldType.Note && !KnownPlainFields.IsPlain(field.Name, held.IsProtected, kind))
-                {
-                    masked.Add(field.Name);
-                }
             }
 
             StoreLayout(entry, layout);
-            masked.ForEach(name => MarkHidden(entry, name));
         }
 
         return typed;

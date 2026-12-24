@@ -11,7 +11,7 @@ internal sealed partial class KeePassInterop
     // An entry's custom data naming, in a JSON list of field names, each note the person hid on screen; "Notes" is KeePass's own. An entry with none keeps nothing.
     private const string _hiddenNotes = "keypaste.hidden-notes";
 
-    /// <summary>The item's own Notes as a field: a Note, with the protection the file held for it and whether the person hid it; null when no entry has this name.</summary>
+    /// <summary>The item's own Notes as a field: a Note, and whether the person hid it; null when no entry has this name.</summary>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal EntryField? ReadNotesField(EntryName name)
     {
@@ -30,10 +30,7 @@ internal sealed partial class KeePassInterop
 
     /// <summary>Hides one of an entry's notes on screen, or shows it again, as one edit with one history revision.</summary>
     /// <returns>0 when there is no such entry or note, it is already so, or the mark is one this version can't read, otherwise 1.</returns>
-    /// <remarks>
-    /// A custom field keeps its protection either way. The item's own Notes, protected by another app, loses that flag in memory when shown,
-    /// as KeePassLib's writer drops it from the file at any save.
-    /// </remarks>
+    /// <remarks>The field's protection in the file stays as it is either way.</remarks>
     /// <exception cref="VaultException">More than one entry answers to that name.</exception>
     internal int SetNoteHidden(EntryName name, string field, bool hidden)
     {
@@ -45,9 +42,8 @@ internal sealed partial class KeePassInterop
         }
 
         HiddenNotes marked = HiddenNotesOf(found.Entry);
-        bool unprotects = !hidden && field == PwDefs.NotesField && found.Entry.Strings.Get(field).IsProtected;
 
-        if (marked.Unread is not null || (marked.Hides(field) == hidden && !unprotects))
+        if (marked.Unread is not null || marked.Hides(field) == hidden)
         {
             return 0;
         }
@@ -61,11 +57,6 @@ internal sealed partial class KeePassInterop
         else
         {
             marked.Names.Remove(field);
-        }
-
-        if (unprotects)
-        {
-            found.Entry.Strings.Set(field, found.Entry.Strings.Get(field).WithProtection(false));
         }
 
         WriteHiddenNotes(found.Entry, marked);
@@ -141,39 +132,16 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The marks an edit leaves: a renamed note keeps its own, and a removed one or one given another type loses it.</summary>
+    /// <summary>The marks an edit leaves: a renamed note keeps its own, and one removed, given another type or shown again loses it.</summary>
     private static HiddenNotes HiddenNotesAfter(PwEntry entry, ItemEdit edit)
     {
         (HashSet<string> before, string? unread) = HiddenNotesOf(entry);
         HashSet<string> after = new(before, StringComparer.Ordinal);
         after.ExceptWith(edit.Fields.Select(field => field.From).OfType<string>());
         after.UnionWith(edit.Fields
-            .Where(field => field.From is { } from && before.Contains(from) && field.To is not null && field.Type is null or FieldType.Note)
+            .Where(field => field.From is { } from && before.Contains(from) && field.To is not null && !field.ShowsNote && field.Type is null or FieldType.Note)
             .Select(field => field.To!));
         return new HiddenNotes(after, unread);
-    }
-
-    /// <summary>Marks a note hidden beside what the entry's mark already names, in custom data alone.</summary>
-    private static void MarkHidden(PwEntry entry, string field)
-    {
-        HiddenNotes marked = HiddenNotesOf(entry);
-        marked.Names.Add(field);
-        WriteHiddenNotes(entry, marked);
-    }
-
-    /// <summary>
-    /// Marks hidden each item's Notes that arrived protected from another app, since KeePassLib's writer drops that flag at every save. Like a
-    /// kind a save keeps, it moves no modification time, and it is written only by a save made for another reason.
-    /// </summary>
-    private void KeepArrivedProtection()
-    {
-        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
-        {
-            if (Holds(entry, PwDefs.NotesField) && entry.Strings.Get(PwDefs.NotesField).IsProtected && HiddenNotesOf(entry) is var marked && marked.Names.Add(PwDefs.NotesField))
-            {
-                WriteHiddenNotes(entry, marked);
-            }
-        }
     }
 
     /// <summary>What an entry's mark says.</summary>
