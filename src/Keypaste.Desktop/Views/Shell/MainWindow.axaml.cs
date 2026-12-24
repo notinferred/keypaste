@@ -167,7 +167,7 @@ internal sealed partial class MainWindow : Window
     {
         var wanted = OperatingSystem.IsMacOS() && !reduceTransparency;
         TransparencyLevelHint = wanted ? [WindowTransparencyLevel.AcrylicBlur] : [WindowTransparencyLevel.None];
-        Backdrop.IsVisible = !reduceTransparency;
+        this.FindControl<WindowBackdrop>("Backdrop")!.IsVisible = !reduceTransparency;
         ShowVibrancy();
     }
 

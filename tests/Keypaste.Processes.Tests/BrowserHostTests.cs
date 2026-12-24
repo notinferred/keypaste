@@ -152,7 +152,7 @@ public sealed class BrowserHostTests
             Assert.Equal("on=false other=false status=Not installed program=none", status[browser]);
         }
 
-        Assert.DoesNotContain("browser-shared ", app.Driver.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(app.Driver.Output, line => line.StartsWith("browser-shared ", StringComparison.Ordinal));
 
         // The extension is found in a profile of the browser's own folder; a profile without it is a browser it isn't installed in.
         Directory.CreateDirectory(Path.Combine(roots.ProfileFolder("chrome"), "Default", "Extensions", _chrome));

@@ -45,7 +45,7 @@ public sealed partial class BrowserPairingTests
     public Task A_request_to_pair_shows_the_code_at_once_pairs_under_the_name_typed_and_Settings_lists_it() => HeadlessSession.On(async () =>
     {
         await using var app = await PromptedApp.StartAsync();
-        using var browserFill = new BrowserFillViewModel(app.Authority);
+        using var browserFill = new BrowserFillViewModel(app.Authority, clock: app.Clock);
         Assert.True(browserFill.HasNoRows);
 
         await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);

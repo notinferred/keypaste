@@ -222,7 +222,7 @@ public sealed class VaultAccessTests : IDisposable
             Enter(access, _master);
             await access.ChooseKeyfileCommand.PressAsync();
             Says(access, "Backups still open with the current password alone. If it may have leaked, delete them.", "Add key file", saysWhatOpens: true);
-            await Confirm(access);
+            await access.ChangeAsync();
         }
 
         using (var replacing = Settings(session))
@@ -239,6 +239,8 @@ public sealed class VaultAccessTests : IDisposable
             var access = both.Access;
             Enter(access, _master, _later);
             Says(access, "Backups still open with the current password. If it may have leaked, delete them.", "Change master password", saysWhatOpens: false);
+            access.CancelCommand.Press();
+            Enter(access, _master, _later);
             access.RemoveKeyfile = true;
             Says(access, "Backups still open with the current password and key file. If those may have leaked, delete the backups.", "Change access", saysWhatOpens: true);
         }
@@ -248,7 +250,6 @@ public sealed class VaultAccessTests : IDisposable
             access.ReviewCommand.Press();
             Assert.True(access.IsConfirming);
             Assert.Equal((cost, label, saysWhatOpens), (access.BackupCost, access.ConfirmLabel, access.SaysWhatOpens));
-            access.CancelCommand.Press();
         }
     }
 

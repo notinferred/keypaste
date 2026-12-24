@@ -93,6 +93,7 @@ public sealed partial class DesignScaleTests
         ["KpEyeOutset"] = "A masked field's eye sits in the field's end padding, so the dots keep their room.",
         ["KpFieldRowReach"] = "A field row on the pane fills and outlines 12px past each side, in the pane's margin, so its words keep the pane's edge.",
         ["KpFormLineOutset"] = "A form field's content keeps its room and place while its line rises a pixel.",
+        ["KpHeadingDisclosureMargin"] = "A heading that opens what is under it keeps its button's target in a heading's line.",
         ["KpInlineLinkOutset"] = "A link keeps its 20px target in a 16px line without making the line taller.",
         ["KpLogEditedMargin"] = "The log's rows reach 12px past the page each side, so an edited row's tint can.",
         ["KpPlaceAddMargin"] = "The + beside a heading reaches 4px past the heading's end and 2px past its foot, the room its 20px target needs around the label's middle.",

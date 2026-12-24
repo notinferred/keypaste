@@ -256,11 +256,7 @@ public sealed class SayWhatIsHappeningTests
             settings.Section = SettingsSectionChoice.ThisVault;
             var access = settings.Access;
             access.ChangeMethodCommand.Execute(UnlockMethod.HardwareKey);
-            foreach (var c in TempVault.Password)
-            {
-                access.TypeCurrent(c);
-            }
-
+            Type(access);
             access.ReviewCommand.Press();
             WindowInput.Drain();
             var confirm = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ConfirmAccessChange");
@@ -270,15 +266,17 @@ public sealed class SayWhatIsHappeningTests
             Assert.False(password.IsEffectivelyVisible);
             Assert.Equal("Add YubiKey", confirm.Content);
 
-            // The keyboard is on Cancel, whose Escape gives the form back as it was typed.
+            // The keyboard is on Cancel, whose Escape gives the form back with no password left in it.
             Assert.Equal("CancelAccessChange", (window.FocusManager?.GetFocusedElement() as Control)?.Name);
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             WindowInput.Drain();
             Assert.False(access.IsConfirming);
             Assert.True(password.IsEffectivelyVisible);
             Assert.True(password.IsKeyboardFocusWithin);
-            Assert.Equal(TempVault.Password.Length, password.MaskedLength);
+            Assert.Equal(0, password.MaskedLength);
 
+            access.AttachHardwareKey = true;
+            Type(access);
             access.ReviewCommand.Press();
             WindowInput.Drain();
             var changing = access.ConfirmCommand.ExecuteAsync(null);
@@ -306,6 +304,14 @@ public sealed class SayWhatIsHappeningTests
         finally
         {
             window.Close();
+        }
+
+        static void Type(VaultAccessViewModel access)
+        {
+            foreach (var c in TempVault.Password)
+            {
+                access.TypeCurrent(c);
+            }
         }
     });
 
