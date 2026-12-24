@@ -1,107 +1,65 @@
 namespace Keypaste.Core.Agents;
 
 /// <summary>
-/// What agents may do, as sentences the person wrote over the defaults they started with. Every request gets one answer, and the order
-/// the sentences are in never changes it.
+/// What agents may do and see, as sentences: those the person wrote and the defaults under them. It decides nothing until
+/// <see cref="AccessMap.Follow"/> has found what each sentence means in the open vault.
 /// </summary>
-/// <remarks>
-/// <para>What the person wrote beats a default. An agent's own sentence beats one for all agents, except a never for all agents that the
-/// agent's sentence doesn't name as exactly. A more exact sentence beats a wider one, and of those left the strictest decides.</para>
-/// <para>Without asking reaches a production key only when the sentence names production. A setup key, private key or passkey is given
-/// or asked about only when the sentence names that kind, so an answer about a one-time code never reaches its setup key. A never
-/// always covers them.</para>
-/// </remarks>
-/// <param name="Written">What the person wrote.</param>
-/// <param name="Defaults">What applies where they wrote nothing.</param>
-public sealed record AccessSentences(IReadOnlyList<AccessSentence> Written, IReadOnlyList<AccessSentence> Defaults)
+/// <param name="Access">What agents may do.</param>
+/// <param name="Seen">What they can see.</param>
+/// <param name="Suggestions">When they may suggest a setting.</param>
+public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IReadOnlyList<SightSentence> Seen, IReadOnlyList<SuggestSentence> Suggestions)
 {
-    /// <summary>The answer to a request.</summary>
-    /// <param name="request">The request.</param>
-    /// <returns>The answer; <see cref="AccessRule.Block"/> where no sentence covers it.</returns>
-    public AccessRule Decide(AccessRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
+    /// <summary>
+    /// What holds before the person writes anything: every project is seen, every action asks, and the value of a private key, a passkey or
+    /// a setup key itself is not read. Making a secret has no default of its own, since it follows using that stage's keys.
+    /// </summary>
+    public static AccessSentences Defaults { get; } = new(
+        [
+            Default("ask", _asked, null, AccessRule.Ask),
+            .. RuledType.All.Where(kind => kind.NamedOnly).SelectMany(kind => new[]
+            {
+                Default($"read-{kind.Token}", AccessActions.Read, kind, AccessRule.Block),
+                Default($"ask-{kind.Token}", _asked & ~AccessActions.Read, kind, AccessRule.Ask),
+            }),
+        ],
+        [new SightSentence("default-projects", null, new AccessPlace { Stages = StageKind.Any }, Sight.Shown) { IsDefault = true }],
+        []);
 
-        // Commands have always needed a name, which is what the person switches them on for.
-        if (!AgentNames.IsNamed(request.Agent) && (request.Action & AccessActions.Use) != 0)
+    private const AccessActions _asked =
+        AccessActions.Read | AccessActions.Use | AccessActions.Save | AccessActions.Edit | AccessActions.Replace | AccessActions.DeleteForever;
+
+    private static AccessSentence Default(string name, AccessActions actions, RuledType? kind, AccessRule answer) =>
+        new($"default-{name}", null, actions, AccessPlace.Everywhere, kind, answer) { IsDefault = true };
+
+    /// <summary>These with one more sentence, in place of what the person wrote before for the same agent, action, place and kind.</summary>
+    /// <param name="sentence">The sentence.</param>
+    /// <returns>The new sentences.</returns>
+    /// <remarks>Both name a project as it is called now once <see cref="AccessMap.Follow"/> has read them.</remarks>
+    public AccessSentences With(AccessSentence sentence)
+    {
+        ArgumentNullException.ThrowIfNull(sentence);
+
+        return this with
         {
-            return AccessRule.Block;
-        }
-
-        return Among(Written, request) ?? Among(Defaults, request) ?? AccessRule.Block;
+            Access =
+            [
+                .. Access
+                    .Select(held => !held.IsDefault && Same(held, sentence) && held.Kind == sentence.Kind ? held with { Actions = held.Actions & ~sentence.Actions } : held)
+                    .Where(held => held.Actions != AccessActions.None),
+                sentence,
+            ],
+        };
     }
 
-    private static AccessRule? Among(IReadOnlyList<AccessSentence> sentences, AccessRequest request)
+    /// <summary>These with one more sentence about what an agent sees, in place of what the person wrote before for the same agent and place.</summary>
+    /// <param name="sentence">The sentence.</param>
+    /// <returns>The new sentences.</returns>
+    public AccessSentences With(SightSentence sentence)
     {
-        List<AccessSentence> covering = [.. sentences.Where(sentence => Covers(sentence, request))];
-        List<AccessSentence> own = [.. covering.Where(sentence => sentence.Agent is not null)];
-
-        if (own.Count > 0)
-        {
-            covering = [.. own, .. covering.Where(sentence => sentence is { Agent: null, Answer: AccessRule.Block } && !own.Exists(mine => IsAskedFor(mine.Place, request) && IsWithin(mine, sentence, request)))];
-        }
-
-        return covering
-            .Where(sentence => !covering.Exists(other => IsMoreExact(other, sentence, request)))
-            .OrderByDescending(sentence => DecidedRule.Strictness(sentence.Answer))
-            .FirstOrDefault()?.Answer;
+        ArgumentNullException.ThrowIfNull(sentence);
+        return this with { Seen = [.. Seen.Where(held => held.IsDefault || !Same(held, sentence)), sentence] };
     }
 
-    private static bool Covers(AccessSentence sentence, AccessRequest request)
-    {
-        var place = sentence.Place;
-        var never = sentence.Answer == AccessRule.Block;
-
-        return (sentence.Agent is null || string.Equals(sentence.Agent, request.Agent, StringComparison.Ordinal))
-            && (sentence.Actions & request.Action) != 0
-            && (sentence.Kind is { } kind ? kind == request.Kind : never || !request.Kind.NamedOnly)
-            && (place.Vault is null || string.Equals(place.Vault, request.Vault, StringComparison.Ordinal))
-            && (place.Item is null || string.Equals(place.Item, request.Item, StringComparison.OrdinalIgnoreCase))
-            && (place.Field is null || (never ? request.Field.IsUnderBlockOf(place.Field) : request.Field == place.Field))
-            && (!place.Production || request.IsProduction)
-            && ((place.Project is null && place.Stage is null) || (sentence.Answer != AccessRule.Allow ? request.Stages.Any(stage => Names(place, stage)) : IsAskedFor(place, request)))
-            && (sentence.Answer != AccessRule.Allow || !request.IsProduction || NamesProduction(place, request));
-    }
-
-    /// <summary>Whether everything one sentence is about lies within the other, both covering the request: an item is inside the project, stage and vault it is in now, and a field inside its kind.</summary>
-    private static bool IsWithin(AccessSentence inner, AccessSentence outer, AccessRequest request)
-    {
-        var (small, wide) = (inner.Place, outer.Place);
-
-        if ((wide.Item is not null && small.Item is null)
-            || (wide.Field is not null && small.Field is null)
-            || (outer.Kind is not null && inner.Kind is null && small.Field is null))
-        {
-            return false;
-        }
-
-        return small.Item is not null
-            || ((wide.Vault is null || small.Vault is not null)
-                && (wide.Project is null || string.Equals(wide.Project, small.Project, StringComparison.Ordinal))
-                && (wide.Stage is null || string.Equals(wide.Stage, small.Stage, StringComparison.Ordinal))
-                && (!wide.Production || NamesProduction(small, request)));
-    }
-
-    /// <summary>Whether one sentence sets the other aside. A never yields only to one about the stage asked for, not to one about another stage the key is also used in.</summary>
-    private static bool IsMoreExact(AccessSentence one, AccessSentence other, AccessRequest request) =>
-        (other.Answer != AccessRule.Block || IsAskedFor(one.Place, request))
-        && IsNarrower(one, other, request) && !IsNarrower(other, one, request);
-
-    private static bool IsNarrower(AccessSentence one, AccessSentence other, AccessRequest request) =>
-        (other.Agent is null || one.Agent is not null)
-        && (one.Actions & ~other.Actions) == 0
-        && IsWithin(one, other, request);
-
-    /// <summary>Whether a place covers the key where the agent asked for it, or anywhere it is used when the agent named no stage.</summary>
-    private static bool IsAskedFor(AccessPlace place, AccessRequest request) =>
-        (place.Project is null && place.Stage is null)
-        || (request.AskedIn is { } asked ? Names(place, asked) : request.Stages.Any(stage => Names(place, stage)));
-
-    private static bool Names(AccessPlace place, KeyStage stage) =>
-        (place.Project is null || string.Equals(place.Project, stage.Project, StringComparison.Ordinal))
-        && (place.Stage is null || string.Equals(place.Stage, stage.Stage, StringComparison.Ordinal));
-
-    /// <summary>Whether a place names production, by saying so or by naming the stage, for every marked stage the key is used in.</summary>
-    private static bool NamesProduction(AccessPlace place, AccessRequest request) =>
-        (place.Production || place.Stage is not null) && request.Stages.All(stage => !stage.IsMarked || Names(place, stage));
+    private static bool Same(AccessStatement held, AccessStatement added) =>
+        string.Equals(held.Agent, added.Agent, StringComparison.Ordinal) && held.Place == added.Place;
 }

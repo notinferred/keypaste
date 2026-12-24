@@ -457,6 +457,40 @@ internal sealed partial class KeePassInterop
         return names;
     }
 
+    /// <summary>Every live entry's name, tags and folders, and every live folder, by UUID as lower-case hex; the recycle bin and keypaste's own groups are left out.</summary>
+    internal (IReadOnlyList<MappedItem> Items, IReadOnlySet<string> Folders) ReadAccessPlaces()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        List<MappedItem> items = [];
+        HashSet<string> folders = new(StringComparer.Ordinal);
+        CollectAccessPlaces(_database.RootGroup, string.Empty, [], Bin(), items, folders);
+        return (items, folders);
+    }
+
+    private static void CollectAccessPlaces(PwGroup group, string groupPath, IReadOnlyList<string> within, PwGroup? bin, List<MappedItem> items, HashSet<string> folders)
+    {
+        foreach (PwEntry entry in group.Entries)
+        {
+            var id = Convert.ToHexStringLower(entry.Uuid.UuidBytes);
+            items.Add(new MappedItem(id, new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() }, TagsOf(entry), within));
+        }
+
+        foreach (PwGroup child in group.Groups)
+        {
+            var childPath = ChildPath(groupPath, child.Name);
+
+            if (ReferenceEquals(child, bin) || ReservedGroups.IsReserved(childPath))
+            {
+                continue;
+            }
+
+            var id = Convert.ToHexStringLower(child.Uuid.UuidBytes);
+            folders.Add(id);
+            CollectAccessPlaces(child, childPath, [id, .. within], bin, items, folders);
+        }
+    }
+
     /// <summary>The group names of the one live entry with this name, or null when the vault holds none.</summary>
     internal IReadOnlyList<string>? GroupNamesOf(EntryName name)
     {

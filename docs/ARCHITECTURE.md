@@ -207,6 +207,7 @@ Paths are in `src/Keypaste.Core/`.
 | The pipe protocol and caller identity: the wire version, kind names, words and limits every frame reads (`ApproverWire.cs`), the frames (`ApproverJsonContext.cs`) and the codec above them (`ApproverProtocol*.cs`) | `Ipc/`, `Approval/RequesterIdentity.cs` |
 | Which app has a vault open, sessions, owner endpoints; starting the app installed beside a requester (`ClosedApp.cs`) | `Ownership/` |
 | Agent rules (`agents/<vault>.toml`): rules by field type, for Every agent or one agent, this vault and a project (`TypeRule.cs`, `AgentRules.cs`) | `Agents/` |
+| Access sentences, which will replace those rules and decide nothing yet: what one says (`AccessSentence.cs`, `AccessSentences.cs`), where its project, stage, folder or item is in the open vault (`AccessMap.cs`), which one decides (`LinkedAccess.cs`), and what today's settings leave behind (`AccessConversion.cs`) | `Agents/` |
 | Where keypaste keeps a machine's state (`KEYPASTE_HOME`, each file's name and path) and the one name every process gives a vault, from which its pipes are named (`VaultIdentity.cs`), and a path as every front end writes it, the home folder as `~` (`HomeFolder.cs`) | `Home/` |
 | Audit log, the tool names its lines carry (`AuditTools.cs`), and every write under `~/.keypaste` | `Audit/`, `Ownership/AuditSigning.cs`, `HomeFiles.cs` |
 | Each request's audit line, built in one place for every process that records one, above the request types and below their callers (`RequestRecords.cs`, `BrowserAct.cs`) | `AuditRecords/` |

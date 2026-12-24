@@ -3269,6 +3269,18 @@ public sealed class Vault : IDisposable
         }
     }
 
+    /// <summary>Every live item's place, every live folder's UUID and every project record, read together, for finding what an access sentence names.</summary>
+    internal (IReadOnlyList<Agents.MappedItem> Items, IReadOnlySet<string> Folders, IReadOnlyList<Projects.StoredProjectRecord> Records) ReadAccessPlaces()
+    {
+        lock (_state)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            var (items, folders) = _interop.ReadAccessPlaces();
+            return (items, folders, _interop.ReadProjectRecords());
+        }
+    }
+
     /// <summary>
     /// Every entry in whose title, group path, username, URL or own tags each word of <paramref name="query"/> is found, or, for
     /// <c>tag:</c> and a name, that carries the whole tag (<see cref="SearchQuery"/>), matched and scored by <see cref="SearchMatcher"/>.
