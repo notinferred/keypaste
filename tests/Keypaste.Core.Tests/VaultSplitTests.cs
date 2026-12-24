@@ -591,17 +591,10 @@ public sealed class VaultSplitTests : IDisposable
             var merged = Path.Combine(_directory, string.Create(CultureInfo.InvariantCulture, $"merged-{_copies++}.kdbx"));
             File.Copy(open, mine);
             File.Copy(file, merged);
-            VaultMergeReport? report;
-
-            using (var opened = Open(mine, 20))
-            using (var other = Open(merged, 20))
-            {
-                Assert.Equal(VaultMergeOutcome.Merged, opened.MergeInto(other, out report));
-                other.Save();
-            }
+            var report = Merge(mine, merged);
 
             Assert.True(ForeignEdit.Read(merged, _password, database => database.RootGroup.GetEntries(true).Select(entry => entry.Uuid).ToList() is var ids && ids.Distinct().Count() == ids.Count));
-            check(merged, report!);
+            check(merged, report);
             var settled = Live(merged);
             Upgrade(merged, 21);
             Assert.Equal(settled, Live(merged));
@@ -609,6 +602,15 @@ public sealed class VaultSplitTests : IDisposable
         }
 
         Assert.Equal(Live(results[0]), Live(results[1]));
+    }
+
+    private static VaultMergeReport Merge(string open, string file)
+    {
+        using var opened = Open(open, 20);
+        using var other = Open(file, 20);
+        Assert.Equal(VaultMergeOutcome.Merged, opened.MergeInto(other, out var report));
+        other.Save();
+        return report!;
     }
 
     private sealed record Item(string Id, string Group, string Title, string Field, string Value, string Tags, DateTime Changed);
