@@ -106,7 +106,11 @@ public sealed record ShellLoadRequest(string Project, string Stage, string Direc
 /// <summary>Whether a shell's grant still stands.</summary>
 /// <param name="Alive">Whether the shell named holds a grant for the project, stage and folder under the live unlock.</param>
 /// <param name="Reason">keypaste's own words for a grant that does not stand, or empty.</param>
-public sealed record ShellAliveReply(bool Alive, string Reason);
+public sealed record ShellAliveReply(bool Alive, string Reason)
+{
+    /// <summary>Whether a load would be refused now, unasked: the vault differs from its file or a card is up. False from a keypaste that doesn't say.</summary>
+    public bool Held { get; init; }
+}
 
 /// <summary>Reads what a shell's hook says about the shell it runs in.</summary>
 public static class ShellProcesses

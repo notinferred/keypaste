@@ -42,6 +42,7 @@ public sealed class Vault : IDisposable
     private FileRead? _lastRead;
     private bool _keyDerivationChanged;
     private bool _upgradesFormat;
+    private readonly bool _asksBeforeUpgrade;
     private Func<Vault, bool>? _beforeEachSave;
     private ImmutableArray<Action<VaultUpkeep>> _onOpen = [];
     private ImmutableArray<Action<VaultUpkeep>> _beforeEachWrite = [];
@@ -96,6 +97,8 @@ public sealed class Vault : IDisposable
         {
             // A copy this vault opens to reload or merge its file holds what another program saved there, which may be what an earlier
             // keypaste wrote: the one that may save is converted as the unlock converted this one, before its upkeep reads it.
+            _asksBeforeUpgrade = Upgrades.VaultUpgrade.AsksFirst(this);
+
             if (claim is not null && interop.ConvertShapes() is { Changed: true } converted)
             {
                 _pending = true;
@@ -465,7 +468,11 @@ public sealed class Vault : IDisposable
     /// <summary>What a whole read of the file found against <paramref name="Stamp"/>, and the size and time the file had before that read.</summary>
     private sealed record FileRead(byte[] Stamp, (long Length, DateTime WrittenAt) Facts, bool Matches);
 
-    /// <summary>Opens what the file holds now with the factors this vault was opened with.</summary>
+    /// <summary>
+    /// Opens what the file holds now with the factors this vault was opened with, and saves what opening it converted, as an unlock does,
+    /// since a vault that differs from its file releases nothing.
+    /// </summary>
+    /// <param name="cancellationToken">Cancelled when the vault locks, so a save still waiting for its turn writes nothing.</param>
     /// <returns>A new vault over <see cref="Path"/>. This one is left as it was, for the caller to dispose.</returns>
     /// <exception cref="InvalidMasterPasswordException">Those factors no longer open the file: another program changed them.</exception>
     /// <exception cref="HardwareKeyException">The hardware key did not answer.</exception>
@@ -474,9 +481,10 @@ public sealed class Vault : IDisposable
     /// For a person reloading after another program saved, as KeePassXC reloads. The key is
     /// the one this vault already holds, so no password is asked again; a hardware key is, because
     /// its answer depends on the file. The digest is taken before the file is read, so a write landing
-    /// between the two leaves the new vault changed on disk rather than stamped over what it missed.
+    /// between the two leaves the new vault changed on disk rather than stamped over what it missed. A conversion that could not be saved,
+    /// as in a file nothing may write, or that is the first upgrade, which a person is asked about before it is written, stays unsaved in the copy.
     /// </remarks>
-    public Vault Reload()
+    public Vault Reload(CancellationToken cancellationToken = default)
     {
         KeePassInterop.KeyCopy key;
 
@@ -488,7 +496,21 @@ public sealed class Vault : IDisposable
         }
 
         var stamp = SourceSnapshot.Digest(Path) ?? throw new VaultException($"Could not read '{Path}'.");
-        return new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock, copyOf: this);
+        var reloaded = new Vault(KeePassInterop.Reopen(Path, key), Path, stamp, _claim, Clock, copyOf: this) { BeforeEachSave = BeforeEachSave };
+
+        if (reloaded is { _pending: true, _asksBeforeUpgrade: false })
+        {
+            try
+            {
+                reloaded.SaveUnlessCancelled(cancellationToken);
+            }
+            catch (Exception ex) when (ex is VaultException or OperationCanceledException)
+            {
+                // The person still gets the file's contents; the copy says it is unsaved, and its next save writes the conversion.
+            }
+        }
+
+        return reloaded;
     }
 
     /// <summary>Merges this open copy into <paramref name="file"/>, a fresh open of the file another program saved, leaving this copy as it was.</summary>
@@ -626,7 +648,7 @@ public sealed class Vault : IDisposable
 
     /// <summary>Merges another program's save of this vault's file with this open copy and saves the result, leaving this copy as it was.</summary>
     /// <returns>
-    /// The merged copy and what the merge did, saved over the file unless it took nothing from this copy; or why there is none,
+    /// The merged copy and what the merge did, saved over the file unless it took nothing from this copy and opening the file converted nothing <see cref="Reload"/> would save; or why there is none,
     /// the file and this copy then as they were.
     /// </returns>
     /// <exception cref="VaultException">This vault has never been saved, or its access was changed, so it is opened again instead.</exception>
@@ -729,7 +751,8 @@ public sealed class Vault : IDisposable
                         : new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "A copy of the vault holds two objects under one UUID, so keypaste did not merge it.");
                 }
 
-                if (!report!.TookFromOpenCopy)
+                // What opening the file converted is saved too, since a copy that differs from its file releases nothing, but never a first upgrade nobody was asked about.
+                if (!report!.TookFromOpenCopy && (!file._pending || file._asksBeforeUpgrade))
                 {
                     handedOver = true;
                     return new VaultMergeSave(VaultMergeSaveOutcome.Updated, string.Empty) { Copy = file, Report = report };
@@ -739,7 +762,8 @@ public sealed class Vault : IDisposable
                     file.HasFileChangedSinceOpen, waitBetweenAttempts, KeePassInterop.SaveAttempts, duringAttempt, backUp: true, applyFloor: false);
 
                 handedOver = true;
-                return new VaultMergeSave(VaultMergeSaveOutcome.Saved, string.Empty) { Copy = file, Report = report, Kept = file._lastKept, LeftBehind = file.TakeLeftBehind(), Unflushed = file.TakeUnflushedSave() };
+                var outcome = report.TookFromOpenCopy ? VaultMergeSaveOutcome.Saved : VaultMergeSaveOutcome.Updated;
+                return new VaultMergeSave(outcome, string.Empty) { Copy = file, Report = report, Kept = file._lastKept, LeftBehind = file.TakeLeftBehind(), Unflushed = file.TakeUnflushedSave() };
             }
             catch (VaultChangedOnDiskException)
             {

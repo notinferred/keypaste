@@ -309,9 +309,143 @@ public sealed partial class SessionAuthorityMergeTests
         Assert.Equal(_theirs, (await pending.WaitAsync(_wait, Token))!.Value);
     }
 
-    /// <summary>However often the file is saved again, one request waits for one expiry in all.</summary>
+    /// <summary>A field another program added, which keypaste kept no type for, leaves nothing refused after the merge or the reload that converts it.</summary>
+    [Theory]
+    [InlineData("otp", "merge")]
+    [InlineData("KP2A_URL_1", "merge")]
+    [InlineData("KPEX_PASSKEY_PRIVATE_KEY_PEM", "merge")]
+    [InlineData("API key", "merge")]
+    [InlineData("otp", "reload")]
+    [InlineData("KP2A_URL_1", "reload")]
+    [InlineData("KPEX_PASSKEY_PRIVATE_KEY_PEM", "reload")]
+    [InlineData("API key", "reload")]
+    public async Task AFieldAddedElsewhere_LeavesNoRequestRefused(string field, string route)
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        AddField(field);
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+
+        if (route == "merge")
+        {
+            Assert.Equal(VaultMergeSaveOutcome.Updated, owner.Authority.Merge(_vault, Swap, _surface).Outcome);
+        }
+        else
+        {
+            var reloaded = _vault.Reload(Token);
+            _lifetime.Withdraw();
+            Swap(reloaded);
+        }
+
+        var waited = await pending.WaitAsync(_wait, Token);
+        var next = await client.RequestAsync(Request(_github), Token);
+
+        Assert.Equal((AuditDecision.Granted, _theirs), (waited!.Decision, waited.Value));
+        Assert.Equal((AuditDecision.Granted, _theirs), (next!.Decision, next.Value));
+        Assert.Equal(VaultSaveStatus.Saved, _vault.SaveState().Status);
+        Assert.DoesNotContain(_log.Lines(), line => line.GetProperty("tool").GetString() == AuditTools.Merge);
+        using var file = ClaimedVault.Open(VaultPath, _master);
+        Assert.Equal(_theirs, file.Find(_github)!.Password);
+        Assert.False(file.ConvertToCurrentFormat().Changed);
+    }
+
+    /// <summary>A save that lands as the converted copy is saved is not written over: the merge starts again from it.</summary>
     [Fact]
-    public async Task ReloadsThatKeepComing_DoNotLengthenTheWait()
+    public void ASaveLandingBeforeTheConvertedCopysSave_IsMergedToo()
+    {
+        AddField("API key");
+        var attempts = 0;
+
+        var merged = _vault.MergeAnotherSave(
+            waitBetweenAttempts: null,
+            duringAttempt: _ =>
+            {
+                if (attempts++ == 0)
+                {
+                    InFile(database => Edit(database, _stripe, _theirs));
+                }
+            });
+
+        Assert.Equal((VaultMergeSaveOutcome.Updated, 2), (merged.Outcome, attempts));
+        Swap(merged.Copy!);
+        using var file = ClaimedVault.Open(VaultPath, _master);
+        Assert.Equal(_theirs, file.Find(_stripe)!.Password);
+        Assert.Equal(VaultSaveStatus.Saved, _vault.SaveState().Status);
+    }
+
+    /// <summary>However often the file is saved again, one request waits for one expiry in all, across every wait it makes.</summary>
+    [Fact]
+    public async Task ARequestSentBackToTheLine_WaitsOnlyForWhatIsLeftOfItsFirstWait()
+    {
+        _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        await using var owner = Owner.Start(this, _clock);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, "github-first"));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        var first = Assert.Single(owner.Authority.Line.WaitingForReload);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+
+        _settings.NextRead = () => InFile(database => Edit(database, _github, _theirs, _theirEdit.AddMinutes(1)));
+        owner.Authority.Merge(_vault, Swap, _surface);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Eventually.HoldsAsync(
+            () => owner.Authority.Line.WaitingForReload is [var again] && again.Token != first.Token, _wait, "the request was not sent back to the line");
+
+        Assert.Equal(first.Expires, Assert.Single(owner.Authority.Line.WaitingForReload).Expires);
+        _clock.Advance(TimeSpan.FromSeconds(13));
+        await Task.Delay(50, Token);
+        Assert.False(pending.IsCompleted);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        var reply = await pending.WaitAsync(_wait, Token);
+        Assert.Equal((AuditMethod.VaultChanged, null), (reply!.Method, reply.Value));
+    }
+
+    /// <summary>Whoever asked is told that the request waits, so it waits as long as the request does.</summary>
+    [Fact]
+    public async Task AWaitForAReload_IsToldToWhoeverAsked()
+    {
+        await using var owner = Owner.Start(this);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, _theirs));
+        System.Collections.Concurrent.ConcurrentQueue<int> heard = new();
+        LinePlaces.Heard = heard.Enqueue;
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+
+        await Eventually.HoldsAsync(() => !heard.IsEmpty, _wait, "the peer was never told that its request waits");
+        Assert.False(pending.IsCompleted);
+        Assert.Equal([0], heard);
+        owner.Authority.Merge(_vault, Swap, _surface);
+        await pending.WaitAsync(_wait, Token);
+    }
+
+    /// <summary>A reload forgets that the merge before it was refused, so a later wait that runs out doesn't blame it.</summary>
+    [Fact]
+    public async Task AReloadAfterARefusedMerge_IsNotBlamedForTheNextWait()
+    {
+        await using var owner = Owner.Start(this, _clock);
+        await using var client = await owner.AttachAsync();
+        InFile(database => Edit(database, _github, "github-first"));
+        owner.Authority.Merge(_vault, Swap, _surface, _ => new VaultMergeSave(VaultMergeSaveOutcome.DuplicateUuids, "two items share an identity"));
+        Swap(_vault.Reload(Token));
+        InFile(database => Edit(database, _github, _theirs, _theirEdit.AddMinutes(1)));
+
+        var pending = client.RequestAsync(Request(_github), Token).AsTask();
+        await owner.HoldsAsync(1);
+        _clock.Advance(WaitingToUnlock.Expiry);
+
+        Assert.Equal("another program saved the vault, and nobody reloaded it in keypaste in time", (await pending.WaitAsync(_wait, Token))!.Reason);
+    }
+
+    /// <summary>A file saved again while it waits keeps one request in its place in the line until its expiry.</summary>
+    [Fact]
+    public async Task AFileSavedAgainAsItIsReloaded_DoesNotLengthenTheWait()
     {
         _settings.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
         await using var owner = Owner.Start(this, _clock);
@@ -440,6 +574,13 @@ public sealed partial class SessionAuthorityMergeTests
         Assert.Equal([AuditMethod.VaultChanged, AuditMethod.VaultChanged], [listed!.Refusal, found!.Refusal]);
         Assert.Empty(owner.Authority.Line.WaitingForReload);
     }
+
+    /// <summary>Adds a field to the login as another program does, with none of keypaste's own data about it.</summary>
+    private void AddField(string field) => InFile(database =>
+    {
+        Edit(database, _github, _theirs);
+        Entry(database, _github).Strings.Set(field, new KeePassLib.Security.ProtectedString(true, "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP"));
+    });
 
     private static async Task<AuditMethod?> Method<T>(ValueTask<T> answering, Func<T, AuditMethod?> method) => method(await answering);
 

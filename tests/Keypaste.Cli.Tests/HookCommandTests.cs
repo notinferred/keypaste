@@ -376,16 +376,61 @@ public sealed class HookCommandTests : IAsyncLifetime
         Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void A_load_while_another_programs_save_waits_for_its_reload_is_asked_again_at_the_next_prompt()
+    /// <summary>A vault that differs from its file is said once and asked for no load until it doesn't, so no prompt repeats a line or records a refusal.</summary>
+    [Theory]
+    [InlineData(EnvOutcome.ChangedOnDisk, "another program saved the vault file")]
+    [InlineData(EnvOutcome.Unsaved, "the vault holds a change that has not been saved")]
+    public void A_load_the_vaults_own_state_puts_off_is_said_once_and_loads_once_that_passes(EnvOutcome outcome, string reason)
     {
-        _owner.Refuses = (EnvOutcome.ChangedOnDisk, string.Empty);
+        _owner.Refuses = (outcome, string.Empty);
         _owner.RefusalMethod = AuditMethod.VaultChanged;
+        _owner.Held = true;
 
         _harness.AssertExit(0, Export());
+        Assert.Contains($"not loaded yet: {reason}", _harness.Err, StringComparison.Ordinal);
+        var state = StateAfter();
+        Assert.False(HookState.Parse(state).Declined);
 
-        Assert.Contains("not loaded yet: another program saved the vault file", _harness.Err, StringComparison.Ordinal);
-        Assert.False(HookState.Parse(StateAfter()).Declined);
+        for (var prompt = 0; prompt < 3; prompt++)
+        {
+            Clear();
+            _harness.AssertExit(0, Export(state));
+            Assert.Equal(string.Empty, _harness.Out + _harness.Err);
+            Assert.Single(_owner.Loads);
+        }
+
+        Clear();
+        _owner.Held = false;
+        _owner.Refuses = null;
+        _owner.Releases(("API_TOKEN", _value));
+        _harness.AssertExit(0, Export(state));
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Contains("export API_TOKEN=", _harness.Out, StringComparison.Ordinal);
+        Assert.Null(HookState.Parse(StateAfter()).Held);
+    }
+
+    /// <summary>A keypaste that does not say whether a load would be put off is asked again, and the same reason is not repeated; another one is.</summary>
+    [Fact]
+    public void A_reason_already_told_is_not_repeated_and_a_new_one_is()
+    {
+        _owner.Refuses = (EnvOutcome.ChangedOnDisk, string.Empty);
+        _harness.AssertExit(0, Export());
+        var state = StateAfter();
+
+        Clear();
+        _harness.AssertExit(0, Export(state));
+        Assert.Equal(2, _owner.Loads.Count);
+        Assert.Equal(string.Empty, _harness.Err);
+
+        Clear();
+        _owner.Refuses = (EnvOutcome.Unsaved, string.Empty);
+        _harness.AssertExit(0, Export(state));
+        Assert.Contains("not loaded yet: the vault holds a change that has not been saved", _harness.Err, StringComparison.Ordinal);
+
+        Clear();
+        _owner.Locked = true;
+        _harness.AssertExit(0, Export(state));
+        Assert.Contains("not loaded: ", _harness.Err, StringComparison.Ordinal);
     }
 
     /// <summary>Busy and a moment's cooldown are told from a person's Deny by the reply's code, never by its words.</summary>
@@ -592,6 +637,8 @@ public sealed class HookCommandTests : IAsyncLifetime
 
         internal bool Alive { get; set; }
 
+        internal bool Held { get; set; }
+
         internal bool Holds { get; set; }
 
         internal (EnvOutcome Outcome, string Reason)? Refuses { get; set; }
@@ -636,7 +683,7 @@ public sealed class HookCommandTests : IAsyncLifetime
         }
 
         public ValueTask<ShellAliveReply> IsShellGrantAliveAsync(ShellLoadRequest request, string connectionId, CancellationToken cancellationToken) =>
-            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since"));
+            ValueTask.FromResult(new ShellAliveReply(Alive, Alive ? string.Empty : "the vault locked since") { Held = Held });
 
         public ValueTask<NamesReply> ListAsync(NamesRequest request, string connectionId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();

@@ -12,8 +12,8 @@ public sealed partial class SessionAuthority
 {
     private const string _terminalRequester = "terminal";
 
-    // Whether the last merge with another program's save was refused, so a wait that runs out can say so.
-    private volatile bool _mergeRefused;
+    // The open copy the last merge with another program's save was refused for, so a wait for its reload that runs out can say so.
+    private volatile Vault? _unmerged;
 
     /// <summary>The line requests wait in while the vault waits to be reloaded; an owner shares the one its locked vaults' requests wait in.</summary>
     public WaitingToUnlock Line { get; init; }
@@ -129,7 +129,7 @@ public sealed partial class SessionAuthority
         return await ended.ConfigureAwait(false) switch
         {
             UnlockWaitEnd.Reloaded => null,
-            UnlockWaitEnd.Expired => (AuditMethod.VaultChanged, _mergeRefused
+            UnlockWaitEnd.Expired => (AuditMethod.VaultChanged, _unmerged is { } unmerged && ReferenceEquals(read(), unmerged)
                 ? "another program saved the vault, keypaste could not merge that save, and nobody reloaded it in time"
                 : "another program saved the vault, and nobody reloaded it in keypaste in time"),
             UnlockWaitEnd.Locked => (AuditMethod.VaultLocked, lifetime.EndedByQuit || Line.IsClosing

@@ -32,6 +32,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
     private readonly OwnerLog _log;
     private readonly SessionLifetime _lifetime = new("session-one");
     private Vault _vault;
+    private Action? _onBrowserRead;
     private readonly string _key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     public SessionBrowsersTests()
@@ -831,6 +832,32 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Equal("another program saved the vault, and nobody reloaded it in keypaste in time, on https://github.com:443", line.GetProperty("reason").GetString());
     }
 
+    /// <summary>A fill or a code a reload or a merge overtakes is refused with that reason, recorded, and never said to be a lock.</summary>
+    [Theory]
+    [InlineData(SessionWithdrawal.Reload, "the vault was reloaded from its file")]
+    [InlineData(SessionWithdrawal.Merge, "the vault was merged with another program's save")]
+    public async Task A_fill_or_code_overtaken_by_a_reload_is_refused_for_the_reload_and_not_for_a_lock(SessionWithdrawal withdrawal, string reason)
+    {
+        var github = AddLogin(string.Empty, "GitHub", "dana", "s3cret", "https://github.com");
+        _vault.SetTotp(_vault.EntryNameOf(github.ToUpperInvariant())!, _base32Secret);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        _onBrowserRead = () => _lifetime.Withdraw(withdrawal);
+
+        var fill = await link.ReleaseAsync(Release("https://github.com/", github), Token);
+        var fillLine = _log.Lines()[^1];
+        var code = await link.CodeAsync(Code("https://github.com/", github), Token);
+        var codeLine = _log.Lines()[^1];
+
+        Assert.Equal((BrowserOutcome.Refused, $"{reason} before the login was filled", 0), (fill!.Outcome, fill.Reason, fill.Logins.Count));
+        Assert.Equal((BrowserOutcome.Refused, $"{reason} before the code was filled", string.Empty), (code!.Outcome, code.Reason, code.Code));
+        Assert.Equal(("denied", "vault-changed"), (fillLine.GetProperty("decision").GetString(), fillLine.GetProperty("method").GetString()));
+        Assert.StartsWith(fill.Reason, fillLine.GetProperty("reason").GetString(), StringComparison.Ordinal);
+        Assert.Equal(("denied", "vault-changed"), (codeLine.GetProperty("decision").GetString(), codeLine.GetProperty("method").GetString()));
+        Assert.StartsWith(code.Reason, codeLine.GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
     /// <summary>One vault waiting for its reload holds up only what is asked of it: another vault's fill and a page's list go on.</summary>
     [Fact]
     public async Task A_vault_waiting_for_its_reload_holds_up_no_other_vaults_fill_and_no_list_another_answers()
@@ -979,7 +1006,11 @@ public sealed partial class SessionBrowsersTests : IDisposable
                 identity,
                 test._lifetime,
                 test._fixture.Gate,
-                lifetime => ReferenceEquals(lifetime, test._lifetime) && lifetime.IsLive ? test._vault : null,
+                lifetime =>
+                {
+                    test._onBrowserRead?.Invoke();
+                    return ReferenceEquals(lifetime, test._lifetime) && lifetime.IsLive ? test._vault : null;
+                },
                 test.Write,
                 () => test._log.Log,
                 pairings,

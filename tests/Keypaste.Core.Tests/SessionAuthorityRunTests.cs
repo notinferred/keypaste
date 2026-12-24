@@ -642,9 +642,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await Eventually.HoldsAsync(() => owner.Authority.Line.WaitingForReload.Count == 1, _wait, "the run never waited for the reload");
         Assert.Equal(1, _fixture.Channel.Asked);
 
-        // Reopening converted the other save's untyped fields, which releases nothing until it is saved.
-        var reloaded = _vault.Reload();
-        reloaded.Save();
+        var reloaded = _vault.Reload(Token);
         _vault.Dispose();
         _vault = reloaded;
         _fixture.Clock.Advance(TimeSpan.FromSeconds(1));

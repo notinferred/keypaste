@@ -202,8 +202,14 @@ public sealed class SessionAuthorityShellTests : IDisposable
         Assert.False(otherStage?.Alive);
         Assert.Equal(1, _fixture.Channel.Asked);
         Assert.Single(AuditLines());
+        Assert.False(after!.Held);
 
-        var frame = ApproverProtocol.Encode(after!);
+        // A change not saved yet puts a load off, which this says without recording a refusal.
+        ProjectVariables.Set(_vault, "billing", "NEW_KEY", "added");
+        Assert.True((await client.IsShellGrantAliveAsync(Load(), Token))!.Held);
+        Assert.Single(AuditLines());
+
+        var frame = ApproverProtocol.Encode(after);
         Assert.DoesNotContain(_token, Encoding.UTF8.GetString(frame), StringComparison.Ordinal);
     }
 

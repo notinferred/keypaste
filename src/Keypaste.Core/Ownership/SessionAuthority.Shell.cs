@@ -111,9 +111,27 @@ public sealed partial class SessionAuthority
             return ValueTask.FromResult(new ShellAliveReply(false, _manualFolder));
         }
 
-        return ValueTask.FromResult(_shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, digest) is null
-            ? new ShellAliveReply(false, "this shell holds no grant for that stage")
-            : new ShellAliveReply(true, string.Empty));
+        var stands = _shellGrants.Of(admitted, shell, request.Project, request.Stage, request.Directory, digest) is not null;
+
+        return ValueTask.FromResult(new ShellAliveReply(stands, stands ? string.Empty : "this shell holds no grant for that stage")
+        {
+            Held = DiffersFromItsFile(SourceOf(request.SealedFile, admitted) ?? (() => _environments?.VaultFor(admitted)))
+                || (!stands && _environments?.Gate.HasCard == true),
+        });
+    }
+
+    /// <summary>Whether a vault holds what its file doesn't, or another program saved the file, so nothing is released from it.</summary>
+    private static bool DiffersFromItsFile(Func<Vault?> read)
+    {
+        try
+        {
+            return read()?.QuickSaveState().Status is VaultSaveStatus.ChangedOnDisk or VaultSaveStatus.Unsaved;
+        }
+        catch (ObjectDisposedException)
+        {
+            // Replaced or locked away between handing it over and reading it, which the load finds out.
+            return false;
+        }
     }
 
     private async ValueTask<(AuditMethod Method, EnvReply Reply, ShellDecision? Decision)> DecideShellAsync(

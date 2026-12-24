@@ -188,15 +188,15 @@ internal static class HookCommand
         }
 
         // A sealed file that changed since its names loaded is asked about again, its denial included.
-        if (!string.Equals(turn.State.File, target.Digest, StringComparison.Ordinal) && (turn.State.Loaded.Count > 0 || turn.State.Declined))
+        if (!string.Equals(turn.State.File, target.Digest, StringComparison.Ordinal) && (turn.State.Loaded.Count > 0 || turn.State.Declined || turn.State.Held is not null))
         {
             turn.Unload();
-            turn.State = turn.State with { Declined = false, Noted = false, File = null };
+            turn.State = turn.State with { Declined = false, Noted = false, File = null, Held = null };
         }
 
         if (chosen is not null)
         {
-            turn.State = turn.State with { Chosen = chosen, Declined = false, Noted = false };
+            turn.State = turn.State with { Chosen = chosen, Declined = false, Noted = false, Held = null };
         }
 
         var stage = turn.State.Chosen ?? EnvProfileNames.Default;
@@ -308,8 +308,33 @@ internal static class HookCommand
             return;
         }
 
-        context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(target.Shown)} ({request.Stage}): if asked, allow in the keypaste window, Ctrl+C to skip"));
-        context.Stderr.Flush();
+        // Asked first without a load, which would be refused, and recorded as refused, at every prompt.
+        if (turn.State.Held is not null && await client.IsShellGrantAliveAsync(request, reach.Token) is { Held: true })
+        {
+            return;
+        }
+
+        var asking = $"keypaste: {Shown(target.Shown)} ({request.Stage}): if asked, allow in the keypaste window, Ctrl+C to skip";
+        var saidAsking = 0;
+
+        void SayAsking()
+        {
+            if (Interlocked.Exchange(ref saidAsking, 1) == 0)
+            {
+                context.Stderr.WriteLine(Muted(context, asking));
+                context.Stderr.Flush();
+            }
+        }
+
+        // A load that was put off says this again only once its card is up.
+        if (turn.State.Held is null)
+        {
+            SayAsking();
+        }
+        else
+        {
+            LinePlaces.Heard = _ => SayAsking();
+        }
 
         using var answer = new CancellationTokenSource(_answerBound);
         EnvReply? reply;
@@ -326,7 +351,8 @@ internal static class HookCommand
             }
         }
 
-        turn.State = turn.State with { Stage = request.Stage, Noted = false, File = target.Digest };
+        var held = turn.State.Held;
+        turn.State = turn.State with { Stage = request.Stage, Noted = false, File = target.Digest, Held = null };
 
         if (reply is null)
         {
@@ -349,16 +375,18 @@ internal static class HookCommand
                 context.Stderr.WriteLine($"keypaste hook: the keypaste process released another set than {Shown(target.Shown)} ({request.Stage}), so nothing loaded");
                 return;
 
-            // The prompt never waits, for its turn in the line or for a reload of a vault another program saved.
+            // The prompt never waits: not for its turn in the line, for a reload of a vault another program saved, or for a change still to be saved.
             case EnvOutcome.Declined when reply.Refusal is AuditMethod.Busy or AuditMethod.Cooldown:
-            case EnvOutcome.ChangedOnDisk:
+            case EnvOutcome.ChangedOnDisk or EnvOutcome.Unsaved:
                 // Asked again at a later prompt, said once.
-                if (!turn.State.Noted)
+                var putOff = Shown(reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal);
+
+                if (!string.Equals(putOff, held, StringComparison.Ordinal))
                 {
-                    context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {Shown(reply.Reason.Length > 0 ? reply.Reason : reply.Set.Refusal)}"));
+                    context.Stderr.WriteLine(Muted(context, $"keypaste: not loaded yet: {putOff}"));
                 }
 
-                turn.State = turn.State with { Noted = true };
+                turn.State = turn.State with { Held = putOff };
                 return;
 
             case EnvOutcome.Declined:
@@ -412,7 +440,7 @@ internal static class HookCommand
             context.Stderr.WriteLine(Muted(context, $"keypaste: {Shown(turn.State.Project ?? string.Empty)} not loaded: {why}"));
         }
 
-        turn.State = turn.State with { Noted = true };
+        turn.State = turn.State with { Noted = true, Held = null };
     }
 
     /// <summary>

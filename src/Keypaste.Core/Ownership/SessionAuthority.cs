@@ -1129,7 +1129,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             return new VaultMergeSave(VaultMergeSaveOutcome.Locked, "The vault is locked.");
         }
 
-        _mergeRefused = false;
+        _unmerged = null;
         lifetime.Withdraw(SessionWithdrawal.Merge);
 
         VaultMergeSave merged;
@@ -1143,7 +1143,10 @@ public sealed partial class SessionAuthority : IApproverHandler
             return new VaultMergeSave(VaultMergeSaveOutcome.Locked, "The vault was locked during the merge.");
         }
 
-        _mergeRefused = merged.Outcome is not (VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated or VaultMergeSaveOutcome.Unchanged or VaultMergeSaveOutcome.Locked);
+        if (merged.Outcome is not (VaultMergeSaveOutcome.Saved or VaultMergeSaveOutcome.Updated or VaultMergeSaveOutcome.Unchanged or VaultMergeSaveOutcome.Locked))
+        {
+            _unmerged = open;
+        }
 
         if (merged is { Outcome: VaultMergeSaveOutcome.Saved, Report: { } report })
         {
@@ -1188,18 +1191,25 @@ public sealed partial class SessionAuthority : IApproverHandler
         (AuditMethod, EnvReply, LaunchClaim?) Unanswered(AuditMethod how, string reason) =>
             (how, Refused(request.Project, request.Profile, OutcomeOf(how), reason), null);
 
+        // A vault named by a judgement before a reload released nothing, so the line names only the last one's.
+        ValueTask<(AuditMethod, EnvReply, LaunchClaim?)> Judge()
+        {
+            releasedFrom = null;
+            return Decided(
+                token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
+                admitted,
+                Unanswered,
+                CancellationToken.None,
+                cancellationToken);
+        }
+
         // A launch pass is spent once the run is judged, so a run that carried one is judged once.
         var (method, decided, launch) = await JudgedAsync(
             Requester.Terminal,
             admitted,
             Unanswered,
             judged => judged is (AuditMethod.VaultChanged, _, null),
-            () => Decided(
-                token => DecideEnvAsync(request, admitted, launchOnly, key => releasedFrom = key, token),
-                admitted,
-                Unanswered,
-                CancellationToken.None,
-                cancellationToken),
+            Judge,
             cancellationToken,
             SourceOf(request.SealedFile, admitted)).ConfigureAwait(false);
 
@@ -2319,6 +2329,8 @@ public sealed partial class SessionAuthority : IApproverHandler
     /// <see cref="_browsers"/> decide it, withdrawn by a lock or a reload as a person's question is; <paramref name="admitted"/>
     /// is told the lifetime it was admitted to and the wait a release must commit after. One that reads or writes the vault carries
     /// <paramref name="waits"/> and waits for a reload first; a check, a show and a lock read no item and are answered at once.
+    /// One a reload overtakes after that wait is refused, not judged again as <see cref="JudgedAsync"/> does, since its decision is
+    /// recorded as it is made and a one-time code or a continued fill is spent by it.
     /// </summary>
     private async ValueTask<T> DecideBrowserAsync<T>(
         string vault,

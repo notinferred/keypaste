@@ -563,6 +563,83 @@ public sealed class SessionAuthorityFolderTests : IDisposable
         Assert.Equal(EnvOutcome.Unauthorized, (await client.LoadShellAsync(shell, Token))!.Set.Outcome);
     }
 
+    /// <summary>A run in a folder waits for the reload of the vault holding the folder's project, though the vault it asked is current.</summary>
+    [Fact]
+    public async Task A_run_waits_for_the_reload_of_the_vault_that_holds_the_folders_project()
+    {
+        var bytes = Seal();
+        var emptyPath = Path.Combine(_directory, "empty.kdbx");
+        using (var created = ClaimedVault.Create(emptyPath, EnvStoreTests.MasterPassword))
+        {
+            created.Save();
+        }
+
+        using var empty = ClaimedVault.Open(emptyPath, EnvStoreTests.MasterPassword);
+        var work = _vault;
+        _fixture.Channel.FolderAnswer = ApprovalAnswer.ApprovedOnce;
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(InShell(), asked: empty, others: [new UnlockedVault("work", WorkKey, () => Volatile.Read(ref work), _allows, Save)]);
+        await using var client = await AttachedAsync(owner);
+        var request = Request(bytes);
+        var shell = new ShellLoadRequest(ProjectId(), "dev", Folder, ShellKind.Zsh, 300) { Vault = VaultPath, Session = _lifetime.Id, Folder = Folder, SealedFile = bytes };
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), Encoding.UTF8.GetString(bytes), _fixture.Clock.GetUtcNow(), out var why, automaticLoading: true), why);
+        Assert.False((await client.IsShellGrantAliveAsync(shell, Token))!.Held);
+        ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database => database.RootGroup.Notes = "saved elsewhere");
+
+        Assert.Equal(VaultSaveStatus.Saved, empty.SaveState().Status);
+        var running = client.ReleaseEnvAsync(request, Token).AsTask();
+        await Eventually.HoldsAsync(() => owner.Authority.Line.WaitingForReload.Count == 1, _wait, "the run never waited for the reload");
+        Assert.Equal(0, _fixture.Channel.Asked);
+        await using var beside = await AttachedAsync(owner);
+        Assert.True((await beside.IsShellGrantAliveAsync(shell, Token))!.Held);
+
+        using var reloaded = _vault.Reload(Token);
+        Volatile.Write(ref work, reloaded);
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(1));
+        var reply = await running.WaitAsync(_wait, Token);
+
+        Assert.Equal([new EnvVariable("DATABASE_URL", _url)], reply!.Set.Variables);
+        Assert.False((await beside.IsShellGrantAliveAsync(shell, Token))!.Held);
+    }
+
+    /// <summary>A run judged while the other vault's file is saved again goes back to the line for that vault, and is refused when nobody reloads it.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task A_run_overtaken_while_it_is_judged_waits_for_the_other_vaults_reload(int savedAtRead)
+    {
+        var bytes = Seal();
+        var emptyPath = Path.Combine(_directory, "empty.kdbx");
+        using (var created = ClaimedVault.Create(emptyPath, EnvStoreTests.MasterPassword))
+        {
+            created.Save();
+        }
+
+        using var empty = ClaimedVault.Open(emptyPath, EnvStoreTests.MasterPassword);
+        Assert.True(_allows.TryAllow(Folder, ProjectId(), Encoding.UTF8.GetString(bytes), _fixture.Clock.GetUtcNow(), out var why), why);
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        var reads = 0;
+        Vault Read()
+        {
+            if (Interlocked.Increment(ref reads) == savedAtRead)
+            {
+                ForeignEdit.InFile(VaultPath, EnvStoreTests.MasterPassword, database => database.RootGroup.Notes = "saved elsewhere");
+            }
+
+            return _vault;
+        }
+
+        await using var owner = StartOwner(asked: empty, others: [new UnlockedVault("work", WorkKey, Read, _allows, Save)]);
+        await using var client = await AttachedAsync(owner);
+        var running = client.ReleaseEnvAsync(Request(bytes), Token).AsTask();
+        await Eventually.HoldsAsync(() => owner.Authority.Line.WaitingForReload.Count == 1, _wait, () => $"the run never waited for the reload; {reads} reads");
+        _fixture.Clock.Advance(WaitingToUnlock.Expiry);
+        var reply = await running.WaitAsync(_wait, Token);
+
+        Assert.Equal(AuditMethod.VaultChanged, reply!.Refusal);
+        Assert.Equal((AskedKey, string.Empty), (Assert.Single(RunLines()).Vault, RunLines()[0].ReleasedFrom));
+    }
+
     [Fact]
     public async Task A_set_released_from_the_vault_asked_names_no_other_vault()
     {
@@ -905,6 +982,7 @@ public sealed class SessionAuthorityFolderTests : IDisposable
                 Home = _directory,
                 OtherVaults = others is null ? null : () => others,
             },
+            clock: _fixture.Clock,
             editor: editor,
             values: asksForValues ? new SessionValues(_fixture.Gate, (_, edit) => Save(edit), _fixture.Clock, narrate: null) : null));
 

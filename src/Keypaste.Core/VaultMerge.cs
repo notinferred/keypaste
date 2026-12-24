@@ -19,7 +19,7 @@ public enum VaultMergeSaveOutcome
     /// <summary>The merged copy took something from the open copy and was saved over the file, which was kept as a backup.</summary>
     Saved = 0,
 
-    /// <summary>The merged copy took nothing from the open copy, so it is the file's copy and nothing was written.</summary>
+    /// <summary>The merged copy took nothing from the open copy, so it is the file's copy; it was saved only when the file held a shape keypaste converts.</summary>
     Updated = 1,
 
     /// <summary>The file holds what the open copy last read or wrote, so there was nothing to merge.</summary>

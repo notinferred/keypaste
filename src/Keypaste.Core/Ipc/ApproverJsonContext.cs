@@ -373,6 +373,7 @@ internal sealed class ShellAliveReplyFrame(ShellAliveReply reply)
     public string Kind { get; } = ApproverWire.ShellAliveKind;
     public bool Alive => reply.Alive;
     public string Reason => reply.Reason;
+    public bool? Held => reply.Held ? true : null;
 }
 
 internal sealed class WithdrawFrame

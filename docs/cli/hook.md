@@ -35,6 +35,7 @@ The hook never reads the lines of a folder's `.env.keypaste`. It sends the folde
 - **After you allow,** that terminal reloads the stage without asking each time it comes back to the folder, until the vault providing the variables locks. Opening it again requires fresh terminal approval, even if another vault stayed open.
 - **Deny, Ctrl+C or no answer** loads nothing, and that terminal doesn't ask again until it leaves the folder.
 - **Another question open in keypaste,** or a refusal of the same load a moment ago, loads nothing yet, and the terminal asks again at a later prompt.
+- **A vault that differs from its file,** because another program saved it and keypaste has not reloaded it, or because a change is not saved yet, loads nothing yet. The terminal says so once, and loads at the first prompt after that has passed.
 - **Leaving the folder** unloads the variables and puts back any value a name had before.
 - **Locking keypaste,** or quitting it, unloads them at the terminal's next prompt. While it is locked, the hook loads nothing and says so in one dim line. Entering a project folder while the vault is locked puts a row on its unlock screen, without holding your prompt. With keypaste closed, entering the folder opens the keypaste installed with the hook, once, and the next prompt puts the row up. The first prompt after you unlock checks whether this folder can load.
 - **A protected stage** such as `prod` never loads into a terminal. Use `keypaste run --stage prod -- <command>` for one command.

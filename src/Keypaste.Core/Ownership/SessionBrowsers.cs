@@ -1310,7 +1310,9 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_lifetime.TryCommitAfter(waiting))
         {
-            return new BrowserCodeReply(BrowserOutcome.Locked, "the vault was locked before the code was filled");
+            return _lifetime.IsLive
+                ? RefuseCode(browser, pairing.Id, AuditMethod.VaultChanged, $"{_lifetime.WithdrawnBecause} before the code was filled", origin, item.Name)
+                : new BrowserCodeReply(BrowserOutcome.Locked, "the vault was locked before the code was filled");
         }
 
         var (method, reason) = Granted(fill, "filled the one-time code of the login the person picked in the page's list", fill.Continuing is null ? string.Empty : ", its one-time code");
@@ -1831,7 +1833,9 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         if (!_lifetime.TryCommitAfter(waiting))
         {
-            return Refuse(browser, pairing.Id, AuditMethod.VaultLocked, "the vault was locked before the login was filled", origin, BrowserOutcome.Locked, item.Name);
+            return _lifetime.IsLive
+                ? Refuse(browser, pairing.Id, AuditMethod.VaultChanged, $"{_lifetime.WithdrawnBecause} before the login was filled", origin, item: item.Name)
+                : Refuse(browser, pairing.Id, AuditMethod.VaultLocked, "the vault was locked before the login was filled", origin, BrowserOutcome.Locked, item.Name);
         }
 
         if (fill.Continuing is null)
