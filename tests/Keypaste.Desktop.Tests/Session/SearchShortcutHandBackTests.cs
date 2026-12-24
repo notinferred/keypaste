@@ -124,6 +124,75 @@ public sealed class SearchShortcutHandBackTests
             await Until(() => running.Clipboard.Content is null);
         });
 
+    /// <summary>The item picked by the arrows goes with its vault's lock, and Return then copies no other in its place, whichever vault the window was built on.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Return_copies_nothing_once_the_picked_items_vault_locked(bool first) =>
+        HeadlessSession.On(async () =>
+        {
+            using var fixture = new TempVault();
+            using var running = await Running.UnlockedAsync(fixture);
+            var vaults = running.App.Vaults!;
+            var path = Path.Combine(fixture.Home, "work.kdbx");
+
+            using (var made = ClaimedVault.Create(path, TempVault.Password))
+            {
+                made.AddEntry(new VaultEntry { Title = "github-work", Username = "work", Password = "SENTINEL-QS-WORK" });
+                made.Save();
+            }
+
+            using (var master = TempVault.Secret(TempVault.Password))
+            {
+                Assert.Equal(UnlockOutcome.Opened, vaults.Add(path).Session.TryUnlock(path, master.Value));
+            }
+
+            var shell = running.Shell;
+            shell.CountWhenAVaultChanged();
+            running.System.Press();
+            var bar = await BarAsync(running);
+            bar.ChooseScopeCommand.Execute(SearchScope.AllVaults);
+            WindowInput.Type(running.Main, "github");
+            Assert.Equal(2, bar.Suggestions.Count(row => row.Kind == SuggestionKind.Item));
+            var picked = first ? "github" : "github-work";
+
+            Pick(picked);
+            var open = vaults.Unlocked.Single(vault => ReferenceEquals(vault.Session, shell.Anchor) == first);
+            await vaults.LockAloneAsync(open);
+
+            // The first vault's lock builds the window's screen again; the other's only empties what the search holds of it.
+            await Until(() => first ? !ReferenceEquals(running.Shell, shell) : bar.Suggestions.All(row => row.Text != picked));
+            WindowInput.Drain();
+            Assert.Equal(!first, running.Shell.SearchBar.HandsBack);
+            Assert.DoesNotContain(running.Shell.SearchBar.Suggestions, row => row.IsActive);
+
+            Key(running.Main, PhysicalKey.Enter);
+            Chord(running.Main, PhysicalKey.Enter);
+            Chord(running.Main, PhysicalKey.C, RawInputModifiers.Shift);
+            Chord(running.Main, PhysicalKey.T);
+            WindowInput.Drain();
+            Assert.Null(running.Clipboard.Content);
+            Assert.Equal(0, running.Hidden);
+
+            if (!first)
+            {
+                Pick("github");
+                Key(running.Main, PhysicalKey.Enter);
+                await Until(() => running.Clipboard.Content is not null);
+                Assert.Equal(_password, running.Clipboard.Content);
+            }
+
+            void Pick(string title)
+            {
+                for (var tries = 0; tries < 9 && !bar.Suggestions.Any(row => row.IsActive && row.Text == title); tries++)
+                {
+                    Key(running.Main, PhysicalKey.ArrowDown);
+                }
+
+                Assert.Equal(title, bar.Suggestions.Single(row => row.IsActive).Text);
+            }
+        });
+
     [Fact]
     public Task Shift_command_C_copies_the_username_plain_and_command_T_the_one_time_code_through_the_countdown() =>
         HeadlessSession.On(async () =>

@@ -32,7 +32,7 @@ internal sealed partial class EntriesViewModel
     {
         SearchScope.ThisFolder when Place == ItemPlace.Folder => IsHome(row) && VaultFolders.Holds(_folder ?? string.Empty, row.GroupPath, StringComparison.Ordinal),
         SearchScope.ThisFolder => InPlace(row),
-        SearchScope.ThisVault => IsHome(row) || ListsSeveralVaults,
+        SearchScope.ThisVault => IsHome(row),
         _ => true,
     };
 

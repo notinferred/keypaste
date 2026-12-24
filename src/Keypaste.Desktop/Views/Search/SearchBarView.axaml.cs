@@ -34,8 +34,11 @@ internal sealed partial class SearchBarView : UserControl
     /// <summary>How far under the field the menu and the filter hang, as the drawings hang them (A13, A14).</summary>
     internal static double MenuGap => Token.Of<double>("KpSearchMenuGap");
 
-    /// <summary>How far the menu and the filter reach past the field at each side, as the drawings hang them (A13, A14).</summary>
+    /// <summary>How far the menu and the filter start outside the field, as the drawings hang them (A13, A14).</summary>
     internal static double MenuReach => Token.Of<double>("KpSearchMenuReach");
+
+    /// <summary>How wide the menu and the filter are, unless the bar is narrower (A13, A14).</summary>
+    internal static double MenuWidth => Token.Of<double>("KpSearchMenuWidth");
 
     /// <summary>How far the bar is drawn inside this control on every side, the room its focus ring takes.</summary>
     private static double RingRoom => Token.Of<Thickness>("KpSearchRingRoom").Left;
@@ -106,7 +109,7 @@ internal sealed partial class SearchBarView : UserControl
     /// <summary>
     /// Keeps the bar's controls inside it at any width, as a long language or a narrow window leaves it: the scope's name takes at most a
     /// third of the bar, trimming, its full name still its tooltip and accessible name. The dropdown and the filter form hang under the
-    /// field, reaching a little past it at each side.
+    /// field from its start, no wider than a narrow bar.
     /// </summary>
     private void FitTo()
     {
@@ -114,11 +117,11 @@ internal sealed partial class SearchBarView : UserControl
 
         foreach (var popup in new[] { _popup, _filterPopup })
         {
-            popup.HorizontalOffset = MenuReach - RingRoom;
+            popup.HorizontalOffset = RingRoom - MenuReach;
             popup.VerticalOffset = MenuGap - RingRoom;
         }
 
-        _popup.Width = Math.Max(0, FullWidth + (2 * MenuReach));
+        _popup.Width = Math.Min(MenuWidth, FullWidth + (2 * MenuReach));
         _filterPopup.Width = _popup.Width;
     }
 

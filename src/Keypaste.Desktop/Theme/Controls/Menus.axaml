@@ -156,6 +156,12 @@
       <Setter Property="Command" Value="{Binding Command}" />
       <Setter Property="CommandParameter" Value="{Binding Parameter}" />
     </ControlTheme>
+    <!-- A choice that ends in what it holds, such as "9 items". -->
+    <ControlTheme x:Key="DetailedChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceCommandItem}">
+      <Style Selector="^ /template/ TextBlock#PART_InputGestureText">
+        <Setter Property="ctl:MenuKeys.Detail" Value="{ReflectionBinding Detail}" />
+      </Style>
+    </ControlTheme>
     <ControlTheme x:Key="SortChoiceItem" TargetType="MenuItem" BasedOn="{StaticResource ChoiceItem}" x:DataType="presentation:IMenuChoice">
       <Setter Property="Header" Value="{Binding Label}" />
       <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />

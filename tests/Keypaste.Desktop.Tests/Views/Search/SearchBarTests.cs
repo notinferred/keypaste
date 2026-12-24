@@ -176,6 +176,141 @@ public sealed class SearchBarTests
         Assert.True(focused is not null && focused.GetSelfAndVisualAncestors().Contains(shell.Named<ListBox>("Rows")), $"the keyboard went to {focused}");
     });
 
+    /// <summary>A search that found nothing here offers every open vault first, and clearing once they are all searched (403); it shows 0 and no menu to narrow nothing.</summary>
+    [Fact]
+    public Task A_search_that_finds_nothing_offers_every_open_vault_then_clearing() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-widen-", Seed, secondVault: "acme");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.Run("no-such-item");
+        RenderedShell.Drain();
+
+        Assert.Equal((true, false), (shell.Named<Button>("SearchEveryVault").IsEffectivelyVisible, shell.Named<Button>("ClearSearch").IsEffectivelyVisible));
+        Assert.Equal(("0", false), (entries.ListCount, shell.Named<Button>("KindMenu").IsEffectivelyVisible));
+
+        shell.Tap(shell.Named<Button>("SearchEveryVault"));
+        RenderedShell.Drain();
+        Assert.Equal((SearchScope.AllVaults, "no-such-item"), (shell.Shell.SearchBar.Scope, shell.Shell.SearchBar.Query));
+        Assert.Equal((false, true), (shell.Named<Button>("SearchEveryVault").IsEffectivelyVisible, shell.Named<Button>("ClearSearch").IsEffectivelyVisible));
+
+        shell.Tap(shell.Named<Button>("ClearSearch"));
+        RenderedShell.Drain();
+        Assert.True(shell.Named<Button>("KindMenu").IsEffectivelyVisible);
+    });
+
+    /// <summary>Pressed from the keyboard the offer goes, so the keyboard goes to what the wider search found, to its item's Back where one pane shows, or to Clear search when it found nothing.</summary>
+    [Theory]
+    [InlineData("example", 1280)]
+    [InlineData("example", 560)]
+    [InlineData("no-such-item", 1280)]
+    public Task Searching_every_vault_from_the_keyboard_leaves_it_on_the_list(string query, double width) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-widen-keys-", secondVault: "acme");
+        shell.Window.Width = width;
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.Run(query);
+        RenderedShell.Drain();
+        var offer = shell.Named<Button>("SearchEveryVault");
+        Assert.True(offer.Focus(NavigationMethod.Tab));
+
+        shell.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        RenderedShell.Drain();
+
+        Assert.Equal((SearchScope.AllVaults, false), (shell.Shell.SearchBar.Scope, offer.IsEffectivelyVisible));
+        var focused = Assert.IsAssignableFrom<Control>(shell.Window.FocusManager!.GetFocusedElement());
+        Assert.True(focused.IsEffectivelyVisible);
+        Assert.Equal(
+            query == "no-such-item" ? "ClearSearch" : width < 600 ? "BackToList" : "example",
+            focused is ListBoxItem { DataContext: EntryRow row } ? row.Title : focused.Name);
+    });
+
+    /// <summary>The offer goes with the only other open vault, so the keyboard it held goes to Clear search, which takes its place.</summary>
+    [Fact]
+    public Task The_offer_of_every_vault_goes_with_the_only_other_vault() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-widen-lock-", secondVault: "acme");
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SearchBar.Run("no-such-item");
+        RenderedShell.Drain();
+        Assert.True(shell.Named<Button>("SearchEveryVault").Focus(NavigationMethod.Tab));
+
+        shell.Shell.CloseVault(shell.Shell.Account.Vaults.Single(vault => vault.Title == "acme"));
+        RenderedShell.Drain();
+
+        Assert.False(shell.Named<Button>("SearchEveryVault").IsEffectivelyVisible);
+        Assert.Same(shell.Named<Button>("ClearSearch"), shell.Window.FocusManager!.GetFocusedElement());
+    });
+
+    /// <summary>A kind chosen from the list's menu can be why a search finds nothing, so the menu stays to lift it and the words stay typed.</summary>
+    [Fact]
+    public Task A_chosen_kind_that_hides_every_result_stays_in_reach() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-kind-", Seed);
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.ChooseKindCommand.Execute(ItemPlace.Cards);
+        shell.Shell.SearchBar.Run("gitlab");
+        RenderedShell.Drain();
+
+        var kinds = shell.Named<Button>("KindMenu");
+        Assert.Empty(entries.Rows);
+        Assert.Equal((true, ItemPlaces.Title(ItemPlace.Cards)), (kinds.IsEffectivelyVisible, entries.KindTitle));
+
+        entries.ChooseKindCommand.Execute(ItemPlace.All);
+        RenderedShell.Drain();
+        Assert.Equal(("gitlab", "gitlab"), (shell.Shell.SearchBar.Query, Assert.Single(entries.Rows).Title));
+        Assert.True(kinds.IsEffectivelyVisible);
+    });
+
+    /// <summary>Each scope counts what a search of it can find: a folder with those inside it, and a vault with its projects' variables.</summary>
+    [Fact]
+    public Task Each_scope_counts_what_a_search_of_it_can_find() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-counts-", vault =>
+        {
+            foreach (var (group, title) in new[] { ("Work", "one"), ("Work/AWS", "two"), ("Workshop", "three"), (string.Empty, "four"), ("env/shop", "PORT") })
+            {
+                vault.AddEntry(new VaultEntry { GroupPath = group, Title = title, Password = "e-secret" });
+            }
+
+            Assert.All(vault.ReadEntries(), entry => Assert.True(vault.AddTag(EntryName.Of(entry), "counted")));
+        });
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
+        RenderedShell.Drain();
+        var bar = shell.Shell.SearchBar;
+
+        foreach (var (scope, count) in new[] { (SearchScope.ThisFolder, 2), (SearchScope.ThisVault, shell.Session.Unlocked!.ReadEntries().Count) })
+        {
+            bar.ScopeChoices.Single(choice => choice.Scope == scope).Command.Execute(scope);
+            Assert.Equal(UseText.Items(count), bar.ScopeChoices.Single(choice => choice.Scope == scope).Detail);
+            Assert.Equal(UseText.SearchItems(count), shell.Shell.SearchPlaceholder);
+            bar.Run("tag:counted");
+            RenderedShell.Drain();
+            Assert.Equal(count, Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows.Count);
+            bar.Clear();
+            RenderedShell.Drain();
+        }
+    });
+
+    /// <summary>The filter's icon is in the accent while the search holds a term, and only then.</summary>
+    [Fact]
+    public Task The_filter_is_in_the_accent_while_a_term_narrows_the_search() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-bar-filter-on-", Seed);
+        shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        var icon = Assert.IsType<KpIcon>(shell.Named<Button>("FilterButton").Content);
+        Avalonia.Media.Color Drawn() => Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(icon.Foreground).Color;
+
+        shell.Shell.SearchBar.Run("work");
+        RenderedShell.Drain();
+        Assert.NotEqual(Avalonia.Media.Color.Parse("#4b93ff"), Drawn());
+
+        shell.Shell.SearchBar.Run("tag:env");
+        RenderedShell.Drain();
+        Assert.Equal(Avalonia.Media.Color.Parse("#4b93ff"), Drawn());
+    });
+
     /// <summary>Escape from anywhere in the window clears a search in effect, once whatever had Escape for its own job has taken it.</summary>
     [Fact]
     public Task Escape_anywhere_in_the_window_clears_a_search_in_effect() => HeadlessSession.On(() =>
@@ -693,7 +828,7 @@ public sealed class SearchBarTests
         var box = Bounds(shell, Part<Border>(shell, "PART_BorderElement"));
         var drawn = Bounds(shell, shell.Named<Border>("FilterPanel"));
         Assert.Equal(box.Left - Keypaste.Desktop.Views.Search.SearchBarView.MenuReach, drawn.Left, 1);
-        Assert.Equal(box.Right + Keypaste.Desktop.Views.Search.SearchBarView.MenuReach, drawn.Right, 1);
+        Assert.Equal(Keypaste.Desktop.Views.Search.SearchBarView.MenuWidth, drawn.Width, 1);
         Assert.True(drawn.Top >= box.Bottom && drawn.Top - box.Bottom <= 7, $"the form ({drawn}) does not hang 6 under the field's lower edge ({box})");
 
         // Its rows, each with its label at the left, and no Search in, since the scope pill chooses where it looks; Add more options holds the rest; Save search at the left and Search, filled, at the right; no Clear.
@@ -900,9 +1035,9 @@ public sealed class SearchBarTests
         Assert.Equal(Avalonia.Media.Color.Parse("#8fb8ff"), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(run.Foreground).Color);
         Assert.Equal("workday", marked.ToString());
 
-        // With one vault listed, a result's row ends in nothing: no folder badge, as A13 draws results (its vault shows only across vaults).
+        // With one vault listed, a result's row ends in nothing: no folder, as A13 draws results (its vault shows only across vaults).
         Assert.All(entries.Rows, row => Assert.Equal(string.Empty, row.Trail));
-        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Border>(), badge => badge.Name == "RowTrail" && badge.IsEffectivelyVisible);
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBlock>(), place => place.Name == "RowTrail" && place.IsEffectivelyVisible);
 
         // The search field's menu offers Save this search while the search is in effect; it opens the saved search editor holding the
         // search, named for what it asks (A15), and Save keeps it.
@@ -937,7 +1072,9 @@ public sealed class SearchBarTests
         shell.Shell.SelectedSidebarRow = shell.Shell.SidebarRows.OfType<FolderRow>().Single(row => row.Name == "Work");
         RenderedShell.Drain();
         bar.ScopeChoices.Single(choice => choice.Scope == SearchScope.ThisFolder).Command.Execute(SearchScope.ThisFolder);
-        Assert.Equal(shell.Shell.SearchPlaceholder, shell.Named<TextBox>("TitleSearch").PlaceholderText);
+        var inWork = shell.Session.Unlocked!.ReadEntries().Count(entry => entry.GroupPath == "Work" || entry.GroupPath.StartsWith("Work/", StringComparison.Ordinal));
+        Assert.Equal(UseText.SearchItems(inWork), shell.Named<TextBox>("TitleSearch").PlaceholderText);
+        Assert.Equal([UseText.Items(inWork), UseText.Items(shell.Session.Unlocked!.ReadEntries().Count)], bar.ScopeChoices.Select(choice => choice.Detail));
         Assert.Equal("Search, This folder", shell.Named<TextBox>("TitleSearch").GetValue(Avalonia.Automation.AutomationProperties.NameProperty));
         bar.Run("n");
         Assert.DoesNotContain(Assert.IsType<EntriesViewModel>(shell.Shell.Content).Rows, row => row.Title == "netflix");
@@ -1158,12 +1295,12 @@ public sealed class SearchBarTests
         bar.Run("aws");
         RenderedShell.Drain();
         var row = Assert.Single(entries.Rows);
-        Assert.Equal(line, row.SecondLine);
-        Assert.Equal(awsMarked, row.SecondLineMarks);
+        Assert.Equal("in Work / AWS", row.BelowLine);
+        Assert.Equal(["AWS"], row.BelowLineMarks.Select(span => row.BelowLine.Substring(span.Start, span.Length)));
 
-        // Found by its title too, the row names its username alone.
+        // Found by its title too, its folder is no reason to name, so its row takes one line.
         bar.Run("console aws");
         RenderedShell.Drain();
-        Assert.Equal("maya@acme.dev", Assert.Single(entries.Rows).SecondLine);
+        Assert.False(Assert.Single(entries.Rows).TellsBelow);
     });
 }
