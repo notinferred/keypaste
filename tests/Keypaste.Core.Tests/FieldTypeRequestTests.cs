@@ -447,6 +447,40 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.EndsWith($"; attachment {_key} [file: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
+    /// <summary>The current code is decided and read as itself beside a text field called <c>totp</c>, whatever that field is recorded as or refers to.</summary>
+    [Theory]
+    [InlineData(FieldType.PrivateKey, "SENTINEL-NAMED-CODE-KEY")]
+    [InlineData(FieldType.Reference, "{REF:P@I:00000000000000000000000000000000}")]
+    public async Task A_code_is_given_beside_a_text_field_called_totp(FieldType type, string text)
+    {
+        var both = new EntryName("work", "both codes");
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = both.GroupPath, Title = both.Title },
+            [new FieldWrite("TimeOtp-Secret-Base32", _setupKey, Protect: true, FieldType.OneTimeCode), new FieldWrite(CredentialFields.Totp, text, Protect: true, type)],
+            []);
+        _vault.Save();
+        _rules.Rules = AgentRules.Defaults.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_vault.EntryUuid(both)!, CredentialFields.Totp)] = type });
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+        using var spec = _vault.ReadTotp(both, out _);
+
+        var reply = await RequestAsync("work/both codes", CredentialFields.Totp);
+
+        Assert.True(reply.Decision == AuditDecision.Granted, reply.Reason);
+        Assert.Equal((AuditDecision.Granted, AuditMethod.Prompt, spec!.Code(_clock).Value), (reply.Decision, reply.Method, reply.Value));
+        Assert.Equal(1, _channel.Asked);
+    }
+
+    /// <summary>A record of a custom field another program called <c>username</c> never decides the item's own username.</summary>
+    [Fact]
+    public async Task A_standard_field_is_never_decided_by_the_record_of_a_custom_one()
+    {
+        _rules.Rules = AgentRules.Defaults.Seeing(new Dictionary<string, FieldType>(StringComparer.Ordinal) { [AgentRules.RecordKey(_vault.EntryUuid(_github)!, "username")] = FieldType.PrivateKey });
+
+        var reply = await RequestAsync("work/github", "username");
+
+        Assert.Equal((AuditMethod.Allowed, "octocat"), (reply.Method, reply.Value));
+    }
+
     /// <summary>An agent's word <c>attachment</c> means a real attachment, never a text field an item holds under that name, whatever the field's type.</summary>
     [Theory]
     [InlineData(FieldType.Secret)]

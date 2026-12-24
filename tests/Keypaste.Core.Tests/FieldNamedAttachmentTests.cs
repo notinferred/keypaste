@@ -57,18 +57,6 @@ public sealed class FieldNamedAttachmentTests : IDisposable
         Assert.Equal([FieldType.Text, FieldType.OneTimeCode, FieldType.Certificate], listed.Fields.Select(listed.TypeOf));
     }
 
-    /// <summary>What this computer records of a custom field called <c>username</c> never decides the item's own username.</summary>
-    [Fact]
-    public void A_custom_field_called_like_a_standard_one_is_never_recorded()
-    {
-        var ledger = new TypeLedger();
-
-        Assert.Equal(FieldType.PrivateKey, ledger.Effective("00", "username", FieldType.PrivateKey));
-        Assert.Empty(ledger.Seen);
-        Assert.Equal(FieldType.PrivateKey, ledger.Effective("00", _name, FieldType.PrivateKey));
-        Assert.Single(ledger.Seen);
-    }
-
     [Fact]
     public void A_run_and_an_export_get_the_text_beside_an_attachment()
     {

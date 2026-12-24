@@ -188,6 +188,29 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(AuditMethod.Blocked, blocked!.Method);
     }
 
+    /// <summary>An answer remembered for an item's current code decides the code alone, never a text variable called <c>totp</c>.</summary>
+    [Fact]
+    public async Task AnAnswerForTheCode_NeverCoversATextVariableCalledTotp()
+    {
+        const string text = "SENTINEL-RUN-TOTP-TEXT";
+        var item = new EntryName("env/acme-files", CredentialFields.Totp);
+        _vault.CreateEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title }, [new FieldWrite(item.Title, text, Protect: true, FieldType.Secret)], ["env:words"]);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+        AgentRules Answered(AgentRules rules, AccessRule rule) => rules.Remembering(new RememberedAnswer(_label, _vault.EntryUuid(item)!, CredentialFields.Totp, rule), confirmed: true);
+
+        _fixture.Rules.Rules = Answered(Runs.Ruling(FieldType.Secret, AccessRule.Block), AccessRule.Allow);
+        var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);
+        _fixture.Rules.Rules = Answered(Runs, AccessRule.Block);
+        var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
+
+        AssertNothingReleased(blocked);
+        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+        Assert.Equal([new EnvVariable(CredentialFields.Totp, text)], released!.Set.Variables);
+    }
+
     [Fact]
     public async Task ATaggedField_IsNamedByItsEntryAndField()
     {

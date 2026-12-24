@@ -215,7 +215,7 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        return CredentialFields.IsStandard(field) || field is CredentialFields.Totp or CredentialFields.Attachment
+        return CredentialFields.IsRequestWord(field)
             ? FieldTypes.OfRequest(field, _source.Kind(name), stored: null, isProtected: false)
             : HeldType(name, field);
     }
@@ -251,8 +251,9 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        var type = CredentialFields.IsStandard(field) ? TypeOf(name, field) : HeldType(name, field);
-        return rules.Decide(agent, _source.ItemId(name), field, type, ProjectTag.ProjectsOf(_source.Tags(name)));
+        return CredentialFields.IsStandard(field)
+            ? Decide(rules, agent, name, field)
+            : rules.DecideHeld(agent, _source.ItemId(name), field, HeldType(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
@@ -533,7 +534,8 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
         }
 
-        if (referred is null && request.Attachment is null)
+        // The current code is no field, so a text field called totp that holds a reference never answers for it.
+        if (referred is null && request.Attachment is null && request.Field != CredentialFields.Totp)
         {
             if (!_source.TryFollow(name, request.Field, out var source, out var broken, out var unread))
             {
