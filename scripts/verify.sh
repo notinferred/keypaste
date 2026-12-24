@@ -436,6 +436,10 @@ check_desktop_gates() {
       done
     fi
   fi
+  if [ "$(uname -s)" = Linux ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
+    timed 'clipboard programs' run bash scripts/apt-install.sh "${clipboard_packages[@]}"
+    export KEYPASTE_CLIPBOARD_TOOLS=required
+  fi
   trx_options processes
   run_tests 'test Processes.Tests' dotnet test tests/Keypaste.Processes.Tests/Keypaste.Processes.Tests.csproj --no-build -c Release "${results[@]}" -- "${test_options[@]}" || code=$?
   for i in "${!pids[@]}"; do
@@ -469,7 +473,8 @@ check_app_gates() {
 # nspasteboard.org types on macOS, Klipper's hint on X11. Windows has no reader. The readings go to the log.
 # On macOS the readings use the person's own pasteboard, so a development machine reads them only when asked.
 clipboard_observer=artifacts/bin/Keypaste.ClipboardObserver/release/Keypaste.ClipboardObserver
-clipboard_packages=(xvfb xclip libx11-6 libice6 libsm6 libfontconfig1)
+# The clipboard readings' programs and the app's libraries, and the desktops Processes.Tests runs keypaste get on.
+clipboard_packages=(xvfb xclip xsel sway wl-clipboard libx11-6 libice6 libsm6 libfontconfig1)
 clipboard_markers_wanted() {
   [ "${GITHUB_ACTIONS:-}" = true ] || [ "${KEYPASTE_CLIPBOARD_MARKERS:-}" = 1 ]
 }
@@ -483,7 +488,6 @@ check_clipboard_markers() {
       timed 'clipboard markers' run bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
       ;;
     Linux)
-      if [ "${GITHUB_ACTIONS:-}" = true ]; then timed 'clipboard readers' run bash scripts/apt-install.sh "${clipboard_packages[@]}"; fi
       timed 'clipboard markers' run on_own_display bash scripts/verify-clipboard-markers.sh "$PWD/$clipboard_observer" artifacts/clipboard-markers
       ;;
   esac
