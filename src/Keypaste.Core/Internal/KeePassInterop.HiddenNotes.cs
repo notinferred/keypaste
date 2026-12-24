@@ -132,14 +132,14 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    /// <summary>The marks an edit leaves: a renamed note keeps its own, and a removed one or one given another type loses it.</summary>
+    /// <summary>The marks an edit leaves: a renamed note keeps its own, and one removed, given another type or shown again loses it.</summary>
     private static HiddenNotes HiddenNotesAfter(PwEntry entry, ItemEdit edit)
     {
         (HashSet<string> before, string? unread) = HiddenNotesOf(entry);
         HashSet<string> after = new(before, StringComparer.Ordinal);
         after.ExceptWith(edit.Fields.Select(field => field.From).OfType<string>());
         after.UnionWith(edit.Fields
-            .Where(field => field.From is { } from && before.Contains(from) && field.To is not null && field.Type is null or FieldType.Note)
+            .Where(field => field.From is { } from && before.Contains(from) && field.To is not null && !field.ShowsNote && field.Type is null or FieldType.Note)
             .Select(field => field.To!));
         return new HiddenNotes(after, unread);
     }

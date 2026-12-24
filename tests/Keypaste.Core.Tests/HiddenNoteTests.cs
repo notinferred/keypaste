@@ -208,6 +208,22 @@ public sealed class HiddenNoteTests : IDisposable
         Assert.DoesNotContain(vault.Fields(_item)!, field => field.IsMarkedHidden);
     }
 
+    /// <summary>An edit that shows a hidden note removes its mark, alone or with a type, and any other edit of the note keeps it.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(FieldType.Note)]
+    public void AnEditThatShowsANote_RemovesItsMark(FieldType? type)
+    {
+        using var vault = Open();
+        Assert.True(vault.SetNoteHidden(_item, _custom, hidden: true));
+
+        vault.EditItem(_item, new ItemEdit { Fields = [new FieldEdit(_custom, _custom, Type: type)] });
+        Assert.True(vault.Fields(_item)!.Single(field => field.Name == _custom).IsMarkedHidden);
+
+        Assert.Equal(ItemEditOutcome.Edited, vault.EditItem(_item, new ItemEdit { Fields = [new FieldEdit(_custom, _custom, Type: type, ShowsNote: true)] }).Outcome);
+        Assert.False(vault.Fields(_item)!.Single(field => field.Name == _custom).IsMarkedHidden);
+    }
+
     /// <summary>The oldest version was kept before the notes were hidden, so only the item's own mark says they are.</summary>
     [Fact]
     public void EmptiedNotes_StayHidden_WhileAVersionInHistoryHoldsThem()

@@ -186,6 +186,101 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Equal(_note, Row(detail, "Config").DisplayValue);
     }
 
+    /// <summary>One turn of Starts hidden shows a guessed Note the person also hid, where the guess alone would still hide it, as one revision.</summary>
+    [Theory]
+    [InlineData("Config", false)]
+    [InlineData("Address", true)]
+    public void Starts_hidden_off_shows_a_hidden_guess_in_one_turn(string name, bool isProtected)
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_item, [new FieldWrite(name, _note, Protect: isProtected, Type: FieldType.Note, TypeGuessed: true)]));
+            Assert.True(vault.SetNoteHidden(_item, name, hidden: true));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        var revisions = context.Vault.ReadHistory(_item)!.Count;
+        Row(detail, name).TypeAndRulesCommand.Execute(null);
+        detail.TypeAndRules!.HideCommand!.Execute(null);
+
+        Eventually.Holds(() => !Row(detail, name).StartsHidden, TimeSpan.FromSeconds(10), "one turn did not show the note");
+        Assert.Equal(_note, Row(detail, name).DisplayValue);
+        Assert.False(Row(detail, name).IsTypeGuessed);
+        Assert.Equal(revisions + 1, context.Vault.ReadHistory(_item)!.Count);
+    }
+
+    /// <summary>
+    /// A guessed Note this computer still decides as a Private key waits on the rules' sheet whichever way the person makes it a Note; Cancel
+    /// leaves the field and what agents get as they were.
+    /// </summary>
+    [Theory]
+    [InlineData("switch")]
+    [InlineData("menu")]
+    [InlineData("edit")]
+    public async Task Making_a_guess_held_as_a_private_key_a_note_asks_first(string way)
+    {
+        using (var vault = ClaimedVault.Open(_vaultPath, _master))
+        {
+            Assert.True(vault.SetFields(_item, [new FieldWrite("Config", _note, Type: FieldType.Note, TypeGuessed: true)]));
+            vault.Save();
+        }
+
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        Assert.Null(context.Session.ConfirmTypes(_item, [("Config", FieldType.PrivateKey)]));
+        var detail = context.Open(_item);
+        Assert.Equal(FieldType.PrivateKey, context.Vault.TypeOfCustom(_item, "Config"));
+
+        await MakeNote();
+        Assert.Contains(detail.Loosening!.Facts, fact => fact.ToString().Contains("Private key", StringComparison.Ordinal));
+        detail.Loosening.Cancel.Execute(null);
+        Assert.True(context.Vault.Fields(_item)!.Single(field => field.Name == "Config").IsTypeGuessed);
+        Assert.Equal(FieldType.PrivateKey, context.Vault.TypeOfCustom(_item, "Config"));
+
+        if (way == "edit")
+        {
+            await detail.SaveCommand.PressAsync();
+        }
+        else
+        {
+            await MakeNote();
+        }
+
+        detail.Loosening!.Confirm.Execute(null);
+        Eventually.Holds(() => context.Vault.TypeOfCustom(_item, "Config") == FieldType.Note, TimeSpan.FromSeconds(10), "the confirmed type was not recorded");
+        Eventually.Holds(() => !detail.IsEditing && !Row(detail, "Config").StartsHidden, TimeSpan.FromSeconds(10), "the field did not become the person's note");
+
+        async Task MakeNote()
+        {
+            if (way == "edit")
+            {
+                detail.EditCommand.Press();
+                var edited = detail.EditedFields.Single(row => row.OpenedName == "Config");
+                Choose(edited.TypeChooser);
+                await detail.SaveCommand.PressAsync();
+                return;
+            }
+
+            Row(detail, "Config").TypeAndRulesCommand.Execute(null);
+
+            if (way == "switch")
+            {
+                detail.TypeAndRules!.HideCommand!.Execute(null);
+            }
+            else
+            {
+                Choose(detail.TypeAndRules!.Menu);
+            }
+        }
+
+        static void Choose(FieldTypeMenu menu)
+        {
+            var note = menu.Options.Single(option => option.Type == FieldType.Note);
+            note.Command.Execute(note);
+        }
+    }
+
     /// <summary>A guessed Note whose name holds no secret is shown; Starts hidden hides it, and turning it off shows it again and leaves it a guess.</summary>
     [Fact]
     public void A_guessed_note_known_to_hold_no_secret_is_shown_and_hides_and_shows_again()

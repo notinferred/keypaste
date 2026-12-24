@@ -413,12 +413,12 @@ internal sealed partial class EntryDetailViewModel
         };
     }
 
-    /// <summary>Hides a note on screen, or shows it again, and saves it, as one revision. One hidden as a guess is shown by making it the person's Note.</summary>
+    /// <summary>Hides a note on screen, or shows it again, and saves it, as one revision. One its guess would still hide is shown by making it the person's Note.</summary>
     private async Task HideNoteAsync(ItemField row)
     {
-        if (row is EntryFieldRow { IsHiddenAsGuess: true } guessed)
+        if (row is EntryFieldRow { HidesAsGuess: true } guessed)
         {
-            await RetypeFieldAsync(guessed, FieldType.Note).ConfigureAwait(true);
+            await RetypeFieldAsync(guessed, FieldType.Note, showsNote: true).ConfigureAwait(true);
             return;
         }
 
@@ -499,16 +499,13 @@ internal sealed partial class EntryDetailViewModel
         };
     }
 
-    /// <summary>Gives a field another type from Type and rules, protecting it as the type says, and records the type on this computer.</summary>
-    private async Task RetypeFieldAsync(EntryFieldRow row, FieldType type, bool confirmed = false)
+    /// <summary>
+    /// Gives a field another type from Type and rules, protecting it as the type says, and records the type on this computer. Agents get it
+    /// by the stricter type held here until then, so a looser one is confirmed against that.
+    /// </summary>
+    private async Task RetypeFieldAsync(EntryFieldRow row, FieldType type, bool showsNote = false, bool confirmed = false)
     {
         TypeAndRules = null;
-
-        if (!confirmed && Loosens(row.Type, type))
-        {
-            AskLoosening([(row.Name, row.Type, type)], () => _ = RetypeFieldAsync(row, type, confirmed: true));
-            return;
-        }
 
         // A field shown by a type it doesn't store, or by a guess, is given it all the same, so the type becomes the person's own.
         if (type == row.StoredType && !row.IsTypeGuessed)
@@ -516,8 +513,16 @@ internal sealed partial class EntryDetailViewModel
             return;
         }
 
+        var decides = row.HeldAs ?? row.Type;
+
+        if (!confirmed && Loosens(decides, type))
+        {
+            AskLoosening([(row.Name, decides, type)], () => _ = RetypeFieldAsync(row, type, showsNote, confirmed: true));
+            return;
+        }
+
         var protect = FieldWrite.ProtectsNew(type);
-        var edit = new ItemEdit { Fields = [new FieldEdit(row.Name, row.Name, null, protect == row.IsProtected ? null : protect, type)] };
+        var edit = new ItemEdit { Fields = [new FieldEdit(row.Name, row.Name, null, protect == row.IsProtected ? null : protect, type, ShowsNote: showsNote)] };
         var name = Name;
 
         if (await WriteAsync((vault, item) => vault.EditItem(item, edit).Outcome == ItemEditOutcome.Edited, null).ConfigureAwait(true))
