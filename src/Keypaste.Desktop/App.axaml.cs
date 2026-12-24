@@ -223,7 +223,7 @@ internal sealed partial class App : Application, IDisposable
             turns,
 
             // A page's list asks to bring keypaste forward: the window, a locked vault's unlock, or New login in the site's vault.
-            (what, vault, page, browser) => Dispatcher.UIThread.Post(() => ShowAsked(what, vault, page, browser)));
+            ShowAskedAsync);
 #pragma warning restore CA2000
         _session = _vaults.InView.Session;
         _authority = _vaults.InView.Authority;
@@ -1866,7 +1866,8 @@ internal sealed partial class App : Application, IDisposable
     /// What a page's list asked keypaste to show. A locked vault's unlock is a request like any other, held in the list until it ends, which
     /// New login follows. New login comes up in the window over the browser, which keeps the keyboard until the person clicks.
     /// </summary>
-    private void ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser)
+    /// <returns>Null once shown, or why not, as while an earlier no holds a browser's requests back.</returns>
+    private string? ShowAsked(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser)
     {
         var needed = what == BrowserShow.Open ? null : _vaults?.Named(vault) ?? (_shell is null ? _vaults?.InView : null);
 
@@ -1874,10 +1875,17 @@ internal sealed partial class App : Application, IDisposable
         {
             var login = what == BrowserShow.NewLogin;
 
-            if (_waitingList?.AddFromBrowser(browser, path, login ? "add a login" : $"unlock {vault}") is { } token)
+            if (_waitingList is not { } waitingList)
             {
-                _requested?.AskForBrowser(path, token, login ? () => ShowNewLogin(vault, page) : null);
+                return "this keypaste holds no request for an unlock";
             }
+
+            if (waitingList.AddFromBrowser(browser, path, login ? "add a login" : $"unlock {vault}", out var refusal) is not { } token)
+            {
+                return refusal;
+            }
+
+            _requested?.AskForBrowser(path, token, login ? () => ShowNewLogin(vault, page) : null);
         }
         else if (what == BrowserShow.NewLogin)
         {
@@ -1887,6 +1895,16 @@ internal sealed partial class App : Application, IDisposable
         {
             OpenWindow();
         }
+
+        return null;
+    }
+
+    // Posted, not invoked, so a failure on the UI thread ends as any other there does.
+    private Task<string?> ShowAskedAsync(BrowserShow what, string vault, Core.Browser.NewLoginPage page, string browser, CancellationToken cancellationToken)
+    {
+        var answered = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Dispatcher.UIThread.Post(() => answered.SetResult(ShowAsked(what, vault, page, browser)));
+        return answered.Task.WaitAsync(cancellationToken);
     }
 
     private void ShowNewLogin(string vault, Core.Browser.NewLoginPage page)

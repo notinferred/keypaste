@@ -2063,13 +2063,6 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
     }
 
-    /// <summary>
-    /// Zeroes the buffer and starts a fresh one.
-    /// </summary>
-    /// <remarks>
-    /// Called on success and on every failure. A wrong password is the path people take most and
-    /// the one that would be easiest to leave holding a password until the next keystroke.
-    /// </remarks>
     /// <summary>Drops what is typed, unless an unlock is trying it.</summary>
     internal void ClearTyped()
     {
@@ -2079,6 +2072,13 @@ internal sealed partial class UnlockViewModel : ObservableObject, IDisposable, I
         }
     }
 
+    /// <summary>
+    /// Zeroes the buffer and starts a fresh one.
+    /// </summary>
+    /// <remarks>
+    /// Called on success and on every failure. A wrong password is the path people take most and
+    /// the one that would be easiest to leave holding a password until the next keystroke.
+    /// </remarks>
     private void ResetPassword()
     {
         _master.Dispose();

@@ -97,6 +97,18 @@ public sealed partial class SessionBrowsersTests : IDisposable
         Assert.Null(PairingCode.Of("not a key"));
     }
 
+    [Theory]
+    [InlineData(null, BrowserOutcome.Done)]
+    [InlineData("ask again later", BrowserOutcome.Refused)]
+    public async Task A_press_in_the_pages_list_is_answered_with_why_keypaste_did_not_show_it(string? refusal, BrowserOutcome outcome)
+    {
+        await using var owner = Owner.Start(this, showRefusal: refusal);
+
+        var reply = await owner.Browsers.ShowAsync(new BrowserShowRequest(BrowserShow.Unlock) { VaultName = "Acme" }, BrowserIdentity.ChromeWebStore, "one", Token);
+
+        Assert.Equal(new BrowserReply(outcome, refusal ?? string.Empty), reply);
+    }
+
     [Fact]
     public async Task A_second_request_while_one_is_asked_is_refused_unasked()
     {
@@ -1024,10 +1036,10 @@ public sealed partial class SessionBrowsersTests : IDisposable
         internal Task HoldsAsync(int count) =>
             Eventually.HoldsAsync(() => Line.WaitingForReload.Count == count, _wait, () => $"{Line.WaitingForReload.Count} waiting for a reload, not {count}");
 
-        internal static Owner Start(SessionBrowsersTests test, Func<IReadOnlyList<PairingVault>>? besides = null, Func<IReadOnlyList<string>>? locked = null)
+        internal static Owner Start(SessionBrowsersTests test, Func<IReadOnlyList<PairingVault>>? besides = null, Func<IReadOnlyList<string>>? locked = null, string? showRefusal = null)
         {
             var identity = VaultIdentity.Of(test._directory, test.VaultPath);
-            var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked);
+            var pairings = new OwnerPairings(BrowserPairings.In(Path.Combine(test._directory, "home")), besides, locked, (_, _, _, _, _) => Task.FromResult(showRefusal));
             var browsers = new SessionBrowsers(
                 identity,
                 test._lifetime,

@@ -113,11 +113,11 @@ public sealed class BrowserUnlocksTests : IDisposable
     {
         using var log = new OwnerLog(_directory);
         var unlocks = new BrowserUnlocks(_pairings, new WaitingToUnlock(_clock, () => log.Log), _clock);
-        var pressed = unlocks.TryAsk("Chrome", Vault, "add a login");
+        var pressed = unlocks.TryAsk("Chrome", Vault, "add a login", out _);
 
         Assert.NotNull(pressed);
-        Assert.Equal(pressed, unlocks.TryAsk("Chrome", Vault, "add a login"));
-        Assert.NotEqual(pressed, unlocks.TryAsk("Chrome", Vault, "unlock vault"));
+        Assert.Equal(pressed, unlocks.TryAsk("Chrome", Vault, "add a login", out _));
+        Assert.NotEqual(pressed, unlocks.TryAsk("Chrome", Vault, "unlock vault", out _));
         unlocks.Waiting.Unlocked(Path.Combine(_directory, "other.kdbx"));
         Assert.Equal(UnlockWaitState.Waiting, unlocks.Waiting.StateOf(pressed));
 
@@ -125,12 +125,14 @@ public sealed class BrowserUnlocksTests : IDisposable
 
         Assert.Equal(UnlockWaitState.Gone, unlocks.Waiting.StateOf(pressed));
         Assert.All(log.Lines(), line => Assert.Equal("browser", line.GetProperty("actor").GetString()));
-        Assert.Null(unlocks.TryAsk("Chrome", Vault, "add a login"));
-        Assert.Null(unlocks.TryHold(Ask(), Vault, out _));
+        Assert.Null(unlocks.TryAsk("Chrome", Vault, "add a login", out var pressedAgain));
+        Assert.Null(unlocks.TryHold(Ask(), Vault, out var askedAgain));
+        Assert.NotEmpty(pressedAgain);
+        Assert.Equal(askedAgain, pressedAgain);
         _clock.Advance(BrowserUnlocks.LongestHoldBack);
-        Assert.NotNull(unlocks.TryAsk("Chrome", Vault, "add a login"));
+        Assert.NotNull(unlocks.TryAsk("Chrome", Vault, "add a login", out _));
         _clock.Advance(WaitingToUnlock.Expiry);
-        Assert.Null(unlocks.TryAsk("Chrome", Vault, "add a login"));
+        Assert.Null(unlocks.TryAsk("Chrome", Vault, "add a login", out _));
     }
 
     [Fact]

@@ -737,7 +737,9 @@ internal sealed class Relay : IAsyncDisposable
         var request = new BrowserShowRequest(shown) { VaultName = vaultName, Url = url, Vault = VaultPath, Session = session };
         var reply = await ExchangeAsync((link, token) => link.ShowAsync(request, token), stop).ConfigureAwait(false);
 
-        return reply is { Outcome: BrowserOutcome.Done } ? Sealed(OpenKeypaste, replyNonce) : Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied);
+        return reply is { Outcome: BrowserOutcome.Done }
+            ? Sealed(OpenKeypaste, replyNonce)
+            : Error(OpenKeypaste, ExtensionError.ActionCancelledOrDenied, words: reply?.Reason);
     }
 
     /// <summary>
@@ -1183,12 +1185,12 @@ internal sealed class Relay : IAsyncDisposable
     }
 
     /// <summary>KeePassXC's error reply: in plaintext and with no nonce, which is how the extension tells it from an answer.</summary>
-    private static byte[] Error(string action, ExtensionError error, string? requestId = null, Action<Utf8JsonWriter>? extra = null) =>
+    private static byte[] Error(string action, ExtensionError error, string? requestId = null, Action<Utf8JsonWriter>? extra = null, string? words = null) =>
         Json(writer =>
         {
             writer.WriteString("action", Echoed(action));
             writer.WriteString("errorCode", ((int)error).ToString(CultureInfo.InvariantCulture));
-            writer.WriteString("error", Words(error));
+            writer.WriteString("error", words is { Length: > 0 } ? words : Words(error));
 
             if (requestId is not null)
             {

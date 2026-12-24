@@ -365,26 +365,35 @@ public sealed class BrowserUnlockCardTests
         Assert.Equal(0, running.Raised);
     });
 
-    /// <summary>A no holds the page's next ask back, Touch ID with it, as it holds back the browser's own requests.</summary>
+    /// <summary>A no, or an ask left to expire, holds the page's next ask back, Touch ID with it, as it holds back the browser's own requests, and the browser is told why.</summary>
     [Theory]
-    [InlineData(BrowserShow.Unlock)]
-    [InlineData(BrowserShow.NewLogin)]
-    public Task A_refused_ask_in_the_pages_list_holds_the_next_one_back(BrowserShow what) => With(MainWindow.Hidden, async running =>
+    [InlineData(BrowserShow.Unlock, false)]
+    [InlineData(BrowserShow.NewLogin, false)]
+    [InlineData(BrowserShow.Unlock, true)]
+    [InlineData(BrowserShow.NewLogin, true)]
+    public Task An_unanswered_ask_in_the_pages_list_holds_the_next_one_back(BrowserShow what, bool expires) => With(MainWindow.Hidden, async running =>
     {
         await running.LockAfterUnlockAsync();
         running.Keys.Response = KeyOutcome.Cancelled;
         var before = running.Keys.Asked;
-        running.Show(what, "test");
+        Assert.Null(running.Show(what, "test"));
         await Until(() => running.Keys.Asked == before + 1 && running.App.UnlockCard?.DataContext is UnlockViewModel { Busy: false });
+
+        if (expires)
+        {
+            running.Clock.Advance(WaitingToUnlock.Expiry);
+            await Until(() => running.App.UnlockCard is { IsExpired: true });
+        }
+
         running.App.UnlockCard!.Close();
         WindowInput.Drain();
 
-        running.Show(what, "test");
+        Assert.Equal("an unlock for a browser was cancelled or left unanswered a moment ago; ask again later", running.Show(what, "test"));
         Assert.Null(running.App.UnlockCard);
         Assert.Equal(before + 1, running.Keys.Asked);
 
         running.Clock.Advance(BrowserUnlocks.FirstHoldBack);
-        running.Show(what, "test");
+        Assert.Null(running.Show(what, "test"));
         Assert.NotNull(running.App.UnlockCard);
         await Until(() => running.Keys.Asked == before + 2);
     }, quickUnlock: true);
@@ -461,7 +470,7 @@ public sealed class BrowserUnlockCardTests
     public Task Unlock_in_the_pages_list_follows_the_same_rule(MainWindow window) => With(window, async running =>
     {
         var acme = await running.AddLockedAsync();
-        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome"));
+        _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome", CancellationToken.None);
         WindowInput.Drain();
 
         if (window == MainWindow.InUse)
@@ -488,7 +497,7 @@ public sealed class BrowserUnlockCardTests
     {
         await Running.UnlockAsync(running.Form);
         await Until(() => running.Root is ShellView);
-        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.NewLogin, "test", NewLoginPage.Of("https://github.com/login"), "Chrome", CancellationToken.None);
         await Until(() => running.Main.GetVisualDescendants().OfType<NewItemSheet>().Any(sheet => sheet.IsEffectivelyVisible));
 
         Assert.True(running.Main.IsVisible);
@@ -520,7 +529,7 @@ public sealed class BrowserUnlockCardTests
     public Task New_login_in_a_locked_vault_goes_on_once_the_card_opens_it() => With(MainWindow.Behind, async running =>
     {
         await running.AddLockedAsync();
-        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome", CancellationToken.None);
         WindowInput.Drain();
         var card = running.App.UnlockCard!;
         Assert.Contains("Chrome asked to add a login.", Words(card));
@@ -610,14 +619,14 @@ public sealed class BrowserUnlockCardTests
         var acme = await running.AddLockedAsync(Needs.YubiKey);
         running.Add("beta", Needs.Nothing);
 
-        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.Unlock, "beta", NewLoginPage.None, "Chrome"));
+        _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.Unlock, "beta", NewLoginPage.None, "Chrome", CancellationToken.None);
         WindowInput.Drain();
         Assert.Contains("Chrome asked to unlock beta.", Words(running.App.UnlockCard!));
         Assert.Equal(0, running.Raised);
         running.App.UnlockCard!.Close();
         running.Clock.Advance(BrowserUnlocks.FirstHoldBack);
 
-        Assert.True(running.App.Vaults.Pairings.Show(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome"));
+        _ = running.App.Vaults.Pairings.ShowAsync(BrowserShow.Unlock, "acme", NewLoginPage.None, "Chrome", CancellationToken.None);
         WindowInput.Drain();
         Assert.Null(running.App.UnlockCard);
         Assert.Equal(1, running.Raised);
@@ -637,7 +646,7 @@ public sealed class BrowserUnlockCardTests
     public Task New_login_in_such_a_vault_goes_on_once_the_window_opens_it() => With(MainWindow.Behind, async running =>
     {
         await running.AddLockedAsync(Needs.YubiKey);
-        Assert.True(running.App.Vaults!.Pairings.Show(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.NewLogin, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome", CancellationToken.None);
         WindowInput.Drain();
         Assert.Null(running.App.UnlockCard);
         AssertAwaitsClick(running.Main);
@@ -660,7 +669,7 @@ public sealed class BrowserUnlockCardTests
     public Task An_expired_request_does_nothing_at_a_later_unlock(BrowserShow what) => With(MainWindow.Behind, async running =>
     {
         await running.AddLockedAsync(Needs.YubiKey);
-        Assert.True(running.App.Vaults!.Pairings.Show(what, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome"));
+        _ = running.App.Vaults!.Pairings.ShowAsync(what, "acme", NewLoginPage.Of("https://github.com/login"), "Chrome", CancellationToken.None);
         WindowInput.Drain();
         running.Clock.Advance(WaitingToUnlock.Expiry);
         await Until(() => !running.HasWaiting);
@@ -807,11 +816,13 @@ public sealed class BrowserUnlockCardTests
             return reply.Token;
         }
 
-        /// <summary>What a press in the page's list asks for.</summary>
-        internal void Show(BrowserShow what, string vault)
+        /// <summary>What a press in the page's list asks for, answered before the unlock: null once shown, or why not.</summary>
+        internal string? Show(BrowserShow what, string vault)
         {
-            Assert.True(App.Vaults!.Pairings.Show(what, vault, NewLoginPage.Of("https://github.com/login"), "Chrome"));
+            var answer = App.Vaults!.Pairings.ShowAsync(what, vault, NewLoginPage.Of("https://github.com/login"), "Chrome", CancellationToken.None);
             WindowInput.Drain();
+            Assert.True(answer.IsCompletedSuccessfully);
+            return answer.GetAwaiter().GetResult();
         }
 
         internal async Task<UnlockCardWindow> ArmedCardAsync()

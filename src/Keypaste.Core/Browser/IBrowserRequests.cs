@@ -56,7 +56,7 @@ public interface IBrowserRequests
     /// <param name="browser">The build the connection attached as.</param>
     /// <param name="connectionId">The connection it came on.</param>
     /// <param name="cancellationToken">Cancelled when the connection goes.</param>
-    /// <returns>Whether keypaste was brought forward.</returns>
+    /// <returns>Whether keypaste was brought forward, and why not.</returns>
     ValueTask<BrowserReply> ShowAsync(BrowserShowRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
 
     /// <summary>Generates a password at the person's click, kept in the generator history before it leaves.</summary>
