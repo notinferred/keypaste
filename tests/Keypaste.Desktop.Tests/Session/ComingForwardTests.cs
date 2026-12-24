@@ -1,9 +1,17 @@
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Keypaste.Core.Browser;
 using Keypaste.Core.Ownership;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.ViewModels.Vaults;
+using Keypaste.Desktop.Views.Shell;
+using Keypaste.Desktop.Views.Vaults;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Session;
@@ -31,33 +39,74 @@ public sealed class ComingForwardTests
         return Task.CompletedTask;
     });
 
+    /// <summary>On a Mac Open at login passes no flag, so only what the system says as the app runs tells a login from a person's open.</summary>
+    [Theory]
+    [InlineData(nameof(StartedBy.Open), true, true, 1)]
+    [InlineData(nameof(StartedBy.Open), false, true, 1)]
+    [InlineData(nameof(StartedBy.Login), true, false, 0)]
+    [InlineData(nameof(StartedBy.Login), false, true, 0)]
+    [InlineData(nameof(StartedBy.Unknown), true, true, 0)]
+    public Task A_start_comes_forward_only_when_the_system_says_it_was_opened(string by, bool tray, bool shown, int came) => With(
+        (running, _) =>
+        {
+            running.App.Launch(running.Lifetime);
+            Assert.Null(running.Lifetime.MainWindow);
+            Assert.False(running.App.Main!.IsVisible);
+
+            running.Started!(Enum.Parse<StartedBy>(by));
+            WindowInput.Drain();
+            Assert.Equal(shown, running.App.Main.IsVisible);
+            Assert.Equal(shown, running.Dock.Last());
+            Assert.Equal(came, running.Came);
+            Assert.True(running.App.Main.ShowActivated);
+            return Task.CompletedTask;
+        },
+        tray);
+
+    /// <summary>macOS hands over a file before it says the start finished, which has opened the window by then.</summary>
     [Fact]
-    public Task A_start_that_shows_the_window_brings_it_forward_once() => With((running, _) =>
+    public Task A_window_a_handed_file_opened_first_stays_open() => With((running, _) =>
     {
         running.App.Launch(running.Lifetime);
+        running.App.OpenWindow();
+        running.Started!(StartedBy.Login);
+        WindowInput.Drain();
+        Assert.True(running.App.Main!.IsVisible);
         Assert.Equal(0, running.Came);
+        return Task.CompletedTask;
+    });
 
-        running.App.Main!.Show();
-        Assert.Equal(1, running.Came);
-
-        running.App.Main.Hide();
-        running.App.Main.Show();
+    [Fact]
+    public Task The_Docks_Open_vault_does() => With((running, _) =>
+    {
+        running.App.Launch(running.Lifetime, background: true);
+        running.App.Menus!.Dock.OfType<AppCommand>().Single(command => command.Header.StartsWith("Open vault", StringComparison.Ordinal)).Run();
+        Assert.True(running.App.Main!.IsVisible);
         Assert.Equal(1, running.Came);
         return Task.CompletedTask;
     });
 
-    /// <summary>With no menu bar icon a start at login shows the window, and nobody pressed anything.</summary>
     [Fact]
-    public Task A_start_at_login_that_shows_the_window_leaves_the_app_in_use_in_front() => With(
-        (running, _) =>
-        {
-            running.App.Launch(running.Lifetime, background: true);
-            Assert.Same(running.App.Main, running.Lifetime.MainWindow);
-            running.App.Main!.Show();
-            Assert.Equal(0, running.Came);
-            return Task.CompletedTask;
-        },
-        tray: false);
+    public Task Quit_with_a_new_login_typed_brings_its_question_forward() => With(async (running, vault) =>
+    {
+        var items = await NewLoginAsync(running, vault);
+        Assert.Equal(0, running.Came);
+        items.NewItem!.Username = "typed";
+        running.App.Main!.Hide();
+
+        ClosingTheMainWindowTests.Item(running.App, AppTray.QuitHeader).Command!.Press();
+        Assert.True(running.App.Main.IsVisible);
+        Assert.Equal(1, running.Came);
+    });
+
+    /// <summary>The unlocked vault's New login puts the window up without the keyboard, the one request that shows the window itself.</summary>
+    [Fact]
+    public Task A_browsers_New_login_on_an_open_vault_never_does() => With(async (running, vault) =>
+    {
+        await NewLoginAsync(running, vault);
+        Assert.True(running.App.Main!.IsVisible);
+        Assert.Equal(0, running.Came);
+    });
 
     [Fact]
     public Task A_second_start_brings_the_running_one_forward() => With(async (running, home) =>
@@ -73,7 +122,6 @@ public sealed class ComingForwardTests
     [Theory]
     [InlineData(BrowserShow.Open)]
     [InlineData(BrowserShow.Unlock)]
-    [InlineData(BrowserShow.NewLogin)]
     public Task A_browsers_request_never_does(BrowserShow what) => With(async (running, _) =>
     {
         running.App.Launch(running.Lifetime, background: true);
@@ -88,6 +136,7 @@ public sealed class ComingForwardTests
     public Task A_start_for_a_request_never_does() => With((running, _) =>
     {
         running.App.Launch(running.Lifetime, forRequest: true);
+        Assert.Null(running.Started);
         WindowInput.Drain();
         Assert.Equal(0, running.Came);
         return Task.CompletedTask;
@@ -107,10 +156,46 @@ public sealed class ComingForwardTests
         },
         opens: false);
 
+    /// <summary>A reopen that macOS refused sends no message, so the next one is a Dock click.</summary>
+    [Fact]
+    public Task A_refused_opening_waits_for_no_message() => With((running, _) =>
+    {
+        running.App.Launch(running.Lifetime, background: true);
+        running.App.OpenWindowAtPersonsAct();
+        running.Refuse!();
+        WindowInput.Drain();
+        running.App.Main!.Hide();
+        running.App.OnActivated(null, new ActivatedEventArgs(ActivationKind.Reopen));
+        Assert.True(running.App.Main.IsVisible);
+        return Task.CompletedTask;
+    });
+
+    private static async Task<EntriesViewModel> NewLoginAsync(Running running, string home)
+    {
+        running.App.Launch(running.Lifetime, background: true);
+        var unlock = Assert.IsType<UnlockViewModel>(Assert.IsType<UnlockView>(Root(running)).DataContext);
+        Assert.True(unlock.Offer(Path.Combine(home, "agents.kdbx")));
+
+        foreach (var c in TempVault.Password)
+        {
+            unlock.Type(c);
+        }
+
+        await unlock.UnlockAsync();
+        await ClosingTheMainWindowTests.Until(() => Root(running) is ShellView);
+        _ = running.App.Vaults!.Pairings.ShowAsync(BrowserShow.NewLogin, "agents", NewLoginPage.Of("https://github.com/login"), "Chrome", TestContext.Current.CancellationToken);
+        await ClosingTheMainWindowTests.Until(() => Items(running) is { NewItem: not null });
+        return Items(running)!;
+    }
+
+    private static object? Root(Running running) => running.App.Main!.FindControl<ContentControl>("Root")!.Content;
+
+    private static EntriesViewModel? Items(Running running) => ((Root(running) as ShellView)?.DataContext as ShellViewModel)?.Content as EntriesViewModel;
+
     private static Task With(Func<Running, string, Task> test, bool tray = true, bool opens = true) => HeadlessSession.On(async () =>
     {
         using var fixture = new TempVault();
-        fixture.RememberSelf();
+        _ = ClosingTheMainWindowTests.Vault(fixture);
         Assert.True(AppClaim.TryAcquire(fixture.Home, out var claim));
         using var held = claim;
         using var lifetime = new ClassicDesktopStyleApplicationLifetime();
@@ -122,9 +207,13 @@ public sealed class ComingForwardTests
             KeyDerivation = CheapKeyDerivation.Policy,
             Preferences = ClosingTheMainWindowTests.Tray(fixture, tray),
             QuickUnlockKeys = () => null,
-            OpenAgain = () =>
+            Pickers = _ => new FakeVaultFilePicker(),
+            DockIcon = running.Dock.Add,
+            FollowStart = tell => running.Started = tell,
+            OpenAgain = refused =>
             {
                 running.Came++;
+                running.Refuse = refused;
                 return opens;
             },
         };
@@ -139,5 +228,11 @@ public sealed class ComingForwardTests
         internal App App { get; set; } = null!;
 
         internal int Came { get; set; }
+
+        internal List<bool> Dock { get; } = [];
+
+        internal Action<StartedBy>? Started { get; set; }
+
+        internal Action? Refuse { get; set; }
     }
 }

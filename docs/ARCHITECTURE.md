@@ -38,7 +38,7 @@ Both solutions write into `artifacts/`.
 
 | Process | Started by | Vault | Entry |
 |---|---|---|---|
-| Desktop app | The person, the login entry with `--background`, or a request that found keypaste closed with `--for-request` | Holds several unlocked, as their approver | `Desktop/Program.cs` |
+| Desktop app | The person, the login entry with `--background` (on a Mac with no flag, told by the event macOS starts it with, `Platform/MacStart.cs`), or a request that found keypaste closed with `--for-request` | Holds several unlocked, as their approver | `Desktop/Program.cs` |
 | `keypaste mcp`, the bridge | The AI tool | Never opens one ([law 11](../SECURITY.md#security-laws)) | `Mcp/BridgeEntry.cs` |
 | Browser relay | The browser, for keypaste's extension | Never opens one | `Browser/BrowserEntry.cs` |
 | `keypaste run` | The person | Opens, reads and closes it, or asks the app | `Cli/Commands/RunCommand.cs`, `Core/Launch/EnvLaunch.cs` |

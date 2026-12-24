@@ -106,6 +106,7 @@ internal static class Program
                         Crashes = crashes,
                         DockIcon = OperatingSystem.IsMacOS() ? MacDock.Show : null,
                         OpenAgain = OperatingSystem.IsMacOS() ? MacForward.Come : null,
+                        FollowStart = OperatingSystem.IsMacOS() ? MacStart.Follow : null,
                         HideApp = OperatingSystem.IsMacOS() ? MacDock.Hide : null,
                         SendBehind = OperatingSystem.IsMacOS() ? null : WindowLowering.SendBehind,
                         RaiseWithoutFocus = WindowRaising.RaiseWithoutFocus,

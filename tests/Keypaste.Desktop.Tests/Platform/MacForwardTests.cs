@@ -11,6 +11,6 @@ public sealed class MacForwardTests
     public void A_program_outside_an_app_bundle_asks_macOS_for_nothing()
     {
         Assert.SkipUnless(OperatingSystem.IsMacOS(), "only macOS has it");
-        Assert.False(MacForward.Come());
+        Assert.False(MacForward.Come(() => { }));
     }
 }

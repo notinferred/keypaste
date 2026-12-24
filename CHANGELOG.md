@@ -288,6 +288,7 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 ### Fixed
 
 - **Opening keypaste from a website's password box, on a Mac:** With the cursor in a password box in your browser, opening keypaste from the menu bar, with the search shortcut or by starting it again left its window behind the browser, and a master password typed next went into the web page. keypaste now comes in front.
+- **Open at login on a Mac:** keypaste showed its window at each login. It now starts in the menu bar with no window, as on Windows and Linux.
 - **Typing over the lock screen:** While another keypaste window or a sheet is open over a locked vault, such as an agent's prompt, what you type there no longer goes into the master password's box. The box has the keyboard again once that closes.
 - **Long values cut without a word:** A value of more than 512 characters showed only its first 512 in the item, its history, Trash and a received share, and selecting it copied no more than that. It now shows and copies whole.
 - **Items named elsewhere:** An item whose title has a character keypaste doesn't put in new ones, such as `/` or `[`, or has more than 128 characters can be edited again: Save checks the title only when you change it.

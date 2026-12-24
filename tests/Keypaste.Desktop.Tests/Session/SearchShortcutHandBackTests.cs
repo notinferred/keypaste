@@ -431,7 +431,7 @@ public sealed class SearchShortcutHandBackTests
                 HideApp = options.Mac ? HideCounted : null,
                 SendBehind = options.Mac ? null : _ => SentBehind++,
                 Clock = options.Clock ?? TimeProvider.System,
-                OpenAgain = () =>
+                OpenAgain = _ =>
                 {
                     OpenedAgain++;
                     return true;
@@ -456,7 +456,7 @@ public sealed class SearchShortcutHandBackTests
 
         internal int Hidden { get; private set; }
 
-        /// <summary>How many times keypaste had the system bring it forward since its start.</summary>
+        /// <summary>How many times keypaste had the system bring it forward.</summary>
         internal int OpenedAgain { get; private set; }
 
         /// <summary>The message macOS sends for a Dock click, and as its answer to keypaste coming forward.</summary>
@@ -482,8 +482,6 @@ public sealed class SearchShortcutHandBackTests
         {
             var running = new Running(fixture, keys, options ?? new Options());
             running.Main.Show();
-            running.Reopen();
-            running.OpenedAgain = 0;
             await running.UnlockOnScreenAsync();
 
             if (hidden)
