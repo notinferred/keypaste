@@ -29,6 +29,9 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     {
         internal long? Finished { get; set; }
         internal bool? Recorded { get; set; }
+
+        /// <summary>The app still owes its line, so the bridge must hear that for as long as it asks, or both would write it.</summary>
+        internal bool Owed { get; set; }
     }
 
     /// <summary>The bridge's reference to withdraw just this wait if the app cannot write its token back.</summary>
@@ -74,6 +77,18 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
             }
 
             return _name;
+        }
+    }
+
+    /// <summary>Keeps a wait's receipt past its lifetime while the app goes on trying to write its line.</summary>
+    internal void Owes(UnlockWait request)
+    {
+        lock (_gate)
+        {
+            if (_pending.FirstOrDefault(item => WaitingToUnlock.FixedEquals(item.Token, request.Token)) is { } watch)
+            {
+                watch.Owed = true;
+            }
         }
     }
 
@@ -133,7 +148,7 @@ internal sealed class AgentWaitReceipts(WaitingToUnlock waiting, TimeProvider cl
     }
 
     private bool Expired(Watch watch) =>
-        clock.GetElapsedTime(watch.Started) >= _lifetime
+        !watch.Owed && clock.GetElapsedTime(watch.Started) >= _lifetime
         || watch.Finished is { } finished && clock.GetElapsedTime(finished) >= WaitingToUnlock.UnlockedHeld;
 
     /// <summary>Stops following a result its bridge acknowledged.</summary>

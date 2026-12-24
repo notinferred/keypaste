@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Keypaste.Core.Audit;
 using Keypaste.Core.AuditRecords;
 using Keypaste.Core.Browser;
@@ -94,6 +95,11 @@ public sealed record UnlockWaitEnded(UnlockWait Request, UnlockWaitEnd End);
 /// </summary>
 /// <remarks>
 /// <para>
+/// While another writer holds the log, the row stays, on no screen, until its line is written, so the app alone owes that line. An
+/// agent's reads as waiting until then. A terminal's or a browser's is let go at once, since a refusal starts a browser's hold-back.
+/// A log that cannot be written at all, or a quit, leaves the line to an agent's bridge, which is told the app wrote none.
+/// </para>
+/// <para>
 /// A request to an unlocked vault that another program saved waits here too, for the reload, under the same limits and expiry. It is
 /// on no unlock screen, no unlock ends it, and the vault's owner, which holds it, records what became of it.
 /// </para>
@@ -130,6 +136,12 @@ public sealed class WaitingToUnlock
     /// <summary>The longest description of what was asked shown.</summary>
     public const int LongestAsked = 128;
 
+    // Each try holds the log only for its write, so an owed line delays no other.
+    private static readonly TimeSpan _writeAgain = TimeSpan.FromMilliseconds(100);
+
+    // Half of what a bridge waits for a write: a failure found later may reach a bridge that stopped asking.
+    private static readonly TimeSpan _handedBack = TimeSpan.FromSeconds(1);
+
     private readonly TimeProvider _clock;
     private readonly Func<AuditLog?>? _audit;
     private readonly Lock _gate = new();
@@ -156,7 +168,13 @@ public sealed class WaitingToUnlock
     {
         internal UnlockWaitEnd Outcome { get; } = outcome;
         internal bool Claimed { get; set; }
+
+        /// <summary>When its writer claimed it, which a bridge's wait for the result never starts long before.</summary>
+        internal long ClaimedAt { get; set; }
         internal Task? Writer { get; set; }
+
+        /// <summary>Its requester was told it is gone, and only its line is still owed.</summary>
+        internal bool LetGo { get; set; }
     }
 
     /// <summary>Holds nothing until a requester asks.</summary>
@@ -310,7 +328,7 @@ public sealed class WaitingToUnlock
                 return UnlockWaitState.Unlocked;
             }
 
-            return _waiting.Any(Matches) ? UnlockWaitState.Waiting : UnlockWaitState.Gone;
+            return _waiting.Any(row => Matches(row) && !(_ending.TryGetValue(row.Token, out var end) && end.LetGo)) ? UnlockWaitState.Waiting : UnlockWaitState.Gone;
         }
     }
 
@@ -368,8 +386,9 @@ public sealed class WaitingToUnlock
             if (!ending.Claimed)
             {
                 ending.Claimed = true;
+                ending.ClaimedAt = Stopwatch.GetTimestamp();
                 // The row still counts toward MostWaiting until its result is published.
-                ending.Writer = Task.Run(() => Notify([Publish(request, ending.Outcome)]));
+                ending.Writer = Task.Run(() => Notify(Publish(request, ending.Outcome) is { } ended ? [ended] : []));
             }
 
             return true;
@@ -414,7 +433,7 @@ public sealed class WaitingToUnlock
         Task[] writers;
         lock (_gate)
         {
-            writers = [.. _ending.Values.Select(ending => ending.Writer).OfType<Task>()];
+            writers = [.. _ending.Values.Where(ending => !ending.LetGo).Select(ending => ending.Writer).OfType<Task>()];
         }
 
         AgentReceipts.Drain(writers);
@@ -475,18 +494,70 @@ public sealed class WaitingToUnlock
 
                 outcome = reserved.Outcome;
                 reserved.Claimed = true;
+                reserved.ClaimedAt = Stopwatch.GetTimestamp();
             }
 
-            finished.Add(Publish(request, outcome));
+            if (Publish(request, outcome) is { } ended)
+            {
+                finished.Add(ended);
+            }
         }
 
         Notify(finished);
     }
 
-    private UnlockWaitEnded Publish(UnlockWait request, UnlockWaitEnd outcome)
+    /// <summary>Records a request's end and lets it go.</summary>
+    /// <returns>What to tell of it, or null while an agent's line waits for a busy log, which tells it once written.</returns>
+    private UnlockWaitEnded? Publish(UnlockWait request, UnlockWaitEnd outcome)
+    {
+        var busy = false;
+        bool? recorded = NeedsRecord(request, outcome) ? Record(request, outcome, waits: true, out busy) : null;
+        lock (_gate)
+        {
+            var ending = _ending[request.Token];
+            if (recorded is not false || _closing || !(busy || Stopwatch.GetElapsedTime(ending.ClaimedAt) > _handedBack))
+            {
+                return Finish(request, outcome, recorded);
+            }
+
+            ending.LetGo = request.Kind != UnlockWaitKind.Agent;
+            ending.Writer = Task.Run(() => KeepWritingAsync(request, ending));
+            if (ending.LetGo)
+            {
+                return new UnlockWaitEnded(request, outcome);
+            }
+
+            AgentReceipts.Owes(request);
+        }
+
+        // Its row leaves the screen now, though its bridge hears the end only once the line is written.
+        Changed?.Invoke(this, EventArgs.Empty);
+        return null;
+    }
+
+    /// <summary>Tries an owed line again until it is written or keypaste closes.</summary>
+    private async Task KeepWritingAsync(UnlockWait request, Ending ending)
+    {
+        bool recorded;
+
+        do
+        {
+            await Task.Delay(_writeAgain).ConfigureAwait(false);
+            recorded = Record(request, ending.Outcome, waits: false, out _);
+        }
+        while (!recorded && !IsClosing);
+
+        var ended = Finish(request, ending.Outcome, recorded);
+
+        if (!ending.LetGo)
+        {
+            Notify([ended]);
+        }
+    }
+
+    private UnlockWaitEnded Finish(UnlockWait request, UnlockWaitEnd outcome, bool? recorded)
     {
         // A reader must see the write result as soon as the row is gone.
-        bool? recorded = NeedsRecord(request, outcome) ? Record(request, outcome) : null;
         lock (_gate)
         {
             if (request.Kind == UnlockWaitKind.Agent && request.Reload is null)
@@ -530,8 +601,9 @@ public sealed class WaitingToUnlock
     private static bool NeedsRecord(UnlockWait request, UnlockWaitEnd end) =>
         request.Reload is null && (request.IsNotice ? end == UnlockWaitEnd.Cancelled : end is not (UnlockWaitEnd.Unlocked or UnlockWaitEnd.Released));
 
-    private bool Record(UnlockWait request, UnlockWaitEnd end)
+    private bool Record(UnlockWait request, UnlockWaitEnd end, bool waits, out bool busy)
     {
+        busy = false;
         var (method, why) = end switch
         {
             UnlockWaitEnd.Refused => (AuditMethod.Cancelled, "the person did not unlock keypaste for it"),
@@ -552,7 +624,7 @@ public sealed class WaitingToUnlock
                 ? RequestRecords.BrowserItem(browser.Identity, browser.Pairing, BrowserAct.Unlock, null, browser.Origin, AuditDecision.Denied, method, $"did not {browser.Purpose}: {why}", session: null, vault: null)
                 : RequestRecords.Waited(request.Kind switch { UnlockWaitKind.Terminal => AuditActor.Terminal, UnlockWaitKind.Browser => AuditActor.Browser, _ => AuditActor.Agent }, request.Requester, request.Asked, request.VaultKey, method, why);
 
-            return log.TryAppend(line, out _);
+            return log.TryAppend(line, waits, out busy);
         }
         catch (ObjectDisposedException)
         {

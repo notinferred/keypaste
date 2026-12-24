@@ -217,6 +217,18 @@ public sealed class AuditLog : IDisposable
         }
     }
 
+    private static FileStream? TryWriteLock(string path)
+    {
+        try
+        {
+            return HomeFiles.Hold(path + LockSuffix);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The writer an append uses: append mode, so it cannot seek back over a line.</summary>
     /// <remarks>
     /// Readable and deletable while it is held, so `keypaste log` works on a live file — including on
@@ -249,8 +261,26 @@ public sealed class AuditLog : IDisposable
         ArgumentNullException.ThrowIfNull(record);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append([record], out error);
+        var written = Append([record], out error, out _);
         AppendFinished?.Invoke(written ? null : error);
+        return written;
+    }
+
+    /// <summary>Appends one record, saying whether a refusal was only another writer holding the log.</summary>
+    /// <param name="record">What happened.</param>
+    /// <param name="waits">Whether to wait for that writer, as <see cref="TryAppend(AuditRecord, out string)"/> does. A try that doesn't is a repeat, whose failure was told already.</param>
+    /// <param name="busy">Whether another writer held the log, so the same line can be written later.</param>
+    internal bool TryAppend(AuditRecord record, bool waits, out bool busy)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var written = Append([record], out var error, out busy, waits);
+
+        if (written || waits)
+        {
+            AppendFinished?.Invoke(written ? null : error);
+        }
+
         return written;
     }
 
@@ -266,7 +296,7 @@ public sealed class AuditLog : IDisposable
         ArgumentNullException.ThrowIfNull(records);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var written = Append(records, out error);
+        var written = Append(records, out error, out _);
 
         if (!written)
         {
@@ -282,8 +312,10 @@ public sealed class AuditLog : IDisposable
         return true;
     }
 
-    private bool Append(IReadOnlyList<AuditRecord> records, out string error)
+    private bool Append(IReadOnlyList<AuditRecord> records, out string error, out bool busy, bool waits = true)
     {
+        busy = false;
+
         lock (_gate)
         {
             // Declared before the try and released unconditionally in the finally: the shape CA2000
@@ -300,9 +332,10 @@ public sealed class AuditLog : IDisposable
                     return false;
                 }
 
-                writeLock = AcquireWriteLock(Path);
+                writeLock = waits ? AcquireWriteLock(Path) : TryWriteLock(Path);
                 if (writeLock is null)
                 {
+                    busy = true;
                     error = $"the audit log at '{Path}' is locked by another keypaste process";
                     return false;
                 }

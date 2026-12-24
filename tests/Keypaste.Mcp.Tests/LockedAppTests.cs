@@ -689,7 +689,7 @@ public sealed class LockedAppTests
     [InlineData("close", "vault-locked", null)]
     [InlineData("closed-log", null, "failed")]
     [InlineData("close-closed-log", null, "failed")]
-    [InlineData("blocked-app", null, "failed")]
+    [InlineData("blocked-app", "cancelled", null)]
     [InlineData("expired-closed-log", null, "failed")]
     public async Task AWaitEndingAcrossUnlockOrShutdown_HasOneRecord(string transition, string? appMethod, string? bridgeMethod)
     {
@@ -751,6 +751,14 @@ public sealed class LockedAppTests
         }
 
         Assert.True((await asking.WaitAsync(_wait, Token)).IsError);
+        if (transition == "blocked-app")
+        {
+            // The bridge left the line to the app, which writes it once the log is free.
+            Assert.Empty(log.Lines());
+            blocked!.Dispose();
+            await Eventually.HoldsAsync(() => log.Lines().Count == 1, _wait, "the owed line was never written");
+        }
+
         var remaining = waiting.Waiting.Count;
         clock.Advance(WaitingToUnlock.Expiry);
         var appLines = log.Lines();
