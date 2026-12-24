@@ -8,10 +8,10 @@ Get each new version of keypaste, and choose when it installs.
 
 keypaste looks for a new version when it opens and once a day, and downloads one it finds. To turn that off, open **Settings › About** and, under **This copy**, turn off **Check for updates automatically**. A check sends only the version you run, and your IP address as any request does ([what we see](https://keypaste.com/privacy/#update-checks)).
 
-## Check now
+## Check for updates
 
 1. Open **Settings › About**.
-2. Under **Updates**, click **Check now**.
+2. Click **Check for updates**.
 
 keypaste says it's up to date, or which version is available.
 
@@ -27,7 +27,7 @@ If you don't, the update waits for **Update now**. To have it install the next t
 
 - **keypaste names a command instead of updating.** Scoop, apt or dnf installed it and updates it: run the command shown in **Settings › About**, or let your system's updates run.
 - **"This copy of keypaste can't update itself."** It runs from the disk image, an archive or a source build. On a Mac, drag keypaste into Applications and open it from there. Otherwise, download the new version from [keypaste.com/download](https://keypaste.com/download/) and install it as before.
-- **"Couldn't reach dl.keypaste.com."** Check your connection, then click **Check now**.
+- **"Couldn't reach dl.keypaste.com."** Check your connection, then click **Check for updates**.
 - **keypaste says nothing changed** because the download didn't match or wasn't signed by keypaste. Your copy is untouched. Download keypaste from [keypaste.com/download](https://keypaste.com/download/) instead.
 - **"keypaste can't write to the folder it's installed in."** Move keypaste to a folder you can write to, such as Applications, or download the update from keypaste.com.
 - **"Updating needs an administrator."** On a Mac, your account can't change keypaste where it's installed, such as a standard account with keypaste in Applications, and nothing was downloaded. Ask an administrator to update keypaste, or download it from [keypaste.com/download](https://keypaste.com/download/) and drag it to Applications, entering an administrator's name and password when asked.

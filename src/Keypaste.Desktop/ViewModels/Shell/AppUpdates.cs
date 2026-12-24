@@ -83,7 +83,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateCommand = new AsyncRelayCommand(UpdateAsync, () => OffersUpdateNow);
         MoveToApplicationsCommand = new AsyncRelayCommand(MoveAsync, () => OffersMoveToApplications);
         GetInstallerCommand = new RelayCommand(OpenDownloadPage, () => OffersInstaller);
-        OpenUpdateSiteCommand = new RelayCommand(OpenDownloadPage, () => ShowsResult && _state == UpdateState.Refused && Web is not null);
+        OpenUpdateSiteCommand = new RelayCommand(OpenDownloadPage, () => _state == UpdateState.Refused && Web is not null);
         WhatsNewCommand = new RelayCommand(OpenWhatsNew, () => WhatsNewVersion is not null);
         DismissNoticeCommand = new RelayCommand(() =>
         {
@@ -108,7 +108,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
 
     internal RelayCommand GetInstallerCommand { get; }
 
-    private RelayCommand OpenUpdateSiteCommand { get; }
+    internal RelayCommand OpenUpdateSiteCommand { get; }
 
     /// <summary>How this copy was installed, which says who updates a copy that cannot update itself; null where the app composed none.</summary>
     internal InstallRoute? Route { get; init; }
@@ -138,17 +138,18 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>Whether the check at launch and every 24 hours is scheduled, as Settings' switch last said.</summary>
     internal bool ChecksAutomatically => _checksAutomatically;
 
-    /// <summary>Whether this copy can update itself, so Settings offers the switches and Check now.</summary>
+    /// <summary>Whether this copy can update itself, so Settings offers the switches and Check for updates.</summary>
     internal bool CanUpdateItself => _updater is not null;
 
-    /// <summary>Whether a later release is offered, whether or not Update now can install it, so Settings shows its notes in place of Check now.</summary>
+    /// <summary>Whether a later release is offered, whether or not Update now can install it, so Settings shows its notes.</summary>
     internal bool IsOffered => _state is UpdateState.Available or UpdateState.Ready or UpdateState.Refused;
 
     /// <summary>
-    /// Whether Update now shows in the menu, the notice and Settings: a release is offered, unless only an administrator can
-    /// install it here, which Update now would only refuse again.
+    /// Whether Update now shows in the menu, the notice and Settings: a release is offered, and its download was not refused for what
+    /// it is, which only a new check can answer, nor for an administrator's sake. A download cut short, or a folder keypaste could not
+    /// write to, can be tried again at once.
     /// </summary>
-    internal bool OffersUpdateNow => IsOffered && !(_state == UpdateState.Refused && _refusal == UpdateRefusal.NeedsAdministrator);
+    internal bool OffersUpdateNow => IsOffered && (_state != UpdateState.Refused || _refusal is UpdateRefusal.Unreachable or UpdateRefusal.CannotReplace);
 
     /// <summary>Whether a verified update waits for Update now or a quit.</summary>
     internal bool IsReady => _state == UpdateState.Ready;
@@ -156,8 +157,11 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
     /// <summary>Whether something is downloading, checking or installing, so Settings shows its progress.</summary>
     internal bool IsUpdating => _state is UpdateState.Preparing or UpdateState.Installing;
 
-    /// <summary>Whether Check now shows, in place of Update now.</summary>
-    internal bool OffersCheckNow => CanUpdateItself && !IsOffered && !IsUpdating;
+    /// <summary>Whether Check for updates shows, faint while a check or an update is under way.</summary>
+    internal bool OffersCheckNow => CanUpdateItself;
+
+    /// <summary>Whether Settings offers keypaste.com for a refused download: once the notice, which offers it too, is gone.</summary>
+    internal bool OffersUpdateSite => _state == UpdateState.Refused && _refusal != UpdateRefusal.Unreachable && !ShowsNotice && Web is not null;
 
     /// <summary>Whether Settings offers Move to Applications: a Mac copy on its disk image or another disk, not already moving.</summary>
     internal bool OffersMoveToApplications =>
@@ -201,9 +205,10 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateState.Preparing => _progress.Stage == UpdateStage.Verifying
             ? UseText.Version(Strings.VerifyingKeypasteValue, OfferedVersion)
             : UseText.Version(Strings.DownloadingKeypasteValue, OfferedVersion),
-        UpdateState.Ready => ReadyText + " " + (IsOffline ? OfflineText : InstallsWhen),
+        UpdateState.Ready => string.Join(' ', new[] { ReadyText, IsOffline ? OfflineText : InstallsWhen }.Where(line => line.Length > 0)),
         UpdateState.Installing => Strings.RestartingKeypaste,
-        UpdateState.Refused => Refused(_refusal),
+        // The notice says why; Settings does once it is gone, so the reason is never on screen twice.
+        UpdateState.Refused => ShowsNotice ? UseText.Version(Strings.KeypasteValueIsAvailable, OfferedVersion) : Refused(_refusal),
         _ => Strings.UpdatesNotCheckedYet,
     };
 
@@ -287,13 +292,13 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         _ => null,
     };
 
-    /// <summary>When a quit installs the ready update, or that only Update now does, from what <see cref="MayInstallAtQuit"/> reads.</summary>
+    /// <summary>When a quit installs the ready update, or empty while only Update now does, from what <see cref="MayInstallAtQuit"/> reads.</summary>
     private string InstallsWhen => QuitInstall() switch
     {
-        { Possible: false } => Strings.ItInstallsWhenYouChooseUpdateNow,
-        { Confirmed: false } => Strings.ItInstallsWhenYouQuitKeypasteAfterTheNextCheck,
+        { Possible: false } => string.Empty,
+        { Confirmed: false } => Strings.InstallsWhenYouQuitAfterTheNextCheck,
         { From: var from } when from > _clock.GetUtcNow() => UseText.InstallsAfter(from, _clock.GetUtcNow()),
-        _ => Strings.ItInstallsWhenYouQuitKeypaste,
+        _ => Strings.InstallsWhenYouQuit,
     };
 
     /// <summary>

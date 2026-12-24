@@ -169,11 +169,16 @@
   <!-- A shown secret is in the monospace wherever it is, so 0 never reads as O nor I as l, while its dots keep their row's face. A note reads as words. -->
   <Style Selector=":is(ctl|RevealedValue)">
     <Setter Property="ShownFontFamily" Value="{DynamicResource KpMono}" />
+    <Setter Property="ShownFontSize" Value="{StaticResource KpFontSizeMono}" />
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeMask}" />
     <Setter Property="MaskBrush" Value="{DynamicResource KpMuted}" />
     <Setter Property="MaskSpacing" Value="{StaticResource KpLetterSpacingMask}" />
     <Setter Property="DigitBrush" Value="{DynamicResource KpRevealDigit}" />
     <Setter Property="SymbolBrush" Value="{DynamicResource KpRevealSymbol}" />
+  </Style>
+  <!-- Its editor draws the shown value while it has the keyboard, at the same size. -->
+  <Style Selector="ctl|MaskedInput:editing-reveal /template/ ctl|SecretEditor#PART_Editor">
+    <Setter Property="FontSize" Value="{StaticResource KpFontSizeMono}" />
   </Style>
   <Style Selector="ctl|RevealedValue.note">
     <Setter Property="ShownFontFamily" Value="{x:Null}" />
@@ -335,6 +340,11 @@
   <Style Selector="StackPanel.cell-lines">
     <Setter Property="Spacing" Value="{StaticResource KpCellLinesGap}" />
     <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.cell-lines > ProgressBar.thin">
+    <Setter Property="Width" Value="{StaticResource KpCellProgressWidth}" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="Margin" Value="{StaticResource KpCellProgressMargin}" />
   </Style>
   <Style Selector=":is(TextBlock).cell-note">
     <Setter Property="FontSize" Value="{StaticResource KpFontSizeLabel}" />

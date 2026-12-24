@@ -824,15 +824,14 @@
   <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
   <data name="OpenKeypasteCom" xml:space="preserve"><value>Open keypaste.com</value></data>
   <data name="UpdatedToValue" xml:space="preserve"><value>Updated to {0}.</value></data>
-  <data name="ItInstallsWhenYouQuitKeypaste" xml:space="preserve"><value>It installs when you quit keypaste.</value></data>
-  <data name="ItInstallsWhenYouQuitKeypasteFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {0}.</value></data>
-  <data name="ItInstallsWhenYouQuitKeypasteTodayFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {0} today.</value></data>
-  <data name="ItInstallsWhenYouQuitKeypasteTomorrowFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {0} tomorrow.</value></data>
-  <data name="ItInstallsWhenYouQuitKeypasteOnDayFromValue" xml:space="preserve"><value>It installs when you quit keypaste after {1} on {0}.</value></data>
-  <data name="ItInstallsWhenYouQuitKeypasteAfterTheNextCheck" xml:space="preserve"><value>It installs when you quit keypaste, once a check confirms dl.keypaste.com still offers it.</value></data>
+  <data name="InstallsWhenYouQuit" xml:space="preserve"><value>Installs when you quit.</value></data>
+  <data name="InstallsWhenYouQuitFromValue" xml:space="preserve"><value>Installs when you quit, after {0}.</value></data>
+  <data name="InstallsWhenYouQuitTodayFromValue" xml:space="preserve"><value>Installs when you quit, after {0} today.</value></data>
+  <data name="InstallsWhenYouQuitTomorrowFromValue" xml:space="preserve"><value>Installs when you quit, after {0} tomorrow.</value></data>
+  <data name="InstallsWhenYouQuitOnDayFromValue" xml:space="preserve"><value>Installs when you quit, after {1} on {0}.</value></data>
+  <data name="InstallsWhenYouQuitAfterTheNextCheck" xml:space="preserve"><value>Installs when you quit, once a check confirms dl.keypaste.com still offers it.</value></data>
   <data name="ANewerKeypasteValueIsReadyInstead" xml:space="preserve"><value>A newer keypaste, {0}, came out and is ready instead.</value></data>
   <data name="InstallUpdatesNeedsChecks" xml:space="preserve"><value>Needs Check for updates automatically.</value></data>
-  <data name="ItInstallsWhenYouChooseUpdateNow" xml:space="preserve"><value>It installs when you choose Update now.</value></data>
   <data name="CheckForUpdatesNow" xml:space="preserve"><value>Check for updates now</value></data>
   <data name="UpdateToValue" xml:space="preserve"><value>Update to {0}</value></data>
   <data name="KeypasteVersionValue" xml:space="preserve"><value>keypaste {0}</value></data>
@@ -847,20 +846,20 @@
   <data name="ValueInstalledThisCopy" xml:space="preserve"><value>{0} installed this copy, so {0} updates it. To update, run:</value></data>
   <data name="CheckingForUpdates" xml:space="preserve"><value>Checking for updates…</value></data>
   <data name="KeypasteIsUpToDate" xml:space="preserve"><value>keypaste is up to date.</value></data>
-  <data name="UpdateCheckFailed" xml:space="preserve"><value>Couldn't reach dl.keypaste.com. Check your connection, then choose Check now.</value></data>
+  <data name="UpdateCheckFailed" xml:space="preserve"><value>Couldn't reach dl.keypaste.com. Check your connection, then choose Check for updates.</value></data>
   <data name="KeypasteValueIsAvailable" xml:space="preserve"><value>keypaste {0} is available.</value></data>
   <data name="DownloadingKeypasteValue" xml:space="preserve"><value>Downloading keypaste {0}…</value></data>
   <data name="VerifyingKeypasteValue" xml:space="preserve"><value>Checking keypaste {0}'s checksum and signature…</value></data>
   <data name="RestartingKeypaste" xml:space="preserve"><value>Restarting keypaste…</value></data>
   <data name="UpdatesNotCheckedYet" xml:space="preserve"><value>Not checked yet.</value></data>
   <data name="UpdateRefusedUnreachable" xml:space="preserve"><value>The download didn't finish, so nothing changed. Check your connection, then try again.</value></data>
-  <data name="UpdateRefusedChecksum" xml:space="preserve"><value>The download doesn't match the release's published checksum, so nothing changed. Try again later, or download keypaste from keypaste.com.</value></data>
-  <data name="UpdateRefusedSignature" xml:space="preserve"><value>The download isn't intact, signed keypaste code, so nothing changed. Download keypaste from keypaste.com instead.</value></data>
-  <data name="UpdateRefusedPublisher" xml:space="preserve"><value>The download is signed by someone other than keypaste's developer, so nothing changed. Download keypaste from keypaste.com instead.</value></data>
-  <data name="UpdateRefusedUnsignedCopy" xml:space="preserve"><value>This copy of keypaste isn't signed, so it can't confirm who signed the update. Download keypaste from keypaste.com instead.</value></data>
-  <data name="UpdateRefusedNotarization" xml:space="preserve"><value>Apple hasn't notarized the download, so nothing changed. Download keypaste from keypaste.com instead.</value></data>
-  <data name="UpdateRefusedNotNewer" xml:space="preserve"><value>The download isn't a newer keypaste, so nothing changed.</value></data>
-  <data name="UpdateRefusedNoLongerOffered" xml:space="preserve"><value>keypaste no longer offers this update, so nothing changed. Check for updates again.</value></data>
+  <data name="UpdateRefusedChecksum" xml:space="preserve"><value>The download wasn't intact. Nothing changed.</value></data>
+  <data name="UpdateRefusedSignature" xml:space="preserve"><value>The download isn't signed keypaste code. Nothing changed.</value></data>
+  <data name="UpdateRefusedPublisher" xml:space="preserve"><value>The download is signed by someone other than keypaste's developer. Nothing changed.</value></data>
+  <data name="UpdateRefusedUnsignedCopy" xml:space="preserve"><value>This copy of keypaste isn't signed, so it can't confirm who signed the update. Nothing changed.</value></data>
+  <data name="UpdateRefusedNotarization" xml:space="preserve"><value>Apple hasn't notarized the download. Nothing changed.</value></data>
+  <data name="UpdateRefusedNotNewer" xml:space="preserve"><value>The download isn't a newer keypaste. Nothing changed.</value></data>
+  <data name="UpdateRefusedNoLongerOffered" xml:space="preserve"><value>keypaste no longer offers this update. Nothing changed. Check for updates again.</value></data>
   <data name="UpdateRefusedCannotReplace" xml:space="preserve"><value>keypaste can't write to the folder it's installed in, so nothing changed. Move keypaste to a folder you can write to, or download the update from keypaste.com.</value></data>
   <data name="UpdateRefusedNeedsAdministrator" xml:space="preserve"><value>This account can't change keypaste where it's installed, so updating needs an administrator. Ask an administrator to update keypaste, or download it from keypaste.com and drag it to Applications, entering an administrator's name and password when asked.</value></data>
   <data name="OneStage" xml:space="preserve"><value>1 stage</value></data>

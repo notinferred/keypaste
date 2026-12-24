@@ -19,10 +19,11 @@ namespace Keypaste.Desktop.Tests.Rendering;
 /// <param name="Shades">How strongly a shown value's letters, digits and symbols stand off their ground, where they take colours of their own; null for one ink.</param>
 /// <param name="MaskSpacing">The tracking of a mask's dots, which a value's letters don't take.</param>
 /// <param name="MaskTypeface">The face of a mask's dots, where a shown value takes another; null for the same.</param>
-internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null, double MaskSpacing = 0, Typeface? MaskTypeface = null)
+/// <param name="MaskSize">The size of a mask's dots, where a shown value takes another; null for the same.</param>
+internal readonly record struct TextStyle(Typeface Typeface, double Size, double LetterSpacing = 0, RunShades? Shades = null, double MaskSpacing = 0, Typeface? MaskTypeface = null, double? MaskSize = null)
 {
     /// <summary>The style <see cref="RevealedValue"/> draws its value and its dots in, with how far each of its value's runs stands off the ground under it.</summary>
-    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.ShownFontFamily ?? cell.FontFamily), cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing, MaskTypeface: new Typeface(cell.FontFamily));
+    internal static TextStyle Of(RevealedValue cell) => new(new Typeface(cell.ShownFontFamily ?? cell.FontFamily), cell.ShownFontSize ?? cell.FontSize, Shades: RunShades.Of(cell), MaskSpacing: cell.MaskSpacing, MaskTypeface: new Typeface(cell.FontFamily), MaskSize: cell.FontSize);
 
     /// <summary>The style <see cref="SecretEditor"/> draws what is typed in: its value with how far each of its runs stands off the ground under it, or its dots the mask's spacing apart.</summary>
     internal static TextStyle Of(SecretEditor editor) => new(new Typeface(editor.FontFamily), editor.FontSize, Shades: RunShades.Of(editor), MaskSpacing: editor.MaskSpacing);
@@ -360,14 +361,16 @@ internal sealed class DrawnFrame
         internal static Reference Of(string text, TextStyle style, double scaling)
         {
             // FormattedText has no letter spacing, so a tracked heading, and a mask's tracked dots, are laid out as a TextBlock lays them out.
-            var (spacing, typeface) = text.Length > 0 && text.All(character => character == '•') ? (style.MaskSpacing, style.MaskTypeface ?? style.Typeface) : (style.LetterSpacing, style.Typeface);
-            using var tracked = spacing == 0 ? null : new TextLayout(text, typeface, style.Size, Brushes.Black, letterSpacing: spacing);
+            var (spacing, typeface, fontSize) = text.Length > 0 && text.All(character => character == '•')
+                ? (style.MaskSpacing, style.MaskTypeface ?? style.Typeface, style.MaskSize ?? style.Size)
+                : (style.LetterSpacing, style.Typeface, style.Size);
+            using var tracked = spacing == 0 ? null : new TextLayout(text, typeface, fontSize, Brushes.Black, letterSpacing: spacing);
             var layout = new FormattedText(
                 text,
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
                 typeface,
-                style.Size,
+                fontSize,
                 style.Shades?.Letters ?? Brushes.Black);
 
             // A shown value's runs are coloured as the cell colours them; its dots never are.
