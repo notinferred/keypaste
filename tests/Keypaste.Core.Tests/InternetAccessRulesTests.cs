@@ -25,6 +25,20 @@ public sealed partial class InternetAccessRulesTests
     public void A_transport_given_in_place_of_the_internet_is_held_too(string file, string held) =>
         Assert.Contains(held, Sources().Single(source => source.Path == file).Text, StringComparison.Ordinal);
 
+    /// <summary>The icon library is asked by itself, unlike what a person presses, so only the program people run is composed with it.</summary>
+    [Fact]
+    public void Only_the_shipped_program_asks_the_icon_library_itself()
+    {
+        Assert.Equal(["src/Keypaste.Desktop/Program.cs"], Naming(Sources(), "SiteIcons.FromLibrary"));
+        Assert.Equal(["src/Keypaste.Desktop/SiteIcons.cs"], Naming(Sources(), "SiteIconClient.Library"));
+
+        // The driver's launch --online starts only behind a listener on this computer.
+        var tests = Sources("tests").Where(source => source.Path != "tests/Keypaste.Core.Tests/InternetAccessRulesTests.cs").ToList();
+        Assert.Equal(["tests/Keypaste.AppDriver/AppLaunch.cs"], Naming(tests, "SiteIcons.FromLibrary"));
+        Assert.Empty(Naming(tests, "SiteIconClient.Library"));
+        Assert.Empty(Naming(tests, "https://icons.notinferred.com/"));
+    }
+
     [Theory]
     [InlineData("using var http = new HttpClient();")]
     [InlineData("HttpClient http = new();")]

@@ -405,6 +405,9 @@ internal sealed partial class App : Application, IDisposable
     /// <summary>The running copy's updater, given keypaste's home; Core's when <c>Program</c> starts the app, none unless a test gives one, so no test reaches dl.keypaste.com.</summary>
     internal Func<string, InternetAccess, IAppUpdater?>? UpdaterFor { get; init; }
 
+    /// <summary>The websites' icons an unlocked vault shows; the icon library's when <c>Program</c> starts the app, none unless a test gives them, so no test reaches icons.notinferred.com.</summary>
+    internal Func<DesktopPreferences, TimeProvider, Action<Action>, SiteIcons>? SiteIconsFor { get; init; }
+
     /// <summary>How the running copy was installed, which Settings names when it can't update itself; Core's when <c>Program</c> starts the app.</summary>
     internal Func<InstallRoute>? RouteFor { get; init; }
 
@@ -1478,6 +1481,7 @@ internal sealed partial class App : Application, IDisposable
             }
 
             _tray?.Refresh();
+            _shell?.SiteIcons?.Forget();
 
             // A card left up to say its request expired goes with the lock, as the requests still asking did.
             vaults.Turns.DismissHeld();
@@ -1809,6 +1813,7 @@ internal sealed partial class App : Application, IDisposable
         {
             CaptureWarning = _captureWarning,
             ShareTransport = ShareTransport,
+            SiteIcons = SiteIconsFor?.Invoke(_preferences!, Clock, action => Dispatcher.UIThread.Post(action)),
             CalmMoment = _notifications is { } notifications ? new CalmPermission(notifications, () => _vaults?.IsAsking == true).Offer : null,
             LoginItem = LoginItemFor(),
             CliLink = CliLinkFor(),

@@ -52,8 +52,8 @@ namespace Keypaste.AppDriver;
 /// throws on the UI thread an exception whose message and inner exception's message hold the text; and
 /// <c>unobserved &lt;text&gt;</c> drops a task that failed with that text and collects it, printing <c>collected</c>.
 /// <c>online</c> prints <c>online crash-sender=running|stopped update-schedule=on|off updater=yes|no</c>, and <c>check now</c>
-/// presses Settings' Check now, printing <c>checked</c>; <c>launch --online</c> gives the app Core's own updater,
-/// as the shipped program does, and starts only where <c>HTTPS_PROXY</c> names a listener on this computer.
+/// presses Settings' Check now, printing <c>checked</c>; <c>launch --online</c> gives the app Core's own updater and
+/// the icon library, as the shipped program does, and starts only where <c>HTTPS_PROXY</c> names a listener on this computer.
 /// Nothing in the shipped app can do the last two. <c>ping</c> prints <c>pong</c> from the UI thread at background
 /// priority, so every line the work already queued there at normal priority prints comes first. The clipboard prints
 /// <c>clipboard set</c> and <c>clipboard cleared</c> as the app writes and clears a secret on it.
@@ -98,13 +98,29 @@ internal static class AppLaunch
             Preferences = preferences,
             Crashes = crashes,
             UpdaterFor = online ? RealUpdater : null,
+            SiteIconsFor = online ? Desktop.SiteIcons.FromLibrary : null,
             Notifications = new NoSystemNotifications(),
             Clipboards = window => new WatchedClipboard(new AvaloniaClipboard(window)),
         })
             .UseSkia()
             .WithBundledFonts()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-            .AfterSetup(builder => Dispatcher.UIThread.Post(() => Watch((Desktop.App)builder.Instance!)));
+            .AfterSetup(builder => Dispatcher.UIThread.Post(() =>
+            {
+                Watch((Desktop.App)builder.Instance!);
+
+                if (online)
+                {
+                    // A headless window draws only when told, and an item's website is asked for once its row is laid out.
+                    DispatcherTimer.Run(
+                        () =>
+                        {
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                            return true;
+                        },
+                        TimeSpan.FromMilliseconds(50));
+                }
+            }));
 
     private static void Watch(Desktop.App app)
     {

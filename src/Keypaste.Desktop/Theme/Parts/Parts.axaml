@@ -324,7 +324,7 @@
     </Style>
   </ControlTheme>
 
-  <!-- An item's kind on its tile. List rows show the same icon without a tile. -->
+  <!-- An item's website's icon, else its kind's, on its tile. List rows show the same icon without a tile. -->
   <ControlTheme x:Key="{x:Type ctl:IconTile}" TargetType="ctl:IconTile">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
@@ -332,7 +332,7 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-          <ctl:KpIcon HorizontalAlignment="Center" Icon="{TemplateBinding Icon}" Size="{TemplateBinding Size}" />
+          <ctl:KpIcon HorizontalAlignment="Center" Icon="{TemplateBinding Icon}" Data="{TemplateBinding SiteIcon}" IsFilled="{TemplateBinding SiteIcon, Converter={x:Static ObjectConverters.IsNotNull}}" Size="{TemplateBinding Size}" />
         </Border>
       </ControlTemplate>
     </Setter>
@@ -343,6 +343,13 @@
       <Setter Property="Background" Value="{DynamicResource KpSel}" />
       <Setter Property="Foreground" Value="{DynamicResource KpAccent}" />
       <Setter Property="Size" Value="{DynamicResource KpTileIconSize}" />
+    </Style>
+    <!-- A website's icon is drawn in the text's colour, in a chosen row too, on a plain tile. -->
+    <Style Selector="^:site /template/ ctl|KpIcon">
+      <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+    </Style>
+    <Style Selector="^:site:not(.row-kind)">
+      <Setter Property="Background" Value="{DynamicResource KpFillControl}" />
     </Style>
     <Style Selector="^.start">
       <Setter Property="Width" Value="{DynamicResource KpStartTileSize}" />

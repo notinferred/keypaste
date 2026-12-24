@@ -66,7 +66,7 @@ internal sealed class RenderedShell : IDisposable
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Action<Vault>? seedSecond = null)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -84,7 +84,9 @@ internal sealed class RenderedShell : IDisposable
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);
 
-        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory);
+        // One preferences for the session, the shell and the shortcut, as the app composes them, so a choice in Settings reaches each.
+        var preferences = new DesktopPreferences(_directory);
+        Session = secondVault is null ? new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start)) { Internet = preferences.Internet } : new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: _directory) { Internet = preferences.Internet };
         var second = secondVault is null ? null : OpenSecond(secondVault, seedSecond);
 
         using (var master = TempVault.Secret(Master))
@@ -104,11 +106,9 @@ internal sealed class RenderedShell : IDisposable
 #pragma warning disable CA2000 // The search shortcut owns the system's chord.
         var system = new FakeGlobalShortcut();
         system.Taken.Add(GlobalChord.Default(OperatingSystem.IsMacOS()));
-        // One preferences for the shell and the shortcut, as the app composes them, so a choice in Settings reaches the shortcut.
-        var preferences = new DesktopPreferences(_directory);
         _search = new SearchShortcut(system, preferences, () => { });
 #pragma warning restore CA2000
-        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null) };
+        _shell = new ShellViewModel(Session, _directory, null, clipboard: Clipboard, clock: Clock, preferences: preferences, picker: picker) { Crashes = _crashes, Vaults = _vaults, GlobalSearch = _search, ComputerRemoval = computerRemoval ?? (() => null), SiteIcons = siteIcons?.Invoke(preferences) };
         _shortcuts = App.Bind(Window, Session, () => _unlock, () => _shell);
         Root.Content = new ShellView { DataContext = _shell, Commands = _shortcuts.Commands };
         Session.Locked += OnLocked;

@@ -40,9 +40,13 @@ internal sealed class KpIcon : Control
     internal static readonly StyledProperty<IBrush?> ForegroundProperty =
         TextElement.ForegroundProperty.AddOwner<KpIcon>();
 
+    /// <summary>Whether <see cref="Data"/> is filled, as a website's mark is, and kept inside the grid, rather than stroked.</summary>
+    internal static readonly StyledProperty<bool> IsFilledProperty =
+        AvaloniaProperty.Register<KpIcon, bool>(nameof(IsFilled));
+
     static KpIcon()
     {
-        AffectsRender<KpIcon>(DataProperty, IconProperty, SizeProperty, StrokeThicknessProperty, ForegroundProperty);
+        AffectsRender<KpIcon>(DataProperty, IconProperty, SizeProperty, StrokeThicknessProperty, ForegroundProperty, IsFilledProperty);
         AffectsMeasure<KpIcon>(SizeProperty);
         IconProperty.Changed.AddClassHandler<KpIcon>((icon, _) => icon.InvalidateMirrorTransform());
     }
@@ -71,6 +75,12 @@ internal sealed class KpIcon : Control
         set => SetValue(StrokeThicknessProperty, value);
     }
 
+    internal bool IsFilled
+    {
+        get => GetValue(IsFilledProperty);
+        set => SetValue(IsFilledProperty, value);
+    }
+
     internal IBrush? Foreground
     {
         get => GetValue(ForegroundProperty);
@@ -97,7 +107,17 @@ internal sealed class KpIcon : Control
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offset.X, offset.Y)))
         {
-            context.DrawGeometry(null, pen, data);
+            if (IsFilled)
+            {
+                using (context.PushClip(new Rect(0, 0, _grid, _grid)))
+                {
+                    context.DrawGeometry(brush, null, data);
+                }
+            }
+            else
+            {
+                context.DrawGeometry(null, pen, data);
+            }
         }
     }
 

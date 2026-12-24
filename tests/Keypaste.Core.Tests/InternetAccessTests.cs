@@ -2,6 +2,7 @@ using System.Net;
 using Keypaste.Core.CrashReports;
 using Keypaste.Core.Home;
 using Keypaste.Core.Online;
+using Keypaste.Core.SiteIcons;
 using Keypaste.Core.Updates;
 using Xunit;
 
@@ -18,7 +19,7 @@ public sealed class InternetAccessTests : IDisposable
     public void Dispose() => Directory.Delete(_home, recursive: true);
 
     /// <summary>Every client's transport, over a real listener on this computer that would see a connection.</summary>
-    public static TheoryData<string> Clients => new("share", "crash", "update");
+    public static TheoryData<string> Clients => new("share", "crash", "update", "icons");
 
     [Theory]
     [MemberData(nameof(Clients))]
@@ -153,6 +154,7 @@ public sealed class InternetAccessTests : IDisposable
     {
         "share" => ShareClient.CreateTransport(internet),
         "crash" => CrashSender.CreateTransport(internet),
+        "icons" => SiteIconClient.CreateTransport(internet),
         _ => UpdateClient.CreateTransport(internet),
     };
 

@@ -1642,6 +1642,9 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         return new AccountSignIn(client, new AccountStore(home), clock);
     }
 
+    /// <summary>The websites' icons for the items on screen, forgotten at any vault's lock; null where nothing is asked.</summary>
+    internal SiteIcons? SiteIcons { get; init; }
+
     /// <summary>A transport to keypaste's services, for the caller to dispose.</summary>
     /// <param name="internet">The app's way to the internet.</param>
     /// <param name="given">A transport to send over in place of the internet, which stays its owner's; none outside a test.</param>
@@ -2813,6 +2816,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Authority.PairingsChanged -= OnSetUpChanged;
         }
 
+        SiteIcons?.Dispose();
         Recommendations.Dispose();
         DisposeFinder();
 

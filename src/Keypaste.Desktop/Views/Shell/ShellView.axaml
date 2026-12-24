@@ -27,6 +27,7 @@
              x:Class="Keypaste.Desktop.Views.Shell.ShellView"
              x:DataType="shellvm:ShellViewModel"
              ctl:CopyableValue.Clipboard="{Binding Clipboard}"
+             ctl:IconTile.SiteIcons="{Binding SiteIcons}"
              Background="Transparent">
 
   <UserControl.Resources>
