@@ -27,6 +27,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.ViewModels.Vaults;
 using Xunit;
+using ItemPlace = Keypaste.Desktop.ViewModels.Shell.ItemPlace;
 
 namespace Keypaste.Desktop.Tests.Session;
 

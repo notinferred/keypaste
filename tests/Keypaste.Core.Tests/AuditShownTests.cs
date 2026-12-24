@@ -264,7 +264,7 @@ public sealed class AuditShownTests : IDisposable
 
         var answered = Read()[1];
         Assert.Equal((search.Request, null, 1), (answered.Request, answered.Shown, answered.Answered!.Count));
-        Assert.Equal([Names(2)[1].Name.Uuid], answered.Answered.Items);
+        Assert.Equal([Names(2)[1].Name.Uuid!], answered.Answered.Items);
 
         Assert.Equal(AuditCompactionOutcome.Compacted, Compact().Outcome);
         Assert.Equal([new AuditFoldCount(AuditTools.Find, AuditDecision.Granted, 2, 5)], Assert.Single(Read(), entry => entry.Summary is not null).Summary!.Counts);
@@ -279,7 +279,7 @@ public sealed class AuditShownTests : IDisposable
         var found = new FoundAccess(new IndexedEntry(names[0], ItemKind.None, null, null), [new AccessLink(names[1].Name, "example.com", [])]);
 
         Assert.Equal(2, RequestRecords.Found(_client, new AccessQuery("a"), [found], ["**"], null, _vault).Shown!.Count);
-        Assert.Equal([names[0].Name.Uuid], RequestRecords.Found(_client, new AccessQuery("a"), [found with { IsTooLarge = true }], ["**"], null, _vault).Shown!.Items);
+        Assert.Equal([names[0].Name.Uuid!], RequestRecords.Found(_client, new AccessQuery("a"), [found with { IsTooLarge = true }], ["**"], null, _vault).Shown!.Items);
     }
 
     [Theory]
