@@ -574,7 +574,7 @@
   <Style Selector="Border.field-picker">
     <Setter Property="Width" Value="{StaticResource KpFieldPickerWidth}" />
   </Style>
-  <Style Selector="Border.field-picker > StackPanel > StackPanel.picker-note">
+  <Style Selector=":is(Control).picker-note">
     <Setter Property="Margin" Value="{StaticResource KpPickerNoteMargin}" />
   </Style>
   <!-- Move to…: its query, the folders as menu rows, a divider and New folder…. -->

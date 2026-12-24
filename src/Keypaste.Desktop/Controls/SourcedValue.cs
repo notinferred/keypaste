@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 
 namespace Keypaste.Desktop.Controls;
 
@@ -79,6 +80,15 @@ internal sealed class SourcedValue : Panel
     // Unseen rather than gone, so a screen reader still finds it.
     private void GiveWay(bool gives)
     {
+        if (gives && Source.IsHitTestVisible)
+        {
+            // The row or the source may be telling where the value is from, over the value now shown.
+            foreach (var told in Source.GetVisualDescendants().Prepend(Source).Concat(this.GetVisualAncestors().TakeWhile(part => part is not FieldRow)).OfType<Control>().Where(ToolTip.GetIsOpen))
+            {
+                ToolTip.SetIsOpen(told, false);
+            }
+        }
+
         Source.Opacity = gives ? 0 : 1;
         Source.IsHitTestVisible = !gives;
     }
