@@ -42,7 +42,7 @@ internal sealed record GuessedField(EntryName Entry, string EntryUuid, string Fi
 
             foreach (var field in fields.Where(field => field.IsTypeGuessed && field.Type is not null))
             {
-                var type = FieldTypes.OfRequest(field.Name, entry.Kind, field.Type, field.IsProtected);
+                var type = FieldTypes.OfCustom(field.Name, entry.Kind, field.Type, field.IsProtected);
                 List<string?> allowed = [.. agents.Where(agent => rules.Decide(agent, entry.Uuid, field.Name, type, projects).Rule == AccessRule.Allow)];
 
                 if (allowed.Count > 0)

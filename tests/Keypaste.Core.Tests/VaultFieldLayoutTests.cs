@@ -374,7 +374,7 @@ public sealed class VaultFieldLayoutTests : IDisposable
         Assert.Equal(new EntryField("Region", false, false) { Type = type, IsMarkedHidden = type == FieldType.Note }, vault.Fields(_stripe)!.Single(field => field.Name == "Region"));
     }
 
-    /// <summary>Only an attachment is a File, so a text field stored as one is a Secret; opening leaves the file as it was, and the item's next edit writes the type it counts as.</summary>
+    /// <summary>Only an attachment is a File, so a text field stored as one is a Secret; opening it or adding a tag leaves that type stored, and an edit of its fields writes the one it counts as.</summary>
     [Fact]
     public void A_text_field_stored_as_a_file_is_a_Secret_and_opening_writes_nothing()
     {
@@ -392,6 +392,14 @@ public sealed class VaultFieldLayoutTests : IDisposable
         }
 
         Assert.Equal(before, File.ReadAllBytes(path));
+
+        using (var vault = ClaimedVault.Open(path, _master))
+        {
+            Assert.True(vault.AddTag(_stripe, "eu"));
+            vault.Save();
+        }
+
+        Assert.Equal(stored, LayoutIn(path));
 
         using (var vault = ClaimedVault.Open(path, _master))
         {

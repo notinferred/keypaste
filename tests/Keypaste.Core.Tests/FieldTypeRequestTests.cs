@@ -447,6 +447,35 @@ public sealed class FieldTypeRequestTests : IDisposable
         Assert.EndsWith($"; attachment {_key} [file: the value]", line.GetProperty("reason").GetString(), StringComparison.Ordinal);
     }
 
+    /// <summary>An agent's word <c>attachment</c> means a real attachment, never a text field an item holds under that name, whatever the field's type.</summary>
+    [Theory]
+    [InlineData(FieldType.Secret)]
+    [InlineData(FieldType.PrivateKey)]
+    public async Task An_attachment_request_never_reaches_a_text_field_called_attachment(FieldType type)
+    {
+        const string text = "SENTINEL-NAMED-ATTACHMENT-TEXT";
+        var both = new EntryName("work", "both");
+        var alone = new EntryName("work", "text alone");
+        foreach (var item in new[] { both, alone })
+        {
+            _vault.CreateEntry(new VaultEntry { GroupPath = item.GroupPath, Title = item.Title }, [new FieldWrite(CredentialFields.Attachment, text, Protect: true, type)], []);
+        }
+
+        Assert.True(_vault.AddAttachment(both, CredentialFields.Attachment, new MemoryStream(_keyBytes), out _));
+        _vault.Save();
+        _rules.Rules = AgentRules.Defaults.Setting(Every(FieldType.File), AccessRule.Allow, confirmed: true);
+        _channel.Answer = ApprovalAnswer.ApprovedOnce;
+
+        var given = await RequestAttachmentAsync("work/both", CredentialFields.Attachment);
+        var missing = await RequestAttachmentAsync("work/text alone", CredentialFields.Attachment);
+        var unnamed = await RequestAsync("work/both", CredentialFields.Attachment);
+
+        Assert.Equal((AuditMethod.Allowed, Convert.ToBase64String(_keyBytes)), (given.Method, given.Value));
+        Assert.Equal((AuditDecision.Denied, null), (missing.Decision, missing.Value));
+        Assert.Equal((AuditDecision.Denied, null), (unnamed.Decision, unnamed.Value));
+        Assert.DoesNotContain(text, string.Join('\n', _log.Lines().Select(line => line.ToString())), StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task An_attachment_is_released_unasked_under_Allow_and_refused_unasked_under_Block()
     {

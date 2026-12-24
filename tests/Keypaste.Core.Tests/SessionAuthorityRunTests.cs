@@ -162,6 +162,32 @@ public sealed class SessionAuthorityRunTests : IDisposable
         Assert.Equal(1, _fixture.Channel.Asked);
     }
 
+    /// <summary>A text variable called <c>attachment</c> or <c>totp</c> is decided by its own type, not by what an agent's request means by the word.</summary>
+    [Theory]
+    [InlineData(CredentialFields.Attachment, FieldType.File)]
+    [InlineData(CredentialFields.Totp, FieldType.OneTimeCode)]
+    public async Task ATextVariableNamedLikeARequestWord_IsDecidedByItsOwnType(string word, FieldType meant)
+    {
+        const string text = "SENTINEL-RUN-NAMED-TEXT";
+        _vault.CreateEntry(
+            new VaultEntry { GroupPath = "env/acme-files", Title = word },
+            [new FieldWrite(word, text, Protect: true, FieldType.Secret)],
+            ["env:words"]);
+        _vault.Save();
+        _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
+        await using var owner = StartOwner(vaultSource: true);
+        await using var client = await AttachedAsync(owner);
+
+        _fixture.Rules.Rules = Runs.Ruling(meant, AccessRule.Block);
+        var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
+        _fixture.Rules.Rules = Runs.Ruling(FieldType.Secret, AccessRule.Block);
+        var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);
+
+        Assert.Equal([new EnvVariable(word, text)], released!.Set.Variables);
+        AssertNothingReleased(blocked);
+        Assert.Equal(AuditMethod.Blocked, blocked!.Method);
+    }
+
     [Fact]
     public async Task ATaggedField_IsNamedByItsEntryAndField()
     {

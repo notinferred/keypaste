@@ -54,13 +54,14 @@ internal sealed class TypeLedger
     /// <summary>The type that decides a custom field on a path no agent rule decides, seeing it as it goes.</summary>
     /// <param name="item">The item's UUID as hex, or null when it has none, which is decided as stored.</param>
     /// <param name="field">The field's name.</param>
-    /// <param name="type">The type its name, kind and stored type give it (<see cref="FieldTypes.OfRequest"/>).</param>
+    /// <param name="type">The type its name, kind and stored type give it (<see cref="FieldTypes.OfCustom"/>).</param>
     /// <returns>The stricter of it and the type recorded; with none recorded and no room left for records, at least a Secret.</returns>
     internal FieldType Effective(string? item, string field, FieldType type)
     {
         ArgumentNullException.ThrowIfNull(field);
 
-        if (item is null)
+        // A record is kept by name, so one of a custom field called username would decide the item's own username.
+        if (item is null || CredentialFields.IsStandard(field))
         {
             return type;
         }

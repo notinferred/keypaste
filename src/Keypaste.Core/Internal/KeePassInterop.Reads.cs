@@ -411,8 +411,8 @@ internal sealed partial class KeePassInterop
         return FieldsOf(entry).ToDictionary(
             field => field.Name,
             field => Effective is { } effective && !ReservedGroups.IsReserved(groupPath)
-                ? effective(item, field.Name, FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected))
-                : FieldTypes.OfRequest(field.Name, kind, field.Type, field.IsProtected),
+                ? effective(item, field.Name, FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected))
+                : FieldTypes.OfCustom(field.Name, kind, field.Type, field.IsProtected),
             StringComparer.Ordinal);
     }
 
