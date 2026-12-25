@@ -3,6 +3,22 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace Keypaste.Core;
 
+/// <summary>Why no private key was taken from a text.</summary>
+public enum PrivateKeyRefusal
+{
+    /// <summary>One was taken.</summary>
+    None = 0,
+
+    /// <summary>The text holds no private key, several, or one that is cut short or damaged.</summary>
+    NotOneWholeKey = 1,
+
+    /// <summary>It holds one whose lines run together or whose line breaks are written as <c>\n</c>, which no program reads as a key.</summary>
+    LacksLineBreaks = 2,
+
+    /// <summary>It holds one of a kind keypaste doesn't know, so whether it is whole can't be told.</summary>
+    UnknownKind = 3,
+}
+
 /// <summary>What a pasted text or a file holds of a key or a certificate, and whether two of them belong together.</summary>
 public static class KeyHalves
 {
@@ -11,15 +27,18 @@ public static class KeyHalves
     private const string _privateKey = "PRIVATE KEY";
 
     /// <summary>
-    /// Only the private key a text holds, its lines as they are written, without a certificate or anything else beside it. One that asks for a
-    /// passphrase counts, though nothing in it can be read.
+    /// Only the private key a text holds, its lines as they are written, without a certificate or anything else beside it. It is
+    /// taken only when what it holds is what its first line names (<see cref="WholeKey"/>); one that asks for a passphrase counts.
     /// </summary>
     /// <param name="value">The text.</param>
     /// <param name="key">The key's PEM block, ending in one line end.</param>
-    /// <returns>Whether it holds exactly one private key.</returns>
-    public static bool TryPrivateKey(string? value, [NotNullWhen(true)] out string? key)
+    /// <param name="refusal">Why none was taken.</param>
+    /// <returns>Whether it holds exactly one private key, whole.</returns>
+    public static bool TryPrivateKey(string? value, [NotNullWhen(true)] out string? key, out PrivateKeyRefusal refusal)
     {
         key = null;
+        refusal = PrivateKeyRefusal.NotOneWholeKey;
+        string? body = null, named = null;
 
         for (var at = 0; value is not null && value.IndexOf(_begin, at, StringComparison.Ordinal) is >= 0 and var begin;)
         {
@@ -49,9 +68,25 @@ public static class KeyHalves
                     return false;
                 }
 
+                named = value[label..labelEnd];
+                body = value[(labelEnd + _dashes.Length)..end];
                 key = string.Concat(value.AsSpan(begin, at - begin), value.AsSpan(begin, at - begin).Contains('\r') ? "\r\n" : "\n");
             }
         }
+
+        if (key is null || body is null || named is null)
+        {
+            return false;
+        }
+
+        var lacksLineBreaks = body.Contains('\\', StringComparison.Ordinal) || body.AsSpan().TrimStart(" \t") is not ['\r' or '\n', ..] || body.AsSpan().TrimEnd(" \t") is not [.., '\r' or '\n'];
+        refusal = lacksLineBreaks ? PrivateKeyRefusal.LacksLineBreaks : WholeKey.Is(named, body) switch
+        {
+            true => PrivateKeyRefusal.None,
+            false => PrivateKeyRefusal.NotOneWholeKey,
+            null => PrivateKeyRefusal.UnknownKind,
+        };
+        key = refusal == PrivateKeyRefusal.None ? key : null;
 
         return key is not null;
     }
@@ -120,7 +155,8 @@ public static class KeyHalves
                     || (FieldFacts.TryReadPrivateKey(privateKey, out var facts) && written == facts.Fingerprint);
             }
 
-            return OfPublic(written) is { } other ? own.AsSpan().SequenceEqual(other) : null;
+            var others = OfPublic(written);
+            return others.Exists(other => own.AsSpan().SequenceEqual(other)) ? true : others.Count == 0 || others.Contains(null) ? null : false;
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException or ArgumentException)
         {
@@ -139,22 +175,40 @@ public static class KeyHalves
         return Imported(pem);
     }
 
-    private static byte[]? OfPublic(string written)
+    // A file of certificates may list the issuer before the one the key is for, so each of them counts.
+    private static List<byte[]?> OfPublic(string written)
     {
         if (written.Contains("-----BEGIN CERTIFICATE-----", StringComparison.Ordinal))
         {
-            using var certificate = X509Certificate2.CreateFromPem(written);
-            using var rsa = certificate.GetRSAPublicKey();
-            using var ec = certificate.GetECDsaPublicKey();
-            return rsa is not null ? OfRsa(rsa) : ec is not null ? OfEc(ec) : null;
+            X509Certificate2Collection certificates = [];
+
+            try
+            {
+                certificates.ImportFromPem(written);
+                return [.. certificates.Select(OfCertificate)];
+            }
+            finally
+            {
+                foreach (var certificate in certificates)
+                {
+                    certificate.Dispose();
+                }
+            }
         }
 
         if (written.Contains(_begin, StringComparison.Ordinal))
         {
-            return Imported(written);
+            return [Imported(written)];
         }
 
-        return written.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, var body, ..] ? Convert.FromBase64String(body) : null;
+        return written.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, var body, ..] ? [Convert.FromBase64String(body)] : [];
+    }
+
+    private static byte[]? OfCertificate(X509Certificate2 certificate)
+    {
+        using var rsa = certificate.GetRSAPublicKey();
+        using var ec = certificate.GetECDsaPublicKey();
+        return rsa is not null ? OfRsa(rsa) : ec is not null ? OfEc(ec) : null;
     }
 
     private static byte[]? Imported(string pem)

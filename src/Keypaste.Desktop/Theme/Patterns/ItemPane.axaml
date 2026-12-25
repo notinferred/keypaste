@@ -562,7 +562,8 @@
   <Style Selector="ctl|HeaderRow.expiry-line">
     <Setter Property="Spacing" Value="{StaticResource KpMarkWordsSpacing}" />
   </Style>
-  <Style Selector="Grid.expiry-date, Grid.held-type, Grid.agents-get">
+  <!-- Only beside its sign, so without one the date starts where the other facts do. -->
+  <Style Selector="Grid.expiry-date.warns, Grid.held-type, Grid.agents-get">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpMarkWordsSpacing}" />
   </Style>
   <!-- What agents get, and a type held for confirmation, under a field's value. -->

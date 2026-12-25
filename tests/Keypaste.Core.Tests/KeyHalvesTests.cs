@@ -20,13 +20,13 @@ public sealed class KeyHalvesTests : IDisposable
         var key = ec.ExportPkcs8PrivateKeyPem();
         var certificate = FieldFactsTests.DemoCertificate("a.acme.dev", DateTimeOffset.UtcNow.AddDays(30), "a.acme.dev");
 
-        Assert.True(KeyHalves.TryPrivateKey($"Bag Attributes\n{certificate}\n{key}\nthanks\n", out var taken));
+        Assert.True(KeyHalves.TryPrivateKey($"Bag Attributes\n{certificate}\n{key}\nthanks\n", out var taken, out _));
         Assert.Equal(key + "\n", taken);
-        Assert.True(KeyHalves.TryPrivateKey(FieldFactsTests.DemoOpenSshKey, out taken));
+        Assert.True(KeyHalves.TryPrivateKey(FieldFactsTests.DemoOpenSshKey, out taken, out _));
         Assert.Equal(FieldFactsTests.DemoOpenSshKey + "\n", taken);
-        Assert.True(KeyHalves.TryPrivateKey(key.ReplaceLineEndings("\r\n"), out taken));
+        Assert.True(KeyHalves.TryPrivateKey(key.ReplaceLineEndings("\r\n"), out taken, out _));
         Assert.Equal(key.ReplaceLineEndings("\r\n") + "\r\n", taken);
-        Assert.True(KeyHalves.TryPrivateKey(ec.ExportEncryptedPkcs8PrivateKeyPem("a passphrase", new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 1000)), out _));
+        Assert.True(KeyHalves.TryPrivateKey(ec.ExportEncryptedPkcs8PrivateKeyPem("a passphrase", new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 1000)), out _, out _));
     }
 
     [Theory]
@@ -38,9 +38,112 @@ public sealed class KeyHalvesTests : IDisposable
     [InlineData("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n-----BEGIN PRIVATE KEY-----\nBBBB\n-----END PRIVATE KEY-----")]
     public void No_key_half_a_key_or_two_keys_give_none(string? text)
     {
-        Assert.False(KeyHalves.TryPrivateKey(text, out var key));
+        Assert.False(KeyHalves.TryPrivateKey(text, out var key, out _));
         Assert.Null(key);
     }
+
+    /// <summary>Each kind keeps its lines as they are written, whichever system wrote them and whatever stands around them.</summary>
+    [Theory]
+    [MemberData(nameof(DemoKeys.AllKinds), MemberType = typeof(DemoKeys))]
+    public void A_whole_key_of_every_kind_is_taken(string kind)
+    {
+        var key = DemoKeys.Pem(kind);
+        Assert.True(KeyHalves.TryPrivateKey(key, out var taken, out _));
+        Assert.Equal(key + "\n", taken);
+        Assert.True(KeyHalves.TryPrivateKey(key.ReplaceLineEndings("\r\n"), out taken, out _));
+        Assert.Equal(key.ReplaceLineEndings("\r\n") + "\r\n", taken);
+        Assert.True(KeyHalves.TryPrivateKey($" \t\n  {key}  \n ", out taken, out _));
+        Assert.Equal(key + "\n", taken);
+        Assert.True(KeyHalves.TryPrivateKey(key.Replace("\n", "  \n", StringComparison.Ordinal), out _, out _));
+    }
+
+    [Theory]
+    [MemberData(nameof(DemoKeys.AllKinds), MemberType = typeof(DemoKeys))]
+    public void A_key_cut_short_is_not_taken(string kind)
+    {
+        var key = DemoKeys.Pem(kind);
+        var lines = key.Split('\n');
+
+        foreach (var cut in new[] { 1, 4, 8 })
+        {
+            Refused($"{key[..key.LastIndexOf('\n')].TrimEnd('=')[..^cut]}\n{lines[^1]}");
+        }
+
+        Refused(string.Join('\n', lines[..^1]));
+        Refused(string.Join('\n', [lines[0], lines[^1]]));
+
+        // An older encrypted key says nothing of its length, so a whole line gone from it can't be told.
+        if (kind != DemoKeys.LockedByOpenSsl && lines.Length > 4)
+        {
+            Refused(string.Join('\n', [.. lines[..^3], .. lines[^2..]]));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(DemoKeys.AllKinds), MemberType = typeof(DemoKeys))]
+    public void A_key_without_its_line_breaks_is_told_apart_and_not_taken(string kind)
+    {
+        var key = DemoKeys.Pem(kind);
+
+        foreach (var written in new[] { key.Replace("\n", "\\n", StringComparison.Ordinal), key.Replace("\n", "\\r\\n", StringComparison.Ordinal), key.Replace("\n", " ", StringComparison.Ordinal), $"{{\"private_key\": \"{key.Replace("\n", "\\n", StringComparison.Ordinal)}\\n\"}}" })
+        {
+            Assert.False(KeyHalves.TryPrivateKey(written, out var taken, out var refusal));
+            Assert.Null(taken);
+            Assert.Equal(PrivateKeyRefusal.LacksLineBreaks, refusal);
+        }
+    }
+
+    /// <summary>Every character of the key is changed in turn. Only a change inside bytes nothing can check without a passphrase, in an Ed25519 key's own secret, or in a version that may be either, goes unseen.</summary>
+    [Theory]
+    [MemberData(nameof(DemoKeys.Kinds), MemberType = typeof(DemoKeys))]
+    public void A_changed_character_is_seen_wherever_it_can_be(string kind)
+    {
+        var key = DemoKeys.Pem(kind);
+        var from = key.LastIndexOf("\n\n", StringComparison.Ordinal) is > 0 and var gap ? gap : key.IndexOf('\n', StringComparison.Ordinal);
+        var to = key.LastIndexOf('\n');
+        var whole = Convert.FromBase64String(key[from..to]);
+        var unseen = DemoKeys.Unseen(kind, whole);
+
+        for (var at = from; at < to; at++)
+        {
+            if (key[at] is '\n' or '=')
+            {
+                continue;
+            }
+
+            var changed = $"{key[..at]}{(key[at] == 'A' ? 'B' : 'A')}{key[(at + 1)..]}";
+            var held = new byte[whole.Length];
+            var isRead = Convert.TryFromBase64String(changed[from..to], held, out _);
+            var differs = Enumerable.Range(0, whole.Length).Where(index => held[index] != whole[index]).ToList();
+
+            if (!isRead || differs.Exists(index => !unseen.Contains(index)))
+            {
+                Assert.False(KeyHalves.TryPrivateKey(changed, out _, out _), $"a changed character {at} was taken");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("PRIVATE KEY", "hello, this is not a key!")]
+    [InlineData("PRIVATE KEY", "aGVsbG8sIHRoaXMgaXMgbm90IGEga2V5IQ==")]
+    [InlineData("OPENSSH PRIVATE KEY", "aGVsbG8sIHRoaXMgaXMgbm90IGEga2V5IQ==")]
+    [InlineData("RSA PRIVATE KEY", "")]
+    public void What_only_has_a_key_s_first_and_last_line_is_not_taken(string label, string body) =>
+        Refused($"-----BEGIN {label}-----\n{body}\n-----END {label}-----");
+
+    [Fact]
+    public void A_kind_keypaste_does_not_know_is_told_apart_from_a_broken_key()
+    {
+        foreach (var text in new[] { DemoKeys.OfUnknownKind, "-----BEGIN OTHER PRIVATE KEY-----\nAAAA\n-----END OTHER PRIVATE KEY-----" })
+        {
+            Assert.False(KeyHalves.TryPrivateKey(text, out _, out var refusal));
+            Assert.Equal(PrivateKeyRefusal.UnknownKind, refusal);
+        }
+    }
+
+    [Fact]
+    public void A_key_under_another_kind_s_name_is_not_taken() =>
+        Refused(DemoKeys.Pem("RSA").Replace("RSA PRIVATE", "EC PRIVATE", StringComparison.Ordinal));
 
     [Fact]
     public void A_certificate_is_taken_from_a_text_or_a_binary_file_without_a_key_beside_it()
@@ -82,6 +185,9 @@ public sealed class KeyHalvesTests : IDisposable
             Assert.True(KeyHalves.Match(rsaKey, rsa.ExportSubjectPublicKeyInfoPem()));
             Assert.False(KeyHalves.Match(rsaKey, ofEc.ExportCertificatePem()));
         }
+
+        Assert.True(KeyHalves.Match(ec.ExportPkcs8PrivateKeyPem(), ofRsa.ExportCertificatePem() + "\n" + ofEc.ExportCertificatePem()));
+        Assert.False(KeyHalves.Match(ec.ExportPkcs8PrivateKeyPem(), ofRsa.ExportCertificatePem() + "\n" + ofRsa.ExportCertificatePem()));
 
         Assert.True(FieldFacts.TryReadPrivateKey(ec.ExportPkcs8PrivateKeyPem(), out var facts));
         Assert.True(KeyHalves.Match(ec.ExportPkcs8PrivateKeyPem(), facts.Fingerprint));
@@ -134,6 +240,13 @@ public sealed class KeyHalvesTests : IDisposable
             Assert.NotEmpty(failure);
             Assert.DoesNotContain(Path.GetFileName(refused), failure, StringComparison.Ordinal);
         }
+    }
+
+    private static void Refused(string text)
+    {
+        Assert.False(KeyHalves.TryPrivateKey(text, out var key, out var refusal));
+        Assert.Null(key);
+        Assert.Equal(PrivateKeyRefusal.NotOneWholeKey, refusal);
     }
 
     private static X509Certificate2 Certificate(CertificateRequest request) => request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));

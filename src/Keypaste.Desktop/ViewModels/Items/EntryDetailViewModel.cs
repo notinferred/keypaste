@@ -2127,13 +2127,16 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// <param name="unchanged">What to say when it found nothing, or null to say the entry is gone.</param>
     /// <returns>Whether the change was saved.</returns>
     /// <remarks>The item's name is read here, on the window's thread, and handed to <paramref name="change"/>, which runs off it while the pane may close.</remarks>
-    private async Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged)
+    private Task<bool> WriteAsync(Func<Vault, EntryName, bool> change, string? unchanged) => WriteOrSayAsync(change, () => unchanged);
+
+    /// <summary>As <see cref="WriteAsync"/>, for a change whose reason to do nothing is known only once it ran.</summary>
+    private async Task<bool> WriteOrSayAsync(Func<Vault, EntryName, bool> change, Func<string?> unchanged)
     {
         var name = Name;
         var path = _entryPath;
         var write = await SavingAsync(WriteInThisUnlockAsync(vault => change(vault, name), changed => changed)).ConfigureAwait(true);
         var problem = write.Outcome == WriteOutcome.NothingToSave
-            ? unchanged ?? $"'{path}' is no longer in this vault. Choose another item."
+            ? unchanged() ?? $"'{path}' is no longer in this vault. Choose another item."
             : write.Problem("make your change again");
 
         // Said even when the pane closed meanwhile, since the change was not made; only the pane's refresh is skipped.
@@ -2156,6 +2159,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         else
         {
             ReadFieldsAndTags();
+            ReadTimes();
         }
 
         // The change is a revision now, and a list read before it would name the wrong one at every index.
@@ -2311,7 +2315,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             RemovingField = null;
 
             // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, kept ? PutBackField(Name) : null);
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, kept ? PutBackField(Name) : null, true);
         }
         else if (saidKept && !kept)
         {
@@ -2438,7 +2442,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         {
             // The kind is read again, so its rows follow the new template at once.
             Reload();
-            KindChanged?.Invoke(Name);
+            ListedFactsChanged?.Invoke(Name);
 
             // A change that moved fields from one fixed type to another is recorded, naming the fields and never a value.
             if (moves.Count > 0 && !_session.RecordKindChange(Name, choice.Kind, moves, confirmed))
@@ -2448,8 +2452,8 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
         }
     }
 
-    /// <summary>Raised once this pane has changed its item's kind, which the list draws as the row's icon.</summary>
-    internal event Action<EntryName>? KindChanged;
+    /// <summary>Raised once this pane has changed what the list shows of its item: its kind, or the certificate whose last days it counts.</summary>
+    internal event Action<EntryName>? ListedFactsChanged;
 
     private async Task ConfirmRemoveTotpAsync()
     {

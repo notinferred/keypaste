@@ -88,6 +88,27 @@ public sealed class CertificateRowTests
         Assert.Contains(shell.Window.GetVisualDescendants().OfType<BoxedTable>(), part => part.Classes.Contains("cert-facts") && part.IsEffectivelyVisible);
     });
 
+    /// <summary>With no warning beside it, the date starts where the other facts do; a certificate that names no site has no row for names.</summary>
+    [Fact]
+    public Task The_facts_line_up_and_leave_out_what_the_certificate_does_not_say() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-certificate-plain-", vault =>
+        {
+            vault.AddEntry(new VaultEntry { Title = "TLS" });
+            Assert.True(vault.SetFields(new EntryName(string.Empty, "TLS"), [new FieldWrite("Chain", FieldScreensExport.DemoCertificate("api.acme.dev", AppClock.Start.AddDays(80)), Type: FieldType.Certificate)]));
+        });
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Selected = entries.Rows.Single(row => row.Title == "TLS");
+        shell.Settle();
+
+        var table = Assert.Single(shell.Window.GetVisualDescendants().OfType<BoxedTable>(), part => part.Classes.Contains("cert-facts") && part.IsEffectivelyVisible);
+        var facts = table.GetVisualDescendants().OfType<FieldRow>().Where(fact => fact.IsEffectivelyVisible).ToArray();
+        Assert.Equal([Strings.Subject, Strings.Issuer, Strings.Expires], facts.Select(fact => fact.Label));
+        var expiry = shell.Named<TextBlock>("CertificateExpiry");
+        Assert.DoesNotContain("warn", expiry.Classes);
+        Assert.Equal(162, expiry.TranslatePoint(default, table)!.Value.X);
+    });
+
     [Fact]
     public Task An_item_that_is_only_a_certificate_reads_as_one_and_its_row_says_when_it_expires_soon() => HeadlessSession.On(() =>
     {
