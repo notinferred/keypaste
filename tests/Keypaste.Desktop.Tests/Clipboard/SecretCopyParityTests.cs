@@ -13,6 +13,7 @@ using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
+using Keypaste.Desktop.Views.Projects;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
 
@@ -428,8 +429,11 @@ public sealed class SecretCopyParityTests
             env.OpenCommand.Press(project);
             Drain();
 
-            return Window.GetVisualDescendants().OfType<CopyableValue>()
-                .Single(value => value.DataContext is EnvVariableRow row && row.Key == key).CopyButton!;
+            // A cell's buttons are there while it holds the keyboard.
+            var cell = Window.GetVisualDescendants().OfType<TableCellView>().Single(value => value.Cell is { HasValue: true } held && held.Row.Name == key);
+            cell.Focus();
+            Drain();
+            return cell.GetVisualDescendants().OfType<Button>().Single(button => button.Command == env.OpenProject!.Table.CopyCommand);
         }
 
         private Button FieldCopy(string title, string field)

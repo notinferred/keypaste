@@ -100,22 +100,19 @@ public sealed class LightDismissTests
         Assert.False(menu.IsOpen);
     });
 
-    // A popover: a pasted variable's type, in Projects.
-    private static async Task<Button> PastedTypeAsync(RenderedShell shell)
+    // A popover: which environments a project's table shows.
+    private static Button Environments(RenderedShell shell)
     {
-        var project = shell.OpenProject();
-        shell.Clipboard.Plant("API_TOKEN=sample\n");
-        await project.Paste.PasteCommand.ExecuteAsync(null);
+        shell.OpenProject();
         shell.Settle();
-        Assert.Single(project.Paste.Rows);
-        return shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("type-chip") && button.IsEffectivelyVisible);
+        return shell.Named<Button>("ChooseEnvironments");
     }
 
     [Fact]
-    public Task A_popover_closes_when_its_window_comes_back_in_front() => HeadlessSession.On(async () =>
+    public Task A_popover_closes_when_its_window_comes_back_in_front() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-activate-");
-        var type = await PastedTypeAsync(shell);
+        var type = Environments(shell);
         type.Flyout!.ShowAt(type);
         RenderedShell.Drain();
 
@@ -139,10 +136,10 @@ public sealed class LightDismissTests
     });
 
     [Fact]
-    public Task A_popover_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(async () =>
+    public Task A_popover_closes_at_a_click_elsewhere_in_the_window() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-light-dismiss-popover-");
-        var type = await PastedTypeAsync(shell);
+        var type = Environments(shell);
         type.Flyout!.ShowAt(type);
         RenderedShell.Drain();
         var popup = Popup(type.Flyout);

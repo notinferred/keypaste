@@ -1,0 +1,164 @@
+using Keypaste.Core;
+using Keypaste.Core.Projects;
+using Keypaste.Desktop.Resources;
+
+namespace Keypaste.Desktop.ViewModels.Projects;
+
+// New key: a row of its own at the top of the table, whose name may be a whole pasted .env.
+internal sealed partial class ProjectTableViewModel
+{
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsTable), nameof(AsksForAKey), nameof(HasNothing))]
+    internal partial NewKeyRow? NewKey { get; private set; }
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    internal void AddKey(string? name)
+    {
+        EndEdit();
+        ShowsChanges = false;
+        Query = string.Empty;
+        NewKey?.Dispose();
+
+        NewKey = new NewKeyRow(_clipboard, Environments, Shown, name ?? string.Empty);
+        Arrange();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    internal void CancelNewKey()
+    {
+        NewKey?.Dispose();
+        NewKey = null;
+        Arrange();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private void ConfirmNewKey() => FinishNewKey();
+
+    /// <summary>Puts the new key in the table, unsaved like any other change, or says what is wrong with its name.</summary>
+    /// <returns>Whether it is in the table.</returns>
+    internal bool FinishNewKey()
+    {
+        if (NewKey is not { } adding)
+        {
+            return false;
+        }
+
+        if (adding.Name.Contains('=', StringComparison.Ordinal))
+        {
+            PasteAsName(adding.Name);
+        }
+
+        if (!ReferenceEquals(adding, NewKey))
+        {
+            return false;
+        }
+
+        var name = adding.Name.Trim();
+        adding.Problem = name.Length == 0 ? Strings.TypeAName
+            : !EnvConvention.IsValidKey(name, out _) || FieldNameRules.IsStandard(name) || !FieldNameRules.IsWritable(name, out _) ? Strings.KeyNameRule
+            : _keys.Find(key => string.Equals(key.Name, name, StringComparison.OrdinalIgnoreCase)) is { } taken ? UseText.AlreadyHere(taken.ShownName)
+            : null;
+
+        if (adding.Problem is not null)
+        {
+            return false;
+        }
+
+        var row = Row(new ProjectTableKey(name, false, []), isNew: true);
+
+        foreach (var cell in row.Cells.Where(cell => adding.ValueFor(cell.Environment).HasValue))
+        {
+            Stage(cell, adding.ValueFor(cell.Environment));
+        }
+
+        _keys.Insert(0, row);
+
+        if (Filter != TableFilter.All)
+        {
+            _staying.Add(name);
+        }
+
+        NewKey = null;
+        adding.Dispose();
+        Added = row;
+        Told([row]);
+        return true;
+    }
+
+    /// <summary>The key last added here, whose first cell takes the keyboard.</summary>
+    internal TableKeyRow? Added { get; private set; }
+
+    /// <summary>Takes what was pasted as a new key's name: a whole .env opens the import check, and one line of it fills in the row.</summary>
+    /// <param name="text">What was pasted.</param>
+    /// <returns>Whether it was a .env's.</returns>
+    internal bool PasteAsName(string text)
+    {
+        var read = Read(text);
+
+        if (read.Variables.Count > 1)
+        {
+            CancelNewKey();
+            _actions.Import(text);
+            return true;
+        }
+
+        if (read.Variables is [var only] && NewKey is { First: { } first } adding)
+        {
+            adding.Name = only.Key;
+            adding.Values[first].Load(only.Value);
+            return true;
+        }
+
+        return false;
+    }
+
+    private static DotEnvDocument Read(string text)
+    {
+        _ = DotEnv.TryParse(text, out var document);
+        return document;
+    }
+
+    /// <summary>Pastes into the new key's name, where a .env is taken for what it is.</summary>
+    [RelayCommand]
+    private async Task PasteNameAsync()
+    {
+        using var pasted = new SecretBuffer();
+
+        if (NewKey is { } adding && await _clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true) == PasteOutcome.Pasted && ReferenceEquals(adding, NewKey))
+        {
+            var text = new string(pasted.Value);
+
+            if (!PasteAsName(text))
+            {
+                adding.Name = text.Split('\n', 2)[0].Trim();
+            }
+        }
+    }
+
+    /// <summary>Pastes with nothing chosen to paste into: a .env opens the import check and anything else is left alone.</summary>
+    [RelayCommand]
+    private async Task PasteAsync()
+    {
+        using var pasted = new SecretBuffer();
+
+        if (NewKey is null && await _clipboard.TryPasteLinesIntoAsync(pasted).ConfigureAwait(true) == PasteOutcome.Pasted)
+        {
+            PasteOnTable(new string(pasted.Value));
+        }
+    }
+
+    /// <summary>Opens the import check when what was pasted on the table is a .env.</summary>
+    /// <param name="text">What was pasted.</param>
+    /// <returns>Whether it was.</returns>
+    internal bool PasteOnTable(string text)
+    {
+        if (Read(text).Variables.Count < 2)
+        {
+            return false;
+        }
+
+        EndEdit();
+        _actions.Import(text);
+        return true;
+    }
+}

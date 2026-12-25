@@ -286,7 +286,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 - A sign-in link confirms only a sign-in this computer asked for (1.0.0) [T-62].
 - A file you name with `run --env-file` chooses what a run injects, and so does a folder's file sealed by anyone who holds or held the vault, until Rotate seal key [T-31] [T-75].
 - A sealed file copied into another folder asks again there, but a same-user process holding the unlocked vault can seal any folder's allow (1.0.1) [T-76].
-- Import and convert to references keeps no copy of the original `.env`. One that 1.0.1 or 1.0.2 kept inside the vault's encryption is never shown or restored and is deleted 7 days after its import; backups and synced copies keep it until they roll over [T-64].
+- Importing a `.env` keeps no copy of the file. One that 1.0.1 or 1.0.2 kept inside the vault's encryption is never shown or restored and is deleted 7 days after its import; backups and synced copies keep it until they roll over [T-64].
 
 ### Audit
 

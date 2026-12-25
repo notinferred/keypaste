@@ -1,0 +1,435 @@
+using Keypaste.Core;
+using Keypaste.Core.Projects;
+using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
+
+namespace Keypaste.Desktop.ViewModels.Projects;
+
+/// <summary>
+/// A project as one table: its keys down and its environments across. A cell is changed in place, and every change waits, marked, until one
+/// Save writes them all in one edit of the vault.
+/// </summary>
+/// <remarks>
+/// What is typed is held as every typed secret is (<see cref="SecretField"/>) and cleared when it is saved, discarded or left. A lock saves
+/// nothing: a value half typed when the owner walked away is not one they chose, so it is cleared and the next unlock says what was lost.
+/// </remarks>
+internal sealed partial class ProjectTableViewModel : ObservableObject, IDisposable
+{
+    private readonly AppVaultSession _session;
+    private readonly ClipboardCountdown _clipboard;
+    private readonly ProjectTableActions _actions;
+    private readonly ValueMarks _marks = new();
+    private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+
+    // Rows a filter would drop once they are filled in stay until the filter is chosen again, so a row never leaves under the hand.
+    private readonly HashSet<string> _staying = new(StringComparer.Ordinal);
+    private static readonly string[] _starting = [EnvProfileNames.Default, "prod"];
+
+    private List<TableKeyRow> _keys = [];
+
+    // The order the keys were in before a save, which reading them again keeps.
+    private List<string>? _placed;
+    private (string From, string To)? _renamed;
+    private bool _isUnmade;
+    private bool _disposed;
+
+    internal ProjectTableViewModel(AppVaultSession session, ClipboardCountdown clipboard, string project, ProjectTableActions actions)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(clipboard);
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(actions);
+
+        _session = session;
+        _clipboard = clipboard;
+        _actions = actions;
+        Project = project;
+        DroppedEdit = DroppedEdit.Of(session.Identity, DisplayName);
+        Load();
+    }
+
+    internal string Project { get; }
+
+    internal string DisplayName => EntryNameSanitizer.Sanitize(Project).Text;
+
+    internal ClipboardCountdown Clipboard => _clipboard;
+
+    internal IReadOnlyList<string> Environments { get; private set; } = [];
+
+    /// <summary>The environments with a column, in the table's order.</summary>
+    internal IReadOnlyList<string> Shown => Only is { } only ? [only] : [.. Environments.Where(environment => !_hidden.Contains(environment))];
+
+    /// <summary>The keys the search and the filter leave.</summary>
+    internal IReadOnlyList<TableKeyRow> Rows { get; private set; } = [];
+
+    /// <summary>Raised when the columns or the rows are others; a cell says its own changes.</summary>
+    internal event EventHandler? LayoutChanged;
+
+    internal IReadOnlyList<TableKeyRow> Keys => _keys;
+
+    internal bool HasKeys => _keys.Count > 0;
+
+    /// <summary>Whether there is nothing yet, where the page asks for a .env instead.</summary>
+    internal bool IsEmpty => _keys.Count == 0 && NewKey is null && Query.Length == 0;
+
+    internal bool ShowsTable => !IsEmpty;
+
+    internal int LongestName => Math.Max(_keys.Select(key => key.ShownName.Length).DefaultIfEmpty().Max(), NewKey?.Name.Length ?? 0);
+
+    [ObservableProperty]
+    internal partial string Query { get; set; } = string.Empty;
+
+    partial void OnQueryChanged(string value)
+    {
+        _staying.Clear();
+        Arrange();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAll), nameof(ShowsMissing), nameof(ShowsSame))]
+    internal partial TableFilter Filter { get; private set; }
+
+    internal bool ShowsAll => Filter == TableFilter.All;
+
+    internal bool ShowsMissing => Filter == TableFilter.Missing;
+
+    internal bool ShowsSame => Filter == TableFilter.SameSecret;
+
+    [RelayCommand]
+    internal void Choose(TableFilter filter)
+    {
+        EndEdit();
+        _staying.Clear();
+        Filter = filter;
+        Arrange();
+    }
+
+    internal int MissingCount => _keys.Count(key => IsMissing(key));
+
+    internal string MissingLabel => HasMissing ? UseText.MissingKeys(MissingCount) : Strings.ValueMissing;
+
+    internal bool HasMissing => MissingCount > 0;
+
+    internal bool HasSeveral => Environments.Count > 1;
+
+    /// <summary>The environment shown alone: the one chosen, or in a narrow window the first until another is.</summary>
+    internal string? Only => _only is { } only && Environments.Contains(only, StringComparer.Ordinal) ? only : IsNarrow && Environments.Count > 0 ? Environments[0] : null;
+
+    private string? _only;
+
+    /// <summary>Whether the header switches between environments instead of heading a column each.</summary>
+    internal bool HasTabs => Only is not null && Environments.Count > 1;
+
+    /// <summary>Whether the window has room for one environment only.</summary>
+    internal bool IsNarrow
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                EndEdit();
+                field = value;
+                Arrange();
+            }
+        }
+    }
+
+    internal bool IsColumnHidden(string environment) => _only is { } only ? !string.Equals(only, environment, StringComparison.Ordinal) : _hidden.Contains(environment);
+
+    internal string EnvironmentsLabel =>
+        _only is not null ? UseText.EnvironmentsShown(1, Environments.Count)
+        : _hidden.Count > 0 ? UseText.EnvironmentsShown(Environments.Count - _hidden.Count, Environments.Count)
+        : Strings.AllEnvironments;
+
+    [RelayCommand]
+    internal void ShowOnly(string? environment)
+    {
+        EndEdit();
+        _only = environment;
+        Arrange();
+    }
+
+    [RelayCommand]
+    internal void ShowEvery()
+    {
+        EndEdit();
+        _only = null;
+        _hidden.Clear();
+        Arrange();
+    }
+
+    /// <summary>Hides or shows one environment's column; the last one in view stays.</summary>
+    /// <param name="environment">The environment.</param>
+    [RelayCommand]
+    internal void ToggleColumn(string environment)
+    {
+        EndEdit();
+        HashSet<string> hidden = _only is { } only ? [.. Environments.Where(each => each != only)] : [.. _hidden];
+
+        if (!hidden.Remove(environment))
+        {
+            hidden.Add(environment);
+        }
+
+        if (hidden.Count < Environments.Count)
+        {
+            _only = null;
+            _hidden.Clear();
+            _hidden.UnionWith(hidden);
+        }
+
+        Arrange();
+    }
+
+    /// <summary>Why nothing shows under the filter or the search, or null.</summary>
+    internal string? Nothing =>
+        Rows.Count > 0 || NewKey is not null ? null
+        : Query.Trim() is { Length: > 0 } query ? UseText.NoKeyMatches(EntryNameSanitizer.Sanitize(query).Text)
+        : Filter == TableFilter.Missing ? Strings.NothingIsMissing
+        : Filter == TableFilter.SameSecret ? Strings.NoSecretIsTheSame
+        : null;
+
+    internal bool HasNothing => Nothing is not null;
+
+    /// <summary>Whether nothing showing is good news.</summary>
+    internal bool NothingIsGood => HasNothing && Query.Trim().Length == 0;
+
+    /// <summary>The key a search that found nothing could add, or null.</summary>
+    internal string? OfferedName => HasNothing && Filter == TableFilter.All && EnvConvention.IsValidKey(Query.Trim(), out _) ? Query.Trim().ToUpperInvariant() : null;
+
+    internal bool OffersName => OfferedName is not null;
+
+    internal string? OfferedNameLabel => OfferedName is { } name ? UseText.AddKeyNamed(name) : null;
+
+    internal bool OffersAllKeys => HasNothing && !OffersName;
+
+    [RelayCommand]
+    private void ShowAllKeys()
+    {
+        _staying.Clear();
+        Filter = TableFilter.All;
+        Query = string.Empty;
+        Arrange();
+    }
+
+    /// <summary>Reads the table again. What is typed and not saved stays where its key and environment still are.</summary>
+    internal void Reload()
+    {
+        if (!_disposed)
+        {
+            Load();
+        }
+    }
+
+    private void Load()
+    {
+        using var read = _session.Read();
+
+        if (read.Vault is not { } vault)
+        {
+            return;
+        }
+
+        var table = ProjectTable.Read(vault, Project, _marks, TimeProvider.System);
+        var placed = _placed ?? [.. _keys.Select(key => key.Name)];
+        _placed = null;
+        var before = _keys;
+        _isUnmade = table.Environments.Count == 0;
+        Environments = [.. (_isUnmade ? _starting : table.Environments).Concat(_added.Where(added => !(_isUnmade ? _starting : table.Environments).Contains(added, StringComparer.Ordinal)))];
+        List<TableKeyRow> loaded = [.. table.Keys.Select(key => Row(key, isNew: false))];
+
+        foreach (var old in before)
+        {
+            if (loaded.Find(row => row.Name == old.Name) is { } row)
+            {
+                Carry(old, row);
+            }
+            else if (old.IsNew)
+            {
+                var kept = Row(new ProjectTableKey(old.Name, false, []), isNew: true);
+                Carry(old, kept);
+                loaded.Add(kept);
+            }
+            else
+            {
+                Drop(old);
+            }
+        }
+
+        // A key keeps its place while the table is open, and one that arrives goes first, where it is seen.
+        _keys = placed.Count == 0 ? loaded : [.. loaded.OrderBy(row => placed.IndexOf(row.Name))];
+        _keys.ForEach(row => row.Say());
+        Arrange();
+    }
+
+    private TableKeyRow Row(ProjectTableKey key, bool isNew) => new(
+        this,
+        key with { Cells = [.. Environments.Select(environment => key.Cells.FirstOrDefault(cell => string.Equals(cell.Environment, environment, StringComparison.Ordinal)) ?? new ProjectTableCell(environment))] },
+        isNew);
+
+    /// <summary>Whether the vault has the environment, rather than only an unsaved change that adds it.</summary>
+    internal bool IsSaved(string environment) => !_isUnmade && !_added.Contains(environment);
+
+    /// <summary>Follows an environment's new name once it is saved: what is typed in it, and whether its column shows.</summary>
+    internal void Renamed(string from, string to)
+    {
+        _only = _only == from ? to : _only;
+
+        if (_hidden.Remove(from))
+        {
+            _hidden.Add(to);
+        }
+
+        _renamed = (from, to);
+        Load();
+        _renamed = null;
+    }
+
+    private void Carry(TableKeyRow old, TableKeyRow row)
+    {
+        foreach (var cell in old.Cells.Where(cell => cell.Draft is not null))
+        {
+            if (row.Cells.FirstOrDefault(other => other.Environment == (_renamed is { } renamed && renamed.From == cell.Environment ? renamed.To : cell.Environment)) is { } same)
+            {
+                same.Put(cell.Release());
+            }
+        }
+
+        Drop(old);
+
+        if (old.IsRemoved)
+        {
+            row.Remove(true);
+        }
+    }
+
+    private static void Drop(TableKeyRow row)
+    {
+        foreach (var cell in row.Cells)
+        {
+            cell.Put(null);
+        }
+    }
+
+    private bool IsMissing(TableKeyRow key) => !key.IsRemoved && Shown.Any(environment => !key[environment].HasValue);
+
+    private bool Fits(TableKeyRow key) => Filter switch
+    {
+        _ when _staying.Contains(key.Name) => true,
+        TableFilter.Missing => IsMissing(key),
+        TableFilter.SameSecret => Shown.Any(environment => key[environment].SameAs.Count > 0),
+        _ => true,
+    };
+
+    private bool Matches(TableKeyRow key, string query) =>
+        query.Length == 0 || key.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || Shown.Any(environment => key[environment].Plain?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
+
+    /// <summary>Works out what shows, and tells the drawing.</summary>
+    private void Arrange()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var query = Query.Trim();
+        Rows = [.. _keys.Where(key => Matches(key, query) && Fits(key))];
+        OnPropertyChanged(string.Empty);
+        LayoutChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A key's row, whether or not it shows, or null.</summary>
+    internal TableKeyRow? Find(string key) => _keys.Find(row => string.Equals(row.Name, key, StringComparison.Ordinal));
+
+    /// <summary>A key's cell in an environment as the vault has it, or null when the vault has no such key.</summary>
+    internal TableCell? SavedCell(string key, string environment) => Find(key) is { IsNew: false } row ? row.Cells.FirstOrDefault(cell => string.Equals(cell.Environment, environment, StringComparison.Ordinal)) : null;
+
+    /// <summary>The saved keys an environment lacks and another has, which a .env that holds it lacks too.</summary>
+    internal IReadOnlyList<string> NotIn(string environment) =>
+        [.. _keys.Where(key => !key.IsNew && key.Cells.Any(cell => cell.Saved.HasValue) && SavedCell(key.Name, environment) is not { Saved.HasValue: true }).Select(key => key.Name)];
+
+    internal string MarkOf(SecretField value)
+    {
+        var mark = string.Empty;
+        value.Meets(text =>
+        {
+            mark = _marks.Of(text);
+            return true;
+        });
+        return mark;
+    }
+
+    internal string? ReadSaved(TableCell cell) => _session.Read(vault => ProjectTable.ReadValue(vault, Project, cell.Row.Name, cell.Environment), null);
+
+    internal Task CopyCountedAsync(TableCell cell, Func<Task> copy) =>
+        (cell.Login?.Item ?? cell.Saved.Source?.HeldBy) is { } item ? _actions.CopyCounted(item, copy) : copy();
+
+    /// <summary>Copies a value under the clipboard's countdown, with its placeholders filled in from its item's own fields.</summary>
+    /// <param name="cell">The cell.</param>
+    [RelayCommand]
+    internal async Task CopyAsync(TableCell? cell)
+    {
+        if (cell is { HasValue: true } && Filled(cell) is { } value)
+        {
+            await CopyCountedAsync(cell, () => _clipboard.CopyAsync(value, cell.Row.ShownName)).ConfigureAwait(true);
+        }
+    }
+
+    private string? Filled(TableCell cell)
+    {
+        var value = cell.Read();
+
+        // What is typed here and in no item yet has no item's fields to fill it in from.
+        if (value is null || (cell.Login?.Item ?? (cell.Draft is null ? cell.Saved.Source?.HeldBy : null)) is not { } item)
+        {
+            return value ?? Unread();
+        }
+
+        PlaceholderFill? fill;
+
+        try
+        {
+            using var read = _session.Read();
+            fill = read.Vault?.FillPlaceholders(item, value);
+        }
+        catch (VaultException e)
+        {
+            _actions.Report(e.Message);
+            return null;
+        }
+
+        if (fill?.Refusal is { } refusal)
+        {
+            _actions.Report(DisplayTextSanitizer.Sanitize($"{cell.Row.ShownName} {refusal}, so it was not copied.").Text + " Edit the item so keypaste can fill it in.");
+            return null;
+        }
+
+        return fill?.Value ?? Unread();
+
+        string? Unread()
+        {
+            _actions.Report("That value could not be read. The vault may have locked: unlock it, then try again.");
+            return null;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        EndEdit();
+        _disposed = true;
+        NewKey?.Dispose();
+        _keys.ForEach(Drop);
+        _keys = [];
+        Rows = [];
+        _marks.Dispose();
+    }
+}

@@ -144,7 +144,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        await EnvPasting.SaveAsync(project, "STRIPE_KEY=" + _typed);
+        await project.SaveAsync("dev", "STRIPE_KEY", _typed);
 
         Assert.Null(screen.Model.Error);
 
@@ -166,11 +166,10 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
         screen.Model.OpenCommand.Execute("billing");
         var project = screen.Model.OpenProject!;
 
-        // Set value puts the name in the add row; a paste into its Value is the value, which replaces the stage's.
-        project.Paste.BeginSet("STRIPE_KEY");
-        await project.Paste.NewValue.Paste();
-        await project.Paste.SaveNewCommand.ExecuteAsync(null);
-        await project.Paste.ConfirmCommand.ExecuteAsync(null);
+        project.Table.BeginEdit(project.Table.Find("STRIPE_KEY")!["dev"]);
+        project.Table.EditText!.Clear();
+        await project.Table.EditText.Paste();
+        await project.Table.SaveAllAsync();
 
         Assert.Null(screen.Model.Error);
 
@@ -194,9 +193,7 @@ public sealed class ExistingSecretIsVisibleToTheCliTests
 
         Assert.Equal(0, HistoryOf(fixture, "env/billing", "STRIPE_KEY"));
 
-        project.BeginReplace(project.Variables.Single(row => row.Key == "STRIPE_KEY"));
-        Enter(project.ReplacementValue, _typed);
-        await project.ConfirmReplaceCommand.ExecuteAsync(null);
+        await project.SaveAsync("dev", "STRIPE_KEY", _typed);
 
         Assert.Null(screen.Model.Error);
 

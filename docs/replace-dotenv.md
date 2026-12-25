@@ -70,11 +70,11 @@ Set SENTRY_DSN on env/shop/SENTRY_DSN, created and tagged env:shop
 
 It asks for the value, so it stays out of your shell history. Export the reference file again to add it there.
 
-In the app, the stage's last row adds one: a Name and a Value. The Name turns into capitals as you type, so `sentry dsn` becomes `SENTRY_DSN`. In the app, a lower-case name such as `api_url` comes in by pasting `NAME=value` lines or importing a `.env`.
+In the app, New key adds one, with a value for each environment.
 
 ## From the desktop app
 
-Projects does steps 1 and 2 in one. New › Project… brings a `.env` from the clipboard or a folder into the project you name, and File › Import .env… into the project you choose, with a Stage menu. Then **Import and keep the file** saves the values and leaves the file as it is, or **Import and convert to references** saves them, writes `.env.keypaste`, adds `.env` to `.gitignore` and removes `.env` if it hasn't changed since keypaste read it. Converting can't be undone ([desktop guide](desktop.md#the-projects-folder)).
+New › Project… brings a `.env` from the clipboard or a folder into the project you name, and Import, or a drop on the window, brings one into an open project. A check shows its keys and which environments get the values before anything is saved ([desktop guide](desktop.md#projects)).
 
 ## Load them in every terminal
 

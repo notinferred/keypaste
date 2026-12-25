@@ -9,8 +9,8 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.Session;
 
 /// <summary>
-/// An environment brings in a <c>.env</c> chosen from anywhere: read and checked whole, previewed by name, then moved into
-/// keypaste or imported with the file kept as it was, to the keys <c>keypaste run</c> reads.
+/// A project brings in a <c>.env</c> chosen from anywhere: read, checked key by key, then imported, to the keys <c>keypaste run</c>
+/// reads.
 /// </summary>
 [Trait("Level", "Integration")]
 public sealed class EnvImportThroughAppTests : IDisposable
@@ -48,7 +48,7 @@ public sealed class EnvImportThroughAppTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_and_keep_the_file_stores_exactly_its_keys_leaves_the_file_as_it_was_and_shows_no_value()
+    public async Task A_file_with_another_name_brings_in_exactly_its_keys_and_stays_as_it_was()
     {
         var file = Path.Combine(_project, "local.env");
         File.WriteAllText(file, $"API_KEY={_apiKey}\nFRESH={_imported}\nDB_URL=replaced_{_dbUrl}\n");
@@ -57,24 +57,21 @@ public sealed class EnvImportThroughAppTests : IDisposable
 
         using var screen = Screen();
         screen.OpenCommand.Press("dev");
-        var folder = screen.OpenProject!.Folder;
+        var project = screen.OpenProject!;
 
-        await folder.ChooseFileCommand.PressAsync();
+        await project.ImportFileCommand.PressAsync();
 
-        Assert.True(folder.IsReviewingMove);
-        Assert.Equal("Import local.env", folder.ReviewTitle);
-        Assert.Equal("dev", folder.ReviewStage);
-        Assert.Equal([("API_KEY", "unchanged"), ("FRESH", "new"), ("DB_URL", "replaces the current value")], folder.MoveRows.Select(row => (row.Key, row.Change)));
-        Assert.DoesNotContain(folder.MoveRows, row => row.Key.Contains(_imported, StringComparison.Ordinal) || row.Change.Contains(_apiKey, StringComparison.Ordinal));
-        Assert.True(folder.ImportKeepCommand.CanExecute(null));
-        Assert.True(folder.ConfirmMoveCommand.CanExecute(null));
+        var check = project.Import!;
+        Assert.Equal(["DB_URL", "FRESH"], check.Lines.Select(line => line.Name));
+        Assert.True(check.Lines[0].IsReplacing);
+        Assert.NotNull(check.Same);
+        Assert.False(check.AsksAboutFile);
 
-        folder.ImportKeepCommand.Press();
+        await check.ImportCommand.PressAsync();
 
-        Assert.False(folder.IsReviewingMove);
+        Assert.False(project.IsImporting);
         Assert.Null(screen.Error);
-        Assert.Equal("Imported local.env. The file is as it was.", screen.Notice);
-        Assert.Equal(3, screen.OpenProject.Variables.Count);
+        Assert.Equal(3, project.Table.Keys.Count);
         Assert.Equal(before, File.ReadAllBytes(file));
         Assert.False(File.Exists(Path.Combine(_project, ".env.keypaste")));
 
@@ -84,30 +81,9 @@ public sealed class EnvImportThroughAppTests : IDisposable
             EnvResolution.List(reread, "dev", "dev").Variables);
     }
 
+    /// <summary>Lines that can't be read are counted, never quoted, and the rest can still come in.</summary>
     [Fact]
-    public async Task Import_and_convert_to_references_replaces_the_file_with_references()
-    {
-        var file = Path.Combine(_project, "local.env");
-        File.WriteAllText(file, $"FRESH={_imported}\n");
-        _picker.DotEnvPath = file;
-
-        using var screen = Screen();
-        screen.OpenCommand.Press("dev");
-        var folder = screen.OpenProject!.Folder;
-
-        await folder.ChooseFileCommand.PressAsync();
-        folder.ConfirmMoveCommand.Press();
-
-        Assert.Null(screen.Error);
-        Assert.False(File.Exists(file));
-        // The sealed file names the project and loads its stage at run time; it holds no reference or value of its own.
-        var lines = File.ReadAllLines(Path.Combine(_project, ".env.keypaste"));
-        Assert.Equal($"[dev id={Core.Projects.ProjectRecords.Find(_session.Unlocked!, "dev")!.Id}]", lines[0]);
-        Assert.StartsWith("# keypaste-seal: 1 ", lines[^1], StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task A_dotenv_with_a_problem_brings_in_nothing_and_names_the_line_not_the_text()
+    public async Task A_dotenv_with_a_problem_says_how_many_lines_it_leaves_out_and_not_the_text()
     {
         var file = Path.Combine(_project, ".env");
         File.WriteAllText(file, $"FRESH={_imported}\nBROKEN=\"{_imported}\n");
@@ -115,21 +91,16 @@ public sealed class EnvImportThroughAppTests : IDisposable
 
         using var screen = Screen();
         screen.OpenCommand.Press("dev");
-        var folder = screen.OpenProject!.Folder;
-        await folder.ChooseFileCommand.PressAsync();
+        var project = screen.OpenProject!;
+        await project.ImportFileCommand.PressAsync();
 
-        Assert.Contains("Nothing was brought in", folder.MoveRefusal, StringComparison.Ordinal);
-        Assert.Contains("line 2", folder.MoveRefusal, StringComparison.Ordinal);
-        Assert.DoesNotContain(_imported, folder.MoveRefusal, StringComparison.Ordinal);
-        Assert.False(folder.ImportKeepCommand.CanExecute(null));
-        Assert.False(folder.ConfirmMoveCommand.CanExecute(null));
-
-        using var reread = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
-        Assert.DoesNotContain(EnvResolution.List(reread, "dev", "dev").Variables, variable => variable.Key == "FRESH");
+        Assert.True(project.Import!.HasUnread);
+        Assert.DoesNotContain(_imported, project.Import.UnreadLabel, StringComparison.Ordinal);
+        Assert.Equal(["FRESH"], project.Import.Lines.Select(line => line.Name));
     }
 
     [Fact]
-    public async Task A_reviewed_file_writes_nothing_until_a_choice_is_made()
+    public async Task A_checked_file_writes_nothing_until_Import()
     {
         var file = Path.Combine(_project, ".env");
         File.WriteAllText(file, $"FRESH={_imported}\n");
@@ -137,13 +108,13 @@ public sealed class EnvImportThroughAppTests : IDisposable
 
         using var screen = Screen();
         screen.OpenCommand.Press("dev");
-        var folder = screen.OpenProject!.Folder;
+        var project = screen.OpenProject!;
 
-        await folder.ChooseFileCommand.PressAsync();
-        Assert.True(folder.IsReviewingMove);
-        folder.CancelMoveCommand.Press();
+        await project.ImportFileCommand.PressAsync();
+        Assert.True(project.IsImporting);
+        project.Import!.CancelCommand.Press();
 
-        Assert.False(folder.IsReviewingMove);
+        Assert.False(project.IsImporting);
         Assert.True(File.Exists(file));
         using var reread = ClaimedVault.Open(_fixture.Path_, TempVault.Password);
         Assert.Equal(["API_KEY", "DB_URL"], EnvResolution.List(reread, "dev", "dev").Variables.Select(variable => variable.Key));

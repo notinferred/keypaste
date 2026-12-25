@@ -316,32 +316,6 @@ public sealed class InterfaceZoomTests
         }
     });
 
-    [Theory]
-    [InlineData(100)]
-    [InlineData(200)]
-    public Task A_masked_value_stays_clear_of_its_source_which_goes_under_it_at_the_narrowest_window(int percent) => HeadlessSession.On(() =>
-    {
-        InterfaceZoom.Set(percent);
-        using var shell = new RenderedShell("keypaste-zoom-note-", vault =>
-        {
-            Keypaste.Core.Tests.ProjectVariables.Set(vault, "billing", "SHARED", "value");
-            var other = new Keypaste.Core.EntryName("services", "Billing's payment provider for every regional storefront");
-            vault.AddEntry(new Keypaste.Core.VaultEntry { GroupPath = other.GroupPath, Title = other.Title, Password = "login" });
-            Assert.True(vault.SetFields(other, [new Keypaste.Core.FieldWrite("PAYMENT_KEY", "value")]));
-            Assert.True(vault.AddTag(other, "env:billing"));
-        });
-        shell.Window.Width = 720 * percent / 100d;
-        shell.Window.Height = 520 * percent / 100d;
-        shell.Shell.SelectedSidebarRow = shell.Shell.ProjectRowNamed("billing");
-        shell.Frame();
-
-        var line = shell.Window.GetVisualDescendants().OfType<SourcedValue>().Single(each => each is { IsEffectivelyVisible: true, DataContext: not null }
-            && each.GetVisualDescendants().OfType<TextBlock>().Any(block => block.Text?.StartsWith("Billing's payment", StringComparison.Ordinal) == true));
-        var (value, source) = (line.Children[0].Bounds, line.Children[1].Bounds);
-        Assert.True(source.Top >= value.Bottom, $"the source at {source} stands beside the value at {value}");
-        Assert.DoesNotContain(ReachableControls.Problems(shell.Window), problem => problem.Contains("overprints", StringComparison.Ordinal));
-    });
-
     [Fact]
     public Task A_click_lands_on_the_control_under_it_at_200_percent() => HeadlessSession.On(() =>
     {

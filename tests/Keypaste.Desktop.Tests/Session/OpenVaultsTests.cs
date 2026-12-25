@@ -162,7 +162,7 @@ public sealed class OpenVaultsTests : IDisposable
         Assert.True(_personal.Watch.Merging.IsCompleted);
     }
 
-    /// <summary>A project in the second vault shows that vault's variables, and a line pasted into it is saved there, not in the first vault.</summary>
+    /// <summary>A project in the second vault shows that vault's variables, and a key typed into it is saved there, not in the first vault.</summary>
     [Fact]
     public async Task A_project_in_the_second_vault_reads_and_writes_that_vault()
     {
@@ -181,8 +181,8 @@ public sealed class OpenVaultsTests : IDisposable
         ShowIn(shell, "acme", ItemPlace.Environments);
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Content).OpenProject!;
-        Assert.Equal(["DATABASE_URL"], project.Variables.Select(variable => variable.Key));
-        await EnvPasting.SaveAsync(project, "QUEUE_URL=acme-queue");
+        Assert.Equal(["DATABASE_URL"], project.Table.Keys.Select(key => key.Name));
+        Assert.True(await project.SaveAsync("dev", "QUEUE_URL", "acme-queue"));
 
         Assert.Equal("acme-queue", _acme.Session.Unlocked!.ReadField(EnvStore.VariableItem("acme-api", "QUEUE_URL"), "QUEUE_URL"));
         Assert.Empty(EnvResolution.List(_personal.Session.Unlocked!, "acme-api", "dev").Variables);
@@ -348,10 +348,10 @@ public sealed class OpenVaultsTests : IDisposable
     [Fact]
     public Task Renaming_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
     {
-        project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-        project.StageRenameTo = "qa";
-        await project.ConfirmRenameStageCommand.ExecuteAsync(null);
-        Assert.Equal("qa", project.SelectedProfile);
+        project.BeginRenameEnvironment("staging");
+        project.EnvironmentRenameTo = "qa";
+        await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+        Assert.Contains("qa", project.Table.Environments);
     });
 
     /// <summary>Deleting the project ends it too, whichever stage the terminal loaded.</summary>
@@ -367,9 +367,9 @@ public sealed class OpenVaultsTests : IDisposable
     [Fact]
     public Task Removing_a_stage_in_one_vault_ends_the_grant_a_terminal_attached_to_the_other_holds() => EndsTheGrantAsync(async project =>
     {
-        project.Columns.Single(column => column.Name == "staging").Remove!.Execute(null);
+        project.BeginRemoveEnvironment("staging");
         await project.ConfirmRemovalCommand.ExecuteAsync(null);
-        Assert.DoesNotContain(project.Columns, column => column.Name == "staging");
+        Assert.DoesNotContain("staging", project.Table.Environments);
     });
 
     /// <summary>A project that couldn't be deleted is still there, so what a terminal was allowed stays.</summary>

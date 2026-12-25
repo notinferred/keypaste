@@ -10,18 +10,6 @@
   <data name="AboutKeypaste" xml:space="preserve"><value>About keypaste…</value></data>
   <data name="Activity" xml:space="preserve"><value>Activity</value></data>
   <data name="ActualSize" xml:space="preserve"><value>Actual size</value></data>
-  <data name="AddAStageSuchAsStagingOrProd" xml:space="preserve"><value>Add a stage, such as staging or prod</value></data>
-  <data name="AddAStage" xml:space="preserve"><value>Add a stage</value></data>
-  <data name="AddAVariable" xml:space="preserve"><value>Add a variable</value></data>
-  <data name="AddAnItemToValue" xml:space="preserve"><value>Add an item to {0}…</value></data>
-  <data name="ProjectVariables" xml:space="preserve"><value>Variables</value></data>
-  <data name="ProtectedWord" xml:space="preserve"><value>protected</value></data>
-  <data name="ValueProtected" xml:space="preserve"><value>{0} · protected</value></data>
-  <data name="NotSet" xml:space="preserve"><value>Not set</value></data>
-  <data name="NothingSetInValueYet" xml:space="preserve"><value>Nothing set in {0} yet.</value></data>
-  <data name="SetInValue" xml:space="preserve"><value>set in {0}</value></data>
-  <data name="ProtectedStageAsksAgents" xml:space="preserve"><value>It’s a protected stage, so agents are asked every time.</value></data>
-  <data name="AddStage" xml:space="preserve"><value>Add stage</value></data>
   <data name="AddField" xml:space="preserve"><value>Add field</value></data>
   <data name="AddItem" xml:space="preserve"><value>Add item…</value></data>
   <data name="AddTag" xml:space="preserve"><value>Add tag</value></data>
@@ -171,7 +159,6 @@
   <data name="Field" xml:space="preserve"><value>Field</value></data>
   <data name="FieldName" xml:space="preserve"><value>Field name</value></data>
   <data name="FieldValue" xml:space="preserve"><value>Field value</value></data>
-  <data name="FindAnItem" xml:space="preserve"><value>Find an item</value></data>
   <data name="ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb" xml:space="preserve"><value>Forget every recent vault? The vaults themselves are not touched.</value></data>
   <data name="ForgetThemAll" xml:space="preserve"><value>Forget them all</value></data>
   <data name="FreeSoftwareUnderTheGNUAfferoGeneralXba93e5" xml:space="preserve"><value>Free software under the GNU Affero General Public License, version 3.</value></data>
@@ -186,13 +173,11 @@
   <data name="ImportADotEnvFile" xml:space="preserve"><value>Import a .env file</value></data>
   <data name="ImportAKeePassDatabase" xml:space="preserve"><value>Import a KeePass database</value></data>
   <data name="ImportAnotherAppsExport" xml:space="preserve"><value>Import another app's export</value></data>
-  <data name="ImportAnEnv" xml:space="preserve"><value>Import a .env</value></data>
   <data name="ImportEnvLabel" xml:space="preserve"><value>Import .env…</value></data>
   <data name="ImportFromAnotherApp" xml:space="preserve"><value>Import from another app</value></data>
   <data name="ImportFromAnotherAppLabel" xml:space="preserve"><value>Import from another app…</value></data>
   <data name="Imported" xml:space="preserve"><value>Imported</value></data>
   <data name="Items" xml:space="preserve"><value>Items</value></data>
-  <data name="ItemsYouCanAdd" xml:space="preserve"><value>Items you can add</value></data>
   <data name="KeePassXCsDatabases" xml:space="preserve"><value>KeePassXC's databases</value></data>
   <data name="KeepBoth" xml:space="preserve"><value>Keep both</value></data>
   <data name="KeyFile" xml:space="preserve"><value>Key file</value></data>
@@ -205,8 +190,6 @@
   <data name="Link" xml:space="preserve"><value>Link</value></data>
   <data name="LinkTheKeypasteCommand" xml:space="preserve"><value>Link the keypaste command</value></data>
   <data name="OpenAtLoginAwaitsApproval" xml:space="preserve"><value>macOS hasn't allowed keypaste to open at login yet. Turn keypaste on in System Settings › General › Login Items.</value></data>
-  <data name="LinkTheKeypasteCommandEllipsis" xml:space="preserve"><value>Link the keypaste command…</value></data>
-  <data name="RunCommandCopiedButATerminalCantFindKeypaste" xml:space="preserve"><value>Run command copied. A terminal can't find keypaste yet, so link it first.</value></data>
   <data name="LockAndOpen" xml:space="preserve"><value>Lock and open</value></data>
   <data name="LockLabel" xml:space="preserve"><value>Lock</value></data>
   <data name="LockNow" xml:space="preserve"><value>Lock now</value></data>
@@ -223,7 +206,6 @@
   <data name="LogDayYesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="Login" xml:space="preserve"><value>Login</value></data>
   <data name="LookingForAIToolsOnThisComputer" xml:space="preserve"><value>Looking for AI tools on this computer…</value></data>
-  <data name="LowercaseLettersDigitsAndDashesSuchAsX8d843c" xml:space="preserve"><value>Such as staging or prod-eu. Its first variable saves it, and a prod or production stage always asks before a value leaves.</value></data>
   <data name="MapGroupsIntoThisVault" xml:space="preserve"><value>Map groups into this vault</value></data>
   <data name="MasterPassword" xml:space="preserve"><value>Master password</value></data>
   <data name="MayRunCommands" xml:space="preserve"><value>May run commands</value></data>
@@ -234,7 +216,6 @@
   <data name="Move" xml:space="preserve"><value>Move</value></data>
   <data name="MoveSelected" xml:space="preserve"><value>Move selected</value></data>
   <data name="Name" xml:space="preserve"><value>Name</value></data>
-  <data name="NewStage" xml:space="preserve"><value>New stage</value></data>
   <data name="NewItem" xml:space="preserve"><value>New item</value></data>
   <data name="NewItemByKind" xml:space="preserve"><value>New item by kind</value></data>
   <data name="Cards" xml:space="preserve"><value>Cards</value></data>
@@ -336,9 +317,7 @@
   <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="DayAndClock" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="TOTP" xml:space="preserve"><value>One-time code</value></data>
-  <data name="TagAnItemFromYourVaultIntoX85a64e" xml:space="preserve"><value>Tag an item from your vault into this stage</value></data>
   <data name="Tags" xml:space="preserve"><value>Tags</value></data>
-  <data name="TakeThisItemOutOfTheStage" xml:space="preserve"><value>Take this item out of the stage; the item and its fields stay</value></data>
   <data name="TermsOfUse" xml:space="preserve"><value>Terms of use</value></data>
   <data name="KeyFileLabel" xml:space="preserve"><value>Key file…</value></data>
   <data name="KeePassXcLastOpened" xml:space="preserve"><value>KeePassXC last opened</value></data>
@@ -428,7 +407,6 @@
   <data name="ExitFullScreen" xml:space="preserve"><value>Exit full screen</value></data>
   <data name="Maximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="RestoreWindowSize" xml:space="preserve"><value>Restore window size</value></data>
-  <data name="AddStageLabel" xml:space="preserve"><value>Add stage…</value></data>
   <data name="AgentSettingsLabel" xml:space="preserve"><value>Rules…</value></data>
   <data name="Attachment" xml:space="preserve"><value>Attachment</value></data>
   <data name="CopyUrl" xml:space="preserve"><value>Copy website</value></data>
@@ -439,19 +417,16 @@
   <data name="GenerateValueLabel" xml:space="preserve"><value>Generate value…</value></data>
   <data name="HelpMenu" xml:space="preserve"><value>Help</value></data>
   <data name="ItemMenu" xml:space="preserve"><value>Item</value></data>
-  <data name="KeyMenu" xml:space="preserve"><value>Key</value></data>
   <data name="OpenUrl" xml:space="preserve"><value>Open website</value></data>
   <data name="OpenRecent" xml:space="preserve"><value>Open recent</value></data>
   <data name="RemoveAttachment" xml:space="preserve"><value>Remove attachment</value></data>
   <data name="RemoveField" xml:space="preserve"><value>Remove field</value></data>
   <data name="RemoveKey" xml:space="preserve"><value>Remove key</value></data>
   <data name="ReplaceAttachmentLabel" xml:space="preserve"><value>Replace attachment…</value></data>
-  <data name="ReplaceValueLabel" xml:space="preserve"><value>Replace value…</value></data>
   <data name="RestoreThisRevision" xml:space="preserve"><value>Restore this revision</value></data>
   <data name="Revision" xml:space="preserve"><value>Revision</value></data>
   <data name="SaveAttachmentLabel" xml:space="preserve"><value>Save attachment…</value></data>
   <data name="ShowHistory" xml:space="preserve"><value>Show history</value></data>
-  <data name="TakeOutOfThisStage" xml:space="preserve"><value>Take out of this stage</value></data>
   <data name="ViewMenu" xml:space="preserve"><value>View</value></data>
   <data name="WindowMenu" xml:space="preserve"><value>Window</value></data>
   <data name="ForgetRecentVaults" xml:space="preserve"><value>Forget recent vaults</value></data>
@@ -507,9 +482,6 @@
   <data name="CopyThePassword" xml:space="preserve"><value>Copy the password</value></data>
   <data name="TurnOnForThisBrowser" xml:space="preserve"><value>Turn on for this browser</value></data>
   <data name="Stages" xml:space="preserve"><value>Stages</value></data>
-  <data name="ItemsInEachStage" xml:space="preserve"><value>Items in each stage</value></data>
-  <data name="ItemsInEachStageLabel" xml:space="preserve"><value>Items in each stage…</value></data>
-  <data name="SetAValueForValue" xml:space="preserve"><value>Set a value for {0}</value></data>
   <data name="ChangedValue" xml:space="preserve"><value>Changed {0}</value></data>
   <data name="Modified" xml:space="preserve"><value>Modified</value></data>
   <data name="AddVaultLabel" xml:space="preserve"><value>Add vault…</value></data>
@@ -533,7 +505,7 @@
   <data name="ShowEachKeyInValue" xml:space="preserve"><value>Show each key in {0}</value></data>
   <data name="StageLabel" xml:space="preserve"><value>Stage</value></data>
   <data name="ApprovalRequired" xml:space="preserve"><value>Approval required</value></data>
-  <data name="ValuesTagValueIsntAStageName" xml:space="preserve"><value>{0}'s tag {1} isn't a stage name, so no stage reads it</value></data>
+  <data name="ValuesTagValueIsntAStageName" xml:space="preserve"><value>{0}'s tag {1} isn't an environment's name, so no environment reads it</value></data>
   <data name="ChangeToValue" xml:space="preserve"><value>Change to {0}</value></data>
   <data name="NoneWord" xml:space="preserve"><value>None</value></data>
   <data name="DefaultVault" xml:space="preserve"><value>Default vault</value></data>
@@ -772,51 +744,17 @@
   <data name="Folder" xml:space="preserve"><value>Folder</value></data>
   <data name="NotNow" xml:space="preserve"><value>Not now</value></data>
   <data name="WaitingToUnlock" xml:space="preserve"><value>Waiting to unlock</value></data>
-  <data name="MoveIntoKeypasteLabel" xml:space="preserve"><value>Import…</value></data>
   <data name="CopyAsDotEnv" xml:space="preserve"><value>Copy as .env</value></data>
-  <data name="CopyRunCommand" xml:space="preserve"><value>Copy run command</value></data>
   <data name="PasteDotEnvLabel" xml:space="preserve"><value>Paste .env</value></data>
-  <data name="NewVariableName" xml:space="preserve"><value>Name of the new variable</value></data>
-  <data name="NewVariableValue" xml:space="preserve"><value>Value of the new variable</value></data>
-  <data name="NewVariable" xml:space="preserve"><value>the new variable</value></data>
   <data name="PasteOrTypeTheValue" xml:space="preserve"><value>Paste or type the value</value></data>
-  <data name="PasteLinesToAddSeveral" xml:space="preserve"><value>Paste NAME=value lines to add several.</value></data>
-  <data name="StartsHiddenOnceYouLeaveTheRow" xml:space="preserve"><value>Starts hidden once you leave the row.</value></data>
-  <data name="PastedIntoValue" xml:space="preserve"><value>That looked like a value, so it went in Value.</value></data>
-  <data name="SavedVariableInValue" xml:space="preserve"><value>Saved {0} in {1}.</value></data>
   <data name="Value" xml:space="preserve"><value>Value</value></data>
   <data name="Type" xml:space="preserve"><value>Type</value></data>
-  <data name="MissingInValue" xml:space="preserve"><value>Missing in {0}</value></data>
-  <data name="NoVariablesInValue" xml:space="preserve"><value>No variables in {0}</value></data>
-  <data name="PasteIntoValue" xml:space="preserve"><value>Paste into {0}</value></data>
-  <data name="ImportIntoValue" xml:space="preserve"><value>Import into {0}</value></data>
-  <data name="ReplaceInValue" xml:space="preserve"><value>Replace in {0}</value></data>
-  <data name="IntoValueUntilAdded" xml:space="preserve"><value>Into {0}. Nothing is saved until you add them.</value></data>
-  <data name="IntoValueUntilReplaced" xml:space="preserve"><value>Into {0}. Nothing is saved until you replace it.</value></data>
-  <data name="ValueAndAlso" xml:space="preserve"><value>{0}, {1}</value></data>
-  <data name="PasteAdds" xml:space="preserve"><value>new</value></data>
-  <data name="PasteReplaces" xml:space="preserve"><value>replaces the current value</value></data>
-  <data name="PasteUnchanged" xml:space="preserve"><value>unchanged</value></data>
-  <data name="AddValueReplaceValue" xml:space="preserve"><value>Add {0}, replace {1}</value></data>
-  <data name="AddValue" xml:space="preserve"><value>Add {0}</value></data>
-  <data name="ReplaceCountValue" xml:space="preserve"><value>Replace {0}</value></data>
   <data name="SavedOneVariableInValue" xml:space="preserve"><value>Saved 1 variable in {0}.</value></data>
   <data name="SavedVariablesInValue" xml:space="preserve"><value>Saved {0} variables in {1}.</value></data>
   <data name="LineValue" xml:space="preserve"><value>Line {0}</value></data>
   <data name="AlsoChangesValue" xml:space="preserve"><value>also changes {0}</value></data>
-  <data name="FieldOnValueStageValue" xml:space="preserve"><value>→ field on {0} · {1}</value></data>
-  <data name="ValueFieldOnValueStageValue" xml:space="preserve"><value>{0}, field on {1}, stage {2}</value></data>
   <data name="Reference" xml:space="preserve"><value>Reference</value></data>
   <data name="ValueAndValue" xml:space="preserve"><value>{0} and {1}</value></data>
-  <data name="FoundDotEnvWithOneValue" xml:space="preserve"><value>Found a .env in this folder with 1 variable that isn't in {0} yet.</value></data>
-  <data name="FoundDotEnvWithValue" xml:space="preserve"><value>Found a .env in this folder with {0} variables that aren't in {1} yet.</value></data>
-  <data name="MoveWritesReferences" xml:space="preserve"><value>Converting writes a sealed .env.keypaste beside the file. It names the project and contains no variable values.</value></data>
-  <data name="MoveKeepsReferences" xml:space="preserve"><value>Converting keeps the existing .env.keypaste. Its seal verifies for this project.</value></data>
-  <data name="MoveIgnoresFileValue" xml:space="preserve"><value>Conversion adds {0} to the folder’s .gitignore if needed.</value></data>
-  <data name="DeleteSourceWarningValue" xml:space="preserve"><value>Deleting {0} does not overwrite the disk blocks it used. On an SSD, a copy-on-write file system or a volume with snapshots or backups, its contents can outlive it. If these values may have leaked, rotate them.</value></data>
-  <data name="GitHistoryWarningValue" xml:space="preserve"><value>If {0} was committed, deleting it does not remove it from the git history of the repository at {1}.</value></data>
-  <data name="GitTracksFileValue" xml:space="preserve"><value>git tracks {0}. Its values may be in the repository’s history. Treat them as leaked and rotate them.</value></data>
-  <data name="GitUncheckedFileValue" xml:space="preserve"><value>keypaste couldn’t check whether git tracks {0} in this repository.</value></data>
   <data name="CopyOneProtectedValue" xml:space="preserve"><value>Copy {0}’s value?</value></data>
   <data name="CopyProtectedValues" xml:space="preserve"><value>Copy {0}’s {1} values?</value></data>
   <data name="ValueIsProtectedClipboardClears" xml:space="preserve"><value>{0} is protected; the clipboard clears shortly.</value></data>
@@ -826,9 +764,6 @@
   <data name="LinkKeypasteBeforeTheShellHook" xml:space="preserve"><value>A terminal can't run keypaste yet, so the hook's line would fail. Link the keypaste command first; the line shows here once it's linked.</value></data>
   <data name="ShellHookNoteValue" xml:space="preserve"><value>Add this line to {0} to load a project’s stage in its folder.</value></data>
   <data name="CopyTheShellHookLine" xml:space="preserve"><value>Copy the shell hook line</value></data>
-  <data name="AddVariable" xml:space="preserve"><value>Add variable</value></data>
-  <data name="PasteReservedPrefix" xml:space="preserve"><value>KPEX_, KPXC_ and KP2A_ are KeePass's own</value></data>
-  <data name="PasteStandardName" xml:space="preserve"><value>named like an item's standard field</value></data>
   <data name="CheckForUpdatesAutomatically" xml:space="preserve"><value>Check for updates automatically</value></data>
   <data name="CheckForUpdatesHelp" xml:space="preserve"><value>Asks dl.keypaste.com for a new version when keypaste opens and once a day, sending only keypaste's version, and downloads and checks a version it finds.</value></data>
   <data name="InstallUpdatesAutomatically" xml:space="preserve"><value>Install updates automatically</value></data>
@@ -878,42 +813,21 @@
   <data name="UpdateRefusedNeedsAdministrator" xml:space="preserve"><value>This account can't change keypaste where it's installed, so updating needs an administrator. Ask an administrator to update keypaste, or download it from keypaste.com and drag it to Applications, entering an administrator's name and password when asked.</value></data>
   <data name="OneStage" xml:space="preserve"><value>1 stage</value></data>
   <data name="StagesValue" xml:space="preserve"><value>{0} stages</value></data>
-  <data name="ImportedKeepingFileValue" xml:space="preserve"><value>Imported {0}. The file is as it was.</value></data>
   <data name="DeleteProjectValue" xml:space="preserve"><value>Delete the project {0}?</value></data>
   <data name="DeletedProjectValue" xml:space="preserve"><value>Deleted {0}.</value></data>
   <data name="RenamedProjectValue" xml:space="preserve"><value>Renamed {0} to {1}.</value></data>
-  <data name="ImportAndKeepTheFile" xml:space="preserve"><value>Import and keep the file</value></data>
   <data name="RenameProjectLabel" xml:space="preserve"><value>Rename project…</value></data>
   <data name="DeleteProjectLabel" xml:space="preserve"><value>Delete project…</value></data>
   <data name="Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="ProjectRecordUnmatchedFix" xml:space="preserve"><value>A reference that names it by its ID is refused until you rename it back in the other app or copy its reference again.</value></data>
-  <data name="ConvertedValue" xml:space="preserve"><value>Imported {0} and converted it to references in .env.keypaste.</value></data>
-  <data name="ImportAndConvertToReferences" xml:space="preserve"><value>Import and convert to references</value></data>
-  <data name="ConvertCaption" xml:space="preserve"><value>Conversion uses .env.keypaste. It deletes the original file only if it hasn’t changed since this review. You can’t undo this.</value></data>
-  <data name="ConversionDoesntKeepValue" xml:space="preserve"><value>Conversion doesn’t keep {0}.</value></data>
-  <data name="ValueOrValue" xml:space="preserve"><value>{0} or {1}</value></data>
-  <data name="CommentLinesOne" xml:space="preserve"><value>{0} comment line</value></data>
-  <data name="CommentLines" xml:space="preserve"><value>{0} comment lines</value></data>
-  <data name="TextCutFromValuesOne" xml:space="preserve"><value>the text after ' #' in {0} value</value></data>
-  <data name="TextCutFromValues" xml:space="preserve"><value>the text after ' #' in {0} values</value></data>
   <data name="LinesReading" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="ReadingLeftOutComment" xml:space="preserve"><value>Text after ' #' is read as a comment and isn’t imported. If it’s part of the value, quote the value in the file first.</value></data>
   <data name="ReadingKeptLiteral" xml:space="preserve"><value>{0} and {1} are stored as written, not filled in.</value></data>
   <data name="StatusThenReading" xml:space="preserve"><value>{0}. {1}</value></data>
   <data name="ChooseTheFolderWithTheEnv" xml:space="preserve"><value>Choose the folder that holds the .env</value></data>
-  <data name="NewStageLabel" xml:space="preserve"><value>New stage…</value></data>
-  <data name="FromFolderIntoProjectValue" xml:space="preserve"><value>From {0} into {1}.</value></data>
-  <data name="ItsFirstVariableSavesIt" xml:space="preserve"><value>Its first variable saves it.</value></data>
-  <data name="ChooseReviewFile" xml:space="preserve"><value>Choose a file to review.</value></data>
-  <data name="ChooseReviewStage" xml:space="preserve"><value>Choose a stage to review this file.</value></data>
-  <data name="ReviewStageRuleValue" xml:space="preserve"><value>Use up to {0} letters (a–z), digits or dashes. Start with a letter or digit.</value></data>
-  <data name="ImportedIntoStageValue" xml:space="preserve"><value>Imported {0} into {1}.</value></data>
-  <data name="ImportFailedValue" xml:space="preserve"><value>Couldn’t import {0} into {1}. {2}.</value></data>
-  <data name="ConversionStoppedValue" xml:space="preserve"><value>Imported {0} into {1}. Conversion stopped. {2}.</value></data>
   <data name="ImportFileValue" xml:space="preserve"><value>Import {0}</value></data>
   <data name="File" xml:space="preserve"><value>File</value></data>
   <data name="Stage" xml:space="preserve"><value>Stage</value></data>
-  <data name="RenameStageLabel" xml:space="preserve"><value>Rename stage…</value></data>
   <data name="GroupBy" xml:space="preserve"><value>Group by</value></data>
   <data name="SortBy" xml:space="preserve"><value>Sort by</value></data>
   <data name="GroupByNone" xml:space="preserve"><value>None</value></data>
@@ -933,8 +847,6 @@
   <data name="FolderCountOne" xml:space="preserve"><value>{0} folder</value></data>
   <data name="SetCount" xml:space="preserve"><value>{0} sets</value></data>
   <data name="SetCountOne" xml:space="preserve"><value>{0} set</value></data>
-  <data name="MissingValueCount" xml:space="preserve"><value>{0} missing values</value></data>
-  <data name="MissingValueCountOne" xml:space="preserve"><value>{0} missing value</value></data>
   <data name="SomeValues" xml:space="preserve"><value>{0} values</value></data>
   <data name="SomeValuesOne" xml:space="preserve"><value>a value</value></data>
   <data name="VaultsUnlocked" xml:space="preserve"><value>{0} vaults unlocked</value></data>
@@ -1196,10 +1108,8 @@
   <data name="RotateSealKey" xml:space="preserve"><value>Rotate seal key</value></data>
   <data name="RotateSealKeyQuestion" xml:space="preserve"><value>Rotate the seal key?</value></data>
   <data name="RotateSealKeyChanges" xml:space="preserve"><value>The folders this computer allowed are sealed again with the new key. Every other copy of the file, on other computers or in other folders, asks to be sealed again.</value></data>
-  <data name="FoldersAllowedHere" xml:space="preserve"><value>Folders allowed on this computer</value></data>
   <data name="LetItAskAgain" xml:space="preserve"><value>Let it ask again</value></data>
   <data name="SuppliedByAnAgent" xml:space="preserve"><value>Supplied by an agent</value></data>
-  <data name="ChangeWhichItem" xml:space="preserve"><value>Change which item</value></data>
   <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
   <data name="StopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}?</value></data>
@@ -1644,7 +1554,6 @@
   <data name="ValueFieldsOne" xml:space="preserve"><value>{0} field</value></data>
   <data name="OneField" xml:space="preserve"><value>One field</value></data>
   <data name="SaveToValue" xml:space="preserve"><value>Save to {0}</value></data>
-  <data name="StagesAndVariablesValue" xml:space="preserve"><value>{0}, {1}</value></data>
   <data name="LinkedFolder" xml:space="preserve"><value>linked folder</value></data>
   <data name="DeleteProjectStatement" xml:space="preserve"><value>Removes the project and everything listed. The items its values come from stay.</value></data>
   <data name="DeleteProjectErasingStatement" xml:space="preserve"><value>Removes the project and everything listed, and erases the values typed in it. The items its values come from stay.</value></data>
@@ -1660,23 +1569,6 @@
   <data name="StartDotEnv" xml:space="preserve"><value>Paste or drop a .env</value></data>
   <data name="StartDotEnvLine" xml:space="preserve"><value>Review each line before saving</value></data>
   <data name="StartFolder" xml:space="preserve"><value>Choose a repository folder</value></data>
-  <data name="UseItInYourCode" xml:space="preserve"><value>Use it in your code</value></data>
-  <data name="LinkThisFolder" xml:space="preserve"><value>Link this folder</value></data>
-  <data name="RunWithProjectVariables" xml:space="preserve"><value>Run with this project’s variables</value></data>
-  <data name="LoadAutomatically" xml:space="preserve"><value>Load automatically in the terminal</value></data>
-  <data name="AutomaticForFolderValue" xml:space="preserve"><value>{0} for {1}</value></data>
-  <data name="PendingFolderLink" xml:space="preserve"><value>Links when you save the first variable</value></data>
-  <data name="FolderAlreadyLinked" xml:space="preserve"><value>Already linked on this computer</value></data>
-  <data name="FolderLinkChanged" xml:space="preserve"><value>The folder or project changed. Check the project and choose the folder again.</value></data>
-  <data name="FolderLinkExists" xml:space="preserve"><value>This folder already has a link or a .env.keypaste file. Check it before linking or choose another folder.</value></data>
-  <data name="FolderPermissionFailedValue" xml:space="preserve"><value>Couldn’t allow the folder on this computer. {0}</value></data>
-  <data name="ImportLinksFolderValue" xml:space="preserve"><value>Saving the first variable links {0} on this computer. {1}</value></data>
-  <data name="ConversionLinksFolderValue" xml:space="preserve"><value>Converting also links {0} on this computer. {1}</value></data>
-  <data name="FolderLoadingOn" xml:space="preserve"><value>Automatic loading is on. Each terminal still needs permission.</value></data>
-  <data name="FolderLoadingOff" xml:space="preserve"><value>Automatic loading is off.</value></data>
-  <data name="FolderLinkedValue" xml:space="preserve"><value>{0} is linked on this computer.</value></data>
-  <data name="FolderNotLinkedValue" xml:space="preserve"><value>{0} has no verified link on this computer.</value></data>
-  <data name="HookNeedsSettingsLink" xml:space="preserve"><value>Link the keypaste command in Settings › General first. Then follow the Shell hook instructions there.</value></data>
   <data name="StartFolderLine" xml:space="preserve"><value>Read its .env files and link it</value></data>
   <data name="ClearCopiedValuesAfter" xml:space="preserve"><value>Clear copied values after</value></data>
   <data name="LockOnSleep" xml:space="preserve"><value>Lock on sleep</value></data>
@@ -1709,8 +1601,7 @@
   <data name="ValueWasntTurnedOn" xml:space="preserve"><value>{0} wasn't turned on</value></data>
   <data name="WorthALookWheneverYouLike" xml:space="preserve"><value>Worth a look, whenever you like</value></data>
   <data name="TheCopiedValueIsStillThere" xml:space="preserve"><value>Another app is using the clipboard, so the copied value is still on it. keypaste keeps trying to clear it.</value></data>
-  <data name="RemoveStageLabel" xml:space="preserve"><value>Remove stage…</value></data>
-  <data name="RemoveStageValue" xml:space="preserve"><value>Remove the {0} stage?</value></data>
+  <data name="RemoveStageValue" xml:space="preserve"><value>Remove the {0} environment?</value></data>
   <data name="RemovesStageValue" xml:space="preserve"><value>Removes {0}. The items its values come from stay.</value></data>
   <data name="RemovesStageToTrashValue" xml:space="preserve"><value>Removes {0} and moves the values typed in it to Trash.</value></data>
   <data name="RemovesStageErasingValue" xml:space="preserve"><value>Removes {0} and erases the values typed in it.</value></data>
@@ -1722,43 +1613,16 @@
   <data name="ItsItemStays" xml:space="preserve"><value>its item stays</value></data>
   <data name="AgentsMayNotHaveToAsk" xml:space="preserve"><value>agents may no longer have to ask</value></data>
   <data name="RemovedStageValue" xml:space="preserve"><value>Removed {0}.</value></data>
-  <data name="MoreActionsForValue" xml:space="preserve"><value>More actions for {0}</value></data>
   <data name="HeldWithDifferentValues" xml:space="preserve"><value>{0} hold it with different values</value></data>
-  <data name="NoLongerGivesValue" xml:space="preserve"><value>{0} no longer gives {1} in this stage, so nothing was shown or copied. Check the list, then try again.</value></data>
-  <data name="NoLongerGivesValueWhileTyping" xml:space="preserve"><value>{0} no longer gives {1} in this stage, so nothing was shown or copied. Save or cancel what you're typing, then try again.</value></data>
-  <data name="ValueMissingOne" xml:space="preserve"><value>{0} value is missing.</value></data>
-  <data name="ValuesMissing" xml:space="preserve"><value>{0} values are missing.</value></data>
-  <data name="ValueUnusableOne" xml:space="preserve"><value>{0} value can't be used.</value></data>
-  <data name="ValuesUnusable" xml:space="preserve"><value>{0} values can't be used.</value></data>
-  <data name="KeypasteRunStopsBeforeItStarts" xml:space="preserve"><value>keypaste run stops before it starts.</value></data>
   <data name="RunRefuses" xml:space="preserve"><value>{0}. keypaste run refuses it.</value></data>
   <data name="ReasonThenReason" xml:space="preserve"><value>{0}. It {1}</value></data>
   <data name="LinksFieldReadBy" xml:space="preserve"><value>Links {0} on {1}{2}.</value></data>
-  <data name="MissingWasDeleted" xml:space="preserve"><value>Missing: {0} was deleted</value></data>
-  <data name="MissingNotInThisVault" xml:space="preserve"><value>Missing: {0} isn't in this vault</value></data>
-  <data name="MissingItsItem" xml:space="preserve"><value>Missing: its item isn't in this vault</value></data>
-  <data name="MissingField" xml:space="preserve"><value>Missing: {0} has no {1}</value></data>
-  <data name="LinkNamesSeveral" xml:space="preserve"><value>Its link names more than one item</value></data>
-  <data name="LinkLoops" xml:space="preserve"><value>Its link leads back to itself</value></data>
-  <data name="LinkTooLong" xml:space="preserve"><value>Its link passes through more than {0} others</value></data>
-  <data name="LinkNotFollowed" xml:space="preserve"><value>keypaste doesn't follow this kind of link</value></data>
-  <data name="LinkValueToAField" xml:space="preserve"><value>Link {0} to a field</value></data>
-  <data name="FindAField" xml:space="preserve"><value>Find a field</value></data>
   <data name="ChangedSinceSoNotLinked" xml:space="preserve"><value>{0} changed since, so it wasn't linked. Check the list, then try again.</value></data>
-  <data name="TookOutValue" xml:space="preserve"><value>Took {0} out of {1}. The item and its fields stay.</value></data>
-  <data name="TookOutOfProtectionValue" xml:space="preserve"><value>Took {0} out of {1}. Agents may no longer have to ask for it.</value></data>
-  <data name="CouldNotUndoTagsValue" xml:space="preserve"><value>{0} changed since, so nothing was undone.</value></data>
-  <data name="TagAnItemIntoValue" xml:space="preserve"><value>Tag an item from your vault into {0}</value></data>
-  <data name="InStagesValue" xml:space="preserve"><value>in {0}</value></data>
-  <data name="AddedItemWithVariables" xml:space="preserve"><value>Added {0} to {1}: {2}.</value></data>
-  <data name="AddedItemWithoutVariables" xml:space="preserve"><value>Added {0} to {1}. It has no variables.</value></data>
-  <data name="RenameStageQuestion" xml:space="preserve"><value>Rename {0} to {1}?</value></data>
   <data name="StageIsntProtected" xml:space="preserve"><value>{0} isn't protected: agents stop being asked.</value></data>
   <data name="GetsTheNewTag" xml:space="preserve"><value>{0} gets the new tag.</value></data>
   <data name="GetTheNewTag" xml:space="preserve"><value>{0} get the new tag.</value></data>
   <data name="RenameToName" xml:space="preserve"><value>Rename to {0}</value></data>
   <data name="ItemIsInStageValue" xml:space="preserve"><value>{0} is in {1} now.</value></data>
-  <data name="StagesMenu" xml:space="preserve"><value>Stages menu</value></data>
   <data name="Apply" xml:space="preserve"><value>Apply</value></data>
   <data name="ChangeLengthOrCharacters" xml:space="preserve"><value>Change length or characters</value></data>
   <data name="ChangeWordsOrSeparator" xml:space="preserve"><value>Change words or separator</value></data>
@@ -1773,4 +1637,198 @@
   <data name="LineBetweenWords" xml:space="preserve"><value>An underscore between the words</value></data>
   <data name="CommaBetweenWords" xml:space="preserve"><value>A comma between the words</value></data>
   <data name="OtherBetweenWords" xml:space="preserve"><value>The saved separator between the words</value></data>
+  <data name="ValueMissing" xml:space="preserve"><value>Missing</value></data>
+  <data name="UseOneFromALogin" xml:space="preserve"><value>Use one from a login…</value></data>
+  <data name="FromALogin" xml:space="preserve"><value>From a login…</value></data>
+  <data name="FindALogin" xml:space="preserve"><value>Find a login</value></data>
+  <data name="NoLoginMatches" xml:space="preserve"><value>No login matches</value></data>
+  <data name="EarlierValues" xml:space="preserve"><value>Earlier values</value></data>
+  <data name="UseIt" xml:space="preserve"><value>Use</value></data>
+  <data name="TypeAValue" xml:space="preserve"><value>Type a value</value></data>
+  <data name="CellMissing" xml:space="preserve"><value>missing</value></data>
+  <data name="CellHidden" xml:space="preserve"><value>hidden</value></data>
+  <data name="CellChanged" xml:space="preserve"><value>changed</value></data>
+  <data name="LinkIsBroken" xml:space="preserve"><value>Broken link</value></data>
+  <data name="NotUsable" xml:space="preserve"><value>Can’t be used</value></data>
+  <data name="AllEnvironments" xml:space="preserve"><value>All environments</value></data>
+  <data name="ShowAllEnvironments" xml:space="preserve"><value>Show all</value></data>
+  <data name="AllKeys" xml:space="preserve"><value>All</value></data>
+  <data name="SameSecret" xml:space="preserve"><value>Same secret</value></data>
+  <data name="NothingIsMissing" xml:space="preserve"><value>Nothing is missing</value></data>
+  <data name="NoSecretIsTheSame" xml:space="preserve"><value>No secret is the same in two environments</value></data>
+  <data name="ShowAllKeys" xml:space="preserve"><value>Show all keys</value></data>
+  <data name="FindAKey" xml:space="preserve"><value>Find a key</value></data>
+  <data name="WhichKeysShow" xml:space="preserve"><value>Which keys show</value></data>
+  <data name="Environments" xml:space="preserve"><value>Environments</value></data>
+  <data name="NewEnvironment" xml:space="preserve"><value>New environment</value></data>
+  <data name="NewEnvironmentName" xml:space="preserve"><value>Name of the new environment</value></data>
+  <data name="EnvironmentNameRule" xml:space="preserve"><value>Use up to 64 letters, numbers, _ and -</value></data>
+  <data name="NewKeyLabel" xml:space="preserve"><value>New key</value></data>
+  <data name="NewKeyPlaceholder" xml:space="preserve"><value>NAME</value></data>
+  <data name="NewKeyName" xml:space="preserve"><value>Name of the new key</value></data>
+  <data name="SameInAll" xml:space="preserve"><value>Same in all</value></data>
+  <data name="AddKey" xml:space="preserve"><value>Add</value></data>
+  <data name="OrPasteAWholeEnv" xml:space="preserve"><value>Or paste a whole .env as the name</value></data>
+  <data name="TypeAName" xml:space="preserve"><value>Type a name</value></data>
+  <data name="KeyNameRule" xml:space="preserve"><value>Use letters, numbers and _</value></data>
+  <data name="ImportEnv" xml:space="preserve"><value>Import .env</value></data>
+  <data name="DropYourEnvHere" xml:space="preserve"><value>Drop your .env here</value></data>
+  <data name="OrPasteIt" xml:space="preserve"><value>Or paste it</value></data>
+  <data name="ChooseAFile" xml:space="preserve"><value>Choose a file…</value></data>
+  <data name="TypeAKey" xml:space="preserve"><value>Type a key</value></data>
+  <data name="UnsavedChanges" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="ShowTheChanges" xml:space="preserve"><value>Show the changes</value></data>
+  <data name="Changes" xml:space="preserve"><value>Changes</value></data>
+  <data name="HideValues" xml:space="preserve"><value>Hide values</value></data>
+  <data name="RevealValues" xml:space="preserve"><value>Reveal values</value></data>
+  <data name="KeyIsNew" xml:space="preserve"><value>New</value></data>
+  <data name="KeyIsRemoved" xml:space="preserve"><value>Removed</value></data>
+  <data name="KeepIt" xml:space="preserve"><value>Keep</value></data>
+  <data name="NotSaved" xml:space="preserve"><value>Not saved</value></data>
+  <data name="RedoSave" xml:space="preserve"><value>save again</value></data>
+  <data name="RedoUndo" xml:space="preserve"><value>undo it again</value></data>
+  <data name="Values" xml:space="preserve"><value>Values</value></data>
+  <data name="OnThisComputer" xml:space="preserve"><value>On this computer</value></data>
+  <data name="KeyInEnvironmentValue" xml:space="preserve"><value>{0} in {1}</value></data>
+  <data name="CellIsValue" xml:space="preserve"><value>{0}, {1}: {2}</value></data>
+  <data name="MoreLinesValueOne" xml:space="preserve"><value>{0} more line</value></data>
+  <data name="MoreLinesValue" xml:space="preserve"><value>{0} more lines</value></data>
+  <data name="PlusLinesValueOne" xml:space="preserve"><value>+{0} line</value></data>
+  <data name="PlusLinesValue" xml:space="preserve"><value>+{0} lines</value></data>
+  <data name="SameAsValue" xml:space="preserve"><value>Same value as {0}</value></data>
+  <data name="EqualToValue" xml:space="preserve"><value>= {0}</value></data>
+  <data name="EqualToOthersValue" xml:space="preserve"><value>= {0} others</value></data>
+  <data name="FromLoginValue" xml:space="preserve"><value>From {0}</value></data>
+  <data name="ChangesTooValue" xml:space="preserve"><value>Changes {0} too</value></data>
+  <data name="EnvironmentsShownValue" xml:space="preserve"><value>{0} of {1} environments</value></data>
+  <data name="NoKeyMatchesValue" xml:space="preserve"><value>No key matches {0}</value></data>
+  <data name="AddKeyNamedValue" xml:space="preserve"><value>Add {0}</value></data>
+  <data name="UndoKeyValue" xml:space="preserve"><value>Undo {0}</value></data>
+  <data name="ChangesValueOne" xml:space="preserve"><value>{0} change</value></data>
+  <data name="ChangesValue" xml:space="preserve"><value>{0} changes</value></data>
+  <data name="SavedChangesValueOne" xml:space="preserve"><value>Saved {0} change</value></data>
+  <data name="SavedChangesValue" xml:space="preserve"><value>Saved {0} changes</value></data>
+  <data name="DiscardedChangesValueOne" xml:space="preserve"><value>Discarded {0} change</value></data>
+  <data name="DiscardedChangesValue" xml:space="preserve"><value>Discarded {0} changes</value></data>
+  <data name="SaveChangesToValueOne" xml:space="preserve"><value>Save {0} change to {1}?</value></data>
+  <data name="SaveChangesToValue" xml:space="preserve"><value>Save {0} changes to {1}?</value></data>
+  <data name="AlreadyHereValue" xml:space="preserve"><value>{0} is already here</value></data>
+  <data name="ShowOnlyValue" xml:space="preserve"><value>Show only {0}</value></data>
+  <data name="HideEnvironmentValue" xml:space="preserve"><value>Hide {0}</value></data>
+  <data name="ShowEnvironmentValue" xml:space="preserve"><value>Show {0}</value></data>
+  <data name="CopyKeyInValue" xml:space="preserve"><value>Copy {0} in {1}</value></data>
+  <data name="KeyIsGoingValue" xml:space="preserve"><value>{0}, removed when you save</value></data>
+  <data name="KeepKeyValue" xml:space="preserve"><value>Keep {0}</value></data>
+  <data name="UseValueFromValue" xml:space="preserve"><value>Use the value from {0}</value></data>
+  <data name="ValueInValue" xml:space="preserve"><value>Value in {0}</value></data>
+  <data name="MissingKeysValueOne" xml:space="preserve"><value>Missing, {0} key</value></data>
+  <data name="MissingKeysValue" xml:space="preserve"><value>Missing, {0} keys</value></data>
+  <data name="OnItemsValue" xml:space="preserve"><value>On {0} items</value></data>
+  <data name="RemoveFromEnvironmentValue" xml:space="preserve"><value>Remove from {0}</value></data>
+  <data name="AddTheValue" xml:space="preserve"><value>Add value</value></data>
+  <data name="LinkYourCodeFolder" xml:space="preserve"><value>Link your code folder</value></data>
+  <data name="KeepsItsEnvUpToDate" xml:space="preserve"><value>keypaste keeps its .env up to date.</value></data>
+  <data name="LinkAFolder" xml:space="preserve"><value>Link a folder…</value></data>
+  <data name="StopUpdatingEnvAsks" xml:space="preserve"><value>Stop updating .env…</value></data>
+  <data name="NeedsYou" xml:space="preserve"><value>Needs you</value></data>
+  <data name="EnvironmentInEnv" xml:space="preserve"><value>Environment in .env</value></data>
+  <data name="AnAgent" xml:space="preserve"><value>Agent</value></data>
+  <data name="AllAgents" xml:space="preserve"><value>All agents</value></data>
+  <data name="AsksOnce" xml:space="preserve"><value>Asks once</value></data>
+  <data name="AsksEachTime" xml:space="preserve"><value>Asks each time</value></data>
+  <data name="WithoutAsking" xml:space="preserve"><value>Without asking</value></data>
+  <data name="NeverGiven" xml:space="preserve"><value>Never</value></data>
+  <data name="SameAnswer" xml:space="preserve"><value>Same</value></data>
+  <data name="ValuesAreInGit" xml:space="preserve"><value>These values are in this repository’s Git history.</value></data>
+  <data name="MakeNewOnesAfterImport" xml:space="preserve"><value>Make new ones at each service after you import. Until you run git rm --cached .env, Git keeps saving this file.</value></data>
+  <data name="NamesOnly" xml:space="preserve"><value>Names only</value></data>
+  <data name="Skip" xml:space="preserve"><value>Skip</value></data>
+  <data name="KeysInTheFile" xml:space="preserve"><value>Keys in the file</value></data>
+  <data name="TheEnvFile" xml:space="preserve"><value>The .env file</value></data>
+  <data name="KeepUpToDate" xml:space="preserve"><value>Keep up to date</value></data>
+  <data name="AddEnvToGitignoreFirst" xml:space="preserve"><value>Add .env to .gitignore first, so Git never saves it</value></data>
+  <data name="EnvStaysAsItIs" xml:space="preserve"><value>.env stays as it is.</value></data>
+  <data name="ItHolds" xml:space="preserve"><value>It holds</value></data>
+  <data name="KeepAnEnvNow" xml:space="preserve"><value>Keep a .env</value></data>
+  <data name="LeaveTheEnv" xml:space="preserve"><value>Leave the .env</value></data>
+  <data name="RemoveIt" xml:space="preserve"><value>Remove it</value></data>
+  <data name="SomeoneChangedEnv" xml:space="preserve"><value>Someone changed .env by hand</value></data>
+  <data name="InKeypaste" xml:space="preserve"><value>In keypaste</value></data>
+  <data name="InTheFile" xml:space="preserve"><value>In the file</value></data>
+  <data name="PutKeypastesBack" xml:space="preserve"><value>Put keypaste’s back</value></data>
+  <data name="TakeIntoKeypaste" xml:space="preserve"><value>Take into keypaste</value></data>
+  <data name="NoSecretsStayInFolder" xml:space="preserve"><value>No secrets stay in the folder. keypaste gives them to your app when it starts.</value></data>
+  <data name="Pasted" xml:space="preserve"><value>Pasted</value></data>
+  <data name="ChangedByHand" xml:space="preserve"><value>Changed by hand</value></data>
+  <data name="GitDoesntIgnoreIt" xml:space="preserve"><value>Git doesn’t ignore it</value></data>
+  <data name="FolderNotFound" xml:space="preserve"><value>Folder not found</value></data>
+  <data name="FileWasDeleted" xml:space="preserve"><value>File was deleted</value></data>
+  <data name="CantWriteIt" xml:space="preserve"><value>Can’t write it</value></data>
+  <data name="SeeChanges" xml:space="preserve"><value>See changes</value></data>
+  <data name="AddToGitignore" xml:space="preserve"><value>Add to .gitignore</value></data>
+  <data name="FindIt" xml:space="preserve"><value>Find it…</value></data>
+  <data name="PutItBack" xml:space="preserve"><value>Put it back</value></data>
+  <data name="UpToDate" xml:space="preserve"><value>Up to date</value></data>
+  <data name="NoEnvFile" xml:space="preserve"><value>No .env</value></data>
+  <data name="UnlinkFolder" xml:space="preserve"><value>Unlink folder</value></data>
+  <data name="UnlinkFolderAsks" xml:space="preserve"><value>Unlink folder…</value></data>
+  <data name="EnvIsUpToDate" xml:space="preserve"><value>.env is up to date</value></data>
+  <data name="EnvIsUpToDateSentence" xml:space="preserve"><value>.env is up to date.</value></data>
+  <data name="Unlinked" xml:space="preserve"><value>Unlinked</value></data>
+  <data name="StoppedUpdatingEnv" xml:space="preserve"><value>Stopped updating .env</value></data>
+  <data name="EnvRemoved" xml:space="preserve"><value>.env removed.</value></data>
+  <data name="EnvIsStillThere" xml:space="preserve"><value>.env is still there.</value></data>
+  <data name="KeypasteKeepsItUpToDate" xml:space="preserve"><value>keypaste keeps it up to date.</value></data>
+  <data name="KeypasteKeepsEnvUpToDate" xml:space="preserve"><value>keypaste keeps .env up to date.</value></data>
+  <data name="KeypastesValuesAreBack" xml:space="preserve"><value>keypaste’s values are back</value></data>
+  <data name="RestartYourApp" xml:space="preserve"><value>Restart your app to use it.</value></data>
+  <data name="EnvWaitsForHandEdit" xml:space="preserve"><value>.env wasn’t updated, because someone changed it by hand.</value></data>
+  <data name="EnvUpdated" xml:space="preserve"><value>.env updated.</value></data>
+  <data name="NothingToImport" xml:space="preserve"><value>There is no NAME=value in what you pasted.</value></data>
+  <data name="RedoImport" xml:space="preserve"><value>import it again</value></data>
+  <data name="ImportKeysValueOne" xml:space="preserve"><value>Import {0} key</value></data>
+  <data name="ImportKeysValue" xml:space="preserve"><value>Import {0} keys</value></data>
+  <data name="ImportedKeysValueOne" xml:space="preserve"><value>Imported {0} key</value></data>
+  <data name="ImportedKeysValue" xml:space="preserve"><value>Imported {0} keys</value></data>
+  <data name="AlreadyTheSameValueOne" xml:space="preserve"><value>{0} key already the same</value></data>
+  <data name="AlreadyTheSameValue" xml:space="preserve"><value>{0} keys already the same</value></data>
+  <data name="LinesLeftOutValueOne" xml:space="preserve"><value>{0} line couldn’t be read and is left out.</value></data>
+  <data name="LinesLeftOutValue" xml:space="preserve"><value>{0} lines couldn’t be read and are left out.</value></data>
+  <data name="CountMissingValueOne" xml:space="preserve"><value>{0} missing</value></data>
+  <data name="CountMissingValue" xml:space="preserve"><value>{0} missing</value></data>
+  <data name="EnvFilesUpdatedValueOne" xml:space="preserve"><value>{0} .env file updated. Restart the app that uses it.</value></data>
+  <data name="EnvFilesUpdatedValue" xml:space="preserve"><value>{0} .env files updated. Restart the apps that use them.</value></data>
+  <data name="ReplacesValue" xml:space="preserve"><value>Replaces {0}</value></data>
+  <data name="SecretsStayInFileValue" xml:space="preserve"><value>{0}’s secrets stay in this file, even when keypaste is locked. AI agents in the folder can read them without asking.</value></data>
+  <data name="SecretsOnThisDiskValue" xml:space="preserve"><value>{0}’s secrets are on this disk</value></data>
+  <data name="NotInItValue" xml:space="preserve"><value>Not in it: {0}</value></data>
+  <data name="EnvHoldsValue" xml:space="preserve"><value>.env holds {0}</value></data>
+  <data name="EnvNowHoldsValue" xml:space="preserve"><value>.env now holds {0}</value></data>
+  <data name="MoreValue" xml:space="preserve"><value>{0} more</value></data>
+  <data name="KeepEnvInValue" xml:space="preserve"><value>Keep a .env in {0}?</value></data>
+  <data name="StopUpdatingEnvInValue" xml:space="preserve"><value>Stop updating .env in {0}?</value></data>
+  <data name="UnlinkNamedValue" xml:space="preserve"><value>Unlink {0}?</value></data>
+  <data name="IfYouLeaveTheEnvValue" xml:space="preserve"><value>If you leave the .env, {0}’s secrets stay in it.</value></data>
+  <data name="ThenEnvChangesToValue" xml:space="preserve"><value>Then .env changes to {0}</value></data>
+  <data name="TakenIntoValue" xml:space="preserve"><value>Taken into {0}</value></data>
+  <data name="EnvironmentInValue" xml:space="preserve"><value>Environment in {0}: {1}</value></data>
+  <data name="AgentsCanReadFileValue" xml:space="preserve"><value>{0} has a .env, so agents there can read {1} whatever is set here.</value></data>
+  <data name="NoEnvInValue" xml:space="preserve"><value>There is no .env in {0}. Choose the folder that holds it, or the file itself.</value></data>
+  <data name="NotAnEnvFileValue" xml:space="preserve"><value>{0} isn’t a .env file keypaste can read.</value></data>
+  <data name="CouldntReadFileValue" xml:space="preserve"><value>Couldn’t read {0}. Check that you can open it, then try again.</value></data>
+  <data name="KeepEditing" xml:space="preserve"><value>Keep editing</value></data>
+  <data name="RenameEnvironmentLabel" xml:space="preserve"><value>Rename…</value></data>
+  <data name="RemoveEnvironmentLabel" xml:space="preserve"><value>Remove environment…</value></data>
+  <data name="RenameEnvironmentValue" xml:space="preserve"><value>Rename {0}</value></data>
+  <data name="EnvironmentsAndKeysValue" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="OneEnvironment" xml:space="preserve"><value>1 environment</value></data>
+  <data name="EnvironmentsCount" xml:space="preserve"><value>{0} environments</value></data>
+  <data name="HoldsNoEnvTextValue" xml:space="preserve"><value>{0} holds no .env text in its notes or a .env attachment.</value></data>
+  <data name="FolderLinkChanged" xml:space="preserve"><value>The folder or project changed. Check the project and choose the folder again.</value></data>
+  <data name="EnvIsntKept" xml:space="preserve"><value>.env isn’t kept</value></data>
+  <data name="KeepItUpToDate" xml:space="preserve"><value>Keep it up to date</value></data>
+  <data name="PlusValue" xml:space="preserve"><value>+{0}</value></data>
+  <data name="OnThisComputerNeedsYou" xml:space="preserve"><value>On this computer, needs you</value></data>
+  <data name="EnvUpdatedInValue" xml:space="preserve"><value>.env updated in {0}.</value></data>
+  <data name="NotThere" xml:space="preserve"><value>Not there</value></data>
 </root>

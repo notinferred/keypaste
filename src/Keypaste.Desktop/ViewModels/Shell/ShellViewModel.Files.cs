@@ -36,19 +36,6 @@ internal sealed partial class ShellViewModel
                 return adding.OfferDotEnv(path, name);
             }
 
-            if (Content is EnvSetsViewModel { OpenProject: { PendingDrop: { } draft } current })
-            {
-                return new FileDrop($"Import {name} into {Shown(current.Name)}", Take, OnItem: false, Icon: "braces", Draft: draft);
-
-                void Take()
-                {
-                    if (!TakesNoFile && Content is EnvSetsViewModel { IsAdding: false } screen && ReferenceEquals(current, screen.OpenProject))
-                    {
-                        current.ReviewDrop(draft, path);
-                    }
-                }
-            }
-
             return (Content as EnvSetsViewModel)?.OpenProject?.Name is { } project
                 ? new FileDrop($"Import {name} into {Shown(project)}", () => ReviewDotEnv(_itemsVault, project, path), OnItem: false, Icon: "braces")
                 : _picker is null ? null
@@ -161,6 +148,6 @@ internal sealed partial class ShellViewModel
     private void ReviewDotEnv(VaultSection vault, string project, string path) => Leave(() =>
     {
         ShowProject(project, vault);
-        (Content as EnvSetsViewModel)?.OpenProject?.Folder.ReviewChosen(path);
+        _ = (Content as EnvSetsViewModel)?.OpenProject?.CheckFileAsync(path);
     });
 }

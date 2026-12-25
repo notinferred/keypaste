@@ -78,6 +78,9 @@ public sealed partial class LanguageAndRegionTests
         Assert.Equal("5 Nov 2026", PersonTime.DayMonthYear(_at), StringComparer.Ordinal);
         Assert.Equal("5 Nov 2026", Under("en-GB", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
         Assert.Equal("Nov 5, 2026", Under("en-US", () => PersonTime.DayMonthYear(_at)), StringComparer.Ordinal);
+        Assert.Equal("5 November", Under("en-GB", () => PersonTime.DayOrClock(_at, _at.AddDays(3))), StringComparer.Ordinal);
+        Assert.Equal("5 Nov 2026", Under("en-GB", () => PersonTime.DayOrClock(_at, _at.AddYears(1))), StringComparer.Ordinal);
+        Assert.StartsWith("Today, ", Under("en-GB", () => PersonTime.DayOrClock(_at, _at)), StringComparison.Ordinal);
     }
 
     [Theory]

@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.ImportCheckView"
+             x:DataType="vm:ImportCheckViewModel">
+
+  <StackPanel Classes="sheet-body" ctl:FormKeys.Confirm="{Binding ImportCommand}" ctl:FormKeys.Cancel="{Binding CancelCommand}">
+    <Grid Classes="import-head" ColumnDefinitions="Auto,*">
+      <Border Classes="file-tile">
+        <ctl:KpIcon Icon="file" />
+      </Border>
+      <StackPanel Grid.Column="1">
+        <TextBlock Classes="dialog-title" Text="{Binding Title}" ctl:Announcer.Says="{Binding Title}" />
+        <TextBlock Classes="caption" Text="{Binding Source}" ctl:MachineRuns.InText="True" ctl:MachineRuns.Words=".env" />
+      </StackPanel>
+    </Grid>
+    <ctl:Note Classes="warn" IsVisible="{Binding IsInGitHistory}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+        <StackPanel Grid.Column="1">
+          <TextBlock Classes="primary" TextWrapping="Wrap" Text="{x:Static res:Strings.ValuesAreInGit}" />
+          <TextBlock Classes="primary" TextWrapping="Wrap" Text="{x:Static res:Strings.MakeNewOnesAfterImport}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+        </StackPanel>
+      </Grid>
+    </ctl:Note>
+    <ctl:Note Classes="warn" IsVisible="{Binding HasUnread}">
+      <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+        <ctl:KpIcon Classes="warn" Icon="alert-triangle" />
+        <TextBlock Grid.Column="1" Classes="primary" TextWrapping="Wrap" Text="{Binding UnreadLabel}" />
+      </Grid>
+    </ctl:Note>
+    <ItemsControl x:Name="Targets" ItemsSource="{Binding Targets}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:ImportTarget">
+          <Grid Classes="import-target" ColumnDefinitions="*,Auto">
+            <TextBlock Classes="mono" Text="{Binding Name}" />
+            <Border Grid.Column="1" Classes="table-filter" AutomationProperties.Name="{Binding Name}">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton Classes="segment table-tab" Content="{x:Static res:Strings.Values}" IsChecked="{Binding GetsValues}" />
+                <RadioButton Classes="segment table-tab" Content="{x:Static res:Strings.NamesOnly}" IsChecked="{Binding GetsNames}" />
+                <RadioButton Classes="segment table-tab" Content="{x:Static res:Strings.Skip}" IsChecked="{Binding Skips}" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ctl:BoxedTable>
+      <ScrollViewer x:Name="ImportLines" Classes="import-lines" HorizontalScrollBarVisibility="Disabled" Focusable="True" AutomationProperties.Name="{x:Static res:Strings.KeysInTheFile}">
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Lines}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ImportLine">
+                <Border Classes="import-line" Classes.two="{Binding IsReplacing}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                    <ctl:KpIcon Icon="{Binding Icon}" />
+                    <TextBlock Grid.Column="1" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Classes="replaces" Text="{Binding Replaces}" IsVisible="{Binding IsReplacing}" />
+                    <StackPanel Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="1" Classes="import-value" IsVisible="{Binding IsReplacing}">
+                      <projects:TableValueView Classes="before" DataContext="{Binding Before}" />
+                      <ctl:KpIcon Classes="chevron" Icon="chevron-right" />
+                      <projects:TableValueView DataContext="{Binding Value}" />
+                    </StackPanel>
+                    <projects:TableValueView Grid.Column="2" DataContext="{Binding Value}" IsVisible="{Binding $parent[Border].((vm:ImportLine)DataContext).IsReplacing, Converter={x:Static BoolConverters.Not}, FallbackValue=False}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Classes="import-line" IsVisible="{Binding HasSame}">
+            <TextBlock Classes="same" Text="{Binding Same}" />
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </ctl:BoxedTable>
+    <StackPanel Classes="file-choice" IsVisible="{Binding OffersFileChoice}">
+      <Separator />
+      <Grid Classes="import-target" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="mono" Text=".env" />
+        <Border Grid.Column="1" Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.TheEnvFile}">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="KeepFile" Classes="segment table-tab" Content="{x:Static res:Strings.KeepUpToDate}" IsChecked="{Binding KeepsFile}" />
+            <RadioButton x:Name="RemoveFile" Classes="segment table-tab" Content="{x:Static res:Strings.Remove}" IsChecked="{Binding RemovesFile}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+      <TextBlock Text="{Binding AfterFile}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+      <CheckBox x:Name="IgnoreFirst" IsChecked="{Binding IgnoresFirst}" IsVisible="{Binding ShowsIgnore}" AutomationProperties.Name="{x:Static res:Strings.AddEnvToGitignoreFirst}">
+        <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.AddEnvToGitignoreFirst}" ctl:MachineRuns.Words=".env|.gitignore" />
+      </CheckBox>
+    </StackPanel>
+    <StackPanel Classes="file-choice" IsVisible="{Binding LeavesFile}">
+      <Separator />
+      <TextBlock Classes="first" Text="{x:Static res:Strings.EnvStaysAsItIs}" ctl:MachineRuns.Words=".env" />
+    </StackPanel>
+    <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+      <StackPanel Grid.Column="1">
+        <Button x:Name="CancelImport" Content="{x:Static res:Strings.Cancel}" Command="{Binding CancelCommand}" />
+        <Button x:Name="ConfirmImport" Classes="primary" Content="{x:Static res:Strings.Import}" Command="{Binding ImportCommand}" />
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

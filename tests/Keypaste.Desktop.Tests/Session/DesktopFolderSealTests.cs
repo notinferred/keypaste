@@ -112,10 +112,10 @@ public sealed class DesktopFolderSealTests
 
             var project = screen.OpenProject!;
             Assert.Equal("ci", project.Name);
-            project.Columns.Single(column => column.Name == "staging").Rename!.Execute(null);
-            project.StageRenameTo = "qa";
-            await project.ConfirmRenameStageCommand.ExecuteAsync(null);
-            Assert.Equal("qa", project.SelectedProfile);
+            project.BeginRenameEnvironment("staging");
+            project.EnvironmentRenameTo = "qa";
+            await project.ConfirmRenameEnvironmentCommand.ExecuteAsync(null);
+            Assert.Contains("qa", project.Table.Environments);
 
             Assert.False((await client.IsShellGrantAliveAsync(staging, Token))?.Alive);
             Assert.True((await client.IsShellGrantAliveAsync(staging with { Stage = "dev" }, Token))?.Alive);
@@ -332,9 +332,9 @@ public sealed class DesktopFolderSealTests
             Assert.Equal(EnvSealCheck.OtherKey, Check(app, File.ReadAllBytes(plantedPath)));
             Assert.Contains("Sealed 1 folder again", announced, StringComparison.Ordinal);
             Assert.Contains("planted", reported, StringComparison.Ordinal);
-            Assert.Equal(2, seal.AllowedFolders.Count);
-            Assert.False(Assert.Single(seal.AllowedFolders, row => row.Folder == PathIdentity.Canonical(kept)).AutomaticLoading);
-            Assert.True(Assert.Single(seal.AllowedFolders, row => row.Folder == PathIdentity.Canonical(planted)).AutomaticLoading);
+            Assert.Equal(2, seal.Allowed.Count);
+            Assert.False(Assert.Single(seal.Allowed, row => row.Folder == PathIdentity.Canonical(kept)).AutomaticLoading);
+            Assert.True(Assert.Single(seal.Allowed, row => row.Folder == PathIdentity.Canonical(planted)).AutomaticLoading);
         });
 
     [Fact]

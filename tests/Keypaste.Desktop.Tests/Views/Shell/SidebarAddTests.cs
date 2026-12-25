@@ -297,24 +297,13 @@ public sealed class SidebarAddTests
         var projects = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
         Assert.True(projects.IsAdding);
         Assert.Null(shell.Shell.SelectedSidebarRow);
-        var stages = shell.Named<ListBox>("NewProjectStages");
-        var heading = Assert.IsType<ListBoxItem>(stages.ContainerFromIndex(0));
-        Assert.False(heading.Focusable);
-        Assert.False(heading.IsEffectivelyEnabled);
-        Assert.True(Assert.IsType<ListBoxItem>(stages.ContainerFromIndex(1)).IsSelected);
         var name = shell.Named<TextBox>("NewProjectName");
         Assert.True(name.IsFocused);
         Assert.Equal(Strings.ProjectName, AutomationProperties.GetName(name));
 
-        var add = shell.Window.GetVisualDescendants().OfType<Button>().Single(button =>
-            button.IsEffectivelyVisible && AutomationProperties.GetName(button) == Strings.AddStage);
-        var label = add.GetVisualDescendants().OfType<TextBlock>().Single();
-        Assert.Equal(13, label.FontSize);
-        Assert.True(add.TryFindResource("KpDim", add.ActualThemeVariant, out var dim));
-        Assert.Equal(((ISolidColorBrush)dim!).Color, ((ISolidColorBrush)label.Foreground!).Color);
         Button[] starts = [shell.Named<Button>("StartBlank"), shell.Named<Button>("StartDotEnv"), shell.Named<Button>("StartFolder")];
         Assert.Equal([Strings.StartBlank, Strings.StartDotEnv, Strings.StartFolder], starts.Select(AutomationProperties.GetName));
-        Assert.All(starts.Append(add), button =>
+        Assert.All(starts, button =>
         {
             Assert.False(button.IsEffectivelyEnabled);
             var face = button.GetVisualDescendants().OfType<ContentPresenter>().Single(part => part.Name == "PART_ContentPresenter");
@@ -350,8 +339,8 @@ public sealed class SidebarAddTests
         RenderedShell.Drain();
 
         Assert.Equal("billing-api", projects.OpenProject?.Name);
-        Assert.Equal(blank, projects.OpenProject!.Setup.IsVisible);
-        Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api", 0), shell.Shell.SelectedSidebarRow);
+        Assert.True(projects.OpenProject!.Table.IsEmpty);
+        Assert.Equal(new Keypaste.Desktop.ViewModels.Shell.ProjectRow("billing-api"), shell.Shell.SelectedSidebarRow);
         Assert.Equal("billing-api", shell.Shell.SelectedSidebarRow?.ToString());
     });
 }

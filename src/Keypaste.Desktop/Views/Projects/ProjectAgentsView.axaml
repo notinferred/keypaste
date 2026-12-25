@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.ProjectAgentsView"
+             x:DataType="vm:ProjectAgentsViewModel">
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Classes="project-page">
+      <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ctl:BoxedTable>
+          <projects:AgentsTable x:Name="AgentsTable" Environments="{Binding Environments}" Rows="{Binding Rows}" />
+        </ctl:BoxedTable>
+      </ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Files}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <ctl:Note Classes="agent-file">
+              <Grid Classes="note-row" ColumnDefinitions="Auto,*">
+                <ctl:KpIcon Icon="info" />
+                <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding}" ctl:MachineRuns.InText="True"
+                           ctl:MachineRuns.Words="{Binding $parent[projects:ProjectAgentsView].((vm:ProjectAgentsViewModel)DataContext).MachineWords, FallbackValue=.env}" />
+              </Grid>
+            </ctl:Note>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

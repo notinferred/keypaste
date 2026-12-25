@@ -102,23 +102,23 @@ public sealed class SecretFieldAutomationTests
         });
 
     [Fact]
-    public Task The_new_variables_value_surface_depends_on_the_length_and_not_the_characters() =>
+    public Task The_new_keys_value_surface_depends_on_the_length_and_not_the_characters() =>
         HeadlessSession.On(() =>
         {
             using var screen = new EnvScreen();
             screen.BeginAdd();
 
-            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewVariableValue).Length);
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.NewKeyValue).Length);
         });
 
     [Fact]
-    public Task The_replacement_variable_value_surface_depends_on_the_length_and_not_the_characters() =>
+    public Task The_edited_cells_value_surface_depends_on_the_length_and_not_the_characters() =>
         HeadlessSession.On(() =>
         {
             using var screen = new EnvScreen();
-            screen.BeginReplace();
+            screen.BeginCell();
 
-            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.ReplacementEnvValue).Length);
+            Assert.Equal(_alpha.Length, Differential(screen.Window, screen.CellValue).Length);
         });
 
     /// <summary>
@@ -149,12 +149,12 @@ public sealed class SecretFieldAutomationTests
 
         using var env = new EnvScreen();
         env.BeginAdd();
-        Type(env.Window, env.NewVariableValue, _fixture);
-        AssertShowsTheMask(env.NewVariableValue);
+        Type(env.Window, env.NewKeyValue, _fixture);
+        AssertShowsTheMask(env.NewKeyValue);
 
-        env.BeginReplace();
-        Type(env.Window, env.ReplacementEnvValue, _fixture);
-        AssertShowsTheMask(env.ReplacementEnvValue);
+        env.BeginCell();
+        Type(env.Window, env.CellValue, _fixture);
+        AssertShowsTheMask(env.CellValue);
     });
 
     /// <summary>
@@ -191,11 +191,11 @@ public sealed class SecretFieldAutomationTests
 
         using var env = new EnvScreen();
         env.BeginAdd();
-        Type(env.Window, env.NewVariableValue, _fixture);
+        Type(env.Window, env.NewKeyValue, _fixture);
         AutomationSurface.AssertNothingExposes(env.Window, _fixture);
 
-        env.BeginReplace();
-        Type(env.Window, env.ReplacementEnvValue, _fixture);
+        env.BeginCell();
+        Type(env.Window, env.CellValue, _fixture);
         AutomationSurface.AssertNothingExposes(env.Window, _fixture);
     });
 
@@ -218,16 +218,16 @@ public sealed class SecretFieldAutomationTests
     });
 
     [Fact]
-    public Task The_paste_gesture_fills_the_replacement_value_field() => HeadlessSession.On(async () =>
+    public Task The_paste_gesture_fills_the_cell_being_edited() => HeadlessSession.On(async () =>
     {
         using var screen = new EnvScreen();
         screen.Clipboard.Plant(_fixture);
-        screen.BeginReplace();
+        screen.BeginCell();
 
-        await Paste(screen.Window, screen.ReplacementEnvValue);
+        await Paste(screen.Window, screen.CellValue);
 
         Assert.Equal(1, screen.Clipboard.ReadCount);
-        Assert.Equal(_fixture.Length, screen.Project.ReplacementValue.MaskedLength);
+        Assert.Equal(_fixture.Length, screen.Project.Table.EditText!.MaskedLength);
     });
 
     /// <summary>
@@ -336,14 +336,14 @@ public sealed class SecretFieldAutomationTests
         window.KeyTextInput(text);
     }
 
-    private static async Task Paste(Window window, MaskedInput field)
+    private static async Task Paste(Window window, Control field)
     {
         field.Focus();
         window.KeyPressQwerty(PhysicalKey.V, RawInputModifiers.Control);
         window.KeyReleaseQwerty(PhysicalKey.V, RawInputModifiers.Control);
         Dispatcher.UIThread.RunJobs();
 
-        await field.PasteCompleted;
+        await (field is SecretEditor editor ? editor.PasteCompleted : ((MaskedInput)field).PasteCompleted);
     }
 
     /// <summary>A vault with an entry and a project, and a session holding it open.</summary>
@@ -509,20 +509,21 @@ public sealed class SecretFieldAutomationTests
 
         internal EnvProjectViewModel Project => Model.OpenProject!;
 
-        internal SecretEditor NewVariableValue => Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "NewVariableValue");
+        internal SecretEditor NewKeyValue => Window.GetVisualDescendants().OfType<TableNewKey>().Single().GetVisualDescendants().OfType<SecretEditor>().First();
 
-        internal MaskedInput ReplacementEnvValue => Field("ReplacementEnvValue");
+        internal SecretEditor CellValue => Window.GetVisualDescendants().OfType<SecretEditor>().Single(input => input.Name == "CellEditor");
 
         internal void BeginAdd()
         {
-            Project.Paste.Forget();
-            Project.Paste.FocusCommand.Execute(null);
+            Project.Table.AddKey("NEW_KEY");
             Drain();
         }
 
-        internal void BeginReplace()
+        internal void BeginCell()
         {
-            Project.BeginReplace(Project.Variables.Single(row => row.Key == "STRIPE_KEY"));
+            Project.Table.CancelNewKey();
+            Project.Table.BeginEdit(Project.Table.Find("STRIPE_KEY")!["dev"]);
+            Project.Table.EditText!.Clear();
             Drain();
         }
 

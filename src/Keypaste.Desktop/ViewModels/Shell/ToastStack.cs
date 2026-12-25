@@ -12,7 +12,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
     private static readonly TimeSpan _shortest = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan _perCharacter = TimeSpan.FromMilliseconds(60);
     private readonly Dictionary<Toast, string> _savedCopies = [];
-    private (string Message, ToastTone Tone, ToastAction? Offer)? _waiting;
+    private (string Message, ToastTone Tone, ToastAction? Offer, string? Details)? _waiting;
     private Toast? _timed;
     private readonly List<(DroppedEdit Lost, Toast Notice)> _losses = [];
     private bool _isHeld;
@@ -42,7 +42,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
                 if (_timed is { } report)
                 {
                     _waiting = report.Content;
-                    Remove(report);
+                    TakeDown(report);
                 }
 
                 Shown.Clear();
@@ -54,10 +54,10 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
                 Shown.Add(warning);
             }
 
-            if (_waiting is var (message, tone, offer))
+            if (_waiting is var (message, tone, offer, details))
             {
                 _waiting = null;
-                Show(message, tone, offer);
+                Show(message, tone, offer, details);
             }
         }
     }
@@ -73,17 +73,18 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         }
     }
 
-    internal void Show(string message, ToastTone tone, ToastAction? offer = null)
+    internal void Show(string message, ToastTone tone, ToastAction? offer = null, string? details = null)
     {
         if (_isHeld)
         {
-            _waiting = (message, tone, offer);
+            LetGo(_waiting?.Offer);
+            _waiting = (message, tone, offer, details);
             return;
         }
 
         if (_timed is { } prior)
         {
-            if (prior.Content == (message, tone, offer))
+            if (prior.Content == (message, tone, offer, details))
             {
                 prior.Restart();
                 return;
@@ -92,7 +93,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
             Remove(prior);
         }
 
-        _timed = new Toast(message, tone, clock, post, Remove, offer);
+        _timed = new Toast(message, tone, clock, post, Remove, offer, details: details);
         Shown.Add(_timed);
     }
 
@@ -160,6 +161,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
 
         if (ReferenceEquals(_waiting?.Offer, offer))
         {
+            LetGo(offer);
             _waiting = null;
         }
 
@@ -171,6 +173,7 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
 
     public void Dispose()
     {
+        LetGo(_waiting?.Offer);
         _waiting = null;
         if (_timed is { } timed)
         {
@@ -212,7 +215,20 @@ internal sealed class ToastStack(TimeProvider clock, Action<Action> post) : IDis
         next.Waits = !_isInView;
     }
 
+    private static void LetGo(ToastAction? offer) => offer?.Gone?.Invoke();
+
     private void Remove(Toast toast)
+    {
+        TakeDown(toast);
+
+        if (!toast.IsTaken)
+        {
+            LetGo(toast.Content.Offer);
+        }
+    }
+
+    // Takes a toast off the screen, its offer still to be made again.
+    private void TakeDown(Toast toast)
     {
         toast.Dispose();
         if (ReferenceEquals(toast, _timed))

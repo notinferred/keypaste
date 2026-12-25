@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:res="using:Keypaste.Desktop.Resources"
+             xmlns:ctl="using:Keypaste.Desktop.Controls"
+             xmlns:projects="using:Keypaste.Desktop.Views.Projects"
+             xmlns:vm="using:Keypaste.Desktop.ViewModels.Projects"
+             x:Class="Keypaste.Desktop.Views.Projects.FileQuestionView"
+             x:DataType="vm:ProjectFilesViewModel">
+
+  <ContentControl Content="{Binding Question}">
+    <ContentControl.DataTemplates>
+      <DataTemplate DataType="vm:KeepFileViewModel">
+        <StackPanel Classes="sheet-body" ctl:FormKeys.Confirm="{Binding Keep}" ctl:FormKeys.Cancel="{Binding Without}">
+          <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Question}" ctl:MachineRuns.Words="{Binding MachineWords}" ctl:Announcer.Says="{Binding Question}" />
+          <Grid Classes="import-target" ColumnDefinitions="*,Auto">
+            <TextBlock Text="{x:Static res:Strings.ItHolds}" />
+            <Border Grid.Column="1" Classes="table-filter" AutomationProperties.Name="{x:Static res:Strings.EnvironmentInEnv}">
+              <ItemsControl x:Name="KeepChoices" ItemsSource="{Binding Choices}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:EnvironmentChoice">
+                    <RadioButton Classes="segment table-tab env" Content="{Binding Name}" IsChecked="{Binding IsChosen, Mode=OneWay}" Command="{Binding Choose}" AutomationProperties.Name="{Binding Name}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </Grid>
+          <StackPanel Classes="file-choice">
+            <Separator />
+            <TextBlock Classes="first" Text="{Binding OnDisk}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+            <CheckBox IsChecked="{Binding IgnoresFirst}" IsVisible="{Binding OffersIgnore}" AutomationProperties.Name="{x:Static res:Strings.AddEnvToGitignoreFirst}">
+              <TextBlock TextWrapping="Wrap" Text="{x:Static res:Strings.AddEnvToGitignoreFirst}" ctl:MachineRuns.Words=".env|.gitignore" />
+            </CheckBox>
+          </StackPanel>
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button x:Name="WithoutFile" Content="{x:Static res:Strings.NoEnvFile}" Command="{Binding Without}" />
+              <Button x:Name="KeepTheFile" Classes="primary" Content="{x:Static res:Strings.KeepAnEnvNow}" Command="{Binding Keep}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:StopFileViewModel">
+        <StackPanel Classes="sheet-body" ctl:FormKeys.Cancel="{Binding Cancel}">
+          <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{Binding Question}" ctl:MachineRuns.Words="{Binding MachineWords}" ctl:Announcer.Says="{Binding Question}" />
+          <TextBlock Classes="body" TextWrapping="Wrap" Text="{Binding Line}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+          <Grid Classes="sheet-foot" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="1">
+              <Button Content="{x:Static res:Strings.Cancel}" Command="{Binding Cancel}" />
+              <Button x:Name="LeaveFile" Content="{x:Static res:Strings.LeaveTheEnv}" Command="{Binding Leave}" />
+              <Button x:Name="RemoveTheFile" Classes="primary" Content="{x:Static res:Strings.RemoveIt}" Command="{Binding Remove}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </DataTemplate>
+
+      <DataTemplate DataType="vm:HandEditsViewModel">
+        <StackPanel Classes="sheet-body" ctl:FormKeys.Cancel="{Binding Cancel}">
+          <TextBlock Classes="dialog-title" TextWrapping="Wrap" Text="{x:Static res:Strings.SomeoneChangedEnv}" ctl:MachineRuns.Words=".env" ctl:Announcer.Says="{x:Static res:Strings.SomeoneChangedEnv}" />
+          <TextBlock Classes="caption mono hand-file" TextWrapping="Wrap" Text="{Binding File}" />
+          <ctl:BoxedTable>
+            <ScrollViewer Classes="import-lines" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel>
+                <Border Classes="hand-head">
+                  <Grid ColumnDefinitions="*,*">
+                    <TextBlock Classes="caption" Text="{x:Static res:Strings.InKeypaste}" />
+                    <TextBlock Grid.Column="1" Classes="caption" Text="{x:Static res:Strings.InTheFile}" />
+                  </Grid>
+                </Border>
+                <ItemsControl x:Name="HandRows" ItemsSource="{Binding Rows}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:HandEditRow">
+                      <Border Classes="import-line two">
+                        <Grid ColumnDefinitions="Auto,*,*" RowDefinitions="Auto,Auto">
+                          <ctl:KpIcon Icon="{Binding Icon}" />
+                          <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Classes="mono" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          <projects:TableValueView Grid.Row="1" Grid.Column="1" DataContext="{Binding Ours}" />
+                          <projects:TableValueView Grid.Row="1" Grid.Column="2" DataContext="{Binding Theirs}" />
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </ctl:BoxedTable>
+          <Button x:Name="RevealHand" Classes="ghost sm" HorizontalAlignment="Left" Command="{Binding RevealCommand}" IsVisible="{Binding HoldsSecrets}">
+            <StackPanel Classes="icon-words">
+              <ctl:KpIcon Classes="small" Icon="eye" />
+              <TextBlock Text="{Binding RevealLabel}" />
+            </StackPanel>
+          </Button>
+          <StackPanel Classes="icon-words then" IsVisible="{Binding HasThen}">
+            <ctl:KpIcon Icon="refresh-cw" />
+            <TextBlock Text="{Binding Then}" ctl:MachineRuns.Words="{Binding MachineWords}" />
+          </StackPanel>
+          <Grid Classes="sheet-foot" ColumnDefinitions="Auto,*,Auto">
+            <Button Content="{x:Static res:Strings.NotNow}" Command="{Binding Cancel}" />
+            <StackPanel Grid.Column="2">
+              <Button x:Name="PutOursBack" Content="{x:Static res:Strings.PutKeypastesBack}" Command="{Binding PutBack}" />
+              <Button x:Name="TakeTheirs" Classes="primary" Content="{x:Static res:Strings.TakeIntoKeypaste}" Command="{Binding Take}" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </DataTemplate>
+    </ContentControl.DataTemplates>
+  </ContentControl>
+</UserControl>

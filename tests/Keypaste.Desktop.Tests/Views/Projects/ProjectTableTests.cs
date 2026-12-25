@@ -1,0 +1,382 @@
+using System.Diagnostics;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Keypaste.Core;
+using Keypaste.Core.Tests;
+using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
+using Keypaste.Desktop.Tests.ViewModels.Projects;
+using Keypaste.Desktop.ViewModels.Projects;
+using Keypaste.Desktop.Views.Projects;
+using Xunit;
+
+namespace Keypaste.Desktop.Tests.Views.Projects;
+
+/// <summary>A project's table as a person uses it: the pointer, the keyboard and a screen reader, in the drawn window.</summary>
+[Trait("Level", "UI")]
+public sealed class ProjectTableTests(ITestOutputHelper output)
+{
+    [Fact]
+    public Task A_click_opens_a_cell_and_Tab_Enter_and_Escape_do_what_a_table_does() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+
+        WindowInput.Tap(shell.Window, Cell(shell, "SESSION_SECRET", "staging"));
+        Assert.Same(table.Find("SESSION_SECRET")!["staging"], table.Editing);
+        WindowInput.Type(shell.Window, "typed-in-staging");
+        Press(shell, PhysicalKey.Tab);
+        Assert.Equal("prod", table.Editing?.Environment);
+        Assert.Equal("typed-in-staging", table.Find("SESSION_SECRET")!["staging"].Read());
+
+        WindowInput.Type(shell.Window, "never-kept");
+        WindowInput.Escape(shell.Window);
+        Assert.Null(table.Editing);
+        Assert.False(table.Find("SESSION_SECRET")!["prod"].IsChanged);
+        Assert.Equal("prod", Focused(shell)?.Cell?.Environment);
+
+        // Typing on a cell starts its value again, and Enter keeps it.
+        WindowInput.Type(shell.Window, "new");
+        WindowInput.Enter(shell.Window);
+        Assert.Null(table.Editing);
+        Assert.Equal("new", table.Find("SESSION_SECRET")!["prod"].Read());
+        Assert.Equal(2, table.ChangeCount);
+        Assert.Contains("changed", Cell(shell, "SESSION_SECRET", "prod").Classes);
+    });
+
+    [Fact]
+    public Task The_arrows_walk_the_cells_and_one_Tab_reaches_the_table() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out _);
+        Cell(shell, "EMAIL_FROM", "dev").Focus(NavigationMethod.Directional);
+        Press(shell, PhysicalKey.ArrowRight);
+        Press(shell, PhysicalKey.ArrowDown);
+        Assert.Equal(("JWT_SIGNING_KEY", "staging"), Where(shell));
+
+        Assert.Equal("staging", Assert.Single(Cells(shell), cell => cell.IsTabStop).Cell?.Environment);
+
+        Press(shell, PhysicalKey.Delete);
+        Assert.False(Focused(shell)!.Cell!.HasValue);
+
+        static (string?, string?) Where(RenderedShell shell) => (Focused(shell)?.Cell?.Row.Name, Focused(shell)?.Cell?.Environment);
+    });
+
+    [Fact]
+    public Task The_table_ends_at_its_last_row_under_a_notice_too() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        var grid = shell.Named<TableGrid>("Table");
+        var height = grid.Bounds.Height;
+
+        table.BeginEdit(table.Find("EMAIL_FROM")!["dev"]);
+        table.EditText!.Load("orders@acme.dev");
+        table.DiscardCommand.Execute(null);
+        shell.Settle();
+
+        Assert.True(Keypaste.Desktop.Controls.ToastClearance.GetFoot(grid) > 0);
+        Assert.Equal(height, grid.Bounds.Height);
+    });
+
+    [Fact]
+    public Task Escape_in_the_search_clears_it_and_shows_every_key_again() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        var every = table.Rows.Count;
+        shell.Tap(shell.Named<Keypaste.Desktop.Controls.SearchField>("FindKey"));
+        WindowInput.Type(shell.Window, "stripe");
+        shell.Settle();
+        Assert.Equal(2, table.Rows.Count);
+
+        WindowInput.Escape(shell.Window);
+        shell.Settle();
+
+        Assert.Equal((every, string.Empty), (table.Rows.Count, table.Query));
+        Assert.True(shell.Named<Keypaste.Desktop.Controls.SearchField>("FindKey").IsKeyboardFocusWithin);
+    });
+
+    [Fact]
+    public Task An_empty_cell_offers_a_login_and_a_logins_cell_says_what_else_changes() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+
+        WindowInput.Tap(shell.Window, Cell(shell, "STRIPE_SECRET_KEY", "prod"));
+        WindowInput.Tap(shell.Window, shell.Named<Button>("UseLogin"));
+        shell.Settle();
+        var opened = Cell(shell, "STRIPE_SECRET_KEY", "prod").Opened;
+        Assert.NotNull(opened);
+        opened.Hide();
+        shell.Settle();
+
+        WindowInput.Tap(shell.Window, Cell(shell, "RESEND_API_KEY", "dev"));
+        Assert.Equal(table.AlsoChanges, shell.Named<TextBlock>("AlsoChanges").Text);
+        Assert.Contains("staging", table.AlsoChanges, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task The_menu_key_opens_the_logins_on_an_empty_cell_and_the_menu_on_a_full_one() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out _);
+
+        var empty = Cell(shell, "STRIPE_SECRET_KEY", "prod");
+        empty.Focus();
+        shell.Window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.NotNull(empty.Opened);
+        Assert.Null(empty.Menu);
+        empty.Opened.Hide();
+        shell.Settle();
+
+        var full = Cell(shell, "SESSION_SECRET", "dev");
+        full.Focus();
+        shell.Window.KeyPressQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+        shell.Window.KeyReleaseQwerty(PhysicalKey.F10, RawInputModifiers.Shift);
+        shell.Settle();
+        Assert.True(full.Menu?.IsOpen);
+    });
+
+    [Fact]
+    public Task Same_in_all_shows_the_first_value_in_the_rest_and_never_a_secret() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.AddKey("SEARCH_ENABLED");
+        var adding = table.NewKey!;
+        adding.IsSame = true;
+        adding.ValueFor("dev").Load("true");
+        shell.Settle();
+        Assert.True(shell.Named<CheckBox>("NewKeySame").IsChecked);
+        Assert.Equal(["true", "true"], Following(shell).Select(value => value.Text));
+
+        adding.Name = "SEARCH_SECRET";
+        adding.ValueFor("dev").Load("made-up-secret");
+        shell.Settle();
+        Assert.All(Following(shell), value => Assert.True(value.IsMasked));
+        Assert.DoesNotContain(Following(shell), value => value.Text.Contains("made-up", StringComparison.Ordinal));
+
+        static List<TableValue> Following(RenderedShell shell) =>
+            [.. shell.Window.GetVisualDescendants().OfType<TableNewKey>().Single().GetVisualDescendants().OfType<TableValueView>().Where(view => view.IsVisible).Select(view => Assert.IsType<TableValue>(view.DataContext))];
+    });
+
+    [Fact]
+    public Task A_shown_secret_hides_when_another_is_shown_and_no_name_holds_one() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        var first = Reveal(shell, "SESSION_SECRET", "dev");
+        Assert.True(first.IsRevealed);
+
+        var second = Reveal(shell, "SENTRY_AUTH_TOKEN", "dev");
+        Assert.True(second.IsRevealed);
+        Assert.False(first.IsRevealed);
+
+        table.Type("SESSION_SECRET", "dev", "made-up-typed");
+        shell.Settle();
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<Control>().Select(AutomationProperties.GetName), name => name?.Contains("made-up", StringComparison.Ordinal) == true);
+    });
+
+    [Fact]
+    public Task It_reads_as_a_table_with_its_headings_in_the_order_it_is_drawn() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        var grid = shell.Named<TableGrid>("Table");
+        var peer = ControlAutomationPeer.CreatePeerForElement(grid);
+        Assert.Equal(AutomationControlType.Table, peer.GetAutomationControlType());
+        Assert.Equal("shopfront", peer.GetName());
+
+        var parts = Parts(peer).ToList();
+        Assert.Equal(["Key", "dev", "staging", "prod"], parts.Where(part => part.GetAutomationControlType() == AutomationControlType.HeaderItem).Select(part => part.GetName()));
+        var rows = parts.Where(part => part.GetAutomationControlType() == AutomationControlType.Group && part.GetClassName() == nameof(TableRowView)).Select(part => part.GetName()).ToList();
+        Assert.Equal(table.Rows.Take(rows.Count).Select(row => row.Name), rows);
+
+        var secret = parts.First(part => part.GetAutomationControlType() == AutomationControlType.DataItem && part.GetName().StartsWith("SESSION_SECRET", StringComparison.Ordinal)).GetName();
+        Assert.Contains("dev", secret, StringComparison.Ordinal);
+        Assert.DoesNotContain("made-up", secret, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task New_key_is_named_first_and_goes_into_the_table_with_Enter() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        WindowInput.Tap(shell.Window, shell.Named<Button>("NewKey"));
+        shell.Settle();
+        WindowInput.Type(shell.Window, "ALGOLIA_APP_ID");
+        Press(shell, PhysicalKey.Tab);
+        WindowInput.Type(shell.Window, "made-up-dev");
+        Press(shell, PhysicalKey.Tab);
+        WindowInput.Type(shell.Window, "made-up-staging");
+        WindowInput.Enter(shell.Window);
+        shell.Settle();
+
+        Assert.Null(table.NewKey);
+        Assert.Equal(["made-up-dev", "made-up-staging", null], table.Find("ALGOLIA_APP_ID")!.Cells.Select(cell => cell.Read()));
+        Assert.Equal("ALGOLIA_APP_ID", Focused(shell)?.Cell?.Row.Name);
+    });
+
+    [Fact]
+    public Task A_dotenv_pasted_on_the_table_opens_the_check_and_saves_nothing() => HeadlessSession.On(async () =>
+    {
+        using var shell = Open(out var table);
+        shell.Clipboard.Plant("ALGOLIA_APP_ID=made-up\nSEARCH_LIMIT=20\n");
+
+        await table.PasteCommand.ExecuteAsync(null);
+        shell.Settle();
+
+        var project = ((EnvSetsViewModel)shell.Shell.Content!).OpenProject!;
+        Assert.Equal(["ALGOLIA_APP_ID", "SEARCH_LIMIT"], project.Import!.Lines.Select(line => line.Name));
+        Assert.True(shell.Named<Button>("ConfirmImport").IsEffectivelyVisible);
+        Assert.Null(table.Find("ALGOLIA_APP_ID"));
+    });
+
+    [Theory]
+    [InlineData("SaveDraft", true, false)]
+    [InlineData("LeaveWithout", true, true)]
+    [InlineData("KeepEditing", false, true)]
+    public Task Leaving_with_changes_asks_and_each_answer_does_what_it_says(string answer, bool leaves, bool keepsVault) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+
+        shell.Shell.Current = Destinations.All.Single(destination => destination.Kind == DestinationKind.Entries);
+        shell.Settle();
+        Assert.True(shell.Shell.HasDiscardPrompt);
+        Assert.IsType<EnvSetsViewModel>(shell.Shell.Content);
+
+        WindowInput.Tap(shell.Window, shell.Named<Button>(answer));
+        Eventually.Holds(() =>
+        {
+            shell.Settle();
+            return shell.Shell.Content is not EnvSetsViewModel == leaves && !shell.Shell.HasDiscardPrompt;
+        }, TimeSpan.FromSeconds(10), "the answer did nothing");
+
+        Assert.Equal(keepsVault ? "made-up-session-dev" : "made-up-new", Core.Projects.ProjectTable.ReadValue(shell.Session.Unlocked!, "shopfront", "SESSION_SECRET", "dev"));
+        Assert.Equal(!leaves, table.HasChanges);
+    });
+
+    [Fact]
+    public Task Locking_by_hand_asks_and_the_idle_lock_does_not_wait() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table);
+        table.Type("SESSION_SECRET", "dev", "made-up-new");
+        var typed = table.Find("SESSION_SECRET")!["dev"].Draft!.Value!;
+
+        Assert.True(shell.Shell.AsksBeforeDroppingTable(() => { }));
+        Assert.True(shell.Session.IsUnlocked);
+
+        shell.Session.Lock(VaultLockReason.Idle);
+        shell.Shell.RememberDroppedEdit();
+
+        Assert.False(shell.Session.IsUnlocked);
+        Assert.Equal("shopfront", Assert.Single(shell.Shell.DroppedEdits).Item);
+        table.Dispose();
+        Assert.True(typed.IsZeroed);
+    });
+
+    [Fact]
+    public Task A_long_project_builds_the_rows_in_view_and_keeps_the_one_with_the_keyboard() => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var table, "large", vault => ProjectTableSample.FillLarge(vault, "large", 500));
+        Assert.Equal(500, table.Rows.Count);
+        Assert.InRange(shell.Window.GetVisualDescendants().OfType<TableRowView>().Count(), 5, 40);
+
+        var grid = shell.Named<TableGrid>("Table");
+        grid.Focus("SETTING_499", "prod-us");
+        shell.Settle();
+        Assert.Equal("SETTING_499", Focused(shell)?.Cell?.Row.Name);
+        Assert.InRange(shell.Window.GetVisualDescendants().OfType<TableRowView>().Count(), 5, 40);
+        Assert.Equal(["SETTING_499"], Cells(shell).Where(cell => cell.IsFocused).Select(cell => cell.Cell!.Row.Name));
+    });
+
+    /// <summary>The time a person waits, best of three so a busy machine's pause isn't counted as the app's.</summary>
+    [Fact]
+    public Task Five_hundred_keys_in_five_environments_open_in_under_half_a_second() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-table-speed-", vault =>
+        {
+            ProjectTableSample.Fill(vault);
+            ProjectTableSample.FillLarge(vault, "large", 500);
+        });
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        List<double> taken = [];
+
+        for (var time = 0; time < 3; time++)
+        {
+            projects.OpenCommand.Execute(ProjectTableSample.Billing);
+            Draw(shell);
+            var started = Stopwatch.GetTimestamp();
+            projects.OpenCommand.Execute("large");
+            Draw(shell);
+            taken.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            Assert.Equal(500, projects.OpenProject!.Table.Rows.Count);
+        }
+
+        output.WriteLine($"500 keys in 5 environments opened in {string.Join(", ", taken.Select(ms => $"{ms:0} ms"))}");
+        Assert.True(taken.Min() < 500, $"it took {string.Join(", ", taken.Select(ms => $"{ms:0} ms"))}");
+
+        var table = projects.OpenProject!.Table;
+        List<double> cells = [];
+
+        foreach (var environment in table.Shown)
+        {
+            var cell = Cell(shell, table.Rows[3].Name, environment);
+            var started = Stopwatch.GetTimestamp();
+            WindowInput.Tap(shell.Window, cell);
+            Draw(shell);
+            cells.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            Assert.Same(cell.Cell, table.Editing);
+            table.EndEdit();
+            Draw(shell);
+        }
+
+        output.WriteLine($"a cell opened in {string.Join(", ", cells.Select(ms => $"{ms:0} ms"))}");
+        Assert.True(cells.Min() < 100, $"a cell took {string.Join(", ", cells.Select(ms => $"{ms:0} ms"))}");
+
+        static void Draw(RenderedShell shell)
+        {
+            RenderedShell.Drain();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            using var frame = shell.Window.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+        }
+    });
+
+    private static RenderedShell Open(out ProjectTableViewModel table, string project = ProjectTableSample.Shopfront, Action<Vault>? seed = null)
+    {
+        var shell = new RenderedShell("keypaste-table-", seed ?? ProjectTableSample.Fill);
+        shell.Window.Width = 1240;
+        shell.Window.Height = 800;
+        var projects = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
+        projects.OpenCommand.Execute(project);
+        shell.Settle();
+        table = projects.OpenProject!.Table;
+        return shell;
+    }
+
+    private static Keypaste.Desktop.Controls.RevealedValue Reveal(RenderedShell shell, string key, string environment)
+    {
+        var cell = Cell(shell, key, environment);
+        cell.Focus(NavigationMethod.Directional);
+        shell.Settle();
+        var value = cell.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.RevealedValue>().Single();
+        WindowInput.Tap(shell.Window, cell.GetVisualDescendants().OfType<Keypaste.Desktop.Controls.RevealButton>().Single());
+        shell.Settle();
+        return value;
+    }
+
+    private static IEnumerable<TableCellView> Cells(RenderedShell shell) => shell.Window.GetVisualDescendants().OfType<TableCellView>().Where(cell => cell.Cell is not null);
+
+    private static TableCellView Cell(RenderedShell shell, string key, string environment) => Cells(shell).Single(cell => cell.Cell!.Row.Name == key && cell.Cell.Environment == environment);
+
+    private static TableCellView? Focused(RenderedShell shell) => shell.Window.FocusManager!.GetFocusedElement() as TableCellView;
+
+    private static void Press(RenderedShell shell, PhysicalKey key)
+    {
+        shell.Window.KeyPressQwerty(key, RawInputModifiers.None);
+        shell.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+        shell.Settle();
+    }
+
+    private static IEnumerable<AutomationPeer> Parts(AutomationPeer peer) => peer.GetChildren().SelectMany(child => Parts(child).Prepend(child));
+}

@@ -43,7 +43,7 @@ public sealed class DeleteProjectTests
     [Theory]
     [InlineData("dev")]
     [InlineData("prod")]
-    public Task The_sheet_counts_every_stages_variables_whichever_is_in_view(string stage) => HeadlessSession.On(() =>
+    public Task The_sheet_counts_every_environments_keys_whichever_is_in_view(string stage) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-delete-counts-", vault =>
         {
@@ -53,7 +53,7 @@ public sealed class DeleteProjectTests
         });
         var screen = shell.Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         screen.OpenCommand.Press("shop");
-        screen.OpenProject!.SelectedProfile = stage;
+        screen.OpenProject!.Table.ShowOnly(stage);
 
         screen.OpenProject.BeginDeleteCommand.Press();
 

@@ -220,11 +220,6 @@ internal sealed class RenderedShell : IDisposable
                 NewItemForm.Open(Show<EntriesViewModel>(DestinationKind.Entries), template: ItemTemplate.ApiKey);
                 break;
 
-            case "ReplacementEnvValue":
-                var replacing = OpenProject();
-                replacing.BeginReplace(replacing.Variables.Single(row => row.Key == "STRIPE_KEY"));
-                break;
-
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, "no such field in the shell");
         }
@@ -233,17 +228,22 @@ internal sealed class RenderedShell : IDisposable
         return Named<MaskedInput>(name);
     }
 
-    /// <summary>Opens a project's add row, as Add a variable does, and returns its Value.</summary>
-    internal SecretEditor OpenNewVariable()
+    /// <summary>Opens a cell of the open project's table to type in, as a click on it does, and returns its editor.</summary>
+    internal SecretEditor OpenCell(ProjectTableViewModel table, string key, string environment)
     {
-        OpenProject().Paste.FocusCommand.Execute(null);
+        table.BeginEdit(table.Find(key)![environment]);
         Drain();
-        return Named<SecretEditor>("NewVariableValue");
+        return Named<SecretEditor>("CellEditor");
     }
 
-    /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, and returns its editor.</summary>
+    /// <summary>Opens github and edits its stored secret <paramref name="name"/> in place, as a click on its row does, or a project's value, and returns its editor.</summary>
     internal SecretEditor OpenEditor(string name)
     {
+        if (name == "CellEditor")
+        {
+            return OpenCell(OpenProject().Table, "STRIPE_KEY", "dev");
+        }
+
         var entries = Show<EntriesViewModel>(DestinationKind.Entries);
         entries.Selected = entries.Rows.Single(row => row.Title == "github");
         Drain();
@@ -421,7 +421,7 @@ internal sealed class RenderedShell : IDisposable
 
     internal EnvProjectViewModel OpenProject()
     {
-        // Environments shows its list beside the environment, so its values get room for a whole long mask only in a wide window.
+        // An environment's column has room for a whole long mask only in a wide window.
         Window.Width = 1400;
         var env = Show<EnvSetsViewModel>(DestinationKind.EnvSets);
         env.OpenCommand.Press("billing");
@@ -434,7 +434,7 @@ internal sealed class RenderedShell : IDisposable
     {
         OpenProject();
 
-        return Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.DataContext is EnvVariableRow);
+        return Window.GetVisualDescendants().OfType<RevealedValue>().Single(cell => cell.Source is TableCell);
     }
 
     /// <summary>The one line the app says after the unlock about an edit the last lock dropped, read as the app reads it before the shell goes.</summary>

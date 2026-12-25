@@ -44,11 +44,11 @@ public sealed class DrawnMaskTests
     public static TheoryData<string> ShellFields =>
     [
         "CurrentPassword", "AccessNewPassword", "AccessConfirmPassword",
-        "NewEntryPassword", "NewItemKeyValue", "NewVariableValue", "ReplacementEnvValue",
+        "NewEntryPassword", "NewItemKeyValue",
     ];
 
     /// <summary>The stored secrets edited in place, whose editor draws the value while it is edited in front and its dots otherwise.</summary>
-    public static TheoryData<string> SecretEditors => ["ReplacementPassword", "EditedFieldValue"];
+    public static TheoryData<string> SecretEditors => ["ReplacementPassword", "EditedFieldValue", "CellEditor"];
 
     [Theory]
     [MemberData(nameof(UnlockFields))]
@@ -63,18 +63,18 @@ public sealed class DrawnMaskTests
     public Task A_shell_field_never_draws_what_is_typed(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        NeverDrawn(shell.Window, Open(shell, name));
+        NeverDrawn(shell.Window, shell.OpenField(name));
     });
 
     /// <summary>
     /// A value longer than its field scrolls, so its last dots and the caret after them stay in view, as a line of text keeps its caret: the
-    /// caret, the one mark the height of the line, stands within the field once 60 spaced dots overflow a project's new-variable value.
+    /// caret, the one mark the height of the line, stands within the field once 60 spaced dots overflow a new item's password.
     /// </summary>
     [Fact]
     public Task A_long_typed_value_scrolls_so_its_last_dots_and_the_caret_stay_in_view() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        var editor = shell.OpenNewVariable();
+        var editor = Editor(shell.OpenField("NewEntryPassword"));
         WindowInput.Click(shell.Window, editor);
         WindowInput.Type(shell.Window, Secret(60));
         Assert.True(editor.HasCaret, "the field has no caret to keep in view");
@@ -93,7 +93,7 @@ public sealed class DrawnMaskTests
     public Task The_one_character_value_is_on_no_surface_before_typing() => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(_recordedFixture);
-        var field = shell.OpenField("ReplacementEnvValue");
+        var field = shell.OpenField("NewItemKeyValue");
 
         Assert.Contains(AutomationSurface.Of(shell.Window), found => found.Text.Contains(_recordedFixture, StringComparison.Ordinal));
         NeverDrawn(shell.Window, field);
@@ -104,7 +104,7 @@ public sealed class DrawnMaskTests
     public Task Locking_mid_entry_leaves_neither_value_nor_mask_in_the_next_frame(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        var field = Open(shell, name);
+        var field = shell.OpenField(name);
         var value = Secret(24);
 
         WindowInput.Click(shell.Window, field);
@@ -136,7 +136,7 @@ public sealed class DrawnMaskTests
     public Task A_shell_field_leaves_the_window_surface_the_same_for_any_value(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell();
-        Differential(shell.Window, Open(shell, name));
+        Differential(shell.Window, shell.OpenField(name));
     });
 
     /// <summary>
@@ -384,9 +384,7 @@ public sealed class DrawnMaskTests
         }
     }
 
-    private static Control Open(RenderedShell shell, string name) => name == "NewVariableValue" ? shell.OpenNewVariable() : shell.OpenField(name);
-
-    /// <summary>The editor that draws the field: a form's masked input holds one, and the add row's value is one.</summary>
+    /// <summary>The editor that draws the field: a form's masked input holds one, and an edit in place is one.</summary>
     private static SecretEditor Editor(Control field) => field as SecretEditor ?? ((MaskedInput)field).Editor!;
 
     private static int Length(Control field) => field is SecretEditor editor ? editor.Sink!.Length : ((MaskedInput)field).MaskedLength;

@@ -1,6 +1,6 @@
 using Keypaste.Core;
-using Keypaste.Core.Ownership;
 using Keypaste.Core.Projects;
+using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -8,7 +8,7 @@ using Keypaste.Desktop.ViewModels.Shell;
 namespace Keypaste.Desktop.ViewModels.Projects;
 
 /// <summary>
-/// A project's seal on this computer: the folders this computer allowed, each with Remove, and Rotate seal key, which seals again
+/// A project's seal on this computer: the folders this computer allowed, and Rotate seal key, which seals again
 /// the allowed folders whose files still hold the copy last verified here and leaves the others to ask at their next run.
 /// </summary>
 /// <remarks>Every vault change goes through the session's save before a file names the key, so no file is sealed under a key the vault did not keep.</remarks>
@@ -29,19 +29,18 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
         _report = report;
         _announce = announce;
         BeginRotateCommand = new RelayCommand(() => IsConfirmingRotate = true, () => !IsConfirmingRotate);
-        CancelRotateCommand = new RelayCommand(() => IsConfirmingRotate = false);
         RotateCommand = new AsyncRelayCommand(RotateAsync, () => IsConfirmingRotate);
+        CancelRotateCommand = SheetCancel.Of(() => IsConfirmingRotate = false, RotateCommand);
     }
 
     internal string Project { get; }
 
-    internal Func<bool> ShellHookNeedsLink { get; set; } = () => false;
+    /// <summary>What this computer allowed the project's folders.</summary>
+    [ObservableProperty]
+    internal partial IReadOnlyList<FolderAllowance> Allowed { get; private set; } = [];
 
     /// <summary>The folders this computer allowed to use the project.</summary>
-    [ObservableProperty]
-    internal partial IReadOnlyList<AllowedFolderRow> AllowedFolders { get; private set; } = [];
-
-    internal bool HasAllowedFolders => AllowedFolders.Count > 0;
+    internal IReadOnlyList<string> Folders => [.. Allowed.Select(allow => allow.Folder)];
 
     /// <summary>Whether Rotate seal key waits for the person to confirm it.</summary>
     [ObservableProperty]
@@ -61,19 +60,66 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
 
         if (read.Vault is not { } vault)
         {
-            AllowedFolders = [];
+            Allowed = [];
             IsConfirmingRotate = false;
-            OnPropertyChanged(nameof(HasAllowedFolders));
             return;
         }
 
-        var record = ProjectRecords.Find(vault, Project);
-        AllowedFolders = record is null || _session.Lifetime is not { } lifetime || _session.FoldersOf(vault) is not { } folders
-            ? []
-            : [.. folders.All().Where(allow => Names(vault, allow, record)).Select(allow => new AllowedFolderRow(
-                allow.Folder, allow.AutomaticLoading, () => Remove(lifetime, allow),
-                enabled => SetAutomaticLoadingAsync(lifetime, allow.Folder, record.Id, enabled), () => ShellHookNeedsLink()))];
-        OnPropertyChanged(nameof(HasAllowedFolders));
+        IReadOnlyList<FolderAllowance> now = ProjectRecords.Find(vault, Project) is { } record && _session.FoldersOf(vault) is { } folders
+            ? [.. folders.All().Where(allow => Names(vault, allow, record))]
+            : [];
+
+        if (!now.SequenceEqual(Allowed))
+        {
+            Allowed = now;
+        }
+    }
+
+    /// <summary>Takes back what this computer allowed folders of the project.</summary>
+    /// <returns>Why one was left, or null.</returns>
+    internal Task<string?> TakeBackAsync(IReadOnlyList<FolderAllowance> allowed) => ChangeAsync(allowed, (folders, allow) =>
+        folders.TryRemove(allow, out var problem) ? null : problem);
+
+    /// <summary>Allows folders again just as they were allowed before.</summary>
+    /// <returns>Why one was not, or null.</returns>
+    internal Task<string?> GiveBackAsync(IReadOnlyList<FolderAllowance> allowed) => ChangeAsync(allowed, (folders, allow) =>
+        !string.Equals(PathIdentity.Canonical(allow.Folder), allow.Folder, PathIdentity.Comparison) ? Strings.FolderLinkChanged
+        : folders.TryAllow(allow.Folder, allow.ProjectId, allow.VerifiedCopy, allow.VerifiedAt, out var problem, allow.AutomaticLoading) ? null
+        : problem);
+
+    private async Task<string?> ChangeAsync(IReadOnlyList<FolderAllowance> allowed, Func<FolderAllowances, FolderAllowance, string?> change)
+    {
+        if (allowed.Count == 0)
+        {
+            return null;
+        }
+
+        if (_session.Lifetime is not { } lifetime)
+        {
+            return Strings.FolderLinkChanged;
+        }
+
+        var problem = await _session.WritingAsync(() =>
+        {
+            using var read = _session.Read();
+
+            if (read.Vault is null || _session.FoldersFor(lifetime) is not { } folders)
+            {
+                return Strings.FolderLinkChanged;
+            }
+
+            string? left = null;
+
+            foreach (var allow in allowed)
+            {
+                left = change(folders, allow) ?? left;
+            }
+
+            return left;
+        }).ConfigureAwait(true);
+
+        Refresh();
+        return problem;
     }
 
     /// <summary>
@@ -82,7 +128,18 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
     /// </summary>
     internal async Task RotateAsync()
     {
-        IsConfirmingRotate = false;
+        try
+        {
+            await SealAgainAsync().ConfigureAwait(true);
+        }
+        finally
+        {
+            IsConfirmingRotate = false;
+        }
+    }
+
+    private async Task SealAgainAsync()
+    {
         SealKeyRotation rotation;
 
         using (var read = _session.Read())
@@ -114,58 +171,10 @@ internal sealed partial class ProjectSealViewModel : ObservableObject
             }
         }
 
-        _report(rotation.Left.Count == 0 ? null : $"These folders ask to be sealed again: {string.Join(", ", rotation.Left.Select(ProjectFolderViewModel.ShownPath))}.");
+        _report(rotation.Left.Count == 0 ? null : $"These folders ask to be sealed again: {string.Join(", ", rotation.Left.Select(ShownPath.Of))}.");
         _announce(
             $"Rotated the seal key of {EntryNameSanitizer.Sanitize(Project).Text}. Sealed {UseText.Folders(resealed)} again on this computer.",
             ToastTone.Success);
-        Refresh();
-    }
-
-    private async Task<bool> SetAutomaticLoadingAsync(SessionLifetime lifetime, string folder, string projectId, bool enabled)
-    {
-        var session = _session;
-        var project = Project;
-        var problem = await session.WritingAsync(() =>
-        {
-            using var read = session.Read();
-
-            if (read.Vault is not { } vault || !ReferenceEquals(vault, session.UnlockedFor(lifetime)) || session.FoldersFor(lifetime) is not { } folders
-                || !string.Equals(ProjectRecords.Find(vault, project)?.Id, projectId, StringComparison.Ordinal)
-                || !string.Equals(PathIdentity.Canonical(folder), folder, PathIdentity.Comparison))
-            {
-                return Strings.FolderLinkChanged;
-            }
-
-            return folders.TrySetAutomaticLoading(folder, projectId, enabled, out var why) ? null : why;
-        }).ConfigureAwait(true);
-
-        if (!lifetime.IsLive)
-        {
-            return false;
-        }
-
-        _report(problem);
-
-        if (problem is not null)
-        {
-            Refresh();
-        }
-
-        return problem is null;
-    }
-
-    private void Remove(SessionLifetime lifetime, FolderAllowance selected)
-    {
-        using var read = _session.Read();
-
-        if (read.Vault is not { } vault || !ReferenceEquals(vault, _session.UnlockedFor(lifetime)) || _session.FoldersFor(lifetime) is not { } folders
-            || ProjectRecords.Find(vault, Project) is not { } record || !Names(vault, selected, record))
-        {
-            _report(Strings.FolderLinkChanged);
-            return;
-        }
-
-        _report(folders.TryRemove(selected, out var problem) ? null : problem);
         Refresh();
     }
 

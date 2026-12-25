@@ -80,7 +80,7 @@ When a run needs a variable two items in its stage hold with different values, a
 
 The prompt names the project, variable names, source items, command, directory and, for an agent, its reason, never a value. A run from a terminal or an agent is asked every time, with Deny and Allow once only. Refusing it refuses the same run for a minute. Approve only a run you started or a command you understand ([THREATS](../THREATS.md) T-30, T-34, T-35).
 
-The desktop app starts no run itself; its Projects screen copies the `keypaste run` line for a terminal ([desktop guide](desktop.md#run-a-program-with-a-projects-variables)).
+The desktop app starts no run itself: a terminal does ([desktop guide](desktop.md#run-a-program-with-a-projects-variables)).
 
 <a id="shell-loads"></a>
 

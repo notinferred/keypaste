@@ -19,6 +19,7 @@
   <StreamGeometry x:Key="Icon.certificate">M 5.5 9 a 6.5 6.5 0 1 0 13 0 6.5 6.5 0 1 0 -13 0 Z M 7.75 13.918 L 6 21.5 l 6 -2.5 6 2.5 L 16.25 13.918 M 9 9 l 2 2 4 -4</StreamGeometry>
   <StreamGeometry x:Key="Icon.check">M 4 12.5 L 9.5 18 20 6.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-down">M 5.5 9 L 12 15.5 18.5 9</StreamGeometry>
+  <StreamGeometry x:Key="Icon.chevron-up">M 5.5 15.5 L 12 9 18.5 15.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-left">M 15 5.5 L 8.5 12 l 6.5 6.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevron-right">M 9 5.5 L 15.5 12 9 18.5</StreamGeometry>
   <StreamGeometry x:Key="Icon.chevrons-up-down">M 7 8.5 l 5 -5 5 5 M 7 15.5 l 5 5 5 -5</StreamGeometry>

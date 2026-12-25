@@ -9,7 +9,6 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
-using Keypaste.Desktop.Tests.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Settings;
@@ -28,7 +27,7 @@ public sealed class KeepUnsavedWorkTests
     private static readonly string[] _confirmingForms =
     [
         "new item", "rotate",
-        "new project", "new environment", "paste preview", "replace key",
+        "new project",
         "restore revision",
     ];
 
@@ -44,7 +43,7 @@ public sealed class KeepUnsavedWorkTests
     public static TheoryData<string> InPlaceEdits => ["add field", "edit"];
 
     public static TheoryData<string> DangerForms =>
-        ["delete item", "remove field", "remove key", "remove attachment", "change access", "delete forever", "empty trash", "import env"];
+        ["delete item", "remove field", "remove attachment", "change access", "delete forever", "empty trash", "delete project"];
 
     private static void Seed(Vault vault)
     {
@@ -99,32 +98,10 @@ public sealed class KeepUnsavedWorkTests
                 env.BeginAddCommand.Press();
                 return new Form(() => env.IsAdding, () => env.NewProject = "acme", Writes: false);
 
-            case "new environment":
-                var profiling = shell.OpenProject();
-                profiling.BeginAddProfileCommand.Press();
-                return new Form(() => profiling.IsAddingProfile, () => profiling.NewProfile = "staging", Writes: false);
-
-            case "paste preview":
-                var pasting = shell.OpenProject();
-                EnvPasting.PreviewAsync(pasting, "STRIPE_KEY=another").GetAwaiter().GetResult();
-                return new Form(() => pasting.Paste.IsPreviewing, () => { });
-
-            case "replace key":
-                var replacing = shell.OpenProject();
-                replacing.BeginReplace(replacing.Variables.Single(row => row.Key == "STRIPE_KEY"));
-                return new Form(() => replacing.IsReplacing, () => replacing.ReplacementValue.Type('v'));
-
-            case "remove key":
-                var removing = shell.OpenProject();
-                removing.BeginRemove(removing.Variables.Single(row => row.Key == "STRIPE_KEY"));
-                return new Form(() => removing.IsRemoving, () => { }, IsDanger: true);
-
-            case "import env":
-                var importing = shell.OpenProject();
-                var file = Path.Combine(Path.GetDirectoryName(shell.Session.VaultPath)!, "import.env");
-                File.WriteAllText(file, "IMPORTED_KEY=value\n");
-                importing.Folder.ReviewFile(file);
-                return new Form(() => importing.Folder.IsReviewingMove, () => { }, IsDanger: true);
+            case "delete project":
+                var deletingProject = shell.OpenProject();
+                deletingProject.BeginDeleteCommand.Press();
+                return new Form(() => deletingProject.IsConfirmingRemoval, () => { }, IsDanger: true);
 
             case "change access":
                 var accessScreen = shell.Show<SettingsViewModel>(DestinationKind.Settings);
@@ -275,7 +252,6 @@ public sealed class KeepUnsavedWorkTests
     [Theory]
     [InlineData("new item")]
     [InlineData("new project")]
-    [InlineData("new environment")]
     public Task Escape_on_a_form_holding_a_draft_asks_first(string name) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell(seed: Seed);
@@ -331,24 +307,6 @@ public sealed class KeepUnsavedWorkTests
         Assert.True(pane.NewPassword.IsZeroed, "the restored edit left its characters in the buffer");
         Assert.False(pane.IsEditing);
         Assert.Equal(before, VaultBytes(shell));
-    });
-
-    [Theory]
-    [InlineData("replace key", "ReplacementEnvValue")]
-    public Task Escape_in_a_masked_field_clears_it_and_reaches_the_form(string name, string field) => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell(seed: Seed);
-        var form = Open(shell, name);
-        RenderedShell.Drain();
-        var masked = shell.Named<MaskedInput>(field);
-        masked.Focus();
-        WindowInput.Type(shell.Window, "typed");
-        Assert.Equal(5, masked.MaskedLength);
-
-        Press(shell, PhysicalKey.Escape);
-
-        Assert.Equal(0, masked.MaskedLength);
-        Assert.False(form.IsOpen());
     });
 
     [Fact]
@@ -448,26 +406,6 @@ public sealed class KeepUnsavedWorkTests
         Assert.Equal(DestinationKind.Settings, shell.Shell.Current.Kind);
     });
 
-    [Fact]
-    public Task A_new_stage_not_saved_is_asked_about_on_leaving_and_kept_on_Cancel() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell();
-        var project = shell.OpenProject();
-        Assert.Null(project.UnsavedDraft);
-
-        project.BeginAddProfileCommand.Press();
-        project.NewProfile = "qa";
-        Assert.Equal("this new stage", project.UnsavedDraft);
-
-        var settings = Destinations.All.First(place => place.Shortcut > 0 && place.Kind == DestinationKind.Settings);
-        Assert.True(shell.Shell.GoTo(settings.Shortcut));
-
-        Assert.True(shell.Shell.HasDiscardPrompt);
-        Assert.Equal(DestinationKind.EnvSets, shell.Shell.Current.Kind);
-        shell.Shell.KeepDraftCommand.Press();
-        Assert.Equal("qa", project.NewProfile);
-    });
-
     // Only a vault with no Trash asks, and what its question costs is named on the button.
     [Theory]
     [InlineData("delete item")]
@@ -480,35 +418,6 @@ public sealed class KeepUnsavedWorkTests
         var danger = shell.Window.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible && button.Classes.Contains("danger"));
 
         Assert.Equal("Delete forever", danger.Content);
-    });
-
-    [Fact]
-    public Task Choosing_another_project_asks_before_discarding_and_Cancel_keeps_it() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell(seed: vault => ProjectVariables.Set(vault, "shop", "SHOP_KEY", "value"));
-        var project = shell.OpenProject();
-        RenderedShell.Drain();
-        project.BeginAddProfileCommand.Press();
-        project.NewProfile = "qa";
-
-        shell.Shell.OpenProjectCommand.Press("shop");
-        RenderedShell.Drain();
-
-        Assert.Equal("Discard this new stage?", shell.Shell.DiscardPrompt);
-        Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
-
-        shell.Shell.KeepDraftCommand.Press();
-        RenderedShell.Drain();
-
-        Assert.Same(project, Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject);
-        Assert.Equal("qa", project.NewProfile);
-
-        shell.Shell.OpenProjectCommand.Press("shop");
-        RenderedShell.Drain();
-        shell.Shell.ConfirmDiscardCommand.Press();
-        RenderedShell.Drain();
-
-        Assert.Equal("shop", Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject?.Name);
     });
 
     /// <summary>A shortcut leaves as the sidebar does: it asks first about an Edit's changes or a form's draft it would lose.</summary>

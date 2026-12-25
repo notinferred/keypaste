@@ -15,7 +15,6 @@ using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Generator;
 using Keypaste.Desktop.ViewModels.Items;
-using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
 using Keypaste.Desktop.Views.Generator;
 using Xunit;
@@ -452,14 +451,9 @@ public sealed class GeneratorPopoverTests : IDisposable
         chosen.CancelCommand.Execute(null);
         Assert.False(item.Password.HasValue);
         items.CancelAddCommand.Execute(null);
-        var project = shell.OpenProject();
-        project.BeginReplace(project.Variables[0]);
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        var replacement = project.ReplacementGenerator!;
-        Assert.True(replacement.Generator.UseWords);
-        Assert.Equal(10, replacement.Generator.WordCount);
-        replacement.CancelCommand.Execute(null);
-        Assert.False(project.ReplacementValue.HasValue);
+        var table = shell.OpenProject().Table;
+        table.Generate(table.Find("STRIPE_KEY")!["dev"]);
+        Assert.Equal(10, table.Find("STRIPE_KEY")!["dev"].Read()!.Split('\\').Length);
         Assert.Empty(shell.Session.Unlocked!.ReadGeneratorHistory());
     });
 
@@ -540,74 +534,6 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.SymbolSet);
         Assert.Null(shell.Shell.Preferences.Current.Generator!.Password.Excluded);
         Assert.Equal(30, shell.Shell.Preferences.Current.Generator!.Password.Length);
-    });
-
-    /// <summary>A project's variables share one form, and the rules one item saved are no other item's.</summary>
-    [Fact]
-    public Task An_items_saved_rules_never_reach_the_next_variables_item() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-generator-next-", vault => new EnvStore(vault).Set("billing", EnvProfileNames.Default, "MAIL_KEY", "mail-value"));
-        var project = shell.OpenProject();
-        var ruled = project.Variables.Single(row => row.Key == "STRIPE_KEY");
-        var plain = project.Variables.Single(row => row.Key == "MAIL_KEY");
-        Assert.NotEqual(ruled.Source.HeldBy, plain.Source.HeldBy);
-        var rules = SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_", MinimumDigits = 3 });
-        Assert.True(shell.Session.Unlocked!.RememberGeneratorSettings(ruled.Source.HeldBy, rules));
-
-        Assert.Equal(rules, Replace(ruled));
-        Assert.Null(shell.Shell.Preferences.Current.Generator);
-        Assert.Equal(SecretRecipe.For(PasswordRecipe.Default), Replace(project.Variables.Single(row => row.Key == "MAIL_KEY")));
-
-        // Applies the generator's first value to a variable, opens it again on that value and saves; what the item then remembers.
-        SecretRecipe? Replace(EnvVariableRow row)
-        {
-            project.BeginReplace(row);
-            project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-            var made = project.ReplacementGenerator!.Generator.Recipe;
-            project.ReplacementGenerator.UseCommand.Press();
-            project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-            Assert.Equal(made, project.ReplacementGenerator!.Generator.Recipe);
-            project.ReplacementGenerator.CancelCommand.Execute(null);
-            project.ConfirmReplaceCommand.Press();
-            shell.Settle();
-            Assert.False(project.IsReplacing);
-            return shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.HeldBy);
-        }
-    });
-
-    [Fact]
-    public Task A_project_replacement_prefers_the_items_saved_recipe() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-generator-project-");
-        var project = shell.OpenProject();
-        var row = project.Variables[0];
-        project.BeginReplace(row);
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        project.ReplacementGenerator!.Generator.Length = 32;
-        project.ReplacementGenerator!.UseCommand.Press();
-        project.ConfirmReplaceCommand.Press();
-        shell.Settle();
-        SetDeviceDefaults(shell);
-        project = shell.OpenProject();
-        row = project.Variables[0];
-        Assert.Equal(32, shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.Entry)?.Characters.Length);
-        project.BeginReplace(row);
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        var saved = project.ReplacementGenerator!;
-        Assert.Equal(32, saved.Generator.Length);
-        saved.CancelCommand.Execute(null);
-        Assert.Equal(43, shell.Shell.Preferences.Current.Generator!.Password.Length);
-
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        var changed = project.ReplacementGenerator!;
-        changed.Generator.Length = 36;
-        var chosen = changed.Reveal();
-        changed.UseCommand.Press();
-        SetDeviceDefaults(shell);
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        var reopened = project.ReplacementGenerator!;
-        Assert.Equal(36, reopened.Generator.Length);
-        Assert.True(chosen == reopened.Reveal());
     });
 
     [Theory]
@@ -1316,27 +1242,6 @@ public sealed class GeneratorPopoverTests : IDisposable
         Assert.Null(detail.GeneratorPopover.RulesNote);
     });
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public Task A_variables_passphrase_says_it_replaces_its_items_rules_only_where_there_are_some(bool ruled) => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-generator-replaces-variable-");
-        var project = shell.OpenProject();
-        var row = project.Variables[0];
-        Assert.True(!ruled || shell.Session.Unlocked!.RememberGeneratorSettings(row.Source.HeldBy, SecretRecipe.For(PasswordRecipe.Default with { SymbolSet = "-_" })));
-        project.BeginReplace(row);
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        Assert.Null(project.ReplacementGenerator!.RulesNote);
-        project.ReplacementGenerator.Generator.UseWords = true;
-        Assert.Equal(ruled, project.ReplacementGenerator.RulesNote is not null);
-
-        project.ReplacementGenerator.UseCommand.Press();
-        project.ConfirmReplaceCommand.Press();
-        shell.Settle();
-        Assert.Equal(SecretRecipeKind.Words, shell.Session.Unlocked!.ReadGeneratorSettings(row.Source.HeldBy)!.Value.Kind);
-    });
-
     [Fact]
     public void Save_remembers_no_settings_when_the_popovers_password_was_typed_over_or_the_value_was_a_custom_field()
     {
@@ -1483,27 +1388,6 @@ public sealed class GeneratorPopoverTests : IDisposable
         shell.Shell.CloseGeneratorHistoryCommand.Execute(null);
         RenderedShell.Drain();
         Assert.Equal("NewButton", (shell.Window.FocusManager?.GetFocusedElement() as Control)?.Name);
-    });
-
-    [Fact]
-    public Task A_variables_generated_value_is_kept_on_its_item_and_its_settings_remembered_there() => HeadlessSession.On(() =>
-    {
-        using var shell = new RenderedShell("keypaste-generator-variable-");
-        var project = shell.OpenProject();
-        var row = project.Variables[0];
-        project.BeginReplace(row);
-        RenderedShell.Drain();
-
-        project.OpenGeneratorCommand.Execute(project.ReplacementValue);
-        project.ReplacementGenerator!.Generator.Length = 32;
-        project.ReplacementGenerator!.UseCommand.Press();
-        project.ConfirmReplaceCommand.Press();
-
-        var vault = shell.Session.Unlocked!;
-        var kept = Assert.Single(vault.ReadGeneratorHistory());
-        Assert.Equal(vault.EntryUuid(row.Source.Entry), kept.ItemUuid);
-        Assert.Equal(row.Source.Field, kept.Field);
-        Assert.Equal(32, vault.ReadGeneratorSettings(row.Source.Entry)?.Characters.Length);
     });
 
     [Fact]

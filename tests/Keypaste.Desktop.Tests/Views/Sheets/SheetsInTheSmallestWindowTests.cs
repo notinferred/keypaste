@@ -28,17 +28,17 @@ public sealed class SheetsInTheSmallestWindowTests
     });
 
     [Fact]
-    public Task A_long_pastes_review_fits() => HeadlessSession.On(async () =>
+    public Task A_long_import_check_fits() => HeadlessSession.On(async () =>
     {
         using var shell = Opened();
         var project = shell.OpenProject();
         Shrink(shell);
 
         shell.Clipboard.Plant(string.Join('\n', Enumerable.Range(0, 30).Select(at => $"NAME_{at}=sample-{at}")));
-        await project.Paste.PasteCommand.ExecuteAsync(null);
+        await project.Table.PasteCommand.ExecuteAsync(null);
         shell.Settle();
 
-        AssertFits(shell, shell.Named<Button>("SavePaste"));
+        AssertFits(shell, shell.Named<Button>("ConfirmImport"));
     });
 
     private static RenderedShell Opened() => new("keypaste-smallest-sheets-", vault =>

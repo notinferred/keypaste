@@ -151,15 +151,18 @@ public sealed partial class PlainWordsTests
         said.AddRange(Shown(shell.Window, "a project"));
 
         var project = Assert.IsType<EnvSetsViewModel>(shell.Shell.Content).OpenProject!;
-        project.Environments[0].AddEntry.Press();
+        project.Table.AddKey(null);
         RenderedShell.Drain();
-        said.AddRange(Shown(shell.Window, "a project's add-item form"));
+        said.AddRange(Shown(shell.Window, "a project's new key"));
 
-        project.CancelAddEntryCommand.Press();
-        project.ShowKeysCommand.Press();
-        project.BeginAddProfileCommand.Press();
+        project.Table.CancelNewKey();
+        project.ShowPage(ProjectPage.Here);
         RenderedShell.Drain();
-        said.AddRange(Shown(shell.Window, "a project's stage form"));
+        said.AddRange(Shown(shell.Window, "a project on this computer"));
+
+        project.ShowPage(ProjectPage.Agents);
+        RenderedShell.Drain();
+        said.AddRange(Shown(shell.Window, "what agents can read of a project"));
 
         foreach (var (name, window) in Prompts())
         {
