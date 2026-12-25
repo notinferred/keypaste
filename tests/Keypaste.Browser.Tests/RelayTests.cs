@@ -1058,6 +1058,41 @@ public sealed class RelayTests
         Assert.Equal(1, app.Starts);
     }
 
+    /// <summary>
+    /// While a failed start holds back the next, a press that only starts the app is refused at once, and a paired browser's request, which
+    /// can wait, still finds the app once the person opens it and finishes after its unlock. Neither starts it again.
+    /// </summary>
+    [Fact]
+    public async Task After_a_failed_start_a_press_is_refused_at_once_while_a_paired_browsers_request_waits_for_the_app_and_finishes_once_unlocked_T81()
+    {
+        using var starter = new FakeAppStarter(() => null, fails: "no such file");
+        await using var rig = await RelayRig.KeyedAsync(starter, owner: false);
+        var key = Key();
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada")] };
+
+        var failed = await StartAsync(rig);
+        var again = await StartAsync(rig);
+        Assert.Equal(("6", "6"), (failed.ErrorCode, again.ErrorCode));
+        Assert.Equal(0, rig.StartClock.Waits);
+
+        var asking = rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login", ["id"] = _pairing, ["key"] = key }, ExtensionClient.NewNonce(), triggerUnlock: true, Token);
+        Eventually.Holds(() => rig.StartClock.Waits > 0 || asking.IsCompleted, _wait, "the relay never waited for the app");
+        Assert.False(asking.IsCompleted, "the relay gave the request up without waiting for the app");
+
+        // The person opens keypaste, then unlocks it.
+        var unlocks = new BrowserUnlocks(Paired(rig, key), new WaitingToUnlock(TimeProvider.System), TimeProvider.System);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var app = BrowserUnlockEndpoint.Listen(rig.UnlockName, rig.Identity, unlocks, _ => held.TrySetResult(), _ => { });
+        await held.Task.WaitAsync(_wait, Token);
+        rig.Owner.Listen();
+        unlocks.Waiting.Unlocked(rig.VaultPath);
+        var list = await asking.WaitAsync(_wait, Token);
+
+        Assert.Null(list.ErrorCode);
+        Assert.Equal("GitHub", (string?)list.Message!["entries"]![0]!["name"]);
+        Assert.Equal(1, starter.Starts);
+    }
+
     [Fact]
     public async Task An_app_already_running_is_not_started_again_for_a_browser_not_paired_yet_T81()
     {
