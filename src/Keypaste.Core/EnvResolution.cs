@@ -122,6 +122,9 @@ public sealed record EnvSource(string Key, EntryName Entry, string Field)
     /// <remarks>Two sources read alike whatever their items, as two <see cref="EntryName"/>s do; <see cref="EnvPreview.SameAs"/> compares this.</remarks>
     internal string? Item { get; init; }
 
+    /// <summary>When the entry expired, or null when it has not.</summary>
+    public DateTimeOffset? Expired { get; init; }
+
     /// <summary><see cref="Entry"/> with its UUID, for a person's screen, which reaches that item alone when another shares its name.</summary>
     public EntryName HeldBy => Entry with { Uuid = Item };
 
@@ -453,8 +456,9 @@ public static class EnvResolution
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="clock">What expiry is judged against.</param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when, for a caller that shows a person that date first.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock)
+    public static EnvResolved Resolve(Vault vault, string project, string profile, IReadOnlyList<string>? keys, TimeProvider clock, bool usesExpired = false)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(project);
@@ -465,7 +469,7 @@ public static class EnvResolution
 
         return state switch
         {
-            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow()),
+            SavedRead.Current => Resolve(snapshot!, project, profile, keys, clock.GetUtcNow(), usesExpired),
             SavedRead.Unsaved => EnvResolved.Refused(project, EnvOutcome.Unsaved, profile: profile),
             SavedRead.ChangedOnDisk => EnvResolved.Refused(project, EnvOutcome.ChangedOnDisk, profile: profile),
             _ => EnvResolved.Refused(project, EnvOutcome.Unreadable, profile: profile),
@@ -478,12 +482,13 @@ public static class EnvResolution
     /// <param name="profile">The profile name.</param>
     /// <param name="keys">The keys to release, in the order they come out, or null for the whole set.</param>
     /// <param name="now">What expiry is judged against.</param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
     /// <returns>The set, or why it cannot be released.</returns>
     /// <remarks>A key subset is taken before any entry is judged, so an unusable key nobody asked for refuses nothing.</remarks>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now) =>
-        Resolve(snapshot, project, profile, keys, now, out _);
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, bool usesExpired = false) =>
+        Resolve(snapshot, project, profile, keys, now, out _, usesExpired);
 
-    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset)"/>, handing back the members it judged.</summary>
+    /// <summary><see cref="Resolve(EnvSnapshot, string, string, IReadOnlyList{string}?, DateTimeOffset, bool)"/>, handing back the members it judged.</summary>
     /// <param name="snapshot">The vault's entries, tags and group paths, read together.</param>
     /// <param name="project">The project name.</param>
     /// <param name="profile">The profile name.</param>
@@ -493,8 +498,9 @@ public static class EnvResolution
     /// Each member of the profile, or of the key subset, in the vault's order, its value filled in where its
     /// placeholders could be and as stored where they could not; a key two entries hold is there twice.
     /// </param>
+    /// <param name="usesExpired">Whether an expired variable is released, its source saying since when.</param>
     /// <returns>The set, or why it cannot be released.</returns>
-    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled)
+    internal static EnvResolved Resolve(EnvSnapshot snapshot, string project, string profile, IReadOnlyList<string>? keys, DateTimeOffset now, out IReadOnlyList<EnvMember> filled, bool usesExpired = false)
     {
         var members = Members(snapshot, project, profile, out var exists, files: true);
         filled = members;
@@ -550,7 +556,7 @@ public static class EnvResolution
             }
         }
 
-        foreach (var problem in Judge(members, now))
+        foreach (var problem in Judge(members, now).Where(problem => !usesExpired || problem.Kind != EnvProblemKind.Expired))
         {
             problems.Add(problem);
         }
@@ -575,7 +581,7 @@ public static class EnvResolution
             project,
             [.. members.Select(member => new EnvVariable(member.Key, member.Value) { IsFile = member.IsFile })],
             profile,
-            [.. members.Select(member => member.Source)],
+            [.. members.Select(member => member.Source with { Expired = member.Entry.ExpiredAt(now) })],
             EnvProfileNames.IsProtected(profile) || members.Any(member => member.Entry.RequiresLiveApproval),
             [.. members.SelectMany(member => parts[member.Key].Select(part => new EnvVariable(member.Key, part)))]).WithSettling([], settled);
     }
@@ -611,6 +617,17 @@ public static class EnvResolution
         var members = Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), clashes, []);
 
         return [.. members.Where(member => !member.IsFile && !clashes.Any(clash => string.Equals(clash.Key, member.Key, StringComparison.Ordinal))).Select(member => member.Source)];
+    }
+
+    /// <summary>Every place a run could take a stage's variables from, files included: a variable several items hold with different values is there once for each.</summary>
+    /// <param name="vault">The open vault.</param>
+    /// <param name="project">The project name.</param>
+    /// <param name="profile">The environment's name.</param>
+    /// <returns>The sources, in the vault's order, unjudged.</returns>
+    internal static IReadOnlyList<EnvSource> SourcesOf(Vault vault, string project, string profile)
+    {
+        var snapshot = vault.ReadEnvSnapshot();
+        return [.. Settle(snapshot, project, profile, Members(snapshot, project, profile, out _, files: true), [], []).Select(member => member.Source)];
     }
 
     /// <summary>

@@ -23,6 +23,22 @@ internal sealed class ToolArguments(IDictionary<string, JsonElement>? arguments)
         : element.EnumerateObject().All(property => property.Value.ValueKind == JsonValueKind.String) ? [.. element.EnumerateObject().Select(property => KeyValuePair.Create(property.Name, property.Value.GetString()!))]
         : Wrong<IReadOnlyList<KeyValuePair<string, string>>>(name);
 
+    internal bool? Flag(string name)
+    {
+        if (arguments is null || !arguments.TryGetValue(name, out var element))
+        {
+            return null;
+        }
+
+        if (element.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return element.GetBoolean();
+        }
+
+        Malformed ??= name;
+        return null;
+    }
+
     /// <summary>A whole number, or -1, which no bound admits, for a number that is not one.</summary>
     internal int? Number(string name) =>
         Read(name, JsonValueKind.Number) is not { } element ? null : element.TryGetInt32(out var number) ? number : -1;

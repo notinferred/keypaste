@@ -165,6 +165,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                     ClientName = _asker.Client.Name,
                     ClientVersion = _asker.Client.Version,
                     ClientLabel = _asker.Options.ClientLabel,
+                    Waits = _asker.Waits,
                 },
                 cancellationToken).ConfigureAwait(false);
 
@@ -179,11 +180,11 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             if (reply.Set.Outcome != EnvOutcome.Resolved)
             {
-                return answered with { Refusal = reply.Method == AuditMethod.InvalidRequest ? await VaultNames.MissingAsync(route, [.. Keys], _asker.Options.Exposure, cancellationToken).ConfigureAwait(false) : null };
+                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope ? await VaultNames.MissingAsync(route, [.. Keys], _asker.Options.Exposure, cancellationToken).ConfigureAwait(false) : null };
             }
 
             // From here the owner's approved line stands whatever happens: the values reached this process.
-            return answered with { Answer = await LaunchAsync(reply.Set, cancellationToken).ConfigureAwait(false) };
+            return answered with { Answer = await LaunchAsync(reply, cancellationToken).ConfigureAwait(false) };
         }
 
         /// <summary>The references with each handle replaced by where its item is now, which the owner reads.</summary>
@@ -206,8 +207,10 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 ], null);
         }
 
-        private async ValueTask<CallToolResult> LaunchAsync(EnvResolved set, CancellationToken cancellationToken)
+        private async ValueTask<CallToolResult> LaunchAsync(RunReply released, CancellationToken cancellationToken)
         {
+            var set = released.Set;
+
             // The owner checked this before it recorded the release; checked again before anything starts, so a reply naming other keys never runs.
             if (!RunRequestRules.Answers(_run, set.Keys))
             {
@@ -249,7 +252,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             var scrubber = OutputScrubber.For(set.ScrubbedFromOutput);
 
-            return ToolResults.Ran(set.Keys, result.ExitCode, _run.TimeoutSeconds, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr));
+            return ToolResults.Ran(released, result.ExitCode, _run.TimeoutSeconds, scrubber.Scrub(result.Stdout), scrubber.Scrub(result.Stderr));
         }
     }
 }

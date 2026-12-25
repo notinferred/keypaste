@@ -61,7 +61,16 @@ With no `--expose`, the bridge sees only `tag:env:*`: the variables of items tag
 
 An id says what it names: `kp://<project>/<environment>/<KEY>` for a project's key, `k2_…#<field>` for an item's field and `k2_…#attachment/<name>` for an attachment. An item's `k2_…` stays its own through a rename or a move, and two items of one name have two. A name with a slip or two in it is answered with the closest names the agent can see, and nobody is asked.
 
-Each answer is sent once, as text, since some AI tools give their agent only an answer's text and others only its data. When you deny a request, the agent reads that you did and that it shouldn't ask again; that answer isn't marked as an error, and every other refusal is.
+Each answer is sent once, as text, since some AI tools give their agent only an answer's text and others only its data. When you deny a request, the agent reads that you did and that it shouldn't ask again. That answer isn't marked as an error, nor is one that says you haven't answered yet; every other refusal is.
+
+### When the agent doesn't wait
+
+`ask`, `run`, `save` and `change` wait for you. With `wait` set to `false`, the agent is told at once that you were asked and goes on with other work. It makes the same call again for the result, and may wait then or not. The same request never has a second card while its first is up, and one that needs no question is answered straight away.
+
+- A value or a command: only your answer is kept. An allow is used once, by the same agent's identical call, and the value is read, or the command runs, only then. What the agent gives as its reason may differ.
+- A save or a change: keypaste makes it when you answer, and the same call says how it ended.
+
+A question whose card runs out of time stays open for an hour from when it was first asked, whether or not the agent waited for it. Your answer goes unused if the agent hasn't come back by then, or if the vault locks, keypaste quits or the AI tool closes first. A value the agent handed over to be saved is held in memory only until you answer or the question ends. Three questions stay open for each agent and twelve in all; past that, the call waits as usual. While the vault is locked, a call waits for the unlock either way.
 
 ### The tools of 1.0
 
@@ -110,3 +119,5 @@ A saved field records who supplied it and when, never the value; the item's Deta
 With `--allow-run` the bridge offers `run`. An agent runs nothing until run is on for it, on its page or Every agent's in Agents, or with `keypaste agents set <agent> --run on`, and every run is asked ([Approvals](approvals.md#runs)).
 
 `run` takes a `command` (never through a shell), an absolute `directory`, a `project` with its stage as `environment` (`dev` when left out), and `keys` for only some of its variables, or `env`, which gives each variable an id from `find`, a `reason`, and an optional `timeout` in seconds (default 120, at most 600). It returns the exit code and the end of each stream, with each value replaced by `[keypaste:NAME]`. A file variable, a project item's attachment named like a variable, reaches the command as a path to its content, served from memory until the command ends ([desktop guide](desktop.md#give-a-program-a-projects-variables)); the rule for files decides it. That replacement is not a boundary: a command can reveal a value another way ([THREATS](../THREATS.md) T-35).
+
+Without `keys`, a run gets the whole environment except what agents may not use, such as a private key. Those are left out, and the card and the agent's answer (`left_out`) name them. A key the agent names itself is refused instead. An expired key is used once you approve the run, and the answer names it (`expired`); `find` marks it too.

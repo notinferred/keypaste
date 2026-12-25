@@ -54,10 +54,8 @@ public sealed class AskToolTests
         Assert.False(tool.Annotations.IdempotentHint);
         Assert.False(tool.Annotations.DestructiveHint);
         Assert.False(tool.Annotations.OpenWorldHint);
-        var ids = tool.InputSchema.GetProperty("properties").GetProperty("ids");
-        Assert.Equal((1, 4), (ids.GetProperty("minItems").GetInt32(), ids.GetProperty("maxItems").GetInt32()));
+        Assert.Contains("one to four", tool.Description, StringComparison.Ordinal);
         Assert.Equal(["ids", "reason"], tool.InputSchema.GetProperty("required").EnumerateArray().Select(name => name.GetString()));
-        Assert.False(tool.InputSchema.GetProperty("additionalProperties").GetBoolean());
     }
 
     /// <summary>What became of a typed value is said, with the id ask and run take when it was saved, whatever reference the owner has for it.</summary>

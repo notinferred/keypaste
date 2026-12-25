@@ -194,6 +194,7 @@ public static partial class ApproverProtocol
             || !TryOptionalBoolean(row, "too_large", out var isTooLarge)
             || !TryFieldRows(row, out var fields, out var types)
             || !TryNames(row, "without_value", out var withoutValue)
+            || !TryExpiry(row, out var expires)
             || !TryStrings(row, "tags", out var tags)
             || !row.TryGetProperty("links", out var links)
             || links.ValueKind != JsonValueKind.Array
@@ -227,7 +228,7 @@ public static partial class ApproverProtocol
             });
         }
 
-        var listing = new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue };
+        var listing = new ListedEntry(new EntryName(group, title) { Handle = handle }, fields, tags) { Types = types, WithoutValue = withoutValue, Expires = expires };
         found = new FoundAccess(new IndexedEntry(listing, (ItemKind)kind, origin, username), linked) { IsTooLarge = isTooLarge };
         return true;
     }

@@ -37,6 +37,7 @@ internal sealed class SaveTool(ServerOptions options, BridgeVaults vaults, Audit
             ClientName = asker.Client.Name,
             ClientVersion = asker.Client.Version,
             ClientLabel = asker.Options.ClientLabel,
+            Waits = asker.Waits,
         });
     }
 

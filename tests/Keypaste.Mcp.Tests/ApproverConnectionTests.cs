@@ -296,4 +296,23 @@ public sealed class ApproverConnectionTests
         Assert.Null(second);
         Assert.Equal(ApproverOutcome.Unreachable, outcome);
     }
+
+    [Fact]
+    public async Task Saying_the_bridge_is_loaded_attaches_and_asks_for_nothing_even_with_no_app_open()
+    {
+        await using (var alone = new ApproverConnection("keypaste-nobody-" + Guid.NewGuid().ToString("N"), _vault))
+        {
+            await alone.AnnounceAsync(Token);
+        }
+
+        await using var approver = new FakeApprover();
+        approver.StartApproving();
+        await using var connection = new ApproverConnection(approver.PipeName, _vault);
+
+        await connection.AnnounceAsync(Token);
+
+        Assert.Equal(1, approver.Attaches);
+        Assert.Empty(approver.Received);
+        await FollowUpAsync(connection);
+    }
 }

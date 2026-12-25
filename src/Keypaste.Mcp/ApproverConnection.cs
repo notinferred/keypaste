@@ -131,6 +131,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     /// <summary>How many exchanges this bridge carries at once: the most its agent may have in the waiting line, and one more for a listing or a search.</summary>
     internal const int Lanes = WaitingRequests.MaximumPerAsker + 1;
 
+    private static readonly TimeSpan _announceBound = TimeSpan.FromSeconds(5);
+
+    private readonly string _bridge = Guid.NewGuid().ToString("N");
     private readonly object _lanesLock = new();
     private readonly List<Lane> _lanes = [];
     private bool _disposed;
@@ -419,6 +422,43 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
         }
     }
 
+    /// <summary>Attaches without asking for anything, so the app shows this AI tool has keypaste loaded before its agent's first request.</summary>
+    /// <remarks>It starts nothing, waits for no unlock and records nothing; with a request under way the app already knows.</remarks>
+    internal async Task AnnounceAsync(CancellationToken cancellationToken)
+    {
+        Lane lane;
+
+        lock (_lanesLock)
+        {
+            if (_disposed || pipeName is null || _lanes.Exists(open => open.Busy))
+            {
+                return;
+            }
+
+            if (_lanes.Count == 0)
+            {
+                _lanes.Add(new Lane());
+            }
+
+            lane = _lanes[0];
+            lane.Busy = lane.Announcing = true;
+        }
+
+        try
+        {
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, InputEnded);
+            bounded.CancelAfter(_announceBound);
+            await AttachedAsync(lane, bounded.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_lanesLock)
+            {
+                lane.Busy = lane.Announcing = false;
+            }
+        }
+    }
+
     /// <summary>Waits on the locked app's unlock screen and preserves its answer about a withdrawn call.</summary>
     private async Task<UnlockHoldOutcome> HoldAsync(string locked, string asked, CancellationToken withdrawn)
     {
@@ -472,7 +512,8 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return free;
             }
 
-            if (_lanes.Count >= Lanes)
+            // A lane saying the bridge is there is free in a moment, and never costs an agent a request.
+            if (_lanes.Count(lane => !lane.Announcing) >= Lanes)
             {
                 return null;
             }
@@ -497,7 +538,7 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
                 return (null, null, outOfReach ? ApproverOutcome.OutOfReach : ApproverOutcome.Unreachable);
             }
 
-            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure }, cancellationToken).ConfigureAwait(false);
+            var attached = await client.AttachAsync(new AttachRequest(vaultPath) { Client = Client, Exposure = Exposure, Bridge = _bridge }, cancellationToken).ConfigureAwait(false);
 
             if (attached is not null)
             {
@@ -561,6 +602,9 @@ internal sealed class ApproverConnection(string? pipeName, string vaultPath) : I
     {
         /// <summary>Whether an exchange holds it. Read and written under the connection's lock.</summary>
         internal bool Busy { get; set; }
+
+        /// <summary>Whether it is busy only saying the bridge is there. Read and written under the connection's lock.</summary>
+        internal bool Announcing { get; set; }
 
         internal ApproverClient? Client { get; set; }
 

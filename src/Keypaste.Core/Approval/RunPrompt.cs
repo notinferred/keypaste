@@ -14,6 +14,9 @@ public sealed record RunPromptVariable(string Name, string Entry, string Field)
     /// <summary>The field the variable's reference leads to, which decides it, such as <c>work/Stripe › Secret key</c>; null for a variable holding its own value.</summary>
     public string? Source { get; init; }
 
+    /// <summary>When the item holding it expired, which the person is shown before it is used; null when it has not.</summary>
+    public DateTimeOffset? Expired { get; init; }
+
     /// <summary>Whether the name changes how programs start, which the prompt warns about.</summary>
     public bool ChangesHowProgramsStart => RunRequestRules.ChangesHowProgramsStart(Name);
 }
@@ -79,6 +82,12 @@ public sealed record RunPrompt
 
     /// <summary>The variables, in the order the command receives them.</summary>
     public required IReadOnlyList<RunPromptVariable> Variables { get; init; }
+
+    /// <summary>The environment's variables the command starts without, since agents may not use them, such as a private key.</summary>
+    public IReadOnlyList<string> LeftOut { get; init; } = [];
+
+    /// <summary>The ID of the item holding each of the vault's variables, which nobody is shown and which tells two items that look alike apart.</summary>
+    internal IReadOnlyList<string> Items { get; init; } = [];
 
     /// <summary>Where each variable's value lives, in <see cref="Variables"/> order.</summary>
     public IEnumerable<string> NamedEntries => Variables.Select(variable => variable.Entry);

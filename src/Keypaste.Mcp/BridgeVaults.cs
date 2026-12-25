@@ -298,6 +298,28 @@ internal sealed class BridgeVaults : IAsyncDisposable
             : new Routing(null, AuditMethod.OutOfScope, "no vault this bridge serves holds the item within what it can see", ToolText.InNoVault);
     }
 
+    /// <summary>Tells each vault's app that this bridge is loaded, now and again as the app opens or unlocks, until the client goes.</summary>
+    /// <param name="every">How long between two tries.</param>
+    internal async Task AnnounceAsync(TimeSpan every)
+    {
+        try
+        {
+            while (!InputEnded.IsCancellationRequested)
+            {
+                foreach (var route in Routes)
+                {
+                    await route.Connection.AnnounceAsync(InputEnded).ConfigureAwait(false);
+                }
+
+                await Task.Delay(every, InputEnded).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException or UnauthorizedAccessException)
+        {
+            // It only tells the person more, so a failure costs no request.
+        }
+    }
+
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {

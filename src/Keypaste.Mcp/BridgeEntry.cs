@@ -35,6 +35,8 @@ public static class BridgeEntry
     internal const int ExitSuccess = 0;
     internal const int ExitRefusedToStart = 1;
 
+    private static readonly TimeSpan _announceEvery = TimeSpan.FromSeconds(30);
+
     public static async Task<int> RunAsync(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -92,7 +94,7 @@ public static class BridgeEntry
         using var inputEnded = new CancellationTokenSource();
 
         // Nothing connects here: a client spawns the bridge long before anybody unlocks the vault, so
-        // each owner is reached on the first call that needs it.
+        // each owner is reached on the first call that needs it, and told the bridge is loaded once the client has said who it is.
         // A request that finds keypaste closed starts the app installed with this bridge, which opens no vault (law 11).
         // Each attach says who the client is once the handshake has named it, for the owners' display alone (THREATS.md T-3).
         McpServer? named = null;
@@ -105,6 +107,15 @@ public static class BridgeEntry
         }
 
         var serverOptions = McpOptionsFor(options, vaults, audit);
+        Task? announcing = null;
+        serverOptions.Handlers.NotificationHandlers =
+        [
+            new(NotificationMethods.InitializedNotification, (_, _) =>
+            {
+                announcing ??= vaults.AnnounceAsync(_announceEvery);
+                return ValueTask.CompletedTask;
+            }),
+        ];
 
         await using var transport = new StdioServerTransport(serverOptions, loggerFactory: null);
         await using var server = McpServer.Create(transport, serverOptions, loggerFactory: null, serviceProvider: null);
@@ -115,6 +126,12 @@ public static class BridgeEntry
         _ = EndWithInputAsync(transport.MessageReader.Completion, inputEnded);
 
         await server.RunAsync().ConfigureAwait(false);
+
+        if (announcing is not null)
+        {
+            await inputEnded.CancelAsync().ConfigureAwait(false);
+            await announcing.ConfigureAwait(false);
+        }
     }
 
     /// <summary>What the bridge tells an MCP client it is, and the whole set of tools it serves over <paramref name="vaults"/>.</summary>

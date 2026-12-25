@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Clients;
 using Keypaste.Core.Launch;
+using Keypaste.Core.Requests;
 using ModelContextProtocol.Protocol;
 
 namespace Keypaste.Mcp.Tools;
@@ -33,10 +34,10 @@ internal static class ToolResults
 
     internal static CallToolResult Refuse(string explanation) => Said(explanation, isError: true);
 
-    /// <summary>A denial: the person's own no is an answer, and anything else is an error the client can show as one.</summary>
-    internal static CallToolResult Denied(AuditMethod method, string explanation)
+    /// <summary>A denial: the person's own no is an answer, their silence so far may still become one, and anything else is an error the client can show as one.</summary>
+    internal static CallToolResult Denied(Verdict verdict, string explanation)
     {
-        var answer = Said(explanation, isError: method != AuditMethod.Prompt);
+        var answer = Said(explanation, isError: verdict.Method != AuditMethod.Prompt && !verdict.AwaitsPerson);
         answer.Meta = Status(McpCheckStatus.Denied);
         return answer;
     }
@@ -98,7 +99,7 @@ internal static class ToolResults
     }));
 
     /// <summary>A command's result: how it ended and what it used, then what it printed, which is never keypaste's own words.</summary>
-    internal static CallToolResult Ran(IReadOnlyList<string> names, int? exitCode, int timeoutSeconds, ScrubbedText stdout, ScrubbedText stderr)
+    internal static CallToolResult Ran(RunReply run, int? exitCode, int timeoutSeconds, ScrubbedText stdout, ScrubbedText stderr)
     {
         var text = new StringBuilder(Json(writer =>
         {
@@ -113,12 +114,27 @@ internal static class ToolResults
 
             writer.WriteStartArray("used");
 
-            foreach (var name in names)
+            foreach (var name in run.Set.Keys)
             {
                 writer.WriteStringValue(name);
             }
 
             writer.WriteEndArray();
+
+            if (run.LeftOut.Count > 0)
+            {
+                writer.WriteStartArray("left_out");
+                run.LeftOut.ToList().ForEach(writer.WriteStringValue);
+                writer.WriteEndArray();
+                writer.WriteString("why", ToolText.LeftOut);
+            }
+
+            if (run.Expired.Count > 0)
+            {
+                writer.WriteStartArray("expired");
+                run.Expired.ToList().ForEach(writer.WriteStringValue);
+                writer.WriteEndArray();
+            }
 
             if (stdout.Replacements + stderr.Replacements is > 0 and var hidden)
             {

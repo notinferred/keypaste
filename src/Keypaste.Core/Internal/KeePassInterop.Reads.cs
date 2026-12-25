@@ -577,6 +577,7 @@ internal sealed partial class KeePassInterop
         {
             Types = types,
             WithoutValue = [.. Custom(isEmpty: true)],
+            Expires = entry.Expires ? new DateTimeOffset(TimeUtil.ToUtc(entry.ExpiryTime, true)) : null,
             Item = entry.Uuid.ToHexString(),
         };
     }

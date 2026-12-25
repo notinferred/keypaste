@@ -8,12 +8,14 @@ namespace Keypaste.Mcp.Tools;
 /// </summary>
 /// <remarks>
 /// A client reads these into its conversation, so a description is there only where the name does not say enough. They are advisory, since
-/// no client has to validate against them: every bound is checked again by the bridge and by the vault's owner.
+/// no client has to validate against them: every bound is checked by the bridge and by the vault's owner, and only the ones an agent needs
+/// before its first call are said here.
 /// </remarks>
 internal static class ToolSchemas
 {
     private const string _reason = """
-        "reason":{"type":"string","description":"What for, as the person reads it."}
+        "reason":{"type":"string"},
+        "wait":{"type":"boolean"}
         """;
 
     private const string _vault = """
@@ -21,24 +23,24 @@ internal static class ToolSchemas
         """;
 
     internal static JsonElement Find(bool several) => Of("""
-        "text":{"type":"string","description":"A key, a host or an item's name."},
+        "text":{"type":"string"},
         "project":{"type":"string"},
         "after":{"type":"string"}
         """, several);
 
     internal static JsonElement Run(bool several) => Of($$"""
-        "command":{"type":"array","items":{"type":"string"},"description":"Program, then arguments."},
+        "command":{"type":"array","items":{"type":"string"} },
         "directory":{"type":"string","description":"Absolute path."},
         "project":{"type":"string"},
         "environment":{"type":"string","description":"Defaults to dev."},
         "keys":{"type":"array","items":{"type":"string"} },
-        "env":{"type":"object","additionalProperties":{"type":"string"},"description":"Variable to id, instead of project."},
-        "timeout":{"type":"integer","description":"Seconds, 120 unless given, up to 600."},
+        "env":{"type":"object","additionalProperties":{"type":"string"},"description":"Variable to id."},
+        "timeout":{"type":"integer","description":"Seconds, up to 600."},
         {{_reason}}
         """, several, "command", "directory", "reason");
 
     internal static JsonElement Ask(bool several) => Of($$"""
-        "ids":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4,"description":"Ids from find."},
+        "ids":{"type":"array","items":{"type":"string"} },
         {{_reason}}
         """, several, "ids", "reason");
 
@@ -46,7 +48,7 @@ internal static class ToolSchemas
         "project":{"type":"string"},
         "environment":{"type":"string","description":"Defaults to dev."},
         "key":{"type":"string"},
-        "item":{"type":"string","description":"Instead of project, such as work/github."},
+        "item":{"type":"string","description":"Such as work/github."},
         "field":{"type":"string"},
         "value":{"type":"string"},
         {{_reason}}
@@ -63,7 +65,7 @@ internal static class ToolSchemas
     {
         var needed = required.Length == 0 ? string.Empty : $",\"required\":[{string.Join(',', required.Select(name => $"\"{name}\""))}]";
 
-        using var document = JsonDocument.Parse($"{{\"type\":\"object\",\"properties\":{{{properties}{(several ? _vault : string.Empty)}}}{needed},\"additionalProperties\":false}}");
+        using var document = JsonDocument.Parse($"{{\"type\":\"object\",\"properties\":{{{properties}{(several ? _vault : string.Empty)}}}{needed}}}");
 
         // Written again without the source's line breaks, which every connection would otherwise pay for.
         using var compact = JsonDocument.Parse(JsonSerializer.Serialize(document.RootElement, ToolSchemaContext.Default.JsonElement));

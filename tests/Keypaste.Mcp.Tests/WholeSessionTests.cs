@@ -38,7 +38,7 @@ public sealed class WholeSessionTests : IDisposable
         ProjectVariables.Set(_vault, "acme-api", "DATABASE_URL", _databaseUrl);
         _vault.Save();
         _log = new OwnerLog(_directory);
-        _gate = new ApprovalGate(_person, TimeProvider.System, ApprovalLimits.Default);
+        _gate = new ApprovalGate(_person, TimeProvider.System, ApprovalLimits.Default) { KeepsUnanswered = true };
         _authority = new SessionAuthority(
             VaultIdentity.Of(KeypasteHome.Resolve(null), VaultPath),
             () => _lifetime,
@@ -107,6 +107,19 @@ public sealed class WholeSessionTests : IDisposable
         Assert.Equal(0, JsonOf(ran).GetProperty("exit").GetInt32());
         Assert.Equal("STRIPE_KEY=[keypaste:STRIPE_KEY]", StdoutOf(ran).Trim());
 
+        // It asks without waiting, looks something up meanwhile, and comes back for the command, which runs only then.
+        var card = _person.LeavesTheCardUp();
+        var shown = _person.Asked;
+        var told = await RunAsync(client, id, waits: false, "--stdout", "STRIPE_KEY");
+        Assert.NotEqual(true, told.IsError);
+        Assert.Equal(ToolText.Asked, TextOf(told));
+        Assert.NotEqual(true, (await CallAsync(client, "find", new() { ["project"] = "acme-api" })).IsError);
+        card.SetResult(ApprovalAnswer.ApprovedOnce);
+        var collected = await RunAsync(client, id, "--stdout", "STRIPE_KEY");
+        Assert.False(collected.IsError, TextOf(collected));
+        Assert.Equal("STRIPE_KEY=[keypaste:STRIPE_KEY]", StdoutOf(collected).Trim());
+        Assert.Equal(shown + 1, _person.Asked);
+
         // A no is an answer the agent can go on from.
         _person.Answer = ApprovalAnswer.Denied;
         var denied = await CallAsync(client, "ask", new() { ["ids"] = new[] { "kp://acme-api/dev/DATABASE_URL" }, ["reason"] = "read the host" });
@@ -120,15 +133,18 @@ public sealed class WholeSessionTests : IDisposable
             Assert.DoesNotContain(value, _log.Text(), StringComparison.Ordinal);
         }
 
-        Assert.Equal(["granted", "granted"], Decisions(AuditTools.Value).Concat(Decisions(AuditTools.Run).Where(decision => decision == "granted")));
+        Assert.Equal(["granted", "granted", "granted"], Decisions(AuditTools.Value).Concat(Decisions(AuditTools.Run).Where(decision => decision == "granted")));
         Assert.Equal(["denied"], Decisions(AuditTools.Credential));
     }
 
     private static async Task<CallToolResult> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments) =>
         await client.CallToolAsync(tool, arguments, cancellationToken: Token);
 
-    private Task<CallToolResult> RunAsync(McpClient client, string id, params string[] steps) => CallAsync(client, "run", new()
+    private Task<CallToolResult> RunAsync(McpClient client, string id, params string[] steps) => RunAsync(client, id, waits: true, steps);
+
+    private Task<CallToolResult> RunAsync(McpClient client, string id, bool waits, params string[] steps) => CallAsync(client, "run", new()
     {
+        ["wait"] = waits,
         ["command"] = new[] { Reporter.Path }.Concat(steps).ToArray(),
         ["directory"] = _directory,
         ["env"] = new Dictionary<string, string> { ["STRIPE_KEY"] = id },
@@ -145,6 +161,11 @@ public sealed class WholeSessionTests : IDisposable
 
         internal int Asked { get; private set; }
 
+        private TaskCompletionSource<ApprovalAnswer>? _card;
+
+        /// <summary>Leaves the next card up until the test answers it.</summary>
+        internal TaskCompletionSource<ApprovalAnswer> LeavesTheCardUp() => _card = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => Answered();
 
         public ValueTask<ApprovalAnswer> AskAsync(RunPrompt prompt, CancellationToken cancellationToken) => Answered();
@@ -155,7 +176,7 @@ public sealed class WholeSessionTests : IDisposable
         private ValueTask<ApprovalAnswer> Answered()
         {
             Asked++;
-            return ValueTask.FromResult(Answer);
+            return Interlocked.Exchange(ref _card, null) is { } card ? new ValueTask<ApprovalAnswer>(card.Task) : ValueTask.FromResult(Answer);
         }
     }
 }

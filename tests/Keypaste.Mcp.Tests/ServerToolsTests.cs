@@ -3,7 +3,6 @@ using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
 using Keypaste.Mcp.Tools;
-using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Xunit;
@@ -144,9 +143,9 @@ public sealed class ServerToolsTests
 
         var tools = (await ToolsAsync(client)).Select(tool => tool.ProtocolTool).ToList();
 
-        // What reaches the model is the name, the description and the arguments; the titles and hints are for the AI tool itself.
-        Assert.InRange(tools.Sum(tool => tool.Name.Length + tool.Description!.Length + tool.InputSchema.GetRawText().Length), 1, 3300);
-        Assert.InRange(tools.Sum(tool => JsonSerializer.Serialize(tool, McpJsonUtilities.DefaultOptions).Length), 1, 4150);
+        // As Claude Code sends them to the model, measured on the real one: a prefix on each name, and no titles or hints.
+        var sent = tools.Sum(tool => $$"""{"name":"mcp__keypaste__{{tool.Name}}","description":"{{tool.Description}}","input_schema":{{tool.InputSchema.GetRawText()}}}""".Length);
+        Assert.InRange(sent + client.ServerInstructions!.Length, 1, 3200);
     }
 
     /// <summary>Codex shows an agent the first 512 characters, and these are where it learns to look in keypaste before asking for a pasted key.</summary>
@@ -373,9 +372,11 @@ public sealed class ServerToolsTests
         harness.Approver.StartRefusing(AuditMethod.TimedOut, "nobody answered inside the window");
         var client = await harness.StartAsync();
 
-        var text = TextOf(await CallAsync(client, ToolText.AskToolName, Credential(entry: "env/dev/STRIPE_KEY")));
+        var result = await CallAsync(client, ToolText.AskToolName, Credential(entry: "env/dev/STRIPE_KEY"));
+        var text = TextOf(result);
 
-        Assert.Contains("ask again when they're back", text, StringComparison.Ordinal);
+        Assert.NotEqual(true, result.IsError);
+        Assert.Contains("Make the same call again once they're back", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Don't ask again", text, StringComparison.Ordinal);
     }
 

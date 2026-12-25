@@ -43,7 +43,8 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
         var arguments = new ToolArguments(request.Params?.Arguments);
         var (initialized, client) = await McpAudit.CallerAsync(request, options, cancellationToken).ConfigureAwait(false);
         var vault = arguments.Text("vault") ?? string.Empty;
-        var asked = Read(arguments, new Asker(client, options));
+        var asker = new Asker(client, options) { Waits = arguments.Flag("wait") ?? true };
+        var asked = Read(arguments, asker);
 
         Verdict verdict;
 
@@ -84,9 +85,9 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
             return answer;
         }
 
-        var refusal = verdict.Refusal ?? asked.Refusal(verdict);
+        var refusal = verdict.Refusal ?? (verdict.AwaitsPerson && !asker.Waits ? ToolText.Asked : asked.Refusal(verdict));
 
-        return ToolResults.Denied(verdict.Method, vaults.Several && verdict.Route?.Vault is { } named ? ToolText.InVault(named.Name, refusal) : refusal);
+        return ToolResults.Denied(verdict, vaults.Several && verdict.Route?.Vault is { } named ? ToolText.InVault(named.Name, refusal) : refusal);
     }
 
     /// <summary>The arguments, then what this bridge exposes, then the vault's owner, so nothing malformed or out of view ever reaches a person.</summary>

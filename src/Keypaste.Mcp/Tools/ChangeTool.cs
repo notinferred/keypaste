@@ -45,6 +45,7 @@ internal sealed class ChangeTool(ServerOptions options, BridgeVaults vaults, Aud
             ClientName = asker.Client.Name,
             ClientVersion = asker.Client.Version,
             ClientLabel = asker.Options.ClientLabel,
+            Waits = asker.Waits,
         });
     }
 

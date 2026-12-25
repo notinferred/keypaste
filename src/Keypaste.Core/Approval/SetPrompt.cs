@@ -46,6 +46,9 @@ public sealed record SetPrompt
     /// <summary>Each field's type and what a release of it gives, in <see cref="Fields"/>' order; empty when none is known.</summary>
     public IReadOnlyList<string> Typed { get; init; } = [];
 
+    /// <summary>The ID of each field's item, which nobody is shown and which tells two items that look alike apart.</summary>
+    internal IReadOnlyList<string> Items { get; init; } = [];
+
     /// <summary>The item of each field, in <see cref="Fields"/> order.</summary>
     public IEnumerable<string> NamedEntries => Fields.Select(asked => asked.Entry);
 
@@ -70,7 +73,7 @@ public sealed record SetPrompt
     /// <param name="fields">Each item the set resolved to and the field asked of it, the anchor's first.</param>
     /// <param name="reason">The agent's stated reason, verbatim.</param>
     /// <returns>A prompt safe for any channel to render.</returns>
-    public static SetPrompt For(string? client, string? clientLabel, IEnumerable<(EntryName Entry, string Field)> fields, string reason)
+    public static SetPrompt For(string? client, string? clientLabel, IReadOnlyList<(EntryName Entry, string Field)> fields, string reason)
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(reason);
@@ -89,6 +92,7 @@ public sealed record SetPrompt
             [
                 .. fields.Select(field => Shown(field.Entry, field.Field)),
             ],
+            Items = [.. fields.Select(field => field.Entry.Uuid ?? string.Empty)],
             Reason = shownReason.Text,
             ReasonWasTruncated = reason.Length > ApprovalPrompt.MaximumReasonLength,
             ReasonWasAltered = shownReason.WasAltered,

@@ -50,6 +50,29 @@ public sealed class FindToolTests
         Assert.Null(tool.OutputSchema);
     }
 
+    /// <summary>An expired key is said to be, and one that expires later is not.</summary>
+    [Fact]
+    public async Task AnExpiredKey_IsNamedAsExpired()
+    {
+        await using var harness = new McpHarness();
+
+        FoundAccess Expiring(string environment, int days)
+        {
+            var item = Item(new EntryName("env/acme", environment), [$"env:acme:{environment}"], fields: ["STRIPE_KEY"]);
+            return item with { Entry = item.Entry with { Listing = item.Entry.Listing with { Expires = DateTimeOffset.UtcNow.AddDays(days) } } };
+        }
+
+        harness.Approver.Found = Unlocked(Expiring("dev", -1), Expiring("prod", 1));
+        harness.Approver.Start();
+        var client = await harness.StartAsync();
+
+        var answer = await FindAsync(client, new() { ["project"] = "acme" });
+
+        Assert.Equal(
+            """{"environments":[{"name":"dev","keys":["STRIPE_KEY"],"expired":["STRIPE_KEY"]},{"name":"prod","keys":["STRIPE_KEY"]}]}""",
+            TextOf(answer));
+    }
+
     /// <summary>One call shows each environment's keys, and apart from them those that hold nothing yet.</summary>
     [Fact]
     public async Task A_project_lists_every_key_by_environment_and_says_which_have_no_value()

@@ -54,6 +54,9 @@ public sealed record CredentialRequest
     /// </remarks>
     public string? ClientLabel { get; init; }
 
+    /// <summary>Whether the agent's call waits for the person. One that doesn't is told at once that they were asked, and collects the answer by asking again.</summary>
+    public bool Waits { get; init; } = true;
+
     /// <summary>The vault this connection attached to.</summary>
     public string Vault { get; init; } = string.Empty;
 

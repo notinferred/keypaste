@@ -51,6 +51,7 @@ internal sealed class FieldAsk(Asker asker, KeyAddress address, string reason) :
                 ClientName = asker.Client.Name,
                 ClientVersion = asker.Client.Version,
                 ClientLabel = asker.Options.ClientLabel,
+                Waits = asker.Waits,
             },
             cancellationToken).ConfigureAwait(false);
 
@@ -99,6 +100,7 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         ClientName = asker.Client.Name,
         ClientVersion = asker.Client.Version,
         ClientLabel = asker.Options.ClientLabel,
+        Waits = asker.Waits,
         AllowRun = asker.Options.AllowRun,
     };
 
@@ -187,6 +189,7 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
                 ClientName = asker.Client.Name,
                 ClientVersion = asker.Client.Version,
                 ClientLabel = asker.Options.ClientLabel,
+                Waits = asker.Waits,
             },
             cancellationToken).ConfigureAwait(false);
 

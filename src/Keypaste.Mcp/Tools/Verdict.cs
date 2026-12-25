@@ -16,6 +16,9 @@ internal sealed record Verdict(AuditMethod Method, string Reason, string? Refusa
     /// <summary>Whether the app recorded this call or is still writing its line.</summary>
     internal bool AppOwnsLine { get; init; }
 
+    /// <summary>Whether the person may still answer: they were shown the question and nobody answered in time. A vault nobody unlocked in time isn't that.</summary>
+    internal bool AwaitsPerson => Method == AuditMethod.TimedOut && Refusal is null;
+
     /// <summary>The vault the request went to, or null when it went to none.</summary>
     internal VaultRoute? Route { get; init; }
 

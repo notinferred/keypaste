@@ -508,8 +508,8 @@ public sealed class SecretHygieneTests : IAsyncLifetime
         {
             var result = await client.CallToolAsync(ToolText.AskToolName, Ask(), cancellationToken: Token);
 
-            // A person's own no is an answer; everything else is an error a client can show as one.
-            Assert.Equal(answer != ApprovalAnswer.Denied, result.IsError);
+            // A person's own no is an answer and their silence may still become one; everything else is an error a client can show as one.
+            Assert.Equal(answer is not (ApprovalAnswer.Denied or ApprovalAnswer.TimedOut), result.IsError);
 
             foreach (var sentinel in _everySentinel)
             {
@@ -750,7 +750,7 @@ public sealed class SecretHygieneTests : IAsyncLifetime
                 },
                 cancellationToken: Token);
 
-            Assert.Equal(!answer.Releases() && answer != ApprovalAnswer.Denied, run.IsError);
+            Assert.Equal(!answer.Releases() && answer is not (ApprovalAnswer.Denied or ApprovalAnswer.TimedOut), run.IsError);
             Assert.True(outside.IsError);
 
             foreach (var sentinel in _everySentinel)

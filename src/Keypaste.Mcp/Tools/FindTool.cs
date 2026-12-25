@@ -335,6 +335,11 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
                 WriteNames(writer, "without_value", empty);
             }
 
+            if (environment.Where(each => HasExpired(each.Listing)).SelectMany(each => each.Listing.Fields).Where(VaultNames.IsKey).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } expired)
+            {
+                WriteNames(writer, "expired", expired);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -376,6 +381,7 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
                     writer.WriteBoolean("has_value", false);
                 }
 
+                WriteExpired(writer, listing);
                 writer.WriteString("why", "exact name");
                 writer.WriteEndObject();
             }
@@ -434,6 +440,19 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
         if (entry.WithoutValue.Count > 0)
         {
             WriteNames(writer, "without_value", entry.WithoutValue);
+        }
+
+        WriteExpired(writer, entry);
+    }
+
+    private static bool HasExpired(ListedEntry entry) => entry.Expires <= TimeProvider.System.GetUtcNow();
+
+    // Said, not refused: an expired key can still be asked for, and may only need replacing.
+    private static void WriteExpired(Utf8JsonWriter writer, ListedEntry entry)
+    {
+        if (HasExpired(entry))
+        {
+            writer.WriteBoolean("expired", true);
         }
     }
 

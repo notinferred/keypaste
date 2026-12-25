@@ -89,4 +89,7 @@ internal abstract class AgentRequest
 internal sealed record Asker(AuditClient Client, ServerOptions Options)
 {
     internal IReadOnlyList<string> Exposure => Options.Exposure.Globs;
+
+    /// <summary>Whether this call waits for the person, unless the agent said not to.</summary>
+    internal bool Waits { get; init; } = true;
 }
