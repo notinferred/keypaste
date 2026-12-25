@@ -44,6 +44,9 @@ internal static class ExtensionProtocol
 
     /// <summary>keypaste's own action: the person pressed Undo after a save or an update.</summary>
     internal const string UndoLogin = "undo-login";
+
+    /// <summary>keypaste's own action: read the sites where keypaste never offers to save, first adding the one the person chose when it names one.</summary>
+    internal const string NeverSites = "never-sites";
     internal const string DatabaseLocked = "database-locked";
     internal const string DatabaseUnlocked = "database-unlocked";
 

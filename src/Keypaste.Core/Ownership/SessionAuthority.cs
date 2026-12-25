@@ -2339,6 +2339,27 @@ public sealed partial class SessionAuthority : IApproverHandler
         return reply;
     }
 
+    /// <inheritdoc/>
+    public async ValueTask<BrowserNeverSitesReply> NeverSitesBrowserAsync(BrowserNeverSitesRequest request, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(connectionId);
+
+        if (!IsBoundTo(connectionId, request.Pairing))
+        {
+            return new BrowserNeverSitesReply(BrowserOutcome.NotPaired, _unbound);
+        }
+
+        return await DecideBrowserAsync(
+            request.Vault,
+            request.Session,
+            connectionId,
+            (browsers, browser, token) => browsers.NeverSitesAsync(request, browser, connectionId, token),
+            static (outcome, reason) => new BrowserNeverSitesReply(outcome, reason),
+            admitted: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
     private const string _unbound = "this connection has proved no pairing of that name; check it first";
 
     /// <summary>Whether a browser's connection is bound to the pairing a list or release names, as only a check or a pairing on it binds one.</summary>

@@ -267,12 +267,13 @@ public static partial class ApproverProtocol
                 || !TryOutcome(root, out var outcome)
                 || !TryString(root, "reason", out var reason)
                 || (root.TryGetProperty("pairing", out _) && !TryBrowserField(root, "pairing", out _))
-                || !TryCheckForUpdate(root, out var checkForUpdate))
+                || !TryCheckForUpdate(root, out var checkForUpdate)
+                || !TryNeverSites(root, out var neverSites))
             {
                 return false;
             }
 
-            reply = new BrowserReply(outcome, reason) { Pairing = Optional(root, "pairing"), CheckForUpdate = checkForUpdate };
+            reply = new BrowserReply(outcome, reason) { Pairing = Optional(root, "pairing"), CheckForUpdate = checkForUpdate, NeverSites = neverSites };
             return true;
         }
     }
@@ -467,6 +468,19 @@ public static partial class ApproverProtocol
         check = false;
 
         return !root.TryGetProperty("check_for_update", out _) || TryBoolean(root, "check_for_update", out check);
+    }
+
+    /// <summary>The fingerprint of the never-save list in a check's answer, which an owner before it, or one that can't read the list, leaves out.</summary>
+    private static bool TryNeverSites(JsonElement root, out string? fingerprint)
+    {
+        fingerprint = null;
+
+        if (!root.TryGetProperty("never_sites", out _))
+        {
+            return true;
+        }
+
+        return TryString(root, "never_sites", out fingerprint) && NeverSaveList.IsFingerprint(fingerprint);
     }
 
     /// <summary>A pairing's id or a key: a string of one to <see cref="AttachClient.MaximumLength"/> characters.</summary>

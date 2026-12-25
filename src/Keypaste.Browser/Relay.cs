@@ -156,7 +156,7 @@ internal sealed class Relay : IAsyncDisposable
         }
 
         if (action is not (GetDatabaseHash or Associate or TestAssociate or GetLogins or GetLogin or OpenKeypaste or LockDatabase
-            or GeneratePassword or SetLogin or GetTotp or HasCode or KeepDraft or DiscardDraft or UndoLogin))
+            or GeneratePassword or SetLogin or GetTotp or HasCode or KeepDraft or DiscardDraft or UndoLogin or NeverSites))
         {
             return Error(action, ExtensionError.IncorrectAction);
         }
@@ -188,6 +188,7 @@ internal sealed class Relay : IAsyncDisposable
             OpenKeypaste => await OpenKeypasteAsync(inner, replyNonce, stop).ConfigureAwait(false),
             GeneratePassword => await GeneratePasswordAsync(inner, replyNonce, knock, outer.GetValueOrDefault("requestID"), stop).ConfigureAwait(false),
             SetLogin or KeepDraft or DiscardDraft or UndoLogin => await SetLoginAsync(action, inner, replyNonce, knock, stop).ConfigureAwait(false),
+            NeverSites => await NeverSitesAsync(inner, replyNonce, stop).ConfigureAwait(false),
             GetTotp => await GetTotpAsync(inner, replyNonce, knock, stop).ConfigureAwait(false),
             HasCode => await HasCodeAsync(inner, replyNonce, stop).ConfigureAwait(false),
             _ => await LockAsync(replyNonce, stop).ConfigureAwait(false),
@@ -363,6 +364,7 @@ internal sealed class Relay : IAsyncDisposable
         {
             _paired = new Pairing(pairing, key, session);
             var checkForUpdate = reply.CheckForUpdate && Decides(BrowserFeatures.Version);
+            var neverSites = Decides(BrowserFeatures.NeverSites) ? reply.NeverSites : null;
             return Sealed(TestAssociate, replyNonce, writer =>
             {
                 WritePaired(writer, pairing);
@@ -370,6 +372,11 @@ internal sealed class Relay : IAsyncDisposable
                 if (checkForUpdate)
                 {
                     writer.WriteString("checkUpdate", True);
+                }
+
+                if (neverSites is not null)
+                {
+                    writer.WriteString("neverSites", neverSites);
                 }
             });
         }
@@ -758,6 +765,82 @@ internal sealed class Relay : IAsyncDisposable
                 }
             })
             : Refusal(HasCode, reply?.Outcome);
+    }
+
+    /// <summary>
+    /// Asks for the sites where keypaste never offers to save, under the pairing the last check proved in this unlock, first adding the
+    /// page whose scheme and host <c>url</c> names with <c>added</c>, when the person chose it in milliseconds since 1970. It never asks
+    /// for an unlock: the extension keeps a choice until a check proves its pairing.
+    /// </summary>
+    private async Task<byte[]> NeverSitesAsync(Dictionary<string, string> inner, byte[] replyNonce, CancellationToken stop)
+    {
+        if (!TryNeverSiteChoice(inner, out var choice))
+        {
+            return Error(NeverSites, ExtensionError.ActionCancelledOrDenied);
+        }
+
+        if (_paired is not { } paired)
+        {
+            return Error(NeverSites, ExtensionError.AssociationFailed);
+        }
+
+        if (await AttachAsync(knock: false, _connectTimeout, stop).ConfigureAwait(false) is not { } session)
+        {
+            return Error(NeverSites, ExtensionError.DatabaseNotOpened);
+        }
+
+        if (session != paired.Session)
+        {
+            _paired = null;
+            return Error(NeverSites, ExtensionError.AssociationFailed);
+        }
+
+        if (!Decides(BrowserFeatures.NeverSites))
+        {
+            return Error(NeverSites, ExtensionError.IncorrectAction);
+        }
+
+        var request = new BrowserNeverSitesRequest(paired.Id, paired.Key) { Add = choice, Vault = VaultPath, Session = session };
+        var reply = await ExchangeAsync((link, token) => link.NeverSitesAsync(request, token), stop).ConfigureAwait(false);
+
+        return reply is { Outcome: BrowserOutcome.Done }
+            ? Sealed(NeverSites, replyNonce, writer =>
+            {
+                writer.WriteString("neverSites", reply.Fingerprint);
+                writer.WriteStartArray("sites");
+
+                foreach (var site in reply.Sites)
+                {
+                    writer.WriteStringValue(site);
+                }
+
+                writer.WriteEndArray();
+            })
+            : Refusal(NeverSites, reply?.Outcome);
+    }
+
+    /// <summary>The site a request adds, or none when it names neither an address nor a time; false for anything but a page's scheme and host with a time.</summary>
+    private static bool TryNeverSiteChoice(Dictionary<string, string> inner, out NeverSiteChoice? choice)
+    {
+        choice = null;
+        var url = inner.GetValueOrDefault("url");
+        var added = inner.GetValueOrDefault("added");
+
+        if (url is null && added is null)
+        {
+            return true;
+        }
+
+        if (url is null
+            || !NeverSaveSites.TryReadSite(url, out _)
+            || !long.TryParse(added, NumberStyles.None, CultureInfo.InvariantCulture, out var milliseconds)
+            || milliseconds > NeverSiteChoice.LatestMilliseconds)
+        {
+            return false;
+        }
+
+        choice = new NeverSiteChoice(url, DateTimeOffset.FromUnixTimeMilliseconds(milliseconds));
+        return true;
     }
 
     /// <summary>KeePassXC's error for a request the owner did not do: not paired, not open, or refused.</summary>

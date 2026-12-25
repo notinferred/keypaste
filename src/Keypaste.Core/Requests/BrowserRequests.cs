@@ -170,11 +170,17 @@ public static class BrowserFeatures
     /// <summary>The extension may ask whether any login of a page has a one-time code (<see cref="BrowserHasCodeRequest"/>).</summary>
     public const string HasCode = "has-code";
 
+    /// <summary>
+    /// A pairing's check names the list of sites where keypaste never offers to save, and the extension may read it and add to it
+    /// (<see cref="BrowserReply.NeverSites"/>, <see cref="BrowserNeverSitesRequest"/>).
+    /// </summary>
+    public const string NeverSites = "never-sites";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes, HasCode, NeverSites];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>
@@ -264,6 +270,60 @@ public sealed record BrowserReply(BrowserOutcome Outcome, string Reason)
 
     /// <summary>Whether a check's answer asks the extension to check its browser's store for an update, as it is older than this owner expects.</summary>
     public bool CheckForUpdate { get; init; }
+
+    /// <summary>The fingerprint of the sites where keypaste never offers to save in a check's answer, or null when the list can't be read.</summary>
+    public string? NeverSites { get; init; }
+}
+
+/// <summary>
+/// Asks the vault's owner for the sites where keypaste never offers to save, first adding the one the person chose when it names one.
+/// Nothing a browser sends removes a site; only the person does, in keypaste.
+/// </summary>
+/// <param name="Pairing">The pairing's id.</param>
+/// <param name="IdentificationKey">The pairing's identification key, in base64.</param>
+public sealed record BrowserNeverSitesRequest(string Pairing, string IdentificationKey)
+{
+    /// <summary>The site to add, or null to read alone.</summary>
+    public NeverSiteChoice? Add { get; init; }
+
+    /// <summary>The vault this connection attached to.</summary>
+    public string Vault { get; init; } = string.Empty;
+
+    /// <summary>The session this connection attached to.</summary>
+    public string Session { get; init; } = string.Empty;
+
+    /// <summary>A description with the key and the site left out.</summary>
+    /// <returns>The pairing, and whether a site is added.</returns>
+    public override string ToString() => $"BrowserNeverSitesRequest {{ Pairing = {Pairing}, Adds = {Add is not null} }}";
+}
+
+/// <summary>A site the person chose Never for in the extension's bar.</summary>
+/// <param name="Address">The scheme and host of the page the bar was on, as the browser reports the tab's.</param>
+/// <param name="Added">When the person chose it.</param>
+public sealed record NeverSiteChoice(string Address, DateTimeOffset Added)
+{
+    /// <summary>The latest time a message can carry, in milliseconds since 1970.</summary>
+    public const long LatestMilliseconds = 253402300799999;
+
+    /// <summary>A description with the site left out.</summary>
+    /// <returns>The choice's type alone.</returns>
+    public override string ToString() => nameof(NeverSiteChoice);
+}
+
+/// <summary>The owner's answer with the sites where keypaste never offers to save, or why it has none to give.</summary>
+/// <param name="Outcome">What became of the request; done only when a site it named is listed.</param>
+/// <param name="Reason">keypaste's own words for a refusal, naming no site, or empty.</param>
+public sealed record BrowserNeverSitesReply(BrowserOutcome Outcome, string Reason)
+{
+    /// <summary>The list's fingerprint, as a check's answer names it, or empty unless done.</summary>
+    public string Fingerprint { get; init; } = string.Empty;
+
+    /// <summary>The sites, the last added first; none unless done.</summary>
+    public IReadOnlyList<string> Sites { get; init; } = [];
+
+    /// <summary>A description with the sites left out.</summary>
+    /// <returns>The outcome and how many sites.</returns>
+    public override string ToString() => $"BrowserNeverSitesReply {{ Outcome = {Outcome}, Count = {Sites.Count} }}";
 }
 
 /// <summary>One login released to a browser: of an item's username and password those the page shows, its title and its UUID, and nothing else of it.</summary>

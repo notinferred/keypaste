@@ -337,6 +337,22 @@
       "frame": "{\"v\":3,\"kind\":\"browser-has-code\",\"outcome\":0,\"reason\":\"\"}"
     },
     {
+      "name": "BrowserReplyFrame.never_sites",
+      "frame": "{\"v\":3,\"kind\":\"browser\",\"outcome\":0,\"reason\":\"\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"never_sites\":\"0123456789abcdef\"}"
+    },
+    {
+      "name": "BrowserNeverSitesRequestFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-never-sites\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\"}"
+    },
+    {
+      "name": "BrowserNeverSitesRequestFrame.add",
+      "frame": "{\"v\":3,\"kind\":\"browser-never-sites\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"pairing\":\"cGFpcmluZy0wMDAx\",\"identification_key\":\"MQu2Pw2EUqX0XIK3ujeb1Gf9xf0LHcNSVW\\u002BuaR7kk1c=\",\"url\":\"https://app.netlify.com\",\"added\":1796302800123}"
+    },
+    {
+      "name": "BrowserNeverSitesReplyFrame",
+      "frame": "{\"v\":3,\"kind\":\"browser-never-sites\",\"outcome\":0,\"reason\":\"\",\"fingerprint\":\"0123456789abcdef\",\"sites\":[\"netlify.com\",\"ycombinator.com\"]}"
+    },
+    {
       "name": "ShellRequestFrame.load",
       "frame": "{\"v\":3,\"kind\":\"shell-load\",\"vault\":\"/vaults/personal.kdbx\",\"session\":\"c2Vzc2lvbi0wMDAx\",\"project\":\"api\",\"stage\":\"dev\",\"directory\":\"/home/dev/api\",\"shell\":\"zsh\",\"shell_pid\":4242,\"shell_start\":1764581400,\"file_lines\":[\"API_KEY=\"],\"folder\":\"/home/dev/api\",\"sealed_file\":\"\\u002B\\u002B//PgB/\"}"
     },

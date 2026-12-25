@@ -20,6 +20,11 @@ public sealed record NeverSaveList(IReadOnlyList<NeverSaveSite> Sites)
     public string Fingerprint { get; } = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(
         string.Join('\n', Sites.Select(listed => listed.Site).Order(StringComparer.Ordinal)))))[.._fingerprintLength];
 
+    /// <summary>Whether text is written as a <see cref="Fingerprint"/> is.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>True when it is.</returns>
+    public static bool IsFingerprint(string text) => text?.Length == _fingerprintLength && text.All(char.IsAsciiHexDigitLower);
+
     /// <summary>Whether a page's host is on one of the sites.</summary>
     /// <param name="host">The host, as <see cref="WebOrigin.Host"/> gives it.</param>
     /// <returns>True when it is a listed site or a name under one; an address or a single label covers only itself.</returns>

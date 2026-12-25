@@ -1247,6 +1247,11 @@
   <data name="ChangeWhichItem" xml:space="preserve"><value>Change which item</value></data>
   <data name="WhereItIsSaved" xml:space="preserve"><value>Where it is saved</value></data>
   <data name="TrustedSignInFrames" xml:space="preserve"><value>Allowed sign-in frames</value></data>
+  <data name="NeverSaveOnTheseSites" xml:space="preserve"><value>Never save on these sites</value></data>
+  <data name="AddedOnValue" xml:space="preserve"><value>Added {0}</value></data>
+  <data name="NeverSaveListUnreadable" xml:space="preserve"><value>keypaste can't read never-save.json in its folder, so it can't show or change these sites.</value></data>
+  <data name="OffersToSaveOnValue" xml:space="preserve"><value>Removed {0}. keypaste may offer to save logins there again.</value></data>
+  <data name="CouldNotOfferToSaveOnValue" xml:space="preserve"><value>{0} wasn't removed, because keypaste couldn't change the list. Try again.</value></data>
   <data name="StopTrustingValue" xml:space="preserve"><value>Stop allowing sign-in from {0}?</value></data>
   <data name="StopAllowing" xml:space="preserve"><value>Stop allowing</value></data>
   <data name="StopAllowingEllipsis" xml:space="preserve"><value>Stop allowing…</value></data>

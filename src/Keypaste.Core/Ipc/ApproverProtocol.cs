@@ -451,6 +451,7 @@ public static partial class ApproverProtocol
                 BrowserSaveKind => ApproverMessageKind.BrowserSave,
                 BrowserCodeKind => ApproverMessageKind.BrowserCode,
                 BrowserHasCodeKind => ApproverMessageKind.BrowserHasCode,
+                BrowserNeverSitesKind => ApproverMessageKind.BrowserNeverSites,
                 SaveKind => ApproverMessageKind.Save,
                 ValueKind => ApproverMessageKind.Value,
                 ApproverWire.ItemChangeKind => ApproverMessageKind.ItemChange,

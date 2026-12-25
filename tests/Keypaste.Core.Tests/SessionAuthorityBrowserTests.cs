@@ -505,6 +505,13 @@ public sealed class SessionAuthorityBrowserTests : IDisposable
             Decided.Enqueue((browser, connectionId, "has-code"));
             return ValueTask.FromResult(new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty) { HasCode = true });
         }
+
+        public ValueTask<BrowserNeverSitesReply> NeverSitesAsync(BrowserNeverSitesRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+        {
+            Decided.Enqueue((browser, connectionId, "never-sites"));
+            Deciding?.Invoke();
+            return ValueTask.FromResult(new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = ["example.com"] });
+        }
     }
 
     /// <summary>An owner of the test's vault on its own pipe, whose session the test changes.</summary>

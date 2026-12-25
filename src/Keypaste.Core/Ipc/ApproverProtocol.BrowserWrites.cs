@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using Keypaste.Core.Browser;
 using Keypaste.Core.Requests;
 
 using static Keypaste.Core.Ipc.ApproverWire;
@@ -361,6 +362,105 @@ public static partial class ApproverProtocol
             reply = new BrowserHasCodeReply(outcome, reason) { HasCode = hasCode };
             return true;
         }
+    }
+
+    /// <summary>Encodes a browser's request for the never-save list, or to add a site to it.</summary>
+    /// <param name="request">The pairing, its key and the site to add, and the attachment it is made under.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+    public static byte[] Encode(BrowserNeverSitesRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return JsonSerializer.SerializeToUtf8Bytes(new BrowserNeverSitesRequestFrame(request), Wire.BrowserNeverSitesRequestFrame);
+    }
+
+    /// <summary>Encodes the answer with the never-save list.</summary>
+    /// <param name="reply">The sites, or why none.</param>
+    /// <returns>The frame's bytes, without a delimiter.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="reply"/> is null.</exception>
+    public static byte[] Encode(BrowserNeverSitesReply reply)
+    {
+        ArgumentNullException.ThrowIfNull(reply);
+
+        return JsonSerializer.SerializeToUtf8Bytes(new BrowserNeverSitesReplyFrame(reply), Wire.BrowserNeverSitesReplyFrame);
+    }
+
+    /// <summary>Decodes a browser's request for the never-save list, or to add a site to it.</summary>
+    /// <param name="frame">The frame's bytes.</param>
+    /// <param name="request">The decoded request.</param>
+    /// <returns><see langword="true"/> when the frame was well formed, naming a page's scheme and host and when it was chosen, or neither.</returns>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out BrowserNeverSitesRequest? request)
+    {
+        request = null;
+
+        if (!TryAttached(frame, BrowserNeverSitesKind, out var vault, out var session, out var root)
+            || !TryBrowserField(root, "pairing", out var pairing)
+            || !TryBrowserField(root, "identification_key", out var key)
+            || !TryNeverSiteChoice(root, out var choice))
+        {
+            return false;
+        }
+
+        request = new BrowserNeverSitesRequest(pairing, key) { Add = choice, Vault = vault, Session = session };
+        return true;
+    }
+
+    /// <summary>Decodes the answer with the never-save list.</summary>
+    /// <param name="frame">The frame's bytes.</param>
+    /// <param name="reply">The decoded reply.</param>
+    /// <returns><see langword="true"/> when the frame was a well-formed reply, carrying sites and their fingerprint only when it says it was done.</returns>
+    public static bool TryDecode(ReadOnlySpan<byte> frame, [NotNullWhen(true)] out BrowserNeverSitesReply? reply)
+    {
+        reply = null;
+
+        if (!TryParse(frame, out var document))
+        {
+            return false;
+        }
+
+        using (document)
+        {
+            var root = document.RootElement;
+
+            if (!IsKind(root, BrowserNeverSitesKind)
+                || !TryOutcome(root, out var outcome)
+                || !TryString(root, "reason", out var reason)
+                || !TryString(root, "fingerprint", out var fingerprint)
+                || !TryStrings(root, "sites", out var sites)
+                || sites.Count > NeverSaveSites.MaximumCount
+                || (outcome == BrowserOutcome.Done ? !NeverSaveList.IsFingerprint(fingerprint) : fingerprint.Length + sites.Count > 0))
+            {
+                return false;
+            }
+
+            reply = new BrowserNeverSitesReply(outcome, reason) { Fingerprint = fingerprint, Sites = sites };
+            return true;
+        }
+    }
+
+    /// <summary>The site a request adds: a page's scheme and host with when it was chosen, or neither.</summary>
+    private static bool TryNeverSiteChoice(JsonElement root, out NeverSiteChoice? choice)
+    {
+        choice = null;
+        var hasUrl = root.TryGetProperty("url", out _);
+        var hasAdded = root.TryGetProperty("added", out var added);
+
+        if (!hasUrl && !hasAdded)
+        {
+            return true;
+        }
+
+        if (!TryString(root, "url", out var url)
+            || !NeverSaveSites.TryReadSite(url, out _)
+            || !hasAdded || added.ValueKind != JsonValueKind.Number || !added.TryGetInt64(out var milliseconds)
+            || milliseconds is < 0 or > NeverSiteChoice.LatestMilliseconds)
+        {
+            return false;
+        }
+
+        choice = new NeverSiteChoice(url, DateTimeOffset.FromUnixTimeMilliseconds(milliseconds));
+        return true;
     }
 
     /// <summary>A text that may be left out: absent or null for none, otherwise at most <paramref name="longest"/> characters.</summary>

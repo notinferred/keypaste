@@ -193,6 +193,7 @@ Every row is 1.0.0 unless its note names 1.0.1. [The desktop guide](desktop.md) 
 | Sites that share one sign-in, from Apple's password-manager-resources, bundled and pinned; an item's switch to fill any page of its registrable domain | 1.0.1; the switch has no screen yet ([T-70]) |
 | A pick fills only the fields the page shows, and a sign-in split across pages continues with the next click or the fill shortcut, the password and then the one-time code, within two minutes on the same site | 1.0.1, keypaste's side; the extension's 1.0.3, listed in the Chrome Web Store and Firefox Add-ons (8.6) ([T-59]) |
 | An `https` sign-in frame of the page's own site fills as the page; one from another site is offered only its own logins once keypaste knows it or you allow it, which Stop allowing in Settings › Browser takes back | 1.0.1, keypaste's side; Apple's frame on iCloud is built in; the extension's 1.0.3, listed in the Chrome Web Store and Firefox Add-ons (8.6) ([T-80]) |
+| The sites where keypaste never offers to save, one list for every browser paired on this computer, shown in Settings › Browser with Remove | Built, unreleased, keypaste's side; it fills once the next extension hands its list over ([T-68]) |
 
 ## KeePassXC compatibility
 

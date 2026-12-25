@@ -992,6 +992,100 @@ public sealed class RelayTests
         Assert.All(entries, entry => Assert.Equal(marks, entry.ContainsKey("hasCode")));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_check_names_the_never_save_list_and_the_list_is_read_and_added_to_only_when_the_owner_decides_it(bool decides)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = decides ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        rig.Owner.CheckReply = new BrowserReply(BrowserOutcome.Done, string.Empty) { NeverSites = "0123456789abcdef" };
+        rig.Owner.NeverSitesReply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "fedcba9876543210", Sites = ["example.com", "example.org"] };
+        var key = Key();
+        var check = await CheckAsync(rig, key);
+
+        var read = await rig.Browser.RequestAsync("never-sites", [], Token);
+        var added = await rig.Browser.RequestAsync("never-sites", new JsonObject { ["url"] = "https://app.example.com", ["added"] = "1796302800123" }, Token);
+
+        Assert.Equal(decides ? "0123456789abcdef" : null, (string?)check.Message!["neverSites"]);
+
+        if (!decides)
+        {
+            Assert.Equal(("12", "12"), (read.ErrorCode, added.ErrorCode));
+            Assert.Empty(rig.Owner.Asked.OfType<BrowserNeverSitesRequest>());
+            return;
+        }
+
+        Assert.Equal("fedcba9876543210", (string?)added.Message!["neverSites"]);
+        Assert.Equal(["example.com", "example.org"], read.Message!["sites"]!.AsArray().Select(site => (string)site!));
+        var asked = rig.Owner.Asked.OfType<BrowserNeverSitesRequest>().ToList();
+        Assert.Equal([null, new NeverSiteChoice("https://app.example.com", DateTimeOffset.FromUnixTimeMilliseconds(1796302800123))], asked.Select(request => request.Add));
+        Assert.All(asked, request => Assert.Equal((_pairing, key), (request.Pairing, request.IdentificationKey)));
+    }
+
+    [Theory]
+    [InlineData("https://example.com/account?token=1", "1796302800123")]
+    [InlineData("example.com", "1796302800123")]
+    [InlineData("", "1796302800123")]
+    [InlineData(null, "1796302800123")]
+    [InlineData("https://example.com", null)]
+    [InlineData("https://example.com", "")]
+    [InlineData("https://example.com", "-1")]
+    [InlineData("https://example.com", "yesterday")]
+    [InlineData("https://example.com", "253402300800000")]
+    public async Task A_never_save_choice_that_is_not_a_page_s_scheme_and_host_with_a_time_never_reaches_the_owner(string? url, string? added)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        await CheckAsync(rig, Key());
+        var request = new JsonObject();
+
+        if (url is not null)
+        {
+            request["url"] = url;
+        }
+
+        if (added is not null)
+        {
+            request["added"] = added;
+        }
+
+        var answer = await rig.Browser.RequestAsync("never-sites", request, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+        Assert.Empty(rig.Owner.Asked.OfType<BrowserNeverSitesRequest>());
+    }
+
+    [Fact]
+    public async Task The_never_save_list_needs_a_pairing_proven_in_this_unlock_and_never_asks_for_an_unlock()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+
+        var unproven = await rig.Browser.RequestAsync("never-sites", [], Token);
+        await CheckAsync(rig, Key());
+        rig.Owner.Session = "session-two";
+        await rig.Owner.StopAsync();
+        rig.Owner.Listen();
+        var later = await rig.Browser.RequestAsync("never-sites", [], Token);
+
+        Assert.Equal(("8", "8"), (unproven.ErrorCode, later.ErrorCode));
+        Assert.Empty(rig.Owner.Asked.OfType<BrowserNeverSitesRequest>());
+    }
+
+    [Fact]
+    public async Task A_never_save_choice_the_owner_refuses_is_error_6()
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = BrowserFeatures.All;
+        rig.Owner.NeverSitesReply = new BrowserNeverSitesReply(BrowserOutcome.Refused, "the list is full");
+        await CheckAsync(rig, Key());
+
+        var answer = await rig.Browser.RequestAsync("never-sites", new JsonObject { ["url"] = "https://example.com", ["added"] = "1796302800123" }, Token);
+
+        Assert.Equal("6", answer.ErrorCode);
+    }
+
     [Fact]
     public async Task A_write_the_owner_refuses_is_error_6()
     {

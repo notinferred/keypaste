@@ -92,10 +92,10 @@ public enum ApproverMessageKind
     /// <summary>The owner telling a peer, before its reply, how many cards are ahead of its request in the waiting line; no request has this kind.</summary>
     Waiting = 35,
 
-    /// <summary>
-    /// A browser's question whether any login of a page has a one-time code, made only on a browser's attachment. 36 and 37 are left
-    /// free, as other unreleased changes name them.
-    /// </summary>
+    /// <summary>A browser asks for the sites where keypaste never offers to save, or adds one. 36 is left free, as another unreleased change names it.</summary>
+    BrowserNeverSites = 37,
+
+    /// <summary>A browser's question whether any login of a page has a one-time code, made only on a browser's attachment.</summary>
     BrowserHasCode = 38,
 }
 

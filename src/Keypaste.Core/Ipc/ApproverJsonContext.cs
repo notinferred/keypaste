@@ -61,6 +61,8 @@ namespace Keypaste.Core.Ipc;
 [JsonSerializable(typeof(BrowserCodeReplyFrame))]
 [JsonSerializable(typeof(BrowserHasCodeRequestFrame))]
 [JsonSerializable(typeof(BrowserHasCodeReplyFrame))]
+[JsonSerializable(typeof(BrowserNeverSitesRequestFrame))]
+[JsonSerializable(typeof(BrowserNeverSitesReplyFrame))]
 [JsonSerializable(typeof(ShellRequestFrame))]
 [JsonSerializable(typeof(ShellAliveReplyFrame))]
 [JsonSerializable(typeof(AttachmentPartRequestFrame))]
@@ -766,6 +768,7 @@ internal sealed class BrowserReplyFrame(BrowserReply reply)
 
     // Written only when true, so every other answer is the frame it always was.
     public bool? CheckForUpdate => reply.CheckForUpdate ? true : null;
+    public string? NeverSites => reply.NeverSites;
 }
 
 internal sealed class BrowserListReplyFrame(BrowserListReply reply)
@@ -910,6 +913,28 @@ internal sealed class BrowserHasCodeReplyFrame(BrowserHasCodeReply reply)
     public int Outcome => (int)reply.Outcome;
     public string Reason => reply.Reason;
     public bool? HasCode => reply.HasCode;
+}
+
+internal sealed class BrowserNeverSitesRequestFrame(BrowserNeverSitesRequest request)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserNeverSitesKind;
+    public string Vault => request.Vault;
+    public string Session => request.Session;
+    public string Pairing => request.Pairing;
+    public string IdentificationKey => request.IdentificationKey;
+    public string? Url => request.Add?.Address;
+    public long? Added => request.Add?.Added.ToUnixTimeMilliseconds();
+}
+
+internal sealed class BrowserNeverSitesReplyFrame(BrowserNeverSitesReply reply)
+{
+    public int V { get; } = ApproverWire.Version;
+    public string Kind { get; } = ApproverWire.BrowserNeverSitesKind;
+    public int Outcome => (int)reply.Outcome;
+    public string Reason => reply.Reason;
+    public string Fingerprint => reply.Fingerprint;
+    public IReadOnlyList<string> Sites => reply.Sites;
 }
 
 internal sealed class SaveRequestFrame(SaveRequest request)

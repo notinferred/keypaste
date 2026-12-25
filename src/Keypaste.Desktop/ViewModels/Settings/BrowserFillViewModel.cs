@@ -9,11 +9,12 @@ namespace Keypaste.Desktop.ViewModels.Settings;
 
 /// <summary>
 /// Settings › Browser: how a browser pairs, from keypaste's extension, and the pairings this computer holds for the vaults
-/// open here, each with its last use and Remove, and the sign-in frames of other sites the person trusted, each with Remove.
+/// open here, each with its last use and Remove, the sign-in frames of other sites the person trusted, each with Remove, and
+/// the sites where keypaste never offers to save, each with the day it was chosen and Remove.
 /// </summary>
 /// <remarks>
 /// Nothing here starts a pairing: pressing Connect in the extension brings keypaste's confirmation. A pairing made or removed
-/// anywhere reads the list again.
+/// anywhere, or a site a browser adds, reads the lists again.
 /// </remarks>
 internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposable
 {
@@ -40,8 +41,11 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
         RemoveFrameCommand = new RelayCommand<FrameTrustItem>(RemoveFrame, row => row is not null);
         UpdateCommand = new RelayCommand<PairingItem>(row => Message = row is null ? Message : ByHand(row), row => row?.CanUpdate == true);
 
+        RemoveNeverSaveCommand = new RelayCommand<NeverSaveItem>(RemoveNeverSave, row => row is not null);
+
         Rows = Read();
         Frames = ReadFrames();
+        NeverSave = ReadNeverSave();
         _authority.PairingsChanged += OnPairingsChanged;
     }
 
@@ -74,6 +78,21 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
     [NotifyPropertyChangedFor(nameof(HasFrames))]
     internal partial IReadOnlyList<FrameTrustItem> Frames { get; private set; } = [];
 
+    /// <summary>Takes a site off the never-save list, unasked: it deletes no login and only lets keypaste offer again.</summary>
+    internal RelayCommand<NeverSaveItem> RemoveNeverSaveCommand { get; }
+
+    /// <summary>The sites where keypaste never offers to save, the last added first; null when the list can't be read.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNeverSave), nameof(IsNeverSaveUnreadable), nameof(ShowsNeverSave))]
+    internal partial IReadOnlyList<NeverSaveItem>? NeverSave { get; private set; } = [];
+
+    internal bool HasNeverSave => NeverSave is { Count: > 0 };
+
+    internal bool IsNeverSaveUnreadable => NeverSave is null;
+
+    /// <summary>Whether the section shows: an empty list has none.</summary>
+    internal bool ShowsNeverSave => NeverSave is not { Count: 0 };
+
     internal bool HasFrames => Frames.Count > 0;
 
     internal bool HasRows => Rows.Count > 0;
@@ -96,6 +115,7 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
     {
         Rows = Read();
         Frames = ReadFrames();
+        NeverSave = ReadNeverSave();
     });
 
     private static void SetConfirming(PairingItem? row, bool confirming)
@@ -129,6 +149,21 @@ internal sealed partial class BrowserFillViewModel : ObservableObject, IDisposab
             removed.Removed ? ToastTone.Success : ToastTone.Warning);
         Frames = ReadFrames();
     }
+
+    private void RemoveNeverSave(NeverSaveItem? row)
+    {
+        if (row is null)
+        {
+            return;
+        }
+
+        var removed = _authority.AllowSaving(row.Site);
+        Toast?.Invoke(removed.Removed ? UseText.OffersToSaveOn(row.Site) : UseText.CouldNotOfferToSaveOn(row.Site), removed.Removed ? ToastTone.Success : ToastTone.Warning);
+        NeverSave = ReadNeverSave();
+    }
+
+    private IReadOnlyList<NeverSaveItem>? ReadNeverSave() =>
+        _authority.NeverSaveSites() is { } list ? [.. list.Sites.Select(listed => new NeverSaveItem(listed, _clock.GetUtcNow()))] : null;
 
     private IReadOnlyList<FrameTrustItem> ReadFrames() => [.. _authority.FrameTrusts().Select(trust => new FrameTrustItem(trust))];
 

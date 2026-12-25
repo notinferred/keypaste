@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Keypaste.Core;
 using Keypaste.Core.Browser;
@@ -11,6 +13,7 @@ using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
+using Keypaste.Desktop.Globalization;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
@@ -362,6 +365,68 @@ public sealed partial class BrowserPairingTests
         Assert.StartsWith("keypaste no longer allows sign-in from login.sso.example on www.shop.example.", notices.Last, StringComparison.Ordinal);
         Assert.Empty(app.Authority.FrameTrusts());
     });
+
+    [Fact]
+    public Task Settings_lists_the_sites_never_saved_on_as_browsers_add_them_and_Remove_takes_one_off_by_keyboard() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        await PairAsync(app, "laptop");
+        await using var link = await AttachAsync(app, BrowserIdentity.ChromeWebStore);
+        Assert.Equal(BrowserOutcome.Done, (await link.CheckAsync(Check(app, "laptop"), Token))?.Outcome);
+        var notices = new SaidNotices();
+        using var browserFill = new BrowserFillViewModel(app.Authority, clock: app.Clock) { Toast = notices.Tell };
+        using var settings = new SettingsViewModel(app.Authority.Session, app.Home, new DesktopPreferences(app.Home)) { BrowserFill = browserFill, Section = SettingsSectionChoice.Browser };
+        var window = new Window { Content = new SettingsView { DataContext = settings }, Width = 900, Height = 900 };
+        window.Show();
+        WindowInput.Drain();
+        var section = window.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "NeverSaveSites");
+        Assert.False(section.IsVisible, "an empty list has a section");
+
+        var now = app.Clock.GetUtcNow();
+        await AddNeverAsync(app, link, "https://app.example.com", now.AddYears(-1));
+        await AddNeverAsync(app, link, "https://example.org", now);
+        WindowInput.Drain();
+
+        Assert.True(section.IsVisible);
+        Assert.Equal(["example.org", "example.com"], browserFill.NeverSave!.Select(row => row.Site));
+        Assert.Equal(
+            ["Added " + PersonTime.DayMonth(now.ToLocalTime().DateTime), "Added " + PersonTime.DayMonthYear(now.AddYears(-1).ToLocalTime())],
+            browserFill.NeverSave!.Select(row => row.Added));
+
+        Button[] Removes() => [.. section.GetVisualDescendants().OfType<Button>()];
+        Assert.Equal(["Remove example.org", "Remove example.com"], Removes().Select(button => ControlAutomationPeer.CreatePeerForElement(button).GetName()));
+
+        Assert.True(Removes()[0].Focus(NavigationMethod.Tab));
+        window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        WindowInput.Drain();
+
+        Assert.Equal("example.com", Assert.Single(browserFill.NeverSave!).Site);
+        Assert.Equal("Removed example.org. keypaste may offer to save logins there again.", notices.Last);
+        Assert.True(Assert.Single(Removes()).IsFocused, "the keyboard lost its place in the list");
+        window.Close();
+    });
+
+    [Fact]
+    public Task Settings_says_when_the_sites_never_saved_on_can_not_be_read_and_leaves_the_file() => HeadlessSession.On(async () =>
+    {
+        await using var app = await PromptedApp.StartAsync();
+        var file = NeverSaveSites.In(app.Home).Path;
+        await File.WriteAllTextAsync(file, "not a list", Token);
+        using var browserFill = new BrowserFillViewModel(app.Authority);
+
+        Assert.True(browserFill.ShowsNeverSave);
+        Assert.True(browserFill.IsNeverSaveUnreadable);
+        Assert.False(browserFill.HasNeverSave);
+        Assert.False(app.Authority.AllowSaving("example.com").Removed);
+        Assert.Equal("not a list", await File.ReadAllTextAsync(file, Token));
+    });
+
+    private static async Task AddNeverAsync(PromptedApp app, BrowserLink link, string address, DateTimeOffset added)
+    {
+        var reply = await link.NeverSitesAsync(new BrowserNeverSitesRequest("laptop", _key) { Add = new NeverSiteChoice(address, added), Vault = app.Vault, Session = app.SessionId }, Token);
+        Assert.Equal(BrowserOutcome.Done, reply?.Outcome);
+    }
 
     private static BrowserListRequest List(PromptedApp app, string url) =>
         new("laptop", _key, url) { Vault = app.Vault, Session = app.SessionId };

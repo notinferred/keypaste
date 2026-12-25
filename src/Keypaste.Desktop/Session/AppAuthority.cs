@@ -258,6 +258,14 @@ internal sealed class AppAuthority : IDisposable
     /// <returns>Whether it was removed, and why not.</returns>
     internal Core.Ownership.PairingRemoval RemoveFrameTrust(Core.Browser.FrameTrust trust) => _host.RemoveFrameTrust(trust);
 
+    /// <summary>The sites where keypaste never offers to save, one list for every browser paired on this computer; null when it can't be read.</summary>
+    internal Core.Browser.NeverSaveList? NeverSaveSites() => _host.NeverSaveSites();
+
+    /// <summary>Takes a site off the never-save list, so paired browsers may offer to save there again.</summary>
+    /// <param name="site">The site, as <see cref="NeverSaveSites"/> named it.</param>
+    /// <returns>Whether it is off the list, and why not.</returns>
+    internal Core.Ownership.PairingRemoval AllowSaving(string site) => _host.AllowSaving(site);
+
     /// <summary>The MCP clients attached to the live session, as they describe themselves (display only).</summary>
     internal IReadOnlyList<Core.Clients.ConnectedClient> Clients => _host.Clients;
 

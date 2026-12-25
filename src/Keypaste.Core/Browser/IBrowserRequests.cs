@@ -90,4 +90,12 @@ public interface IBrowserRequests
     /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
     /// <returns>The answer, or why none.</returns>
     ValueTask<BrowserHasCodeReply> HasCodeAsync(BrowserHasCodeRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
+
+    /// <summary>Gives the sites where keypaste never offers to save, adding the one the person chose first when the request names one.</summary>
+    /// <param name="request">The pairing, its key and the site to add.</param>
+    /// <param name="browser">The build the connection attached as.</param>
+    /// <param name="connectionId">The connection it came on.</param>
+    /// <param name="cancellationToken">Cancelled when the connection goes, or a lock or reload withdraws the request.</param>
+    /// <returns>The sites, or why none.</returns>
+    ValueTask<BrowserNeverSitesReply> NeverSitesAsync(BrowserNeverSitesRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken);
 }

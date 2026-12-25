@@ -301,6 +301,64 @@ public sealed class ApproverBrowserProtocolTests
     }
 
     [Fact]
+    public void The_never_save_list_and_an_addition_round_trip_and_a_check_without_the_list_is_the_frame_it_always_was()
+    {
+        var read = new BrowserNeverSitesRequest("laptop", _key) { Vault = "/v.kdbx", Session = "s" };
+        var add = read with { Add = new NeverSiteChoice("https://app.example.com", DateTimeOffset.FromUnixTimeMilliseconds(1796302800123)) };
+        var reply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = ["example.com", "[::1]"] };
+        var check = new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = "laptop", NeverSites = "0123456789abcdef" };
+
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(read), out BrowserNeverSitesRequest? decodedRead));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(add), out BrowserNeverSitesRequest? decodedAdd));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(reply), out BrowserNeverSitesReply? decodedReply));
+        Assert.True(ApproverProtocol.TryDecode(ApproverProtocol.Encode(check), out BrowserReply? decodedCheck));
+        Assert.Equal((read, add, check), (decodedRead, decodedAdd, decodedCheck));
+        Assert.Equal(reply.Fingerprint, decodedReply.Fingerprint);
+        Assert.Equal(reply.Sites, decodedReply.Sites);
+        Assert.Equal(ApproverMessageKind.BrowserNeverSites, ApproverProtocol.KindOf(ApproverProtocol.Encode(read)));
+
+        Assert.DoesNotContain("never_sites", Encoding.UTF8.GetString(ApproverProtocol.Encode(check with { NeverSites = null })), StringComparison.Ordinal);
+        Assert.DoesNotContain("example", $"{add} {add.Add} {reply}", StringComparison.Ordinal);
+        Assert.DoesNotContain(_key, add.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("\"url\":\"https://example.com\"")]
+    [InlineData("\"added\":1796302800123")]
+    [InlineData("\"url\":\"https://example.com/account\",\"added\":1796302800123")]
+    [InlineData("\"url\":\"https://example.com?q=1\",\"added\":1796302800123")]
+    [InlineData("\"url\":\"example.com\",\"added\":1796302800123")]
+    [InlineData("\"url\":null,\"added\":1796302800123")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":\"1796302800123\"")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":-1")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":253402300800000")]
+    [InlineData("\"url\":\"https://example.com\",\"added\":1.5")]
+    public void An_addition_that_is_not_a_page_s_scheme_and_host_with_a_time_is_no_request(string members)
+    {
+        var frame = """{"kind":"browser-never-sites","vault":"/v.kdbx","session":"s","pairing":"laptop","identification_key":"k",""" + members + "}";
+
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(frame), out BrowserNeverSitesRequest? _));
+    }
+
+    [Theory]
+    [InlineData("""{"kind":"browser-never-sites","outcome":2,"reason":"full","fingerprint":"","sites":["example.com"]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":2,"reason":"full","fingerprint":"0123456789abcdef","sites":[]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":0,"reason":"","fingerprint":"","sites":[]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":0,"reason":"","fingerprint":"0123456789ABCDEF","sites":[]}""")]
+    [InlineData("""{"kind":"browser-never-sites","outcome":0,"reason":"","fingerprint":"0123456789abcdef","sites":[7]}""")]
+    public void An_answer_carries_sites_and_their_fingerprint_only_when_done(string frame) =>
+        Assert.False(ApproverProtocol.TryDecode(ApproverFrame.Versioned(frame), out BrowserNeverSitesReply? _));
+
+    [Fact]
+    public void The_longest_list_kept_fits_one_frame()
+    {
+        var sites = Enumerable.Range(0, NeverSaveSites.MaximumCount).Select(n => $"{n:D4}".PadLeft(NeverSaveSites.MaximumCharacters / NeverSaveSites.MaximumCount, 'a')).ToList();
+        var reply = new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = sites };
+
+        Assert.True(ApproverProtocol.Encode(reply).Length <= Keypaste.Infrastructure.MessageFramer.MaximumPayloadBytes);
+    }
+
+    [Fact]
     public void A_check_round_trips_the_extension_s_version_and_its_answer_an_ask_to_check_for_an_update_and_older_frames_name_neither()
     {
         var check = new BrowserCheckRequest("laptop", _key) { ExtensionVersion = "1.0.3", Vault = "/v.kdbx", Session = "s" };

@@ -102,6 +102,24 @@ public sealed class OwnerPairings(BrowserPairings file, Func<IReadOnlyList<Pairi
     /// <summary>This computer's pairings file.</summary>
     public BrowserPairings File { get; } = file ?? throw new ArgumentNullException(nameof(file));
 
+    /// <summary>The sites where keypaste never offers to save, one list beside the pairings for every browser paired here.</summary>
+    public NeverSaveSites NeverSave { get; } = NeverSaveSites.In(Path.GetDirectoryName(file.Path)!);
+
+    /// <summary>Takes a site off the never-save list for the person, so each paired browser may offer to save there from its next check.</summary>
+    /// <param name="site">The site, as the list names it.</param>
+    /// <returns>Whether it is off the list, and why not.</returns>
+    public PairingRemoval AllowSaving(string site)
+    {
+        var removed = NeverSave.TryRemove(site, out var problem);
+
+        if (removed)
+        {
+            Change();
+        }
+
+        return new PairingRemoval(removed, problem);
+    }
+
     /// <summary>Brings keypaste forward for what the person pressed in a page's list, on whichever thread asked.</summary>
     /// <param name="what">What was pressed.</param>
     /// <param name="vault">The vault the list named, a locked one for an unlock or the site's for a new login, or empty to open the window.</param>
@@ -918,6 +936,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         {
             Pairing = request.Pairing,
             CheckForUpdate = !IsOffline() && ExtensionVersions.TryParse(request.ExtensionVersion, out _) && ExtensionVersions.IsBehind(request.ExtensionVersion!),
+            NeverSites = _pairings.NeverSave.Read()?.Fingerprint,
         });
     }
 
@@ -1735,6 +1754,38 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>The longest username or password a browser's write carries, so a page cannot fill the vault with one field.</summary>
     private const int _longestValue = 4096;
 
+    /// <inheritdoc/>
+    /// <remarks>No line in the activity log: the log would hold the site, and nothing of the vault is read, written or sent.</remarks>
+    public ValueTask<BrowserNeverSitesReply> NeverSitesAsync(BrowserNeverSitesRequest request, BrowserIdentity browser, string connectionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(browser);
+
+        return ValueTask.FromResult(NeverSites(request, browser));
+    }
+
+    private BrowserNeverSitesReply NeverSites(BrowserNeverSitesRequest request, BrowserIdentity browser)
+    {
+        if (!TryAdmit(request.Pairing, request.IdentificationKey, browser, out _, out var outcome, out var reason))
+        {
+            return new BrowserNeverSitesReply(outcome, reason);
+        }
+
+        if (request.Add is { } choice)
+        {
+            if (!_pairings.NeverSave.TryAdd(choice.Address, choice.Added, _clock.GetUtcNow(), out var problem))
+            {
+                return new BrowserNeverSitesReply(BrowserOutcome.Refused, problem);
+            }
+
+            _pairings.Change();
+        }
+
+        return _pairings.NeverSave.Read() is { } list
+            ? new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = list.Fingerprint, Sites = [.. list.Sites.Select(listed => listed.Site)] }
+            : new BrowserNeverSitesReply(BrowserOutcome.Refused, "the list can't be read");
+    }
+
     /// <summary>What every write of a browser's names: the page, the new login it would start as, and who asked.</summary>
     private sealed record BrowserPage(LoginLookup Lookup, string Origin, NewLoginPage NewLogin, BrowserPairing Pairing, BrowserIdentity Browser);
 
@@ -1745,6 +1796,20 @@ public sealed class SessionBrowsers : IBrowserRequests
     /// <summary>Saves a new login nobody was asked about, unless <see cref="WhyAsk"/> says the person must be.</summary>
     private BrowserSaveReply SaveUnasked(BrowserPage page, BrowserSaveRequest request)
     {
+        // An unreadable list may hold this site, so it is no reason to save with nobody asked.
+        if (_pairings.NeverSave.Read() is not { } never)
+        {
+            _pairings.Unpropose(page.Pairing.Id, page.Origin);
+            return RefuseWrite(page, BrowserAct.Save, AuditMethod.OutOfScope, "the sites where keypaste never offers to save can't be read, so the person must be asked", null);
+        }
+
+        // Done with nothing written, since a refusal would make the extension ask, which is what the person turned off here.
+        if (never.Covers(page.Lookup.Page.Host))
+        {
+            _pairings.Unpropose(page.Pairing.Id, page.Origin);
+            return new BrowserSaveReply(BrowserOutcome.Done, string.Empty) { Written = BrowserWritten.None };
+        }
+
         return OneAtATime(page, () =>
         {
             if (WhyAsk(page, request, out var draft) is not { } why)

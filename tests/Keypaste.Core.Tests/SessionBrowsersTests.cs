@@ -218,7 +218,7 @@ public sealed partial class SessionBrowsersTests : IDisposable
         var anotherKey = await chrome.CheckAsync(Check("laptop", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))), Token);
         var unknown = await chrome.CheckAsync(Check("desktop", _key), Token);
 
-        Assert.Equal(new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = "laptop" }, own);
+        Assert.Equal(new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = "laptop", NeverSites = new NeverSaveList([]).Fingerprint }, own);
         Assert.Equal(BrowserOutcome.NotPaired, anotherBuild?.Outcome);
         Assert.Equal(BrowserOutcome.NotPaired, anotherKey?.Outcome);
         Assert.Equal(BrowserOutcome.NotPaired, unknown?.Outcome);

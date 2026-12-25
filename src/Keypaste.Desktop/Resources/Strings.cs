@@ -74,6 +74,7 @@ public static class Strings
     public static string AddYubiKey => Manager.GetString("AddYubiKey", CultureInfo.CurrentUICulture)!;
     public static string AddedItemWithVariables => Manager.GetString("AddedItemWithVariables", CultureInfo.CurrentUICulture)!;
     public static string AddedItemWithoutVariables => Manager.GetString("AddedItemWithoutVariables", CultureInfo.CurrentUICulture)!;
+    public static string AddedOnValue => Manager.GetString("AddedOnValue", CultureInfo.CurrentUICulture)!;
     public static string AddedValue => Manager.GetString("AddedValue", CultureInfo.CurrentUICulture)!;
     public static string Agent => Manager.GetString("Agent", CultureInfo.CurrentUICulture)!;
     public static string AgentAccess => Manager.GetString("AgentAccess", CultureInfo.CurrentUICulture)!;
@@ -359,6 +360,7 @@ public static class Strings
     public static string CopyValue => Manager.GetString("CopyValue", CultureInfo.CurrentUICulture)!;
     public static string CopyValueMenu => Manager.GetString("CopyValueMenu", CultureInfo.CurrentUICulture)!;
     public static string CopyWithKeysValue => Manager.GetString("CopyWithKeysValue", CultureInfo.CurrentUICulture)!;
+    public static string CouldNotOfferToSaveOnValue => Manager.GetString("CouldNotOfferToSaveOnValue", CultureInfo.CurrentUICulture)!;
     public static string CouldNotUndoTagsValue => Manager.GetString("CouldNotUndoTagsValue", CultureInfo.CurrentUICulture)!;
     public static string CouldntMergeSaveValueAsKdbx4 => Manager.GetString("CouldntMergeSaveValueAsKdbx4", CultureInfo.CurrentUICulture)!;
     public static string CouldntMergeValue => Manager.GetString("CouldntMergeValue", CultureInfo.CurrentUICulture)!;
@@ -950,6 +952,8 @@ public static class Strings
     public static string NeedsAOneTimeUpgrade => Manager.GetString("NeedsAOneTimeUpgrade", CultureInfo.CurrentUICulture)!;
     public static string NeedsReview => Manager.GetString("NeedsReview", CultureInfo.CurrentUICulture)!;
     public static string NeverExpires => Manager.GetString("NeverExpires", CultureInfo.CurrentUICulture)!;
+    public static string NeverSaveListUnreadable => Manager.GetString("NeverSaveListUnreadable", CultureInfo.CurrentUICulture)!;
+    public static string NeverSaveOnTheseSites => Manager.GetString("NeverSaveOnTheseSites", CultureInfo.CurrentUICulture)!;
     public static string NewFolderLabel => Manager.GetString("NewFolderLabel", CultureInfo.CurrentUICulture)!;
     public static string NewItem => Manager.GetString("NewItem", CultureInfo.CurrentUICulture)!;
     public static string NewItemByKind => Manager.GetString("NewItemByKind", CultureInfo.CurrentUICulture)!;
@@ -1021,6 +1025,7 @@ public static class Strings
     public static string NowReachesThisVaultOne => Manager.GetString("NowReachesThisVaultOne", CultureInfo.CurrentUICulture)!;
     public static string Off => Manager.GetString("Off", CultureInfo.CurrentUICulture)!;
     public static string Offered => Manager.GetString("Offered", CultureInfo.CurrentUICulture)!;
+    public static string OffersToSaveOnValue => Manager.GetString("OffersToSaveOnValue", CultureInfo.CurrentUICulture)!;
     public static string OfflineMode => Manager.GetString("OfflineMode", CultureInfo.CurrentUICulture)!;
     public static string OfflineSinceSettingsCantBeRead => Manager.GetString("OfflineSinceSettingsCantBeRead", CultureInfo.CurrentUICulture)!;
     public static string OfflineSoSignInStaysOnServer => Manager.GetString("OfflineSoSignInStaysOnServer", CultureInfo.CurrentUICulture)!;

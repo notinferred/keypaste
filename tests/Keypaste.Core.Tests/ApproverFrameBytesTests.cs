@@ -488,6 +488,20 @@ public sealed class ApproverFrameBytesTests
         new("BrowserHasCodeReplyFrame.cannot-say", typeof(BrowserHasCodeReplyFrame), () => ApproverProtocol.Encode(
             new BrowserHasCodeReply(BrowserOutcome.Done, string.Empty))),
 
+        new("BrowserReplyFrame.never_sites", typeof(BrowserReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserReply(BrowserOutcome.Done, string.Empty) { Pairing = _pairing, NeverSites = "0123456789abcdef" })),
+        new("BrowserNeverSitesRequestFrame", typeof(BrowserNeverSitesRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserNeverSitesRequest(_pairing, _identificationKey) { Vault = _vault, Session = _session })),
+        new("BrowserNeverSitesRequestFrame.add", typeof(BrowserNeverSitesRequestFrame), () => ApproverProtocol.Encode(
+            new BrowserNeverSitesRequest(_pairing, _identificationKey)
+            {
+                Add = new NeverSiteChoice("https://app.netlify.com", DateTimeOffset.FromUnixTimeMilliseconds(1796302800123)),
+                Vault = _vault,
+                Session = _session,
+            })),
+        new("BrowserNeverSitesReplyFrame", typeof(BrowserNeverSitesReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserNeverSitesReply(BrowserOutcome.Done, string.Empty) { Fingerprint = "0123456789abcdef", Sites = ["netlify.com", "ycombinator.com"] })),
+
         new("ShellRequestFrame.load", typeof(ShellRequestFrame), () => ApproverProtocol.Encode(ShellLoad())),
         new("ShellRequestFrame.alive", typeof(ShellRequestFrame), () => ApproverProtocol.EncodeAlive(ShellLoad())),
         new("ShellAliveReplyFrame", typeof(ShellAliveReplyFrame), () => ApproverProtocol.Encode(new ShellAliveReply(true, string.Empty))),

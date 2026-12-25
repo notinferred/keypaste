@@ -1,7 +1,11 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Keypaste.Core.Settings;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Platform;
@@ -43,6 +47,21 @@ internal sealed partial class SettingsView : UserControl
     {
         var button = this.FindControl<Button>(row)!;
         button.Click += (_, _) => _texts.Open(button, text());
+    }
+
+    // Removing a row takes the keyboard's place with it, so the next site's Remove gets it, or the last one's.
+    private void OnRemovingNeverSave(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { IsKeyboardFocusWithin: true } button || !button.Classes.Contains(":focus-visible"))
+        {
+            return;
+        }
+
+        var list = this.FindControl<ItemsControl>("NeverSaveList")!;
+        var place = list.Items.IndexOf(button.DataContext);
+        Dispatcher.UIThread.Post(
+            () => list.ContainerFromIndex(Math.Min(place, list.ItemCount - 1))?.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus(NavigationMethod.Tab),
+            DispatcherPriority.Background);
     }
 
     /// <summary>Text size's choices: every zoom step, the first named Default; read each time a screen opens, so it shows the language in force.</summary>
