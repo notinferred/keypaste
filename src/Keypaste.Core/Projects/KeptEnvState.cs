@@ -55,6 +55,12 @@ public enum KeptEnvStatus
     /// what reads the file, changes the value, or goes on without them.
     /// </summary>
     LeavesOut = 9,
+
+    /// <summary>
+    /// The person turned this file on here and the vault doesn't have it on, as one restored from an earlier backup may not; nothing is
+    /// written. They turn it on again (<see cref="KeptEnvFiles.TurnOn"/>) or off, which stops telling them.
+    /// </summary>
+    NotKept = 10,
 }
 
 /// <summary>Why this computer can't tell that the person chose a file that the vault says is on.</summary>

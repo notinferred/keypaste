@@ -30,6 +30,8 @@ public sealed class KeptEnvFiles(
 {
     private const string _locked = "the vault is locked, or has a change that isn't saved yet";
     private const string _notKept = "keypaste doesn't keep this file";
+    private const string _noProject = "a project no longer in the vault";
+    private const string _noStage = "a stage no longer in it";
     private const string _editedSince = "the file changed again since it was shown";
 
     /// <summary>The ends of names no program reads values from.</summary>
@@ -61,7 +63,8 @@ public sealed class KeptEnvFiles(
                 if (_home.HomeId() is { } id && open() is { } vault)
                 {
                     var choices = KeptEnvChoices.Read(vault, id);
-                    var current = choices.Count > 0 ? Read() : null;
+                    var unknown = _marks.Read().Where(mark => !choices.Any(choice => choice.IsAt(mark.Folder, mark.Name))).ToList();
+                    var current = choices.Count + unknown.Count > 0 ? Read() : null;
                     List<KeptEnvState> states = [];
                     ExceptionDispatchInfo? failure = null;
 
@@ -79,6 +82,7 @@ public sealed class KeptEnvFiles(
                         }
                     }
 
+                    states.AddRange(unknown.Select(mark => NotKept(mark, current)));
                     _states = states;
                     failure?.Throw();
                 }
@@ -98,7 +102,7 @@ public sealed class KeptEnvFiles(
     {
         lock (_gate)
         {
-            return _states.Any(state => state.Status == KeptEnvStatus.Waiting || Stamp(state.Folder, state.Name) != _seen.GetValueOrDefault(Path.Combine(state.Folder, state.Name)));
+            return _states.Any(state => state.Status == KeptEnvStatus.Waiting || (state.Status != KeptEnvStatus.NotKept && Stamp(state.Folder, state.Name) != _seen.GetValueOrDefault(Path.Combine(state.Folder, state.Name))));
         }
     }
 
@@ -228,7 +232,7 @@ public sealed class KeptEnvFiles(
             }
 
             var on = Choose(id, now.Folder, now.Name, vault => new KeptEnvChoice(now.Folder, now.Name, KeptEnvPlace.Ensure(vault, now.Project, now.Stage), reader, shown.Git), chosen: true,
-                without: [.. now.LeftOut.Select(each => each.Name).Where(each => shown.LeftOut.Any(told => string.Equals(told.Name, each, StringComparison.Ordinal))).Except(now.Losing, StringComparer.Ordinal)]);
+                turnedOnWithout: [.. now.LeftOut.Select(each => each.Name).Where(each => shown.LeftOut.Any(told => string.Equals(told.Name, each, StringComparison.Ordinal))).Except(now.Losing, StringComparer.Ordinal)]);
             LogFailure(!on.Done, person, EnvFileAct.On, Path.Combine(now.Folder, now.Name), now.Project, now.Stage, now.Names);
             return on;
         }
@@ -480,12 +484,39 @@ public sealed class KeptEnvFiles(
     /// <param name="name">The file's name.</param>
     /// <param name="removeFile">Whether the file goes too; one changed by hand is not removed until that is settled.</param>
     /// <returns>What came of it. A file that couldn't be removed is still kept.</returns>
-    public KeptEnvResult TurnOff(string folder, string name, bool removeFile) => Change(folder, name, (current, choice) =>
+    public KeptEnvResult TurnOff(string folder, string name, bool removeFile)
+    {
+        lock (_gate)
+        {
+            return _states.FirstOrDefault(state => state.Status == KeptEnvStatus.NotKept && IsState(state, PathIdentity.Canonical(folder), name)) is { } state
+                ? Forget(state, removeFile) : StopKeeping(folder, name, removeFile);
+        }
+    }
+
+    /// <summary>Stops telling the person of a file the vault doesn't have on.</summary>
+    private KeptEnvResult Forget(KeptEnvState state, bool removeFile)
+    {
+        if (removeFile)
+        {
+            return new KeptEnvResult(false, "this vault doesn't keep the file, so keypaste doesn't remove it", state);
+        }
+
+        if (!Log(person, EnvFileAct.Off, true, Path.Combine(state.Folder, state.Name), state.Project ?? _noProject, state.Stage ?? _noStage, []))
+        {
+            return new KeptEnvResult(false, Words(KeptEnvDiskProblem.NotLogged), state);
+        }
+
+        _marks.Set(state.Folder, state.Name, null);
+        _states = [.. _states.Where(each => !ReferenceEquals(each, state))];
+        return new KeptEnvResult(true, string.Empty, null);
+    }
+
+    private KeptEnvResult StopKeeping(string folder, string name, bool removeFile) => Change(folder, name, (current, choice) =>
     {
         var path = Path.Combine(choice.Folder, choice.Name);
         var look = Look(current, choice);
-        var project = look.HeldProject ?? "a project no longer in the vault";
-        var stage = look.HeldStage ?? "a stage no longer in it";
+        var project = look.HeldProject ?? _noProject;
+        var stage = look.HeldStage ?? _noStage;
 
         if (removeFile)
         {
@@ -634,8 +665,11 @@ public sealed class KeptEnvFiles(
     }
 
     /// <summary>Saves one file's choice in the vault, then brings the file up to it.</summary>
-    /// <remarks>Where the person chose the folder and the stage just now, this computer remembers that, with the variables they know the file goes without.</remarks>
-    private KeptEnvResult Choose(string id, string folder, string name, Func<Vault, KeptEnvChoice> choose, bool chosen = false, IReadOnlyList<string>? without = null)
+    /// <remarks>
+    /// Where the person chose the folder and the stage just now, this computer remembers that. A file turned on is remembered anew, with
+    /// the variables they know it goes without.
+    /// </remarks>
+    private KeptEnvResult Choose(string id, string folder, string name, Func<Vault, KeptEnvChoice> choose, bool chosen = false, IReadOnlyList<string>? turnedOnWithout = null)
     {
         KeptEnvChoice? made = null;
         var saved = save(vault =>
@@ -653,10 +687,22 @@ public sealed class KeptEnvFiles(
 
         if (chosen)
         {
-            Record(made!, without ?? []);
+            if (turnedOnWithout is not null)
+            {
+                _marks.Set(folder, name, null);
+            }
+
+            Record(made!, turnedOnWithout ?? []);
         }
 
         return Settled(made!);
+    }
+
+    /// <summary>How a file stands that this computer remembers and the vault, such as one restored from before it was turned on, doesn't.</summary>
+    private static KeptEnvState NotKept(KeptEnvMark mark, Current? current)
+    {
+        var names = current is null ? null : mark.Chosen.Names(current.Snapshot);
+        return new KeptEnvState(mark.Folder, mark.Name, names?.Project, names?.Stage, KeptEnvStatus.NotKept) { At = mark.At };
     }
 
     /// <summary>Remembers on this computer that the person chose this folder and stage.</summary>

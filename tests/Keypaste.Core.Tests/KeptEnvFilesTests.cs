@@ -965,6 +965,39 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal(_prodKey, Values()["API_KEY"]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_vault_from_before_a_file_was_turned_on_says_it_does_not_keep_it(bool again)
+    {
+        var earlier = Copy();
+        TurnOn();
+        Save("dev", ("PORT", "9090"));
+        _files.Refresh();
+        var written = File.ReadAllText(EnvPath);
+        PutEarlierVaultBack(earlier);
+
+        var state = Assert.Single(_files.Refresh());
+        Assert.Equal((KeptEnvStatus.NotKept, PathIdentity.Canonical(_folder.Path_)), (state.Status, state.Folder));
+        Assert.False(_files.LooksChanged());
+        Assert.False(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
+        Assert.Equal(written, File.ReadAllText(EnvPath));
+
+        if (again)
+        {
+            Assert.Equal(["PORT"], Preview().NeedsImport);
+            File.Delete(EnvPath);
+            TurnOn();
+            Assert.Contains("PORT=8080\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
+            Assert.Empty(_files.Refresh());
+            Assert.Equal(written, File.ReadAllText(EnvPath));
+        }
+    }
+
     [Fact]
     public void Another_folder_at_the_path_is_asked_about_and_one_put_there_at_the_last_moment_gets_nothing()
     {

@@ -1,3 +1,4 @@
+using Keypaste.Core.Agents;
 using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Session;
@@ -88,6 +89,29 @@ public sealed class EnvFileKeeperTests : IDisposable
 
         Assert.Equal(KeptEnvStatus.ChangedByHand, Assert.Single(_keeper.Files!.States).Status);
         Assert.Equal("PORT=mine-now\n", await File.ReadAllTextAsync(EnvPath, Token));
+    }
+
+    [Fact]
+    public async Task An_error_nobody_foresaw_still_tells_the_screens_how_each_file_stands()
+    {
+        TurnOn();
+        await _keeper.Working.WaitAsync(_within, Token);
+        var told = 0;
+        _keeper.Changed += (_, _) => told++;
+
+        // No path holds a NUL, so asking the system about this one throws what nothing expects.
+        _session.Write(
+            vault =>
+            {
+                var home = AgentRulesFile.For(_fixture.Home, _session.Identity!).HomeId()!;
+                var kept = KeptEnvChoices.Read(vault, home);
+                return KeptEnvChoices.Write(vault, home, [.. kept, kept[0] with { Folder = "made\0up" }]);
+            },
+            changed => changed);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _keeper.Working.WaitAsync(_within, Token));
+        Assert.Equal(1, told);
+        Assert.Equal([KeptEnvStatus.UpToDate, KeptEnvStatus.CannotWrite], _keeper.Files!.States.Select(state => state.Status));
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
