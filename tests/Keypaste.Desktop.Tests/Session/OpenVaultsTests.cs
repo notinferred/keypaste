@@ -1195,7 +1195,7 @@ public sealed class OpenVaultsTests : IDisposable
     public void Settings_Agents_and_Security_act_on_the_vault_their_picker_chose()
     {
         UnlockBoth();
-        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults };
+        using var shell = new ShellViewModel(_personal.Session, _fixture.Home, _personal.Authority, clock: _clock) { Vaults = _vaults, Tools = () => new FakeTools(Path.Combine(_fixture.Home, "computer")).Connector() };
 
         shell.Current = Navigation.Destinations.Of(Navigation.DestinationKind.Settings);
         var settings = Assert.IsType<SettingsViewModel>(shell.Content);

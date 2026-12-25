@@ -171,7 +171,7 @@ public sealed class NotSecretKeyTests : IDisposable
         var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
         var rules = TestRules.Open
             .Saying(AccessActions.Read, AccessRule.Allow)
-            .Saying(AccessActions.Read, AccessRule.Block, new AccessPlace { Folder = "00000000000000000000000000000001", FolderName = "gone" });
+            .SayingIn(vault, AccessActions.Read, AccessRule.Block, new AccessPlace { Folder = "00000000000000000000000000000001", FolderName = "gone" });
 
         Assert.Equal(AccessRule.Ask, Read(fixture, handler, rules, EnvStore.VariableItem(_project, "PORT"), "PORT"));
     }

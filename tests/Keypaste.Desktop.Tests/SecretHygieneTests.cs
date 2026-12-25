@@ -8,6 +8,8 @@ using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
+using Keypaste.Desktop.Tests.Session;
+using Keypaste.Desktop.Tests.ViewModels.Agents;
 using Keypaste.Desktop.ViewModels.Items;
 using Keypaste.Desktop.ViewModels.Projects;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -175,8 +177,10 @@ public sealed class SecretHygieneTests
     public void No_destination_surfaces_a_password()
     {
         using var fixture = new SentinelVault();
-        using var session = Unlocked(fixture);
-        using var shell = new ShellViewModel(session, fixture.Home, authority: null);
+#pragma warning disable CA2000 // The authority owns the session.
+        using var authority = new AppAuthority(Unlocked(fixture, fixture.Home), approverOverride: null, () => new NobodyToAsk());
+#pragma warning restore CA2000
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority) { Tools = () => new FakeTools(Path.Combine(fixture.Home, "computer")).Connector() };
 
         foreach (var destination in Destinations.All)
         {
@@ -1016,9 +1020,9 @@ public sealed class SecretHygieneTests
         Sweep();
     }
 
-    private static AppVaultSession Unlocked(SentinelVault fixture)
+    private static AppVaultSession Unlocked(SentinelVault fixture, string? home = null)
     {
-        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: home);
 
         using (var master = TempVault.Secret(Master))
         {

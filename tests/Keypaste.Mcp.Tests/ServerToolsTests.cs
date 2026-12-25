@@ -180,9 +180,9 @@ public sealed class ServerToolsTests
 
             Assert.NotNull(annotations);
 
-            // An item change can delete an item for good once the person allows it, and says so.
-            Assert.Equal(tool.Name == ToolText.ChangeToolName, annotations.DestructiveHint);
-            Assert.False(annotations.OpenWorldHint, $"{tool.Name} is marked open-world");
+            // An item change can delete an item for good and a command can do anything once the person allows it, and both say so.
+            Assert.Equal(tool.Name is ToolText.ChangeToolName or ToolText.RunToolName, annotations.DestructiveHint);
+            Assert.Equal(tool.Name == ToolText.RunToolName, annotations.OpenWorldHint);
         }
     }
 
