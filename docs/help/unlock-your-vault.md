@@ -1,6 +1,6 @@
 # Unlock your vault
 
-Open your vault with its master password, then with Touch ID or Windows Hello each time it locks.
+Open your vault with its master password, then, if you turn it on, with Touch ID or Windows Hello each time it locks.
 
 **Before you start:** a vault you have [created or opened](create-or-open-a-vault.md) in keypaste, and its master password.
 
@@ -12,10 +12,14 @@ Open your vault with its master password, then with Touch ID or Windows Hello ea
 
 ## Unlock with Touch ID or Windows Hello
 
-Once you have unlocked with your master password, keypaste can reopen the vault after it locks.
+Touch ID and Windows Hello are off until you turn them on, for each vault on each computer.
 
-1. When keypaste has locked, open it again.
-2. Click **Unlock with Touch ID** on a Mac, or **Unlock with Windows Hello** on Windows. When your Mac can't read a fingerprint, such as with its lid closed, click **Unlock with your Mac password** and enter the password you log in to your Mac with.
+1. Unlock with your master password.
+2. Open **Settings › This vault** and turn on **Touch ID** or **Windows Hello** under **Unlock methods**. Confirm when it asks. The same choice may be waiting under **Suggestions** in the sidebar.
+3. When keypaste has locked, open it again.
+4. Click **Unlock with Touch ID** on a Mac, or **Unlock with Windows Hello** on Windows. When your Mac can't read a fingerprint, such as with its lid closed, click **Unlock with your Mac password** and enter the password you log in to your Mac with.
+
+While it is on, keypaste asks for it once each time you unlock with your master password, so that it can reopen the vault next time. If you cancel, the vault still opens.
 
 When you bring keypaste forward yourself, from the Dock, the menu bar or the tray, it asks for Touch ID or Windows Hello straight away.
 
@@ -27,7 +31,7 @@ keypaste locks after 30 minutes without keyboard or mouse use. To change that, o
 
 ## If it doesn't work
 
-- **There's no Touch ID or Windows Hello button.** Type your master password once. keypaste asks for it after you quit keypaste, after the master password or key file changes, and on a Mac it may ask after a fingerprint is added or removed. Linux has no quick unlock.
+- **There's no Touch ID or Windows Hello button.** Type your master password, then check that it is on in **Settings › This vault**. While it is on, keypaste still asks for the master password after you quit keypaste, after the master password or key file changes, and on a Mac it may ask after a fingerprint is added or removed. Linux has no quick unlock.
 - **"Wrong password or key file."** Check Caps Lock, and whether the vault needs a key file or a YubiKey too.
 - **You've forgotten the master password.** Nothing can recover it, and a backup opens only with the password it was made under.
 

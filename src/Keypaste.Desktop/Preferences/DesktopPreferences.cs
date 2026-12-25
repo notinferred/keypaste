@@ -105,31 +105,39 @@ internal sealed class DesktopPreferences
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        if (!TryRead(out var onDisk, out var answers))
-        {
-            // A run that never read the file sends nothing already.
-            if (IsUnread || !OnlyStopsSending(Current, change(Current)))
-            {
-                return NotRead;
-            }
+        string? refused;
 
-            Current = change(Current);
-            Told();
-            return NotKeptUnread;
+        lock (AppSettings.Writing)
+        {
+            if (!TryRead(out var onDisk, out var answers))
+            {
+                // A run that never read the file sends nothing already.
+                if (IsUnread || !OnlyStopsSending(Current, change(Current)))
+                {
+                    return NotRead;
+                }
+
+                Current = change(Current);
+                refused = NotKeptUnread;
+            }
+            else
+            {
+                onDisk = onDisk with { TermsAgreed = onDisk.TermsAgreed ?? Current.TermsAgreed };
+                Current = change(IsUnread ? onDisk : Current) with { Vault = onDisk.Vault, AccountVaults = onDisk.AccountVaults, TermsAgreed = onDisk.TermsAgreed };
+                IsUnread = false;
+                refused = Save(Kept(change(onDisk), answers)) ? null : NotKept;
+            }
         }
 
-        onDisk = onDisk with { TermsAgreed = onDisk.TermsAgreed ?? Current.TermsAgreed };
-        Current = change(IsUnread ? onDisk : Current) with { Vault = onDisk.Vault, AccountVaults = onDisk.AccountVaults, TermsAgreed = onDisk.TermsAgreed };
-        IsUnread = false;
-
-        var saved = Save(Kept(change(onDisk), answers));
         Told();
-        return saved ? null : NotKept;
+        return refused;
     }
 
     /// <summary>Writes what the app runs as into a file that lost it: all of it once the file is gone, else what <see cref="Kept"/> adds; a file that has it is left as it is.</summary>
     internal void PutBack()
     {
+        using var turn = AppSettings.Writing.EnterScope();
+
         if (TryRead(out var onDisk, out var answers) && Kept(onDisk, answers) is var kept && (IsGone || kept != onDisk))
         {
             Save(kept);
@@ -162,7 +170,8 @@ internal sealed class DesktopPreferences
 
         if (IsGone)
         {
-            settings = Current;
+            // This copy may still say on where the person has since turned it off.
+            settings = Current with { QuickUnlock = settings.QuickUnlock };
         }
 
         return true;
@@ -303,6 +312,7 @@ internal sealed class DesktopPreferences
     {
         ArgumentNullException.ThrowIfNull(change);
 
+        using var turn = AppSettings.Writing.EnterScope();
         var read = TryRead(out var onDisk, out var answers);
         Current = change(Current);
 

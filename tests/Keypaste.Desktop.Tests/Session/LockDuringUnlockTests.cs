@@ -176,9 +176,10 @@ public sealed class LockDuringUnlockTests : IDisposable
 
     private static void UnlockAndKeep(AppVaultSession session, string path)
     {
+        session.TurnedOnEarlier(path);
         using var master = TempVault.Secret(TempVault.Password);
         Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
-        Assert.True(session.KeepsQuickUnlock);
+        Assert.True(session.CanResume(session.VaultPath));
     }
 
     private sealed class NobodyAnswers : IApprovalChannel

@@ -1,4 +1,5 @@
 using Keypaste.Core.Home;
+using Keypaste.Core.Ownership;
 using Keypaste.Core.Recent;
 using Keypaste.Core.Settings;
 using Xunit;
@@ -54,37 +55,138 @@ public sealed class RememberedVaultsTests : IDisposable
     }
 
     [Fact]
-    public void A_quick_unlock_turned_off_is_written_kept_across_a_read_and_forgotten_with_its_vault()
+    public void What_was_chosen_for_quick_unlock_is_written_kept_across_a_read_and_forgotten_with_its_vault()
     {
         var forgotten = Existing("forgotten.kdbx");
-        var kept = Existing("kept.kdbx");
-        Remember(forgotten, kept);
+        var on = Existing("on.kdbx");
+        var off = Existing("off.kdbx");
+        Remember(forgotten, on, off);
         var settingsFile = KeypasteHome.SettingsPath(_home);
-        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlockOff(forgotten, true).WithQuickUnlockOff(kept, true)));
+        Assert.Null(AppSettings.Load(settingsFile).QuickUnlockChoiceFor(Of(on)));
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlock(Of(forgotten), true).WithQuickUnlock(Of(on), true).WithQuickUnlock(Of(off), false)));
 
-        Assert.True(AppSettings.Load(settingsFile).QuickUnlockIsOff(forgotten));
+        Assert.True(AppSettings.Load(settingsFile).QuickUnlockChoiceFor(Of(forgotten)));
         Assert.True(RememberedVaults.Forget(_home, forgotten));
 
         var settings = AppSettings.Load(settingsFile);
-        Assert.False(settings.QuickUnlockIsOff(forgotten));
-        Assert.True(settings.QuickUnlockIsOff(kept));
-        Assert.False(settings.WithQuickUnlockOff(kept, false).QuickUnlockIsOff(kept));
+        Assert.Null(settings.QuickUnlockChoiceFor(Of(forgotten)));
+        Assert.True(settings.QuickUnlockChoiceFor(Of(on)));
+        Assert.False(settings.QuickUnlockChoiceFor(Of(off)));
+    }
+
+    /// <summary>The file holds 32 sections at most, and a person may answer for more vaults than that.</summary>
+    [Fact]
+    public void A_hundred_vaults_answers_are_kept_in_one_section_that_leaves_room_for_every_other_setting()
+    {
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        List<string> vaults = [.. Enumerable.Range(0, 100).Select(number => Path.Combine(_home, $"a folder with a \"quoted\" name {new string('x', 120)}", $"{number}.kdbx"))];
+
+        for (var at = 0; at < vaults.Count; at++)
+        {
+            Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlock(Of(vaults[at]), at % 3 != 0)));
+        }
+
+        Assert.True(LocalAccount.Hold(_home, Existing("held.kdbx")));
+        var settings = AppSettings.Load(settingsFile);
+        Assert.Equal(vaults.Select((_, at) => (bool?)(at % 3 != 0)), vaults.Select(vault => settings.QuickUnlockChoiceFor(Of(vault))));
+        Assert.Single(File.ReadLines(settingsFile), "[[quick_unlock]]");
     }
 
     [Fact]
-    public void A_vault_found_elsewhere_keeps_its_quick_unlock_off()
+    public void What_is_no_vault_in_the_answers_and_a_vault_that_is_gone_leave_the_rest_as_they_are()
+    {
+        var on = Existing("on.kdbx");
+        var off = Existing("off.kdbx");
+        var both = Existing("both.kdbx");
+        var gone = Existing("gone.kdbx");
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        File.WriteAllText(settingsFile, $"[[quick_unlock]]\non = \"nonsense {Of(gone).Key}  {Of(both).Key} {Of(on).Key} {Of(on).Key} {Of(on).Key.ToUpperInvariant()}!\"\noff = \"{Of(off).Key} {Of(both).Key}\"\n");
+        File.Delete(gone);
+
+        var settings = AppSettings.Load(settingsFile);
+
+        Assert.Equal((true, true, false, false), (settings.QuickUnlockChoiceFor(Of(on)), settings.QuickUnlockChoiceFor(Of(gone)), settings.QuickUnlockChoiceFor(Of(off)), settings.QuickUnlockChoiceFor(Of(both))));
+        Assert.Equal(4, settings.QuickUnlock.Count);
+    }
+
+    /// <summary>A list holds 4,096 characters: an answer past that is refused, never written over another.</summary>
+    [Fact]
+    public void An_answer_the_file_has_no_room_for_is_refused_and_every_earlier_one_stays()
+    {
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        var full = Enumerable.Range(0, 240).Aggregate(AppSettings.Default, (settings, number) => settings.WithQuickUnlock(Of(Path.Combine(_home, $"{number}.kdbx")), true));
+        Assert.True(AppSettings.Save(settingsFile, full));
+        var before = File.ReadAllText(settingsFile);
+
+        Assert.False(AppSettings.Save(settingsFile, full.WithQuickUnlock(Of(Path.Combine(_home, "one-more.kdbx")), true)));
+
+        Assert.Equal(before, File.ReadAllText(settingsFile));
+        Assert.True(AppSettings.Save(settingsFile, full.WithQuickUnlock(Of(Path.Combine(_home, "0.kdbx")), false)));
+        Assert.False(AppSettings.Load(settingsFile).QuickUnlockChoiceFor(Of(Path.Combine(_home, "0.kdbx"))));
+    }
+
+    [Fact]
+    public void A_key_a_newer_keypaste_wrote_beside_the_answers_is_kept()
+    {
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        File.WriteAllText(settingsFile, "[[quick_unlock]]\nlater = 3\n");
+
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlock(Of("a.kdbx"), true).WithQuickUnlock(Of("a.kdbx"), null)));
+
+        Assert.Contains("later = 3", File.ReadLines(settingsFile));
+    }
+
+    /// <summary>Made in the app or by <c>keypaste init</c>, both through one creation.</summary>
+    [Fact]
+    public void A_vault_made_where_a_deleted_one_stood_takes_none_of_its_answer_and_leaves_the_others()
+    {
+        var path = Path.Combine(_home, "made.kdbx");
+        var other = Existing("other.kdbx");
+        var settingsFile = KeypasteHome.SettingsPath(_home);
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Default.WithQuickUnlock(Of(path), true).WithQuickUnlock(Of(other), true)));
+        Assert.True(VaultClaim.TryAcquire(_home, path, OwnerKind.CommandLine, out var claim, out _, out _));
+
+        using (claim)
+        {
+            Assert.Equal(VaultCreationOutcome.Created, VaultCreation.TryCreate(claim, path, "a password", "a password", null, null, CheapKeyDerivation.Policy, out var created, out _));
+            created!.Dispose();
+        }
+
+        var settings = AppSettings.Load(settingsFile);
+        Assert.Null(settings.QuickUnlockChoiceFor(Of(path)));
+        Assert.True(settings.QuickUnlockChoiceFor(Of(other)));
+    }
+
+    /// <summary>An unlock holds its vault in the account and may record it as the chosen one, beside another vault's unlock and Settings.</summary>
+    [Fact]
+    public async Task Changes_made_at_once_are_all_kept()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            List<string> vaults = [.. Enumerable.Range(0, 8).Select(number => Existing($"{number}.kdbx"))];
+
+            await Task.WhenAll(vaults.Select(vault => Task.Run(() => LocalAccount.Hold(_home, vault), TestContext.Current.CancellationToken)));
+
+            Assert.Equal(vaults, LocalAccount.Vaults(_home).Order(StringComparer.Ordinal));
+            await Task.WhenAll(vaults.Select(vault => Task.Run(() => RememberedVaults.Forget(_home, vault), TestContext.Current.CancellationToken)));
+            Assert.Empty(LocalAccount.Vaults(_home));
+        }
+    }
+
+    [Fact]
+    public void A_vault_found_elsewhere_keeps_what_was_chosen_for_its_quick_unlock()
     {
         var gone = Path.Combine(_home, "gone.kdbx");
         Remember(gone);
         var settingsFile = KeypasteHome.SettingsPath(_home);
-        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlockOff(gone, true)));
+        Assert.True(AppSettings.Save(settingsFile, AppSettings.Load(settingsFile).WithQuickUnlock(Of(gone), true)));
         var found = Existing(Path.Combine("moved", "vault.kdbx"));
 
         Assert.True(RememberedVaults.Relocate(_home, gone, found));
 
         var settings = AppSettings.Load(settingsFile);
-        Assert.True(settings.QuickUnlockIsOff(found));
-        Assert.False(settings.QuickUnlockIsOff(gone));
+        Assert.True(settings.QuickUnlockChoiceFor(Of(found)));
+        Assert.Null(settings.QuickUnlockChoiceFor(Of(gone)));
     }
 
     [Fact]
@@ -133,4 +235,6 @@ public sealed class RememberedVaultsTests : IDisposable
     /// <summary>Remembers the vaults, the first the most recent.</summary>
     private void Remember(params string[] vaults) =>
         Assert.True(RecentVaults.Save(RecentFile, [.. vaults.Select((vault, i) => new RecentVault(vault, _monday.AddHours(-i)))]));
+
+    private VaultIdentity Of(string vault) => VaultIdentity.Of(_home, vault);
 }

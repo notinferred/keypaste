@@ -5,7 +5,7 @@ namespace Keypaste.Core.Settings;
 
 /// <summary>
 /// Every list on this computer that names a vault by its file: <c>recent.toml</c>, and the local account, the chosen vault and the vaults
-/// whose quick unlock is off in <c>app.toml</c>. Removing a vault or finding where it moved changes them all at once, so none of them offers it again.
+/// whose quick unlock was turned on or off in <c>app.toml</c>. Removing a vault or finding where it moved changes them all at once, so none of them offers it again.
 /// </summary>
 public static class RememberedVaults
 {
@@ -27,6 +27,7 @@ public static class RememberedVaults
         var recentWritten = keptRecent.Count == recent.Count || RecentVaults.Save(recentPath, keptRecent);
 
         var settingsPath = KeypasteHome.SettingsPath(home);
+        using var turn = AppSettings.Writing.EnterScope();
 
         if (!AppSettings.TryLoad(settingsPath, out var settings))
         {
@@ -38,14 +39,14 @@ public static class RememberedVaults
             ? keptRecent.Select(vault => vault.Path).Concat(held).FirstOrDefault(File.Exists)
             : settings.Vault;
 
-        var off = settings.WithQuickUnlockOff(vaultPath, false).QuickUnlockOff;
+        var choices = settings.WithQuickUnlock(Identity(home, vaultPath), null).QuickUnlock;
 
-        if (held.Count == settings.AccountVaults.Count && chosen == settings.Vault && off.Count == settings.QuickUnlockOff.Count)
+        if (held.Count == settings.AccountVaults.Count && chosen == settings.Vault && choices.Count == settings.QuickUnlock.Count)
         {
             return recentWritten;
         }
 
-        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlockOff = off }) && recentWritten;
+        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlock = choices }) && recentWritten;
     }
 
     /// <summary>
@@ -72,6 +73,7 @@ public static class RememberedVaults
         var recentWritten = !recent.Any(vault => ChosenVault.Same(vault.Path, from)) || RecentVaults.Save(recentPath, moved);
 
         var settingsPath = KeypasteHome.SettingsPath(home);
+        using var turn = AppSettings.Writing.EnterScope();
 
         if (!AppSettings.TryLoad(settingsPath, out var settings))
         {
@@ -84,14 +86,30 @@ public static class RememberedVaults
             .Select(path => ChosenVault.Same(path, from) ? full : path)];
         var chosen = ChosenVault.Same(settings.Vault, from) ? full : settings.Vault;
 
-        var off = settings.WithQuickUnlockOffMoved(from, full).QuickUnlockOff;
+        var choices = settings.WithQuickUnlockMoved(Identity(home, from), Identity(home, full)).QuickUnlock;
 
         if (held.SequenceEqual(settings.AccountVaults, StringComparer.Ordinal) && chosen == settings.Vault
-            && off.SequenceEqual(settings.QuickUnlockOff, StringComparer.Ordinal))
+            && choices.SequenceEqual(settings.QuickUnlock))
         {
             return recentWritten;
         }
 
-        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlockOff = off }) && recentWritten;
+        return AppSettings.Save(settingsPath, settings with { AccountVaults = held, Vault = chosen, QuickUnlock = choices }) && recentWritten;
     }
+
+    /// <summary>Forgets what was chosen for a vault's quick unlock alone, so it is off and may be suggested again.</summary>
+    /// <param name="home">From <see cref="KeypasteHome.Resolve"/>.</param>
+    /// <param name="vault">The vault.</param>
+    internal static void ForgetQuickUnlock(string home, VaultIdentity vault)
+    {
+        var settingsPath = KeypasteHome.SettingsPath(home);
+        using var turn = AppSettings.Writing.EnterScope();
+
+        if (AppSettings.TryLoad(settingsPath, out var settings) && settings.QuickUnlockChoiceFor(vault) is not null)
+        {
+            AppSettings.Save(settingsPath, settings.WithQuickUnlock(vault, null));
+        }
+    }
+
+    private static VaultIdentity Identity(string? home, string vaultPath) => VaultIdentity.Of(KeypasteHome.Resolve(home), vaultPath);
 }

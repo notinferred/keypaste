@@ -101,8 +101,9 @@ public sealed record AppSettings
     internal const string RetiredSearchSectionName = Upgrades.AppSettingsUpgrade.SearchSectionName;
 
     internal const string AccountVaultPathKey = "path";
-    internal const string QuickUnlockOffSectionName = "quick_unlock_off";
-    internal const string QuickUnlockOffVaultKey = "vault";
+    internal const string QuickUnlockSectionName = "quick_unlock";
+    internal const string QuickUnlockOnKey = "on";
+    internal const string QuickUnlockOffKey = "off";
     internal const string HiddenSuggestionSectionName = "hidden_suggestion";
     internal const string HiddenSuggestionKindKey = "kind";
     internal const string UpdatesSectionName = "updates";
@@ -150,7 +151,8 @@ public sealed record AppSettings
     private const string _vaultComment = "the vault agents and the CLI use without --vault";
     private const string _accountVaultComment = "a vault the local account holds";
     private const string _hiddenSuggestionComment = "a suggestion hidden in the desktop app";
-    private const string _quickUnlockOffComment = "a vault whose Windows Hello or Touch ID the person turned off; only Settings turns it on again";
+    private const string _quickUnlockOnComment = "the vaults Settings turned Windows Hello or Touch ID on for, on this computer; one not listed is off";
+    private const string _quickUnlockOffComment = "the vaults Settings turned it off for, so it isn't suggested again";
     private const string _searchShortcutComment = "the keys that bring keypaste forward to search from any app, or off";
 
     private static readonly string[] _knownKeys = [IdleTimeoutKey, RetiredThemeKey, Upgrades.AppSettingsUpgrade.LockWhenMinimizedKey, StayInTrayKey, VaultKey, CrashReportsKey, EarlierCrashReportsKey, TermsKey];
@@ -236,9 +238,12 @@ public sealed record AppSettings
     /// <remarks>One <c>[[account_vault]]</c> section each, since a section's line cannot hold several paths. Nothing in it is an authorization.</remarks>
     public IReadOnlyList<string> AccountVaults { get; init; } = [];
 
-    /// <summary>The vaults whose Windows Hello or Touch ID the person turned off in Settings, each a full path, so a password unlock never offers it again.</summary>
-    /// <remarks>One <c>[[quick_unlock_off]]</c> section each; only turning it on in Settings removes a vault.</remarks>
-    public IReadOnlyList<string> QuickUnlockOff { get; init; } = [];
+    /// <summary>What the person chose for Windows Hello or Touch ID, for each vault they turned it on or off for on this computer; any other vault's is off.</summary>
+    /// <remarks>
+    /// One <c>[[quick_unlock]]</c> section holds them all, each vault by its key, since a file holds few sections and a line only so many paths. The
+    /// vault's own file holds none of it, and the key is this home's alone, so turning it on reaches no other computer.
+    /// </remarks>
+    public IReadOnlyList<QuickUnlockChoice> QuickUnlock { get; init; } = [];
 
     /// <summary>The kinds of suggestion the person hid from the desktop's Suggestions, each once; a kind this version doesn't know is among them.</summary>
     /// <remarks>One <c>[[hidden_suggestion]]</c> section each. Saving adds sections and never drops or changes one, since a line is hidden for good.</remarks>
@@ -326,38 +331,35 @@ public sealed record AppSettings
         init => _hideRevealedSeconds = Math.Clamp(value, MinimumExposureSeconds, MaximumHideRevealedSeconds);
     }
 
-    /// <summary>Whether the person turned Windows Hello or Touch ID off for <paramref name="vault"/>.</summary>
+    /// <summary>Whether the person turned Windows Hello or Touch ID on for <paramref name="vault"/> on this computer, off, or neither, which is null and as good as off.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public bool QuickUnlockIsOff(string vault)
+    public bool? QuickUnlockChoiceFor(VaultIdentity vault)
     {
         ArgumentNullException.ThrowIfNull(vault);
-        return QuickUnlockOff.Any(off => ChosenVault.Same(off, vault));
+        return QuickUnlock.FirstOrDefault(choice => string.Equals(choice.Key, vault.Key, StringComparison.Ordinal))?.On;
     }
 
-    /// <summary>These preferences with Windows Hello or Touch ID turned off for <paramref name="vault"/>, or on again.</summary>
+    /// <summary>These preferences with Windows Hello or Touch ID turned on or off for <paramref name="vault"/>, or with no choice kept for it.</summary>
+    /// <param name="vault">The vault.</param>
+    /// <param name="on">What the person chose, or null to forget the vault.</param>
     /// <exception cref="ArgumentNullException"><paramref name="vault"/> is null.</exception>
-    public AppSettings WithQuickUnlockOff(string vault, bool off)
+    public AppSettings WithQuickUnlock(VaultIdentity vault, bool? on)
     {
         ArgumentNullException.ThrowIfNull(vault);
-        List<string> kept = [.. QuickUnlockOff.Where(known => !ChosenVault.Same(known, vault))];
+        List<QuickUnlockChoice> kept = [.. QuickUnlock.Where(known => !string.Equals(known.Key, vault.Key, StringComparison.Ordinal))];
 
-        if (off)
+        if (on is { } chosen)
         {
-            kept.Add(Path.GetFullPath(vault));
+            kept.Add(new QuickUnlockChoice(vault.Key, chosen));
         }
 
-        return this with { QuickUnlockOff = kept };
+        return this with { QuickUnlock = kept };
     }
 
-    /// <summary>These preferences with a quick unlock turned off for <paramref name="from"/> turned off for <paramref name="to"/> instead, as a vault found elsewhere keeps it.</summary>
+    /// <summary>These preferences with what was chosen for <paramref name="from"/> kept for <paramref name="to"/> instead, as a vault found elsewhere keeps it.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="from"/> or <paramref name="to"/> is null.</exception>
-    public AppSettings WithQuickUnlockOffMoved(string from, string to)
-    {
-        ArgumentNullException.ThrowIfNull(from);
-        ArgumentNullException.ThrowIfNull(to);
-
-        return QuickUnlockIsOff(from) ? WithQuickUnlockOff(from, false).WithQuickUnlockOff(to, true) : this;
-    }
+    public AppSettings WithQuickUnlockMoved(VaultIdentity from, VaultIdentity to) =>
+        QuickUnlockChoiceFor(from) is { } on ? WithQuickUnlock(from, null).WithQuickUnlock(to, on) : this;
 
     /// <summary>Reads the preferences.</summary>
     /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
@@ -540,19 +542,17 @@ public sealed record AppSettings
             settings = settings with { AccountVaults = held };
         }
 
-        List<string> off = [];
+        // A vault in both lists is off, and what isn't a vault's key says nothing about the rest.
+        var off = QuickUnlockKeysIn(document, QuickUnlockOffKey);
+        List<QuickUnlockChoice> choices =
+        [
+            .. QuickUnlockKeysIn(document, QuickUnlockOnKey).Except(off, StringComparer.Ordinal).Select(key => new QuickUnlockChoice(key, true)),
+            .. off.Select(key => new QuickUnlockChoice(key, false)),
+        ];
 
-        foreach (var table in document.Tables.Where(IsQuickUnlockOffSection))
+        if (choices.Count > 0)
         {
-            if (TextOf(table, QuickUnlockOffVaultKey) is { } written && ChosenVault.FullPath(written) is { } vault && !off.Exists(known => ChosenVault.Same(known, vault)))
-            {
-                off.Add(vault);
-            }
-        }
-
-        if (off.Count > 0)
-        {
-            settings = settings with { QuickUnlockOff = off };
+            settings = settings with { QuickUnlock = choices };
         }
 
         if (HiddenSuggestionsIn(document) is { Count: > 0 } hidden)
@@ -562,6 +562,10 @@ public sealed record AppSettings
 
         return true;
     }
+
+    /// <summary>Held by whoever in this process reads the file to write it back changed, so two changes made at once are both kept.</summary>
+    /// <remarks>Another process, such as the <c>keypaste</c> command beside the app, takes no turn, and the last to write wins.</remarks>
+    public static Lock Writing { get; } = new();
 
     /// <summary>Writes the preferences, keeping every other key and section the file holds.</summary>
     /// <param name="path">The file, from <see cref="KeypasteHome.SettingsPath"/>.</param>
@@ -850,9 +854,19 @@ public sealed record AppSettings
                 writer.BlankLine().Table(AccountVaultSectionName).Text(AccountVaultPathKey, RecentVaults.Portable(vault), _accountVaultComment);
             }
 
-            foreach (var vault in settings.QuickUnlockOff.Where(CanRecord))
+            List<TomlPair> keptAnswers = [.. existing.Tables.Where(IsQuickUnlockSection).SelectMany(table => table.Pairs)
+                .Where(pair => pair.Key is not (QuickUnlockOnKey or QuickUnlockOffKey)).DistinctBy(pair => pair.Key, StringComparer.Ordinal)];
+
+            if (settings.QuickUnlock.Count > 0 || keptAnswers.Count > 0)
             {
-                writer.BlankLine().Table(QuickUnlockOffSectionName).Text(QuickUnlockOffVaultKey, RecentVaults.Portable(vault), _quickUnlockOffComment);
+                writer.BlankLine().Table(QuickUnlockSectionName);
+                WriteQuickUnlock(writer, QuickUnlockOnKey, settings.QuickUnlock.Where(choice => choice.On), _quickUnlockOnComment);
+                WriteQuickUnlock(writer, QuickUnlockOffKey, settings.QuickUnlock.Where(choice => !choice.On), _quickUnlockOffComment);
+
+                if (!TryWrite(writer, keptAnswers))
+                {
+                    return false;
+                }
             }
 
             foreach (var kind in settings.HiddenSuggestions.Except(HiddenSuggestionsIn(existing), StringComparer.Ordinal).Where(kind => writer.CanWrite(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment)))
@@ -860,7 +874,7 @@ public sealed record AppSettings
                 writer.BlankLine().Table(HiddenSuggestionSectionName).Text(HiddenSuggestionKindKey, kind, _hiddenSuggestionComment);
             }
 
-            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockOffSection(other)))
+            foreach (var table in existing.Tables.Where(other => !ReferenceEquals(other, section) && !ReferenceEquals(other, generator) && !ReferenceEquals(other, window) && !ReferenceEquals(other, log) && !ReferenceEquals(other, recommendations) && !ReferenceEquals(other, appearance) && !ReferenceEquals(other, shortcut) && !ReferenceEquals(other, updates) && !ReferenceEquals(other, tray) && !ReferenceEquals(other, screen) && !ReferenceEquals(other, internet) && !ReferenceEquals(other, protection) && !ReferenceEquals(other, searches) && !IsAccountVaultSection(other) && !IsRetiredKindsUsedSection(other) && !IsQuickUnlockSection(other)))
             {
                 var kept = table.Pairs.Where(pair => !IsRetiredNotice(table, pair)).ToList();
 
@@ -1005,7 +1019,21 @@ public sealed record AppSettings
 
     private static bool IsAccountVaultSection(TomlTable table) => string.Equals(table.Name, AccountVaultSectionName, StringComparison.Ordinal);
 
-    private static bool IsQuickUnlockOffSection(TomlTable table) => string.Equals(table.Name, QuickUnlockOffSectionName, StringComparison.Ordinal);
+    private static List<string> QuickUnlockKeysIn(TomlDocument document, string list) =>
+        [.. document.Tables.Where(IsQuickUnlockSection)
+            .SelectMany(table => (TextOf(table, list) ?? string.Empty).Split(' '))
+            .Where(key => key.Length == VaultIdentity.KeyLength && key.All(char.IsAsciiHexDigitLower))
+            .Distinct(StringComparer.Ordinal)];
+
+    private static void WriteQuickUnlock(TomlWriter writer, string list, IEnumerable<QuickUnlockChoice> choices, string comment)
+    {
+        if (string.Join(' ', choices.Select(choice => choice.Key)) is { Length: > 0 } keys)
+        {
+            writer.Text(list, keys, comment);
+        }
+    }
+
+    private static bool IsQuickUnlockSection(TomlTable table) => string.Equals(table.Name, QuickUnlockSectionName, StringComparison.Ordinal);
 
     private static List<string> HiddenSuggestionsIn(TomlDocument document) =>
     [

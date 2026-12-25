@@ -173,6 +173,7 @@ public sealed class UnlockFocusTests
         fixture.RememberSelf();
         var keys = new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName);
         using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start), home: fixture.Home, quickUnlock: keys);
+        session.TurnedOnEarlier(fixture.Path_);
 
         using (var first = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { }))
         {

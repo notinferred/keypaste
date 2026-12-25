@@ -103,7 +103,7 @@ public sealed class SuggestionsViewModelTests
 
         await fixture.Row(SetUpKind.QuickUnlock).ActCommand.ExecuteAsync(null);
 
-        Assert.True(fixture.Session.KeepsQuickUnlock);
+        Assert.True(fixture.Session.CanResume(fixture.Session.VaultPath));
         Assert.DoesNotContain(SetUpKind.QuickUnlock, fixture.Kinds);
         Assert.Equal("4", fixture.Shell.FootPlaces[0].Count);
 

@@ -42,6 +42,7 @@ public static class ChosenVault
         ArgumentException.ThrowIfNullOrEmpty(vaultPath);
 
         var path = KeypasteHome.SettingsPath(home);
+        using var turn = AppSettings.Writing.EnterScope();
 
         if (!AppSettings.TryLoad(path, out var settings))
         {

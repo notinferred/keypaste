@@ -302,13 +302,14 @@ internal static partial class ScreenDrawing
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(demo.Home), [new Core.Recent.RecentVault(path, AppClock.Start)]);
         var session = new AppVaultSession(CheapKeyDerivation.Policy, clock, home: demo.Home, quickUnlock: new FakeQuickUnlockKeys(MachineQuickUnlock.TouchIdName));
         owned.Add(session);
+        session.TurnedOnEarlier(path);
 
         using (var master = TempVault.Secret(_master))
         {
             Assert.Equal(UnlockOutcome.Opened, session.TryUnlock(path, master.Value));
         }
 
-        Assert.True(session.KeepsQuickUnlock);
+        Assert.True(session.CanResume(session.VaultPath));
         session.Lock(VaultLockReason.Manual);
         var unlock = new UnlockViewModel(session, demo.Home, new FakeVaultFilePicker(), () => { }, lockedBy: VaultLockReason.Manual);
         owned.Add(unlock);

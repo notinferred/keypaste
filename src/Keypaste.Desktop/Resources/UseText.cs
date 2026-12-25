@@ -286,6 +286,9 @@ internal static class UseText
     /// <summary>What a suggestion offers of an AI tool, by its own name: "Let Claude Code ask for secrets".</summary>
     internal static string LetAsk(string tool) => string.Format(CultureInfo.CurrentCulture, Strings.LetValueAskForSecrets, tool);
 
+    /// <summary>"keypaste couldn't save that Touch ID is off, so it asks again after your next password", and what to do.</summary>
+    internal static string NotTurnedOff(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueIsStillOnForYourNextPasswordUnlock, name);
+
     /// <summary>"Touch ID wasn't turned on".</summary>
     internal static string NotTurnedOn(string name) => string.Format(CultureInfo.CurrentCulture, Strings.ValueWasntTurnedOn, name);
 

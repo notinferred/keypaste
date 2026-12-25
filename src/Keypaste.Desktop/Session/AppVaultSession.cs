@@ -949,7 +949,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <para>
     /// The session stays locked meanwhile and raises nothing, so the vault opens once, for the window, agents, terminals and browsers
     /// together, and a request waiting for the unlock is not decided while the system's prompt has the person's attention (THREATS T-44).
-    /// Nothing is asked, and it opens at once, where the person turned the quick unlock off for this vault or the computer can't ask.
+    /// Nothing is asked, and it opens at once, unless the person turned the quick unlock on for this vault here and the computer can ask.
     /// </para>
     /// <para>
     /// Blocks while the person answers, holding no lock of the session's, so any lock ends the wait at once: it wipes the parts and the
@@ -960,7 +960,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     {
         kept = false;
 
-        if (QuickUnlock is not { } copies || IsQuickUnlockOff(opened.Path))
+        if (QuickUnlock is not { } copies || !QuickUnlockIsOn(opened.Path))
         {
             return null;
         }
@@ -1123,9 +1123,9 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
         return UnlockOutcome.LockedMeanwhile;
     }
 
-    /// <summary>Whether the vault at <paramref name="path"/> has a quick unlock copy, so <see cref="TryResume"/> can open it.</summary>
+    /// <summary>Whether the vault at <paramref name="path"/> has a quick unlock copy and its quick unlock is on, so <see cref="TryResume"/> can open it.</summary>
     internal bool CanResume(string? path) =>
-        QuickUnlock is { } copies && !string.IsNullOrEmpty(path) && copies.Has(VaultIdentity.Of(_home, path));
+        QuickUnlock is { } copies && !string.IsNullOrEmpty(path) && copies.Has(VaultIdentity.Of(_home, path)) && QuickUnlockIsOn(path);
 
     /// <summary>Opens a locked vault again from its quick unlock copy, once the person answers Windows Hello or Touch ID.</summary>
     /// <param name="path">The <c>.kdbx</c> file.</param>
@@ -1175,7 +1175,7 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
             return UnlockOutcome.NotAKdbx;
         }
 
-        if (QuickUnlock is not { } copies || !copies.Has(VaultIdentity.Of(_home, path)))
+        if (QuickUnlock is not { } copies || !CanResume(path))
         {
             LastQuickUnlock = QuickUnlockOutcome.None;
             return UnlockOutcome.QuickUnlockRefused;
@@ -1243,9 +1243,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
     /// <summary>
     /// Asks the person through Windows Hello or Touch ID to keep the open vault's key parts sealed, as Settings turns it on and as
-    /// <see cref="AskToKeep"/> does before a vault opens, and forgets an earlier off once they are kept.
+    /// <see cref="AskToKeep"/> does before a vault opens, and saves that it is on for this vault here once they are kept.
     /// </summary>
-    /// <returns>What came of it; <see cref="QuickUnlockOutcome.Unavailable"/> where the app offers no quick unlock.</returns>
+    /// <returns>
+    /// What came of it; <see cref="QuickUnlockOutcome.Unavailable"/> where the app offers no quick unlock, and
+    /// <see cref="QuickUnlockOutcome.Failed"/>, with nothing kept, where the choice can't be saved.
+    /// </returns>
     /// <remarks>
     /// Blocks while the person answers, so it runs off the UI thread. A lock that forces the full unlock while the person
     /// is being asked leaves nothing kept, because the vault is forgotten after its parts were read.
@@ -1293,7 +1296,12 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
 
         if (outcome == QuickUnlockOutcome.Done)
         {
-            RememberQuickUnlockOff(off: false);
+            if (!SaveQuickUnlock(vault.Path, on: true))
+            {
+                copies.Forget(identity);
+                return QuickUnlockOutcome.Failed;
+            }
+
             QuickUnlockChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -1303,42 +1311,52 @@ internal sealed class AppVaultSession : IDisposable, IIdleWatched, IWatchedVault
     /// <summary>Raised, on the thread that made the change, once the person turns quick unlock on or off for the open vault.</summary>
     internal event EventHandler? QuickUnlockChanged;
 
-    /// <summary>Whether quick unlock is neither on for the open vault nor turned off for it by the person.</summary>
-    internal bool HasNoQuickUnlockChoice => VaultPath is { } path && !KeepsQuickUnlock && !IsQuickUnlockOff(path);
+    /// <summary>Whether the person has turned quick unlock neither on nor off for the open vault on this computer; false where the settings can't be read.</summary>
+    internal bool HasNoQuickUnlockChoice => VaultPath is { } path && TryReadQuickUnlock(path, out var choice) && choice is null;
 
-    /// <summary>Whether the open vault has a quick unlock copy, so Windows Hello or Touch ID opens it after a lock that allows it.</summary>
-    internal bool KeepsQuickUnlock => CanResume(VaultPath);
+    /// <summary>Whether quick unlock is on for the open vault on this computer, whether or not a copy is kept now.</summary>
+    internal bool UsesQuickUnlock => QuickUnlock is not null && VaultPath is { } path && QuickUnlockIsOn(path);
 
-    /// <summary>Whether the person turned Windows Hello or Touch ID off for the vault at <paramref name="path"/>, so a password unlock does not ask to keep it.</summary>
-    private bool IsQuickUnlockOff(string path) =>
-        AppSettings.TryLoad(KeypasteHome.SettingsPath(_home), out var settings) && settings.QuickUnlockIsOff(path);
+    /// <summary>Whether the person turned Windows Hello or Touch ID on for the vault at <paramref name="path"/> on this computer. A setting that can't be read is off.</summary>
+    private bool QuickUnlockIsOn(string path) => TryReadQuickUnlock(path, out var choice) && choice == true;
+
+    private bool TryReadQuickUnlock(string path, out bool? choice)
+    {
+        var read = AppSettings.TryLoad(KeypasteHome.SettingsPath(_home), out var settings);
+        choice = read ? settings.QuickUnlockChoiceFor(VaultIdentity.Of(_home, path)) : null;
+        return read;
+    }
 
     /// <summary>
-    /// Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock, and remembers the choice, so a later
-    /// password unlock does not offer it again.
+    /// Drops the open vault's quick unlock copy, so only its full unlock opens it after a lock, and saves the choice, so a later
+    /// password unlock asks nothing and it isn't suggested again.
     /// </summary>
-    internal void StopQuickUnlock()
+    /// <returns>Whether the choice was saved. The copy is gone either way.</returns>
+    internal bool StopQuickUnlock()
     {
         VaultIdentity? identity;
+        string? path;
 
         lock (_gate)
         {
             identity = _claim?.Vault;
+            path = _vault?.Path;
         }
 
         ForgetQuickUnlock(identity);
-        RememberQuickUnlockOff(off: true);
+        var saved = path is not null && SaveQuickUnlock(path, on: false);
         QuickUnlockChanged?.Invoke(this, EventArgs.Empty);
+        return saved;
     }
 
-    private void RememberQuickUnlockOff(bool off)
+    private bool SaveQuickUnlock(string path, bool on)
     {
         var settingsPath = KeypasteHome.SettingsPath(_home);
+        var vault = VaultIdentity.Of(_home, path);
+        using var turn = AppSettings.Writing.EnterScope();
 
-        if (VaultPath is { } path && AppSettings.TryLoad(settingsPath, out var settings) && settings.QuickUnlockIsOff(path) != off)
-        {
-            AppSettings.Save(settingsPath, settings.WithQuickUnlockOff(path, off));
-        }
+        return AppSettings.TryLoad(settingsPath, out var settings)
+            && (settings.QuickUnlockChoiceFor(vault) == on || AppSettings.Save(settingsPath, settings.WithQuickUnlock(vault, on)));
     }
 
     /// <summary>Drops the quick unlock copy of <paramref name="vault"/>, so only its full unlock opens it next.</summary>
