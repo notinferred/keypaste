@@ -1,0 +1,131 @@
+{
+ "candidate": "5a49da70d94b6eb54479a36576d19c6e9115b551",
+ "old": "5a49da70d94b6eb54479a36576d19c6e9115b551",
+ "old_tests": [],
+ "groups": [
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Unit",
+   "name": "core-unit"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Integration",
+   "name": "core-integration"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "Level=Rules",
+   "name": "core-rules"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "candidate",
+   "classes": [],
+   "trait": "",
+   "name": "format",
+   "format": true
+  },
+  {
+   "project": "tests/Keypaste.Cli.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Cli.Tests.ProjectVariableTypesTests",
+    "Keypaste.Cli.Tests.WholeValueTests",
+    "Keypaste.Cli.Tests.NoteReleaseTests",
+    "Keypaste.Cli.Tests.FieldVerbTests",
+    "Keypaste.Cli.Tests.VerbTests",
+    "Keypaste.Cli.Tests.ProjectImportTests",
+    "Keypaste.Cli.Tests.ProjectExportTests"
+   ],
+   "trait": "",
+   "name": "cli"
+  },
+  {
+   "project": "tests/Keypaste.Mcp.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Mcp.Tests.ServerToolsTests",
+    "Keypaste.Mcp.Tests.RunToolTests"
+   ],
+   "trait": "",
+   "name": "mcp"
+  },
+  {
+   "project": "tests/Keypaste.Desktop.Tests",
+   "code": "candidate",
+   "classes": [
+    "Keypaste.Desktop.Tests.ItemKindsTests",
+    "Keypaste.Desktop.Tests.SecretHygieneTests",
+    "Keypaste.Desktop.Tests.Session.OpenVaultsTests",
+    "Keypaste.Desktop.Tests.Session.ProjectsJourneyTests",
+    "Keypaste.Desktop.Tests.Session.SeenTypesAcrossLockTests",
+    "Keypaste.Desktop.Tests.ViewModels.Agents.AgentRulesViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.EditedFieldRowTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.EntryFieldsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.EntryHistoryTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.FieldTypeRowsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.ItemKindTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.KindChangesTests",
+    "Keypaste.Desktop.Tests.ViewModels.Items.NewItemTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.EnvCopyTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ExistingSecretTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ImportCheckTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.NewProjectTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectFilesViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Projects.ProjectTableViewModelTests",
+    "Keypaste.Desktop.Tests.ViewModels.Search.ShownSearchRowsTests",
+    "Keypaste.Desktop.Tests.ViewModels.Security.GuessedTypeFindingTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ProjectVariablesTests",
+    "Keypaste.Desktop.Tests.ViewModels.Shell.ShellViewModelTests",
+    "Keypaste.Desktop.Tests.Views.Cards.CardPlacementTests",
+    "Keypaste.Desktop.Tests.Views.Items.ItemDraftTests",
+    "Keypaste.Desktop.Tests.Views.Items.ItemEditTests",
+    "Keypaste.Desktop.Tests.Views.Items.NewItemSheetTests",
+    "Keypaste.Desktop.Tests.Views.Items.PasteIntoFieldTests",
+    "Keypaste.Desktop.Tests.Views.Projects.CopyAskSheetTests",
+    "Keypaste.Desktop.Tests.Views.Projects.DeleteProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.EnvFilesOnScreenTests",
+    "Keypaste.Desktop.Tests.Views.Projects.EnvironmentChangesTests",
+    "Keypaste.Desktop.Tests.Views.Projects.IgnoredTagTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectSheetsTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectSwitcherTests",
+    "Keypaste.Desktop.Tests.Views.Projects.ProjectTableTests",
+    "Keypaste.Desktop.Tests.Views.Projects.RenameProjectTests",
+    "Keypaste.Desktop.Tests.Views.Projects.TableSecretsTests",
+    "Keypaste.Desktop.Tests.Views.Security.GuessedTypeSheetTests",
+    "Keypaste.Desktop.Tests.Views.Sheets.SheetsInTheSmallestWindowTests"
+   ],
+   "trait": "",
+   "name": "desktop"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "old",
+   "old": "f8372f19281de4d79c7f83e98210ffa2cfc66a8e",
+   "classes": [
+    "Keypaste.Core.Tests.NotSecretKeyTests",
+    "Keypaste.Core.Tests.NotSecretKeyMergeTests"
+   ],
+   "trait": "",
+   "name": "broken-a"
+  },
+  {
+   "project": "tests/Keypaste.Core.Tests",
+   "code": "old",
+   "old": "41ed895743f41f13079d57883444914204f594f9",
+   "classes": [
+    "Keypaste.Core.Tests.NotSecretKeyTests",
+    "Keypaste.Core.Tests.NotSecretKeyMergeTests"
+   ],
+   "trait": "",
+   "name": "broken-b"
+  }
+ ]
+}
