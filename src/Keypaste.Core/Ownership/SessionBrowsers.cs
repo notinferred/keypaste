@@ -999,7 +999,7 @@ public sealed class SessionBrowsers : IBrowserRequests
         }
 
         var origin = top is null ? lookup.Page.ToString() : $"{lookup.Page} in a sign-in frame on {top}";
-        var line = RequestRecords.Browser(browser, pairing.Id, BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, $"listed {names.Count} login(s) by name, no password, on {origin}", _lifetime.Id, _vault.Key);
+        var line = RequestRecords.Browser(browser, pairing.Id, BrowserAct.List, AuditDecision.Granted, AuditMethod.Exposure, $"listed {names.Count} login(s) by name, marking those with a one-time code, no password, on {origin}", _lifetime.Id, _vault.Key);
         return _recorder.Recorded(reply, line);
     }
 
@@ -2273,7 +2273,7 @@ public sealed class SessionBrowsers : IBrowserRequests
 
         var vault = named ? VaultName : string.Empty;
 
-        return [.. read.Candidates.Select(item => new BrowserLoginName(item.Name.Uuid!, Sanitized(item.Name.Title), Sanitized(item.Username)) { Vault = vault })];
+        return [.. read.Candidates.Select(item => new BrowserLoginName(item.Name.Uuid!, Sanitized(item.Name.Title), Sanitized(item.Username)) { Vault = vault, HasCode = item.MayHoldCode })];
     }
 
     /// <summary>Whether this vault holds an item of that UUID the page matches, offered or kept out, with the page's match it read.</summary>

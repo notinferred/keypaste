@@ -413,7 +413,7 @@ internal sealed class Relay : IAsyncDisposable
         switch (reply)
         {
             case { Outcome: BrowserOutcome.Done }:
-                return Sealed(GetLogins, replyNonce, writer => WriteNames(writer, reply, page.Paired.Id));
+                return Sealed(GetLogins, replyNonce, writer => WriteNames(writer, reply, page.Paired.Id, Decides(BrowserFeatures.Codes)));
             case { Outcome: BrowserOutcome.NotPaired }:
                 _paired = null;
                 return Error(GetLogins, ExtensionError.AssociationFailed);
@@ -1210,7 +1210,7 @@ internal sealed class Relay : IAsyncDisposable
     /// A page's list as KeePassXC lists logins, each with its username, title and UUID, an empty password and, while several vaults
     /// are open, its vault; then the open vaults that are locked, the page's site and the warning the list shows before a pick, if there is one.
     /// </summary>
-    private static void WriteNames(Utf8JsonWriter writer, BrowserListReply reply, string pairing)
+    private static void WriteNames(Utf8JsonWriter writer, BrowserListReply reply, string pairing, bool marksCodes)
     {
         writer.WriteNumber("count", reply.Names.Count);
         writer.WriteStartArray("entries");
@@ -1223,6 +1223,13 @@ internal sealed class Relay : IAsyncDisposable
             writer.WriteString("password", string.Empty);
             writer.WriteString("uuid", name.Uuid);
             writer.WriteString("vault", name.Vault);
+
+            // Left out when the owner doesn't say, which is not the same as none.
+            if (marksCodes)
+            {
+                writer.WriteString("hasCode", name.HasCode ? True : False);
+            }
+
             writer.WriteEndObject();
         }
 

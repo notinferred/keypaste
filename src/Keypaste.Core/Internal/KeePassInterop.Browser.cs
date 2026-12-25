@@ -91,6 +91,7 @@ internal sealed partial class KeePassInterop
                 Narrowing = narrowing,
                 DeniedHosts = DeniedHostsOf(entry.CustomData.Get(_keePassXcBrowserSettings)),
                 AnyPageOnDomain = entry.CustomData.Get(_anyPageOnDomain) == "true",
+                MayHoldCode = MayHoldTotp(entry) || StoredLayout(entry).Exists(field => field.Type == FieldType.OneTimeCode && entry.Strings.Get(field.Name) is { IsEmpty: false }),
                 IsDraft = entry.CustomData.Get(_browserDraft) == "true",
             });
         }

@@ -206,7 +206,7 @@ What keypaste holds to under the [laws](#security-laws), and what it can't preve
 
 **Limits**
 
-- Whoever holds a pairing's key can list the login titles of any site it names, and get any login listed there by claiming a pick on that site. Anything that can start keypaste as the browser can put a pairing confirmation in front of you at any time, with a code that differs from your browser's [T-48] [T-50] [T-59].
+- Whoever holds a pairing's key can list the login titles of any site it names, in the next extension with which of them keep a one-time code, and get any login listed there by claiming a pick on that site. Anything that can start keypaste as the browser can put a pairing confirmation in front of you at any time, with a code that differs from your browser's [T-48] [T-50] [T-59].
 - A filled password belongs to the page and the extension, whose scripts or updates can send it anywhere [T-60].
 - A page that fools you into picking from a list it didn't tamper with, or a compromised page of the site itself, gets the login picked on it. Whoever controls a subdomain of an item's site has its login listed there [T-58] [T-59].
 - Next extension: for two minutes after a fill, any page of the item's site gets the part left with one click on the key icon and no list. That it is the same tab is the extension's word, which keypaste can't check [T-59].

@@ -150,8 +150,10 @@ internal sealed partial class KeePassInterop
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return Locate(name) is { } found && Totp.TotpSpec.MayHold(field => found.Entry.Strings.Get(field) is { IsEmpty: false });
+        return Locate(name) is { } found && MayHoldTotp(found.Entry);
     }
+
+    private static bool MayHoldTotp(PwEntry entry) => Totp.TotpSpec.MayHold(field => entry.Strings.Get(field) is { IsEmpty: false });
 
     /// <summary>
     /// The Auto-Type settings of the one entry with this name and of each group above it, as KeePass 2 and KeePassXC

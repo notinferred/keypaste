@@ -160,7 +160,7 @@ public sealed class ApproverBrowserProtocolTests
         var list = new BrowserListReply(BrowserOutcome.Done, string.Empty)
         {
             Site = "github.com",
-            Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada") { Vault = "Personal" }],
+            Names = [new BrowserLoginName("0123456789abcdef0123456789abcdef", "GitHub", "ada") { Vault = "Personal", HasCode = true }, new BrowserLoginName("fedcba9876543210fedcba9876543210", "GitHub work", "ada") { Vault = "Personal" }],
             LockedVaults = ["Acme"],
             Warning = "This page's connection is not secure.",
         };

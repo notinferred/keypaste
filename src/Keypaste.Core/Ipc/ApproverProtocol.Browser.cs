@@ -315,12 +315,13 @@ public static partial class ApproverProtocol
                     || !TryString(row, "uuid", out var uuid)
                     || !TryString(row, "title", out var title)
                     || !TryString(row, "username", out var username)
-                    || !TryString(row, "vault", out var vaultName))
+                    || !TryString(row, "vault", out var vaultName)
+                    || !TryHasCode(row, out var hasCode))
                 {
                     return false;
                 }
 
-                names.Add(new BrowserLoginName(uuid, title, username) { Vault = vaultName });
+                names.Add(new BrowserLoginName(uuid, title, username) { Vault = vaultName, HasCode = hasCode });
             }
 
             reply = new BrowserListReply(outcome, reason) { Site = site, Warning = warning, LockedVaults = locked, Names = names };
@@ -415,6 +416,14 @@ public static partial class ApproverProtocol
         continued = false;
 
         return !root.TryGetProperty("continued", out _) || TryBoolean(root, "continued", out continued);
+    }
+
+    /// <summary>Whether a listed login has a one-time code: false when the row leaves it out.</summary>
+    private static bool TryHasCode(JsonElement row, out bool hasCode)
+    {
+        hasCode = false;
+
+        return !row.TryGetProperty("code", out _) || TryBoolean(row, "code", out hasCode);
     }
 
     /// <summary>Where and for how long a fill may be continued: neither from an owner before continuations, and a site, a host name of at most 253 characters, only with a time.</summary>

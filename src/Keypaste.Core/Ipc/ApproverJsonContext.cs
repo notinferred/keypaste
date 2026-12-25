@@ -784,6 +784,7 @@ internal sealed class BrowserLoginNameRow(BrowserLoginName name)
     public string Title => name.Title;
     public string Username => name.Username;
     public string Vault => name.Vault;
+    public bool? Code => name.HasCode ? true : null;
 }
 
 internal sealed class BrowserFillReplyFrame(BrowserFillReply reply)

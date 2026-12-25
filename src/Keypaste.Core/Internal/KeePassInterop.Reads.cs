@@ -660,7 +660,7 @@ internal sealed partial class KeePassInterop
         List<string> fields =
         [
             .. _standardFields.Where(field => entry.Strings.Get(field.Value) is { IsEmpty: false }).Select(field => field.Key),
-            .. Totp.TotpSpec.MayHold(source => entry.Strings.Get(source) is { IsEmpty: false }) ? [CredentialFields.Totp] : Array.Empty<string>(),
+            .. MayHoldTotp(entry) ? [CredentialFields.Totp] : Array.Empty<string>(),
             .. entry.Strings.Select(field => field.Key)
                 .Where(key => !PwDefs.IsStandardField(key) && CredentialFields.IsAgentCustom(key) && (!types.TryGetValue(key, out var type) || FieldRelease.Reaches(type)))
                 .Order(StringComparer.Ordinal),

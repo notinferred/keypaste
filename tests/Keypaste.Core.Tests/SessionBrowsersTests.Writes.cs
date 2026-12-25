@@ -1456,6 +1456,52 @@ public sealed partial class SessionBrowsersTests
         Assert.Equal(outcome == BrowserOutcome.Done ? 2 : 1, _vault.ReadEntries().Count);
     }
 
+    [Theory]
+    [InlineData(FieldType.OneTimeCode, _base32Secret, true)]
+    [InlineData(FieldType.OneTimeCode, "", false)]
+    [InlineData(FieldType.Secret, _base32Secret, false)]
+    public async Task A_list_marks_a_login_whose_code_is_in_a_field_typed_so_as_its_code_fill_finds_it(FieldType type, string value, bool marked)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "pw", "https://shop.example");
+        _vault.SetFields(_vault.EntryNameOf(shop.ToUpperInvariant())!, [new FieldWrite("Site code", value, true, type)]);
+        _vault.Save();
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+
+        var listed = await link.ListAsync(List("https://shop.example/login"), Token);
+        var code = await link.CodeAsync(Code("https://shop.example/login", shop), Token);
+
+        Assert.Equal(marked, Assert.Single(listed!.Names).HasCode);
+        Assert.Equal(marked ? BrowserOutcome.Done : BrowserOutcome.Refused, code!.Outcome);
+    }
+
+    [Theory]
+    [InlineData("otp", _base32Secret, true)]
+    [InlineData("otp", "not a seed", true)]
+    [InlineData("otp", "", false)]
+    [InlineData("TOTP Seed", _base32Secret, true)]
+    [InlineData("TimeOtp-Secret-Base32", _base32Secret, true)]
+    [InlineData("TimeOtp-Secret-Hex", "31323334353637383930", true)]
+    [InlineData("Recovery code", "1234", false)]
+    public async Task A_list_marks_a_login_that_may_have_a_one_time_code_and_says_nothing_of_the_code(string field, string value, bool marked)
+    {
+        var shop = AddLogin("web", "Shop", "dana", "pw", "https://shop.example");
+        var name = _vault.EntryNameOf(shop.ToUpperInvariant())!;
+        _vault.SetFieldsUnchecked(name, [new FieldWrite(field, value, true)]);
+        _vault.Save();
+        AddLogin("web", "Shop plain", "sam", "pw", "https://shop.example");
+        await using var owner = Owner.Start(this);
+        await using var link = await PairedLinkAsync(owner);
+        var before = _log.Lines().Count;
+
+        var listed = await link.ListAsync(List("https://shop.example/login"), Token);
+
+        Assert.Equal([("Shop", marked), ("Shop plain", false)], listed!.Names.Select(login => (login.Title, login.HasCode)).Order());
+        using var code = _vault.ReadTotp(name, out _);
+        Assert.True(marked || code is null);
+        Assert.Contains("marking those with a one-time code", Assert.Single(_log.Lines().Skip(before)).GetProperty("reason").GetString(), StringComparison.Ordinal);
+    }
+
     private static (string?, string?, string?) Field(System.Text.Json.JsonElement line) =>
         (line.GetProperty("args").GetProperty("field").GetString(), line.GetProperty("decision").GetString(), line.GetProperty("method").GetString());
 

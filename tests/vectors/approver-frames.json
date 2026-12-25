@@ -285,6 +285,10 @@
       "frame": "{\"v\":3,\"kind\":\"browser-list\",\"outcome\":0,\"reason\":\"\",\"site\":\"github.com\",\"warning\":\"this page is not the item\\u0027s site\",\"locked_vaults\":[\"work\"],\"names\":[{\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"title\":\"GitHub\",\"username\":\"octocat\",\"vault\":\"personal\"}]}"
     },
     {
+      "name": "BrowserListReplyFrame.code",
+      "frame": "{\"v\":3,\"kind\":\"browser-list\",\"outcome\":0,\"reason\":\"\",\"site\":\"github.com\",\"warning\":\"\",\"locked_vaults\":[],\"names\":[{\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\",\"title\":\"GitHub\",\"username\":\"octocat\",\"vault\":\"personal\",\"code\":true}]}"
+    },
+    {
       "name": "BrowserFillReplyFrame",
       "frame": "{\"v\":3,\"kind\":\"browser-release\",\"outcome\":0,\"reason\":\"\",\"logins\":[{\"login\":\"octocat\",\"password\":\"fake-password-4\",\"name\":\"GitHub\",\"uuid\":\"0123456789ABCDEF0123456789ABCDEF\"}],\"continue_site\":\"github.com\",\"continue_seconds\":120}"
     },

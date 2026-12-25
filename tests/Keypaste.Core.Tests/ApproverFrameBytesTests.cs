@@ -414,6 +414,12 @@ public sealed class ApproverFrameBytesTests
                 LockedVaults = ["work"],
                 Warning = "this page is not the item's site",
             })),
+        new("BrowserListReplyFrame.code", typeof(BrowserListReplyFrame), () => ApproverProtocol.Encode(
+            new BrowserListReply(BrowserOutcome.Done, string.Empty)
+            {
+                Site = "github.com",
+                Names = [new BrowserLoginName("0123456789ABCDEF0123456789ABCDEF", "GitHub", "octocat") { Vault = "personal", HasCode = true }],
+            })),
         new("BrowserFillReplyFrame", typeof(BrowserFillReplyFrame), () => ApproverProtocol.Encode(
             new BrowserFillReply(BrowserOutcome.Done, string.Empty)
             {

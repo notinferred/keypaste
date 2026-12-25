@@ -95,6 +95,9 @@ public sealed record BrowserLoginName(string Uuid, string Title, string Username
 {
     /// <summary>The vault holding it, named while several vaults are open; otherwise empty.</summary>
     public string Vault { get; init; } = string.Empty;
+
+    /// <summary>Whether it may have a one-time code, of which nothing else is said; false is certain from an owner that decides <see cref="BrowserFeatures.Codes"/>.</summary>
+    public bool HasCode { get; init; }
 }
 
 /// <summary>The owner's answer to a list: the matching logins' names in every unlocked vault, and the open vaults that are locked.</summary>
@@ -161,11 +164,14 @@ public static class BrowserFeatures
     /// <summary>A new login may come with the email its form held beside the username (<see cref="BrowserSaveRequest.Email"/>).</summary>
     public const string Email = "email";
 
+    /// <summary>A list says which logins have a one-time code (<see cref="BrowserLoginName.HasCode"/>).</summary>
+    public const string Codes = "codes";
+
     /// <summary>The most features an attachment is told.</summary>
     public const int MaximumCount = 16;
 
     /// <summary>Every feature this owner decides.</summary>
-    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email];
+    public static IReadOnlyList<string> All { get; } = [Fill, Continued, Frames, Version, Generator, Saves, Email, Codes];
 }
 
 /// <summary>Asks the vault's owner to fill the one login the person picked in a page's list, under the one pairing the relay checked.</summary>

@@ -975,6 +975,23 @@ public sealed class RelayTests
         Assert.DoesNotContain("Work", (string?)answer.Reply["error"], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_list_says_which_logins_have_a_code_only_when_the_owner_marks_them(bool marks)
+    {
+        await using var rig = await RelayRig.KeyedAsync();
+        rig.Owner.Features = marks ? BrowserFeatures.All : [BrowserFeatures.Fill];
+        rig.Owner.ListReply = new BrowserListReply(BrowserOutcome.Done, string.Empty) { Site = "github.com", Names = [new BrowserLoginName(_uuid, "GitHub", "ada") { HasCode = true }, new BrowserLoginName(_uuid, "GitHub work", "ada")] };
+        await CheckAsync(rig, Key());
+
+        var list = await rig.Browser.RequestAsync("get-logins", new JsonObject { ["url"] = "https://github.com/login" }, Token);
+
+        var entries = list.Message!["entries"]!.AsArray().Select(entry => entry!.AsObject()).ToList();
+        Assert.Equal(marks ? ["true", "false"] : new string?[] { null, null }, entries.Select(entry => (string?)entry["hasCode"]));
+        Assert.All(entries, entry => Assert.Equal(marks, entry.ContainsKey("hasCode")));
+    }
+
     [Fact]
     public async Task A_write_the_owner_refuses_is_error_6()
     {
