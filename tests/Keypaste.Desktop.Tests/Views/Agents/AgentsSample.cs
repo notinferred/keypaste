@@ -53,9 +53,6 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
     /// <summary>What the tools were asked, in order.</summary>
     internal List<string> Asked { get; } = [];
 
-    /// <summary>What decided at the moment a tool got keypaste.</summary>
-    internal LinkedAccess? AtConnect { get; private set; }
-
     public LinkedAccess Current => Access.Current;
 
     public IReadOnlyList<AskedPlace> Places => Access.Places;
@@ -96,31 +93,26 @@ internal sealed class AgentsSample : IAgentAccess, IAgentTools, IDisposable
         }
 
         var client = McpClientCatalog.Find(tool.Id)!;
-        var question = client.OwnQuestion is { } format ? new McpOwnQuestion(format, client.OwnQuestionFile!(Computer)!, IsStopped: false) : null;
         McpClientDetection found = new(
             McpClientPlatform.MacOS,
             Found: true,
             client.Executable is { } command ? new McpClientProgram($"/usr/local/bin/{command}", []) : null,
             client.Executable is null ? client.Configuration!.PathOn(Computer) : null,
-            Problem: null)
-        {
-            OwnQuestion = question,
-        };
+            Problem: null);
         Assert.True(McpServerRegistration.TryCreate(new McpServerCommand("/usr/local/bin/keypaste", [McpServerLocator.BridgeArgument]), McpServerPins.EveryVault, client.Id, [], out var registration, out var error), error);
         Assert.True(McpClientSetup.TryConnect(client, found, registration, link: null, out var plan, out error), error);
-        return Task.FromResult<(ToolPlan?, string?)>((AgentTools.Describe(plan.WithoutClearing(), Computer, question, Run), null));
+        return Task.FromResult<(ToolPlan?, string?)>((AgentTools.Describe(plan.WithoutClearing(), Computer, Run), null));
 
-        Task<ToolSetUp> Run(bool stopsOwnQuestion)
+        Task<string?> Run()
         {
-            Asked.Add(stopsOwnQuestion ? $"connect {tool.Name} and stop its question" : $"connect {tool.Name}");
-            AtConnect = Current;
+            Asked.Add($"connect {tool.Name}");
 
             if (ConnectProblem is null)
             {
                 Set(new ConnectedAgent(tool.Id, tool.Id, AgentPresence.NotLoaded));
             }
 
-            return Task.FromResult(new ToolSetUp(ConnectProblem));
+            return Task.FromResult(ConnectProblem);
         }
     }
 

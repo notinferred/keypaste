@@ -17,7 +17,7 @@ namespace Keypaste.Desktop.Tests.Session;
 [Trait("Level", "UI")]
 public sealed class SaveNoticesTests
 {
-    private static readonly SaveEnd _saved = new("claude-code", "PAYMENTS_KEY", "shopfront dev");
+    private static readonly SaveEnd _saved = new("claude-code", "PAYMENTS_KEY", "shopfront dev", InProject: true);
 
     private readonly ManualClock _clock = new(AppClock.Start);
     private int _opened;
@@ -31,7 +31,8 @@ public sealed class SaveNoticesTests
 
         var window = notices.Shown!;
         Assert.False(window.ShowActivated);
-        Assert.Equal(("Saved PAYMENTS_KEY", "in shopfront dev"), (Text(window, "TitleText"), Text(window, "DetailText")));
+        Assert.Equal(("Saved PAYMENTS_KEY", "in shopfront dev"), (Text(window, "TitleText"), Detail(window)));
+        Assert.Equal(["shopfront"], window.FindControl<WordsText>("DetailText")!.Words!.Where(word => word.IsName).Select(word => word.Text));
         Assert.False(window.FindControl<Button>("Dismiss")!.IsEffectivelyVisible);
         Assert.Equal("Claude Code", ((SaveNoticeViewModel)window.DataContext!).Agent);
         Assert.Equal(Marks.OfTool("claude-code"), window.FindControl<KpIcon>("ToolMark")!.Mark);
@@ -52,7 +53,7 @@ public sealed class SaveNoticesTests
         WindowInput.Drain();
 
         var window = notices.Shown!;
-        Assert.Equal(("PAYMENTS_KEY wasn't saved", "The disk is full."), (Text(window, "TitleText"), Text(window, "DetailText")));
+        Assert.Equal(("PAYMENTS_KEY wasn't saved", "The disk is full."), (Text(window, "TitleText"), Detail(window)));
         _clock.Advance(TimeSpan.FromMinutes(5));
         WindowInput.Drain();
         Assert.Same(window, notices.Shown);
@@ -82,7 +83,7 @@ public sealed class SaveNoticesTests
     });
 
     [Fact]
-    public Task A_lock_takes_away_what_names_a_value_and_one_it_cut_off_names_none() => HeadlessSession.On(() =>
+    public Task A_lock_takes_away_what_was_said_before_it_and_a_save_it_cut_off_says_so() => HeadlessSession.On(() =>
     {
         var notices = Notices();
         notices.Tell(_saved with { Problem = "the disk is full" });
@@ -93,9 +94,7 @@ public sealed class SaveNoticesTests
         WindowInput.Drain();
 
         var said = (SaveNoticeViewModel)notices.Shown!.DataContext!;
-        Assert.Equal("A save didn't finish", said.Title);
-        Assert.DoesNotContain("PAYMENTS_KEY", said.Spoken, StringComparison.Ordinal);
-        Assert.DoesNotContain("shopfront", said.Spoken, StringComparison.Ordinal);
+        Assert.Equal("PAYMENTS_KEY wasn't saved. The vault locked first.", said.Spoken);
         said.DismissCommand.Execute(null);
         WindowInput.Drain();
         Assert.Null(notices.Shown);
@@ -116,6 +115,8 @@ public sealed class SaveNoticesTests
             Assert.True(area.Contains(placed), $"{placed} leaves the screen");
         }
     });
+
+    private static string Detail(Window window) => Core.Agents.Word.Join(window.FindControl<WordsText>("DetailText")!.Words!);
 
     private SaveNotices Notices() => new(_clock, new SharedPromptScreen(_clock), () => _opened++);
 }

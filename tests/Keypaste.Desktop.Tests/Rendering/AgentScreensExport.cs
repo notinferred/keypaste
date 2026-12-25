@@ -67,23 +67,7 @@ public sealed class AgentScreensExport
     public Task Connecting_a_tool_is_drawn_to_files() => Draws(() =>
     {
         Screen("AA1-connect-tools", new AgentsSample(), on => on.Connect());
-        Screen("AA1-connect-see-projects", new AgentsSample(), on => on.Connect().ContinueCommand.Execute(null));
-        Screen("AA1-connect-see-three-projects", new AgentsSample(_others), on => on.Connect().ContinueCommand.Execute(null));
-        Screen("AA1-connect-see-some-projects", new AgentsSample(_others), on => Leave(See(on), "mobile-api"));
-        Screen("AA1-connect-see-all-items", new AgentsSample(), on => See(on).Tiles[0].IsTaken = true);
-        Screen("AA1-connect-see-you-pick", new AgentsSample(), on => Pick(See(on)));
-        Screen("AA1-connect-see-find-item", new AgentsSample(), on =>
-        {
-            var picker = See(on);
-            Pick(picker);
-            picker.Find = "github";
-            picker.Items.Single(row => row.Name == "GitHub recovery codes").Toggle();
-        });
-        Screen("AA1-connect-ask-once", new AgentsSample(), on =>
-        {
-            See(on);
-            on.Screen.Connect!.StopsOwnQuestion = true;
-        });
+        Screen("AA1-connect-command", new AgentsSample(), on => on.Connect().ContinueCommand.Execute(null));
         Screen("AA1-connect-into-a-file", new AgentsSample(), on =>
         {
             on.Connect().Tiles.Single(tile => tile.Name == "Cursor").IsTaken = true;
@@ -96,7 +80,7 @@ public sealed class AgentScreensExport
         });
         Screen("AA1-connect-connected", new AgentsSample(), on =>
         {
-            See(on);
+            on.Connect().ContinueCommand.Execute(null);
             on.Screen.Connect!.ConnectCommand.Execute(null);
         });
         Screen("AA1-connect-another", new AgentsSample(), on =>
@@ -104,7 +88,6 @@ public sealed class AgentScreensExport
             on.Connect().Tiles[^1].IsTaken = true;
             on.Screen.Connect!.ContinueCommand.Execute(null);
         });
-        Screen("AA7-add-and-change-second-tool-see", Made(), on => on.Connect().ContinueCommand.Execute(null));
     });
 
     [Fact]
@@ -192,12 +175,6 @@ public sealed class AgentScreensExport
         new AgentsSample(others).WithClaude(presence).WithDeeds().Keep(Who.AllAgents, "dev", AccessRule.Allow, AccessEnd.AtLock);
 
     private static AgentsSample Claude(params string[] others) => Claude(AgentPresence.InSession, others);
-
-    private static SeenPickerViewModel See(DrawnScreen on)
-    {
-        on.Connect().ContinueCommand.Execute(null);
-        return on.Screen.Connect!.Picker;
-    }
 
     private static SeenPickerViewModel Sees(DrawnScreen on, string choice)
     {

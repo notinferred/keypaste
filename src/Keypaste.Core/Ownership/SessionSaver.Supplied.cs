@@ -38,10 +38,8 @@ public sealed partial class SessionSaver
 
         SaveReply Ended(SaveReply reply, string? problem)
         {
-            var place = said.Target is { } at && targets[at] is var picked && (picked.Member is not null || !request.ForProject)
-                ? picked.Shown.Title
-                : prompt.Place;
-            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, place, problem, !lifetime.IsLive));
+            var item = said.Target is { } at && targets[at] is var picked && (picked.Member is not null || !request.ForProject) ? picked.Shown.Title : null;
+            _ended?.Invoke(new SaveEnd(prompt.Identity.Agent, prompt.Field, item ?? prompt.Place, problem, !lifetime.IsLive, item is null && prompt.ForProject));
             return reply;
         }
 

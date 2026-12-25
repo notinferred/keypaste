@@ -40,13 +40,13 @@
         </Grid>
         <Grid Classes="save-end" ColumnDefinitions="Auto,*">
           <ctl:KpIcon Classes="ok" Icon="check" IsVisible="{Binding Saved}" />
-          <ctl:KpIcon Classes="warn" Icon="alert-triangle" IsVisible="{Binding Failed}" />
+          <ctl:KpIcon Classes="warn" Icon="info" IsVisible="{Binding Failed}" />
           <StackPanel Grid.Column="1">
             <TextBlock Name="TitleText" Classes="save-end-title" Text="{Binding Title}" />
-            <TextBlock Name="DetailText" Classes="claim-line" Text="{Binding Detail}" />
+            <ctl:WordsText x:Name="DetailText" Classes="save-end-detail" Words="{Binding Detail}" />
           </StackPanel>
         </Grid>
-        <UniformGrid Classes="claim-answers" IsVisible="{Binding Failed}">
+        <UniformGrid Classes="claim-answers save-end-answers" IsVisible="{Binding Failed}">
           <Button Name="Dismiss" Classes="answer secondary" Content="{x:Static res:Strings.Dismiss}" Command="{Binding DismissCommand}" />
           <Button Name="OpenKeypaste" Classes="answer primary" Content="{x:Static res:Strings.OpenKeypaste}" Command="{Binding OpenKeypasteCommand}" />
         </UniformGrid>
