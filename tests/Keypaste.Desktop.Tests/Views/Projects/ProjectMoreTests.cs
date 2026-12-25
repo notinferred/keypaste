@@ -89,6 +89,8 @@ public sealed class ProjectMoreTests
         Assert.Contains(saved!, shell.Clipboard.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("made-up-unsaved", shell.Clipboard.Content, StringComparison.Ordinal);
 
+        Assert.Equal(Strings.SavedValuesOnly, shell.Named<ToastBox>("ClipboardToast").Details);
+
         var stays = shell.Shell.Preferences.ClearsCopiedAfter();
         shell.Clock.Advance(stays - TimeSpan.FromSeconds(1));
         await shell.Shell.Clipboard.SettledAsync();

@@ -1,6 +1,7 @@
 using Keypaste.Core;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Resources;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
 using Keypaste.Desktop.ViewModels.Projects;
@@ -68,6 +69,53 @@ public sealed class EnvCopyTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(5));
         await _countdown.SettledAsync();
         Assert.Null(_clipboard.Content);
+    }
+
+    /// <summary>A copy holds what the vault holds, so while the table shows something else in that environment the notice says the copy leaves it out.</summary>
+    [Fact]
+    public async Task The_notice_says_when_unsaved_changes_are_left_out()
+    {
+        using var screen = new EnvSetsViewModel(_session, _countdown);
+        var project = Open(screen);
+
+        Assert.Null(await NoteAsync("dev"));
+
+        project.Table.Type("DATABASE_URL", "dev", "typed-only");
+        Assert.Equal(Strings.SavedValuesOnly, await NoteAsync("dev"));
+        Assert.Contains($"DATABASE_URL={_devValue}\n", _clipboard.Content, StringComparison.Ordinal);
+        Assert.Null(await NoteAsync("prod"));
+
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        await _countdown.SettledAsync();
+        project.Table.Discard();
+        Assert.Null(await NoteAsync("dev"));
+
+        project.Table.RemoveKey(project.Table.Find("REDIS_URL"));
+        Assert.Equal(Strings.SavedValuesOnly, await NoteAsync("dev"));
+        Assert.Null(await NoteAsync("prod"));
+
+        project.Table.Discard();
+        project.Table.AddKey("NEW_KEY");
+        project.Table.NewKey!.ValueFor("prod").TypeOver("typed-only");
+        Assert.Null(await NoteAsync("dev"));
+        Assert.Equal(Strings.SavedValuesOnly, await NoteAsync("prod"));
+
+        await _countdown.CopyAsync("another", "Password");
+        Assert.Null(_countdown.Details);
+
+        async Task<string?> NoteAsync(string environment)
+        {
+            await project.Copy.CopyAsync(environment);
+
+            if (project.Copy.IsConfirmingCopy)
+            {
+                await project.Copy.ConfirmCopyCommand.ExecuteAsync(null);
+            }
+
+            await _countdown.SettledAsync();
+            Assert.True(_countdown.IsCounting);
+            return _countdown.Details;
+        }
     }
 
     [Fact]

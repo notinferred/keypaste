@@ -729,7 +729,7 @@
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
       <!-- What was copied, when the clipboard clears and Clear now (424). -->
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}"
-                    Message="{Binding Clipboard.Message}" Countdown="{Binding Clipboard.Countdown}"
+                    Message="{Binding Clipboard.Message}" Details="{Binding Clipboard.Details}" Countdown="{Binding Clipboard.Countdown}"
                     ActionText="{x:Static res:Strings.ClearNow}" ShowsAction="{Binding Clipboard.IsCounting}"
                     ActionCommand="{Binding Clipboard.ClearNowCommand}" DismissCommand="{Binding Clipboard.DismissCommand}" />
 

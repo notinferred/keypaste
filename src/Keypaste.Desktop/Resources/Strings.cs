@@ -1265,6 +1265,7 @@ public static class Strings
     public static string SavedRulesValue => Manager.GetString("SavedRulesValue", CultureInfo.CurrentUICulture)!;
     public static string SavedSearchChangedInBothCopies => Manager.GetString("SavedSearchChangedInBothCopies", CultureInfo.CurrentUICulture)!;
     public static string SavedSearches => Manager.GetString("SavedSearches", CultureInfo.CurrentUICulture)!;
+    public static string SavedValuesOnly => Manager.GetString("SavedValuesOnly", CultureInfo.CurrentUICulture)!;
     public static string SavedVariablesInValue => Manager.GetString("SavedVariablesInValue", CultureInfo.CurrentUICulture)!;
     public static string Saving => Manager.GetString("Saving", CultureInfo.CurrentUICulture)!;
     public static string Screen => Manager.GetString("Screen", CultureInfo.CurrentUICulture)!;

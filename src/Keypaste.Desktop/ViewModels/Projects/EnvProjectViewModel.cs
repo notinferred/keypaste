@@ -58,7 +58,7 @@ internal sealed partial class EnvProjectViewModel : ObservableObject, IDisposabl
         Table = new ProjectTableViewModel(session, clipboard, name, actions) { EnvironmentMenu = EnvironmentMenu };
         Files = new ProjectFilesViewModel(_connections.Files, Table, picker, actions);
         Agents = new ProjectAgentsViewModel(_connections.Agents, Table, Files);
-        Copy = new EnvCopyMenu(session, clipboard, name, report, _announce);
+        Copy = new EnvCopyMenu(session, clipboard, name, report, _announce, Table.HoldsUnsavedIn);
         Reload();
     }
 

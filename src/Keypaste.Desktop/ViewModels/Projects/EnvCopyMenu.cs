@@ -17,6 +17,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     private readonly ClipboardCountdown _clipboard;
     private readonly Action<string?> _report;
     private readonly Action<string?, ToastTone> _announce;
+    private readonly Func<string, bool> _holdsUnsaved;
 
     private string _copying = string.Empty;
 
@@ -25,18 +26,21 @@ internal sealed partial class EnvCopyMenu : ObservableObject
     /// <param name="project">The project's name, as the vault holds it.</param>
     /// <param name="report">Shows a problem on the screen.</param>
     /// <param name="announce">Shows an outcome as a toast.</param>
+    /// <param name="holdsUnsaved">Whether the table holds changes to an environment that the vault doesn't have, which a copy leaves out.</param>
     internal EnvCopyMenu(
         AppVaultSession session,
         ClipboardCountdown clipboard,
         string project,
         Action<string?> report,
-        Action<string?, ToastTone> announce)
+        Action<string?, ToastTone> announce,
+        Func<string, bool> holdsUnsaved)
     {
         _session = session;
         _clipboard = clipboard;
         Project = project;
         _report = report;
         _announce = announce;
+        _holdsUnsaved = holdsUnsaved;
 
         ConfirmCopyCommand = new AsyncRelayCommand(ConfirmCopyAsync, () => IsConfirmingCopy);
         CancelCopyCommand = new RelayCommand(() => IsConfirmingCopy = false, () => IsConfirmingCopy);
@@ -118,7 +122,7 @@ internal sealed partial class EnvCopyMenu : ObservableObject
 
         _report(null);
         var landed = _clipboard.Landings;
-        await _clipboard.CopyAsync(new string(text.Value), $"{DisplayName}/{EntryNameSanitizer.Sanitize(stage).Text} .env").ConfigureAwait(true);
+        await _clipboard.CopyAsync(new string(text.Value), $"{DisplayName}/{EntryNameSanitizer.Sanitize(stage).Text} .env", note: _holdsUnsaved(stage) ? Strings.SavedValuesOnly : null).ConfigureAwait(true);
 
         // A use of each item a value came from.
         if (_clipboard.Landings > landed)
