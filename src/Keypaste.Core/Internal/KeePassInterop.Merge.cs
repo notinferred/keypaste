@@ -1095,17 +1095,20 @@ internal sealed partial class KeePassInterop
 
                 if (mine.ParentGroup.Uuid.Equals(theirs.ParentGroup.Uuid) && Second(mine.LocationChanged) == Second(theirs.LocationChanged))
                 {
-                    shared = Math.Max(shared, Second(mine.LocationChanged));
+                    // The upgrade dates its move of a .env item to the recycle bin a second after the item's last move.
+                    shared = Math.Max(shared, Second(mine.LocationChanged) - (IsRecycled(mine, _myBin) ? 1 : 0));
                 }
 
                 // Matched without custom data, which KeePassXC leaves out of the versions it keeps.
                 List<byte[]> held = [.. theirs.History.Append(theirs).Select(_digests.OfHistoryCopy)];
 
-                foreach (PwEntry version in mine.History.Append(mine))
+                List<PwEntry> versions = [.. mine.History, mine];
+
+                for (int at = 0; at < versions.Count; at++)
                 {
-                    if (Second(version.LastModificationTime) > shared && _digests.OfHistoryCopy(version) is var digest && held.Exists(other => Same(other, digest)))
+                    if (MadeBy(versions, at) is var made && made > shared && _digests.OfHistoryCopy(versions[at]) is var digest && held.Exists(other => Same(other, digest)))
                     {
-                        shared = Second(version.LastModificationTime);
+                        shared = made;
                     }
                 }
             }
@@ -1128,6 +1131,22 @@ internal sealed partial class KeePassInterop
             }
 
             return shared;
+        }
+
+        /// <summary>
+        /// The second a version shows a person at work, or -1 when it can't tell. The upgrade dates each change it makes a second after the
+        /// version before, in every copy alike, so a run of those counts as the version it started from, and one that history no longer
+        /// starts tells nothing.
+        /// </summary>
+        private static long MadeBy(List<PwEntry> versions, int at)
+        {
+            while (at > 0 && Second(versions[at].LastModificationTime) == Second(versions[at - 1].LastModificationTime) + 1)
+            {
+                at--;
+            }
+
+            long second = Second(versions[at].LastModificationTime);
+            return at > 0 || second == Second(versions[at].CreationTime) ? second : -1;
         }
 
         /// <summary>Names an item a forked copy's merge leaves out, so none goes silently.</summary>
