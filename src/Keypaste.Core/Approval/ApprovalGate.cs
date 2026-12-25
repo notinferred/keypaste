@@ -565,7 +565,7 @@ public sealed partial class ApprovalGate : IDisposable
                 return ApprovalAnswer.Cancelled;
             }
 
-            earlier = TakeOpen(late.ConnectionId, same!, out var answered);
+            earlier = TakeOpen(late, same!, out var answered);
 
             if (answered is { } said && (said == ApprovalAnswer.Denied || !cooldownKeys.Any(InCooldown)))
             {
@@ -584,11 +584,11 @@ public sealed partial class ApprovalGate : IDisposable
         }
 
         // Nobody waits on this call, so its card is asked for beside it. Where nothing more can stay open, the call waits after all.
-        if (late is { AgentWaits: false } && KeepOpen(shown!, late, asker!, same, cooldownKeys, ask, always, earlier, isFirstAsked: true) is { } unawaited)
+        if (late is { AgentWaits: false } && KeepOpen(shown!, late, asker!, same, cooldownKeys, ask, always, earlier, isAskedForAgent: true) is { } unawaited)
         {
             // Told as any place in the line is, so a reload meanwhile doesn't ask the person twice.
             LinePlaces.Told?.Invoke(0);
-            _ = AskedOnlyAsync(unawaited);
+            _ = AskedForAgentAsync(unawaited, told: null, CancellationToken.None);
 
             if (!late.Finishes)
             {
@@ -603,6 +603,16 @@ public sealed partial class ApprovalGate : IDisposable
         if (_turns.Join(asker, front) is not { } entry)
         {
             return ApprovalAnswer.Busy;
+        }
+
+        var inCall = LateAsk.Current;
+
+        if (inCall is not null)
+        {
+            lock (_openLock)
+            {
+                _inCall.Add(inCall);
+            }
         }
 
         try
@@ -637,6 +647,7 @@ public sealed partial class ApprovalGate : IDisposable
 
                 // The turn goes to the next request; the question goes on without it, and without the agent's call.
                 Finished(entry);
+                Uncalled(inCall);
                 late.Leave(open);
                 return await AnsweredLaterAsync(open, cancellationToken).ConfigureAwait(false);
             }
@@ -661,6 +672,18 @@ public sealed partial class ApprovalGate : IDisposable
         finally
         {
             Finished(entry);
+            Uncalled(inCall);
+        }
+    }
+
+    private void Uncalled(LateAsk? inCall)
+    {
+        if (inCall is not null)
+        {
+            lock (_openLock)
+            {
+                _inCall.Remove(inCall);
+            }
         }
     }
 
