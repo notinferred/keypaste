@@ -4,8 +4,12 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
+using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Resources;
+using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Controls;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.ViewModels.Projects;
@@ -78,6 +82,94 @@ public sealed class TableSecretsTests
         var list = shell.Named<Popup>("ChangesList").Child!;
         Assert.Contains(list.GetVisualDescendants().OfType<RevealedValue>(), value => value.IsEffectivelyVisible && value.Rendered == _secret);
         AutomationSurface.AssertNothingExposes(list, _secret);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Values_shown_beside_one_another_hide_after_their_time_or_as_the_window_is_left(bool leaves) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out var project);
+        var table = project.Table;
+        table.Type("SESSION_SECRET", "dev", _secret);
+        table.ShowsChanges = true;
+        shell.Settle();
+        using var earlier = new ValueChoicesViewModel(table, Strings.EarlierValues, table.Find("SESSION_SECRET")!["dev"], [new ValueChoice("made-up-old", "Monday", () => { })], () => { });
+        using var byHand = new HandEditsViewModel(table, "shop", new HandChanges([]), null, new AsyncRelayCommand(() => Task.CompletedTask), new AsyncRelayCommand(() => Task.CompletedTask), () => { });
+        table.RevealChangesCommand.Execute(null);
+        earlier.ToggleRevealCommand.Execute(null);
+        byHand.RevealCommand.Execute(null);
+
+        shell.SessionClock.Advance(Mask.HideRevealedAfter - TimeSpan.FromSeconds(1));
+        shell.Settle();
+        Assert.Equal(_secret, Changed().After.Text);
+        Assert.True(earlier.Reveals && byHand.Reveals);
+
+        if (leaves)
+        {
+            WindowInput.Deactivate(shell.Window);
+        }
+        else
+        {
+            shell.SessionClock.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        shell.Settle();
+        Assert.False(table.RevealsChanges);
+
+        // The list closes as the window is left, so it is opened again.
+        table.ShowsChanges = true;
+        shell.Settle();
+        Assert.True(Changed() is { Before.IsMasked: true, After.IsMasked: true });
+        Assert.True(earlier.Rows[0].Value.IsMasked);
+        Assert.False(byHand.Reveals);
+
+        TableChangeLine Changed() => Assert.Single(Assert.Single(table.Changes).Lines);
+    });
+
+    [Theory]
+    [InlineData("time")]
+    [InlineData("window")]
+    [InlineData("page")]
+    [InlineData("lock")]
+    public Task The_box_of_earlier_values_hides_them(string how) => HeadlessSession.On(() =>
+    {
+        using var shell = Open(out _);
+        var cell = shell.Window.GetVisualDescendants().OfType<TableCellView>().Single(each => each.Cell is { Row.Name: "SESSION_SECRET", Environment: "dev" });
+        cell.OpenMenu();
+        shell.Settle();
+        var menu = cell.Menu!;
+        menu.Items.OfType<MenuItem>().Single(item => item.Name == "CellHistory").Command!.Execute(null);
+        menu.Hide();
+        shell.Settle();
+        var box = Menus.Presenter(cell.Opened!);
+        var values = Assert.IsType<ValueChoicesViewModel>(box.GetVisualDescendants().OfType<ValueChoicesView>().Single().DataContext);
+        values.ToggleRevealCommand.Execute(null);
+        shell.Settle();
+        Assert.Contains(box.GetVisualDescendants().OfType<RevealedValue>(), Shows);
+
+        switch (how)
+        {
+            case "time":
+                shell.SessionClock.Advance(Mask.HideRevealedAfter);
+                break;
+            case "window":
+                WindowInput.Deactivate(shell.Window);
+                break;
+            case "page":
+                shell.Shell.Current = Destinations.All.Single(each => each.Kind == DestinationKind.Settings);
+                break;
+            default:
+                shell.Session.Lock(VaultLockReason.Idle);
+                shell.UntilLocked();
+                break;
+        }
+
+        RenderedShell.Drain();
+        Assert.True(cell.Opened is null || !values.Reveals);
+        Assert.DoesNotContain(box.GetVisualDescendants().OfType<RevealedValue>(), value => value.IsAttachedToVisualTree() && Shows(value));
+
+        static bool Shows(RevealedValue value) => value.IsEffectivelyVisible && value.IsRevealed;
     });
 
     /// <summary>The search the other tests rely on finds a value that a name, a help text or a list's words hold.</summary>

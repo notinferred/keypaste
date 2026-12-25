@@ -1506,5 +1506,7 @@ internal static class UseText
     internal static string HoldsNoEnvText(string item) => string.Format(CultureInfo.CurrentCulture, Strings.HoldsNoEnvTextValue, item);
     internal static string Plus(int count) => string.Format(CultureInfo.CurrentCulture, Strings.PlusValue, Count(count));
 
+    internal static string AnotherCopyChanged(IReadOnlyList<string> keys) => Plural(keys.Count, Strings.AnotherCopyChangedValueOne, Strings.AnotherCopyChangedValue, And(keys));
+
     internal static string EnvUpdatedIn(IReadOnlyList<string> folders) => string.Format(CultureInfo.CurrentCulture, Strings.EnvUpdatedInValue, And(folders));
 }

@@ -528,9 +528,14 @@
                 </ContentControl.IsVisible>
                 <ContentControl.DataTemplates>
                   <DataTemplate DataType="projectsvm:EnvProjectViewModel">
-                    <!-- What the open project's record could not match back after an edit in another app. -->
-                    <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
-                                  Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
+                    <StackPanel Classes="toast-list">
+                      <!-- What the open project's record could not match back after an edit in another app. -->
+                      <ctl:ToastBox Name="RecordNotice" Classes="info" IsVisible="{Binding HasRecordNotice}"
+                                    Message="{Binding RecordNotice}" DismissCommand="{Binding DismissRecordNoticeCommand}" />
+                      <!-- Which keys another copy of the vault changed, which this one doesn't use. -->
+                      <ctl:ToastBox Name="CopyNotice" Classes="info" IsVisible="{Binding HasCopyNotice}"
+                                    Message="{Binding CopyNotice}" DismissCommand="{Binding DismissCopyNoticeCommand}" />
+                    </StackPanel>
                   </DataTemplate>
                 </ContentControl.DataTemplates>
               </ContentControl>

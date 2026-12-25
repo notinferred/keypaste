@@ -69,7 +69,7 @@ internal sealed class RenderedShell : IDisposable
     private ShellViewModel? _shell;
     private UnlockViewModel? _unlock;
 
-    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null, bool keepsFiles = false)
+    internal RenderedShell(string directoryPrefix = "keypaste-drawn-", Action<Vault>? seed = null, string fileName = "vault.kdbx", string? secondVault = null, Func<ComputerRemovalViewModel?>? computerRemoval = null, FakeVaultFilePicker? picker = null, Func<DesktopPreferences, SiteIcons>? siteIcons = null, Action<Vault>? seedSecond = null, HttpMessageHandler? shareTransport = null, bool keepsFiles = false, Action<string>? written = null)
     {
         _directory = Directory.CreateTempSubdirectory(directoryPrefix).FullName;
         var path = Path.Combine(_directory, fileName);
@@ -83,6 +83,8 @@ internal sealed class RenderedShell : IDisposable
             seed?.Invoke(vault);
             vault.Save();
         }
+
+        written?.Invoke(path);
 
         // The unlock screen this vault was opened from remembers it, so the lock screen offers it again.
         Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(_directory), [new Core.Recent.RecentVault(path, AppClock.Start)]);

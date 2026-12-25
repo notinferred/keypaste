@@ -10,6 +10,7 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
 {
     private readonly ProjectTableViewModel _table;
     private readonly string? _then;
+    private readonly RevealTime _shown;
 
     internal HandEditsViewModel(ProjectTableViewModel table, string folder, HandChanges changes, string? then, IAsyncRelayCommand putBack, IAsyncRelayCommand take, Action cancel)
     {
@@ -17,6 +18,8 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
         Folder = folder;
         Changes = changes;
         _then = then;
+        _shown = new RevealTime(table.Clock, Hide);
+        table.Hiding += Hide;
         PutBack = putBack;
         Take = take;
         Cancel = SheetCancel.Of(cancel, putBack, take);
@@ -69,6 +72,8 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RevealLabel))]
     internal partial bool Reveals { get; private set; }
+
+    partial void OnRevealsChanged(bool value) => _shown.Run(value);
 
     internal string RevealLabel => Reveals ? Strings.HideValues : Strings.RevealValues;
 
@@ -129,6 +134,8 @@ internal sealed partial class HandEditsViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        _table.Hiding -= Hide;
+        _shown.Run(false);
         Rows = [];
         Changes = new HandChanges([]);
     }

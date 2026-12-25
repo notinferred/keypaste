@@ -130,6 +130,8 @@ public static class Strings
     public static string AnEncryptedCopy => Manager.GetString("AnEncryptedCopy", CultureInfo.CurrentUICulture)!;
     public static string AndValueMore => Manager.GetString("AndValueMore", CultureInfo.CurrentUICulture)!;
     public static string AnotherAppsExport => Manager.GetString("AnotherAppsExport", CultureInfo.CurrentUICulture)!;
+    public static string AnotherCopyChangedValue => Manager.GetString("AnotherCopyChangedValue", CultureInfo.CurrentUICulture)!;
+    public static string AnotherCopyChangedValueOne => Manager.GetString("AnotherCopyChangedValueOne", CultureInfo.CurrentUICulture)!;
     public static string AnotherDeletedItemLooksTheSame => Manager.GetString("AnotherDeletedItemLooksTheSame", CultureInfo.CurrentUICulture)!;
     public static string AnotherDevicesChangesWerentMerged => Manager.GetString("AnotherDevicesChangesWerentMerged", CultureInfo.CurrentUICulture)!;
     public static string AnotherProgramAnswersItsExtension => Manager.GetString("AnotherProgramAnswersItsExtension", CultureInfo.CurrentUICulture)!;

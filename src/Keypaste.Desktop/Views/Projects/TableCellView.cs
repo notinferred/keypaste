@@ -242,7 +242,7 @@ internal sealed class TableCellView : Border
 
             if (cell.TakesEdits && table.ItemChoices(cell) is { Count: > 0 } held)
             {
-                items.Add(Item("CellChoose", Strings.ChooseAValue, "layers", () => ShowValues(Strings.ChooseAValue, cell, held)));
+                items.Add(Item("CellChoose", Strings.ChooseAValue, "layers", () => ShowValues(table, Strings.ChooseAValue, cell, held)));
             }
 
             if (cell.TakesGenerated)
@@ -257,7 +257,7 @@ internal sealed class TableCellView : Border
 
             if (table.EarlierChoices(cell) is { Count: > 0 } earlier)
             {
-                items.Add(Item("CellHistory", Strings.History, "history", () => ShowValues(Strings.EarlierValues, cell, earlier)));
+                items.Add(Item("CellHistory", Strings.History, "history", () => ShowValues(table, Strings.EarlierValues, cell, earlier)));
             }
 
             if (items.Count > 0)
@@ -342,8 +342,8 @@ internal sealed class TableCellView : Border
     internal void ChooseLogin(ProjectTableViewModel table, TableCell cell) =>
         Open(new LoginPickerView { DataContext = new LoginPickerViewModel(table, cell, () => Opened?.Hide()) });
 
-    private void ShowValues(string kind, TableCell cell, IReadOnlyList<ValueChoice> values) =>
-        Open(new ValueChoicesView { DataContext = new ValueChoicesViewModel(kind, cell, values, () => Opened?.Hide()) });
+    private void ShowValues(ProjectTableViewModel table, string kind, TableCell cell, IReadOnlyList<ValueChoice> values) =>
+        Open(new ValueChoicesView { DataContext = new ValueChoicesViewModel(table, kind, cell, values, () => Opened?.Hide()) });
 
     private void Open(Control content)
     {
