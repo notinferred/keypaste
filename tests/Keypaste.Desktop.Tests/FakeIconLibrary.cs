@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using Avalonia.Threading;
 using Keypaste.Core.SiteIcons;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Preferences;
 
 namespace Keypaste.Desktop.Tests;
@@ -61,7 +61,7 @@ internal sealed class FakeIconLibrary : HttpMessageHandler
     internal SiteIcons For(DesktopPreferences preferences)
     {
         var over = preferences.Internet.Over(this);
-        return new SiteIcons(new SiteIconClient(over, new Uri("https://icons.example.com/")), preferences, Limits, Clock, action => Dispatcher.UIThread.Post(action), over);
+        return new SiteIcons(new SiteIconClient(over, new Uri("https://icons.example.com/")), preferences, Limits, Clock, UiThread.Post, over);
     }
 
     /// <summary>Leaves every request without its answer until <see cref="Release"/>.</summary>

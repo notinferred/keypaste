@@ -150,7 +150,7 @@ internal sealed partial class MainWindow : Window
         // Let go of the screen once the fade has run, unless another has taken its place meanwhile.
         _fadeRelease?.Dispose();
         _fadeRelease = Clock.CreateTimer(
-            _ => Dispatcher.UIThread.Post(() =>
+            _ => UiThread.Post(() =>
             {
                 if (ReferenceEquals(leaving.Content, screen))
                 {

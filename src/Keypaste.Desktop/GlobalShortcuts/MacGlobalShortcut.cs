@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using Avalonia.Threading;
+using Keypaste.Desktop.Platform;
 
 namespace Keypaste.Desktop.GlobalShortcuts;
 
@@ -80,7 +80,7 @@ internal sealed class MacGlobalShortcut : IGlobalShortcut
 
     private int OnEvent(IntPtr nextHandler, IntPtr theEvent, IntPtr userData)
     {
-        Dispatcher.UIThread.Post(() => Pressed?.Invoke(this, EventArgs.Empty));
+        UiThread.Post(() => Pressed?.Invoke(this, EventArgs.Empty));
         return 0;
     }
 

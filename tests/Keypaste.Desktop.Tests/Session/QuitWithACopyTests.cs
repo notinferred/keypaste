@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Core.Tests;
+using Keypaste.Desktop.Clipboard;
 using Keypaste.Desktop.Preferences;
 using Keypaste.Desktop.Session;
 using Keypaste.Desktop.Tests.Clipboard;
@@ -277,6 +278,7 @@ public sealed class QuitWithACopyTests
     {
         private readonly ClassicDesktopStyleApplicationLifetime _lifetime = new();
         private readonly TempVault _fixture = new();
+        private ClipboardCountdown? _copy;
         private bool _held;
 
         private Running(IQuickUnlockKeys? keys) => App = new App
@@ -318,7 +320,8 @@ public sealed class QuitWithACopyTests
 
             await unlock.UnlockCommand.PressAsync();
             await Until(() => running.Root.Content is ShellView);
-            await Assert.IsType<ShellViewModel>(((ShellView)running.Root.Content!).DataContext).Clipboard.CopyAsync(_secret, "Password");
+            running._copy = Assert.IsType<ShellViewModel>(((ShellView)running.Root.Content!).DataContext).Clipboard;
+            await running._copy.CopyAsync(_secret, "Password");
             Assert.Equal(_secret, running.Clipboard.Content);
 
             typeof(App).GetField("_desktop", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(running.App, null);
@@ -360,6 +363,9 @@ public sealed class QuitWithACopyTests
 
         public void Dispose()
         {
+            // A clear still refused would be tried again for as long as the tests run.
+            Clipboard.ClearFails = false;
+            _ = _copy?.ClearNowAsync();
             App.Dispose();
             _lifetime.Dispose();
             _fixture.Dispose();

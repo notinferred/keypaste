@@ -5,9 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Keypaste.Desktop.Clipboard;
+using Keypaste.Desktop.Platform;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Resources;
 
@@ -385,7 +385,7 @@ internal sealed class CopyableValue : FieldCell
             && ReferenceEquals(source, (DataContext as ICountsCopies)?.CopySource);
         if (matches || ShowsCheck)
         {
-            Dispatcher.UIThread.Post(() => UpdateCheck(version, matches));
+            UiThread.Post(() => UpdateCheck(version, matches));
         }
     }
 
@@ -408,7 +408,7 @@ internal sealed class CopyableValue : FieldCell
         UpdateCopyWord();
         _check?.Dispose();
         _check = GetValue(ClockProperty).CreateTimer(
-            _ => Dispatcher.UIThread.Post(() =>
+            _ => UiThread.Post(() =>
             {
                 if (_feedbackVersion == version)
                 {
