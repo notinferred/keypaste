@@ -266,6 +266,42 @@ public sealed class UnlockFormTests
         Assert.True(string.IsNullOrEmpty(live.Text));
     });
 
+    /// <summary>A key file that is gone turns its own row's line red over the message, which is said once (A01, key file missing).</summary>
+    [Fact]
+    public Task A_missing_key_files_row_is_drawn_refused_and_its_message_is_said_once() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        var keyfile = Path.Combine(fixture.Home, "gone.keyx");
+        Core.Recent.RecentVaults.Save(KeypasteHome.RecentPath(fixture.Home), [new Core.Recent.RecentVault(fixture.Path_, AppClock.Start, keyfile)]);
+        using var session = new AppVaultSession(CheapKeyDerivation.Policy, new ManualClock(AppClock.Start));
+        using var model = new UnlockViewModel(session, fixture.Home, new FakeVaultFilePicker(), () => { });
+        var window = new MainWindow();
+        window.FindControl<ContentControl>("Root")!.Content = new UnlockView { DataContext = model };
+        List<string?> said = [];
+        window.Show();
+        var live = window.GetVisualDescendants().OfType<TextBlock>().First(text => text.Classes.Contains("live"));
+        said.Add(live.Text);
+        live.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBlock.TextProperty)
+            {
+                said.Add(live.Text);
+            }
+        };
+        WindowInput.Drain();
+
+        Assert.True(model.IsKeyfileMissing);
+        Assert.False(model.IsKeyfileRefused);
+        var row = Named<Border>(window, "KeyfileRow");
+        Assert.Equal(row.FindResource(row.ActualThemeVariant, "KpDangerLine"), row.BoxShadow);
+        Assert.Equal([model.KeyfileHelp], said.Where(line => !string.IsNullOrEmpty(line)));
+
+        model.ClearKeyfileCommand.Execute(null);
+        WindowInput.Drain();
+        Assert.False(row.IsEffectivelyVisible);
+        window.Close();
+    });
+
     /// <summary>A ghost class drawn after primary's wins, so a button carrying both shows no fill; the two are swapped, never combined.</summary>
     [Fact]
     public void No_button_carries_both_ghost_and_primary()

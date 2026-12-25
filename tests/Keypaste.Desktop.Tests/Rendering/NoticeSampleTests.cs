@@ -63,8 +63,8 @@ public sealed class NoticeSampleTests
     [InlineData(true)]
     public Task A_ready_strip_survives_another_notice(bool automatic) => HeadlessSession.On(() =>
     {
-        const string ready = "keypaste 2.0.3 is ready.";
-        var sample = About("2.0.1", automatic ? ready + " Installs when you quit, after 09:41 tomorrow." : ready) with { Strip = ready };
+        const string ready = "keypaste 2.0.3 is ready";
+        var sample = About("2.0.1", automatic ? ready + ". Installs when you quit, after 09:41 tomorrow." : ready + ".") with { Strip = ready };
         var checkedFrame = false;
         var missing = Draw(sample, (window, shell) =>
         {
@@ -78,6 +78,8 @@ public sealed class NoticeSampleTests
             Button Action(string name) => strip.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
             var install = Action("UpdateNoticeUpdateNow");
             Assert.True(install.IsEffectivelyVisible);
+            // The strip's colour is its leading symbol's alone, never its ×'s.
+            Assert.Equal(["KpWarn", "KpMuted"], strip.GetVisualDescendants().OfType<KpIcon>().Where(icon => icon.IsEffectivelyVisible).Select(icon => new[] { "KpWarn", "KpMuted" }.Single(name => Equals(icon.FindResource(icon.ActualThemeVariant, name), icon.Foreground))));
             Assert.Same(update.UpdateCommand, install.Command);
             // A31 and 212: the ready strip's one action is Update now; What's new comes with the result once updated.
             Assert.Equal(["UpdateNoticeUpdateNow", "UpdateNoticeDismiss"], strip.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).Select(button => button.Name));
@@ -131,7 +133,7 @@ public sealed class NoticeSampleTests
             Assert.True(shell.ShowsUpdateNotice);
             var ready = Assert.Single(window.GetVisualDescendants().OfType<Button>(), button => button.IsEffectivelyVisible && button.Name == "UpdateNoticeUpdateNow");
             Assert.Same(shell.Updates!.UpdateCommand, ready.Command);
-            Assert.Equal("keypaste 3.0.0 is ready.", shell.Updates.NoticeText);
+            Assert.Equal("keypaste 3.0.0 is ready", shell.Updates.NoticeText);
             checkedFrame = true;
         });
         Assert.Empty(missing);

@@ -12,6 +12,7 @@ using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Items;
+using Keypaste.Desktop.ViewModels.Shell;
 using Xunit;
 
 namespace Keypaste.Desktop.Tests.Views.Items;
@@ -387,6 +388,38 @@ public sealed class ItemListDrawnTests
 
         shell.Frame();
         Assert.Equal(["forum"], Dotted(shell).OfType<EntryRow>().Select(row => row.Title));
+    });
+
+    /// <summary>Favorites with nothing starred counts 0 and offers no kinds to narrow by; a kind that finds nothing keeps the menu that undoes it (402).</summary>
+    [Fact]
+    public Task Favorites_with_nothing_starred_counts_0_and_offers_no_kinds() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-list-favorites-");
+        var entries = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        entries.Place = ItemPlace.Favorites;
+        shell.Frame();
+        var kinds = shell.Named<Button>("KindMenu");
+
+        Assert.Equal("Star an item to keep it here", entries.ListEmptyNote);
+        Assert.Equal("0", shell.Named<TextBlock>("ListCount").Text);
+        Assert.True(shell.Named<Button>("SortMenu").IsVisible);
+        Assert.False(kinds.IsVisible);
+
+        // Its line, with no link under it, stands in the middle of the list.
+        var empty = shell.Named<EmptyState>("ListEmpty");
+        var line = empty.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Text");
+        var list = empty.GetVisualParent<Panel>()!;
+        Assert.Equal(list.Bounds.Height / 2, line.TranslatePoint(new Point(0, line.Bounds.Height / 2), list)!.Value.Y, 0.51);
+
+        entries.ChooseKindCommand.Execute(ItemPlace.Notes);
+        shell.Frame();
+        Assert.Empty(entries.Rows);
+        Assert.True(kinds.IsVisible);
+
+        entries.Place = ItemPlace.All;
+        entries.ChooseKindCommand.Execute(ItemPlace.All);
+        shell.Frame();
+        Assert.True(kinds.IsVisible);
     });
 
     /// <summary>A new vault's list offers the two ways to a first item in the window's own size, and nothing to sort or narrow, until it has one.</summary>

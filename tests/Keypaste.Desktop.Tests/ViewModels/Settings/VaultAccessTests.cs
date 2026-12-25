@@ -221,7 +221,7 @@ public sealed class VaultAccessTests : IDisposable
             _picker.KeyfilePath = _keyA;
             Enter(access, _master);
             await access.ChooseKeyfileCommand.PressAsync();
-            Says(access, "Backups still open with the current password alone. If it may have leaked, delete them.", "Add key file", saysWhatOpens: true);
+            Says(access, "Backups still open with the current master password alone. If it may have leaked, delete them.", "Add key file", saysWhatOpens: true);
             await access.ChangeAsync();
         }
 
@@ -264,7 +264,7 @@ public sealed class VaultAccessTests : IDisposable
         access.ReviewCommand.Press();
 
         Assert.True(access.IsConfirming);
-        Assert.Equal("Backups still open with the current password. If it may have leaked, delete them.", access.BackupCost);
+        Assert.Equal("Backups still open with the current master password. If it may have leaked, delete them.", access.BackupCost);
         Assert.Equal("Change master password", access.ConfirmLabel);
         Assert.False(access.SaysWhatOpens);
 

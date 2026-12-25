@@ -10,8 +10,10 @@ using Keypaste.Core.Tests;
 using Keypaste.Desktop.Controls;
 using Keypaste.Desktop.Navigation;
 using Keypaste.Desktop.Presentation;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.Tests.Views.Items;
 using Keypaste.Desktop.ViewModels.Security;
+using Keypaste.Desktop.ViewModels.Suggestions;
 using Keypaste.Desktop.Views.Security;
 using Keypaste.Desktop.Views.Shell;
 using Xunit;
@@ -151,6 +153,21 @@ public sealed class FindingIconTests
             Assert.True(app.TryGetResource("Icon." + id, ThemeVariant.Default, out var outline) && outline is Geometry, id);
         });
         Assert.False(app.TryGetResource("Service.github", ThemeVariant.Default, out _));
+    });
+
+    /// <summary>A key left in a note has one symbol, a page, in Security's list and in Suggestions (A41, key in notes).</summary>
+    [Fact]
+    public Task A_key_left_in_a_note_has_the_symbol_suggestions_gives_it() => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-note-key-", vault => vault.AddEntry(new VaultEntry { Title = "Deploy notes", Notes = "LINEAR_API_KEY=lin_api_drawn4f6a9c2e7b", Kind = ItemKind.SecureNote }));
+        await shell.Shell.Recommendations.Checking.ConfigureAwait(true);
+        shell.Shell.LookForSuggestions();
+        await shell.Shell.LookingForSuggestions.ConfigureAwait(true);
+        WindowInput.Drain();
+
+        var finding = Assert.Single(shell.Shell.Recommendations.FindingRows, row => row.Page is RecommendationRow);
+        Assert.Equal("file-text", finding.Icon);
+        Assert.Equal(finding.Icon, shell.Shell.Suggestions.Rows.Single(row => row.Suggestion.Kind == SetUpKind.NoteKeys).Suggestion.Icon);
     });
 
     private static void Add(Vault vault, EntryName name, ItemKind kind, string url, string password = "")

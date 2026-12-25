@@ -8,6 +8,7 @@
 
   <!-- DESIGN 211 and A40: whether the history holds, Check history's verdict, three menus, then one sentence a row under hairlines,
        with no box round them and no column heads. -->
+  <Panel>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <Grid Name="LogPage" Classes="log-page">
       <StackPanel>
@@ -96,19 +97,6 @@
 
         <!-- The first read, off the screen's thread, shows loading rows until it comes back. -->
         <ctl:SkeletonRows Name="LogLoading" IsVisible="{Binding IsReading}" />
-
-        <!-- Nothing has been written yet, which is normal: said once, in the middle of the page. -->
-        <ctl:EmptyState Name="Empty"
-                        Classes="log-empty"
-                        Text="{x:Static res:Strings.NoActivityYet}"
-                        ToolTip.Tip="{Binding Message}"
-                        IsVisible="{Binding IsEmpty}">
-          <Button Name="ConnectFromLog"
-                  Classes="link"
-                  Content="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
-                  IsVisible="{Binding OffersConnect}"
-                  Command="{Binding ConnectCommand}" />
-        </ctl:EmptyState>
 
         <StackPanel Name="LogTable" IsVisible="{Binding HasTable}">
           <ListBox Name="Rows"
@@ -211,5 +199,20 @@
       </StackPanel>
     </Grid>
   </ScrollViewer>
+
+  <!-- Nothing has been written yet, which is normal: said once, in the middle of the page. -->
+  <Grid Classes="log-page" IsVisible="{Binding IsEmpty}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" MaxHeight="{StaticResource KpLogEmptyHeight}" />
+    </Grid.RowDefinitions>
+    <ctl:EmptyState Name="Empty" Text="{x:Static res:Strings.NoActivityYet}" ToolTip.Tip="{Binding Message}">
+      <Button Name="ConnectFromLog"
+              Classes="link"
+              Content="{x:Static res:Strings.ConnectAnAIToolEllipsis}"
+              IsVisible="{Binding OffersConnect}"
+              Command="{Binding ConnectCommand}" />
+    </ctl:EmptyState>
+  </Grid>
+  </Panel>
 
 </UserControl>

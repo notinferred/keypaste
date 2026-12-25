@@ -18,7 +18,7 @@ keypaste says it's up to date, or which version is available.
 ## Install an update
 
 1. When a new version is out, keypaste downloads it and checks it is really keypaste's: its checksum everywhere, and on a Mac or Windows its signature too.
-2. A notice at the bottom of the window says **keypaste <version> is ready.** **×** hides the notice until keypaste next opens.
+2. A notice at the bottom of the window says **keypaste <version> is ready**. **×** hides the notice until keypaste next opens.
 3. Click **Update now**. keypaste quits and opens the new version. Unlock your vault again, since quitting always locks it.
 
 If you don't, the update waits for **Update now**. To have it install the next time you quit keypaste yourself, once two days have passed since keypaste found it, turn on **Install updates automatically** in **Settings › About**; keypaste then stays closed until you open it. Turn the same switch off to stop that. Your vaults and settings stay as they were.

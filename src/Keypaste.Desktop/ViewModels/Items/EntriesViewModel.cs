@@ -171,7 +171,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListTitle));
         OnPropertyChanged(nameof(ListEmptyNote));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListEmptyOffersNothing));
         OnPropertyChanged(nameof(ShowsListMenus));
+        OnPropertyChanged(nameof(ShowsKindMenu));
         OnPropertyChanged(nameof(ListCount));
         _pinned = null;
         Filter();
@@ -328,15 +330,18 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>What matches the search and the place, in the table's order.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListMenus), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
+    [NotifyPropertyChangedFor(nameof(ListedRows), nameof(ListCount), nameof(ShowsListMenus), nameof(ShowsKindMenu), nameof(ShowsListEmpty), nameof(ShowsPlaceholder), nameof(Selected), nameof(DeletePrompt))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand), nameof(DuplicateCommand))]
     internal partial IReadOnlyList<EntryRow> Rows { get; private set; } = [];
 
-    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while a place shows none of the vault's items.</summary>
-    internal string ListCount => Rows.Count > 0 || IsSearching || !ShowsListMenus ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
+    /// <summary>How many items the list shows, beside its title, as the sidebar counts a place; empty while a place other than Favorites shows none of the vault's items.</summary>
+    internal string ListCount => Rows.Count > 0 || IsSearching || !ShowsKindMenu ? Rows.Count.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     /// <summary>Whether the header offers its menus to sort, group and narrow the list: not while All items has nothing of the vault's to list, nor while a search found nothing of any kind.</summary>
     internal bool ShowsListMenus => !ListEmptyIsVaultEmpty && !HoldsOnlyVariables && !(IsSearching && Rows.Count == 0 && _kind == ItemPlace.All);
+
+    /// <summary>Whether the header offers All kinds too: not over Favorites while nothing is starred, unless a kind already narrows it.</summary>
+    internal bool ShowsKindMenu => ShowsListMenus && !(Place == ItemPlace.Favorites && Rows.Count == 0 && _kind == ItemPlace.All);
 
     /// <summary>Whether the list has nothing to show, not even the item being made, so it says why instead of standing blank.</summary>
     internal bool ShowsListEmpty => Rows.Count == 0 && !IsAdding && _session.Unlocked is not null;
@@ -393,6 +398,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// </summary>
     internal bool ListEmptyIsVaultEmpty => TotalCount == 0 && !IsSearching && Place == ItemPlace.All;
 
+    /// <summary>The empty list's line stands with no link under it, as in Favorites with nothing starred.</summary>
+    internal bool ListEmptyOffersNothing => !ListEmptyIsVaultEmpty && !IsSearching;
+
     /// <summary>The search box.</summary>
     /// <remarks>
     /// <para>
@@ -419,7 +427,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
                 OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
                 OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+                OnPropertyChanged(nameof(ListEmptyOffersNothing));
                 OnPropertyChanged(nameof(ShowsListMenus));
+                OnPropertyChanged(nameof(ShowsKindMenu));
                 OnPropertyChanged(nameof(ListCount));
                 // A new query is a new question, so an entry held in the list by the last one stops
                 // being held by this one.
@@ -953,7 +963,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         CountCertificateDays();
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListEmptyOffersNothing));
         OnPropertyChanged(nameof(ShowsListMenus));
+        OnPropertyChanged(nameof(ShowsKindMenu));
         OnPropertyChanged(nameof(ListCount));
         OnPropertyChanged(nameof(ListEmptyNote));
 
@@ -1152,7 +1164,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         OnPropertyChanged(nameof(ListEmptyOffersClearSearch));
         OnPropertyChanged(nameof(ListEmptyOffersAllVaults));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
+        OnPropertyChanged(nameof(ListEmptyOffersNothing));
         OnPropertyChanged(nameof(ShowsListMenus));
+        OnPropertyChanged(nameof(ShowsKindMenu));
         OnPropertyChanged(nameof(ListCount));
     }
 

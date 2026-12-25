@@ -844,7 +844,7 @@
   <data name="InstallUpdatesHelp" xml:space="preserve"><value>Installs a checked update when you quit keypaste, once 48 hours have passed since keypaste found it and if dl.keypaste.com still offers it. Off by default, so only Update now installs.</value></data>
   <data name="UpdateNow" xml:space="preserve"><value>Update now</value></data>
   <data name="WhatsNew" xml:space="preserve"><value>What's new</value></data>
-  <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready.</value></data>
+  <data name="KeypasteValueIsReady" xml:space="preserve"><value>keypaste {0} is ready</value></data>
   <data name="OpenKeypasteCom" xml:space="preserve"><value>Open keypaste.com</value></data>
   <data name="UpdatedToValue" xml:space="preserve"><value>Updated to {0}.</value></data>
   <data name="InstallsWhenYouQuit" xml:space="preserve"><value>Installs when you quit.</value></data>
@@ -1590,7 +1590,7 @@
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
   <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>
-  <data name="OpensWithValue" xml:space="preserve"><value>Opens with {0}.</value></data>
+  <data name="OpensWithValue" xml:space="preserve"><value>Encrypted. Opens with {0}.</value></data>
   <data name="ExportedToValueOpensWithValue" xml:space="preserve"><value>An encrypted copy is at {0}. It opens with {1}.</value></data>
   <data name="ThisVaultsValue" xml:space="preserve"><value>this vault's {0}</value></data>
   <data name="MasterPasswordFactor" xml:space="preserve"><value>master password</value></data>
@@ -1644,7 +1644,7 @@
   <data name="UseKeypasteFromTheTerminal" xml:space="preserve"><value>Use keypaste from the terminal</value></data>
   <data name="WhenAnAgentOrTheCliNamesNoVault" xml:space="preserve"><value>When an agent or the CLI names no vault</value></data>
   <data name="RemoveKeypaste" xml:space="preserve"><value>Remove keypaste</value></data>
-  <data name="YourVaultFileStays" xml:space="preserve"><value>Your vault file stays</value></data>
+  <data name="VaultAndBackupsStay" xml:space="preserve"><value>Your vault and its backups stay</value></data>
   <data name="AddEllipsis" xml:space="preserve"><value>Add…</value></data>
   <data name="ACopyBesideTheFileAtEachSave" xml:space="preserve"><value>A copy beside the file at each save</value></data>
   <data name="WhatFailedNeverAnythingFromYourVault" xml:space="preserve"><value>What failed in keypaste’s code, never anything from your vault, a path or who you are</value></data>

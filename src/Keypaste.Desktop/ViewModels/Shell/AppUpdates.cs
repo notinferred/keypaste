@@ -205,7 +205,7 @@ internal sealed partial class AppUpdates : ObservableObject, IDisposable
         UpdateState.Preparing => _progress.Stage == UpdateStage.Verifying
             ? UseText.Version(Strings.VerifyingKeypasteValue, OfferedVersion)
             : UseText.Version(Strings.DownloadingKeypasteValue, OfferedVersion),
-        UpdateState.Ready => string.Join(' ', new[] { ReadyText, IsOffline ? OfflineText : InstallsWhen }.Where(line => line.Length > 0)),
+        UpdateState.Ready => string.Join(' ', new[] { _message ?? ReadyText + ".", IsOffline ? OfflineText : InstallsWhen }.Where(line => line.Length > 0)),
         UpdateState.Installing => Strings.RestartingKeypaste,
         // The notice says why; Settings does once it is gone, so the reason is never on screen twice.
         UpdateState.Refused => ShowsNotice ? UseText.Version(Strings.KeypasteValueIsAvailable, OfferedVersion) : Refused(_refusal),

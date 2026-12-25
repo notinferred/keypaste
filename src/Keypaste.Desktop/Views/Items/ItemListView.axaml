@@ -51,7 +51,7 @@
                 <!-- The design's kinds row: 36 high, its words in the body size. -->
                 <Button x:Name="KindMenu"
                         Classes="ghost kinds-menu"
-                        IsVisible="{Binding ShowsListMenus}"
+                        IsVisible="{Binding ShowsKindMenu}"
                         AutomationProperties.Name="{Binding KindTitle}">
                   <StackPanel>
                     <TextBlock Text="{Binding KindTitle}" />
@@ -141,6 +141,7 @@
 
               <!-- An empty list says why, so a filter with no match does not read as a failed load; over the list, so its links take the click. -->
               <ctl:EmptyState x:Name="ListEmpty"
+                              Classes.lone="{Binding ListEmptyOffersNothing}"
                               Text="{Binding ListEmptyNote}"
                               IsVisible="{Binding ShowsListEmpty}">
                 <WrapPanel Classes="empty-actions">

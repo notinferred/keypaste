@@ -206,7 +206,7 @@
     the name column the design's 220 in the muted text, then the value, then the row's control at the end.
       ctl:BoxedTable          a table with an inset ring and a shorter name column in a sheet
       ctl:FieldRow.boxed      one of its rows; tall for a row whose value runs to more than one line, as a top-label row's may
-      TextBlock.cell          a row's value in ink; muted for a description, mono for a path or a command
+      TextBlock.cell          a row's value in ink; muted for a description, warn for one that needs attention, mono for a path or a command
       TextBlock.table-note    one line under a table, in the label size and the muted text
   -->
   <Style Selector="ctl|FieldRow.item-field:not(.boxed), ctl|BoxedTable.received ctl|FieldRow">
@@ -373,6 +373,9 @@
   </Style>
   <Style Selector=":is(TextBlock).cell.muted">
     <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector=":is(TextBlock).cell.warn">
+    <Setter Property="Foreground" Value="{DynamicResource KpWarn}" />
   </Style>
   <Style Selector=":is(TextBlock).cell.wraps">
     <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />

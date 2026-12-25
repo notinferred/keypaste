@@ -242,7 +242,7 @@ internal sealed partial class RecommendationsViewModel : ObservableObject, IDisp
                 .Select(row => new FindingRow(this, Resources.Strings.Weak, row.Entry, row.Icon, row, "weak:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
             .. Passwords.Where(row => row.Finding.Problem == PasswordProblem.Expired)
                 .Select(row => new FindingRow(this, Resources.Strings.Expired, row.Entry, row.Icon, row, "expired:" + row.Finding.EntryUuid) { IsDismissed = row.IsDismissed }),
-            .. Rows.Select(row => new FindingRow(this, Resources.Strings.KeysLeftInNotes, row.Heading, "sticky-note", row, "note:" + row.EntryUuid) { IsMachineName = row.HasOneKey, IsDismissed = row.IsDismissed }),
+            .. Rows.Select(row => new FindingRow(this, Resources.Strings.KeysLeftInNotes, row.Heading, "file-text", row, "note:" + row.EntryUuid) { IsMachineName = row.HasOneKey, IsDismissed = row.IsDismissed }),
             .. Reminders.Select(row => new FindingRow(this, ReminderRow.Heading(row.Finding.Reason), row.Entry, row.Icon, row, $"reminder:{row.Finding.Reason}:{row.Finding.EntryUuid}") { IsDismissed = row.IsDismissed }),
             .. LostTags.Select(row => new FindingRow(this, Resources.Strings.ProjectTagsDropped, row.Tag, "tag", row, $"tag:{row.Finding.EntryUuid}:{row.Tag}") { IsMachineName = true, IsDismissed = row.IsDismissed }),
             .. GuessedFields.Select(row => new FindingRow(this, Resources.Strings.GuessedTypes, $"{row.Entry} · {row.Field}", row.Icon, row, $"guessed:{row.Finding.EntryUuid}:{row.Field}")),

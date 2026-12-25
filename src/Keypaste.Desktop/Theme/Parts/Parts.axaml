@@ -192,10 +192,14 @@
     <Style Selector="^.buttons /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Margin" Value="{StaticResource KpEmptyStateButtonsMargin}" />
     </Style>
+    <!-- Its links are all away, so their gap goes too and the line stands in the middle. -->
+    <Style Selector="^.lone /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <Style Selector="^.raised">
       <Setter Property="Margin" Value="{StaticResource KpListEmptyMargin}" />
     </Style>
-    <Style Selector="^.unselected /template/ TextBlock#PART_Text">
+    <Style Selector="^:not(.table) /template/ TextBlock#PART_Text">
       <Setter Property="LineHeight" Value="{StaticResource KpLineHeightBody}" />
     </Style>
     <Style Selector="^.table">

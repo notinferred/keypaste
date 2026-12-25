@@ -442,7 +442,7 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
 
             if (now.Password)
             {
-                factors.Add(Strings.PasswordFactor);
+                factors.Add(now.Keyfile is null && now.Slot is null ? Strings.MasterPasswordFactor : Strings.PasswordFactor);
             }
 
             if (now.Keyfile is not null)

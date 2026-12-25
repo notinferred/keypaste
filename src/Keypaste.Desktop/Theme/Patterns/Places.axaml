@@ -624,8 +624,4 @@
   <Style Selector="Border.log-detail > StackPanel">
     <Setter Property="Spacing" Value="{StaticResource KpLogDetailGap}" />
   </Style>
-  <Style Selector="ctl|EmptyState.log-empty">
-    <Setter Property="Margin" Value="{StaticResource KpLogEmptyMargin}" />
-    <Setter Property="VerticalAlignment" Value="Top" />
-  </Style>
 </Styles>

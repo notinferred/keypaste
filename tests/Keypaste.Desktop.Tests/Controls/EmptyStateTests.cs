@@ -32,6 +32,22 @@ public sealed class EmptyStateTests
         return shown;
     }
 
+    /// <summary>The line stands in its size's own height and its link 6 px under it, as the design's empty places have them.</summary>
+    [Fact]
+    public Task A_centred_lines_link_stands_6_px_under_it() => HeadlessSession.On(() =>
+    {
+        var link = new Button { Classes = { "link" }, Content = "New item" };
+        var empty = new EmptyState { Text = "No items yet", Content = link };
+        var window = new Window { Width = 600, Height = 400, Content = empty };
+        window.Show();
+        WindowInput.Drain();
+
+        var line = empty.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PART_Text");
+        Assert.Equal(18.2, line.LineHeight);
+        Assert.Equal(6, link.TranslatePoint(default, line)!.Value.Y - line.Bounds.Height, 0.5);
+        window.Close();
+    });
+
     [Theory]
     [InlineData(FlowDirection.LeftToRight, 1)]
     [InlineData(FlowDirection.RightToLeft, 2)]

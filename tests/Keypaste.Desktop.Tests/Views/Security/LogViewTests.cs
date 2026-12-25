@@ -87,6 +87,29 @@ public sealed class LogViewTests
         }
     });
 
+    /// <summary>An empty log's words stand in the middle of the drawn 420, or of a page shorter than that, so they are in view without scrolling (A40, empty).</summary>
+    [Theory]
+    [InlineData(700, 210)]
+    [InlineData(240, 108)]
+    public Task An_empty_logs_words_stand_in_the_middle_of_their_room(double height, double middle) => HeadlessSession.On(() =>
+    {
+        using var home = new TempAuditHome();
+        var model = new LogViewModel(home.Home);
+        var window = new Window { Width = 720, Height = height, Content = new LogView { DataContext = model } };
+        window.Show();
+        WindowInput.Drain();
+        var empty = window.GetVisualDescendants().OfType<EmptyState>().Single(state => state.Name == "Empty");
+
+        Assert.True(model.IsEmpty);
+        Assert.Equal(middle, empty.TranslatePoint(new Point(0, empty.Bounds.Height / 2), window)!.Value.Y, 0.51);
+
+        home.Append("env/dev/STRIPE_KEY");
+        model.Refresh();
+        WindowInput.Drain();
+        Assert.False(empty.IsEffectivelyVisible);
+        window.Close();
+    });
+
     /// <summary>What Check history found, its sentence where it has one, and its links stand on one line where they fit, and none is cut where they don't.</summary>
     [Theory]
     [InlineData(760, true)]

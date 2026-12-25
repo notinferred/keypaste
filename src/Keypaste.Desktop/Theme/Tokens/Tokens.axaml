@@ -961,7 +961,7 @@
   <Thickness x:Key="KpPlaceRowFirstMargin">6,4,6,0</Thickness>
   <x:Double x:Key="KpEmptyStateMaxWidth">380</x:Double>
   <Thickness x:Key="KpEmptyStateMargin">24</Thickness>
-  <Thickness x:Key="KpEmptyStateActionMargin">0,4,0,0</Thickness>
+  <Thickness x:Key="KpEmptyStateActionMargin">0,6,0,0</Thickness>
   <Thickness x:Key="KpEmptyStateButtonsMargin">0,16,0,0</Thickness>
   <x:Double x:Key="KpEmptyStateButtonsGap">8</x:Double>
   <Thickness x:Key="KpEmptyStateInlineMargin">6,0,0,0</Thickness>
@@ -1092,7 +1092,8 @@
   <Thickness x:Key="KpLogDetailPad">0,8,0,12</Thickness>
   <x:Double x:Key="KpTagIconGap">4</x:Double>
   <x:Double x:Key="KpLogDetailGap">4</x:Double>
-  <Thickness x:Key="KpLogEmptyMargin">0,56,0,0</Thickness>
+  <!-- The room an empty log's words stand in the middle of, less where the page is shorter. -->
+  <x:Double x:Key="KpLogEmptyHeight">420</x:Double>
   <Thickness x:Key="KpPlaceHeaderPad">36,30,36,18</Thickness>
   <x:Double x:Key="KpPlaceHeaderGap">14</x:Double>
   <Thickness x:Key="KpPlacePagePad">36,0,36,24</Thickness>
