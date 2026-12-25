@@ -203,8 +203,10 @@ public sealed class ReadOnlyVaultTests
             shell.Tap(restore);
             NothingRestored();
 
+            // The click gave the row the keyboard too, so both leave it before Tab brings the keyboard back.
             shell.Hover(shell.Named<TextBlock>("HistoryHeading"));
             shell.Named<ListBox>("Revisions").SelectedItem = null;
+            Assert.True(shell.Named<Button>("BackToFields").Focus());
             shell.Settle();
             shell.Frame();
             Assert.False(Shows());
