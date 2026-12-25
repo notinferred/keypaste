@@ -37,6 +37,7 @@ namespace Keypaste.Desktop.Controls;
 /// no caret, and the edit stays open; the value shows again once the window is in front and the editor has the keyboard. With
 /// <see cref="ShowsWhileInFront"/>, as every secret of an item in Edit, the value shows whenever the window is in front and
 /// <see cref="Masked"/> is off, the keyboard elsewhere or not, and masked the editors without the keyboard draw a stored value's 12 dots.
+/// With <see cref="ReadsAtRest"/>, a note the item's page shows with nothing pressed stays readable throughout, as it does there.
 /// A lock ends the edit, and its sink with it.
 /// </para>
 /// <para>
@@ -112,6 +113,10 @@ internal sealed class SecretEditor : Control
     internal static readonly StyledProperty<bool> ShowsWhileInFrontProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(ShowsWhileInFront));
 
+    /// <summary>Whether the value is one the item's page shows with nothing pressed, so nothing here hides it: a note the person hasn't hidden.</summary>
+    internal static readonly StyledProperty<bool> ReadsAtRestProperty =
+        AvaloniaProperty.Register<SecretEditor, bool>(nameof(ReadsAtRest));
+
     /// <summary>Whether Return adds a line and the value wraps to the editor's width, as notes are typed; it grows with its lines up to its MaxHeight.</summary>
     internal static readonly StyledProperty<bool> AcceptsReturnProperty =
         AvaloniaProperty.Register<SecretEditor, bool>(nameof(AcceptsReturn));
@@ -165,9 +170,9 @@ internal sealed class SecretEditor : Control
         AffectsRender<SecretEditor>(
             IsEffectivelyEnabledProperty, MaskedLengthProperty, FontFamilyProperty, FontSizeProperty, ForegroundProperty, CaretBrushProperty, SelectionBrushProperty,
             PlaceholderTextProperty, PlaceholderFontSizeProperty, CaretHeightProperty, AlwaysMaskedProperty, MaskSpacingProperty,
-            ShowsWhileInFrontProperty, MaskedProperty, AcceptsReturnProperty, DrawsLinesProperty);
+            ShowsWhileInFrontProperty, MaskedProperty, ReadsAtRestProperty, AcceptsReturnProperty, DrawsLinesProperty);
         AffectsMeasure<SecretEditor>(
-            FontFamilyProperty, FontSizeProperty, LineHeightProperty, AcceptsReturnProperty, DrawsLinesProperty, BarRoomProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, IsEffectivelyEnabledProperty);
+            FontFamilyProperty, FontSizeProperty, LineHeightProperty, AcceptsReturnProperty, DrawsLinesProperty, BarRoomProperty, AlwaysMaskedProperty, ShowsWhileInFrontProperty, MaskedProperty, ReadsAtRestProperty, IsEffectivelyEnabledProperty);
     }
 
     public SecretEditor()
@@ -186,7 +191,7 @@ internal sealed class SecretEditor : Control
         paste.Click += (_, _) => Paste();
         var select = new MenuItem { Header = Strings.SelectAll };
         select.Click += (_, _) => SelectAll();
-        var menu = new PointerMenu
+        var menu = new BoxMenu
         {
             Items =
             {
@@ -326,6 +331,12 @@ internal sealed class SecretEditor : Control
         set => SetValue(ShowsWhileInFrontProperty, value);
     }
 
+    internal bool ReadsAtRest
+    {
+        get => GetValue(ReadsAtRestProperty);
+        set => SetValue(ReadsAtRestProperty, value);
+    }
+
     internal bool AcceptsReturn
     {
         get => GetValue(AcceptsReturnProperty);
@@ -368,7 +379,7 @@ internal sealed class SecretEditor : Control
     /// <summary>
     /// Whether the field may show its value. A form's eye, the window and the editor's focus govern this independently of blinking.
     /// </summary>
-    internal bool ShowsValue => !Masked && (AlwaysMasked ? _eye?.IsRevealed == true && (HasCaret || DrawsLines) : ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret);
+    internal bool ShowsValue => ReadsAtRest || (!Masked && (AlwaysMasked ? _eye?.IsRevealed == true && (HasCaret || DrawsLines) : ShowsWhileInFront ? InFront && IsEffectivelyEnabled : HasCaret));
 
     internal void ShowFromEye(RevealedValue? eye)
     {
@@ -471,7 +482,7 @@ internal sealed class SecretEditor : Control
         {
             ResetPosition();
         }
-        else if (change.Property == MaskedProperty || change.Property == IsEffectivelyEnabledProperty || change.Property == IsVisibleProperty || change.Property == CaretBlinkIntervalProperty)
+        else if (change.Property == MaskedProperty || change.Property == ReadsAtRestProperty || change.Property == IsEffectivelyEnabledProperty || change.Property == IsVisibleProperty || change.Property == CaretBlinkIntervalProperty)
         {
             RefreshCaret();
         }
@@ -591,7 +602,9 @@ internal sealed class SecretEditor : Control
 
     private void OnWindowFocused(object? sender, FocusChangedEventArgs e)
     {
-        if (_typing && e.Source is Visual focused && !ReferenceEquals(focused, this) && !this.IsVisualAncestorOf(focused))
+        // A form's field that hands the keyboard on to this editor says so after the editor has it.
+        if (_typing && e.Source is Visual focused && !ReferenceEquals(focused, this) && !this.IsVisualAncestorOf(focused)
+            && !(focused is MaskedInput field && ReferenceEquals(field.Editor, this)))
         {
             _typing = false;
             InvalidateVisual();

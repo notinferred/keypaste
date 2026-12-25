@@ -41,13 +41,17 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
 
     /// <param name="owner">The history it is listed in.</param>
     /// <param name="revision">What it held.</param>
+    /// <param name="words">When it was made and what was changed to make it.</param>
     /// <param name="passwordDiffers">Whether its password is not the item's now; a bool, so the row holds neither.</param>
-    internal EntryRevisionRow(EntryHistoryViewModel owner, EntryRevision revision, bool passwordDiffers)
+    internal EntryRevisionRow(EntryHistoryViewModel owner, EntryRevision revision, VersionWords words, bool passwordDiffers)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(revision);
 
+        ArgumentNullException.ThrowIfNull(words);
+
         _owner = owner;
+        Words = words;
         Index = revision.Index;
         ModifiedUtc = revision.ModifiedUtc;
         Title = revision.Fields.Title;
@@ -81,17 +85,17 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
     /// </remarks>
     internal string Title { get; }
 
+    /// <summary>When it was made and what was changed to make it, as its row says.</summary>
+    internal VersionWords Words { get; }
+
     /// <summary>When this revision was current, in local time as the Activity, Trash and Backups screens show a time.</summary>
     /// <remarks>The kind is set because a reader may hand back an unspecified one, which <see cref="DateTime.ToLocalTime"/> would take as local.</remarks>
     internal string When =>
         PersonTime.MomentWithSeconds(new DateTimeOffset(DateTime.SpecifyKind(ModifiedUtc, DateTimeKind.Utc)).ToLocalTime());
 
-    /// <summary>The title as the list draws it.</summary>
-    internal string DisplayTitle => EntryNameSanitizer.Sanitize(Title).Text;
-
     /// <summary>The row's name for a screen reader, which reads a list item by its content's text.</summary>
-    /// <returns>When it was current and its scrubbed title, as the row draws them.</returns>
-    public override string ToString() => $"{When}, {DisplayTitle}";
+    /// <returns>When it was made, to the second, so two of one day are told apart, and what was changed.</returns>
+    public override string ToString() => $"{When}, {Words.What}";
 
     /// <summary>The username this revision held, as the pane draws it.</summary>
     internal string DisplayUsername =>
@@ -118,7 +122,7 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
 
     private string DrawnNotes => DisplayTextSanitizer.SanitizeWhole(_notes);
 
-    /// <summary>Whether its title is not the item's now; the list names it only then.</summary>
+    /// <summary>Whether its title is not the item's now.</summary>
     internal bool TitleDiffers => !string.Equals(Title, _owner.Current.Title, StringComparison.Ordinal);
 
     internal bool PasswordDiffers { get; }
@@ -135,13 +139,6 @@ internal sealed partial class EntryRevisionRow : ObservableObject, IRevealSource
     internal bool FieldNamesDiffer => !_fields.SequenceEqual(_owner.Current.Fields.Select(row => (row.Name, row.IsProtected)));
 
     internal bool TagsDiffer => !_tags.SequenceEqual(_owner.Current.Tags.Select(chip => chip.Tag), StringComparer.Ordinal);
-
-    /// <summary>What this revision holds that the item does not now, by field name, such as "Password, Notes"; custom field values are never read to compare them.</summary>
-    internal string Changes => string.Join(", ", new (bool Differs, string Name)[]
-    {
-        (TitleDiffers, Resources.Strings.Title), (PasswordDiffers, Resources.Strings.Password), (UsernameDiffers, Resources.Strings.Username),
-        (UrlDiffers, Resources.Strings.URL), (NotesDiffer, Resources.Strings.Notes), (FieldNamesDiffer, Resources.Strings.CustomFields), (TagsDiffer, Resources.Strings.Tags),
-    }.Where(part => part.Differs).Select(part => part.Name));
 
     /// <summary>This revision's custom fields by name, each protected one saying so, and never a value.</summary>
     internal string FieldsSummary { get; }

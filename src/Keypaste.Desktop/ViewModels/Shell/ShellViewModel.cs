@@ -524,7 +524,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         ExportSheet = UntilLocked(
             vault,
-            close => new ExportSheetViewModel(vault.Title, open.ReadEntries().Count, () => ExportCopyOf(vault), close),
+            close => new ExportSheetViewModel(vault.Title, open.ReadEntries().Count, UseText.FactorsOf(open), () => ExportCopyOf(vault), close),
             sheet =>
             {
                 if (ReferenceEquals(ExportSheet, sheet))
@@ -715,8 +715,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         // On Items nothing is left, so a draft is asked about only when the search changes, as typing in it asks.
         if (_current.Kind == DestinationKind.Entries)
         {
-            SearchBar.Clear();
-            SearchBar.Start(handsBack);
+            StartOver(handsBack);
 
             if (!HasDiscardPrompt)
             {
@@ -729,10 +728,23 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         Leave(() =>
         {
             MoveTo(Destinations.Of(DestinationKind.Entries));
-            SearchBar.Clear();
-            SearchBar.Start(handsBack);
+            StartOver(handsBack);
             SearchFocusRequested?.Invoke(this, EventArgs.Empty);
         });
+    }
+
+    /// <summary>
+    /// The search starts empty, except over results beside a locked vault in view: clearing those would bring its unlock form, whose password
+    /// would take what is typed next, so they stay, and the search's words are chosen for typing to replace.
+    /// </summary>
+    private void StartOver(bool handsBack)
+    {
+        if (!_itemsVault.IsLocked || _allAccounts || ShowsLockedForm)
+        {
+            SearchBar.Clear();
+        }
+
+        SearchBar.Start(handsBack);
     }
 
     /// <summary>Find's first chord on the search field, in the platform's own spelling.</summary>
@@ -1431,14 +1443,17 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Items' list: the place in view, or a locked vault's form.</summary>
-    private ObservableObject ItemsScreen() => _itemsVault.IsLocked && !_allAccounts ? LockedVault() : Entries();
+    private ObservableObject ItemsScreen() => ShowsLockedForm ? LockedVault() : Entries();
+
+    /// <summary>Whether Items is the unlock form of the vault in view: it is locked, and no place or search of every vault has an open one to list.</summary>
+    private bool ShowsLockedForm => _itemsVault.IsLocked && !_allAccounts && !(ListsEveryVault && UnlockedSections.Count > 0);
 
     private EntriesViewModel Entries()
     {
         var home = VaultForItems;
         var others = OthersListed(home);
         var inView = ReferenceEquals(home.Session, _session);
-        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, ListSubtitle = ListSubtitle(), AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
+        var entries = new EntriesViewModel(home.Session, Clipboard, inView ? EntryActivity : null, _web, _post, _picker, Tables.Items, others, session => SectionOf(session).Title, namesVault: _itemsVault.IsLocked) { GeneratorPreferences = Preferences, AskDiscard = AskDiscard, Clock = _clock, ImportAsVariables = ImportItemAsVariables, OpenStage = OpenStage, WidenSearch = () => UnlockedSections.Count > 1 ? () => SearchBar.ChooseScopeCommand.Execute(SearchScope.AllVaults) : null, Toast = ShowToast, EndReveals = () => VaultMoved?.Invoke(), SecurityChecks = ScanOf, Arrangement = ItemArrangement, Folder = _folder, SmartGroup = _smartGroup, Place = _place, Kind = _kind, KindChanged = kind => _kind = kind, FoldersChanged = CountFolders, NewFolderForChosen = NewFolderForChosen, VaultTitle = home.Title, AddsToOneOfSeveralVaults = () => AddsToOneOfSeveralVaults, OfferFoldersUndo = OfferFoldersUndo, WithdrawOffer = Toasts.Withdraw, SavedCopy = ShowSavedCopy, KeepUntilSaved = KeepUntilSaved, CertificateWarningDays = () => Preferences.Current.CertificateWarningDays };
 
         entries.ClearSearchBox = SearchBar.Clear;
         entries.Scope = SearchBar.Scope;
@@ -1691,17 +1706,20 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     internal bool HasGeneratorPopover => GeneratorPopover is not null;
 
-    /// <summary>Whether New item, Edit or a form's generator covers the window as a sheet, which the menus wait behind as they do behind a dialog.</summary>
-    internal bool HasSheet =>
+    /// <summary>Whether a place's sheet shows over the window, as the window's panel for them tells.</summary>
+    internal bool HasOpenSheet { get; set; }
+
+    /// <summary>Whether New item, Edit, the item pane's question about a type or before a field is deleted, or a form's generator is open, none of them a sheet over the window, which the menus wait behind as they do behind a dialog.</summary>
+    internal bool HasOpenForm =>
         EntriesInView is { IsAdding: true }
-        || EntriesInView?.Detail is { IsEditing: true }
+        || EntriesInView?.Detail is { IsEditing: true } or { ShowsLoosening: true } or { IsRemovingField: true }
         || EntriesInView?.NewItem?.GeneratorPopover is not null
         || EntriesInView?.Detail?.GeneratorPopover is not null
         || ProjectsInView?.OpenProject?.GeneratorPopover is not null;
 
     /// <summary>Whether a dialog, a sheet or a form covers the window, which nothing may move the focus or the page out from under.</summary>
     internal bool IsCovered =>
-        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
+        HasImport || HasShare || HasReceived || HasDiscardPrompt || HasGeneratorPopover || HasGeneratorHistory || HasOpenForm || HasOpenSheet || HasHandedPrompt || HasFolderPrompt || HasSmartGroupEditor || IsWaitingForTouch || !CanAskRemoval;
 
     [RelayCommand]
     private void OpenGenerator()
@@ -2148,6 +2166,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             else
             {
                 session.Saved += OnSaved;
+                session.TypesConfirmed += OnTypesConfirmed;
                 session.WritingChanged += OnWritingChanged;
                 session.Merged += OnMerged;
                 session.Edited += OnEdited;
@@ -2167,6 +2186,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void Unfollow(AppVaultSession session)
     {
         session.Saved -= OnSaved;
+        session.TypesConfirmed -= OnTypesConfirmed;
         session.WritingChanged -= OnWritingChanged;
         session.Merged -= OnMerged;
         session.Edited -= OnEdited;
@@ -2363,6 +2383,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         if (merged.Merged)
         {
+            _finderIsStale = true;
             var shown = ReadsVault(session);
 
             if (shown)
@@ -2623,6 +2644,15 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The check the save started may have read the rules before they held the types, so it runs again.</summary>
+    private void OnTypesConfirmed(object? sender, EventArgs e) => Post(() =>
+    {
+        if (!_disposed && sender is AppVaultSession { IsUnlocked: true } session)
+        {
+            ScanOf(session).Check();
+        }
+    });
+
     private void OnSaved(object? sender, EventArgs e) => Post(() =>
     {
         if (sender is AppVaultSession session)
@@ -2720,6 +2750,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
 
         _updatedAt.Remove(session);
+        _finderIsStale = true;
         Count(session);
         ReadVaultStatus();
     });

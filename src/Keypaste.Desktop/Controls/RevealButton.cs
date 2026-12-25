@@ -83,7 +83,10 @@ internal sealed class RevealButton : FieldActionButton
         set => SetValue(ShowsWordProperty, value);
     }
 
-    private bool IsShowing =>
+    /// <summary>What a press does now: shows the value, or hides the one it shows.</summary>
+    internal string Word => IsShowing ? Strings.Hide : Strings.Reveal;
+
+    internal bool IsShowing =>
         RevealedValue.Shown is { } shown && (Target is { } target ? ReferenceEquals(shown, target) : ReferenceEquals(shown.Source, TargetSource));
 
     /// <summary>Shows or hides its value as a click does, for its row's ⌘R.</summary>
@@ -134,12 +137,12 @@ internal sealed class RevealButton : FieldActionButton
     private void Say()
     {
         var showing = IsShowing;
-        var word = showing ? Strings.Hide : Strings.Reveal;
+        var word = Word;
 
         _icon.Icon = showing ? "eye-off" : "eye";
         _word.Text = word;
         AutomationProperties.SetName(this, Subject is { Length: > 0 } subject ? $"{word} {subject}" : word);
-        ToolTip.SetTip(this, word);
+        BoxMenu.SetTip(this, word);
         (Parent as Control)?.Classes.Set("shows-value", showing);
     }
 

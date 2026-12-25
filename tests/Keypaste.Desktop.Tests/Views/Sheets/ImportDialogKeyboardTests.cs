@@ -52,7 +52,7 @@ public sealed class ImportDialogKeyboardTests
         Assert.Equal(["Imported 3 items from foreign.kdbx"], announced);
     });
 
-    // A62: the sheet reads top to bottom, so Tab from the password reaches its eye and Use a key before the footer's Cancel and Unlock.
+    // A62: the sheet reads top to bottom, so Tab from the password reaches Use a key before the footer's Cancel and Unlock; its eye is in its menu.
     [Fact]
     public Task Tab_walks_the_password_then_Use_a_key_then_the_footer() => HeadlessSession.On(() =>
     {
@@ -64,7 +64,7 @@ public sealed class ImportDialogKeyboardTests
         password.Focus();
         List<string> reached = [];
 
-        for (var step = 0; step < 4; step++)
+        for (var step = 0; step < 3; step++)
         {
             window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
             window.KeyReleaseQwerty(PhysicalKey.Tab, RawInputModifiers.None);
@@ -73,7 +73,7 @@ public sealed class ImportDialogKeyboardTests
             reached.Add(focused is null ? string.Empty : Avalonia.Automation.AutomationProperties.GetName(focused) is { Length: > 0 } name ? name : (focused as ContentControl)?.Content as string ?? focused.Name ?? string.Empty);
         }
 
-        Assert.Equal(["Reveal " + Keypaste.Desktop.Resources.Strings.PasswordForThisFile, Keypaste.Desktop.Resources.Strings.UseAKey, Keypaste.Desktop.Resources.Strings.Cancel, Keypaste.Desktop.Resources.Strings.Unlock], reached);
+        Assert.Equal([Keypaste.Desktop.Resources.Strings.UseAKey, Keypaste.Desktop.Resources.Strings.Cancel, Keypaste.Desktop.Resources.Strings.Unlock], reached);
 
         // The walk wraps round the sheet, so its order is held where it starts: the fields come before the footer, as a screen reader reads them.
         var stops = window.GetVisualDescendants().OfType<InputElement>().Where(stop => stop.Focusable && stop.IsEffectivelyVisible && KeyboardNavigation.GetIsTabStop(stop)).ToList();
@@ -162,6 +162,48 @@ public sealed class ImportDialogKeyboardTests
 
         Assert.Equal(0, import.PasswordLength);
         Assert.Equal(SecretField.NoteFor(PasteOutcome.Refused), import.Message);
+    });
+
+    [Fact]
+    public Task A_destination_that_cannot_be_used_has_a_red_line_from_the_first_and_while_it_is_typed() => HeadlessSession.On(() =>
+    {
+        using var fixture = new TempVault();
+        using var session = Open(fixture);
+        using var import = new KdbxImportViewModel(session, Source(fixture), (_, _, _) => { }, _ => { });
+        var window = Show(import);
+
+        foreach (var c in _sourcePassword)
+        {
+            import.TypePassword(c);
+        }
+
+        Drain(import.UnlockAsync());
+        Drain(Task.CompletedTask);
+        var row = import.Rows[0];
+        row.Destination = ".keypaste/s";
+        Drain(Task.CompletedTask);
+        var field = window.GetVisualDescendants().OfType<TextBox>().First(box => box.DataContext == row);
+        var line = field.GetVisualDescendants().OfType<Border>().Single(part => part.Name == "PART_BorderElement");
+        Assert.True(field.TryFindResource("KpDangerLine", field.ActualThemeVariant, out var red));
+        Assert.True(row.Blocks);
+        Assert.Equal(red, line.BoxShadow);
+
+        field.Focus();
+        field.CaretIndex = row.Destination.Length;
+
+        foreach (var typed in new[] { "s", "h" })
+        {
+            window.KeyTextInput(typed);
+            Drain(Task.CompletedTask);
+            Assert.True(row.Blocks);
+            Assert.Equal(red, line.BoxShadow);
+        }
+
+        field.SelectAll();
+        window.KeyTextInput("personal/ssh");
+        Drain(Task.CompletedTask);
+        Assert.False(row.Blocks);
+        Assert.NotEqual(red, line.BoxShadow);
     });
 
     [Theory]

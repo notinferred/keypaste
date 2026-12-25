@@ -292,7 +292,7 @@ public sealed class ExportImportTests : IDisposable
 
     [Theory]
     [InlineData("Recycle Bin", "Recycle Bin is the Trash's name in a KeePass file")]
-    [InlineData(".keypaste/tokens", ".keypaste is keypaste's own group; nothing is imported into it")]
+    [InlineData(".keypaste/tokens", ".keypaste is keypaste's own group, so nothing is imported into it")]
     [InlineData("", "name a group to import into")]
     public void A_refused_group_stops_the_commit(string into, string refusal)
     {

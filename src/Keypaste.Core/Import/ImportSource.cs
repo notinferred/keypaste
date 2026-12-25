@@ -397,7 +397,7 @@ public sealed class ImportSource : IDisposable
 
         if (ReservedGroups.IsReserved(destination))
         {
-            return $"{ReservedGroups.Root} is keypaste's own group; nothing is imported into it";
+            return $"{ReservedGroups.Root} is keypaste's own group, so nothing is imported into it";
         }
 
         foreach (var segment in destination.Split('/'))

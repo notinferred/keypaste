@@ -27,6 +27,9 @@ internal static class UseText
     /// <summary>A YubiKey as a sheet names it, with its slot where known: "YubiKey · slot 2".</summary>
     internal static string HardwareKey(int? slot) => slot is { } known ? string.Format(CultureInfo.CurrentCulture, Strings.YubiKeyAndSlotValue, known) : Strings.YubiKey;
 
+    /// <summary>The tooltip of a button that Tab passes over, with the key that opens the menu it is in.</summary>
+    internal static string WithMenuKey(string tip, string keys) => string.Format(CultureInfo.CurrentCulture, Strings.WithMenuKey, tip, keys);
+
     internal static string EditFieldQuestion(string label) => string.Format(CultureInfo.CurrentCulture, Strings.EditFieldQuestion, label);
 
     /// <summary>The field label is safe to show when its value is copied.</summary>
@@ -101,8 +104,10 @@ internal static class UseText
     internal static string VariablesFromItem(string item, string vault) =>
         string.Format(CultureInfo.CurrentCulture, Strings.VariablesFromItemValue, EntryNameSanitizer.Sanitize(item).Text, vault);
 
-    /// <summary>The export sheet's title: <c>Export Personal vault</c>.</summary>
+    /// <summary>The export sheet's title: <c>Export Personal</c>.</summary>
     internal static string ExportVault(string vault) => string.Format(CultureInfo.CurrentCulture, Strings.ExportVaultValue, vault);
+
+    internal static string DeleteExportNow(string file) => string.Format(CultureInfo.CurrentCulture, Strings.ExportDeleteValueNow, file);
 
     internal static string NoItemsIn(string place) => string.Format(CultureInfo.CurrentCulture, Strings.NoItemsInValue, place);
 
@@ -292,13 +297,19 @@ internal static class UseText
         ? Strings.ShareOpensOnce
         : string.Format(CultureInfo.CurrentCulture, Strings.ShareOpensValueMoreTimes, left);
 
-    /// <summary>What the receive sheet says once it opened: whether the link opens again, and to keep what is needed.</summary>
-    internal static string ShareOpenedNote(int left) => left switch
+    /// <summary>What the receive sheet says once it opened: who sent it, whether the link opens again, and to keep what is needed.</summary>
+    internal static string ShareOpenedNote(int left, string from)
     {
-        <= 0 => Strings.ShareOpenedLastView,
-        1 => Strings.ShareOpenedOneMore,
-        _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
-    };
+        var views = left switch
+        {
+            <= 0 => Strings.ShareOpenedLastView,
+            1 => Strings.ShareOpenedOneMore,
+            _ => string.Format(CultureInfo.CurrentCulture, Strings.ShareOpenedValueMore, left),
+        };
+        var lead = from.Length > 0 ? $"{from}." : Strings.OpenedFromAKeypasteLink;
+        return $"{lead} {views}";
+    }
+
 
     /// <summary>What closing loses once a share's last view is spent.</summary>
     internal static string ShareUsedUp(bool isLogin) => isLogin ? Strings.ShareUsedUpLogin : Strings.ShareUsedUpItem;
@@ -313,14 +324,45 @@ internal static class UseText
             (false, true) => Strings.BackupsStillOpenWithValueAlone,
             (true, true) => Strings.BackupsStillOpenWithValuesAlone,
         };
-        var named = factors switch
-        {
-            [var one] => one,
-            [var one, var two] => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, one, two),
-            _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueValueAndValue, factors[0], factors[1], factors[2]),
-        };
-        return string.Format(CultureInfo.CurrentCulture, format, named);
+        return string.Format(CultureInfo.CurrentCulture, format, Together(factors));
     }
+
+    private static string Together(IReadOnlyList<string> factors) => factors switch
+    {
+        [var one] => one,
+        [var one, var two] => string.Format(CultureInfo.CurrentCulture, Strings.ValueAndValue, one, two),
+        _ => string.Format(CultureInfo.CurrentCulture, Strings.ValueValueAndValue, factors[0], factors[1], factors[2]),
+    };
+
+    /// <summary>Everything a vault needs to open, which a copy of its file needs too: "this vault's master password and key file".</summary>
+    internal static string FactorsOf(Core.Vault vault)
+    {
+        List<string> factors = [];
+
+        if (vault.HasPassword)
+        {
+            factors.Add(Strings.MasterPasswordFactor);
+        }
+
+        if (vault.KeyfilePath is not null)
+        {
+            factors.Add(Strings.KeyFileFactor);
+        }
+
+        if (vault.HardwareKey is not null)
+        {
+            factors.Add(Strings.HardwareKeyFactor);
+        }
+
+        return string.Format(CultureInfo.CurrentCulture, Strings.ThisVaultsValue, Together(factors));
+    }
+
+    /// <summary>What an exported copy will open with, on the export sheet.</summary>
+    internal static string OpensWith(string factors) => string.Format(CultureInfo.CurrentCulture, Strings.OpensWithValue, factors);
+
+    /// <summary>Where the copy went and what opens it.</summary>
+    internal static string ExportedTo(string path, string factors) =>
+        string.Format(CultureInfo.CurrentCulture, Strings.ExportedToValueOpensWithValue, path, factors);
 
     /// <summary>Who sent a share, as keypaste's server attests it: "From alice@example.com".</summary>
     internal static string ShareFrom(string sender) => string.Format(CultureInfo.CurrentCulture, Strings.ShareFromValue, sender);
@@ -506,7 +548,7 @@ internal static class UseText
 
     /// <summary>
     /// Details' Changed row: how long since the item changed and who changed it where that is known, "1 hour ago, by you", "2 days ago, by
-    /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone.
+    /// Claude Code", "Just now, from a terminal", "3 days ago, merged from another program", or the time alone; the day itself once four weeks have passed.
     /// </summary>
     /// <param name="at">When it changed.</param>
     /// <param name="now">The time to measure from.</param>
@@ -514,7 +556,13 @@ internal static class UseText
     /// <param name="byYou">Whether the person made it in this app's pane this run.</param>
     internal static string ChangedAgo(DateTimeOffset at, DateTimeOffset now, EntryChange? logged, bool byYou)
     {
-        var ago = Capitalized(AgoInWords(at, now));
+        // A month on, how many days it has been says less than the day itself.
+        var ago = now - at < TimeSpan.FromDays(28) ? Capitalized(AgoInWords(at, now)) : Day(at);
+
+        if (now - at is { TotalDays: >= 14 and < 28 } weeks)
+        {
+            ago = string.Format(CultureInfo.CurrentCulture, Strings.WeeksAgo, (int)weeks.TotalDays / 7);
+        }
 
         return logged switch
         {
@@ -965,6 +1013,12 @@ internal static class UseText
     /// <summary>Where first run's terminal line goes: "Add it to ~/.zshrc yourself. keypaste never edits that file."</summary>
     internal static string AddThisLineTo(string file) => string.Format(CultureInfo.CurrentCulture, Strings.AddThisLineToValue, file);
 
+    /// <summary>The days a certificate has left at its row's end: "20 days", "Under a day" or "Expired".</summary>
+    internal static string DaysLeft(int days) => days < 0 ? Strings.Expired : days == 0 ? Strings.UnderADay : Days(days);
+
+    /// <summary>The same in full, for the row's tip and a screen reader: "expires in 20 days", "expires in under a day" or "Expired".</summary>
+    internal static string CertificateExpiresIn(int days) => days == 0 ? Strings.ExpiresInUnderADay : ExpiresIn(days);
+
     /// <summary>How far off a day is: "in 20 days", "in 1 day", or "expired 3 days ago" once past.</summary>
     internal static string InDays(int days) => days switch
     {
@@ -1162,8 +1216,29 @@ internal static class UseText
     /// <summary>What a saved search's editor says of what meets it: "1 item matches", "3 items match".</summary>
     internal static string ItemsMatch(int count) => Plural(count, Strings.ItemsMatchOne, Strings.ItemsMatch);
 
-    /// <summary>An item's history heading: "History · 1 earlier version".</summary>
-    internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryEarlierVersionsOne, Strings.HistoryEarlierVersions);
+    /// <summary>What is left once a one-time code is set up: "Enter the current code on github.com to finish".</summary>
+    internal static string EnterTheCurrentCodeOn(string host) => string.Format(CultureInfo.CurrentCulture, Strings.EnterTheCurrentCodeOnXToFinish, host);
+
+    /// <summary>An item's history heading, the current version counted: "History · 5 versions".</summary>
+    internal static string HistoryHeading(int count) => Plural(count, Strings.HistoryVersionsOne, Strings.HistoryVersions);
+
+    /// <summary>What was done to fields to make a version, by their names: "Changed A, B", "Added A", "Renamed A to B" or "Removed A".</summary>
+    internal static string FieldsChanged(FieldChangeKind kind, string names) => string.Format(
+        CultureInfo.CurrentCulture,
+        kind switch
+        {
+            FieldChangeKind.Added => Strings.AddedValue,
+            FieldChangeKind.Removed => Strings.RemovedValue,
+            FieldChangeKind.Renamed => Strings.RenamedValue,
+            _ => Strings.ChangedValue,
+        },
+        names);
+
+    /// <summary>A field's old and new name, "STAGING_KEY to PROD_KEY".</summary>
+    internal static string NameToName(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.ValueToValue, from, to);
+
+    /// <summary>How long ago, starting a cell: "Just now" or "1 hour ago".</summary>
+    internal static string AgoAtStart(DateTimeOffset at, DateTimeOffset now) => Capitalized(AgoInWords(at, now));
 
     /// <summary>What deleting from Trash erases, for one item or several, and the vault it leaves.</summary>
     internal static string ErasedForever(int count, string vault) =>
@@ -1412,5 +1487,14 @@ internal static class UseText
     internal static string DeleteField(string? field) => string.Format(CultureInfo.CurrentCulture, Strings.DeleteFieldPrompt, field);
 
     /// <summary>What the undo notice says once a field is deleted.</summary>
-    internal static string FieldDeleted(string field) => string.Format(CultureInfo.CurrentCulture, Strings.FieldDeletedKeptInHistory, field);
+    internal static string FieldDeleted(string field, bool kept) => string.Format(CultureInfo.CurrentCulture, kept ? Strings.FieldDeletedKeptInHistory : Strings.FieldDeleted, field);
+
+    /// <summary>The stages that read a value: "keypaste-services › prod reads it.", two by name, then how many more; empty for none.</summary>
+    internal static string StagesReadIt(IReadOnlyList<ProjectMembership> stages) => stages switch
+    {
+        [] => string.Empty,
+        [var only] => string.Format(CultureInfo.CurrentCulture, Strings.StageReadsIt, ProjectStage(only)),
+        [var first, var second] => string.Format(CultureInfo.CurrentCulture, Strings.TwoStagesReadIt, ProjectStage(first), ProjectStage(second)),
+        [var first, var second, ..] => string.Format(CultureInfo.CurrentCulture, Strings.MoreStagesReadIt, ProjectStage(first), ProjectStage(second), stages.Count - 2),
+    };
 }

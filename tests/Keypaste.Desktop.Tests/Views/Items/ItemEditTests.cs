@@ -3,6 +3,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -231,11 +232,14 @@ public sealed class ItemEditTests
     [InlineData("dropdown")]
     public Task Every_secret_masks_and_the_edit_stays_open(string trigger) => HeadlessSession.On(() =>
     {
-        using var shell = new RenderedShell("keypaste-edit-mask-");
+        using var shell = new RenderedShell("keypaste-edit-mask-", vault =>
+        {
+            Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = "SENTINEL-NOTES-7a10" }));
+            Assert.True(vault.SetNoteHidden(_github, "Notes", hidden: true));
+        });
         var entries = OpenGithub(shell);
         var detail = entries.Detail!;
         detail.EditCommand.Press();
-        detail.AddNoteCommand.Press();
         shell.Settle();
         var password = shell.Named<SecretEditor>("ReplacementPassword");
         var token = SecretEditorOf(shell, "API_TOKEN");
@@ -292,7 +296,7 @@ public sealed class ItemEditTests
         // A dropdown takes the keyboard itself, so the password is no longer the value being typed; a menu leaves it so.
         Assert.Equal(trigger == "dropdown" ? new string('•', 12) : new string('•', RenderedShell.Current.Length + 1), password.Drawn);
         Assert.Equal(new string('•', 12), token.Drawn);
-        Assert.False(shell.Named<SecretEditor>("DraftNotes").ShowsValue, "the notes stayed shown while masked");
+        Assert.False(shell.Named<SecretEditor>("DraftNotes").ShowsValue, "the hidden notes stayed shown while masked");
         Assert.Equal(RenderedShell.Current + "!", detail.NewPassword.Compose());
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.Current);
         AutomationSurface.AssertNothingExposes(shell.Window, RenderedShell.FieldValue);
@@ -417,6 +421,227 @@ public sealed class ItemEditTests
                 Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<TextBox>(), box => (box.Text ?? string.Empty).Contains(line, StringComparison.Ordinal));
             }
         }
+    });
+
+    /// <summary>A note reads in Edit by the rule its page reads it by: one nobody hid stays readable behind another window, under a menu and once the edit sat untouched, and a hidden one, a guessed one and every secret hide.</summary>
+    [Theory]
+    [InlineData("window")]
+    [InlineData("minute")]
+    [InlineData("menu")]
+    public Task Edit_keeps_readable_only_the_notes_the_page_reads(string reason) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-notes-rule-", vault =>
+        {
+            Assert.True(vault.UpdateEntry(vault.Find(_github)! with { Notes = "Ask Sam first." }));
+            Assert.True(vault.AddField(_github, new FieldWrite("Runbook", "Call the desk.", Type: FieldType.Note)));
+            Assert.True(vault.AddField(_github, new FieldWrite("Kept", "SENTINEL-KEPT-4c1d", Type: FieldType.Note)));
+            Assert.True(vault.AddField(_github, new FieldWrite("Guessed", "SENTINEL-GUESSED-8f02", Type: FieldType.Note, TypeGuessed: true)));
+            Assert.True(vault.SetNoteHidden(_github, "Kept", hidden: true));
+            Assert.True(vault.AddField(_github, new FieldWrite("Confirmed", "Ring twice.", Type: FieldType.Note, TypeGuessed: true)));
+        });
+        var entries = OpenGithub(shell);
+        var detail = entries.Detail!;
+        detail.EditCommand.Press();
+        detail.EditorOf("Confirmed").TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        detail.AddEditedFieldCommand.Press();
+        shell.Settle();
+        var added = detail.EditedFields[^1];
+        added.Name = "Later";
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        detail.EditorOf("API_TOKEN").TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        shell.Settle();
+
+        switch (reason)
+        {
+            case "window":
+                WindowInput.Deactivate(shell.Window);
+                break;
+            case "minute":
+                shell.Clock.Advance(Mask.HideRevealedAfter);
+                break;
+            default:
+                detail.EditSecrets.MaskFor(EditMasks.Menu);
+                break;
+        }
+
+        RenderedShell.Drain();
+        Assert.False(shell.Named<SecretEditor>("ReplacementPassword").ShowsValue);
+        Assert.True(shell.Named<SecretEditor>("DraftNotes").ShowsValue, "the item's own notes hid");
+        Assert.True(SecretEditorOf(shell, "Runbook").ShowsValue, "a note nobody hid hid");
+        Assert.False(SecretEditorOf(shell, "Kept").ShowsValue, "a hidden note stayed shown");
+        Assert.False(SecretEditorOf(shell, "Guessed").ShowsValue, "a guessed note stayed shown");
+        Assert.False(SecretEditorOf(shell, "API_TOKEN").ShowsValue, "a secret made a Note in this edit stayed shown before it was saved");
+        Assert.True(SecretEditorOf(shell, "Confirmed").ShowsValue, "a guessed note hid once the person chose Note");
+        Assert.True(shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(editor => ReferenceEquals(editor.DataContext, added)).ShowsValue, "a new field made a Note hid");
+    });
+
+    /// <summary>A secret made a Note hides while its edit does until it is saved as one, also while Save asks about a type that gives agents more; then the page shows it, unless the person hid it.</summary>
+    [Theory]
+    [InlineData(FieldType.Secret, false)]
+    [InlineData(FieldType.Secret, true)]
+    [InlineData(FieldType.PrivateKey, false)]
+    [InlineData(FieldType.PrivateKey, true)]
+    public Task A_secret_made_a_note_reads_only_once_saved(FieldType from, bool hiddenBefore) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-to-note-", vault =>
+        {
+            Assert.True(vault.AddField(_github, new FieldWrite("Kept", "SENTINEL-KEPT-4c1d", Type: from)));
+            if (hiddenBefore)
+            {
+                Assert.True(vault.SetNoteHidden(_github, "Kept", hidden: true));
+            }
+        });
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        detail.EditorOf("Kept").TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        shell.Settle();
+        StaysHidden("before Save");
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.Equal(from == FieldType.PrivateKey, detail.Loosening is not null);
+        if (detail.Loosening is { } question)
+        {
+            StaysHidden("while the question is open");
+            question.Confirm.Press();
+            shell.Settle();
+        }
+
+        if (detail.IsConfirmingSave)
+        {
+            StaysHidden("before the second Save");
+            detail.SaveCommand.Press();
+            shell.Settle();
+        }
+
+        Assert.False(detail.IsEditing);
+        var saved = detail.Fields.Single(field => field.Name == "Kept");
+        Assert.Equal((FieldType.Note, hiddenBefore), (saved.Type, saved.IsMasked));
+
+        void StaysHidden(string when)
+        {
+            detail.EditSecrets.MaskFor(EditMasks.Menu);
+            RenderedShell.Drain();
+            Assert.False(SecretEditorOf(shell, "Kept").ShowsValue, $"{when} the secret showed");
+        }
+    });
+
+    [Fact]
+    public Task Refusing_the_question_and_cancelling_leaves_a_hidden_secret() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-secret-note-cancel-", vault => Assert.True(vault.AddField(_github, new FieldWrite("Kept", "SENTINEL-KEPT-4c1d", Type: FieldType.PrivateKey))));
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        detail.EditorOf("Kept").TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        shell.Settle();
+        detail.SaveCommand.Press();
+        shell.Settle();
+        Assert.NotNull(detail.Loosening);
+        detail.Loosening.Cancel.Press();
+        shell.Settle();
+        Assert.True(detail.IsEditing);
+        detail.EditSecrets.MaskFor(EditMasks.Menu);
+        RenderedShell.Drain();
+        Assert.False(SecretEditorOf(shell, "Kept").ShowsValue, "a refused change showed the secret");
+        detail.CancelCommand.Press();
+        shell.Settle();
+
+        Assert.False(detail.IsEditing);
+        var kept = detail.Fields.Single(field => field.Name == "Kept");
+        Assert.Equal((FieldType.PrivateKey, true), (kept.Type, kept.StartsHidden));
+        Assert.DoesNotContain(shell.Window.GetVisualDescendants().OfType<RevealedValue>(), cell => cell.IsRevealed);
+    });
+
+    /// <summary>A new type alone neither hides a value the edit shows nor shows one it hides, except that a readable note made a Secret hides with the others.</summary>
+    [Fact]
+    public Task Changing_a_type_keeps_what_shows_and_a_note_made_a_secret_hides_at_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-type-shows-", vault => Assert.True(vault.AddField(_github, new FieldWrite("Runbook", "Call the desk.", Type: FieldType.Note))));
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        shell.Settle();
+        Assert.True(SecretEditorOf(shell, "API_TOKEN").ShowsValue);
+        detail.EditorOf("API_TOKEN").TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        shell.Settle();
+        Assert.True(SecretEditorOf(shell, "API_TOKEN").ShowsValue, "a value being shown hid as its type changed");
+
+        detail.EditSecrets.MaskFor(EditMasks.Menu);
+        RenderedShell.Drain();
+        Assert.True(SecretEditorOf(shell, "Runbook").ShowsValue);
+        detail.EditorOf("Runbook").TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        RenderedShell.Drain();
+        Assert.False(SecretEditorOf(shell, "Runbook").ShowsValue, "a note made a Secret stayed readable");
+        detail.EditorOf("Runbook").TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        RenderedShell.Drain();
+        Assert.True(SecretEditorOf(shell, "Runbook").ShowsValue, "a note put back to a Note stayed hidden");
+    });
+
+    /// <summary>A field never saved has no page to follow, so it reads or hides by the type picked for it at once.</summary>
+    [Fact]
+    public Task A_new_field_follows_the_type_picked_at_once() => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-new-type-shows-");
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        detail.AddEditedFieldCommand.Press();
+        shell.Settle();
+        var added = detail.EditedFields[^1];
+        added.Name = "Later";
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        added.Value.Replace("one two");
+        detail.EditSecrets.MaskFor(EditMasks.Menu);
+        shell.Settle();
+        Assert.False(Editor().ShowsValue);
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        RenderedShell.Drain();
+        Assert.True(Editor().ShowsValue, "a new field made a Note stayed hidden");
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        RenderedShell.Drain();
+        Assert.False(Editor().ShowsValue, "a new field made a Secret stayed readable");
+
+        SecretEditor Editor() => shell.Window.GetVisualDescendants().OfType<SecretEditor>().Single(editor => ReferenceEquals(editor.DataContext, added) && editor.IsEffectivelyVisible);
+    });
+
+    /// <summary>A pasted NAME=value line with lines in it makes a new field a Note by a guess alone, so it hides with the secrets, also where the person had chosen Note for the value the paste replaced.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_new_note_only_guessed_from_a_paste_hides(bool choseNoteBefore) => HeadlessSession.On(async () =>
+    {
+        using var shell = new RenderedShell("keypaste-guessed-note-");
+        var detail = OpenGithub(shell).Detail!;
+        detail.EditCommand.Press();
+        detail.AddEditedFieldCommand.Press();
+        shell.Settle();
+        var added = detail.EditedFields[^1];
+
+        if (choseNoteBefore)
+        {
+            added.TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+            shell.Settle();
+            detail.EditSecrets.MaskFor(EditMasks.Menu);
+            RenderedShell.Drain();
+            Assert.True(Box<SecretEditor>().ShowsValue, "a new field made a Note hid");
+        }
+
+        const string pasted = "RUNBOOK=\"line one\nline two\"";
+        await shell.Window.Clipboard!.SetTextAsync(pasted);
+        shell.Clipboard.Plant(pasted);
+        Box<Control>().Focus();
+        shell.Window.KeyPressQwerty(PhysicalKey.V, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        shell.Settle();
+        Assert.Equal(("RUNBOOK", FieldType.Note, true), (added.Name, added.Type, added.IsTypeGuessed));
+
+        detail.EditSecrets.MaskFor(EditMasks.Menu);
+        RenderedShell.Drain();
+        Assert.False(Box<SecretEditor>().ShowsValue, "a note only guessed stayed readable");
+        added.TypeChoice = FieldTypeChoice.Of(FieldType.Note);
+        RenderedShell.Drain();
+        Assert.True(Box<SecretEditor>().ShowsValue, "a note the person confirmed stayed hidden");
+
+        T Box<T>()
+            where T : Control => shell.Window.GetVisualDescendants().OfType<T>().Single(box => box is TextBox or SecretEditor && ReferenceEquals(box.DataContext, added) && box.IsEffectivelyVisible && !box.Classes.Contains("field-name"));
     });
 
     /// <summary>A lock drops the whole edit and zeroes every secret typed, the password's and each field's, and writes nothing.</summary>
@@ -654,12 +879,25 @@ public sealed class ItemEditTests
         Assert.True(entries.Detail!.IsRemovingField, "Delete did not ask first");
         Assert.Equal("Delete Region?", entries.Detail.RemoveFieldPrompt);
         shell.Settle();
-        var card = Assert.Single(shell.Window.GetVisualDescendants().OfType<Card>(), panel => panel.IsEffectivelyVisible);
-        Assert.Contains("danger", card.Classes);
-        Assert.Same(entries.Detail.CancelRemoveFieldCommand, FormKeys.GetCancel(card));
-        Assert.Null(FormKeys.GetConfirm(card));
-        var remove = Assert.Single(card.GetVisualDescendants().OfType<Button>(), button => button.Command == entries.Detail.ConfirmRemoveFieldCommand);
-        Assert.True(remove.IsEffectivelyVisible);
+        var ask = shell.Named<Border>("DeleteField");
+        Assert.Contains(ask.GetVisualDescendants().OfType<TextBlock>(), line => line.Text == "It stays in the item's history.");
+        Assert.Null(FormKeys.GetConfirm(ask));
+        Assert.True(shell.Named<Button>("ConfirmDeleteField").IsEffectivelyVisible);
+        // Under its row, never over what it asks about.
+        Assert.True(ask.TranslatePoint(default, shell.Window)!.Value.Y >= row.TranslatePoint(new Point(0, row.Bounds.Height), shell.Window)!.Value.Y);
+
+        // Return and Escape both keep the field, and give the keyboard back to its row.
+        Assert.True(shell.Named<Button>("KeepField").IsFocused, "Cancel does not hold the keyboard over a removal");
+        foreach (var keep in new[] { PhysicalKey.Enter, PhysicalKey.Escape })
+        {
+            Press(shell, keep);
+            Assert.False(entries.Detail.IsRemovingField);
+            shell.Settle();
+            Assert.True(row.IsFocused, $"{keep} left the keyboard on {shell.Window.FocusManager?.GetFocusedElement()}");
+            Press(shell, PhysicalKey.Delete);
+            shell.Settle();
+        }
+
         entries.Detail.ConfirmRemoveFieldCommand.Press();
         shell.Settle();
 
@@ -687,6 +925,79 @@ public sealed class ItemEditTests
             Assert.Equal(RenderedShell.PlainFieldValue, file.ReadField(_github, "Region"));
         }
     });
+
+    /// <summary>KeePass keeps its standard fields on every item, so deleting one empties it: it asks as an added field does, keeps the old value in history and Undo brings it back. The password isn't deleted.</summary>
+    [Theory]
+    [InlineData("UsernameRow", "Username")]
+    [InlineData("UrlRow", "Website")]
+    [InlineData("NotesRow", "Notes")]
+    public Task Deleting_a_standard_field_empties_it_and_Undo_brings_it_back(string rowName, string label) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-edit-delete-standard-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "A note", Url = "https://github.com" }));
+        var entries = OpenGithub(shell);
+        var (before, versions) = (Standard(shell), Versions(shell));
+
+        shell.Named<FieldRow>(rowName).Focus(NavigationMethod.Tab);
+        Press(shell, PhysicalKey.Delete);
+        Assert.Equal($"Delete {label}?", entries.Detail!.RemoveFieldPrompt);
+        Assert.Equal(before, Standard(shell));
+
+        entries.Detail.ConfirmRemoveFieldCommand.Press();
+        shell.Settle();
+        Assert.Equal(before with { Item1 = rowName == "UsernameRow" ? "" : before.Item1, Item2 = rowName == "UrlRow" ? "" : before.Item2, Item3 = rowName == "NotesRow" ? "" : before.Item3 }, Standard(shell));
+        Assert.Equal(versions + 1, Versions(shell));
+
+        entries.UndoCommand.Press();
+        shell.Settle();
+        Assert.Equal(before, Standard(shell));
+        Assert.False(entries.Detail!.DeleteFieldCommand.CanExecute(entries.Detail.PasswordField));
+    });
+
+    /// <summary>In a zoomed window whose pane scrolls, the question opens against its row, which stays where it was as the question takes the keyboard.</summary>
+    [Fact]
+    public Task The_question_before_a_delete_leaves_its_row_where_it_was() => HeadlessSession.On(() =>
+    {
+        InterfaceZoom.Set(200);
+
+        try
+        {
+            using var shell = new RenderedShell("keypaste-edit-delete-scrolled-", vault => vault.UpdateEntry(vault.Find(_github)! with { Notes = "A note", Url = "https://github.com" }));
+            shell.Window.Width = 1440;
+            shell.Window.Height = 1040;
+            OpenGithub(shell);
+            var row = shell.Named<FieldRow>("UrlRow");
+            row.Focus(NavigationMethod.Tab);
+            shell.Settle();
+            var stood = Top(row, 0);
+
+            Press(shell, PhysicalKey.Delete);
+            shell.Settle();
+
+            var ask = shell.Named<Border>("DeleteField");
+            Assert.True(shell.Named<Button>("KeepField").IsFocused);
+            Assert.Equal(stood, Top(row, 0));
+            Assert.InRange(Top(ask, 0) - Top(row, row.Bounds.Height), 0, row.Bounds.Height);
+
+            double Top(Visual shown, double under) => shown.TranslatePoint(new Point(0, under), shell.Window)!.Value.Y;
+        }
+        finally
+        {
+            InterfaceZoom.Set(100);
+        }
+    });
+
+    private static (string, string, string) Standard(RenderedShell shell)
+    {
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        var item = file.Find(_github)!;
+        return (item.Username, item.Url, item.Notes);
+    }
+
+    private static int Versions(RenderedShell shell)
+    {
+        using var file = ClaimedVault.Open(shell.Session.VaultPath!, RenderedShell.Master);
+        return file.ReadHistory(_github)!.Count;
+    }
 
     /// <summary>A field in Edit takes no Delete: the key edits its value.</summary>
     [Fact]

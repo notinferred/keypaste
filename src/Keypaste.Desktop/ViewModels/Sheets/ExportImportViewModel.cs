@@ -231,6 +231,12 @@ internal sealed partial class ExportImportViewModel : ObservableObject, IDisposa
     [NotifyPropertyChangedFor(nameof(ImportedText))]
     internal partial int Imported { get; private set; }
 
+    /// <summary>To delete the file now, the part of <see cref="DeleteWarning"/> that stands out.</summary>
+    internal string DeleteNow => UseText.DeleteExportNow(FileName);
+
+    /// <summary>To delete the file, and why.</summary>
+    internal string DeleteWarning => $"{DeleteNow} {Strings.ExportHoldsYourPasswords}";
+
     internal string ImportedText => $"Imported {UseText.Items(Imported)} into {Folder}";
 
     /// <summary>The export while it is held. A test seam for when its attachments go.</summary>

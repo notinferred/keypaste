@@ -23,6 +23,7 @@ internal sealed partial class EntriesViewModel
             _chosen = [.. value];
             OnPropertyChanged();
             OnPropertyChanged(nameof(ChosenVault));
+            OnPropertyChanged(nameof(OffersRowCopy));
             OnPropertyChanged(nameof(MoveChoices));
             OnPropertyChanged(nameof(MoveMatches));
             OnPropertyChanged(nameof(MoveTitle));
@@ -52,7 +53,7 @@ internal sealed partial class EntriesViewModel
 
             try
             {
-                folders = VaultFolders.Read(vault);
+                folders = VaultSection.FoldersOf(vault);
             }
             catch (ObjectDisposedException)
             {

@@ -16,7 +16,7 @@
       capsule               a header or toolbar button, with no fill for an icon or ⋯
       disclosure            an expander's header toggle
       sm / lg               small and large word buttons
-      busy                  keeps its appearance while its command runs and takes no presses
+      busy                  keeps its appearance and its width while its command runs and takes no presses
   -->
 
   <Style Selector="Button > StackPanel.icon-label">
@@ -73,6 +73,8 @@
       <!-- A running command disables itself. Restore the default face before applying the variants. -->
       <Style Selector="^.busy">
         <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="ctl:BusyWidth.Keeps" Value="True" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
       </Style>
       <Style Selector="^.busy:disabled /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource ButtonBackground}" />

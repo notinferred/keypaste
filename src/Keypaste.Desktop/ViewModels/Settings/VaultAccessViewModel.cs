@@ -160,6 +160,9 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>The master password row's button: Add… while the vault has none, Change… once it has one.</summary>
     internal string PasswordAction => Now is { Password: false } ? Strings.AddEllipsis : Strings.ChangeEllipsis;
 
+    /// <summary>What a screen reader calls that button, whose own word is the same in every row.</summary>
+    internal string PasswordActionName => Now is { Password: false } ? Strings.AddAMasterPassword : Strings.ChangeTheMasterPassword;
+
     /// <summary>The key file's state in its row: off, or the file's name.</summary>
     internal string KeyfileState => Now?.Keyfile is { } keyfile ? Path.GetFileName(keyfile) : Strings.Off;
 
@@ -168,8 +171,12 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
     /// <summary>The key file row's button: Add… while the vault has none, Change… once it has one.</summary>
     internal string KeyfileAction => KeyfileIsOn ? Strings.ChangeEllipsis : Strings.AddEllipsis;
 
+    internal string KeyfileActionName => KeyfileIsOn ? Strings.ChangeTheKeyFile : Strings.AddAKeyFile;
+
     /// <summary>The hardware key row's button: Add… while the vault needs none, Change… once it needs one.</summary>
     internal string HardwareKeyAction => HasHardwareKey ? Strings.ChangeEllipsis : Strings.AddEllipsis;
+
+    internal string HardwareKeyActionName => HasHardwareKey ? Strings.ChangeTheYubiKey : Strings.AddAYubiKey;
 
     /// <summary>The YubiKey's state in its row: off, or the slot it answers from.</summary>
     internal string HardwareKeyState => Now?.Slot is { } slot ? UseText.YubiKeySlot(slot) : Strings.Off;
@@ -858,10 +865,13 @@ internal sealed partial class VaultAccessViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(Factors));
         OnPropertyChanged(nameof(PasswordState));
         OnPropertyChanged(nameof(PasswordAction));
+        OnPropertyChanged(nameof(PasswordActionName));
         OnPropertyChanged(nameof(KeyfileState));
         OnPropertyChanged(nameof(KeyfileIsOn));
         OnPropertyChanged(nameof(KeyfileAction));
+        OnPropertyChanged(nameof(KeyfileActionName));
         OnPropertyChanged(nameof(HardwareKeyAction));
+        OnPropertyChanged(nameof(HardwareKeyActionName));
         OnPropertyChanged(nameof(HardwareKeyState));
         OnPropertyChanged(nameof(KeyfileChanges));
         OnPropertyChanged(nameof(HardwareKeyChanges));

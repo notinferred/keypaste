@@ -514,7 +514,7 @@ public sealed class SharingViewModelTests : IDisposable
         await screen.CreateCommand.PressAsync();
 
         Assert.True(screen.IsUnavailable);
-        Assert.Equal("api.keypaste.com is not accepting shares right now.", screen.Unavailable);
+        Assert.Equal("Sharing is unavailable. Nothing was shared.", screen.Unavailable);
         Assert.Null(screen.Error);
         Assert.False(screen.CreateCommand.CanExecute(null));
         Assert.True(screen.CanRetry);

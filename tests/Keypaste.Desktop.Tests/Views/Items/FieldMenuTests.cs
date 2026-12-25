@@ -34,7 +34,7 @@ public sealed class FieldMenuTests
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = RenderedShell.Current, Url = "https://box.example", Notes = "Rotate in June." });
         Assert.True(vault.SetTotp(box, _codeSetup));
         vault.SetFields(box, [new FieldWrite("RESEND_API_KEY", RenderedShell.FieldValue), new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("Active", "true", Type: FieldType.Checkbox)]);
-        vault.AddEntry(new VaultEntry { Title = "bare" });
+        vault.AddEntry(new VaultEntry { Title = "bare", Kind = ItemKind.Login });
     }
 
     private static EntriesViewModel Open(RenderedShell shell, string title = "box")
@@ -91,11 +91,11 @@ public sealed class FieldMenuTests
     [InlineData("RESEND_API_KEY", "Copy", "Reveal", "Edit", "Copy name", "-", "Generate value…", "Type and rules…", "Remove field")]
     [InlineData("Region", "Copy", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
     [InlineData("Active", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
-    [InlineData("Username", "Copy", "Edit", "Copy name")]
+    [InlineData("Username", "Copy", "Edit", "Copy name", "-", "Remove field")]
     [InlineData("Password", "Copy", "Reveal", "Edit", "Copy name")]
-    [InlineData("Website", "Copy", "Edit", "Copy name")]
+    [InlineData("Website", "Copy", "Edit", "Copy name", "-", "Remove field")]
     [InlineData("One-time code", "Copy", "Edit", "Copy name")]
-    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type and rules…")]
+    [InlineData("Notes", "Copy", "Edit", "Copy name", "-", "Type and rules…", "Remove field")]
     public Task A_right_click_on_a_field_opens_that_fields_menu_under_its_name(string field, params string[] offered) => HeadlessSession.On(() =>
     {
         using var shell = new RenderedShell("keypaste-field-menu-", Seed);

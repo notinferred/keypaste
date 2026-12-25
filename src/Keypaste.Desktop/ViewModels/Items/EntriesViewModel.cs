@@ -32,6 +32,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private readonly AppVaultSession _session;
     private IReadOnlyList<AppVaultSession> _alsoListed;
     private readonly Func<AppVaultSession, string> _titleOf;
+
+    // Whether rows name their vault even with one listed, as while a search of the open vaults stands in for a locked one.
+    private readonly bool _namesVault;
     private readonly ClipboardCountdown _clipboard;
 
     private IReadOnlyList<EntryRow> _all = [];
@@ -61,7 +64,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         IVaultFilePicker? picker = null,
         TableState? table = null,
         IReadOnlyList<AppVaultSession>? alsoListed = null,
-        Func<AppVaultSession, string>? titleOf = null)
+        Func<AppVaultSession, string>? titleOf = null,
+        bool namesVault = false)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(clipboard);
@@ -69,6 +73,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         _session = session;
         _alsoListed = [.. (alsoListed ?? []).Where(other => !ReferenceEquals(other, session))];
         _titleOf = titleOf ?? (_ => string.Empty);
+        _namesVault = namesVault;
         _clipboard = clipboard;
         _activity = activity;
         _web = web;
@@ -107,6 +112,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     /// <summary>How many days before a certificate expires its row warns, as Settings › General sets it.</summary>
     internal Func<int>? CertificateWarningDays { get; init; }
+
+    private int WarnDays => CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays;
 
     /// <summary>Which of the vault's places the list shows: every item, one kind of them, a folder's or a smart group's.</summary>
     internal ItemPlace Place
@@ -183,12 +190,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     /// <summary>The title of the open item's vault, which the pane's kind line names.</summary>
     internal string ItemVaultTitle => ListsSeveralVaults && _selectionVault is { } vault ? _titleOf(vault) : VaultTitle;
 
-    /// <summary>What the list's header says under its title, muted: the vault, or All vaults.</summary>
-    [ObservableProperty]
-    internal partial string ListSubtitle { get; set; } = string.Empty;
-
     /// <summary>Whether the list holds the items of several vaults, as Favorites, Shared with me and a search of All vaults do, each row naming its vault.</summary>
     internal bool ListsSeveralVaults => _alsoListed.Count > 0;
+
+    private bool NamesVaults => ListsSeveralVaults || _namesVault;
 
     /// <summary>The vault the list is of, whose items come first and which New item adds to.</summary>
     internal AppVaultSession Home => _session;
@@ -626,12 +631,22 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             {
                 OnPropertyChanged(nameof(HasOpenPane));
                 OnPropertyChanged(nameof(ShowsPlaceholder));
+                OnPropertyChanged(nameof(OffersRowCopy));
                 // Disposed on the way out, not left to a collection: it holds a username, a URL and
                 // a notes field read from an open vault, and the lock has to mean something.
                 LetGo(previous);
             }
         }
     }
+
+    /// <summary>Whether Return on the chosen row copies its password: one item is chosen, and the pane beside the list shows it holding one.</summary>
+    internal bool OffersRowCopy => _detail is { HasPassword: true, IsEditing: false } && Chosen.Count == 1;
+
+    /// <summary>Copies the chosen item's password from its row, as the pane's own Copy does.</summary>
+    [RelayCommand(CanExecute = nameof(CanCopyRow))]
+    private void CopyRow(EntryRow? row) => _detail?.CopyPasswordCommand.Execute(null);
+
+    private bool CanCopyRow(EntryRow? row) => OffersRowCopy && row is not null && ReferenceEquals(row, Selected) && row.Is(_detail!.Name);
 
     /// <summary>Whether the pane's place says to choose an entry: nothing is open and nothing is being made.</summary>
     internal bool ShowsPlaceholder => _detail is null && !IsAdding && Rows.Count > 0;
@@ -672,6 +687,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     internal partial string? Notice { get; private set; }
 
     internal bool HasNotice => Notice is not null;
+
+    /// <summary>What the notice names where that is a machine name, which it draws in the monospace.</summary>
+    [ObservableProperty]
+    internal partial string? NoticeMachineName { get; private set; }
 
     /// <summary>Whether the last deletion can still be taken back from here.</summary>
     internal bool CanUndo => _undo is not null;
@@ -850,8 +869,9 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EntryDetailViewModel.HasOwnPrimary))
+        if (e.PropertyName is nameof(EntryDetailViewModel.HasPassword) or nameof(EntryDetailViewModel.IsViewing))
         {
+            OnPropertyChanged(nameof(OffersRowCopy));
         }
     }
 
@@ -921,6 +941,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     {
         _all = [.. RowsOf(_session), .. _alsoListed.SelectMany(RowsOf)];
         _sorted = null;
+        CountCertificateDays();
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ListEmptyIsVaultEmpty));
         OnPropertyChanged(nameof(ShowsListMenus));
@@ -935,7 +956,21 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         ApplyAttention();
     }
 
-    /// <summary>One vault's items as the list's rows, naming the vault where the list holds several; names and times, never a value.</summary>
+    /// <summary>Counts the days before each certificate expires, for every row and the open item at one time: as the list is read and as an item opens, since a window can stay open for days.</summary>
+    private void CountCertificateDays()
+    {
+        var now = _session.Clock.GetUtcNow();
+
+        // Rows holds rows of _all, or a query's copies of them.
+        foreach (var row in _all.Concat(Rows))
+        {
+            row.CountCertificateDays(now);
+        }
+
+        Detail?.CountCertificateDays(now);
+    }
+
+    /// <summary>One vault's items as the list's rows, naming the vault where the list holds several or is asked to; names and times, never a value.</summary>
     private List<EntryRow> RowsOf(AppVaultSession session)
     {
         using var read = session.Read();
@@ -952,6 +987,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         HashSet<(string, string)> shared;
         Dictionary<(string Uuid, EntryName Name), VariableItem> variables;
         Dictionary<(string GroupPath, string Title), IReadOnlyList<string>> tags;
+        IReadOnlyDictionary<string, CertificateFacts> certificates;
 
         try
         {
@@ -960,6 +996,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             used = vault.ReadUses();
             tags = TagsByName(vault);
             variables = VariablesByItem(vault);
+            certificates = vault.ReadCertificateItems();
             favorites = [.. tags.Where(tagged => Favorites.AreFavorite(tagged.Value)).Select(tagged => tagged.Key)];
             shared = [.. tags.Where(tagged => tagged.Value.Contains(Core.Online.ShareReceipt.SharedTag, StringComparer.Ordinal)).Select(tagged => tagged.Key)];
         }
@@ -972,7 +1009,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         var tells = SameNameTells.Of(entries);
         var titleTells = SameNameTells.OfTitles(entries);
         HashSet<string> heldTwice = [.. entries.GroupBy(entry => entry.Uuid!, StringComparer.Ordinal).Where(holders => holders.Count() > 1).Select(holders => holders.Key)];
-        var vaultName = ListsSeveralVaults ? _titleOf(session) : string.Empty;
+        var vaultName = NamesVaults ? _titleOf(session) : string.Empty;
 
         return [.. entries
             .Select(entry => new EntryRow(entry.Title, entry.GroupPath)
@@ -984,6 +1021,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 SharedNameTell = tells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 SharedTitleTell = titleTells.Of(EntryName.Of(entry) with { Uuid = entry.Uuid }),
                 Kind = EntryKinds.Of(entry),
+                Certificate = certificates.GetValueOrDefault(entry.Uuid!),
+                CertificateWarnDays = WarnDays,
                 Variable = variables.GetValueOrDefault((entry.Uuid!, EntryName.Of(entry))) is var variable ? variable?.Variable : null,
                 StageLine = variable is null ? string.Empty : UseText.StageLine(variable.Where),
                 Username = entry.Username,
@@ -1160,7 +1199,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         }
 
         Error = null;
-        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = ListsSeveralVaults ? _titleOf(session) : null, CertificateWarnDays = CertificateWarningDays?.Invoke() ?? Core.Settings.AppSettings.DefaultCertificateWarningDays };
+        var detail = new EntryDetailViewModel(session, _clipboard, entry, message => Error = message, moved => Reselect(moved, session), _web, _post, _picker) { GeneratorPreferences = GeneratorPreferences, Clock = Clock, VaultName = NamesVaults ? _titleOf(session) : null, CertificateWarnDays = WarnDays };
         Connect(detail, session);
         TellPaneAboutItsName(detail);
         return detail;
@@ -1176,7 +1215,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.FormClosed = ShowHeldChange;
         detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
-        detail.OfferUndo = (notice, reverse) => Offer(new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice);
+        detail.OfferUndo = (notice, field, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice, field);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 
@@ -1316,7 +1355,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     private static SortValue SortValueOf(EntryRow row, string column) => column switch
     {
         TableStates.Title => new(row.DisplayTitle),
-        TableStates.Kind => new(EntryKinds.Label(row.Kind)),
+        TableStates.Kind => new(row.KindLabel),
         TableStates.Modified => SortValue.At(row.ModifiedTicks),
         _ => SortValue.At(row.RecentTicks),
     };
@@ -1415,6 +1454,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
             }
 
             Detail = name is null ? null : pane ?? Build(name, vault!);
+            CountCertificateDays();
 
             if (Detail is not null && _activity?.Current is { } picture)
             {
@@ -1605,7 +1645,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 : null,
             outcome == DeletionOutcome.Recycled
                 ? UseText.MovedToTrash(name)
-                : $"Deleted {name}.");
+                : $"Deleted {name}.",
+            name);
     }
 
     private static bool PutBack(Vault vault, RecycledEntryId recycled) =>
@@ -1627,7 +1668,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         if (write.Problem("undo this again") is { } problem)
         {
             // Trying ended the offer, as any write does, and it was taken back, so it can be tried again.
-            Offer(last, Notice);
+            Offer(last, Notice, NoticeMachineName);
             Error = problem;
             return;
         }
@@ -1768,9 +1809,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>Holds the last change's undo, or drops it, with what the notice says.</summary>
-    private void Offer(Undoable? undo, string? notice)
+    private void Offer(Undoable? undo, string? notice, string? names = null)
     {
         _undo = undo;
+        NoticeMachineName = names is not null && EntryRow.IsMachineTitle(names) ? names : null;
         Notice = notice;
         NotifyUndoChanged();
     }

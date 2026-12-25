@@ -30,10 +30,19 @@ internal sealed partial class EntriesView : UserControl
     private EntryRow? _opened;
     private (HeldKeyboard Keyboard, int Row, string? Field)? _held;
 
+    // The row the open question before a deletion is about.
+    private Control? _askedRow;
+
+    // The field Type and rules last opened for, which a question about its type gives the keyboard back to.
+    private string? _typedField;
+    private HeldKeyboard? _heldBeforeLoosening;
+    private readonly KeyboardTurn _looseningTurn;
+
     public EntriesView()
     {
         AvaloniaXamlLoader.Load(this);
 
+        _looseningTurn = new KeyboardTurn(this);
         _split = this.FindControl<ListDetail>("Split")!;
         _split.HidKeyboardPane += OnKeyboardPaneHid;
 
@@ -41,6 +50,13 @@ internal sealed partial class EntriesView : UserControl
         _rows = list.Rows;
         _rows.SelectionChanged += OnRowsSelectionChanged;
         _rows.AddHandler(KeyDownEvent, OnRowsKeyDown, RoutingStrategies.Tunnel);
+        _rows.GotFocus += (_, e) =>
+        {
+            if (e.Source is ListBoxItem row)
+            {
+                RowKeys.WaitForHeld(row);
+            }
+        };
         _rows.AddHandler(PointerPressedEvent, OnRowPressed, RoutingStrategies.Tunnel);
         _rows.AddHandler(PointerMovedEvent, OnRowDragged, RoutingStrategies.Tunnel);
         _rows.AddHandler(PointerReleasedEvent, OnRowReleased, RoutingStrategies.Tunnel);
@@ -58,6 +74,14 @@ internal sealed partial class EntriesView : UserControl
         // Selection and clipboard shortcuts must leave a masked edit hidden, even when its buttons have focus.
         AddHandler(KeyDownEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnEditTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // The one-time code's sheet is drawn over the window, out of this view, so its keys and clicks are heard on it.
+        TotpSetup.AddHandler(KeyDownEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+        TotpSetup.AddHandler(PointerPressedEvent, OnSetupTouched, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // Return held since the menu that opened the sheet is no press on its key's box, which would save.
+        var key = this.FindControl<MaskedInput>("NewTotp")!;
+        key.AddHandler(GotFocusEvent, (_, _) => RowKeys.WaitForHeld(key), RoutingStrategies.Bubble, handledEventsToo: true);
 
         // Clear search leaves with the empty list it sat in, so the keyboard goes to the list it brings back rather than to nothing.
         list.ClearSearch.Click += (_, _) => Dispatcher.UIThread.Post(() => FocusRow(_entries?.Selected), DispatcherPriority.Loaded);
@@ -452,6 +476,16 @@ internal sealed partial class EntriesView : UserControl
                 FocusAfterFold(row => row is ListSection folded && folded.Key == section.Key);
                 e.Handled = true;
                 break;
+            case Key.Enter when e.KeyModifiers == KeyModifiers.None && ReferenceEquals(e.Source, focused) && !_split.ListStandsAlone && focused?.DataContext is EntryRow copied && _entries.CopyRowCommand.CanExecute(copied):
+                // A held key would copy again and again.
+                RowKeys.WaitForRelease(focused);
+                _entries.CopyRowCommand.Execute(copied);
+                e.Handled = true;
+                break;
+            case Key.Enter when ReferenceEquals(e.Source, focused) && !_split.ListStandsAlone && focused?.DataContext is EntryRow:
+                // The list may leave this row chosen alone, which a held key would then copy.
+                RowKeys.WaitForRelease(focused);
+                break;
             case Key.Enter or Key.Space when _split.ListStandsAlone && focused?.DataContext is EntryRow row:
                 _entries.Selected = row;
                 e.Handled = true;
@@ -542,13 +576,15 @@ internal sealed partial class EntriesView : UserControl
     private void OnWindowActivated(object? sender, EventArgs e)
     {
         _detail?.EditSecrets.WindowBack();
+        _detail?.SetupSecrets.WindowBack();
         _entries?.NewItem?.Secrets.WindowBack();
     }
 
-    // An item's Edit and New item's review of a paste draw their secrets in the clear, so both hide them for the same reasons.
+    // An item's Edit, the one-time code's setup and New item's review of a paste draw their secrets in the clear, so all hide them for the same reasons.
     private void MaskShown(EditMasks why)
     {
         _detail?.EditSecrets.MaskFor(why);
+        _detail?.SetupSecrets.MaskFor(why);
         _entries?.NewItem?.Secrets.MaskFor(why);
     }
 
@@ -569,8 +605,19 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        var touched = InItemPane(source) ? _detail?.EditSecrets : InNewItem(source) ? _entries?.NewItem?.Secrets : null;
+        Touch(InItemPane(source) ? _detail?.EditSecrets : InNewItem(source) ? _entries?.NewItem?.Secrets : null, e);
+    }
 
+    private void OnSetupTouched(object? sender, RoutedEventArgs e)
+    {
+        if (_window is { IsActive: true })
+        {
+            Touch(_detail?.SetupSecrets, e);
+        }
+    }
+
+    private static void Touch(ShownSecrets? touched, RoutedEventArgs e)
+    {
         if (touched is not null && !(touched.IsMasked && e is KeyEventArgs key && SecretEditor.KeepsMask(key)))
         {
             touched.Touched();
@@ -614,6 +661,7 @@ internal sealed partial class EntriesView : UserControl
 
         if (!ReferenceEquals(_detail, _entries?.Detail))
         {
+            OpenUnder("DeleteFieldPopup", null);
             _held = null;
             _keyboardRow = null;
         }
@@ -701,8 +749,18 @@ internal sealed partial class EntriesView : UserControl
             () => this.GetVisualDescendants().OfType<FieldTypeChip>().FirstOrDefault(chip => ReferenceEquals(chip.DataContext, row))?.OpenMenu(),
             DispatcherPriority.Background);
 
-    // The row moved under the keyboard, so the keyboard follows it to its new place on the menu that moved it.
-    private void FocusMovedField(EditedFieldRow moved) => FocusInRow(moved, "EditedFieldMenu");
+    // The row moved under the keyboard, so the keyboard follows it to its new place, in the box it was in.
+    private void FocusMovedField(EditedFieldRow moved) =>
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (this.GetVisualDescendants().OfType<Button>().FirstOrDefault(found => found.Name == "EditedFieldMenu" && ReferenceEquals(found.DataContext, moved)) is { } menu)
+                {
+                    menu.BringIntoView();
+                    BoxMenu.ReturnFrom(menu);
+                }
+            },
+            DispatcherPriority.Background);
 
     private void FocusInRow(EditedFieldRow row, string control) =>
         Dispatcher.UIThread.Post(
@@ -809,24 +867,75 @@ internal sealed partial class EntriesView : UserControl
             Dispatcher.UIThread.Post(ReturnKeyboard, DispatcherPriority.Loaded);
         }
 
-        // The popup sits in the pane's template, a name scope of its own.
-        if (e.PropertyName != nameof(EntryDetailViewModel.TypeAndRules)
-            || this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == "TypeAndRulesPopup") is not { } popup)
+        if (e.PropertyName == nameof(EntryDetailViewModel.TypeAndRules))
+        {
+            if (_detail?.TypeAndRules is { Anchor: { } anchor })
+            {
+                _typedField = (anchor as EntryFieldRow)?.Name;
+            }
+
+            OpenUnder("TypeAndRulesPopup", _detail?.TypeAndRules?.Anchor);
+        }
+
+        if (e.PropertyName == nameof(EntryDetailViewModel.RemovingField))
+        {
+            OpenUnder("DeleteFieldPopup", _detail?.RemovingField);
+        }
+    }
+
+    private void OnLooseningOpened(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: { } question })
+        {
+            _heldBeforeLoosening = HeldKeyboard.In(this.FindControl<ContentControl>("EntryPane")!);
+            var how = _heldBeforeLoosening is { IsShown: false } ? NavigationMethod.Pointer : NavigationMethod.Tab;
+            _looseningTurn.Take(() => question.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "CancelLoosening")?.Focus(how));
+        }
+    }
+
+    // At once, so the save that confirming starts holds the keyboard for the field in its turn.
+    private void OnLooseningClosed(object? sender, EventArgs e)
+    {
+        var held = _heldBeforeLoosening;
+        _heldBeforeLoosening = null;
+        _looseningTurn.Take(() => ReturnFromLoosening(held));
+    }
+
+    private void ReturnFromLoosening(HeldKeyboard? held)
+    {
+        if (_detail is null || held?.GiveTo(held.Control) == true)
         {
             return;
         }
 
-        if (_detail?.TypeAndRules is { Anchor: { } anchor })
+        if (DrawnFields().Find(row => ((EntryFieldRow)row.DataContext!).Name == _typedField) is { } row && ActionOf(row)?.Focus(NavigationMethod.Tab) != true)
         {
-            popup.PlacementTarget = this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, anchor))
-                ?? popup.PlacementTarget;
-            popup.IsOpen = true;
-        }
-        else
-        {
-            popup.IsOpen = false;
+            row.Focus(NavigationMethod.Tab);
         }
     }
+
+    /// <summary>Opens one of the pane's popups under a field's row, or closes it when there is no field.</summary>
+    private void OpenUnder(string name, object? field)
+    {
+        // The popup sits in the pane's template, a name scope of its own.
+        if (this.GetVisualDescendants().OfType<Popup>().FirstOrDefault(found => found.Name == name) is not { } popup)
+        {
+            return;
+        }
+
+        if (field is not null)
+        {
+            popup.PlacementTarget = RowOf(field) ?? popup.PlacementTarget;
+        }
+
+        popup.IsOpen = field is not null;
+    }
+
+    // Over the window, outside this view's own tree.
+    private SheetBox TotpSetup => this.FindControl<SheetBox>("TotpSetupBox")!;
+
+    private FieldRow? RowOf(object field) =>
+        this.GetVisualDescendants().OfType<FieldRow>().FirstOrDefault(row => ReferenceEquals(row.DataContext, field));
 
     private void HoldKeyboard()
     {
@@ -835,9 +944,7 @@ internal sealed partial class EntriesView : UserControl
             return;
         }
 
-        // Asking to remove a field holds the keyboard under the fields, for the field it asks about.
-        var field = keyboard.Control.GetSelfAndVisualAncestors().OfType<FieldRow>().Select(row => row.DataContext).OfType<EntryFieldRow>().FirstOrDefault()?.Name
-            ?? _detail?.RemovingField?.Name;
+        var field = keyboard.Control.GetSelfAndVisualAncestors().OfType<FieldRow>().Select(row => row.DataContext).OfType<EntryFieldRow>().FirstOrDefault()?.Name;
         _held = (keyboard, DrawnFields().FindIndex(row => ((EntryFieldRow)row.DataContext!).Name == field), field);
     }
 
@@ -873,6 +980,51 @@ internal sealed partial class EntriesView : UserControl
     private static Control? ActionOf(FieldRow row) =>
         row.GetVisualDescendants().OfType<CopyableValue>().FirstOrDefault()?.CopyButton
             ?? (Control?)row.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault();
+
+    // Cancel holds the keyboard, so a second press of Return deletes nothing.
+    private void OnDeleteFieldOpened(object? sender, EventArgs e)
+    {
+        if (sender is Popup { Child: { } ask, PlacementTarget: { } row } popup)
+        {
+            _askedRow = row;
+            row.Classes.Add("asked");
+            Popover.FollowResize(popup, this);
+            RowKeys.WaitForHeld(ask);
+            var drawn = row.Classes.Contains(":focus-visible") ? NavigationMethod.Tab : NavigationMethod.Pointer;
+
+            // The keyboard's move would otherwise scroll the pane, and its row away from the question.
+            ask.AddHandler(RequestBringIntoViewEvent, StayInPlace);
+
+            // Its command turns on only after the popup opened.
+            Dispatcher.UIThread.Post(() => ask.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "KeepField")?.Focus(drawn), DispatcherPriority.Loaded);
+        }
+    }
+
+    private static void StayInPlace(object? sender, RequestBringIntoViewEventArgs e) => e.Handled = true;
+
+    private void OnDeleteFieldClosed(object? sender, EventArgs e)
+    {
+        if (sender is not Popup popup || _askedRow is not { } row)
+        {
+            return;
+        }
+
+        _askedRow = null;
+        row.Classes.Remove("asked");
+        popup.Child?.RemoveHandler(RequestBringIntoViewEvent, StayInPlace);
+
+        if (_detail is not { } detail)
+        {
+            return;
+        }
+
+        detail.CancelRemoveFieldCommand.Execute(null);
+
+        if (row.DataContext is { } field)
+        {
+            ReturnToField(row, field, detail);
+        }
+    }
 
     /// <summary>Type and rules dismissed by a click outside it or Esc closes in the pane too, so it opens again from the field's menu.</summary>
     private void OnTypeAndRulesClosed(object? sender, EventArgs e)

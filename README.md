@@ -66,7 +66,7 @@ What an agent is given goes to that AI tool and its model's provider. A run hand
 
 ### Sharing
 
-- **[Share links](docs/share-links.md)**: a link to a login or key, encrypted on your computer, that opens a set number of times in the other person's keypaste. keypaste.com stores only the encrypted copy.
+- **[Share links](docs/share-links.md)**: a link to a login or key, encrypted on your computer, that opens a set number of times in the other person's keypaste. keypaste.com stores the item only encrypted, so it can't read it.
 
 ### Local by default
 

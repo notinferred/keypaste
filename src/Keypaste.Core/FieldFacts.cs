@@ -13,7 +13,8 @@ public sealed record PrivateKeyFacts(string KeyType, string Fingerprint);
 /// <param name="Issuer">Its issuer's common name, or its whole name when it has none.</param>
 /// <param name="Expires">When it stops being valid.</param>
 /// <param name="Names">The DNS names it covers, from its subject alternative names.</param>
-public sealed record CertificateFacts(string Subject, string Issuer, DateTimeOffset Expires, IReadOnlyList<string> Names);
+/// <param name="IsForTls">Whether it is for a server or client connection, or names no purpose; false for an authority's, which signs others.</param>
+public sealed record CertificateFacts(string Subject, string Issuer, DateTimeOffset Expires, IReadOnlyList<string> Names, bool IsForTls);
 
 /// <summary>Reads what identifies a Private key or a Certificate field from its value, so the app can show that instead of the value.</summary>
 public static class FieldFacts
@@ -70,7 +71,7 @@ public static class FieldFacts
                 names.AddRange(alternative.EnumerateDnsNames());
             }
 
-            facts = new CertificateFacts(certificate.Subject, issuer.Length > 0 ? issuer : certificate.Issuer, new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero), names);
+            facts = new CertificateFacts(certificate.Subject, issuer.Length > 0 ? issuer : certificate.Issuer, new DateTimeOffset(certificate.NotAfter.ToUniversalTime(), TimeSpan.Zero), names, IsForTls(certificate));
             return true;
         }
         catch (CryptographicException)
@@ -116,6 +117,13 @@ public static class FieldFacts
 
         return written.Length == 0 ? null : written.ToString();
     }
+
+    // The purposes a certificate names for itself (RFC 5280, 4.2.1.12): server authentication, client authentication and any.
+    private static readonly string[] _tlsPurposes = ["1.3.6.1.5.5.7.3.1", "1.3.6.1.5.5.7.3.2", "2.5.29.37.0"];
+
+    private static bool IsForTls(X509Certificate2 certificate) =>
+        !certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(constraints => constraints.CertificateAuthority)
+        && certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().All(usage => usage.EnhancedKeyUsages.OfType<Oid>().Any(purpose => _tlsPurposes.Contains(purpose.Value)));
 
     /// <summary>The days left before a certificate expires, counted in whole days from <paramref name="now"/>; negative once it has.</summary>
     /// <param name="facts">The certificate.</param>

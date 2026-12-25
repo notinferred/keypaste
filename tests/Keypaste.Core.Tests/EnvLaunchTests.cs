@@ -16,7 +16,7 @@ public sealed class EnvLaunchTests : IDisposable
 {
     private const string _secret = "sk_live_launch_value_7c1e";
     private const string _launcher = "/Applications/keypaste.app/Contents/Resources/keypaste-launch.command";
-    private const string _bundleOnly = "This copy of keypaste opens Terminal only when it runs as keypaste.app. Copy the run command instead.";
+    private const string _bundleOnly = "This copy of keypaste opens Terminal only when it runs as the keypaste app. Copy the run command instead.";
     private const UnixFileMode _executable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
     private static readonly Dictionary<string, string> _noParent = new();
@@ -352,7 +352,7 @@ public sealed class EnvLaunchTests : IDisposable
         Assert.False(terminal.IsSupported);
         Assert.Equal(_bundleOnly, terminal.UnsupportedReason);
         Assert.False(terminal.TryPlanThroughSession(_directory, "make", _noParent, out _, out var refusal));
-        Assert.Equal("this copy of keypaste opens Terminal only when it runs as keypaste.app; copy the run command instead", refusal);
+        Assert.Equal("this copy of keypaste opens Terminal only when it runs as the keypaste app; copy the run command instead", refusal);
     }
 
     private sealed class RecordingLauncher : IProcessLauncher

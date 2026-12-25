@@ -37,6 +37,9 @@
   <data name="CantRead" xml:space="preserve"><value>Can't read</value></data>
   <data name="Change" xml:space="preserve"><value>Change</value></data>
   <data name="ChangeAccess" xml:space="preserve"><value>Change access</value></data>
+  <data name="AddAMasterPassword" xml:space="preserve"><value>Add a master password</value></data>
+  <data name="AddAKeyFile" xml:space="preserve"><value>Add a key file</value></data>
+  <data name="AddAYubiKey" xml:space="preserve"><value>Add a YubiKey</value></data>
   <data name="AddMasterPassword" xml:space="preserve"><value>Add master password</value></data>
   <data name="ChangeMasterPassword" xml:space="preserve"><value>Change master password</value></data>
   <data name="AddKeyFile" xml:space="preserve"><value>Add key file</value></data>
@@ -134,7 +137,9 @@
   <data name="DayOneAgo" xml:space="preserve"><value>1 day ago</value></data>
   <data name="DayToday" xml:space="preserve"><value>today</value></data>
   <data name="DaysAgo" xml:space="preserve"><value>{0} days ago</value></data>
+  <data name="WeeksAgo" xml:space="preserve"><value>{0} weeks ago</value></data>
   <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Deleting" xml:space="preserve"><value>Deleting…</value></data>
   <data name="DeleteForGood" xml:space="preserve"><value>Delete for good</value></data>
   <data name="DeleteReport" xml:space="preserve"><value>Delete report</value></data>
   <data name="Deleted" xml:space="preserve"><value>Deleted</value></data>
@@ -169,7 +174,6 @@
   <data name="ExportLabel" xml:space="preserve"><value>Export…</value></data>
   <data name="Field" xml:space="preserve"><value>Field</value></data>
   <data name="FieldName" xml:space="preserve"><value>Field name</value></data>
-  <data name="FieldValue" xml:space="preserve"><value>Field value</value></data>
   <data name="FindAnItem" xml:space="preserve"><value>Find an item</value></data>
   <data name="ForgetEveryRecentVaultTheVaultsThemselvesX0c96fb" xml:space="preserve"><value>Forget every recent vault? The vaults themselves are not touched.</value></data>
   <data name="ForgetThemAll" xml:space="preserve"><value>Forget them all</value></data>
@@ -733,7 +737,9 @@
   <data name="ShareNotOpenedYet" xml:space="preserve"><value>Not opened yet</value></data>
   <data name="ShareOpenedByValueOnValue" xml:space="preserve"><value>Opened by {0} · {1}</value></data>
   <data name="ShareOpenedNotSignedInOnValue" xml:space="preserve"><value>Opened (not signed in) · {0}</value></data>
-  <data name="ShareOpenedLastView" xml:space="preserve"><value>Opened from a keypaste link. This was its last view.</value></data>
+  <data name="ShareOpenedLastView" xml:space="preserve"><value>This was its last view.</value></data>
+  <data name="OpenedFromAKeypasteLink" xml:space="preserve"><value>Opened from a keypaste link.</value></data>
+  <data name="SharingIsUnavailable" xml:space="preserve"><value>Sharing is unavailable. Nothing was shared.</value></data>
   <data name="ShareUsedUpLogin" xml:space="preserve"><value>The link is used up. Close without saving and this login is gone.</value></data>
   <data name="ShareUsedUpItem" xml:space="preserve"><value>The link is used up. Close without saving and this item is gone.</value></data>
   <data name="ShareOpenedOneMore" xml:space="preserve"><value>It opens once more. Copy what you need or add it to a vault.</value></data>
@@ -948,8 +954,17 @@
   <data name="ActivityCheckedRecordsWereEdited" xml:space="preserve"><value>Activity checked: {0} records were edited</value></data>
   <data name="ItemsMatch" xml:space="preserve"><value>{0} items match</value></data>
   <data name="ItemsMatchOne" xml:space="preserve"><value>{0} item matches</value></data>
-  <data name="HistoryEarlierVersions" xml:space="preserve"><value>History · {0} earlier versions</value></data>
-  <data name="HistoryEarlierVersionsOne" xml:space="preserve"><value>History · {0} earlier version</value></data>
+  <data name="HistoryVersions" xml:space="preserve"><value>History · {0} versions</value></data>
+  <data name="HistoryVersionsOne" xml:space="preserve"><value>History · {0} version</value></data>
+  <data name="AddedValue" xml:space="preserve"><value>Added {0}</value></data>
+  <data name="RemovedValue" xml:space="preserve"><value>Removed {0}</value></data>
+  <data name="RenamedValue" xml:space="preserve"><value>Renamed {0}</value></data>
+  <data name="ValueToValue" xml:space="preserve"><value>{0} to {1}</value></data>
+  <data name="CurrentVersion" xml:space="preserve"><value>Current</value></data>
+  <data name="KeptByAMerge" xml:space="preserve"><value>Kept by a merge</value></data>
+  <data name="OldestVersionKept" xml:space="preserve"><value>Oldest version kept</value></data>
+  <data name="NoFieldChanged" xml:space="preserve"><value>No field changed</value></data>
+  <data name="ChangedOtherDetails" xml:space="preserve"><value>Changed other details</value></data>
   <data name="ErasedForever" xml:space="preserve"><value>These items and their history are erased from {0}. This can't be undone.</value></data>
   <data name="ErasedForeverOne" xml:space="preserve"><value>This item and its history are erased from {0}. This can't be undone.</value></data>
   <data name="DeleteItemsForeverQuestion" xml:space="preserve"><value>Delete {0} items forever?</value></data>
@@ -1201,6 +1216,7 @@
   <data name="PastYear" xml:space="preserve"><value>Past year</value></data>
   <data name="WithinSevenDays" xml:space="preserve"><value>7 days</value></data>
   <data name="WithinThirtyDays" xml:space="preserve"><value>30 days</value></data>
+  <data name="WithMenuKey" xml:space="preserve"><value>{0} · {1} opens the menu</value></data>
   <data name="WithinNinetyDays" xml:space="preserve"><value>90 days</value></data>
   <data name="TermWithCountValue" xml:space="preserve"><value>{1} · {0} items</value></data>
   <data name="TermWithOneValue" xml:space="preserve"><value>{1} · {0} item</value></data>
@@ -1327,6 +1343,9 @@
   <data name="TypeAndRules" xml:space="preserve"><value>Type and rules</value></data>
   <data name="TypeAndRulesMenu" xml:space="preserve"><value>Type and rules…</value></data>
   <data name="ChangeInAgents" xml:space="preserve"><value>Change in Agents</value></data>
+  <data name="TlsCertificate" xml:space="preserve"><value>TLS certificate</value></data>
+  <data name="UnderADay" xml:space="preserve"><value>Under a day</value></data>
+  <data name="ExpiresInUnderADay" xml:space="preserve"><value>expires in under a day</value></data>
   <data name="InDays" xml:space="preserve"><value>in {0} days</value></data>
   <data name="InOneDay" xml:space="preserve"><value>in 1 day</value></data>
   <data name="ExpiredDaysAgo" xml:space="preserve"><value>expired {0} days ago</value></data>
@@ -1344,7 +1363,9 @@
   <data name="ChangeKindOfNewItem" xml:space="preserve"><value>Change kind: {0}</value></data>
   <data name="StaysHiddenAfterYouSave" xml:space="preserve"><value>Stays hidden after you save.</value></data>
   <data name="CurrentCode" xml:space="preserve"><value>Current code</value></data>
-  <data name="EnterTheCurrentCodeOnTheSiteToFinish" xml:space="preserve"><value>Enter the current code on the site to finish.</value></data>
+  <data name="EnterTheCurrentCodeOnTheSiteToFinish" xml:space="preserve"><value>Enter the current code on the site to finish</value></data>
+  <data name="EnterTheCurrentCodeOnXToFinish" xml:space="preserve"><value>Enter the current code on {0} to finish</value></data>
+  <data name="SetupKey" xml:space="preserve"><value>Setup key</value></data>
   <data name="SetUpAOneTimeCode" xml:space="preserve"><value>Set up a one-time code</value></data>
   <data name="CopyPublicKey" xml:space="preserve"><value>Copy public key</value></data>
   <data name="PublicKey" xml:space="preserve"><value>Public key</value></data>
@@ -1409,6 +1430,12 @@
   <data name="ImportNotSavedAtLock" xml:space="preserve"><value>The import of {0} wasn’t saved: the vault locked.</value></data>
   <data name="NewItemNotSavedAtLock" xml:space="preserve"><value>Your new item wasn’t saved: the vault locked.</value></data>
   <data name="WhatYouTypedInItems" xml:space="preserve"><value>what you typed in {0}</value></data>
+  <data name="ItIsGoneForGood" xml:space="preserve"><value>This vault keeps no earlier version of it, so it's gone for good.</value></data>
+  <data name="FieldDeleted" xml:space="preserve"><value>{0} deleted</value></data>
+  <data name="StageReadsIt" xml:space="preserve"><value>{0} reads it.</value></data>
+  <data name="TwoStagesReadIt" xml:space="preserve"><value>{0} and {1} read it.</value></data>
+  <data name="MoreStagesReadIt" xml:space="preserve"><value>{0}, {1} and {2} more read it.</value></data>
+  <data name="ItStaysInTheItemsHistory" xml:space="preserve"><value>It stays in the item's history.</value></data>
   <data name="DeleteFieldPrompt" xml:space="preserve"><value>Delete {0}?</value></data>
   <data name="FieldDeletedKeptInHistory" xml:space="preserve"><value>{0} deleted · kept in History</value></data>
   <data name="AddANote" xml:space="preserve"><value>Add a note</value></data>
@@ -1548,11 +1575,15 @@
   <data name="ItemsGoIntoFolderValueOne" xml:space="preserve"><value>{0} item goes into the folder {1}.</value></data>
   <data name="VariablesFromItemValue" xml:space="preserve"><value>From {0}, in the {1} vault.</value></data>
   <data name="ItemsComeIntoValue" xml:space="preserve"><value>Items come into the {0} vault.</value></data>
-  <data name="ExportVaultValue" xml:space="preserve"><value>Export {0} vault</value></data>
+  <data name="ExportVaultValue" xml:space="preserve"><value>Export {0}</value></data>
   <data name="NoFileChosen" xml:space="preserve"><value>No file chosen</value></data>
   <data name="AnotherAppsExport" xml:space="preserve"><value>1Password, Bitwarden, LastPass or KeePassXC</value></data>
   <data name="ImportPlaintextWarning" xml:space="preserve"><value>This file holds every secret in plain text. Delete it after the import.</value></data>
-  <data name="EncryptedWithThisVaultsMasterPassword" xml:space="preserve"><value>Encrypted with this vault's master password.</value></data>
+  <data name="OpensWithValue" xml:space="preserve"><value>Opens with {0}.</value></data>
+  <data name="ExportedToValueOpensWithValue" xml:space="preserve"><value>An encrypted copy is at {0}. It opens with {1}.</value></data>
+  <data name="ThisVaultsValue" xml:space="preserve"><value>this vault's {0}</value></data>
+  <data name="MasterPasswordFactor" xml:space="preserve"><value>master password</value></data>
+  <data name="HardwareKeyFactor" xml:space="preserve"><value>hardware key</value></data>
   <data name="KdbxExtension" xml:space="preserve"><value>.kdbx</value></data>
   <data name="ExportExtensions" xml:space="preserve"><value>.1pux .json .csv</value></data>
   <data name="PlaintextEnvOrCsv" xml:space="preserve"><value>Plaintext .env (into a project) or CSV</value></data>

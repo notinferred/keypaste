@@ -12,6 +12,29 @@ internal sealed partial class EntryDetailViewModel
     /// <summary>How many days before a certificate expires its row turns the warning colour.</summary>
     internal int CertificateWarnDays { get; init; } = Core.Settings.AppSettings.DefaultCertificateWarningDays;
 
+    /// <summary>The certificate the item is for (<see cref="Vault.ReadCertificateItems"/>), or null for any other item.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KindLabel), nameof(KindIcon), nameof(Subtitle), nameof(ShowsNotesRow), nameof(ShowsAddNote), nameof(CertificateExpiresSoon))]
+    internal partial CertificateFacts? ItemCertificate { get; private set; }
+
+    /// <summary>Whether the item's certificate expires inside the warning window, which its header's tile takes the warning colour for.</summary>
+    internal bool CertificateExpiresSoon => ItemCertificate is { } facts && CertificateWarnDays > 0 && FieldFacts.DaysLeft(facts, CertificatesCountedAt) <= CertificateWarnDays;
+
+    /// <summary>When the days left were last counted: as the pane opened, and with the list's rows after that, so both say one number.</summary>
+    internal DateTimeOffset CertificatesCountedAt { get; private set; }
+
+    /// <summary>Counts the days left again, in the header and in each certificate's row.</summary>
+    internal void CountCertificateDays(DateTimeOffset now)
+    {
+        CertificatesCountedAt = now;
+        OnPropertyChanged(nameof(CertificateExpiresSoon));
+
+        foreach (var row in Fields)
+        {
+            row.CertificateDaysCounted();
+        }
+    }
+
     /// <summary>Now, by the session's clock.</summary>
     internal DateTimeOffset Now => _session.Clock.GetUtcNow();
 
@@ -136,6 +159,25 @@ internal sealed partial class EntryDetailViewModel
 
     internal bool HasSetupCode => SetupCode.Length > 0;
 
+    /// <summary>What is left to do with that code: enter it on the item's own site, by its host, or on the site where the item names none.</summary>
+    internal string SetupFinish => WebAddress.TryOpenable(Url, out var address) && address.Host.Length > 0 ? UseText.EnterTheCurrentCodeOn(address.Host) : Strings.EnterTheCurrentCodeOnTheSiteToFinish;
+
+    /// <summary>Shows and hides the setup key while it is entered, as an edit's secrets are.</summary>
+    internal ShownSecrets SetupSecrets => _setupSecrets ??= WatchedSetup();
+
+    /// <summary>Whether that key is hidden for now; the sheet stays open and its draft kept.</summary>
+    internal bool IsSetupMasked => SetupSecrets.IsMasked;
+
+    private ShownSecrets? _setupSecrets;
+
+    private ShownSecrets WatchedSetup()
+    {
+        var secrets = new ShownSecrets(Clock, _post, NewTotp.CancelPaste);
+        secrets.PropertyChanged += (_, _) => OnPropertyChanged(nameof(IsSetupMasked));
+        NewTotp.Pasted += (_, _) => secrets.Pasted();
+        return secrets;
+    }
+
     private ITimer? _setupCodeTimer;
 
     // The setup as last typed, read once per change, so each second's code comes from it without the key being composed again.
@@ -179,8 +221,13 @@ internal sealed partial class EntryDetailViewModel
     {
         ForgetSetup();
 
-        if (value)
+        if (!value)
         {
+            SetupSecrets.Stop();
+        }
+        else
+        {
+            SetupSecrets.Start();
             _setupCodeTimer = _session.Clock.CreateTimer(_ => _post(CheckSetupCode), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
             SetupChanged();
         }

@@ -648,10 +648,11 @@ public sealed class ProjectVariablesTests : IDisposable
     {
         var second = new EntryName("env/billing", "API_TOKEN (2)");
         Write(_personal, vault => vault.UpdateEntry(vault.Find(second)! with { Notes = "rotate in May" }));
-        Assert.Equal((false, Strings.Notes), Earlier("api_token (2)"));
+        Assert.Equal((false, $"Added {Strings.Notes}"), Earlier("api_token (2)"));
 
+        // A rename keeps no version of its own, so it shows beside the change before it.
         Write(_personal, vault => vault.RenameEntry(second, "API_TOKEN (3)", out _) == OrganizeOutcome.Renamed);
-        Assert.Equal((true, $"{Strings.Title}, {Strings.Notes}"), Earlier("api_token (3)"));
+        Assert.Equal((true, $"Changed {Strings.Title} · Added {Strings.Notes}"), Earlier("api_token (3)"));
 
         (bool TitleDiffers, string Changes) Earlier(string search)
         {
@@ -662,7 +663,7 @@ public sealed class ProjectVariablesTests : IDisposable
             var history = items.Detail!.History;
             history.ToggleCommand.Execute(null);
             var newest = history.Rows[0];
-            return (newest.TitleDiffers, newest.Changes);
+            return (newest.TitleDiffers, history.CurrentVersion!.What);
         }
     }
 
