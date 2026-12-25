@@ -112,6 +112,31 @@ public sealed class AgentCardTests
     });
 
     [Fact]
+    public Task A_card_that_left_the_keyboard_alone_counts_its_second_again_for_the_step_a_click_opens() => HeadlessSession.On(() =>
+    {
+        using AgentCardSample on = new();
+        var card = on.Card(on.Migrate());
+        ManualClock clock = new(on.Clock.GetUtcNow()) { Zone = TimeZoneInfo.Utc };
+        AgentCardWindow window = new(card) { Clock = clock, LeavesKeyboard = true, ShowActivated = false };
+        window.Show();
+        WindowInput.Drain();
+        DrawnFrame.Capture(window);
+        clock.Advance(PromptWindow.StillDelay);
+        WindowInput.Tap(window, Named<Button>(window, "Always"));
+        Assert.True(card.IsChoosing);
+
+        clock.Advance(PromptWindow.FrontDelay);
+        WindowInput.Tap(window, Named<Button>(window, "Keep"));
+        Assert.False(card.IsAnswered);
+
+        DrawnFrame.Capture(window);
+        clock.Advance(PromptWindow.StillDelay);
+        WindowInput.Tap(window, Named<Button>(window, "Keep"));
+        Assert.Equal(ApprovalAnswer.AlwaysAllowed, Answered(card));
+        window.Close();
+    });
+
+    [Fact]
     public Task Changing_what_a_yes_covers_arms_the_card_again() => Shown(on => on.Migrate(), (_, card, window, clock) =>
     {
         OpenStep(window, clock);

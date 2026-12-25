@@ -83,6 +83,9 @@ internal sealed class DesktopPreferences
     /// <remarks>A Linux desktop may show no tray at all, so there it is off until chosen.</remarks>
     internal bool StaysInTray => Current.StayInTray ?? !OperatingSystem.IsLinux();
 
+    /// <summary>Whether a request's card appears without taking the keyboard from the app in use.</summary>
+    internal bool KeepsTyping => Current.KeepTyping;
+
     /// <summary>Whether the rail and the sidebar are drawn solid on macOS rather than over the system's vibrancy.</summary>
     internal bool ReduceTransparency => Current.ReduceTransparency;
 

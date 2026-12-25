@@ -119,6 +119,20 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Keep_typing_is_on_until_a_0_turns_it_off_and_keeps_what_else_its_section_holds()
+    {
+        File.WriteAllText(SettingsFile, "[[settings]]\nidle_timeout_seconds = 900\n");
+        Assert.True(AppSettings.Load(SettingsFile).KeepTyping);
+
+        File.WriteAllText(SettingsFile, "[[cards]]\nkeep_typing = 0\nlater = 1\n");
+        Assert.False(AppSettings.Load(SettingsFile).KeepTyping);
+        Assert.True(AppSettings.Save(SettingsFile, AppSettings.Load(SettingsFile) with { KeepTyping = true }));
+
+        Assert.True(AppSettings.Load(SettingsFile).KeepTyping);
+        Assert.Contains("later = 1", File.ReadAllText(SettingsFile), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void It_round_trips()
     {
         var written = AppSettings.Default with

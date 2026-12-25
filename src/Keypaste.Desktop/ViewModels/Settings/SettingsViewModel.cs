@@ -415,6 +415,20 @@ internal sealed partial class SettingsViewModel : ObservableObject, IDisposable,
         }
     }
 
+    /// <summary>Settings › General's Keep typing where I am: a request's card leaves the keyboard in the app in use until it is clicked.</summary>
+    internal bool KeepTyping
+    {
+        get => _settings.KeepTyping;
+        set
+        {
+            if (_settings.KeepTyping != value)
+            {
+                Persist(settings => settings with { KeepTyping = value });
+                OnPropertyChanged();
+            }
+        }
+    }
+
     /// <summary>Whether macOS draws the rail and the sidebar over its vibrancy; only macOS has it to reduce.</summary>
     public static bool OffersReduceTransparency => OperatingSystem.IsMacOS();
 

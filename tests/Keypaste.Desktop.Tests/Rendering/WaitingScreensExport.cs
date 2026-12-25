@@ -70,6 +70,8 @@ public sealed class WaitingScreensExport
         Notice("6-saved", end);
         Notice("6-not-saved", end with { Problem = "the vault file is read-only" });
         Notice("6-locked", end with { Problem = "the vault locked first", Locked = true });
+        shell.Current = Destinations.Of(DestinationKind.Settings);
+        Draw("7-settings");
         app.Authority.Session.Lock(VaultLockReason.Manual);
         await PromptedApp.UntilAsync(() => shell.FootPlaces.Single(place => place.Destination.Kind == DestinationKind.AgentActivity).Count.Length == 0);
         Assert.Empty(app.Unanswered.All);

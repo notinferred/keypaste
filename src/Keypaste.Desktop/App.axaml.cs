@@ -200,7 +200,13 @@ internal sealed partial class App : Application, IDisposable
 
         var requestNotices = new RequestNotices(_notifications, TimeProvider.System, () => desktop.Windows.Any(window => window.IsActive));
         var turns = new PromptTurns();
-        var prompts = new SharedPromptScreen(TimeProvider.System, turns) { CaptureWarning = _captureWarning, Keyboard = WindowKeyboard };
+        var prompts = new SharedPromptScreen(TimeProvider.System, turns)
+        {
+            CaptureWarning = _captureWarning,
+            Keyboard = WindowKeyboard,
+            LeavesKeyboard = () => preferences.KeepsTyping,
+            AnswerKeys = () => _searchShortcut is { State: SearchShortcutState.Registered, Chosen: { } chord } shortcut ? ShortcutText.Global(chord, shortcut.Mac) : null,
+        };
         var saves = new SaveNotices(TimeProvider.System, prompts, OpenWindow);
         _saves = saves;
         _unanswered = new UnansweredRequests { BringForward = () => _ = prompts.BringForward() };
@@ -716,6 +722,12 @@ internal sealed partial class App : Application, IDisposable
 
         if (_vaults?.ShowPrompt() == true)
         {
+            return;
+        }
+
+        if (_requested?.Card is { IsVisible: true } card)
+        {
+            card.BringForward();
             return;
         }
 

@@ -237,6 +237,9 @@
   <data name="OpenAVault" xml:space="preserve"><value>Open a vault…</value></data>
   <data name="OpenItem" xml:space="preserve"><value>Open item</value></data>
   <data name="OpenAtLogin" xml:space="preserve"><value>Open at login</value></data>
+  <data name="KeepTypingWhereIAm" xml:space="preserve"><value>Keep typing where I am</value></data>
+  <data name="ClickACardToUseItUnlockingTakesTheKeyboard" xml:space="preserve"><value>Click a card to use it. Unlocking still takes the keyboard</value></data>
+  <data name="KeepTypingWhereIAmHelp" xml:space="preserve"><value>A request's card appears without taking the keyboard. Click it to use it, or press the Search from any app keys to answer from the keyboard. Unlocking still takes the keyboard, so your master password goes only to keypaste.</value></data>
   <data name="SearchFromAnyApp" xml:space="preserve"><value>Search from any app</value></data>
   <data name="SearchFromAnyAppHelp" xml:space="preserve"><value>These keys bring keypaste forward with its search ready, whatever app you're in; a copy from it hands you back to that app. With every vault locked they ask Touch ID or Windows Hello first where it can unlock one, or show the unlock screen, and with an agent's request waiting, its prompt.</value></data>
   <data name="OpenVault" xml:space="preserve"><value>Open vault…</value></data>

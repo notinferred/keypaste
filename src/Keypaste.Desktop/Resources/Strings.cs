@@ -285,6 +285,7 @@ public static class Strings
     public static string ClearSearch => Manager.GetString("ClearSearch", CultureInfo.CurrentUICulture)!;
     public static string ClearTheClipboardNow => Manager.GetString("ClearTheClipboardNow", CultureInfo.CurrentUICulture)!;
     public static string ClearsInValueS => Manager.GetString("ClearsInValueS", CultureInfo.CurrentUICulture)!;
+    public static string ClickACardToUseItUnlockingTakesTheKeyboard => Manager.GetString("ClickACardToUseItUnlockingTakesTheKeyboard", CultureInfo.CurrentUICulture)!;
     public static string ClickHereThenType => Manager.GetString("ClickHereThenType", CultureInfo.CurrentUICulture)!;
     public static string ClickHereThenTypeTheVaultPassword => Manager.GetString("ClickHereThenTypeTheVaultPassword", CultureInfo.CurrentUICulture)!;
     public static string Clipboard => Manager.GetString("Clipboard", CultureInfo.CurrentUICulture)!;
@@ -756,6 +757,8 @@ public static class Strings
     public static string KeepRunning => Manager.GetString("KeepRunning", CultureInfo.CurrentUICulture)!;
     public static string KeepThisLog => Manager.GetString("KeepThisLog", CultureInfo.CurrentUICulture)!;
     public static string KeepThisLogTip => Manager.GetString("KeepThisLogTip", CultureInfo.CurrentUICulture)!;
+    public static string KeepTypingWhereIAm => Manager.GetString("KeepTypingWhereIAm", CultureInfo.CurrentUICulture)!;
+    public static string KeepTypingWhereIAmHelp => Manager.GetString("KeepTypingWhereIAmHelp", CultureInfo.CurrentUICulture)!;
     public static string KeepUpToDate => Manager.GetString("KeepUpToDate", CultureInfo.CurrentUICulture)!;
     public static string KeepsItsEnvUpToDate => Manager.GetString("KeepsItsEnvUpToDate", CultureInfo.CurrentUICulture)!;
     public static string KeptFromXY => Manager.GetString("KeptFromXY", CultureInfo.CurrentUICulture)!;

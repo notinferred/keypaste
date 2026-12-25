@@ -81,6 +81,15 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
     {
         ArgumentNullException.ThrowIfNull(card);
 
+        ShowAside(card, cameInFront);
+        Take(card);
+    }
+
+    // A panel in front of the app in use is given the keyboard only as it is clicked, and leaves that app the active one then too.
+    public void ShowAside(Window card, Action<nint> cameInFront)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+
         if (WindowOf(card) is var window && IsPanel(window))
         {
             _ = Send(window, "setHidesOnDeactivate:", 0);
@@ -90,7 +99,12 @@ internal sealed class MacWindowKeyboard : IWindowKeyboard
         // Shown active, Avalonia would ask macOS to switch apps.
         card.ShowActivated = false;
         card.Show();
-        Take(card);
+
+        // Avalonia sets the style again as it shows the window.
+        if (IsPanel(window))
+        {
+            _ = Send(window, "setStyleMask:", Send(window, "styleMask") | _nonactivatingPanel);
+        }
     }
 
     public void Take(Window card)

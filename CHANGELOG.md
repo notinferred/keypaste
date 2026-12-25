@@ -32,6 +32,8 @@ Headed for 1.1.0. A field's type now decides what leaves keypaste on every path,
 
 - **Answer an agent's request later:** An agent's request you don't answer in 45 seconds no longer ends. Its card steps aside into Waiting for you, at the top of Agents, which says what is asked, who asks and how long ago, and Agents shows how many wait from any page. Pick one to open its card again, for up to an hour. A save or a change to an item is made as soon as you allow it; a value or a command is given when the agent asks again. Locking the vault ends them all. Twelve wait at most, three from each agent.
 
+- **Keep typing where you are:** A request's card no longer takes the keyboard as it appears, so what you type stays in the app you're in. One click on Allow answers it, once the card has been still for a second, or press the Search from any app keys to answer from the keyboard; the keyboard then goes back to where it was. Unlocking still takes the keyboard, so your master password goes only to keypaste. Settings › General › Window › Keep typing where I am turns it off.
+
 - **How a save ended:** After you allow an agent's save, a small notice says it is saved and goes after four seconds. If it couldn't be saved, the notice says why and stays until you dismiss it. It never takes the keyboard.
 
 ### New

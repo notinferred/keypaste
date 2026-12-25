@@ -31,6 +31,10 @@ internal sealed class SharedPromptScreen : IPromptScreen
     private PixelPoint? _placed;
     private long _shownAt;
 
+    // The app a card that left it the keyboard took it from, and whether the person is stepping the line from a card that has it.
+    private nint _earlier;
+    private bool _isStepping;
+
     // Requests asked on any thread whose cards the UI thread has not yet taken up.
     internal int Queued;
 
@@ -55,6 +59,12 @@ internal sealed class SharedPromptScreen : IPromptScreen
     /// <summary>How this system says who has the keyboard, for a card's box to look ready only while it lands there.</summary>
     internal IWindowKeyboard Keyboard { get; init; } = new SystemWindowKeyboard();
 
+    /// <summary>Whether a card leaves the keyboard in the app in use as it appears, read as each one is made.</summary>
+    internal Func<bool> LeavesKeyboard { get; init; } = () => false;
+
+    /// <summary>The keys that bring a waiting card forward from any app, or null while there are none.</summary>
+    internal Func<string?> AnswerKeys { get; init; } = () => null;
+
     /// <summary>Raised on the UI thread once another card, or none, is in front, or the one in front is placed again.</summary>
     internal event EventHandler? Moved;
 
@@ -74,7 +84,21 @@ internal sealed class SharedPromptScreen : IPromptScreen
         }
 
         _ = new KeyboardHold(card.Window, () => Keyboard, _clock);
-        card.Request.StepLine = by => Turns?.Step(by);
+        card.Request.StepLine = by =>
+        {
+            _isStepping = card.Window.IsActive;
+            Turns?.Step(by);
+        };
+
+        if (card.Window.LeavesKeyboard)
+        {
+            card.Window.AsksForKeyboard = () => Keyboard.Take(card.Window);
+
+            // Read again, as a Mac can still name the app in use while the card is given the keyboard.
+            card.Window.Activated += (_, _) => NoteInUse(Keyboard.InUse());
+            card.Window.Closing += (_, _) => GiveBack(card.Window);
+        }
+
         card.Window.WindowStartupLocation = Avalonia.Controls.WindowStartupLocation.Manual;
 
         // Placed again once its size is known, and as Details opens it taller, so a card on the bottom edge keeps its foot there.
@@ -194,6 +218,12 @@ internal sealed class SharedPromptScreen : IPromptScreen
         {
             Remember(shown);
             shown.Request.Disarm();
+
+            if (shown.Window.LeavesKeyboard && !_isStepping)
+            {
+                GiveBack(shown.Window);
+            }
+
             shown.Window.Hide();
             Showing = null;
         }
@@ -208,21 +238,39 @@ internal sealed class SharedPromptScreen : IPromptScreen
         // Its time in front is counted by the clock that arms it, so an allow and a key answer by one time.
         front.Window.Clock = _clock;
         Place(front);
-        front.Window.Show();
-        front.Window.Activate();
+
+        // What the person asked for themselves has the keyboard: a card from the list, or the next one as they step the line.
+        if (front.Window.LeavesKeyboard)
+        {
+            NoteInUse(Keyboard.InUse());
+            Keyboard.ShowAside(front.Window, app => NoteInUse(app));
+
+            if (front.ByPerson || _isStepping)
+            {
+                Keyboard.Take(front.Window);
+            }
+        }
+        else
+        {
+            front.Window.Show();
+            front.Window.Activate();
+        }
+
+        _isStepping = false;
         _ = ArmAsync(front.Request, front.Window, front.Withdrawn);
         _shownAt = _clock.GetTimestamp();
     }
 
     /// <summary>
     /// Gives the card just shown the focus back from keypaste's own window, still disarmed, when that window takes it as the
-    /// card appears, as it does when a Touch ID or Windows Hello sheet that unlocked the vault for the request closes.
+    /// card appears, as it does when a Touch ID or Windows Hello sheet that unlocked the vault for the request closes. A card that leaves the
+    /// keyboard where it is leaves it there too.
     /// Called on the UI thread as keypaste's window gains focus.
     /// </summary>
     /// <returns>Whether the card took the focus.</returns>
     internal bool ReclaimFocus()
     {
-        if (Showing is not { } card || card.Request.IsAnswered || card.Window.IsActive || _clock.GetElapsedTime(_shownAt) > _focusBack)
+        if (Showing is not { Window.LeavesKeyboard: false } card || card.Request.IsAnswered || card.Window.IsActive || _clock.GetElapsedTime(_shownAt) > _focusBack)
         {
             return false;
         }
@@ -230,6 +278,23 @@ internal sealed class SharedPromptScreen : IPromptScreen
         card.Request.Disarm();
         card.Window.Activate();
         return true;
+    }
+
+    // keypaste's own window, or none that can be told, is no app to go back to.
+    private void NoteInUse(nint? inUse)
+    {
+        if (inUse is { } app and not 0)
+        {
+            _earlier = app;
+        }
+    }
+
+    private void GiveBack(PromptWindow card)
+    {
+        if (Keyboard.Holds(card))
+        {
+            Keyboard.GiveBack(_earlier);
+        }
     }
 
     private void Place(WindowApprovalChannel.Showing card)

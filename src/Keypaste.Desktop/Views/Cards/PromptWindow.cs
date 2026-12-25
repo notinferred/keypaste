@@ -23,7 +23,8 @@ namespace Keypaste.Desktop.Views.Cards;
 /// button, and Return in the value field presses Allow once (<see cref="PromptViewModel.ReturnInField"/>), so with nothing
 /// focused they answer nothing, and no key presses a focused allow until the prompt is armed. A click or a screen reader's invoke
 /// presses an allow only once the window has had focus for <see cref="FrontDelay"/> (<see cref="HasBeenInFront"/>); one sooner
-/// only brings it forward.
+/// only brings it forward. A card that leaves the keyboard in the app in use (<see cref="LeavesKeyboard"/>) opens without it, and a click
+/// presses an allow once the card has stood still for <see cref="StillDelay"/>.
 /// </summary>
 internal abstract class PromptWindow : Window
 {
@@ -40,6 +41,17 @@ internal abstract class PromptWindow : Window
     /// as it appears, reaches it with or just after the activation, on every platform's ordering of the two.
     /// </summary>
     internal static readonly TimeSpan FrontDelay = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>
+    /// How long a card that leaves the keyboard where it is stands still, drawn, for the same request, before a click can press an allow:
+    /// a click already on its way to the app under it answers nothing, and neither does someone clicking on as it appears.
+    /// </summary>
+    internal static readonly TimeSpan StillDelay = TimeSpan.FromSeconds(1);
+
+    // When the card was last drawn anew, moved or resized, or null until it is drawn.
+    private long? _stillSince;
+    private int _stills;
+    private bool _isPressed;
 
     // When the window last got focus, on the system clock, or null while it has none.
     private long? _frontSince;
@@ -75,7 +87,13 @@ internal abstract class PromptWindow : Window
             Classes.Set(_inactive, !IsActive);
 
             // A request's prompt starts with nothing focused, so a keystroke meant for another window answers nothing and no focus ring shows.
-            StartFocus();
+            // Not while the keyboard stays elsewhere: keypaste's windows share one focus, and its own may be the one in use.
+            if (IsActive || !LeavesKeyboard)
+            {
+                StartFocus();
+            }
+
+            StandStill();
 
             if (IsActive)
             {
@@ -88,7 +106,16 @@ internal abstract class PromptWindow : Window
         Activated += (_, _) =>
         {
             Classes.Set(_inactive, false);
-            Dispatcher.UIThread.Post(StartFocus, DispatcherPriority.Send);
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    // The click that gave a card the keyboard goes on to press its button, which losing the focus would undo.
+                    if (!(LeavesKeyboard && _isPressed))
+                    {
+                        StartFocus();
+                    }
+                },
+                DispatcherPriority.Send);
             ComeInFront();
         };
         Deactivated += (_, _) =>
@@ -106,6 +133,13 @@ internal abstract class PromptWindow : Window
         // one on a card without focus only brings it forward.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
+            _isPressed = true;
+
+            if (LeavesKeyboard && !HasStoodStill)
+            {
+                StandStill();
+            }
+
             if (!HasBeenInFront && IsOnAllow(e.Source))
             {
                 e.Handled = true;
@@ -116,6 +150,35 @@ internal abstract class PromptWindow : Window
                 }
             }
         }, RoutingStrategies.Tunnel);
+        AddHandler(PointerReleasedEvent, (_, _) => _isPressed = false, RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+        PositionChanged += (_, _) => StandStill();
+        Resized += (_, _) => StandStill();
+    }
+
+    /// <summary>Whether the card appears without the keyboard, which it gets once it is clicked or asked for; set before it shows.</summary>
+    internal bool LeavesKeyboard { get; set; }
+
+    /// <summary>How the card asks for the keyboard, or null for the window's own way.</summary>
+    internal Action? AsksForKeyboard { get; set; }
+
+    private bool HasStoodStill => _stillSince is { } since && Clock.GetElapsedTime(since) >= StillDelay;
+
+    // Counted from the card's next frame, since a stall can hold it back while clicks still go to what is under it.
+    private void StandStill()
+    {
+        _stillSince = null;
+        var still = ++_stills;
+
+        if (LeavesKeyboard && IsVisible)
+        {
+            RequestAnimationFrame(_ =>
+            {
+                if (still == _stills)
+                {
+                    _stillSince = Clock.GetTimestamp();
+                }
+            });
+        }
     }
 
     private void OnClaimKey(object? sender, KeyEventArgs e)
@@ -154,7 +217,8 @@ internal abstract class PromptWindow : Window
     /// Whether the window has had focus for <see cref="FrontDelay"/>, or after a change of step for as long as arming takes, so an allow, clicked or invoked, answers. A screen reader's
     /// invoke on Windows moves the focus to the button, which activates the card just before the invoke runs, so the time counts from that activation.
     /// </summary>
-    internal bool HasBeenInFront => IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= _frontNeeded;
+    /// <remarks>A card that leaves the keyboard where it is counts from <see cref="StandStill"/> instead, so one click answers it, focused or not.</remarks>
+    internal bool HasBeenInFront => LeavesKeyboard ? HasStoodStill : IsActive && _frontSince is { } since && Clock.GetElapsedTime(since) >= _frontNeeded;
 
     /// <summary>The clock the time in front is counted by; a test gives one it moves itself.</summary>
     internal TimeProvider Clock { get; set; } = TimeProvider.System;
@@ -251,7 +315,17 @@ internal abstract class PromptWindow : Window
     }
 
     /// <summary>Brings the window in front with the keyboard, as its platform gives it.</summary>
-    protected virtual void TakeKeyboard() => Activate();
+    protected virtual void TakeKeyboard()
+    {
+        if (AsksForKeyboard is { } ask)
+        {
+            ask();
+        }
+        else
+        {
+            Activate();
+        }
+    }
 
     private bool AnswersRequest => DataContext is PromptViewModel;
 
@@ -271,6 +345,7 @@ internal abstract class PromptWindow : Window
         prompt.Disarm();
         _frontSince = IsActive ? Clock.GetTimestamp() : null;
         _frontNeeded = PromptViewModel.ArmingDelay;
+        StandStill();
         var arming = prompt.Arming;
         _rearming?.Dispose();
         _rearming = Clock.CreateTimer(

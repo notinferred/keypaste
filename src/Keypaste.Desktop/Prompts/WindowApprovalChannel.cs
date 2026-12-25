@@ -323,6 +323,7 @@ internal sealed class WindowApprovalChannel(
                 WaitingWords.Afterwards(asks, request.Agent, outlook.AgentAsksAgain));
         }
 
+        request.AnswerKeys = _screen.LeavesKeyboard() ? _screen.AnswerKeys() : null;
         Interlocked.Increment(ref _screen.Queued);
 
         UiThread.Post(() =>
@@ -339,7 +340,9 @@ internal sealed class WindowApprovalChannel(
             try
             {
                 request.Tick(Remaining());
-                window = create();
+                var leaves = _screen.LeavesKeyboard();
+                window = leaves ? _screen.Keyboard.Create(create) : create();
+                window.LeavesKeyboard = leaves;
 
                 // Before the card shows, because showing it can give keypaste the focus that decides whether this is in the background.
                 var earned = notices?.Earned() == true;
@@ -350,7 +353,7 @@ internal sealed class WindowApprovalChannel(
                     _ = _screen.ArmAsync(request, shown, cancellationToken);
                 };
                 shown.Deactivated += (_, _) => request.Disarm();
-                _screen.Add(new Showing(request, shown, entry, cancellationToken));
+                _screen.Add(new Showing(request, shown, entry, cancellationToken, outlook?.Reopened is not null));
                 Shown?.Invoke(this, shown);
 
                 if (earned)
@@ -402,6 +405,6 @@ internal sealed class WindowApprovalChannel(
         }
     }
 
-    /// <summary>A card, its window, the token that withdraws it, and its place in the waiting line, or null when it has none.</summary>
-    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn);
+    /// <summary>A card, its window, the token that withdraws it, its place in the waiting line, or null when it has none, and whether the person asked for it themselves, from the list.</summary>
+    internal sealed record Showing(PromptViewModel Request, PromptWindow Window, PromptTurns.Entry? Entry, CancellationToken Withdrawn, bool ByPerson = false);
 }

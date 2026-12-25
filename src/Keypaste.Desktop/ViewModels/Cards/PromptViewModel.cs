@@ -267,7 +267,7 @@ internal abstract partial class PromptViewModel : ObservableObject
                 (false, { } vault) => $"{Asks}, in {vault}. {TimeSaid(limit)}",
                 _ => $"{Asks}. {TimeSaid(limit)}",
             };
-            Opening = question + NobodyWaitsSpoken;
+            Opening = question + NobodyWaitsSpoken + (AnswerKeys is { } keys ? $" Press {keys} to answer from the keyboard." : string.Empty);
         }
 
         if (_answerSeconds == 0)
@@ -296,6 +296,9 @@ internal abstract partial class PromptViewModel : ObservableObject
 
     /// <summary>Whether the card has been the window in front long enough for an allow to answer, asked by every allow at that moment; set by its window.</summary>
     internal Func<bool>? IsFrontNow { get; set; }
+
+    /// <summary>The keys that bring the card forward from another app, said once with it, or null while it takes the keyboard itself or there are none.</summary>
+    internal string? AnswerKeys { get; set; }
 
     /// <summary>Brings the card in front, set by its window, for an allow pressed while it is not.</summary>
     internal Action? BringToFront { get; set; }
