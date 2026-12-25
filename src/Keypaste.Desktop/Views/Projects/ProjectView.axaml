@@ -13,13 +13,19 @@
        the bar that saves it. -->
   <DockPanel Classes="project">
     <Grid x:Name="ProjectHead" DockPanel.Dock="Top" Classes="project-head" ColumnDefinitions="*,Auto">
-      <Panel HorizontalAlignment="Left">
-        <TextBlock x:Name="ProjectTitle" Classes="project-title mono" Text="{Binding DisplayName}" IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsSidebar, FallbackValue=True}" />
+      <Grid Classes="project-name" ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="ProjectTitle" Classes="project-title mono" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsSidebar, FallbackValue=True}" />
         <!-- Over the rail, which lists no projects, the name opens their menu. -->
         <Panel IsVisible="{Binding $parent[shell:ShellView].((shellvm:ShellViewModel)DataContext).ShowsRail, FallbackValue=False}">
           <projects:ProjectSwitcher x:Name="Switcher" DataContext="{Binding $parent[projects:EnvSetsView].DataContext}" />
         </Panel>
-      </Panel>
+        <Button x:Name="ProjectMore" Grid.Column="1" Classes="icon ghost" ToolTip.Tip="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}" AutomationProperties.Name="{Binding DisplayName, StringFormat={x:Static res:Strings.MoreForValue}}">
+          <ctl:KpIcon Icon="ellipsis" />
+          <Button.Flyout>
+            <ctl:ButtonMenu Placement="BottomEdgeAlignedLeft" />
+          </Button.Flyout>
+        </Button>
+      </Grid>
       <StackPanel Grid.Column="1" Classes="project-tabs">
         <ToggleButton x:Name="ValuesTab" Classes="project-tab" IsChecked="{Binding ShowsValues, Mode=OneWay}" Command="{Binding ShowPageCommand}" CommandParameter="{x:Static vm:ProjectPage.Values}">
           <StackPanel Classes="icon-words">
