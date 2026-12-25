@@ -46,7 +46,11 @@ An agent may run a command with values in its environment only once run is on fo
 
 ## Where they are kept
 
-Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied, restored or deleted is ignored: every type follows its default and no agent may run commands until you set the rules again. Until then keypaste leaves the file as it is and says the rules are ignored. The same holds when you put back an older copy of the vault: its newer rules wait, and hold again once the newer vault is back.
+Each vault's settings are kept in `~/.keypaste/agents/` on this computer, never in the vault, so a synced or edited vault gives an agent nothing more. The app seals each change with a key the vault holds. A file edited outside keypaste, copied, restored or deleted is ignored: keypaste asks about every value, except those it always blocks, and no agent may run commands. The same holds when you put back an older copy of the vault: its newer rules wait, only what they block still holds, and all of them hold again once the newer vault is back.
+
+While the rules are ignored, keypaste leaves the file as it is, says why, and refuses every change to them. You still answer each request as it comes, and an Always allow until the vault locks still works. To set rules again, unlock the vault in the app and run [`keypaste agents start-over`](cli/agents.md). The app asks you first. New rules begin at each type's default, and the old file goes to `~/.keypaste/agents/old/`, which holds the last three for each vault.
+
+Rules go by the vault's place. After you move, rename or copy a vault, keypaste can't tell a moved one from a copy, so there it keeps to what the earlier rules block and to nothing they allow. So does a backup or an older copy you open somewhere else. Put the vault back and its rules hold again, or start its own over, which keeps the blocks.
 
 A file keypaste 1.0.0 wrote keeps its seal and is read as the same rules: an agent whose run was on keeps its own On, and any other follows Every agent, whose run is off, so no agent gains anything. The first unlock rewrites it once in the new form, with one `rules-changed` line in the log.
 

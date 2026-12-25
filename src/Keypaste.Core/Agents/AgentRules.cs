@@ -54,7 +54,8 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
 {
     /// <summary>
     /// The decision for a value whose key the person marked "not secret": the mark answers what would be asked, whether by default or by a
-    /// rule, and never undoes a Block. A looser type this computer hasn't confirmed is still asked about, so a mark made elsewhere waits for that.
+    /// rule, and never undoes a Block. A looser type this computer hasn't confirmed is still asked about, so a mark made elsewhere waits for that,
+    /// and so is every value while the rules a person set can't be followed.
     /// </summary>
     /// <returns>This decision, an Ask turned into Allow.</returns>
     public DecidedRule ForNotSecret() => Rule == AccessRule.Ask && !Unconfirmed ? this with { Rule = AccessRule.Allow } : this;
@@ -62,7 +63,7 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>The rule that decided it at <see cref="RuleLevel.Rule"/>, otherwise null.</summary>
     public TypeRule? By { get; init; }
 
-    /// <summary>Whether a type confirmed in this computer's app decided it, stricter than the type the vault now stores.</summary>
+    /// <summary>Whether a type confirmed in this computer's app decided it, stricter than the type the vault now stores, or the rules a person set can't be followed.</summary>
     public bool Unconfirmed { get; init; }
 
     /// <summary>The field's type as the request was decided for it, before any confirmed type, so a read can tell it changed since.</summary>
@@ -159,6 +160,9 @@ public sealed record AgentRules
     /// <summary>Whether a record could not be kept because <see cref="MaximumRecords"/> are, so every unrecorded field counts as at least a Secret.</summary>
     public bool RecordsFull { get; private init; }
 
+    /// <summary>Whether the rules a person set can't be followed, so every value not blocked is asked about, one marked "not secret" too (<see cref="AskingByDefault"/>).</summary>
+    internal bool AsksUnlessBlocked { get; private init; }
+
     /// <summary>The Always allow and Always block answers kept, in the order they were given.</summary>
     public IReadOnlyList<RememberedAnswer> Answers { get; private init; } = [];
 
@@ -195,7 +199,7 @@ public sealed record AgentRules
     /// <param name="field">The custom field's name.</param>
     /// <returns>The type, or null.</returns>
     public FieldType? ConfirmedFor(string item, string field) =>
-        Records.TryGetValue(RecordKey(item, field), out var type) ? type : RecordsFull ? FieldType.Secret : null;
+        Records.TryGetValue(RecordKey(item, field), out var type) ? FieldTypes.OfText(type) : RecordsFull ? FieldType.Secret : null;
 
     /// <summary>The key a field's record is kept under: a short hash of its item and name, so the file names neither.</summary>
     /// <param name="item">The item's UUID as hex, in any case.</param>
@@ -269,7 +273,7 @@ public sealed record AgentRules
             }
         }
 
-        return decided;
+        return AsksUnlessBlocked ? decided with { Unconfirmed = true } : decided;
     }
 
     /// <summary>
@@ -824,6 +828,7 @@ public sealed record AgentRules
         && _agents.SequenceEqual(other._agents)
         && Rules.ToHashSet().SetEquals(other.Rules)
         && RecordsFull == other.RecordsFull
+        && AsksUnlessBlocked == other.AsksUnlessBlocked
         && Records.Count == other.Records.Count
         && Records.All(record => other.Records.TryGetValue(record.Key, out var type) && type == record.Value)
         && Answers.SequenceEqual(other.Answers)
@@ -838,6 +843,50 @@ public sealed record AgentRules
 
     /// <summary>These rules with every field type unrecorded counting as at least a Secret, as when the file's seal does not hold.</summary>
     internal AgentRules WithRecordsFull() => this with { RecordsFull = true };
+
+    /// <summary>
+    /// What any of several rules refuse, over the defaults, with every type not recorded counted as at least a Secret: every block, each
+    /// agent's run that is off, with the agents they name, and each recorded type no looser than a Secret, the strictest where they differ;
+    /// nothing they allow, or ask in a block's place, is left.
+    /// </summary>
+    /// <param name="several">The rules.</param>
+    internal static AgentRules OnlyBlocks(IReadOnlyList<AgentRules> several)
+    {
+        List<TypeRule> rules = [.. several.SelectMany(each => each.Rules).Where(rule => rule.Rule == AccessRule.Block).Distinct()];
+        List<RememberedAnswer> answers = [.. several.SelectMany(each => each.Answers).Where(answer => answer.Rule == AccessRule.Block).Distinct()];
+        var named = rules.Select(rule => rule.Agent).Concat(answers.Select(answer => answer.Agent)).ToHashSet(StringComparer.Ordinal);
+
+        // Those a block or an off names come first, since only so many are kept and a block can't be written without its agent.
+        var agents = several.SelectMany(each => each.Agents).GroupBy(agent => agent.Name, StringComparer.Ordinal)
+            .Select(same => new KnownAgent(same.Key, same.Any(agent => agent.Run == false) ? false : null))
+            .OrderByDescending(agent => agent.Run == false || named.Contains(agent.Name))
+            .Take(MaximumAgents);
+
+        // Of two as strict, the one a rule blocks; a Secret is what an unrecorded field counts as.
+        var records = several.SelectMany(each => each.Records)
+            .Where(record => record.Value != FieldType.Secret && FieldTypes.Strictness(record.Value) >= FieldTypes.Strictness(FieldType.Secret))
+            .GroupBy(record => record.Key, record => record.Value, StringComparer.Ordinal)
+            .Select(same => (same.Key, Type: same.OrderByDescending(type => FieldTypes.Strictness(type)).ThenByDescending(type => rules.Exists(rule => rule.Type == new RuledType(type))).First()))
+            .OrderByDescending(record => FieldTypes.Strictness(record.Type))
+            .Take(MaximumRecords)
+            .ToDictionary(record => record.Key, record => record.Type, StringComparer.Ordinal);
+
+        return Defaults.WithRecordsFull() with { Agents = [.. agents], Rules = rules, Answers = answers, Records = records };
+    }
+
+    /// <summary>These rules asking about each type an agent would get unasked by default, while the rules a person set can't be followed; what they block stays blocked.</summary>
+    internal AgentRules AskingByDefault() => this with
+    {
+        AsksUnlessBlocked = true,
+        Rules = Rules.Any(rule => rule.Specificity == 0)
+            ? Rules
+            :
+            [
+                .. Rules,
+                .. RuledType.All.Where(type => Defaults.ForTarget(type).Rule == AccessRule.Allow && !Rules.Any(rule => rule.Specificity == 1 && rule.Type == type))
+                    .Select(type => new TypeRule(type, Agent: null, ThisVault: false, Project: null, AccessRule.Ask)),
+            ],
+    };
 
     private static bool Same(string left, string? right) => string.Equals(left, right, StringComparison.Ordinal);
 

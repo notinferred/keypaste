@@ -329,7 +329,7 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
     {
         if (!_authority.TryRules(out var rules, out var ignored))
         {
-            Problem = "These rules can't be read or changed while the vault is locked or its agent rules can't be read. Correct that, then open Every agent again.";
+            Problem = "These rules can't be read or changed while the vault is locked or its agent rules can't be read. Unlock it, then open Every agent again. If the rules still can't be read, run `keypaste agents start-over`; the app asks you first and the old file is kept.";
             Ignored = string.Empty;
             Rows = [];
             LastsChoices = [];
@@ -340,7 +340,10 @@ internal sealed partial class AgentRulesViewModel : ObservableObject, IDisposabl
         }
 
         Problem = string.Empty;
-        Ignored = ignored is null ? string.Empty : $"{char.ToUpperInvariant(ignored[0])}{ignored[1..]}. Until then every value is asked about and no agent may run commands.";
+
+        // keypaste is written in lower case even where it begins a sentence.
+        Ignored = ignored is null ? string.Empty
+            : $"{(ignored.StartsWith("keypaste", StringComparison.Ordinal) ? ignored : Capitalized(ignored))}. Every value that isn't blocked is asked about, and no agent may run commands. {SealedAgentRules.WayOut}.";
         _held = rules;
         SetProperty(ref _showsLinkedHosts, rules.ShowsLinkedHosts, nameof(ShowsLinkedHosts));
         SetProperty(ref _runsCommands, rules.EveryAgentRuns, nameof(RunsCommands));

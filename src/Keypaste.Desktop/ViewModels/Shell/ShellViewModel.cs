@@ -150,6 +150,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             authority.TerminalEdited += OnTerminalEdited;
             authority.RulesChanged += OnRulesChanged;
             authority.UntilLockedChanged += OnUntilLockedChanged;
+            authority.AlwaysAllowNotKept += OnAlwaysAllowNotKept;
             authority.PairingsChanged += OnSetUpChanged;
         }
 
@@ -2653,6 +2654,8 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     private void OnUntilLockedChanged(object? sender, EventArgs e) => Post(AccessStrip.Refresh);
 
+    private void OnAlwaysAllowNotKept(object? sender, string why) => Post(() => ShowToast($"Always allow wasn't kept, so keypaste asks you again next time: {why}.", ToastTone.Warning));
+
     // Agents carries the agent mark while the strip says an agent holds access.
     private void OnAccessStripChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -2827,6 +2830,7 @@ internal sealed partial class ShellViewModel : ObservableObject, IDisposable
             Authority.TerminalEdited -= OnTerminalEdited;
             Authority.RulesChanged -= OnRulesChanged;
             Authority.UntilLockedChanged -= OnUntilLockedChanged;
+            Authority.AlwaysAllowNotKept -= OnAlwaysAllowNotKept;
             Authority.PairingsChanged -= OnSetUpChanged;
         }
 

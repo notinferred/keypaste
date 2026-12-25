@@ -946,6 +946,7 @@ public static partial class ApproverProtocol
             "forget" => (true, RulesChangeKind.Forget),
             "every-run-on" => (true, RulesChangeKind.EveryRunOn),
             "every-run-off" => (true, RulesChangeKind.EveryRunOff),
+            "start-over" => (true, RulesChangeKind.StartOver),
             _ => (false, RulesChangeKind.RunOff),
         };
 

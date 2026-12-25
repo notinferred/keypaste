@@ -109,6 +109,9 @@ public sealed partial class ApproverHandler
         remove => _untilLocked.Changed -= value;
     }
 
+    /// <summary>Raised, on the thread that answered it, when a person chose Always allow on a card and it could not be kept, with why.</summary>
+    public event EventHandler<string>? AlwaysAllowNotKept;
+
     /// <summary>Ends one Always allow that lasts until the vault locks.</summary>
     /// <param name="answer">The answer.</param>
     /// <returns>Whether it was held.</returns>
@@ -184,6 +187,25 @@ public sealed partial class ApproverHandler
         if (agent is not null)
         {
             _untilLocked.EndAgent(agent);
+        }
+
+        return true;
+    }
+
+    /// <summary>Starts the ignored rules over as this owner does, once the person said so, ending each Always allow until the vault locks that the new rules no longer give.</summary>
+    /// <param name="said">Why the rules were ignored when the person was asked, or null when they couldn't be read; nothing changes when that is no longer so.</param>
+    /// <param name="problem">Why nothing changed, otherwise empty.</param>
+    /// <returns>Whether the rules started over.</returns>
+    public bool TryStartOver(string? said, out string problem)
+    {
+        if (!_rules.TryStartOver(said, out problem))
+        {
+            return false;
+        }
+
+        if (_rules.TryRead(out var after, out _))
+        {
+            _untilLocked.EndMoved(after);
         }
 
         return true;
@@ -710,6 +732,7 @@ public sealed partial class ApproverHandler
             ApprovalAnswer.AlwaysAllowed => Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true)),
             _ => null,
         };
+        SayNotKept(unremembered);
         var approved = (answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person approved this one request",
@@ -758,6 +781,14 @@ public sealed partial class ApproverHandler
     private static string? Named(CredentialRequest request) => Named(request.ClientLabel);
 
     private static string? Named(string? label) => AgentNames.IsNamed(label) ? label : null;
+
+    private void SayNotKept(string? unremembered)
+    {
+        if (unremembered is not null)
+        {
+            AlwaysAllowNotKept?.Invoke(this, unremembered);
+        }
+    }
 
     /// <summary>Remembers a person's Always allow as this owner changes the rules.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
@@ -896,6 +927,7 @@ public sealed partial class ApproverHandler
             (ApprovalAnswer.AlwaysAllowed, not null, _) => Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true)),
             _ => null,
         };
+        SayNotKept(unremembered);
         var approved = (pick.Answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",

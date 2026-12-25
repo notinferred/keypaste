@@ -271,6 +271,44 @@ public sealed class ShellStatusTests
         }
     }
 
+    /// <summary>An Always allow chosen on a card that keypaste can't keep, as while it isn't using the vault's agent rules, is said in the app with why.</summary>
+    [Fact]
+    public async Task AnAlwaysAllowThatIsNotKept_IsSaidOnScreen()
+    {
+        using var fixture = new TempVault();
+        fixture.Sees("cc");
+        using var authority = Opened(fixture, new ManualClock(AppClock.Start), new AlwaysAllows());
+        using var shell = new ShellViewModel(authority.Session, fixture.Home, authority);
+        Assert.True(authority.ChangeRules("cc", rules => rules with { AlwaysAllowLasts = Core.Agents.AlwaysAllowLasts.UntilRemoved }).Changed);
+        var file = Core.Agents.AgentRulesFile.For(fixture.Home, Core.Home.VaultIdentity.Of(fixture.Home, fixture.Path_));
+        File.Delete(file.Path);
+        var serving = Assert.IsType<AuthorityStatus.Serving>(authority.Status);
+        await using var client = await ApproverClient.TryConnectAsync(serving.Endpoint, _connect, Token);
+        Assert.NotNull(client);
+        Assert.True((await client.AttachAsync(new AttachRequest(fixture.Path_) { Client = new AttachClient("claude", "1", "cc") }, Token))!.Attached);
+
+        var reply = await client.RequestAsync(
+            new CredentialRequest
+            {
+                Entry = "example",
+                Field = "password",
+                Reason = "run the tests",
+                Exposure = ["**"],
+                ClientName = "claude",
+                ClientLabel = "cc",
+                Vault = fixture.Path_,
+                Session = serving.Session,
+            },
+            Token);
+
+        Assert.NotNull(reply?.Value);
+        await Eventually.HoldsAsync(
+            () => shell.Toasts.Shown.Any(toast => toast.Message.Contains("Always allow wasn't kept", StringComparison.Ordinal)
+                && toast.Message.Contains(Core.Agents.SealedAgentRules.MissingText, StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(10),
+            "nothing said it wasn't kept");
+    }
+
     /// <summary>
     /// Agents counts every request waiting for the person, the one asked now and those behind it in the line, as its cards' "n of N" does.
     /// A request joins the line at once but is shown only once its turn has begun on the thread pool, so the test holds that start, sees all
@@ -1375,6 +1413,11 @@ public sealed class ShellStatusTests
             return ApprovalAnswer.Denied;
         }
 
+    }
+
+    private sealed class AlwaysAllows : IApprovalChannel
+    {
+        public ValueTask<ApprovalAnswer> AskAsync(ApprovalPrompt prompt, CancellationToken cancellationToken) => ValueTask.FromResult(ApprovalAnswer.AlwaysAllowed);
     }
 
     private sealed class AllowsEdits : IApprovalChannel

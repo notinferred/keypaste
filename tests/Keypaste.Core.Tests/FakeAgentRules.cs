@@ -11,6 +11,9 @@ internal sealed class FakeAgentRules : IAgentRules
     /// <summary>When set, the rules cannot be read, for this reason.</summary>
     internal string? Unreadable { get; set; }
 
+    /// <summary>Why the rules are ignored, until they start over.</summary>
+    public string? Ignored { get; set; }
+
     /// <summary>Run once, as the rules are next read, for what happens while a request is being decided.</summary>
     internal Action? NextRead { get; set; }
 
@@ -18,6 +21,12 @@ internal sealed class FakeAgentRules : IAgentRules
     {
         Rules = change(Rules);
         problem = string.Empty;
+        return true;
+    }
+
+    public bool TryStartOver(string? said, out string problem)
+    {
+        (Rules, Ignored, problem) = (AgentRules.Defaults, null, string.Empty);
         return true;
     }
 

@@ -25,6 +25,9 @@ public enum RulesChangeKind
 
     /// <summary>Stops every agent without a run switch of its own running commands; names no agent.</summary>
     EveryRunOff = 6,
+
+    /// <summary>Starts the vault's rules over while keypaste isn't using them, keeping the old file, once the person at the owner confirms it; names no agent.</summary>
+    StartOver = 7,
 }
 
 /// <summary>Asks the owner to change one agent, or Every agent, in this computer's rules, which only the owner can seal.</summary>
@@ -42,7 +45,7 @@ public sealed record RulesChangeRequest(string Agent, RulesChangeKind Change)
     public string Session { get; init; } = string.Empty;
 
     /// <summary>Whether the change is to Every agent, naming no agent.</summary>
-    public bool IsEveryAgent => Change is RulesChangeKind.EveryRunOn or RulesChangeKind.EveryRunOff;
+    public bool IsEveryAgent => Change is RulesChangeKind.EveryRunOn or RulesChangeKind.EveryRunOff or RulesChangeKind.StartOver;
 }
 
 /// <summary>What became of a change to this computer's agent rules.</summary>

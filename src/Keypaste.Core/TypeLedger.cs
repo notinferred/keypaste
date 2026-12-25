@@ -181,7 +181,7 @@ internal sealed class TypeLedger
     private FieldType? Held(string key) =>
         _seen.TryGetValue(key, out var seen) ? seen
             : _decided.TryGetValue(key, out var decided) ? decided
-            : _recorded.TryGetValue(key, out var recorded) ? recorded
+            : _recorded.TryGetValue(key, out var recorded) ? FieldTypes.OfText(recorded)
             : null;
 
     private void Follow(string from, string to)
