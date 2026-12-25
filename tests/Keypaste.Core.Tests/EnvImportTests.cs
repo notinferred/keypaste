@@ -37,8 +37,7 @@ public sealed class EnvImportTests : IDisposable
                 {
                     CreatesItem = true,
                     IsOwnItem = true,
-                    Type = FieldTypeGuesser.Guess("FRESH", "fresh-value", isProtected: false),
-                    TypeGuessed = true,
+                    Type = FieldType.Secret,
                 },
                 new EnvKeyWrite("OLD", EnvWriteChange.Replaces, _home, "OLD"),
                 new EnvKeyWrite("SAME", EnvWriteChange.Unchanged, _home, "SAME"),
@@ -167,8 +166,7 @@ public sealed class EnvImportTests : IDisposable
                 {
                     Entry = EnvStore.VariableItem("dev", "FRESH"),
                     IsOwnItem = true,
-                    Type = FieldTypeGuesser.Guess("FRESH", "fresh-value", isProtected: false),
-                    TypeGuessed = true,
+                    Type = FieldType.Secret,
                 },
             ],
             plan.Rows);
@@ -187,7 +185,7 @@ public sealed class EnvImportTests : IDisposable
         var plan = EnvImport.PlanText(store, "dev", "staging", "API_KEY=abc");
 
         var created = new EntryName("env/dev", "API_KEY");
-        Assert.Equal([new EnvPasteRow("API_KEY", 1, EnvPasteChange.New, string.Empty) { Entry = created, IsOwnItem = true, Type = FieldType.Secret, TypeGuessed = true }], plan.Rows);
+        Assert.Equal([new EnvPasteRow("API_KEY", 1, EnvPasteChange.New, string.Empty) { Entry = created, IsOwnItem = true, Type = FieldType.Secret }], plan.Rows);
         Assert.True(plan.Write.CreatesItems);
         Assert.True(store.TryApply(plan.Write, out var rejection), rejection);
         Assert.Equal(["env:dev:staging"], vault.Tags(created));
@@ -336,10 +334,10 @@ public sealed class EnvImportTests : IDisposable
 
         Assert.Equal(
             [
-                ("SMTP_PASSWORD", (FieldType?)FieldType.Secret, true, (EntryReference?)new EntryReference(new EntryName("services", "Mail"), "password")),
-                ("TWIN", FieldType.Secret, true, null),
-                ("DEBUG", FieldType.Checkbox, true, null),
-                ("SITE", FieldType.Url, true, null),
+                ("SMTP_PASSWORD", (FieldType?)FieldType.Secret, false, (EntryReference?)new EntryReference(new EntryName("services", "Mail"), "password")),
+                ("TWIN", FieldType.Secret, false, null),
+                ("DEBUG", FieldType.Secret, false, null),
+                ("SITE", FieldType.Secret, false, null),
             ],
             plan.Rows.Select(row => (row.Key, row.Type, row.TypeGuessed, row.LinkTo)));
         Assert.All(plan.Rows, row => Assert.False(row.IsLinked));
@@ -347,14 +345,14 @@ public sealed class EnvImportTests : IDisposable
         var linked = EnvImport.PlanText(store, "dev", "dev", "SMTP_PASSWORD=smtp-link-secret\nDEBUG=true\n", new() { Linked = new HashSet<string>(StringComparer.Ordinal) { "SMTP_PASSWORD", "DEBUG" } });
 
         Assert.Equal(
-            [("SMTP_PASSWORD", (FieldType?)FieldType.Reference, false, true), ("DEBUG", FieldType.Checkbox, true, false)],
+            [("SMTP_PASSWORD", (FieldType?)FieldType.Reference, false, true), ("DEBUG", FieldType.Secret, false, false)],
             linked.Rows.Select(row => (row.Key, row.Type, row.TypeGuessed, row.IsLinked)));
         Assert.True(store.TryApply(linked.Write, out var rejection), rejection);
         var item = EnvStore.VariableItem("dev", "SMTP_PASSWORD");
         var mail = new EntryName("services", "Mail");
         Assert.Equal(FieldReferences.To(mail with { Uuid = vault.EntryUuid(mail) }, "password"), vault.ReadField(item, "SMTP_PASSWORD"));
         Assert.Equal(FieldType.Reference, vault.TypeOfCustom(item, "SMTP_PASSWORD"));
-        Assert.Equal(FieldType.Checkbox, vault.TypeOfCustom(EnvStore.VariableItem("dev", "DEBUG"), "DEBUG"));
+        Assert.Equal(FieldType.Secret, vault.TypeOfCustom(EnvStore.VariableItem("dev", "DEBUG"), "DEBUG"));
     }
 
     /// <summary>A line left out is judged like the others, so a review still says what it would do, and the write goes without it.</summary>

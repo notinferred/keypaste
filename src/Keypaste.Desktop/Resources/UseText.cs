@@ -1263,6 +1263,12 @@ internal static class UseText
 
     internal static string RemoveFromEnvironment(string environment) => string.Format(CultureInfo.CurrentCulture, Strings.RemoveFromEnvironmentValue, environment);
 
+    internal static string KeyIsNotSecret(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeyIsNotSecretValue, key);
+
+    internal static string AgentsHereMayGet(string key) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsHereMayGetValue, key);
+
+    internal static string KeyIsSecretAgain(string key) => string.Format(CultureInfo.CurrentCulture, Strings.KeyIsSecretAgainValue, key);
+
     internal static string MoreLines(int count) => Plural(count, Strings.MoreLinesValueOne, Strings.MoreLinesValue);
 
     internal static string PlusLines(int count) => Plural(count, Strings.PlusLinesValueOne, Strings.PlusLinesValue);

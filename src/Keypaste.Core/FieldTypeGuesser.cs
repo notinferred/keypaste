@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Keypaste.Core.Recommendations;
@@ -7,21 +8,20 @@ using Keypaste.Core.Totp;
 namespace Keypaste.Core;
 
 /// <summary>
-/// Guesses a field's type from its name, the shape of its value and its protected flag, safe-first: a type shown in the
-/// clear only when the value proves it and nothing marks it secret, and <see cref="FieldType.Secret"/> otherwise.
+/// The one place that decides a value's type from its name and its whole value, safe-first: a type shown in the clear only when all of the
+/// value fits it, and <see cref="FieldType.Secret"/> otherwise.
 /// </summary>
 /// <remarks>
-/// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields, a whole
-/// <c>{REF:}</c> or <c>kp://</c> reference, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a connection string with a password,
-/// a base32 setup key; then, for an unprotected field whose name holds no secret word, a web address that carries no credential, an email address, a
-/// date, a checkbox, several lines, or a <see cref="KnownPlainFields"/> name. A protected field is never guessed a type shown
-/// in the clear. A guess is a starting point the person confirms.
+/// The first rule that matches decides: the names KeePass apps give one-time-code and passkey fields; an http or https address; a whole
+/// <c>{REF:}</c> or <c>kp://</c> reference, an <c>otpauth://</c> URI, a PEM block, a known token prefix, a JWT, an address with user info or a
+/// connection string with a password, a base32 setup key; a name that says secret; then an email address, a date, a checkbox,
+/// several lines, or a <see cref="KnownPlainFields"/> name. A protected field is never given a type shown in the clear.
 /// </remarks>
 public static partial class FieldTypeGuesser
 {
     // Matched anywhere in a name, so a false alarm only masks a value a person can still show.
     private static readonly string[] _secretWords =
-        ["key", "token", "secret", "pass", "pwd", "pin", "cvv", "seed", "mnemonic", "auth", "credential", "private", "cert", "otp"];
+        ["key", "token", "secret", "pass", "pwd", "pin", "cvv", "seed", "mnemonic", "auth", "credential", "private", "cert", "otp", "webhook"];
 
     // A base32 value is a setup key only under a name that says so; under any other it is a secret all the same.
     private static readonly string[] _setupKeyWords = ["otp", "2fa", "mfa", "authenticator", "seed"];
@@ -35,6 +35,16 @@ public static partial class FieldTypeGuesser
     private const string _keePassXcPasskeyPrefix = "KPEX_PASSKEY_";
     private const string _puttyKey = "PuTTY-User-Key-File-";
 
+    // Longer than any address a browser or a service takes, so a longer value is no web address.
+    private const int _longestAddress = 8192;
+    private const int _longestEmail = 254;
+
+    // HMAC-SHA-256 and HMAC-SHA-512 are the longest KeePass 2 writes.
+    private const int _longestTotpSetting = 12;
+
+    // A run this long mixing letters and digits reads as generated, as a token's does.
+    private const int _generatedRun = 20;
+
     /// <summary>The type a field is guessed to have.</summary>
     /// <param name="name">The field's name.</param>
     /// <param name="value">Its value, empty when it has none yet.</param>
@@ -46,13 +56,9 @@ public static partial class FieldTypeGuesser
         ArgumentNullException.ThrowIfNull(value);
 
         string trimmed = value.Trim();
+        FieldType type = ByName(name, trimmed) ?? OfWebAddress(name, value) ?? ByShape(name, trimmed) ?? Plain(name, value, trimmed);
 
-        if ((ByName(name) ?? ByShape(name, trimmed)) is { } specific)
-        {
-            return isProtected && FieldTypes.Of(specific).Group == FieldMenuGroup.CanBeShown ? FieldType.Secret : specific;
-        }
-
-        return isProtected ? FieldType.Secret : Plain(name, trimmed);
+        return isProtected && (type == FieldType.Note || FieldTypes.Of(type).Group == FieldMenuGroup.CanBeShown) ? FieldType.Secret : type;
     }
 
     /// <summary>Whether a name or value shows it is a secret, where <see cref="Guess"/> also takes one for a secret that nothing shows to be plain.</summary>
@@ -64,8 +70,11 @@ public static partial class FieldTypeGuesser
         || ByShape(name, value.Trim()) is FieldType.Secret or FieldType.OneTimeCode or FieldType.PrivateKey
         || (value.Length >= _generatedLength && !value.Any(char.IsWhiteSpace) && value.Any(char.IsAsciiLetter) && value.Any(char.IsAsciiDigit));
 
+    /// <summary>Whether a name says its value is secret, or could be written to look as if it did not.</summary>
+    private static bool SaysSecret(string name) => string.IsNullOrWhiteSpace(name) || HoldsAny(name, _secretWords) || IsDisguised(name);
+
     /// <summary>The type the name alone decides: the fields KeePassXC and KeePass 2 keep one-time codes and passkeys in.</summary>
-    private static FieldType? ByName(string name)
+    private static FieldType? ByName(string name, string value)
     {
         if (string.Equals(name, TotpSpec.OtpField, StringComparison.Ordinal)
             || string.Equals(name, _keePassXcLegacySeed, StringComparison.Ordinal)
@@ -76,7 +85,7 @@ public static partial class FieldTypeGuesser
 
         if (_totpSettingFields.Contains(name, StringComparer.Ordinal))
         {
-            return FieldType.Text;
+            return value.Length <= _longestTotpSetting ? FieldType.Text : FieldType.Secret;
         }
 
         // KeePass 2's HOTP fields and KeePassXC's TOTP Settings: keypaste computes no code from them.
@@ -122,46 +131,124 @@ public static partial class FieldTypeGuesser
             : null;
     }
 
-    /// <summary>An unprotected field's type when its value has no telling shape: shown in the clear only on proof.</summary>
-    private static FieldType Plain(string name, string value)
+    /// <summary>
+    /// An http or https address: a URL, or a Secret when its field's name says so or a password or a placeholder is inside it. Null for a value
+    /// that is none, such as one still being typed or with something around it, which only a name kept for plain values shows.
+    /// </summary>
+    private static FieldType? OfWebAddress(string name, string value)
     {
-        bool plainName = KnownPlainFields.IsPlain(name, false, ItemKind.None);
+        if (!WebSchemePattern().IsMatch(value) || value.Trim().AsSpan().ContainsAny('\r', '\n'))
+        {
+            return null;
+        }
 
-        if (!plainName && (string.IsNullOrWhiteSpace(name) || HoldsAny(name, _secretWords)))
+        if (KeePassPlaceholders.HoldsPlaceholder(value) || HoldsPasswordInAddress(value))
         {
             return FieldType.Secret;
         }
 
-        if (value.Length > 0)
+        if (value.Length > _longestAddress
+            || !value.All(c => c is > ' ' and <= '~' and not '\\')
+            || !value.Contains("://", StringComparison.Ordinal)
+            || !Uri.TryCreate(value, UriKind.Absolute, out Uri? address) || address.Host.Length == 0)
         {
-            if (Uri.TryCreate(value, UriKind.Absolute, out Uri? address) && address.Scheme is "http" or "https" && !value.Any(char.IsWhiteSpace))
+            return null;
+        }
+
+        return SaysSecret(name) || CarriesCredential(address) || HoldsPassword(value) ? FieldType.Secret : FieldType.Url;
+    }
+
+    /// <summary>User info before a host, in the address or in one it holds, or a query or fragment part named as a password, however often it was escaped.</summary>
+    private static bool HoldsPasswordInAddress(string value)
+    {
+        string read = value;
+
+        while (!AnyUserInfoPattern().IsMatch(read) && !SplitUserInfoPattern().IsMatch(read) && !PasswordPartPattern().IsMatch(read))
+        {
+            string unescaped = Uri.UnescapeDataString(read);
+
+            if (unescaped.Length == read.Length)
             {
-                return CarriesCredential(address) ? FieldType.Secret : FieldType.Url;
+                return false;
             }
 
-            if (EmailPattern().IsMatch(value))
-            {
-                return FieldType.Email;
-            }
+            read = unescaped;
+        }
 
-            if (FieldTypes.TryReadDate(value, out _))
-            {
-                return FieldType.Date;
-            }
+        return true;
+    }
 
-            // Only the two values a Checkbox keeps, so a value guessed one leaves a run exactly as it was written.
-            if (value is "true" or "false")
-            {
-                return FieldType.Checkbox;
-            }
+    /// <summary>A field's type when its value has no telling shape: shown in the clear only when the whole value fits, with nothing around it.</summary>
+    private static FieldType Plain(string name, string value, string trimmed)
+    {
+        bool plainName = KnownPlainFields.IsPlain(name, false, ItemKind.None);
 
-            if (value.Contains('\n', StringComparison.Ordinal))
+        if (!plainName && SaysSecret(name))
+        {
+            return FieldType.Secret;
+        }
+
+        if (IsEmail(value))
+        {
+            return FieldType.Email;
+        }
+
+        if (value.Length == FieldTypes.DateFormat.Length && FieldTypes.TryReadDate(value, out _))
+        {
+            return FieldType.Date;
+        }
+
+        // Only the two values a Checkbox keeps, so a value guessed one leaves a run exactly as it was written.
+        if (value is "true" or "false")
+        {
+            return FieldType.Checkbox;
+        }
+
+        if (trimmed.AsSpan().ContainsAny('\r', '\n'))
+        {
+            return FieldType.Note;
+        }
+
+        return plainName && (name == KindFieldNames.PublicKey || !HoldsGeneratedRun(trimmed)) ? FieldType.Text : FieldType.Secret;
+    }
+
+    /// <summary>An email address, unless the part before its <c>@</c> reads as generated, as the key of an address missing its scheme does.</summary>
+    private static bool IsEmail(string value) =>
+        value.Length <= _longestEmail && EmailPattern().IsMatch(value) && !HoldsGeneratedRun(value[..value.IndexOf('@', StringComparison.Ordinal)]);
+
+    private static bool HoldsGeneratedRun(string value)
+    {
+        foreach (var run in GeneratedRunPattern().EnumerateMatches(value))
+        {
+            var span = value.AsSpan(run.Index, run.Length);
+
+            if (span.ContainsAnyInRange('0', '9') && (span.ContainsAnyInRange('a', 'z') || span.ContainsAnyInRange('A', 'Z')))
             {
-                return FieldType.Note;
+                return true;
             }
         }
 
-        return plainName ? FieldType.Text : FieldType.Secret;
+        return false;
+    }
+
+    /// <summary>A name holding a character that does not show, or letters of another alphabet beside Latin ones, which can spell a secret word unseen.</summary>
+    private static bool IsDisguised(string name)
+    {
+        bool latin = false;
+        bool other = false;
+
+        foreach (Rune rune in name.EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format || rune.Value is (>= 0xFF00 and <= 0xFFEF) or (>= 0x1D400 and <= 0x1D7FF))
+            {
+                return true;
+            }
+
+            latin |= Rune.IsLetter(rune) && rune.IsAscii;
+            other |= Rune.IsLetter(rune) && rune.Value >= 0x0370;
+        }
+
+        return latin && other;
     }
 
     /// <summary>
@@ -172,7 +259,7 @@ public static partial class FieldTypeGuesser
         address.Query.Length > 0
         || address.UserInfo.Length > 0
         || address.Segments.Select(segment => segment.TrimEnd('/')).Any(segment =>
-            segment.Length >= 20
+            segment.Length >= _generatedRun
             && segment.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
             && segment.Any(char.IsAsciiLetter)
             && segment.Any(char.IsAsciiDigit));
@@ -260,10 +347,27 @@ public static partial class FieldTypeGuesser
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#@\s]+@", RegexOptions.CultureInvariant)]
     private static partial Regex UserInfoPattern();
 
+    [GeneratedRegex(@"^\s*https?:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WebSchemePattern();
+
+    [GeneratedRegex(@"//[^/?#\s]*@", RegexOptions.CultureInvariant)]
+    private static partial Regex AnyUserInfoPattern();
+
+    // A port with an @ later in the path is a password holding a slash, or reads as one.
+    [GeneratedRegex(@"//[^/?#\s@]*:[^/?#\s@]*/[^?#\s]*@", RegexOptions.CultureInvariant)]
+    private static partial Regex SplitUserInfoPattern();
+
+    // pw is matched only at a name's end, since it is part of ordinary words elsewhere.
+    [GeneratedRegex(@"[?&;#]([^=&;#]*(pass|pwd|psw)[^=&;#]*|[^=&;#]*pw\]?)=[^&;#]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PasswordPartPattern();
+
+    [GeneratedRegex(@"[A-Za-z0-9+/=]{20,}", RegexOptions.CultureInvariant)]
+    private static partial Regex GeneratedRunPattern();
+
     // user:password@host with no scheme, as some tools take a database's address.
     [GeneratedRegex(@"^[^@\s/:]+:[^@\s]*@[^@\s]+$", RegexOptions.CultureInvariant)]
     private static partial Regex BareUserInfoPattern();
 
-    [GeneratedRegex(@"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)+\z", RegexOptions.CultureInvariant)]
     private static partial Regex EmailPattern();
 }

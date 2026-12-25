@@ -21,7 +21,7 @@ shop/dev: 3 new, 0 updated, 0 unchanged
   new       DATABASE_URL on env/shop/DATABASE_URL
   new       PORT on env/shop/PORT
   new       STRIPE_KEY on env/shop/STRIPE_KEY
-  typed     DATABASE_URL, PORT, STRIPE_KEY: secret (guessed)
+  typed     DATABASE_URL, PORT, STRIPE_KEY: secret
 Each new variable gets an item of its own, created and tagged into shop/dev.
 Import 3 variables into shop/dev? [y/N] y
 Imported 3 variables into shop/dev.
@@ -31,7 +31,7 @@ backups, the old contents can outlive the file. If these values may have leaked,
 Delete '/repo/shop/.env'? [y/N] n
 ```
 
-`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Each variable becomes an item of its own, titled with its name, with the type keypaste guesses from its name and value; `keypaste project set --type` changes it. Keep the file, since your program loads it, and keep `.env` in `.gitignore`: if `git log -- .env` prints anything, treat those values as leaked.
+`shop` names the project, the vault's set of this codebase's variables, and `dev` is its stage. keypaste lists names, never values, and writes nothing if a line is malformed. Each variable becomes an item of its own, titled with its name, hidden until you mark its key "not secret" in the app. Keep the file, since your program loads it, and keep `.env` in `.gitignore`: if `git log -- .env` prints anything, treat those values as leaked.
 
 ## 2. Add a variable
 

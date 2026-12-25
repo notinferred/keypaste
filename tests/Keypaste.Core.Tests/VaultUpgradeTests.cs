@@ -368,7 +368,7 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Equal(FieldType.Note, reloaded.Fields(UpgradeFixture.Stripe)!.Single(field => field.Name == "Region").Type);
     }
 
-    /// <summary>The upgrade hides no note the person typed, whatever 1.0.2 masked: not on the item, in its versions or on a variable's own item. One it only guesses stays hidden, unless its name holds no secret.</summary>
+    /// <summary>The upgrade hides no note the person typed, whatever 1.0.2 masked: not on the item or in its versions. One it only guesses stays hidden, unless its name holds no secret, and so does a project's value.</summary>
     [Fact]
     public void A_typed_note_102_masked_is_readable_after_the_upgrade_and_search_finds_it()
     {
@@ -389,12 +389,13 @@ public sealed class VaultUpgradeTests : IDisposable
         Assert.Contains(versions, field => field.IsProtected);
         Assert.All(versions, field => Assert.Equal((FieldType.Note, false), (field.Type!.Value, FieldTypes.StartsHidden(field, ItemKind.None))));
 
-        Assert.Empty(Hidden(upgraded, new EntryName("env/shop", "RELEASE_NOTES")));
+        // A project's value is hidden though it is a note the person typed, until its key is marked "not secret".
+        Assert.Equal(["RELEASE_NOTES"], Hidden(upgraded, new EntryName("env/shop", "RELEASE_NOTES")));
         Assert.Equal(["BANNER"], Hidden(upgraded, new EntryName("env/shop", "BANNER")));
 
         Assert.Single(upgraded.SearchShown("\"fourth recovery line\""));
         Assert.Empty(upgraded.SearchShown("\"first step\""));
-        Assert.Single(upgraded.SearchShown("\"first release line\""));
+        Assert.Empty(upgraded.SearchShown("\"first release line\""));
         Assert.Single(upgraded.SearchShown("\"first plan line\""));
         Assert.Single(upgraded.SearchShown("\"first street line\""));
     }

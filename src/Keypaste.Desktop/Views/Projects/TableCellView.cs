@@ -262,6 +262,26 @@ internal sealed class TableCellView : Border
                 items.Add(new Separator());
             }
 
+            if (cell.Row.TakesMark)
+            {
+                items.Add(Item("KeyMarkNotSecret", Strings.MarkAsNotSecret, "eye", () => _ = table.SetNotSecretAsync(cell.Row, true)));
+            }
+
+            if (cell.Row.IsNotSecret)
+            {
+                items.Add(Item("KeyMakeSecret", Strings.MakeSecretAgain, "eye-off", () => _ = table.SetNotSecretAsync(cell.Row, false)));
+            }
+
+            if (table.WaitsForAgentsHere(cell.Row))
+            {
+                items.Add(Item("KeyAgentsHere", Strings.LetAgentsHereGetIt, "shield", () => _ = table.LetAgentsHereAsync(cell.Row)));
+            }
+
+            if (cell.Row.TakesMark || cell.Row.IsNotSecret)
+            {
+                items.Add(new Separator());
+            }
+
             if (cell.TakesEdits)
             {
                 items.Add(Item("CellClear", UseText.RemoveFromEnvironment(cell.ShownEnvironment), "minus", () => table.Clear(cell), danger: true));

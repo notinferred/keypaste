@@ -246,6 +246,7 @@ public sealed class EnvStore(Vault vault)
         IReadOnlyDictionary<string, FieldType>? types)
     {
         var members = EnvResolution.Members(snapshot, project, environment, out _);
+        var notSecret = Projects.ProjectRecords.NotSecret(Projects.ProjectRecords.Parse(snapshot.Records), project);
         var where = $"'{project}/{environment}'";
         var taken = Taken(snapshot);
         List<KeyValuePair<string, string>> refusals = [];
@@ -303,7 +304,9 @@ public sealed class EnvStore(Vault vault)
                     continue;
                 }
 
-                var retyped = given is { } retype && retype != member.Entry.TypeOf(member.Field);
+                var shows = member.Entry.IsNotSecret(member.Field);
+                FieldType? becomes = given is null ? null : Projects.NotSecretKeys.TypeFor(shows, key, value, given);
+                var retyped = becomes is { } retype && retype != member.Entry.TypeOf(member.Field);
                 keys.Add(new EnvKeyWrite(
                     key,
                     string.Equals(member.Value, value, StringComparison.Ordinal) && !retyped ? EnvWriteChange.Unchanged : EnvWriteChange.Replaces,
@@ -312,7 +315,8 @@ public sealed class EnvStore(Vault vault)
                 {
                     AlsoIn = member.Entry.AlsoIn(project, environment),
                     IsOwnItem = EnvConvention.IsHomeGroup(member.Entry.GroupNames, project),
-                    Type = retyped ? given : null,
+                    Type = retyped ? becomes : null,
+                    IsProtected = !shows || (retyped && Projects.NotSecretKeys.Protects(shows, becomes!.Value)),
                     HeldType = member.Entry.TypeOf(member.Field),
                 });
                 continue;
@@ -341,13 +345,18 @@ public sealed class EnvStore(Vault vault)
                 taken.Add(target);
             }
 
+            // Only an item of the project's own shows a marked key's value.
+            var isNotSecret = notSecret.Contains(key) && entry is null;
+            var type = Projects.NotSecretKeys.TypeFor(isNotSecret, key, value, given);
+
             keys.Add(new EnvKeyWrite(key, EnvWriteChange.New, target, key)
             {
                 AlsoIn = entry is null ? [] : entryAlso,
                 IsOwnItem = onOwnItem,
                 CreatesItem = entry is null && kept is null,
-                Type = given ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false), value),
-                TypeGuessed = given is null,
+                Type = type,
+                TypeGuessed = given is null && Projects.NotSecretKeys.IsNeverShown(type),
+                IsProtected = Projects.NotSecretKeys.Protects(isNotSecret, type),
             });
         }
 
@@ -405,8 +414,7 @@ public sealed class EnvStore(Vault vault)
     /// <param name="rejection">What could not be written, when this returns false.</param>
     /// <returns>Whether every variable was written. When false, the caller must not save.</returns>
     /// <remarks>
-    /// A field written with a type is protected as its type says, those that can be shown left unprotected; a value replaced
-    /// without one keeps its type, and is written protected unless that type can be shown. A created item gains no history.
+    /// Every value is written protected but a marked key's (<see cref="Projects.NotSecretKeys"/>); one replaced without a type keeps the type it has. A created item gains no history.
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The vault has been disposed.</exception>
     public bool TryApply(EnvWritePlan plan, out string rejection)
@@ -425,7 +433,7 @@ public sealed class EnvStore(Vault vault)
 
             if (keys is [{ CreatesItem: true, Type: { } type } created])
             {
-                _vault.CreateVariableItem(created.Entry, plan.Tag, new FieldWrite(created.Key, plan.Value(created.Key), IsProtected(type), type, created.TypeGuessed));
+                _vault.CreateVariableItem(created.Entry, plan.Tag, new FieldWrite(created.Key, plan.Value(created.Key), created.IsProtected, type, created.TypeGuessed));
                 continue;
             }
 
@@ -436,11 +444,11 @@ public sealed class EnvStore(Vault vault)
                         key.Change == EnvWriteChange.New ? null : key.Field,
                         key.Field,
                         plan.Value(key.Key),
-                        key.Type is { } typed ? IsProtected(typed) : null,
+                        key.IsProtected ? true : null,
                         key.Type,
                         key.TypeGuessed))],
                 }).Outcome != ItemEditOutcome.NothingMatched
-                : _vault.SetFields(writes.Key, [.. keys.Select(key => new FieldWrite(key.Field, plan.Value(key.Key), IsProtected(_vault.TypeOfCustom(writes.Key, key.Field)) ? true : null))]);
+                : _vault.SetFields(writes.Key, [.. keys.Select(key => new FieldWrite(key.Field, plan.Value(key.Key), key.IsProtected ? true : null))]);
 
             if (!written)
             {
@@ -452,9 +460,6 @@ public sealed class EnvStore(Vault vault)
         rejection = string.Empty;
         return true;
     }
-
-    /// <summary>Whether a field of this type is written protected: every type but those that can be shown.</summary>
-    private static bool IsProtected(FieldType type) => FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown;
 
     /// <summary>Sets one variable of a stage where it lives, or gives it its own item. The caller must <see cref="Vault.Save"/> to persist it.</summary>
     /// <param name="project">The project name.</param>

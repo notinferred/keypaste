@@ -606,6 +606,25 @@ public sealed class FieldTypeRowsTests : IDisposable
         Assert.Contains(context.Vault.Fields(_item)!, field => field is { Name: "SSH key", Type: FieldType.Text });
     }
 
+    /// <summary>In Edit, a saved hidden field given a readable type keeps its value out of the text box until it is saved, and one given a hidden type hides at once.</summary>
+    [Fact]
+    public void Retyping_a_saved_field_in_Edit_never_shows_its_hidden_value_and_hides_a_shown_one_at_once()
+    {
+        using var context = new UnlockedScreens(_vaultPath, _master, home: _directory);
+        var detail = context.Open(_item);
+        detail.EditCommand.Press();
+
+        var hidden = detail.EditorOf("2FA");
+        hidden.TypeChoice = FieldTypeChoice.Of(FieldType.Text);
+        Assert.Equal((true, string.Empty), (hidden.ShowsTextBox, hidden.Text));
+        Assert.Null(hidden.ToEdit()!.Value);
+
+        var shown = detail.EditorOf("Region");
+        Assert.Equal((true, "eu-west-1"), (shown.ShowsTextBox, shown.Text));
+        shown.TypeChoice = FieldTypeChoice.Of(FieldType.Secret);
+        Assert.Equal((true, false), (shown.TakesSecret, shown.ShowsTextBox));
+    }
+
     /// <summary>A looser type chosen while the field is edited in place waits on the same sheet when it is kept; nothing is written until it is confirmed.</summary>
     [Fact]
     public async Task A_looser_type_in_Edit_is_confirmed_before_Save_writes_it()

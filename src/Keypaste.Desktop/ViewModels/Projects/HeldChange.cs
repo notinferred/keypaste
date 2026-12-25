@@ -52,6 +52,11 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
 
             var mine = changes.Where(change => string.Equals(change.Shape.Key, name, StringComparison.Ordinal)).ToList();
 
+            if (!key.IsNotSecret && mine.Exists(change => change.Shape.Kind == ProjectTableChangeKind.MarkNotSecret))
+            {
+                undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.MakeSecret, name)));
+            }
+
             foreach (var cell in key.Cells.Where(cell => mine.Exists(change => change.Shape.Kind == ProjectTableChangeKind.RemoveKey || change.Shape.Environment == cell.Environment)))
             {
                 var writesLogin = mine.Exists(change => change.Shape is { Kind: ProjectTableChangeKind.SetValue, Login: not null } shape && shape.Environment == cell.Environment);
@@ -68,6 +73,12 @@ internal sealed record HeldChange(ProjectTableChange Shape) : IDisposable
                 {
                     undo.Add(Writing(new(ProjectTableChangeKind.SetValue, name, cell.Environment, Login: cell.Login), value, clipboard));
                 }
+            }
+
+            // After the values are back, so it shows them.
+            if (key.IsNotSecret && mine.Exists(change => change.Shape.Kind is ProjectTableChangeKind.RemoveKey or ProjectTableChangeKind.MakeSecret))
+            {
+                undo.Add(new(new ProjectTableChange(ProjectTableChangeKind.MarkNotSecret, name)));
             }
 
             if (!key.Cells.Any(cell => cell.HasValue))

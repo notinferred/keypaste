@@ -1,3 +1,5 @@
+using Keypaste.Core.Agents;
+using Keypaste.Core.Projects;
 using Xunit;
 
 namespace Keypaste.Core.Tests;
@@ -53,7 +55,7 @@ public sealed class EnvStoreTests : IDisposable
             Assert.Null(plan.Refusal);
             Assert.True(plan.CreatesItems);
             Assert.Equal(
-                new EnvKeyWrite("DATABASE_URL", EnvWriteChange.New, item, "DATABASE_URL") { CreatesItem = true, IsOwnItem = true, Type = FieldType.Secret, TypeGuessed = true },
+                new EnvKeyWrite("DATABASE_URL", EnvWriteChange.New, item, "DATABASE_URL") { CreatesItem = true, IsOwnItem = true, Type = FieldType.Secret },
                 Assert.Single(plan.Keys));
             vault.Save();
         }
@@ -62,7 +64,7 @@ public sealed class EnvStoreTests : IDisposable
 
         Assert.Equal(["env:billing"], reopened.Tags(item));
         var field = Assert.Single(reopened.Fields(item)!);
-        Assert.Equal(("DATABASE_URL", true, FieldType.Secret, true), (field.Name, field.IsProtected, field.Type, field.IsTypeGuessed));
+        Assert.Equal(("DATABASE_URL", true, FieldType.Secret, false), (field.Name, field.IsProtected, field.Type, field.IsTypeGuessed));
         Assert.Equal("postgres://u:p@db/x", reopened.ReadField(item, "DATABASE_URL"), StringComparer.Ordinal);
         Assert.Equal(0, HistoryCount(reopened, item));
         Assert.Null(reopened.Find(_home));
@@ -73,17 +75,22 @@ public sealed class EnvStoreTests : IDisposable
     }
 
     [Fact]
-    public void Set_ANewKeyWithAType_StoresThatType_AndOneThatCanBeShownUnprotected()
+    public void Set_ANewKeyWithATypeThatCanBeShown_IsASecret_UnlessItsKeyIsMarkedNotSecret()
     {
         using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
-        var item = EnvStore.VariableItem("billing", "API_HOST");
+        var store = new EnvStore(vault);
 
-        var plan = new EnvStore(vault).Set("billing", "dev", "API_HOST", "api.example.com", type: FieldType.Url);
+        var plan = store.Set("billing", "dev", "API_HOST", "api.example.com", type: FieldType.Url);
 
         Assert.Null(plan.Refusal);
-        Assert.Equal((FieldType.Url, false), (Assert.Single(plan.Keys).Type, plan.Keys[0].TypeGuessed));
-        var field = Assert.Single(vault.Fields(item)!);
-        Assert.Equal((FieldType.Url, false, false), (field.Type, field.IsTypeGuessed, field.IsProtected));
+        Assert.Equal((FieldType.Secret, true), (Assert.Single(plan.Keys).Type, plan.Keys[0].IsProtected));
+        var field = Assert.Single(vault.Fields(EnvStore.VariableItem("billing", "API_HOST"))!);
+        Assert.Equal((FieldType.Secret, false, true), (field.Type, field.IsTypeGuessed, field.IsProtected));
+
+        NotSecretKeys.Mark(vault, "billing", "SITE");
+        store.Set("billing", "dev", "SITE", "api.example.com", type: FieldType.Url);
+        var marked = Assert.Single(vault.Fields(EnvStore.VariableItem("billing", "SITE"))!);
+        Assert.Equal((FieldType.Url, false, false), (marked.Type, marked.IsTypeGuessed, marked.IsProtected));
     }
 
     [Fact]
@@ -92,7 +99,12 @@ public sealed class EnvStoreTests : IDisposable
         using var vault = ClaimedVault.Create(NewVaultPath(), MasterPassword);
         var store = new EnvStore(vault);
         store.Set("billing", "dev", "DEBUG", "true", type: FieldType.Text);
+        NotSecretKeys.Mark(vault, "billing", "DEBUG");
+        store.Set("billing", "dev", "DEBUG", "true", type: FieldType.Text);
         var item = EnvStore.VariableItem("billing", "DEBUG");
+
+        // As the app records the person's mark on this computer.
+        vault.Types.Written(AgentRules.Defaults.Seeing(vault.Types.Seen).Confirming(new ConfirmedType(vault.EntryUuid(item)!, "DEBUG", FieldType.Text)).Records, full: false);
 
         var plan = store.Set("billing", "dev", "DEBUG", "true", type: FieldType.Checkbox);
 
@@ -213,7 +225,7 @@ public sealed class EnvStoreTests : IDisposable
 
         var plan = new EnvStore(vault).Set("billing", "dev", "WEBHOOK_SECRET", "whsec", _stripe);
 
-        Assert.Equal(new EnvKeyWrite("WEBHOOK_SECRET", EnvWriteChange.New, _stripe, "WEBHOOK_SECRET") { Type = FieldType.Secret, TypeGuessed = true }, Assert.Single(plan.Keys));
+        Assert.Equal(new EnvKeyWrite("WEBHOOK_SECRET", EnvWriteChange.New, _stripe, "WEBHOOK_SECRET") { Type = FieldType.Secret }, Assert.Single(plan.Keys));
         Assert.Equal("whsec", vault.ReadField(_stripe, "WEBHOOK_SECRET"), StringComparer.Ordinal);
         Assert.Null(vault.Find(_home));
     }
@@ -505,8 +517,7 @@ public sealed class EnvStoreTests : IDisposable
                 {
                     CreatesItem = true,
                     IsOwnItem = true,
-                    Type = FieldTypeGuesser.Guess("FRESH", "f", isProtected: false),
-                    TypeGuessed = true,
+                    Type = FieldType.Secret,
                 },
                 new EnvKeyWrite("STRIPE_KEY", EnvWriteChange.Replaces, _stripe, "STRIPE_KEY") { AlsoIn = [new("billing", "staging"), new("shop", "dev")] },
             ],

@@ -1,0 +1,185 @@
+extern alias KeePass;
+
+using KeePass::KeePassLib;
+using KeePass::KeePassLib.Security;
+using Keypaste.Core.Projects;
+
+namespace Keypaste.Core.Internal;
+
+internal sealed partial class KeePassInterop
+{
+    private static readonly string[] _whatMarksReadFrom =
+    [
+        ProjectRecords.IdField, ProjectRecords.NameField, ProjectRecords.NotSecretField, ProjectRecords.StagesField, ProjectRecords.SameField, ProjectRecords.EarlierField,
+    ];
+
+    // The records' own strings, never changed in place, tell whether what was read of them still holds.
+    private List<ProtectedString?> _marksReadFrom = [];
+    private IReadOnlyList<ProjectRecord> _markedIn = [];
+    private readonly Dictionary<string, IReadOnlySet<string>> _notSecret = new(StringComparer.Ordinal);
+
+    /// <summary>The keys of a project the person marked "not secret".</summary>
+    private IReadOnlySet<string> NotSecretIn(string project)
+    {
+        List<ProtectedString?> read = [.. InNamedGroups(ReservedGroups.Projects).SelectMany(found => _whatMarksReadFrom.Select(found.Entry.Strings.Get))];
+
+        if (read.Count != _marksReadFrom.Count || read.Zip(_marksReadFrom).Any(pair => !ReferenceEquals(pair.First, pair.Second)))
+        {
+            _marksReadFrom = read;
+            _markedIn = ProjectRecords.Parse(ReadProjectRecords());
+            _notSecret.Clear();
+        }
+
+        return _notSecret.TryGetValue(project, out var keys) ? keys : _notSecret[project] = ProjectRecords.NotSecret(_markedIn, project);
+    }
+
+    private IEnumerable<string> EverMarkedIn(string project)
+    {
+        _ = NotSecretIn(project);
+        return ProjectRecords.EverMarked(_markedIn, project);
+    }
+
+    /// <summary>
+    /// The fields of an item that are values of a project, each with whether its key's mark reaches it: marked in every project the item is in,
+    /// and on an item of that project's own, never a login another app or the person put in it.
+    /// </summary>
+    private Dictionary<string, bool> ProjectValuesOf(PwEntry entry)
+    {
+        var projects = ProjectsOf(entry);
+        Dictionary<string, bool> values = new(StringComparer.Ordinal);
+
+        if (projects.Count == 0)
+        {
+            return values;
+        }
+
+        var groups = NamesOf(entry.ParentGroup);
+        List<IReadOnlySet<string>?> marked = [.. projects.Select(project => EnvConvention.IsHomeGroup(groups, project) ? NotSecretIn(project) : null)];
+
+        foreach (var (name, _) in VariableFieldsOf(entry, entry.Strings.ReadSafe(PwDefs.TitleField)))
+        {
+            values[name] = marked.TrueForAll(keys => keys?.Contains(name) == true);
+        }
+
+        return values;
+    }
+
+    /// <summary>Whether a mark shows a field of an item, once the file protects it no longer.</summary>
+    internal bool IsNotSecret(EntryName name, string field)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        return Locate(name) is { } found && ProjectValuesOf(found.Entry).GetValueOrDefault(field);
+    }
+
+    /// <summary>
+    /// Carries each renamed key's mark to its new name in the projects where the item was the last to hold the old one and no other holds the
+    /// new one, so the rename reached the whole project. Otherwise the value is hidden under its new name.
+    /// </summary>
+    internal void FollowMarks(EntryName name, IReadOnlyList<(string From, string To)> renames)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        if (Locate(name) is not { } found)
+        {
+            return;
+        }
+
+        foreach (var project in ProjectsOf(found.Entry))
+        {
+            foreach (var (from, to) in renames)
+            {
+                List<PwEntry> holders = [.. _database.RootGroup.GetEntries(true).Where(entry => !IsInBin(entry.ParentGroup) && ProjectsOf(entry).Contains(project, StringComparer.Ordinal))];
+
+                if (!holders.Exists(entry => entry.Strings.Exists(from) || (entry.Strings.Exists(to) && !ReferenceEquals(entry, found.Entry))))
+                {
+                    ProjectRecords.MoveMark(ReadProjectRecords(), project, from, to, WriteProjectRecord);
+                }
+            }
+        }
+    }
+
+    private static List<string> ProjectsOf(PwEntry entry) =>
+        [.. TagsOf(entry).Select(ProjectTag.Read).Where(tag => tag.Kind == ProjectTagKind.Member).Select(tag => tag.Project!).Distinct(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// An item's or a revision's custom fields as they show: a project's value is one the file protects, whatever its flag or type says, unless
+    /// its key is marked "not secret", the file doesn't protect it, and it is no kind of value a mark never shows.
+    /// </summary>
+    /// <param name="entry">The item or one of its revisions.</param>
+    /// <param name="item">The item, whose place and tags decide for each of its revisions.</param>
+    private List<EntryField> ShownFieldsOf(PwEntry entry, PwEntry item)
+    {
+        List<EntryField> fields = FieldsOf(entry);
+        var values = ProjectValuesOf(item);
+
+        if (!ReferenceEquals(entry, item))
+        {
+            // A field only an earlier version holds was a value of the project all the same.
+            foreach (var name in ProjectsOf(item).Count == 0 ? [] : VariableFieldsOf(entry, entry.Strings.ReadSafe(PwDefs.TitleField)).Select(field => field.Key))
+            {
+                values.TryAdd(name, false);
+            }
+        }
+
+        return values.Count == 0 ? fields : fields.ConvertAll(field => !values.TryGetValue(field.Name, out var notSecret) ? field : AsShown(field, notSecret && !field.IsProtected && !field.IsMarkedHidden));
+
+        EntryField AsShown(EntryField field, bool shows)
+        {
+            if (!shows)
+            {
+                // The item's page shows a note whatever the file protects.
+                return field with { IsProtected = true, Type = field.Type == FieldType.Note ? FieldType.Secret : field.Type, IsMarkedHidden = false };
+            }
+
+            // Read each time, as another program may since have put a key of another kind there.
+            var kind = NotSecretKeys.TypeOf(field.Name, Uncached(entry.Strings.Get(field.Name)!));
+            var type = !NotSecretKeys.IsNeverShown(kind) && field.Type is { } stored && (NotSecretKeys.IsNeverShown(stored) || !NotSecretKeys.Protects(true, stored)) ? stored : kind;
+            return field with { Type = type, IsTypeGuessed = false, IsProtected = NotSecretKeys.IsNeverShown(type) };
+        }
+    }
+
+    /// <summary>
+    /// Protects every value of a project that no mark shows, however it was written, as the vault is saved. The value stays as it is, so the
+    /// item keeps its modification time and gains no revision.
+    /// </summary>
+    private void ProtectProjectValues()
+    {
+        foreach (PwEntry entry in _database.RootGroup.GetEntries(true))
+        {
+            foreach (var (name, notSecret) in ProjectValuesOf(entry))
+            {
+                if (entry.Strings.Get(name) is { IsProtected: false } value && (!notSecret || NotSecretKeys.IsNeverShown(NotSecretKeys.TypeOf(name, Uncached(value)))))
+                {
+                    entry.Strings.Set(name, value.WithProtection(true));
+                }
+            }
+
+            ProtectEarlierValues(entry);
+        }
+    }
+
+    /// <summary>
+    /// Protects a project's values in an item's earlier versions. A key marked now or once keeps them as they were written, since another copy
+    /// of the vault holds the same versions, and a merge knows them by their content.
+    /// </summary>
+    private void ProtectEarlierValues(PwEntry entry)
+    {
+        var projects = entry.History.UCount == 0 ? [] : ProjectsOf(entry);
+
+        if (projects.Count == 0)
+        {
+            return;
+        }
+
+        var kept = projects.SelectMany(EverMarkedIn).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var version in entry.History)
+        {
+            foreach (var (name, value) in VariableFieldsOf(version, version.Strings.ReadSafe(PwDefs.TitleField)).Where(field => !field.Value.IsProtected && !kept.Contains(field.Key)).ToList())
+            {
+                version.Strings.Set(name, value.WithProtection(true));
+            }
+        }
+    }
+}
