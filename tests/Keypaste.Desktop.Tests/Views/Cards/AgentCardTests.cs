@@ -165,7 +165,7 @@ public sealed class AgentCardTests
     });
 
     [Fact]
-    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Rename(), (_, card, window, clock) =>
+    public Task The_second_step_works_from_the_keyboard_and_a_switch_keeps_it() => Shown(on => on.Trash(), (_, card, window, clock) =>
     {
         clock.Advance(PromptWindow.FrontDelay);
         card.Arm();
@@ -339,7 +339,7 @@ public sealed class AgentCardTests
     public Task Every_control_has_a_name_and_every_kind_of_card_says_itself_once() => HeadlessSession.On(() =>
     {
         using AgentCardSample on = new();
-        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
+        AgentAsk[] asks = [on.Migrate(), on.Deploy(), on.ReadSite(), on.Sign(), on.Rename(), on.Trash(), on.Send(), on.AddWebhook(), on.Pick(), on.Save(), on.MoveIn(), on.Make(), on.AddStripe(), on.AddCronAlsoInDev(), on.Switch()];
 
         foreach (var ask in asks)
         {

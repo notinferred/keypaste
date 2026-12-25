@@ -15,6 +15,7 @@ public static class Strings
     public static string AKeePassFileOnThisComputer => Manager.GetString("AKeePassFileOnThisComputer", CultureInfo.CurrentUICulture)!;
     public static string ANameIsUpTo64CharactersWithNoQuoteOrSlash => Manager.GetString("ANameIsUpTo64CharactersWithNoQuoteOrSlash", CultureInfo.CurrentUICulture)!;
     public static string ANewerKeypasteValueIsReadyInstead => Manager.GetString("ANewerKeypasteValueIsReadyInstead", CultureInfo.CurrentUICulture)!;
+    public static string AnotherSettingStandsInTheWay => Manager.GetString("AnotherSettingStandsInTheWay", CultureInfo.CurrentUICulture)!;
     public static string AProjectOrItemEllipsis => Manager.GetString("AProjectOrItemEllipsis", CultureInfo.CurrentUICulture)!;
     public static string ARecordDoesntMatch => Manager.GetString("ARecordDoesntMatch", CultureInfo.CurrentUICulture)!;
     public static string AReferenceFollowsTheRuleOfItsSource => Manager.GetString("AReferenceFollowsTheRuleOfItsSource", CultureInfo.CurrentUICulture)!;
