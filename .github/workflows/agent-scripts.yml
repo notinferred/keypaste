@@ -1,0 +1,100 @@
+# Runs the scripts that drive the built bridge, on Linux. It lives on throwaway branches alone and is never merged.
+name: agent scripts
+on:
+  push:
+    branches: ['probe/run-agent-scripts']
+permissions:
+  contents: read
+concurrency:
+  group: agent-scripts
+  cancel-in-progress: true
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'
+  MSBUILDDISABLENODEREUSE: '1'
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/setup
+        with:
+          native-libraries: restore
+      - run: |
+          dotnet build src/Keypaste.Cli -c Release -v q
+          dotnet build tests/Keypaste.AppDriver -c Release -v q
+      - run: |
+          code=0
+          for s in verify-mcp-stdio verify-log-chain verify-approval-e2e verify-policy-e2e verify-demo; do
+            if timeout 300 bash scripts/$s.sh >out.txt 2>&1; then echo "RESULT $s passed"; else echo "RESULT $s FAILED"; tail -40 out.txt | sed 's/^/RESULT   /'; code=1; fi
+          done
+          exit $code
+
+  realtools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: ./.github/actions/setup
+        with:
+          pinned-assets: ai-tools
+          native-libraries: restore
+      - run: dotnet build src/Keypaste.Cli -c Release -v q
+      - run: bash scripts/install-real-tools.sh "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - run: |
+          if bash scripts/verify-real-tools.sh >out.txt 2>&1; then echo "RESULT verify-real-tools passed"; else echo "RESULT verify-real-tools FAILED"; tail -30 out.txt | sed 's/^/RESULT   /'; exit 1; fi
+      - name: What Claude Code and Codex send a model for keypaste
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/m" && cd "$RUNNER_TEMP/m"
+          cat > stub.py <<'P'
+          import http.server, json, gzip
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  body = self.rfile.read(int(self.headers.get('content-length') or 0))
+                  if self.headers.get('content-encoding') == 'gzip': body = gzip.decompress(body)
+                  open('bodies.txt', 'ab').write(self.path.encode() + b'\t' + body.replace(b'\n', b' ') + b'\n')
+                  self.send_response(400); self.send_header('content-type', 'application/json'); self.end_headers()
+                  self.wfile.write(b'{"type":"error","error":{"type":"invalid_request_error","message":"stub"}}')
+              def do_GET(self): self.send_response(404); self.end_headers()
+              def log_message(self, *a): pass
+          http.server.ThreadingHTTPServer(('127.0.0.1', 9911), H).serve_forever()
+          P
+          python3 stub.py & stub=$!
+          sleep 1
+          K="$(find "$GITHUB_WORKSPACE/src/Keypaste.Cli/bin/Release" -type f -name keypaste | head -1)"
+          printf '{"mcpServers":{"keypaste":{"command":"%s","args":["mcp","--vault","%s/none.kdbx","--allow-run"]}}}' "$K" "$PWD" > mcp.json
+          export HOME="$PWD/home"; mkdir -p "$HOME/.codex"
+          ENABLE_TOOL_SEARCH=false ANTHROPIC_BASE_URL=http://127.0.0.1:9911 ANTHROPIC_API_KEY=made-up timeout 60 claude -p hello --mcp-config mcp.json --strict-mcp-config >claude.txt 2>&1 || true
+          printf 'model = "stub"\nmodel_provider = "stub"\n[model_providers.stub]\nname = "stub"\nbase_url = "http://127.0.0.1:9911/v1"\nwire_api = "responses"\n[mcp_servers.keypaste]\ncommand = "%s"\nargs = ["mcp", "--vault", "%s/none.kdbx", "--allow-run"]\n' "$K" "$PWD" > "$HOME/.codex/config.toml"
+          timeout 60 codex exec --skip-git-repo-check hello >codex.txt 2>&1 </dev/null || true
+          kill $stub
+          python3 - <<'P'
+          import json, os
+          seen = set()
+          for line in open('bodies.txt') if os.path.exists('bodies.txt') else []:
+              path, body = line.split('\t', 1)
+              try: body = json.loads(body)
+              except ValueError: print('RESULT unreadable', path); continue
+              def walk(ts, prefix=''):
+                  for t in ts:
+                      if 'keypaste' in (prefix + t.get('name', '')) or 'keypaste' in t.get('server_label', ''):
+                          yield prefix + t.get('name', ''), t
+                      yield from walk(t.get('tools') or [], t.get('name', '') + '.')
+              mine = list(walk(body.get('tools') or []))
+              key = (path, tuple(n for n, _ in mine))
+              if not mine and path.split('?')[0].endswith(('messages', 'responses')): print('RESULT', path, 'no keypaste tools;', len(body.get('tools') or []), 'tools', [t.get('name') for t in (body.get('tools') or [])][:40])
+              if not mine or key in seen: continue
+              seen.add(key)
+              print('RESULT', path, 'keypaste tools', sum(len(json.dumps(t, separators=(',', ':'), ensure_ascii=False)) for _, t in mine), 'characters:', {n: len(json.dumps(t, separators=(',', ':'), ensure_ascii=False)) for n, t in mine})
+              print('RESULT   first:', json.dumps(mine[0][1], ensure_ascii=False)[:380])
+          P
+          tail -4 claude.txt codex.txt | cut -c1-300 | sed 's/^/RESULT   /'
