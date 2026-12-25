@@ -27,8 +27,9 @@ public static class KeyHalves
     private const string _privateKey = "PRIVATE KEY";
 
     /// <summary>
-    /// Only the private key a text holds, its lines as they are written, without a certificate or anything else beside it. It is
-    /// taken only when what it holds is what its first line names (<see cref="WholeKey"/>); one that asks for a passphrase counts.
+    /// Only the private key a text holds, without a certificate or anything else beside it. Its lines stay as they are written, but for
+    /// the spaces around them, which other programs refuse. It is taken only when what it holds is what its first line names
+    /// (<see cref="WholeKey"/>); one that asks for a passphrase counts.
     /// </summary>
     /// <param name="value">The text.</param>
     /// <param name="key">The key's PEM block, ending in one line end.</param>
@@ -69,8 +70,9 @@ public static class KeyHalves
                 }
 
                 named = value[label..labelEnd];
-                body = value[(labelEnd + _dashes.Length)..end];
-                key = string.Concat(value.AsSpan(begin, at - begin), value.AsSpan(begin, at - begin).Contains('\r') ? "\r\n" : "\n");
+                key = WithoutOuterSpaces(value[begin..at]);
+                body = key[(labelEnd + _dashes.Length - begin)..^footer.Length];
+                key += key.Contains('\r', StringComparison.Ordinal) ? "\r\n" : "\n";
             }
         }
 
@@ -79,7 +81,7 @@ public static class KeyHalves
             return false;
         }
 
-        var lacksLineBreaks = body.Contains('\\', StringComparison.Ordinal) || body.AsSpan().TrimStart(" \t") is not ['\r' or '\n', ..] || body.AsSpan().TrimEnd(" \t") is not [.., '\r' or '\n'];
+        var lacksLineBreaks = body.Contains('\\', StringComparison.Ordinal) || body is not ['\r' or '\n', ..] || body is not [.., '\r' or '\n'];
         refusal = lacksLineBreaks ? PrivateKeyRefusal.LacksLineBreaks : WholeKey.Is(named, body) switch
         {
             true => PrivateKeyRefusal.None,
@@ -90,6 +92,9 @@ public static class KeyHalves
 
         return key is not null;
     }
+
+    private static string WithoutOuterSpaces(string block) =>
+        string.Join('\n', block.Split('\n').Select(line => line is [.. var text, '\r'] ? text.Trim(' ', '\t') + "\r" : line.Trim(' ', '\t')));
 
     /// <summary>Only the certificates a file holds, as PEM: the ones among its text, or the one a binary file is.</summary>
     /// <param name="file">What the file holds.</param>

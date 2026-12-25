@@ -183,6 +183,21 @@ public sealed class ReplaceKeyTests : IDisposable
     }
 
     [Fact]
+    public async Task The_same_key_again_is_said_to_be_held_once_another_notice_is_up()
+    {
+        using var context = Open();
+        var detail = context.Open(_ssh);
+        context.Clipboard.Plant(Pem(_new));
+        await Key(detail).PasteKeyCommand!.PressAsync();
+        detail.Fields.Single(field => field.Name == "Passphrase").RemoveCommand!.Press();
+        await detail.ConfirmRemoveFieldCommand.PressAsync();
+
+        await Key(detail).PasteKeyCommand!.PressAsync();
+
+        Assert.Equal("Private key already holds that one, so nothing changed. " + _unfit, context.Entries.Error);
+    }
+
+    [Fact]
     public async Task An_item_that_is_gone_is_said_to_be()
     {
         using var context = Open();
