@@ -558,7 +558,7 @@ public sealed class VaultSplitTests : IDisposable
 
         using var vault = Open(A, 7);
         var memo = vault.Fields(new EntryName("env/shop", "MEMO"))!.Single();
-        Assert.Equal((FieldType.Note, true, true), (memo.Type!.Value, memo.IsProtected, memo.IsMarkedHidden));
+        Assert.Equal((FieldType.Secret, true), (memo.Type!.Value, memo.IsProtected));
         Assert.Equal("three\nfour", vault.ReadField(new EntryName("env/shop", "MEMO"), "MEMO"));
         Assert.Equal((FieldType.Secret, true), (vault.Fields(_foo)!.Single().Type!.Value, vault.Fields(_foo)!.Single().IsProtected));
         Assert.Null(VaultUpgrade.Run(vault));

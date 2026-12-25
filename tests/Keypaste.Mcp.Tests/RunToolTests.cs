@@ -9,6 +9,7 @@ using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Ownership;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Requests;
 using Keypaste.Core.Tests;
 using Keypaste.Mcp.Tools;
@@ -647,6 +648,13 @@ public sealed class RunToolTests : IDisposable
             var typed = new EntryName("env/acme-api", "Typed");
             _vault.AddEntry(new VaultEntry { GroupPath = typed.GroupPath, Title = typed.Title });
             _vault.AddTag(typed, "env:acme-api");
+
+            // A value takes its type's form only once its key is marked "not secret".
+            foreach (var field in fields.Where(field => field.Protect == false))
+            {
+                NotSecretKeys.Mark(_vault, "acme-api", field.To!);
+            }
+
             Assert.Equal(ItemEditOutcome.Edited, _vault.EditItem(typed, new ItemEdit { Fields = fields }).Outcome);
             _vault.Save();
         }

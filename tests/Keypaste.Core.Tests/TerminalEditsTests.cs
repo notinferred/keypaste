@@ -515,7 +515,7 @@ public sealed class TerminalEditsTests : IDisposable
             [
                 "Adds DATABASE_URL to billing/dev on api/Stripe with the value the terminal sent.",
                 "The new value of DATABASE_URL fills in {PASSWORD} from this item when it leaves.",
-                "Types DATABASE_URL secret, guessed from its name and value.",
+                "Types DATABASE_URL secret.",
             ],
             preview.Changes);
     }
@@ -531,7 +531,7 @@ public sealed class TerminalEditsTests : IDisposable
 
         AssertNoValue(preview);
         Assert.Contains("Links SMTP_PASSWORD to services/Mail › password rather than copying its value.", preview.Changes);
-        Assert.Contains("Types DEBUG checkbox, guessed from the name and value.", preview.Changes);
+        Assert.Contains("Types DEBUG secret.", preview.Changes);
         Assert.DoesNotContain(preview.Changes, sentence => sentence.StartsWith("Types SMTP_PASSWORD", StringComparison.Ordinal));
     }
 
@@ -554,7 +554,7 @@ public sealed class TerminalEditsTests : IDisposable
                 "New on env/billing/LINK: LINK.",
                 "New on env/billing/REGION: REGION.",
                 "Gives each new variable an item of its own, titled with its name, and tags it into billing/dev.",
-                "Types API_URL, DATABASE_URL and REGION secret, guessed from the name and value.",
+                "Types API_URL, DATABASE_URL and REGION secret.",
                 "Types LINK reference, guessed from the name and value.",
             ],
             preview.Changes);

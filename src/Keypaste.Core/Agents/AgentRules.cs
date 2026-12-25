@@ -52,6 +52,13 @@ public enum RuleLevel
 /// <param name="Release">What a release carries, whatever the answer.</param>
 public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, RuledType Target, ReleaseForm Release)
 {
+    /// <summary>
+    /// The decision for a value whose key the person marked "not secret": the mark answers what would be asked, whether by default or by a
+    /// rule, and never undoes a Block. A looser type this computer hasn't confirmed is still asked about, so a mark made elsewhere waits for that.
+    /// </summary>
+    /// <returns>This decision, an Ask turned into Allow.</returns>
+    public DecidedRule ForNotSecret() => Rule == AccessRule.Ask && !Unconfirmed ? this with { Rule = AccessRule.Allow } : this;
+
     /// <summary>The rule that decided it at <see cref="RuleLevel.Rule"/>, otherwise null.</summary>
     public TypeRule? By { get; init; }
 
@@ -588,6 +595,51 @@ public sealed record AgentRules
         }
 
         return rules;
+    }
+
+    /// <summary>These rules recording the types this computer's keypaste decided for values it wrote, each in place of the one recorded, looser or stricter.</summary>
+    /// <param name="decided">Types by <see cref="RecordKey"/>.</param>
+    /// <returns>The new rules.</returns>
+    internal AgentRules Deciding(IReadOnlyDictionary<string, FieldType> decided) =>
+        decided.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Where(pair => Records.ContainsKey(pair.Key))
+            .Aggregate(this, (rules, pair) => rules.Recording(pair.Key, pair.Value));
+
+    /// <summary>
+    /// These rules with each Always block kept for a renamed field kept for its new name too, whatever was allowed under that name. The old
+    /// name keeps its own, for whatever is next called that, unless there is no room for both; an Always allow follows no rename.
+    /// </summary>
+    /// <param name="renames">The renames, in order.</param>
+    /// <returns>The new rules, or these when none holds a block to follow.</returns>
+    internal AgentRules Following(IReadOnlyList<FieldRename> renames)
+    {
+        List<RememberedAnswer> answers = [.. Answers];
+        var changed = false;
+
+        foreach (var (item, from, to) in renames)
+        {
+            foreach (var block in answers.Where(answer => answer.Rule == AccessRule.Block && IsFor(answer, item, RequestSubject.OfField(from))).ToList())
+            {
+                var follows = block with { Field = RequestSubject.OfField(to) };
+
+                if (answers.Exists(answer => Same(answer.Agent, block.Agent) && answer.Rule == AccessRule.Block && IsFor(answer, item, follows.Field)))
+                {
+                    continue;
+                }
+
+                answers.RemoveAll(answer => Same(answer.Agent, block.Agent) && SameItem(answer.Item, item) && answer.Field == follows.Field);
+
+                if (answers.Count + Picks.Count >= MaximumRemembered)
+                {
+                    answers.Remove(block);
+                }
+
+                answers.Add(follows);
+                changed = true;
+            }
+        }
+
+        return changed ? this with { Answers = answers } : this;
     }
 
     private AgentRules Recording(string key, FieldType type)

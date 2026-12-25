@@ -35,7 +35,7 @@ internal static class ProjectImportCommand
         "import",
         "import a .env file, then offer to delete it\n\n"
             + "a variable the stage has is updated where it lives; a new one becomes its own item env/<project>/<KEY>, "
-            + "created tagged, or a field of --entry, with a guessed type. --link stores a value one other item's field "
+            + "created tagged, or a field of --entry, hidden. --link stores a value one other item's field "
             + "holds as a reference to it. if any line is malformed, every problem is reported and nothing is imported. "
             + "values are stored and passed exactly as written: ${VAR} is not expanded, and the import names each variable that uses it.",
         Execute)

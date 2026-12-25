@@ -34,7 +34,7 @@ A private key gets the type `private-key`, which keypaste never gives to a comma
 - The file is UTF-8 text of at most 32 KiB. A byte order mark at its start is left out of the value. A file that is empty or blank, holds other control characters than tabs and line breaks, or isn't UTF-8 is refused; `set --attach` takes any file.
 - It can be a pipe, such as a shell's `<(command)`, but never standard input, where the master password is read from.
 - It gives one value, so it goes with one `--field`, and not with `--generate`, `--password`, `--attach` or `KEY=value`.
-- A type shown on one line, such as `text` or `url`, takes no value of several lines. A new field or variable gets a guessed type that keeps them.
+- A type shown on one line, such as `text` or `url`, takes no value of several lines. A new field gets a guessed type that keeps them, and a new variable is a `secret`.
 - keypaste only reads the file, which still holds the secret afterwards.
 
 Standard input gives one line of UTF-8 for each value, after the master password when the vault isn't open in the app; other bytes are refused, and a byte order mark is left out. When it holds more, `set`, `project set`, `share`, `init` and `unlock-methods` save nothing and exit 1, so a value is never cut to its first line. The same holds for several lines pasted at a prompt, and none of them reaches your shell. A paste that pauses for more than 300 ms after a line, as over a slow connection, can still save that line and leave the rest to your shell. An input left open and silent for two seconds counts as finished.

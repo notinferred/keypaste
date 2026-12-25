@@ -184,6 +184,68 @@ public sealed class TypeRulesTests
         Assert.Equal([AgentRules.RecordKey(_item, "GITHUB_2FA")], ledger.Seen.Keys);
     }
 
+    /// <summary>A type the person confirms takes the place of one only seen in this unlock, stricter as that may be.</summary>
+    [Fact]
+    public void A_type_confirmed_in_the_unlock_that_saw_a_stricter_one_holds()
+    {
+        var ledger = new TypeLedger();
+        ledger.Load(new Dictionary<string, FieldType>(StringComparer.Ordinal), full: false);
+        Assert.Equal(FieldType.Secret, ledger.Effective(_item, "REGION", FieldType.Secret));
+
+        ledger.Written(AgentRules.Defaults.Seeing(ledger.Seen).Confirming(new ConfirmedType(_item, "REGION", FieldType.Text)).Records, full: false);
+
+        Assert.Equal(FieldType.Text, ledger.Effective(_item, "REGION", FieldType.Text));
+        Assert.False(ledger.HoldsNews);
+    }
+
+    /// <summary>A type keypaste decides here for a value it wrote replaces the recorded one, and the next sealed change writes it; one written elsewhere still waits.</summary>
+    [Fact]
+    public void A_type_decided_on_this_computer_replaces_the_recorded_one()
+    {
+        var recorded = AgentRules.Defaults.Confirming(new ConfirmedType(_item, "PORT", FieldType.Secret)).Confirming(new ConfirmedType(_item, "HOST", FieldType.Secret));
+        var ledger = new TypeLedger();
+        ledger.Load(recorded.Records, full: false);
+
+        ledger.Redecided(_item, "PORT", FieldType.Text);
+
+        Assert.Equal(FieldType.Text, ledger.Effective(_item, "PORT", FieldType.Text));
+        Assert.Equal(FieldType.Secret, ledger.Effective(_item, "HOST", FieldType.Text));
+        Assert.True(ledger.HoldsNews);
+
+        var written = recorded.Deciding(ledger.Decided);
+        Assert.Equal((FieldType.Text, FieldType.Secret), (written.ConfirmedFor(_item, "PORT"), written.ConfirmedFor(_item, "HOST")));
+        ledger.Written(written.Records, full: false);
+        Assert.False(ledger.HoldsNews);
+        Assert.Equal(FieldType.Text, ledger.Effective(_item, "PORT", FieldType.Text));
+    }
+
+    /// <summary>Two fields trading names trade what they are known by, and a name keeps what is stricter of its own.</summary>
+    [Fact]
+    public void A_record_follows_a_rename_and_never_loosens_the_name_it_goes_to()
+    {
+        var ledger = new TypeLedger();
+        ledger.Load(AgentRules.Defaults.Confirming(new ConfirmedType(_item, "A", FieldType.PrivateKey)).Confirming(new ConfirmedType(_item, "B", FieldType.Secret)).Records, full: false);
+
+        ledger.Renamed(_item, [("A", "B"), ("B", "A")]);
+
+        Assert.Equal(FieldType.PrivateKey, ledger.Effective(_item, "B", FieldType.Text));
+        Assert.Equal(FieldType.PrivateKey, ledger.Effective(_item, "A", FieldType.Text));
+    }
+
+    /// <summary>With no room for another answer, a block moves to the field's new name, since the old one is gone.</summary>
+    [Fact]
+    public void A_block_follows_a_rename_when_nothing_more_can_be_remembered()
+    {
+        var rules = Enumerable.Range(0, AgentRules.MaximumRemembered)
+            .Aggregate(AgentRules.Defaults, (held, at) => held.Remembering(new RememberedAnswer(_agent, _item, $"FIELD_{at}", AccessRule.Block), confirmed: true));
+
+        var followed = rules.Following([new FieldRename(_item, "FIELD_0", "ZONE")]);
+
+        Assert.Equal(AgentRules.MaximumRemembered, followed.Answers.Count);
+        Assert.Equal((AccessRule.Block, AccessRule.Allow), (followed.Decide(_agent, _item, "ZONE", FieldType.Text, []).Rule, followed.Decide(_agent, _item, "FIELD_0", FieldType.Text, []).Rule));
+        Assert.Same(followed, followed.Following([new FieldRename(_item, "FIELD_0", "ZONE")]));
+    }
+
     /// <summary>A field's type comes from its name, its item's kind and what it stores, never looser than any of them says.</summary>
     [Fact]
     public void A_fields_type_is_never_looser_than_its_name_kind_or_protection()

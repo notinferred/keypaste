@@ -242,7 +242,8 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(subject);
 
-        return rules.Decide(agent, _source.ItemId(name), subject, TypeOf(name, subject), ProjectTag.ProjectsOf(_source.Tags(name)));
+        var decided = rules.Decide(agent, _source.ItemId(name), subject, TypeOf(name, subject), ProjectTag.ProjectsOf(_source.Tags(name)));
+        return !subject.IsAttachment && !CredentialFields.IsRequestWord(subject.Name) && _source.IsNotSecret(name, subject.Name) ? decided.ForNotSecret() : decided;
     }
 
     /// <summary>How the rules decide one text variable of a run's set for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
@@ -257,9 +258,13 @@ public sealed partial class ApproverHandler
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        return CredentialFields.IsStandard(field)
-            ? Decide(rules, agent, name, field)
-            : rules.DecideHeld(agent, _source.ItemId(name), field, HeldType(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
+        if (CredentialFields.IsStandard(field))
+        {
+            return Decide(rules, agent, name, field);
+        }
+
+        var decided = rules.DecideHeld(agent, _source.ItemId(name), field, HeldType(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
+        return _source.IsNotSecret(name, field) ? decided.ForNotSecret() : decided;
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>

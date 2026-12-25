@@ -22,7 +22,13 @@ public sealed record ProjectTableCell(string Environment)
     /// <summary>Whether the environment has a value.</summary>
     public bool HasValue => Source is not null;
 
-    /// <summary>The value of a setting, whole; null for a hidden key's.</summary>
+    /// <summary>Whether the value is hidden: always, but where the person marked its key "not secret" and it is the environment's own.</summary>
+    public bool IsHidden { get; init; }
+
+    /// <summary>Whether marking the key "not secret" shows this value: it is the environment's own, and no private key, one-time code or other kind a mark never shows.</summary>
+    public bool TakesMark { get; init; }
+
+    /// <summary>The value of a key marked "not secret", whole; null for a hidden one.</summary>
     public string? Plain { get; init; }
 
     /// <summary>How many lines the value has after its first.</summary>
@@ -53,9 +59,9 @@ public sealed record ProjectTableCell(string Environment)
 
 /// <summary>One key of a project, with a cell for each environment in the table's order.</summary>
 /// <param name="Name">The key.</param>
-/// <param name="IsHidden">Whether its values are secrets: they all are when one is.</param>
+/// <param name="IsNotSecret">Whether the person marked it "not secret" (<see cref="NotSecretKeys"/>).</param>
 /// <param name="Cells">What each environment holds.</param>
-public sealed record ProjectTableKey(string Name, bool IsHidden, IReadOnlyList<ProjectTableCell> Cells);
+public sealed record ProjectTableKey(string Name, bool IsNotSecret, IReadOnlyList<ProjectTableCell> Cells);
 
 /// <summary>A project as one table: its keys down and its environments across.</summary>
 /// <param name="Project">The project.</param>
@@ -79,6 +85,7 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         var snapshot = vault.ReadEnvSnapshot();
         var matrix = EnvMatrix.Build(snapshot, project, clock.GetUtcNow());
         List<string> environments = [.. matrix.Profiles.Select(profile => profile.Name)];
+        var notSecret = ProjectRecords.NotSecret(ProjectRecords.Parse(snapshot.Records), project);
         var judged = matrix.Rows.ToDictionary(row => row.Key, StringComparer.Ordinal);
         var held = environments
             .SelectMany((environment, at) => EnvResolution.Settle(snapshot, project, environment, EnvResolution.Members(snapshot, project, environment, out _, files: true), [], [])
@@ -100,12 +107,11 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
                 members[at] ??= member;
             }
 
-            var hidden = held[name].Any(found => IsSecret(found.Member));
             var row = judged.GetValueOrDefault(name);
-            return new ProjectTableKey(name, hidden, [.. environments.Select((environment, at) => Cell(environment, members[at], hidden, row?.Cells[at]))]);
+            return new ProjectTableKey(name, notSecret.Contains(name), [.. environments.Select((environment, at) => Cell(environment, members[at], row?.Cells[at]))]);
         }
 
-        ProjectTableCell Cell(string environment, EnvMember? member, bool hidden, EnvCell? judgement)
+        ProjectTableCell Cell(string environment, EnvMember? member, EnvCell? judgement)
         {
             if (member is null)
             {
@@ -114,8 +120,11 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
 
             var isSplit = judgement?.Problems.Any(problem => problem.Kind == EnvProblemKind.OnSeveralItems) == true;
             var value = member.IsFile || isSplit ? null : ValueOf(member);
+            var hidden = isSplit || member.IsFile || !member.Entry.IsNotSecret(member.Field);
             return new ProjectTableCell(environment)
             {
+                IsHidden = hidden,
+                TakesMark = value is not null && LoginOf(member, project) is null && !NotSecretKeys.IsNeverShown(member.Entry.TypeOf(member.Field)) && !NotSecretKeys.IsNeverShown(NotSecretKeys.TypeOf(member.Key, value)),
                 Source = member.Source,
                 Plain = hidden ? null : value,
                 MoreLines = value is null ? 0 : value.AsSpan().TrimEnd("\r\n").Count('\n'),
@@ -169,11 +178,12 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
         ];
     }
 
-    /// <summary>Whether a value typed under a name is a secret, by the type it would be saved with.</summary>
+    /// <summary>Whether a value typed under a key is hidden once it is saved.</summary>
+    /// <param name="isNotSecret">Whether the person marked the key "not secret".</param>
     /// <param name="key">The key.</param>
     /// <param name="value">The value.</param>
-    /// <returns><see langword="true"/> for a secret.</returns>
-    public static bool IsSecret(string key, string value) => IsHiddenType(FieldTypeGuesser.Guess(key, value, isProtected: false));
+    /// <returns><see langword="false"/> only for a marked key's value of a kind that can show.</returns>
+    public static bool Hides(bool isNotSecret, string key, string value) => NotSecretKeys.Protects(isNotSecret, NotSecretKeys.TypeFor(isNotSecret, key, value));
 
     /// <summary>The key an item of the project's own keeps with no value, or null when the item holds anything.</summary>
     internal static string? KeptName(EnvEntry entry, string project) => IsEmptyOwn(entry, project) ? EnvConvention.TitledVariable(entry.Name.Title) : null;
@@ -187,11 +197,6 @@ public sealed record ProjectTable(string Project, IReadOnlyList<string> Environm
             ? followed.Source is { } source ? new ProjectLogin(source, followed.Field) : null
             : EnvConvention.IsHomeGroup(member.Entry.GroupNames, project) ? null
             : new ProjectLogin(member.Source.HeldBy, member.Field);
-
-    private static bool IsSecret(EnvMember member) =>
-        member.IsFile || IsHiddenType(member.Entry.References.GetValueOrDefault(member.Field) is { } followed ? followed.Type : member.Entry.TypeOf(member.Field));
-
-    internal static bool IsHiddenType(FieldType type) => FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown;
 
     private static string? ValueOf(EnvMember member) =>
         member.Entry.References.GetValueOrDefault(member.Field) is not { } followed ? member.Value

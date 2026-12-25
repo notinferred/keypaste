@@ -22,6 +22,12 @@ public enum ProjectTableChangeKind
 
     /// <summary>Adds an environment with nothing in it.</summary>
     AddEnvironment = 5,
+
+    /// <summary>Marks a key "not secret", so its values show, as only a person does.</summary>
+    MarkNotSecret = 6,
+
+    /// <summary>Takes that mark off, which hides them.</summary>
+    MakeSecret = 7,
 }
 
 /// <summary>One change to a project's table.</summary>
@@ -91,6 +97,16 @@ public static class ProjectTableEdit
                         Release(vault, project, change.Key, held);
                     }
 
+                    // A key made again under the name is another one, which nobody marked.
+                    NotSecretKeys.MakeSecret(vault, project, change.Key);
+                    break;
+
+                case ProjectTableChangeKind.MarkNotSecret:
+                    NotSecretKeys.Mark(vault, project, change.Key);
+                    break;
+
+                case ProjectTableChangeKind.MakeSecret:
+                    NotSecretKeys.MakeSecret(vault, project, change.Key);
                     break;
 
                 case ProjectTableChangeKind.KeepName:
@@ -150,21 +166,24 @@ public static class ProjectTableEdit
         }
 
         var snapshot = vault.ReadEnvSnapshot();
-        var fresh = TypeFor(snapshot, project, key, value);
-
         if (OwnHolder(snapshot, project, key, environment) is not { } own)
         {
-            // Its type is read before the value it replaces goes, which may be the only one that says the key is a secret.
             Release(vault, project, key, environment);
-            Create(vault, project, key, environment, value, fresh);
+            Create(vault, project, key, environment, value, type: null);
             return;
         }
 
         var held = own.Entry.TypeOf(own.Field);
-        var type = held == FieldType.Reference || own.Entry.References.ContainsKey(own.Field) || (!ProjectTable.IsHiddenType(held) && ProjectTable.IsSecret(key, value))
-            ? fresh ?? FieldTypes.KeepingLines(FieldTypeGuesser.Guess(key, value, isProtected: false), value)
-            : FieldTypes.KeepingLines(held, value);
-        Rewrite(vault, own, value, type);
+        var notSecret = own.Entry.IsNotSecret(own.Field);
+
+        // A value the file protects under a marked key stays hidden, since another app or the person hid it there.
+        if (held == FieldType.Reference || own.Entry.References.ContainsKey(own.Field))
+        {
+            notSecret = NotSecretKeys.Has(vault, project, key);
+            held = FieldType.Reference;
+        }
+
+        Rewrite(vault, own, value, notSecret || held == FieldType.Reference ? NotSecretKeys.TypeFor(notSecret, key, value) : FieldTypes.KeepingLines(held, value), notSecret);
     }
 
     private static void Use(Vault vault, string project, string key, string environment, ProjectLogin login)
@@ -173,7 +192,7 @@ public static class ProjectTableEdit
 
         if (OwnHolder(vault.ReadEnvSnapshot(), project, key, environment) is { } own)
         {
-            Rewrite(vault, own, reference, FieldType.Reference);
+            Rewrite(vault, own, reference, FieldType.Reference, notSecret: false);
             return;
         }
 
@@ -185,14 +204,14 @@ public static class ProjectTableEdit
     private static EnvMember? OwnHolder(EnvSnapshot snapshot, string project, string key, string environment) =>
         HoldersOf(snapshot, project, key, environment) is [{ IsFile: false } only] && IsOwn(only.Entry, project, environment) ? only : null;
 
-    private static void Rewrite(Vault vault, EnvMember own, string value, FieldType type)
+    private static void Rewrite(Vault vault, EnvMember own, string value, FieldType type, bool notSecret)
     {
         if (FieldReferences.Unkept(value) is { } unkept)
         {
             throw new VaultException($"{own.Key} {unkept}");
         }
 
-        Edited(vault.EditItem(own.Source.HeldBy, new ItemEdit { Fields = [new FieldEdit(own.Field, own.Field, value, ProjectTable.IsHiddenType(type), type)] }));
+        Edited(vault.EditItem(own.Source.HeldBy, new ItemEdit { Fields = [new FieldEdit(own.Field, own.Field, value, NotSecretKeys.Protects(notSecret, type), type)] }));
     }
 
     private static void WriteLogin(Vault vault, ProjectLogin login, string value) => Edited(vault.EditItem(login.Item, login.Field switch
@@ -222,16 +241,6 @@ public static class ProjectTableEdit
         {
             throw new VaultException(refusal);
         }
-    }
-
-    // A key's values share a type, so one added beside secrets is a secret whatever it looks like; null has the store guess.
-    private static FieldType? TypeFor(EnvSnapshot snapshot, string project, string key, string value)
-    {
-        var guessed = FieldTypeGuesser.Guess(key, value, isProtected: false);
-        var hidden = EnvironmentsOf(snapshot, project).SelectMany(environment => HoldersOf(snapshot, project, key, environment))
-            .Any(member => member.IsFile || ProjectTable.IsHiddenType(member.Entry.References.GetValueOrDefault(member.Field)?.Type ?? member.Entry.TypeOf(member.Field)));
-
-        return hidden && !ProjectTable.IsHiddenType(guessed) ? FieldTypes.KeepingLines(FieldType.Secret, value) : null;
     }
 
     private static void Release(Vault vault, string project, string key, string environment)

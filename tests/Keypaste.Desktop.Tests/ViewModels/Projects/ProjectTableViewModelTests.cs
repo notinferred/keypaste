@@ -1,7 +1,9 @@
 using Keypaste.Core;
+using Keypaste.Core.Projects;
 using Keypaste.Core.Tests;
 using Keypaste.Desktop.Presentation;
 using Keypaste.Desktop.Session;
+using Keypaste.Desktop.Tests.Rendering;
 using Keypaste.Desktop.ViewModels.Projects;
 using Xunit;
 
@@ -53,6 +55,71 @@ public sealed class ProjectTableViewModelTests : IDisposable
         Assert.Equal("made-up-session-shared", _on.Saved("SESSION_SECRET", "prod"));
         Assert.Null(_on.Saved("ALGOLIA_APP_ID", "dev"));
         Assert.Null(_on.Problem);
+    }
+
+    /// <summary>A mark is written at once, beside what is typed and not saved yet, and Undo takes it back.</summary>
+    [Fact]
+    public async Task Marking_a_key_leaves_what_waits_for_Save_and_Undo_hides_it_again()
+    {
+        Table.Type("SESSION_SECRET", "prod", "made-up-session-new");
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: true);
+
+        Assert.Equal(1, Table.ChangeCount);
+        Assert.Equal("made-up-session-new", _on.Cell("SESSION_SECRET", "prod").Read());
+        Assert.True(Table.Find("SENTRY_AUTH_TOKEN")!.IsNotSecret);
+        Assert.Null(_on.Problem);
+
+        await _on.UndoAsync(() => Table.Find("SENTRY_AUTH_TOKEN") is { IsNotSecret: false });
+
+        Assert.All(Table.Find("SENTRY_AUTH_TOKEN")!.Cells, cell => Assert.True(cell.IsHidden));
+        Assert.Equal(1, Table.ChangeCount);
+    }
+
+    /// <summary>A mark made on another computer shows the value here while agents here still ask, which the key's menu says and settles.</summary>
+    [Fact]
+    public async Task A_mark_made_on_another_computer_waits_here_until_the_person_lets_agents_get_it()
+    {
+        _on.Session.Read(
+            vault =>
+            {
+                _ = _on.Session.ReadAgentRules(vault);
+                NotSecretKeys.Mark(vault, ProjectTableSample.Shopfront, "SENTRY_AUTH_TOKEN");
+                vault.Save();
+                return true;
+            },
+            false);
+        Table.Reload();
+        Assert.True(Table.Find("SENTRY_AUTH_TOKEN")!.IsNotSecret);
+        Assert.True(Table.WaitsForAgentsHere(Table.Find("SENTRY_AUTH_TOKEN")!));
+
+        await Table.LetAgentsHereAsync(Table.Find("SENTRY_AUTH_TOKEN")!);
+
+        Assert.Null(_on.Problem);
+        Assert.False(Table.WaitsForAgentsHere(Table.Find("SENTRY_AUTH_TOKEN")!));
+        Assert.Equal("Agents on this computer may get SENTRY_AUTH_TOKEN without asking", _on.Said[^1].Words);
+    }
+
+    [Fact]
+    public async Task A_key_marked_here_waits_for_nothing_and_making_it_secret_again_says_its_earlier_versions_stay()
+    {
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: true);
+        Assert.False(Table.WaitsForAgentsHere(Table.Find("SENTRY_AUTH_TOKEN")!));
+
+        await Table.SetNotSecretAsync(Table.Find("SENTRY_AUTH_TOKEN")!, notSecret: false);
+        Assert.Contains("earlier versions stay readable in other KeePass apps", _on.Said[^1].Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Undoing_Remove_key_brings_its_mark_back()
+    {
+        Assert.True(Table.Find("NODE_ENV")!.IsNotSecret);
+        Table.RemoveKey(Table.Find("NODE_ENV"));
+        Assert.True(await Table.SaveAllAsync());
+        Assert.Null(Table.Find("NODE_ENV"));
+
+        await _on.UndoAsync(() => _on.Table.Find("NODE_ENV") is { IsNotSecret: true });
+
+        Assert.False(_on.Cell("NODE_ENV", "dev").IsHidden);
     }
 
     [Fact]

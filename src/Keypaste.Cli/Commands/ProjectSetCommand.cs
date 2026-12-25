@@ -12,7 +12,7 @@ namespace Keypaste.Cli.Commands;
 /// <para>
 /// An existing variable is written where it lives; a new one becomes its own item in <c>env/&lt;project&gt;</c>, titled with its
 /// name and tagged into the stage, or a field of the item <c>--entry</c> names. <c>--type</c> names its type; without it a new
-/// variable's type is guessed and an existing one keeps its own.
+/// variable is a Secret, or the private key, one-time code or reference its value is, and an existing one keeps its own.
 /// </para>
 /// <para>
 /// With a bare <c>KEY</c> the value is read the way every other secret is — hidden, or one line of
@@ -33,7 +33,7 @@ internal static class ProjectSetCommand
     private static readonly Option<string> _type = Syntax.Value(
         "--type",
         "<type>",
-        $"the variable's type: {string.Join(", ", FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => type.Token))}; guessed for a new variable when not given");
+        $"the variable's type: {string.Join(", ", FieldTypes.All.Where(type => EnvStore.IsSettableType(type.Type, out _)).Select(type => type.Token))}; secret for a new variable when not given, unless its value is a private key or a one-time code");
 
     internal static CliVerb Command { get; } = new("set", "set a variable, prompting for the value", Execute)
     {
