@@ -53,8 +53,8 @@ public sealed class AgentAccessPageTests : IDisposable
     public void A_never_from_an_earlier_block_is_a_row_and_only_its_own_row_ends_it()
     {
         Convert(new EarlierRule(null, EarlierCategory.Variable, AccessRule.Block), new EarlierRule(null, EarlierCategory.Password, AccessRule.Block));
-        Assert.Equal(["Passwords: Never", "Project keys: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
-        Assert.Equal(["Passwords: Never", "Project keys: Never"], Page().Doing(AccessActions.Read).Where(row => row.Place.Fields is not null).Select(Line));
+        Assert.Equal(["Project keys: Never", "Passwords: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
+        Assert.Equal(["Project keys: Never", "Passwords: Never"], Page().Doing(AccessActions.Read).Where(row => row.Place.Fields is not null).Select(Line));
 
         var reading = Page().Doing(AccessActions.Read);
         _vault.Keep(Page().Answer(reading[0], AccessRule.Ask, null)(_vault.Current));
@@ -65,7 +65,7 @@ public sealed class AgentAccessPageTests : IDisposable
         Assert.Equal(AccessRule.Block, new AgentAsk(_claude, "Claude Code", AskedFor.Command, [_database]) { In = _vault.Place("keypaste-services", "dev"), What = "npm run x" }.Decide(_vault.Current, _now).Answer);
     }
 
-    /// <summary>A yes beside a never for a kind of field names the fields it leaves out, for an item and for all of an environment.</summary>
+    /// <summary>A yes beside a never for a kind of field names the fields it leaves out for an item, and has them in a row of their own for all of an environment.</summary>
     [Fact]
     public void A_yes_names_the_fields_a_never_from_an_earlier_block_keeps()
     {
@@ -77,7 +77,8 @@ public sealed class AgentAccessPageTests : IDisposable
         _vault.Keep(Page().Answer(development, AccessRule.Allow, null)(_vault.Current));
         development = Page().CanUse().Single(row => row is { IsGeneral: true, Place.Stages: StageKind.Development });
         Assert.Equal(AccessRule.Allow, development.Answer);
-        Assert.Contains("project keys", development.Except, StringComparison.Ordinal);
+        Assert.Empty(development.Except);
+        Assert.Equal(["Project keys: Never"], Page().CanUse().Where(row => row.Place.Fields is not null).Select(Line));
     }
 
     [Fact]
