@@ -1779,7 +1779,7 @@
   <data name="LinkedFolder" xml:space="preserve"><value>linked folder</value></data>
   <data name="LinesLeftOutValueOne" xml:space="preserve"><value>Line {0} couldn’t be read and is left out.</value></data>
   <data name="LinesLeftOutValue" xml:space="preserve"><value>Lines {0} couldn’t be read and are left out.</value></data>
-  <data name="LineRefusedValue" xml:space="preserve"><value>Line {0} is left out: {1}.</value></data>
+  <data name="LineRefusedValue" xml:space="preserve"><value>{0} is left out: {1}.</value></data>
   <data name="CutAtHash" xml:space="preserve"><value>Cut at #: the rest reads as a comment.</value></data>
   <data name="TakeTheWholeValue" xml:space="preserve"><value>Take the whole value</value></data>
   <data name="TextAfterHashIsTaken" xml:space="preserve"><value>Whole, with the text after #.</value></data>

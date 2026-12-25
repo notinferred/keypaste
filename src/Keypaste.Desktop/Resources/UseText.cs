@@ -767,7 +767,7 @@ internal static class UseText
     /// <summary>"Renamed acme-api to billing."</summary>
     internal static string RenamedEnvironment(string from, string to) => string.Format(CultureInfo.CurrentCulture, Strings.RenamedProjectValue, from, to);
 
-    /// <summary>"Line 3", for a line of a paste that names no variable.</summary>
+    /// <summary>"Line 3", for a line of a file or a paste.</summary>
     internal static string Line(int line) => string.Format(CultureInfo.CurrentCulture, Strings.LineValue, line);
 
     /// <summary>"also changes dev and staging", under a pasted name whose item other stages read.</summary>
@@ -1346,7 +1346,7 @@ internal static class UseText
     }
 
     /// <summary>"Line 4 is left out: API_KEY holds …."</summary>
-    internal static string LineRefused(int line, string why) => string.Format(CultureInfo.CurrentCulture, Strings.LineRefusedValue, Count(line), why);
+    internal static string LineRefused(string line, string why) => string.Format(CultureInfo.CurrentCulture, Strings.LineRefusedValue, line, why);
 
     /// <summary>What agents may then do with items that leave their last protected environment.</summary>
     internal static string AgentsMayNotAskFor(IReadOnlyList<string> items) => string.Format(CultureInfo.CurrentCulture, Strings.AgentsMayNotAskForValue, FirstNames(items));

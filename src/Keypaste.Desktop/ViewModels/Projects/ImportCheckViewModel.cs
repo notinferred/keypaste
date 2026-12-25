@@ -38,7 +38,7 @@ internal sealed partial class ImportCheckViewModel : ObservableObject, IDisposab
         var refused = EnvImport.Refused(document);
         LinesLeftOut = [.. document.Problems.Concat(refused.Values).Select(problem => (problem.Line, problem.LastLine))];
         UnreadLabel = document.Problems is [] ? null : UseText.LinesLeftOut([.. document.Problems.Select(problem => (problem.Line, problem.LastLine))]);
-        Refusals = [.. refused.Values.OrderBy(refusal => refusal.Line).Select(refusal => UseText.LineRefused(refusal.Line, refusal.Message))];
+        Refusals = [.. refused.Values.OrderBy(refusal => refusal.Line).Select(refusal => UseText.LineRefused(UseText.Line(refusal.Line), refusal.Message))];
         _read.AddRange(document.Variables.Where(variable => !refused.ContainsKey(variable.Key)).Select(variable => new ImportKey(variable.Key, Held(variable.Key, variable.Value), variable.Whole is { } whole ? Held(variable.Key, whole) : null)));
 
         Targets = [.. table.Environments.Select(each => new ImportTarget(each, each == environment ? ImportChoice.Values : ImportChoice.Names, Judge))];
