@@ -140,9 +140,6 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
 
     internal override AuditRecord Line(Verdict verdict, string? vaultKey) =>
         RequestRecords.Value(asker.Client, Asked.Where, Asked.Named, Reason, verdict.Decision, verdict.Method, verdict.Reason, null, null, asker.Exposure, verdict.Session, vaultKey);
-
-    internal override string Refusal(Verdict verdict) =>
-        verdict.Method == AuditMethod.NameDenied ? ToolText.DeniedUntilLock : base.Refusal(verdict);
 }
 
 /// <summary>Two to four values asked for on one card, which the person allows whole or denies whole.</summary>

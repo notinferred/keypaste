@@ -898,7 +898,6 @@ public static class Strings
     public static string LessThanAMinute => Manager.GetString("LessThanAMinute", CultureInfo.CurrentUICulture)!;
     public static string LetAgentsHereGetIt => Manager.GetString("LetAgentsHereGetIt", CultureInfo.CurrentUICulture)!;
     public static string LetAgentsRunCommands => Manager.GetString("LetAgentsRunCommands", CultureInfo.CurrentUICulture)!;
-    public static string LetItAskAgain => Manager.GetString("LetItAskAgain", CultureInfo.CurrentUICulture)!;
     public static string LetValueAskForSecrets => Manager.GetString("LetValueAskForSecrets", CultureInfo.CurrentUICulture)!;
     public static string LicenceNoWarranty => Manager.GetString("LicenceNoWarranty", CultureInfo.CurrentUICulture)!;
     public static string Licences => Manager.GetString("Licences", CultureInfo.CurrentUICulture)!;

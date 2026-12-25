@@ -130,7 +130,7 @@ public sealed class AskToolTests
 
     /// <summary>The person's no is an answer to the agent, and every other refusal is an error it can show.</summary>
     [Fact]
-    public async Task A_denial_is_the_persons_own_words_and_a_name_denied_earlier_is_not_asked_about_again()
+    public async Task A_denial_is_the_persons_own_words_and_the_wait_after_it_is_an_error()
     {
         await using var harness = new McpHarness();
         harness.Approver.Names = Holding("STRIPE_KEY");
@@ -138,13 +138,13 @@ public sealed class AskToolTests
         var client = await harness.StartAsync();
 
         var denied = await AskAsync(client, _key);
-        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Denied, AuditMethod.NameDenied, "the person denied it at 14:02");
+        harness.Approver.ValueAnswer = new ValueReply(AuditDecision.Denied, AuditMethod.Cooldown, "a request from the same requester was refused a moment ago");
         var unasked = await AskAsync(client, _key);
 
         Assert.NotEqual(true, denied.IsError);
         Assert.Equal(ToolText.DeniedByHuman, TextOf(denied));
         Assert.True(unasked.IsError);
-        Assert.Equal(ToolText.DeniedUntilLock, TextOf(unasked));
+        Assert.Equal(ToolText.Cooldown, TextOf(unasked));
     }
 
     [Theory]

@@ -422,32 +422,6 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task Let_it_ask_again_ends_a_denial_for_that_agent_and_name_only()
-    {
-        _channel.Answer = ApprovalAnswer.Denied;
-        var denied = await AskAsync("acme", "dev", "STRIPE_KEY");
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        await AskAsync("acme", "dev", "OTHER_KEY");
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-
-        Assert.False(_authority.LetAskAgain("another-unlock", "agent", _agent, "acme/dev", "STRIPE_KEY"));
-        Assert.False(_authority.LetAskAgain(denied.Session!, "agent", "codex", "acme/dev", "STRIPE_KEY"));
-        Assert.True(_authority.LetAskAgain(denied.Session!, "agent", _agent, "acme/dev", "STRIPE_KEY"));
-        var asked = await AskAsync("acme", "dev", "STRIPE_KEY");
-        _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
-        var still = await AskAsync("acme", "dev", "OTHER_KEY");
-
-        Assert.Equal(AuditMethod.Prompt, asked.Method);
-        Assert.Equal(AuditMethod.NameDenied, still.Method);
-        Assert.Equal(3, _channel.ValuePrompts.Count);
-        var cleared = Assert.Single(_log.Lines(), line => line.GetProperty("method").GetString() == "rules-changed");
-        Assert.Contains("let claude-code ask again for STRIPE_KEY", cleared.GetProperty("reason").GetString(), StringComparison.Ordinal);
-        Assert.Equal("person", cleared.GetProperty("actor").GetString());
-        Assert.Equal(_agent, cleared.GetProperty("args").GetProperty("agent").GetString());
-        Assert.False(cleared.GetProperty("client").TryGetProperty("label", out _));
-    }
-
-    [Fact]
     public async Task A_value_typed_for_an_agent_follows_its_rules_as_any_other()
     {
         Typing(ValueAction.Save, target: 0);
@@ -476,21 +450,36 @@ public sealed class ApproverValueProtocolTests : IDisposable
     }
 
     [Fact]
-    public async Task A_denied_name_is_refused_unasked_until_the_vault_locks_and_the_refusal_is_recorded()
+    public async Task A_denied_name_is_asked_about_again_once_the_wait_after_it_is_over()
     {
         _channel.Answer = ApprovalAnswer.Denied;
 
         var denied = await AskAsync("acme", "dev", "STRIPE_KEY");
         _clock.Advance(TimeSpan.FromSeconds(ApprovalLimits.DefaultCooldownSeconds + 1));
         var again = await AskAsync("acme", "dev", "STRIPE_KEY");
-        var other = await AskAsync("acme", "dev", "OTHER_KEY");
 
-        Assert.Equal((AuditDecision.Denied, ValueOutcome.None), (denied.Decision, denied.Outcome));
-        Assert.Equal(AuditMethod.NameDenied, again.Method);
-        Assert.Contains(ValueRequestRules.DeniedUntilLock, again.Reason, StringComparison.Ordinal);
+        Assert.Equal((AuditDecision.Denied, ValueOutcome.None, AuditMethod.Prompt), (denied.Decision, denied.Outcome, denied.Method));
+        Assert.Equal(AuditMethod.Prompt, again.Method);
         Assert.Equal(2, _channel.ValuePrompts.Count);
-        Assert.Equal(AuditMethod.Prompt, other.Method);
-        Assert.Contains(_log.Lines(), line => line.GetProperty("method").GetString() == "name-denied");
+    }
+
+    [Fact]
+    public async Task An_agent_asking_for_a_denied_name_in_a_loop_reaches_the_person_once_each_wait()
+    {
+        _channel.Answer = ApprovalAnswer.Denied;
+        await AskAsync("acme", "dev", "STRIPE_KEY");
+        const int waits = 3;
+
+        for (var second = 1; second <= waits * (ApprovalLimits.DefaultCooldownSeconds + 1); second++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            var reply = await AskAsync("acme", "dev", second % 2 == 0 ? "STRIPE_KEY" : "OTHER_KEY");
+
+            Assert.Equal(AuditDecision.Denied, reply.Decision);
+            Assert.True(reply.Method is AuditMethod.Prompt or AuditMethod.Cooldown, reply.Reason);
+        }
+
+        Assert.InRange(_channel.ValuePrompts.Count, 2, waits + 1);
     }
 
     [Fact]

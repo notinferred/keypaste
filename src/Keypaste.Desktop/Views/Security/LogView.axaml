@@ -172,13 +172,6 @@
                       <TextBlock Classes="note-text" ctl:MachineRuns.InText="True" Text="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       <TextBlock Name="SubjectInFull" Classes="note-text mono" Text="{Binding Subject}" IsVisible="{Binding HasSubject}" />
                       <TextBlock Classes="note-text mono muted" Text="{Binding When}" />
-                      <!-- A name the person denied is refused unasked until the lock; this lets its requester ask once more. -->
-                      <Button Name="LetAskAgain" Classes="sm" HorizontalAlignment="Left" Content="{x:Static res:Strings.LetItAskAgain}"
-                              IsVisible="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).OffersAskAgain, FallbackValue=False}"
-                              Command="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).LetAskAgainCommand, FallbackValue={x:Null}}" />
-                      <TextBlock Name="AskAgainSaid" Classes="note-text"
-                                 Text="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).AskAgainSaid, FallbackValue={x:Null}}"
-                                 IsVisible="{Binding $parent[ListBox].((securityvm:LogViewModel)DataContext).AskAgainSaid, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}" />
                     </StackPanel>
                   </Border>
 

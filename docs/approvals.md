@@ -84,7 +84,7 @@ The desktop app starts no program itself.
 
 ## When you say no
 
-A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that type's rule ends the wait. A timeout allows a retry, and an answer you give within the hour counts for the agent's next identical request ([the tools](mcp.md#when-the-agent-doesnt-wait)). A denied value keypaste doesn't hold is refused for that agent without asking until the vault locks.
+A refusal tells the agent not to retry, and that field is refused for a minute without asking. Changing that type's rule ends the wait. A timeout allows a retry, and an answer you give within the hour counts for the agent's next identical request ([the tools](mcp.md#when-the-agent-doesnt-wait)). Denying a value keypaste doesn't hold also holds back that agent's next request for any such value for a minute.
 
 To stop an agent that keeps asking, block the field type, such as `keypaste agents set <agent> secret=block`, or turn its commands off with `keypaste agents set <agent> --run off`.
 

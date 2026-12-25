@@ -84,10 +84,6 @@ internal sealed class AppAuthority : IDisposable
     /// <summary>The session agents are answered from.</summary>
     internal AppVaultSession Session { get; }
 
-    /// <inheritdoc cref="SessionHost.LetAskAgain"/>
-    internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
-        _host.LetAskAgain(session, requester, requesterLabel, where, variable);
-
     /// <summary>What agents configured for the vault meet here now.</summary>
     /// <remarks>
     /// Reading it is not activity. A session past its idle deadline reads as locked and locks, as an

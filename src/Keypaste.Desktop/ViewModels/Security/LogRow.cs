@@ -51,9 +51,6 @@ internal sealed record LogRow
     /// <summary>Where the record falls: its time, or 0 when it has none, then its line in the file.</summary>
     internal (long Ticks, int Line) Order => (Source.At?.UtcTicks ?? 0, Source.Line);
 
-    /// <summary>Whether this is a request for a value refused unasked because the person denied its name, which Let it ask again ends.</summary>
-    internal bool IsRefusedName => Source is { Tool: AuditTools.Value, Method: "name-denied", Requester.Length: > 0 };
-
     /// <summary>The day and the local time to the minute, <c>Today 09:38</c> or <c>10 Dec 18:30</c>; the second is in <see cref="When"/>.</summary>
     internal string Time { get; private init; } = string.Empty;
 

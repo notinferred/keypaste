@@ -605,43 +605,6 @@ public static class RequestRecords
         return Pick(client, new AuditPlace(clash.Project, clash.Stage), clash.Key, AuditDecision.Granted, AuditMethod.Prompt, $"a person picked {item} to answer for {clash.Key} in this stage{PickedIn(madeIn)}", item, session, vault);
     }
 
-    /// <summary>The line for the person's Let it ask again, which ends a denial of a name for a requester before the vault locks.</summary>
-    /// <param name="requester">Who may ask again: the agent's label, or the client's name.</param>
-    /// <param name="agent">The requester when it is an agent with a name, or null.</param>
-    /// <param name="where">The project and stage, or the item.</param>
-    /// <param name="variable">The variable or field.</param>
-    /// <param name="session">The unlocked session.</param>
-    /// <param name="vault">The vault's identity key.</param>
-    /// <returns>The record to append, naming no value.</returns>
-    public static AuditRecord LetAskAgain(string requester, string? agent, string where, string variable, string? session, string? vault)
-    {
-        ArgumentNullException.ThrowIfNull(requester);
-        ArgumentNullException.ThrowIfNull(where);
-        ArgumentNullException.ThrowIfNull(variable);
-
-        var shownWho = EntryNameSanitizer.Sanitize(requester).Text;
-        var shownName = EntryNameSanitizer.Sanitize(variable, CredentialFields.MaximumFieldLength).Text;
-
-        return AccessChange(
-            AuditClient.Of(AuditActor.Person, "keypaste", CoreInfo.Version, null),
-            agent,
-            string.Empty,
-            AuditDecision.Granted,
-            AuditMethod.RulesChanged,
-            $"the person let {shownWho} ask again for {shownName}, which they had denied until the vault locked",
-            session,
-            vault) with
-        {
-            Args = new AuditArgs
-            {
-                Entry = EntryNameSanitizer.SanitizePath(where, maximumLength: AuditArgs.EntryLength).Text,
-                EntryKind = EntryAddressKind.Path,
-                Field = shownName,
-                Agent = Changed(agent),
-            },
-        };
-    }
-
     /// <summary>The line for a person's change of an item's kind that moved fields from one fixed type to another.</summary>
     /// <param name="client">Where it was made: the app.</param>
     /// <param name="item">The item, by its path.</param>

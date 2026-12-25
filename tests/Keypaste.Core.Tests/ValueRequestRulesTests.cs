@@ -13,8 +13,6 @@ namespace Keypaste.Core.Tests;
 [Trait("Level", "Unit")]
 public sealed class ValueRequestRulesTests
 {
-    private static readonly DateTimeOffset _deniedAt = new(2026, 12, 5, 14, 2, 0, TimeSpan.Zero);
-
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -22,26 +20,16 @@ public sealed class ValueRequestRulesTests
     {
         foreach (var holding in Enum.GetValues<ValueHolding>())
         {
-            var plan = ValueRequestRules.Plan(forField: false, "dev", holding, AccessRule.Block, runs: true, deniedAt: null);
+            var plan = ValueRequestRules.Plan(forField: false, "dev", holding, AccessRule.Block, runs: true);
 
             Assert.Equal((ValueStep.Refuse, AuditMethod.Blocked), (plan.Step, plan.Method));
         }
     }
 
     [Fact]
-    public void A_name_denied_in_this_unlock_is_refused_unasked_naming_when_until_the_vault_locks()
-    {
-        var plan = ValueRequestRules.Plan(forField: false, "dev", ValueHolding.Missing, AccessRule.Ask, runs: true, _deniedAt);
-
-        Assert.Equal((ValueStep.Refuse, AuditMethod.NameDenied), (plan.Step, plan.Method));
-        Assert.Contains(ValueRequestRules.DeniedUntilLock, plan.Refusal, StringComparison.Ordinal);
-        Assert.Contains(_deniedAt.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture), plan.Refusal, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void A_held_value_is_released_as_a_request_for_its_field()
     {
-        var plan = ValueRequestRules.Plan(forField: false, "dev", ValueHolding.Held, AccessRule.Ask, runs: false, deniedAt: null);
+        var plan = ValueRequestRules.Plan(forField: false, "dev", ValueHolding.Held, AccessRule.Ask, runs: false);
 
         Assert.Equal(ValueStep.Release, plan.Step);
     }
@@ -53,7 +41,7 @@ public sealed class ValueRequestRulesTests
     [InlineData("prod-eu", ValueStep.AskValue)]
     public void Another_stage_s_value_is_offered_only_to_a_stage_that_is_not_protected(string stage, ValueStep expected)
     {
-        var plan = ValueRequestRules.Plan(forField: false, stage, ValueHolding.HeldInOtherStage, AccessRule.Ask, runs: true, deniedAt: null);
+        var plan = ValueRequestRules.Plan(forField: false, stage, ValueHolding.HeldInOtherStage, AccessRule.Ask, runs: true);
 
         Assert.Equal(expected, plan.Step);
     }
@@ -64,7 +52,7 @@ public sealed class ValueRequestRulesTests
     [InlineData(true, true, UseOnceOffer.ForField)]
     public void Use_once_is_offered_only_where_there_is_a_command_for_the_value(bool forField, bool runs, UseOnceOffer expected)
     {
-        var plan = ValueRequestRules.Plan(forField, forField ? string.Empty : "dev", ValueHolding.Missing, AccessRule.Ask, runs, deniedAt: null);
+        var plan = ValueRequestRules.Plan(forField, forField ? string.Empty : "dev", ValueHolding.Missing, AccessRule.Ask, runs);
 
         Assert.Equal((ValueStep.AskValue, expected), (plan.Step, plan.UseOnce));
     }
@@ -121,18 +109,6 @@ public sealed class ValueRequestRulesTests
 
         Assert.Empty(values.TakeFor("claude-code", "acme", "dev", "session-two"));
         Assert.Equal(0, values.Count);
-    }
-
-    [Fact]
-    public void A_denial_holds_its_name_for_its_unlock_only()
-    {
-        var denials = new ValueDenials();
-        var key = ValueRequestRules.DeniedKey("agent\0claude-code", "acme/dev", "STRIPE_KEY");
-        denials.Deny(key, _deniedAt, "session-one");
-
-        Assert.Equal(_deniedAt, denials.DeniedAt(key, "session-one"));
-        Assert.Null(denials.DeniedAt(key, "session-two"));
-        Assert.Null(denials.DeniedAt(ValueRequestRules.DeniedKey("agent\0claude-code", "acme/dev", "OTHER"), "session-one"));
     }
 
     [Fact]

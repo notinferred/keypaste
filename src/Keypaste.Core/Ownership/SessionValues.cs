@@ -63,10 +63,9 @@ public sealed record ValueSurvey(ValueHolding Holding)
 /// <param name="Plan">What the rules decided before anybody is asked.</param>
 /// <param name="CooldownKey">What a refusal holds back for a minute.</param>
 /// <param name="Asker">The agent whose request waits its turn, or null.</param>
-/// <param name="DeniedKey">What a denial holds back until the vault locks.</param>
 /// <param name="Reason">The agent's words, for a field's save request.</param>
 /// <param name="ClientLabel">The bridge's label, which marks an item an agent's save created.</param>
-internal sealed record ValueAsk(ValuePrompt Prompt, ValueSurvey Survey, ValuePlan Plan, string CooldownKey, string? Asker, string DeniedKey, string Reason, string? ClientLabel);
+internal sealed record ValueAsk(ValuePrompt Prompt, ValueSurvey Survey, ValuePlan Plan, string CooldownKey, string? Asker, string Reason, string? ClientLabel);
 
 /// <summary>What one question for a value came to: the reply, its line already written, and a value typed with Use once.</summary>
 /// <param name="Reply">The reply, never carrying a typed value.</param>
@@ -104,7 +103,6 @@ public sealed partial class SessionValues
     private readonly Func<SessionLifetime, Func<Vault, bool>, AgentSave> _write;
     private readonly TimeProvider _clock;
     private readonly OneUseValues _oneUse;
-    private readonly ValueDenials _denials = new();
     private readonly Action<string>? _narrate;
     private readonly Action<SaveEnd>? _ended;
 
@@ -117,21 +115,6 @@ public sealed partial class SessionValues
         _ended = ended;
         _oneUse = new OneUseValues(clock);
     }
-
-    /// <summary>When a name was denied in this unlock, which refuses it unasked for the same requester until the vault locks.</summary>
-    /// <param name="key">The denied name's key.</param>
-    /// <param name="lifetime">The unlock.</param>
-    /// <returns>When it was denied, or null.</returns>
-    public DateTimeOffset? DeniedAt(string key, string lifetime) => _denials.DeniedAt(key, lifetime);
-
-    /// <summary>Ends the denials of one name, as Let it ask again does.</summary>
-    /// <param name="where">Where the name was asked for.</param>
-    /// <param name="variable">The name.</param>
-    /// <param name="requester">Which requesters' denials end.</param>
-    /// <param name="recorded">Records the end first; nothing ends when it cannot.</param>
-    /// <returns>How many ended.</returns>
-    public int ForgetDenials(string where, string variable, Func<string, bool> requester, Func<bool> recorded) =>
-        _denials.Forget(where, variable, requester, recorded);
 
     /// <summary>Holds a value typed with Use once for the agent's next run of that stage, for this unlock.</summary>
     /// <param name="binding">The agent, project, stage and variable it is for.</param>
@@ -327,7 +310,7 @@ public sealed partial class SessionValues
 
             if (chose is not { Answer: ApprovalAnswer.ApprovedOnce, Choice: StageReuseChoice.EnterAnother })
             {
-                return Recorded(Answered(ask, lifetime, chose.Answer), null);
+                return Recorded(Answered(ask, chose.Answer), null);
             }
         }
 
@@ -371,7 +354,7 @@ public sealed partial class SessionValues
                 return Ended(ask, lifetime, Write(ask, lifetime, record, ValueOutcome.Linked, null, _ => new TagItem(survey.Project, survey.Stage, link.Path, Tagging: true), link.Path, waiting));
 
             default:
-                return Recorded(Answered(ask, lifetime, said.Answer), null);
+                return Recorded(Answered(ask, said.Answer), null);
         }
     }
 
@@ -388,14 +371,9 @@ public sealed partial class SessionValues
         return decided;
     }
 
-    /// <summary>A refusal for a question nobody allowed, holding a denied name back until the vault locks.</summary>
-    private ValueReply Answered(ValueAsk ask, SessionLifetime lifetime, ApprovalAnswer answer)
+    /// <summary>A refusal for a question nobody allowed.</summary>
+    private ValueReply Answered(ValueAsk ask, ApprovalAnswer answer)
     {
-        if (answer == ApprovalAnswer.Denied)
-        {
-            _denials.Deny(ask.DeniedKey, _clock.GetLocalNow(), lifetime.Id);
-        }
-
         var why = answer switch
         {
             ApprovalAnswer.Denied => "a person did not give a value",

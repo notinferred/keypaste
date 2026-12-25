@@ -3014,22 +3014,6 @@ internal static partial class ScreenDrawing
             var agents = new LogViewModel(fresh, new ManualClock(AppClock.Start));
             agents.Show(LogFilter.You);
             DrawLogAlone(agents, output, "03-security-activity-log-you-empty");
-
-            // 8A: a request for a value whose name the person denied, refused unasked, with Let it ask again open under it.
-            Assert.True(AuditLog.TryOpen(KeypasteHome.AuditPath(fresh), clock, out var refusals, out error), error);
-            using (refusals)
-            {
-                foreach (var method in new[] { AuditMethod.Prompt, AuditMethod.NameDenied })
-                {
-                    Assert.True(refusals.TryAppend(
-                        RequestRecords.Value(AuditClient.Of(AuditActor.Agent, "Claude Code", "2.1.0", "claude-code"), "myapp/dev", "STRIPE_KEY", "seed", AuditDecision.Denied, method, "refused", null, null, ["**"], "session-one", "0123456789abcdef"),
-                        out var failure), failure);
-                }
-            }
-
-            var refused = new LogViewModel(fresh, new ManualClock(AppClock.Start), letAskAgain: _ => true);
-            refused.Chosen = refused.Rows.First(row => row.Source.Method == "name-denied");
-            DrawLogAlone(refused, output, "03-security-activity-log-refused-unasked");
         }
         finally
         {

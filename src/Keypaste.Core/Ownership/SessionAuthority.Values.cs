@@ -213,7 +213,6 @@ public sealed partial class SessionAuthority
 
         var label = request.ClientLabel;
         var asker = ApprovalGate.Asker(label, connectionId);
-        var deniedKey = ValueRequestRules.DeniedKey(asker, request.ForProject ? $"{survey.Project}/{survey.Stage}" : survey.Item, survey.Variable);
         var place = request.ForProject ? access.Linked.PlaceNamed(survey.Project, survey.Stage) : null;
         var ruled = ApproverHandler.DecideMissing(access, survey.Variable, place);
         var plan = ValueRequestRules.Plan(
@@ -221,8 +220,7 @@ public sealed partial class SessionAuthority
             survey.Stage,
             survey.Holding,
             ruled.Rule,
-            runs: request.AllowRun && AgentNames.IsNamed(label) && access.Decide(AskedFor.Command, new AskedKey(survey.Variable, survey.Variable, null, survey.Variable, new RuledType(FieldType.Secret)), place).Rule != AccessRule.Block,
-            values.DeniedAt(deniedKey, lifetime.Id));
+            runs: request.AllowRun && AgentNames.IsNamed(label) && access.Decide(AskedFor.Command, new AskedKey(survey.Variable, survey.Variable, null, survey.Variable, new RuledType(FieldType.Secret)), place).Rule != AccessRule.Block);
 
         if (plan.Step == ValueStep.Refuse)
         {
@@ -242,7 +240,7 @@ public sealed partial class SessionAuthority
 
         // A refusal holds this agent's next request for a value back for a minute, whichever name it asks for (T-11).
         var decided = await values.DecideAsync(
-            new ValueAsk(prompt, survey, plan, $"value\0{asker}", asker, deniedKey, request.Reason, label),
+            new ValueAsk(prompt, survey, plan, $"value\0{asker}", asker, request.Reason, label),
             lifetime,
             (reply, origin) => record(reply, origin, null),
             waiting,
@@ -283,51 +281,6 @@ public sealed partial class SessionAuthority
         }
 
         return decided.Reply;
-    }
-
-    /// <summary>
-    /// Lets the requester an Activity line names ask again for a name the person denied in this unlock, as Let it ask again does: an
-    /// agent by its name, or every unnamed agent.
-    /// </summary>
-    /// <param name="session">The unlock the line was written under; a line from another unlock holds nothing back now.</param>
-    /// <param name="requester">The line's requester kind, as the line wrote it; never the name a client gave itself.</param>
-    /// <param name="requesterLabel">The line's requester label, for an agent with a name; empty otherwise.</param>
-    /// <param name="where">The line's project and stage, or item.</param>
-    /// <param name="variable">The line's variable or field.</param>
-    /// <returns>Whether a denial ended, its line written first; none ends when the line cannot be written.</returns>
-    public bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable)
-    {
-        ArgumentNullException.ThrowIfNull(session);
-        ArgumentNullException.ThrowIfNull(requester);
-        ArgumentNullException.ThrowIfNull(requesterLabel);
-
-        if (_values is not { } values || Live() is not { } lifetime || !string.Equals(lifetime.Id, session, StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var agent = RequestRecords.AgentRequester;
-        var named = requester == agent && AgentNames.IsNamed(requesterLabel);
-        var (held, who) = requester switch
-        {
-            _ when named => (
-                (Func<string, bool>)(key => string.Equals(key, ApprovalGate.Asker(requesterLabel, string.Empty), StringComparison.Ordinal)),
-                requesterLabel),
-            _ when requester == agent => (key => key.StartsWith(ApprovalGate.Asker(null, string.Empty), StringComparison.Ordinal), "an agent without a name"),
-            _ => ((Func<string, bool>?)null, string.Empty),
-        };
-
-        // A line that names no kind, as lines from before keypaste recorded one, ends nothing.
-        if (held is null)
-        {
-            return false;
-        }
-
-        return values.ForgetDenials(
-            where,
-            variable,
-            held,
-            () => _recorder.Recorded(RequestRecords.LetAskAgain(who, named ? who : null, where, variable, lifetime.Id, _vault.Key))) > 0;
     }
 
     private static string TerminalEditPath(EntryName name) => TerminalEdit.PathOf(name);

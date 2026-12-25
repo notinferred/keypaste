@@ -91,11 +91,9 @@ internal static class ToolText
 
     internal const string DeniedByHuman = "The person denied this request by clicking Deny in keypaste. Nothing was given, and this isn't an error. Don't ask again or look for another way unless they tell you to. Go on without it, or ask them here.";
 
-    internal const string DeniedUntilLock = "The person already denied this, so keypaste won't ask them again until the vault locks. Go on without it, or ask them here.";
-
     internal const string Cooldown = "This was refused a moment ago, so the person wasn't asked again. Go on without it, or ask them here.";
 
-    internal const string Blocked = "The person doesn't let agents have this kind of value. Only they can change that, in keypaste under Agents.";
+    internal const string Blocked = "This is set to Never for agents. Only the person can change that, in keypaste, under Agents.";
 
     internal const string LeftOut = "agents may not use these, such as a private key, so the command ran without them";
 
@@ -206,7 +204,6 @@ internal static class ToolText
         AuditMethod.VaultChanged => VaultChanged,
         AuditMethod.RunOff => RunOff,
         AuditMethod.Blocked => Blocked,
-        AuditMethod.NameDenied => DeniedUntilLock,
         _ => ApproverFailed,
     };
 

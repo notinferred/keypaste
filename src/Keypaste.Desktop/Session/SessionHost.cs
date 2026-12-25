@@ -236,11 +236,6 @@ internal sealed class SessionHost : IDisposable
         }
     }
 
-    /// <summary>Ends the denial an Activity line names, as Let it ask again does; false while locked or when it named none.</summary>
-    /// <returns>Whether a denial ended.</returns>
-    internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
-        Current()?.LetAskAgain(session, requester, requesterLabel, where, variable) == true;
-
     private Hosted? Current()
     {
         lock (_gate)
@@ -669,9 +664,6 @@ internal sealed class SessionHost : IDisposable
 
         /// <summary>The session the authority answers agents under while the vault's endpoint still accepts, or null.</summary>
         internal string? Serving => AnswersAgents ? _server.Authority.Serving : null;
-
-        internal bool LetAskAgain(string session, string requester, string requesterLabel, string where, string variable) =>
-            _server.Authority.LetAskAgain(session, requester, requesterLabel, where, variable);
 
         internal ApproverActivity Activity => AnswersAgents ? _server.Authority.Activity : ApproverActivity.None;
 

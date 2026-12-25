@@ -80,7 +80,7 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `same_as` | Inside `shown` or `located`, in place of `items`: the `request` of an earlier line of the same day that holds this same list, so a long listing repeated all day is written once |
 | `released_from` | Written before 1.1.0, on a granted run: the vault the set was released from when it is not `vault`. `vault` stays the vault the request named, whose key signs the line. Activity and `keypaste log` show it |
 | `origin` | On a `request_value` line that saved or used a value, where it came from: `typed by the person`, or `another stage's value, chosen by the person`; on a `request_save` line with a value the agent supplied, `supplied by <agent>; a model has seen it`. Never the value |
-| `requester`, `requester_label` | On a `request_value` line, which kind of requester asked, `agent`, or before 1.1.0 `run` or `hook`, and an agent's label when it has one. Let it ask again ends the denial of the requester these name, never of the name in `client` |
+| `requester`, `requester_label` | On a `request_value` line, which kind of requester asked, `agent`, or before 1.1.0 `run` or `hook`, and an agent's label when it has one. |
 | `decision` | `granted` or `denied` |
 | `method` | How it was decided, below |
 | `sig` | The vault that signed the line and its signature, or `unsigned` when no unlocked vault it names wrote it; absent on lines 1.0.0 wrote, which its checkpoints sign |
@@ -97,13 +97,13 @@ The next record starts a new file. At the next unlock keypaste says records are 
 | `allowed` / `blocked` | Released or refused without asking by a setting, an Always allow or an Always block |
 | `until-locked` | Released without asking under an Always allow you gave in this unlock, which lasts until the vault locks |
 | `until-locked-ended` | That Always allow ended, on an `access_change` line naming the agent, the item and the field: the vault locked, keypaste quit, a rule for that agent changed, or you removed it |
-| `name-denied` | A request for a value refused without asking, because you denied that name for that requester earlier in this unlock; Activity shows it as Refused unasked |
+| `name-denied` | A request for a value refused without asking, because you had denied that name earlier in the same unlock; written only before 1.1.0 |
 | `exposure` | A listing or search, answered with what the bridge is set up to show |
 | `looked-up` | A terminal asked whether an item it named exists, on an `item_exists` line; any program running as you can ask, and the line's `caller` names the process that did. Nothing else was released and nobody was asked |
 | `out-of-scope` | Out of reach or absent, one answer for both |
 | `not-connected` | A request from an agent this vault can't say was connected in it, because the vault's agent rules aren't used; connect it in this vault, under Agents |
 | `run-off` | A run from an agent with run off |
-| `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt`. Your Let it ask again in Activity is a `rules-changed` line naming the requester, the place and the name it may ask for again, written before the refusal ends |
+| `rules-changed` / `narrowing` | A settings change nobody was asked about, on an `access_change` line; one from `keypaste agents` that you allowed in the app is `prompt`. |
 | `no-approver` / `no-session` / `vault-locked` | No app had the vault open or could be reached, or not this unlock; or it was locked before the change you allowed was saved, so nothing changed |
 | `vault-changed` / `merged` | Refused because another program saved the vault and it was not reloaded in time, or was reloaded or merged while you were being asked; and that save merged |
 | `timed-out` / `cancelled` / `busy` / `cooldown` | No answer, withdrawn, queue full, refused a moment ago |

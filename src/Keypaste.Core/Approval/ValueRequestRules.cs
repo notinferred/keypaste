@@ -70,9 +70,6 @@ public static class ValueRequestRules
     /// <summary>Where a value copied from another stage came from, as its audit line records it.</summary>
     public const string FromAnotherStage = "another stage's value, chosen by the person";
 
-    /// <summary>Why a request for a name denied earlier is refused, without the time.</summary>
-    public const string DeniedUntilLock = "keypaste won't ask again until the vault locks";
-
     /// <summary>Why the shape of a request is wrong, or null.</summary>
     /// <param name="request">The request.</param>
     /// <returns>The argument and the rule it breaks, or null.</returns>
@@ -140,20 +137,14 @@ public static class ValueRequestRules
     /// <param name="holding">What holds the value.</param>
     /// <param name="rule">The rule for the value's category for this requester: a project variable's, or a custom field's.</param>
     /// <param name="runs">Whether this agent may run commands, which Use once needs.</param>
-    /// <param name="deniedAt">When the person denied this name for this requester in this unlock, or null.</param>
     /// <returns>The plan.</returns>
-    public static ValuePlan Plan(bool forField, string stage, ValueHolding holding, AccessRule rule, bool runs, DateTimeOffset? deniedAt)
+    public static ValuePlan Plan(bool forField, string stage, ValueHolding holding, AccessRule rule, bool runs)
     {
         ArgumentNullException.ThrowIfNull(stage);
 
         if (rule == AccessRule.Block)
         {
             return new ValuePlan(ValueStep.Refuse, UseOnceOffer.Offered, AuditMethod.Blocked, $"{(forField ? "custom fields" : "project variables")} are blocked for this agent");
-        }
-
-        if (deniedAt is { } at)
-        {
-            return new ValuePlan(ValueStep.Refuse, UseOnceOffer.Offered, AuditMethod.NameDenied, DeniedEarlier(at));
         }
 
         if (holding == ValueHolding.Held)
@@ -170,24 +161,4 @@ public static class ValueRequestRules
             ? new ValuePlan(ValueStep.OfferReuse, useOnce, AuditMethod.Prompt, null)
             : new ValuePlan(ValueStep.AskValue, useOnce, AuditMethod.Prompt, null);
     }
-
-    /// <summary>Who asked and for what, as a denial is held under until the vault locks.</summary>
-    /// <param name="requester">The requester's key: an agent's label.</param>
-    /// <param name="where">The project and stage, or the item.</param>
-    /// <param name="variable">The variable or field.</param>
-    /// <returns>The key.</returns>
-    public static string DeniedKey(string requester, string where, string variable)
-    {
-        ArgumentNullException.ThrowIfNull(requester);
-        ArgumentNullException.ThrowIfNull(where);
-        ArgumentNullException.ThrowIfNull(variable);
-
-        return string.Join('\0', "value", requester, where, variable);
-    }
-
-    /// <summary>Why a name denied earlier is refused, naming when, as the refusal the agent receives and Activity says it.</summary>
-    /// <param name="at">When the person denied it.</param>
-    /// <returns>The words.</returns>
-    public static string DeniedEarlier(DateTimeOffset at) =>
-        $"the person denied it at {at.ToLocalTime().ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture)}, and {DeniedUntilLock}";
 }
