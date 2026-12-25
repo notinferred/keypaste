@@ -1157,6 +1157,7 @@ When automatic loading is off for any link, the [folder file](docs/files.md) aut
 - Within those bounds, a same-user program can keep the unlock screen in view with its own words on it.
 - Any same-user program can start keypaste, at most once every 30 seconds for each kind of requester and vault, and keypaste can't tell its start from the person's tools'.
 - The relay can't check a pairing while keypaste is closed, so it starts the app for a request that names any made-up one. The press the extension requires is the extension's word: a changed extension, or a program that speaks to the relay as a browser does, can start the app with no press.
+- A person who quits keypaste and presses Open keypaste again within 30 seconds of its last start finds nothing opened: the extension says it is opening, then after 45 seconds that keypaste isn't running.
 - Only the person can tell a row they expected from one they did not.
 - On Windows, a requester in a job that lets nothing leave and ends its members can't start keypaste. The request is refused, saying so.
 - On Windows, a request during `keypaste uninstall` still starts a copy, since Windows' claim can't be looked at without taking it. The copy exits at once, and the request waits until the uninstall finishes or 45 seconds pass.
