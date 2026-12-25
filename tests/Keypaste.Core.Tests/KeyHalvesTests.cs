@@ -54,7 +54,50 @@ public sealed class KeyHalvesTests : IDisposable
         Assert.Equal(key.ReplaceLineEndings("\r\n") + "\r\n", taken);
         Assert.True(KeyHalves.TryPrivateKey($" \t\n  {key}  \n ", out taken, out _));
         Assert.Equal(key + "\n", taken);
-        Assert.True(KeyHalves.TryPrivateKey(key.Replace("\n", "  \n", StringComparison.Ordinal), out _, out _));
+        Assert.True(KeyHalves.TryPrivateKey($"{key}\n", out taken, out _));
+        Assert.Equal(key + "\n", taken);
+    }
+
+    /// <summary>Spaces around a line never belong to a key, and ssh-keygen and OpenSSL refuse one that has them.</summary>
+    [Theory]
+    [MemberData(nameof(DemoKeys.AllKinds), MemberType = typeof(DemoKeys))]
+    public void Spaces_around_a_key_s_lines_are_left_out(string kind)
+    {
+        var key = DemoKeys.Pem(kind);
+
+        foreach (var spaced in new[] { "    " + key.Replace("\n", "\n    ", StringComparison.Ordinal), key.Replace("\n", " \t\n", StringComparison.Ordinal), $"key: |\n\t{key.Replace("\n", "  \n\t", StringComparison.Ordinal)}  \n" })
+        {
+            Assert.True(KeyHalves.TryPrivateKey(spaced, out var taken, out _));
+            Assert.Equal(key + "\n", taken);
+            Assert.True(KeyHalves.TryPrivateKey(spaced.ReplaceLineEndings("\r\n"), out taken, out _));
+            Assert.Equal(key.ReplaceLineEndings("\r\n") + "\r\n", taken);
+        }
+    }
+
+    /// <summary>Keys ssh-keygen made, one with a passphrase and OpenSSL's older header lines: indented it refuses each, and what is taken it opens.</summary>
+    [Theory]
+    [InlineData("ed25519", "RFC4716", "")]
+    [InlineData("rsa", "PEM", "")]
+    [InlineData("rsa", "PEM", "a passphrase")]
+    public void Ssh_keygen_opens_what_is_taken_of_an_indented_key(string type, string format, string passphrase)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "ssh-keygen reads a key by a Unix path");
+        Assert.SkipUnless(File.Exists("/usr/bin/ssh-keygen"), "ssh-keygen is not installed");
+
+        var path = Path.Combine(_directory, "made");
+        Assert.True(ServedFilesTests.Ran("/usr/bin/ssh-keygen", ["-q", "-t", type, "-m", format, "-N", passphrase, "-C", string.Empty, "-f", path]).Succeeded);
+        var key = File.ReadAllText(path);
+        var opened = ServedFilesTests.Ran("/usr/bin/ssh-keygen", ["-y", "-P", passphrase, "-f", path]);
+        Assert.True(opened.Succeeded);
+        Assert.Equal(passphrase.Length > 0, key.Contains("Proc-Type: 4,ENCRYPTED", StringComparison.Ordinal));
+        var indented = "  " + key.Replace("\n", "\n  ", StringComparison.Ordinal);
+
+        File.WriteAllText(path, indented);
+        Assert.False(ServedFilesTests.Ran("/usr/bin/ssh-keygen", ["-y", "-P", passphrase, "-f", path]).Succeeded);
+
+        Assert.True(KeyHalves.TryPrivateKey(indented, out var taken, out _));
+        File.WriteAllText(path, taken);
+        Assert.Equal(opened, ServedFilesTests.Ran("/usr/bin/ssh-keygen", ["-y", "-P", passphrase, "-f", path]));
     }
 
     [Theory]
@@ -160,6 +203,7 @@ public sealed class KeyHalvesTests : IDisposable
         Assert.Equal(pem + "\n", KeyHalves.CertificatesOf(certificate.RawData, out heldKey));
         Assert.False(heldKey);
 
+        Assert.Equal(pem + "\n", KeyHalves.CertificatesOf(Encoding.UTF8.GetBytes($"  {pem.Replace("\n", " \n  ", StringComparison.Ordinal)}\n"), out _));
         Assert.Null(KeyHalves.CertificatesOf("hunter2"u8, out _));
         Assert.Null(KeyHalves.CertificatesOf([0, 1, 2, 255], out _));
     }

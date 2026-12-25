@@ -9,7 +9,7 @@ namespace Keypaste.Desktop.ViewModels.Items;
 internal sealed partial class EntryDetailViewModel
 {
     // The field whose key or certificate was replaced last.
-    private string? _replaced;
+    private (string Field, string Said)? _replaced;
 
     /// <summary>Whether a field's key or certificate can be replaced from its row.</summary>
     internal bool CanReplace(EntryFieldRow? row) =>
@@ -140,7 +140,7 @@ internal sealed partial class EntryDetailViewModel
         if (Bare(old) == Bare(value))
         {
             // A held key pastes again and again, and the notice of the first paste says it all while it stands.
-            var same = _replaced == row.Name && OffersUndo?.Invoke() == true ? null : $"{row.DisplayName} already holds that one, so nothing changed.";
+            var same = _replaced is { } last && last.Field == row.Name && OffersUndo?.Invoke(last.Said) == true ? null : $"{row.DisplayName} already holds that one, so nothing changed.";
             Report(string.Join(' ', new[] { same, unfit }.OfType<string>()) is { Length: > 0 } again ? again : null);
             return;
         }
@@ -166,9 +166,10 @@ internal sealed partial class EntryDetailViewModel
 
         if (replaced)
         {
-            _replaced = row.Name;
+            var replacement = held ? UseText.FieldReplaced(row.DisplayName) : UseText.FieldAdded(row.DisplayName);
+            _replaced = (row.Name, replacement);
             ListedFactsChanged?.Invoke(Name);
-            OfferUndo?.Invoke(held ? UseText.FieldReplaced(row.DisplayName) : UseText.FieldAdded(row.DisplayName), row.DisplayName, PutBackField(item), false);
+            OfferUndo?.Invoke(replacement, row.DisplayName, PutBackField(item), false);
             FieldRebuilt?.Invoke(row.Name);
             Report(string.Join(' ', new[] { unfit, leftOut }.OfType<string>()) is { Length: > 0 } said ? said : null);
         }

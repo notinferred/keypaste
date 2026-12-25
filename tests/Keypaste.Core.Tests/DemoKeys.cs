@@ -39,13 +39,16 @@ public static class DemoKeys
         ["Ed25519 in PKCS#8"] = new(() => Lines("PRIVATE KEY", [0x30, 0x2e, 2, 1, 0, 0x30, 5, 6, 3, 0x2b, 0x65, 0x70, 4, 0x22, 4, 0x20, .. _seed])),
         ["Ed25519, OpenSSH"] = new(() => OpenSshEd25519(locked: false)),
         ["Ed25519, OpenSSH, encrypted"] = new(() => OpenSshEd25519(locked: true)),
-        ["DSA"] = new(Dsa),
+        ["Ed25519, OpenSSH, as PuTTYgen pads it"] = new(() => OpenSshEd25519(locked: false, block: 16)),
+        ["DSA"] = new(() => Dsa(2039)),
     };
 
     // Good keys in a form whose numbers can't all be checked.
     private static readonly Dictionary<string, Lazy<string>> _unchecked = new(StringComparer.Ordinal)
     {
         ["RSA of three primes"] = new(RsaOfThree),
+        ["RSA, encrypted with RC2"] = new(() => OfRsa(OfRc2)),
+        ["DSA with a number no program makes"] = new(() => Dsa((BigInteger.One << 5000) + 1)),
         ["RSA without its primes"] = new(() => OfRsa(RsaWithoutPrimes)),
         ["EC without its public half"] = new(() => OfEc(ECCurve.NamedCurves.nistP256, ec => Ec(ec, key => key.WriteObjectIdentifier("1.2.840.10045.3.1.7"), []))),
         ["EC with a short public half"] = new(() => OfEc(ECCurve.NamedCurves.nistP256, ec => Ec(ec, key => key.WriteObjectIdentifier("1.2.840.10045.3.1.7"), Short(ec)))),
@@ -111,6 +114,49 @@ public static class DemoKeys
         return Lines("RSA PRIVATE KEY", locked).Replace("KEY-----\n", $"KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-256-CBC,{Convert.ToHexString(_salt)}\n\n", StringComparison.Ordinal);
     }
 
+    // RC2 keeps its settings as a sequence, where other ciphers keep only where they start.
+    private static string OfRc2(RSA rsa)
+    {
+        AsnWriter key = new(AsnEncodingRules.DER);
+
+        using (key.PushSequence())
+        {
+            using (key.PushSequence())
+            {
+                key.WriteObjectIdentifier("1.2.840.113549.1.5.13");
+
+                using (key.PushSequence())
+                {
+                    using (key.PushSequence())
+                    {
+                        key.WriteObjectIdentifier("1.2.840.113549.1.5.12");
+
+                        using (key.PushSequence())
+                        {
+                            key.WriteOctetString(_salt);
+                            key.WriteInteger(2048);
+                        }
+                    }
+
+                    using (key.PushSequence())
+                    {
+                        key.WriteObjectIdentifier("1.2.840.113549.3.2");
+
+                        using (key.PushSequence())
+                        {
+                            key.WriteInteger(58);
+                            key.WriteOctetString(_salt.AsSpan(0, 8));
+                        }
+                    }
+                }
+            }
+
+            key.WriteOctetString(rsa.ExportRSAPrivateKey());
+        }
+
+        return Lines("ENCRYPTED PRIVATE KEY", key.Encode());
+    }
+
     private static string OpenSshRsa(RSA rsa)
     {
         var numbers = rsa.ExportParameters(includePrivateParameters: true);
@@ -125,17 +171,17 @@ public static class DemoKeys
         return OpenSsh(open, [.. open, .. Written(Number(numbers.D))]);
     }
 
-    private static string OpenSshEd25519(bool locked)
+    private static string OpenSshEd25519(bool locked, int block = 8)
     {
         byte[] open = [.. Text("ssh-ed25519"), .. Written(_point)];
-        return OpenSsh(open, [.. open, .. Written([.. _seed, .. _point])], locked);
+        return OpenSsh(open, [.. open, .. Written([.. _seed, .. _point])], locked, block);
     }
 
-    private static string OpenSsh(byte[] open, byte[] own, bool locked = false)
+    private static string OpenSsh(byte[] open, byte[] own, bool locked = false, int block = 8)
     {
         List<byte> part = [1, 2, 3, 4, 1, 2, 3, 4, .. own, .. Text(string.Empty)];
 
-        for (byte next = 1; part.Count % (locked ? 16 : 8) != 0; next++)
+        for (byte next = 1; part.Count % (locked ? 16 : block) != 0; next++)
         {
             part.Add(next);
         }
@@ -145,9 +191,9 @@ public static class DemoKeys
     }
 
     // A group far too small to use, which is enough for its numbers to fit each other.
-    private static string Dsa()
+    private static string Dsa(BigInteger prime)
     {
-        BigInteger order = 1019, prime = 2039, generator = 4, secret = 777;
+        BigInteger order = 1019, generator = 4, secret = 777;
         AsnWriter key = new(AsnEncodingRules.DER);
 
         using (key.PushSequence())

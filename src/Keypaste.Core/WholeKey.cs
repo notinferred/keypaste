@@ -80,7 +80,7 @@ internal static class WholeKey
     // OpenSSL's older encrypted form (RFC 1421): lines that name the cipher, an empty line, then only encrypted bytes.
     private static bool IsLocked(string body)
     {
-        var lines = body.Trim().ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim()).ToList();
+        var lines = body.Trim().ReplaceLineEndings("\n").Split('\n').ToList();
         var gap = lines.IndexOf(string.Empty);
         var cipher = lines.Find(line => line.StartsWith("DEK-Info:", StringComparison.Ordinal));
 
@@ -120,10 +120,8 @@ internal static class WholeKey
         }
 
         var isDerived = IsSalted(derivation.ReadSequence());
-        var cipher = settings.ReadSequence();
-        _ = cipher.ReadObjectIdentifier();
-        var isBlocks = !cipher.TryReadPrimitiveOctetString(out var start) || (start.Length is 8 or 16 && locked.Length % start.Length == 0);
-        return isDerived && isBlocks && !settings.HasData;
+        _ = settings.ReadSequence().ReadObjectIdentifier();
+        return isDerived && !settings.HasData;
     }
 
     private static bool IsSalted(AsnReader settings) =>
@@ -222,7 +220,8 @@ internal static class WholeKey
         return version.IsZero && !key.HasData && FitDsa(p, q, g, y, x);
     }
 
-    private static bool FitDsa(BigInteger p, BigInteger q, BigInteger g, BigInteger y, BigInteger x) =>
+    // Numbers far beyond any real key's take seconds to compute on, so they are taken unchecked.
+    private static bool FitDsa(BigInteger p, BigInteger q, BigInteger g, BigInteger y, BigInteger x) => p.GetBitLength() > 4096 ||
         p > 2 && q > 1 && ((p - 1) % q).IsZero && g > 1 && g < p && BigInteger.ModPow(g, q, p).IsOne && x > 0 && x < q && y == BigInteger.ModPow(g, x, p);
 
     /// <summary>The curve's name, or empty when the key gives the curve's own numbers instead.</summary>
@@ -454,7 +453,7 @@ internal static class WholeKey
             fits &= padding[at] == at + 1;
         }
 
-        return fits && padding.Length < 8;
+        return fits;
     }
 
     private static BigInteger Number(ReadOnlySpan<byte> written) => new(written, isUnsigned: false, isBigEndian: true);
