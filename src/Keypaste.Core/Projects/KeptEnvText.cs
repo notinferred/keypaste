@@ -35,9 +35,6 @@ internal sealed class KeptEnvText
     /// <summary>Its variables' names in the file's order.</summary>
     internal IEnumerable<string> Names => _blocks.Where(block => block.Value is not null).Select(block => block.Name!);
 
-    /// <summary>How a variable's value is written, or null when the file doesn't hold it.</summary>
-    internal string? WrittenOf(string name) => Find(name)?.Written;
-
     /// <summary>Whether it holds a <c>kp://</c> reference, so it is a file of references and not of values.</summary>
     internal bool HoldsReferences => Values.Values.Any(value => value.StartsWith(KpReferences.Scheme, StringComparison.Ordinal));
 
@@ -137,14 +134,7 @@ internal sealed class KeptEnvText
                 {
                     placed.Add(name);
                     next.Add(Block.Assign(block.Prefix!, name, line.Value, written, tail, block.LineEnd(lineEnd)));
-                    continue;
                 }
-            }
-
-            // The variable goes, and a note beside it stays, since it is the person's.
-            if (tail.IndexOf('#', StringComparison.Ordinal) is >= 0 and var at)
-            {
-                next.Add(new Block(tail[at..] + block.LineEnd(lineEnd)));
             }
         }
 

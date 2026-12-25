@@ -36,6 +36,17 @@ internal sealed record KeptEnvMark(string Folder, string Name, KeptEnvPlace Chos
 
     /// <summary>The private keys the file has held, for each stage.</summary>
     public List<KeptEnvPrivateKey> PrivateKeys { get; init; } = [];
+
+    /// <summary>What the file holds once a write that has begun is done; the next look tells whether one that was stopped was.</summary>
+    public KeptEnvMark? Next { get; init; }
+
+    /// <summary>What it held before the last write, for as long as a program that had it open may still save over that.</summary>
+    public KeptEnvMark? Before { get; init; }
+
+    /// <summary>Whether a mark that was read lacks nothing.</summary>
+    internal static bool IsWhole(KeptEnvMark? mark) =>
+        mark is { Folder: not null, Name: not null, Chosen: { ProjectId: not null, StageId: not null }, Values: not null, Without: not null, PrivateKeys: not null }
+        && (mark.Next is null || IsWhole(mark.Next)) && (mark.Before is null || IsWhole(mark.Before));
 }
 
 /// <summary>A private key a file has held.</summary>
@@ -59,8 +70,7 @@ internal sealed class KeptEnvMarks(string path)
         {
             var file = new FileInfo(path);
             return file.Exists && file.Length <= _maximumBytes
-                ? [.. (JsonSerializer.Deserialize(System.IO.File.ReadAllBytes(path), KeptEnvJson.Default.ListKeptEnvMark) ?? [])
-                    .Where(mark => mark is { Folder: not null, Name: not null, Chosen: { ProjectId: not null, StageId: not null }, Values: not null, Without: not null, PrivateKeys: not null })] : [];
+                ? [.. (JsonSerializer.Deserialize(System.IO.File.ReadAllBytes(path), KeptEnvJson.Default.ListKeptEnvMark) ?? []).Where(KeptEnvMark.IsWhole)] : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -103,13 +113,24 @@ internal sealed class KeptEnvMarks(string path)
     }
 
     /// <summary>Whether another vault on this computer keeps a file that is still there, open or locked.</summary>
-    internal bool AnotherVaultKeeps(string folder)
+    internal bool AnotherVaultKeeps(string folder) =>
+        Others().SelectMany(other => other.Read()).Any(mark => string.Equals(mark.Folder, folder, PathIdentity.Comparison) && System.IO.File.Exists(Path.Combine(mark.Folder, mark.Name)));
+
+    /// <summary>Makes this vault the one that keeps a file, as when it was moved and its marks from before stayed under its earlier path.</summary>
+    internal void TakeOver(string folder, string name)
+    {
+        foreach (var other in Others().Where(other => other.Read().Exists(mark => string.Equals(mark.Folder, folder, PathIdentity.Comparison))).ToList())
+        {
+            other.Set(folder, name, null);
+        }
+    }
+
+    private IEnumerable<KeptEnvMarks> Others()
     {
         var directory = Path.GetDirectoryName(path)!;
-        return Directory.Exists(directory) && Directory.EnumerateFiles(directory, "*.json")
+        return !Directory.Exists(directory) ? [] : Directory.EnumerateFiles(directory, "*.json")
             .Where(file => !string.Equals(Path.GetFileName(file), Path.GetFileName(path), StringComparison.OrdinalIgnoreCase))
-            .SelectMany(file => new KeptEnvMarks(file).Read())
-            .Any(mark => string.Equals(mark.Folder, folder, PathIdentity.Comparison) && System.IO.File.Exists(Path.Combine(mark.Folder, mark.Name)));
+            .Select(file => new KeptEnvMarks(file));
     }
 
     /// <summary>The marks of <paramref name="home"/>'s files kept from this vault.</summary>

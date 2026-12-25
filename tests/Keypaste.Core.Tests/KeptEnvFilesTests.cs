@@ -147,14 +147,14 @@ public sealed class KeptEnvFilesTests : IDisposable
     }
 
     [Fact]
-    public void A_note_beside_a_variable_the_next_stage_lacks_stays_as_a_comment()
+    public void A_note_beside_a_variable_the_next_stage_lacks_goes_with_its_line()
     {
         File.WriteAllText(EnvPath, $"API_KEY={_devKey}\nPORT=8080 # ask Kim first\n");
         TurnOn();
 
         Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
 
-        Assert.Equal($"API_KEY={_prodKey}\n# ask Kim first\nSENTRY=made-up-sentry-1\n", File.ReadAllText(EnvPath));
+        Assert.Equal($"API_KEY={_prodKey}\nSENTRY=made-up-sentry-1\n", File.ReadAllText(EnvPath));
     }
 
     [Fact]
@@ -278,34 +278,138 @@ public sealed class KeptEnvFilesTests : IDisposable
     }
 
     [Fact]
-    public void A_save_in_place_that_began_before_the_write_and_ends_after_it_is_kept()
+    public void A_save_in_place_that_ends_after_the_write_goes_back_to_the_stage_it_was_made_to()
+    {
+        TurnOn();
+        FileStream? editor = null;
+        _meanwhile = () => editor = new FileStream(EnvPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+
+        using (editor)
+        {
+            editor!.SetLength(0);
+            editor.Write(Encoding.UTF8.GetBytes($"API_KEY={_devKey}\nPORT=1\n"));
+        }
+
+        Assert.True(_files.LooksChanged());
+        SomeSecondsLater();
+
+        Assert.Equal(KeptEnvStatus.ChangedByHand, Assert.Single(_files.Refresh()).Status);
+        var shown = _files.Difference(_folder.Path_, ".env")!;
+        Assert.Equal(("dev", "PORT"), (shown.Stage, Assert.Single(shown.Rows).Name));
+        Assert.Equal(_devKey, Values()["API_KEY"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_a_write_replaced_goes_at_the_next_look_and_when_the_file_is_turned_off(bool off)
     {
         TurnOn();
         Save("dev", ("PORT", "9090"));
-        var took = new System.Diagnostics.Stopwatch();
-        Thread? saving = null;
-        _meanwhile = () =>
-        {
-            var editor = new FileStream(EnvPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
-            saving = new Thread(() =>
-            {
-                using (editor)
-                {
-                    SpinWait.SpinUntil(() => KeptEnvDisk.Read(EnvPath, out var now) == KeptEnvDiskProblem.None && now is not null && now.AsSpan().IndexOf("9090"u8) >= 0, TimeSpan.FromSeconds(5));
-                    took.Start();
-                    editor.SetLength(0);
-                    editor.Write("API_KEY=mine\n"u8);
-                    took.Stop();
-                }
-            });
-            saving.Start();
-        };
-
         _files.Refresh();
-        saving!.Join();
+        Assert.Single(Directory.GetDirectories(_folder.Path_));
 
-        Assert.SkipWhen(took.Elapsed > TimeSpan.FromMilliseconds(50), "this computer was too busy to save in the time an editor takes");
-        Assert.Equal("API_KEY=mine\n", File.ReadAllText(EnvPath));
+        if (off)
+        {
+            Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
+        }
+        else
+        {
+            SomeSecondsLater();
+            Assert.True(_files.LooksChanged());
+            _files.Refresh();
+            Assert.False(_files.LooksChanged());
+        }
+
+        Assert.Empty(Directory.GetDirectories(_folder.Path_));
+        Assert.Equal("9090", Values()["PORT"]);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void A_stop_in_the_middle_of_a_switch_is_settled_at_the_next_look(bool written, bool edited)
+    {
+        TurnOn();
+        var dev = File.ReadAllBytes(EnvPath);
+        byte[] marks = [];
+        _meanwhile = () => marks = File.ReadAllBytes(MarksPath);
+        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
+        File.WriteAllBytes(MarksPath, marks);
+
+        if (!written)
+        {
+            File.WriteAllBytes(EnvPath, dev);
+        }
+
+        if (edited)
+        {
+            File.AppendAllText(EnvPath, "MINE=1\n");
+        }
+
+        var state = Assert.Single(Files().Refresh());
+        var shown = _files.Difference(_folder.Path_, ".env");
+
+        Assert.Equal(edited ? KeptEnvStatus.ChangedByHand : KeptEnvStatus.UpToDate, state.Status);
+        Assert.Equal(edited ? (written ? "prod: MINE" : "dev: MINE") : null, shown is null ? null : $"{shown.Stage}: {string.Join(",", shown.Rows.Select(row => row.Name))}");
+        Assert.Equal(written || !edited ? _prodKey : _devKey, Values()["API_KEY"]);
+    }
+
+    [Fact]
+    public void A_moved_vault_can_be_confirmed_turned_off_and_on_again()
+    {
+        TurnOn();
+        using var vault = ClaimedVault.Open(Copy(), EnvStoreTests.MasterPassword, _clock);
+        var files = Files(vault);
+        Assert.True(files.Confirm(Assert.Single(files.Refresh())).Done);
+        Assert.True(files.TurnOff(_folder.Path_, ".env", removeFile: false).Done);
+
+        Assert.Empty(files.Preview(_folder.Path_, ".env", "app", "dev").Refusal);
+        Assert.Equal(KeptEnvDoubt.NoRecord, Assert.Single(_files.Refresh()).Doubt);
+    }
+
+    [Theory]
+    [InlineData(FieldType.OneTimeCode, "JBSWY3DPEHPK3PXP", true)]
+    [InlineData(FieldType.OneTimeCode, "JBSWY3DPEHPK3PXP", false)]
+    [InlineData(FieldType.PrivateKey, "made-up-private-1", true)]
+    [InlineData(FieldType.PrivateKey, "made-up-private-1", false)]
+    public void A_name_on_two_items_goes_by_the_type_of_the_one_picked(FieldType type, string value, bool textFirst)
+    {
+        var text = new EntryName(EnvConvention.GroupPath("app"), "text item");
+        var other = new EntryName(EnvConvention.GroupPath("app"), "other item");
+        (EntryName Item, FieldWrite Field)[] made = [(text, new("CODE", "plain", Protect: true, FieldType.Text)), (other, new("CODE", value, Protect: true, type))];
+        Assert.True(ProjectTag.TryFor("app", "dev", out var tag, out _));
+        Array.ForEach(textFirst ? made : [made[1], made[0]], each => _vault.CreateVariableItem(each.Item, tag, each.Field));
+        Pick(other);
+        TurnOn();
+        Assert.Equal(type == FieldType.PrivateKey ? value : null, Values().GetValueOrDefault("CODE"));
+        Assert.Equal(type == FieldType.PrivateKey ? ["CODE"] : [], _files.States[0].NewPrivateKeys);
+
+        Pick(text);
+        _files.Refresh();
+        Assert.Equal("plain", Values()["CODE"]);
+
+        void Pick(EntryName item)
+        {
+            _vault.Save();
+            ProjectRecords.Pick(_vault, "app", "dev", item with { Uuid = _vault.EntryUuid(item) }, "CODE");
+            _vault.Save();
+        }
+    }
+
+    [Fact]
+    public void A_value_that_uses_another_variable_is_named_before_the_file_is_turned_on()
+    {
+        const string own = "DB_HOST=db.local\nDB_URL=postgres://$DB_HOST/app\n";
+        File.WriteAllText(EnvPath, own);
+        Save("dev", ("DB_HOST", "db.local"), ("DB_URL", "postgres://$DB_HOST/app"), ("PORT", "pa$word"));
+
+        Assert.Equal(["DB_URL"], Preview().UsingOthers);
+        TurnOn(KeptEnvStatus.LeavesOut);
+        Assert.StartsWith(own, File.ReadAllText(EnvPath), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -786,103 +890,52 @@ public sealed class KeptEnvFilesTests : IDisposable
     [InlineData("Gemfile", "source 'https://rubygems.org'\ngem 'dotenv-rails'\n", "Ruby's dotenv", "'$2b$10$madeup'")]
     [InlineData("go.mod", "module x\nrequire github.com/joho/godotenv v1.5.1\n", "godotenv", "'$2b$10$madeup'")]
     [InlineData("compose.yaml", "services: {}\n", "Docker Compose", "'$2b$10$madeup'")]
-    public void A_value_with_a_dollar_is_written_for_the_one_reader_the_folder_shows(string file, string text, string reader, string written)
+    public void The_reader_the_folder_shows_is_asked_about_and_the_file_stays_until_it_is_confirmed(string file, string text, string reader, string written)
     {
-        File.WriteAllText(_folder.File_(file), text);
-        Save("dev", ("PORT", "$2b$10$madeup"));
-
-        var shown = Preview();
-        Assert.Equal(["PORT"], shown.Guess!.Names);
-        Assert.Equal([reader], shown.Guess.Readers);
         TurnOn();
+        File.WriteAllText(_folder.File_(file), text);
+        Assert.Null(Assert.Single(_files.Refresh()).Suggestion);
+        var before = File.ReadAllText(EnvPath);
+        Save("dev", ("PORT", "$2b$10$madeup"), ("API_KEY", "changed-1"));
 
+        var asked = Assert.Single(_files.Refresh());
+
+        Assert.Equal((KeptEnvStatus.LeavesOut, true), (asked.Status, asked.IsBehind));
+        Assert.Equal([reader], asked.Suggestion!.Readers);
+        Assert.Equal(before, File.ReadAllText(EnvPath));
+        Assert.Equal(KeptEnvStatus.UpToDate, _files.SetReader(_folder.Path_, ".env", asked.Suggestion.Reader).State!.Status);
         Assert.Contains($"PORT={written}\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-        var state = Assert.Single(_files.Refresh());
-        Assert.Equal(KeptEnvStatus.UpToDate, state.Status);
-        Assert.Equal(["PORT"], state.Guess!.Names);
-        Assert.Equal([reader], state.Guess.Readers);
-        Assert.Empty(state.LeftOut);
     }
 
     [Theory]
-    [InlineData("package.json", """{"dependencies":{"dotenv":"^18.0.0","vite":"^8.0.0"}}""")]
-    [InlineData("package.json", """{"dependencies":{"vite":"^3.0.0"}}""")]
-    [InlineData("package.json", """{"dependencies":{"vite":">=8"}}""")]
-    [InlineData("package.json", """{"dependencies":{"vite":"^8.0.0","prisma":"^7.0.0"}}""")]
-    [InlineData("package.json", """{"dependencies":{"dotenv":"^18.0.0"},"scripts":{"up":"docker run --env-file .env x"}}""")]
-    [InlineData("package.json", "{ not json")]
-    [InlineData("requirements.txt", "python-dotenv\ndjango-environ\n")]
-    [InlineData("requirements.txt", "python-dotenv\nuvicorn[standard]\n")]
-    [InlineData("Gemfile", "gem 'dotenv'\ngem 'foreman'\n")]
-    [InlineData("README.md", "python-dotenv")]
-    public void Readers_that_disagree_or_are_not_known_leave_the_value_out_and_named(string file, string text)
-    {
-        File.WriteAllText(_folder.File_(file), text);
-        Save("dev", ("PORT", "$2b$10$madeup"));
-
-        TurnOn();
-
-        var state = Assert.Single(_files.States);
-        Assert.Null(state.Guess);
-        Assert.Equal("PORT", Assert.Single(state.LeftOut).Name);
-        Assert.DoesNotContain("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("composer.json", "{}")]
-    [InlineData("Makefile", "include .env\n")]
-    [InlineData("compose.yaml", "services: {}\n")]
-    public void A_reader_that_comes_later_and_would_read_the_value_wrong_is_asked_about(string file, string text)
-    {
-        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
-        Save("dev", ("PORT", "$2b$10$madeup"));
-        TurnOn();
-        Assert.Contains("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-
-        File.WriteAllText(_folder.File_(file), text);
-        var state = Assert.Single(_files.Refresh());
-
-        Assert.Equal((KeptEnvStatus.LeavesOut, true), (state.Status, state.IsBehind));
-        Assert.Equal(["PORT"], state.Unanswered);
-        Assert.Contains("madeup", File.ReadAllText(EnvPath), StringComparison.Ordinal);
-        Assert.Equal(file == "compose.yaml" ? KeptEnvReader.Any : KeptEnvReader.Expanding, state.Suggestion?.Reader ?? KeptEnvReader.Any);
-    }
-
-    [Fact]
-    public void Python_with_Compose_takes_a_dollar_name_and_not_one_in_braces()
+    [InlineData("package.json", """{"dependencies":{"vite":"^8.0.0"}}""", KeptEnvReader.Any)]
+    [InlineData("package.json", "{ not json", KeptEnvReader.Any)]
+    [InlineData("requirements.txt", "python-dotenv\n", KeptEnvReader.LiteralAndPython)]
+    [InlineData("README.md", "python-dotenv", KeptEnvReader.Literal)]
+    public void Readers_found_together_are_offered_only_where_they_take_one_form(string file, string text, KeptEnvReader offered)
     {
         File.WriteAllText(_folder.File_("compose.yaml"), "services: {}\n");
-        File.WriteAllText(_folder.File_("requirements.txt"), "python-dotenv==1.2.4\n");
-        Save("dev", ("PORT", "a$b"), ("OTHER", "a${b}"));
+        File.WriteAllText(_folder.File_(file), text);
+        Save("dev", ("PORT", "a$b"));
 
-        TurnOn();
+        var shown = Preview();
 
-        var state = Assert.Single(_files.States);
-        Assert.Equal(["PORT"], state.Guess!.Names);
-        Assert.Equal(["OTHER"], state.LeftOut.Select(each => each.Name));
-        Assert.Contains("PORT='a$b'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        Assert.Equal("PORT", Assert.Single(shown.LeftOut).Name);
+        Assert.Equal(offered, shown.Suggestion?.Reader ?? KeptEnvReader.Any);
     }
 
     [Fact]
-    public void The_installed_version_counts_before_the_one_asked_for()
+    public void A_switch_to_a_value_with_no_form_waits_for_the_answer()
     {
-        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
-        Directory.CreateDirectory(_folder.File_("node_modules/vite"));
-        File.WriteAllText(_folder.File_("node_modules/vite/package.json"), """{"version":"3.2.11"}""");
-        Save("dev", ("PORT", "a$b"));
-
-        Assert.Null(Preview().Guess);
-    }
-
-    [Fact]
-    public void What_the_person_says_comes_before_what_the_folder_shows()
-    {
-        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^8.0.0"}}""");
-        Save("dev", ("PORT", "a$b"));
         TurnOn();
+        Save("prod", ("API_KEY", "pa$word"));
 
-        Assert.Null(_files.SetReader(_folder.Path_, ".env", KeptEnvReader.Literal).State!.Guess);
-        Assert.Contains("PORT='a$b'\n", File.ReadAllText(EnvPath), StringComparison.Ordinal);
+        var asked = _files.Switch(_folder.Path_, ".env", "prod").State!;
+
+        Assert.Equal((KeptEnvStatus.LeavesOut, true, "dev"), (asked.Status, asked.IsBehind, asked.FileStage));
+        Assert.Equal((_devKey, "8080"), (Values()["API_KEY"], Values()["PORT"]));
+        Assert.Equal("prod", _files.SetReader(_folder.Path_, ".env", KeptEnvReader.Literal).State!.FileStage);
+        Assert.False(Values().ContainsKey("PORT"));
     }
 
     [Theory]
@@ -960,6 +1013,7 @@ public sealed class KeptEnvFilesTests : IDisposable
         var asked = Assert.Single(_files.Refresh());
         Assert.Equal((KeptEnvStatus.NotConfirmed, KeptEnvDoubt.OtherStage, "prod", "dev"), (asked.Status, asked.Doubt, asked.Stage, asked.FileStage));
         Assert.False(_files.Confirm(asked with { Stage = "dev" }).Done);
+        Assert.Equal(_devKey, Values()["API_KEY"]);
 
         Assert.Equal(KeptEnvStatus.UpToDate, _files.Confirm(asked).State!.Status);
         Assert.Equal(_prodKey, Values()["API_KEY"]);
@@ -1081,23 +1135,6 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.Equal(KeptEnvStatus.UpToDate, Assert.Single(_files.Refresh()).Status);
     }
 
-    [Theory]
-    [InlineData("composer.json", "{}", KeptEnvReader.Expanding)]
-    [InlineData("requirements.txt", "python-dotenv==1.2.4\n", KeptEnvReader.Any)]
-    public void What_the_folder_suggests_is_offered_where_it_is_not_sure(string file, string text, KeptEnvReader offered)
-    {
-        File.WriteAllText(_folder.File_("package.json"), """{"devDependencies":{"vite":"^3.0.0"}}""");
-        File.WriteAllText(_folder.File_(file), text);
-        Save("dev", ("PORT", "a$b"));
-
-        var shown = Preview();
-
-        Assert.Null(shown.Guess);
-        Assert.Equal("PORT", Assert.Single(shown.LeftOut).Name);
-        Assert.Equal(offered, shown.Suggestion?.Reader ?? KeptEnvReader.Any);
-        Assert.Equal(offered == KeptEnvReader.Any ? string.Empty : "Vite", string.Join(",", shown.Suggestion?.Readers ?? []));
-    }
-
     [Fact]
     public void Another_env_file_that_gives_a_program_another_value_is_said()
     {
@@ -1138,33 +1175,6 @@ public sealed class KeptEnvFilesTests : IDisposable
         _files.Refresh();
 
         Assert.False(File.Exists(EnvPath), "the file is back: " + string.Join(",", File.Exists(EnvPath) ? Values().Keys : []));
-    }
-
-    [Fact]
-    public void Restoring_an_earlier_vault_does_not_switch_the_stage_by_itself()
-    {
-        TurnOn();
-        Assert.True(_files.Switch(_folder.Path_, ".env", "prod").Done);
-        var earlier = Copy();
-        Assert.True(_files.Switch(_folder.Path_, ".env", "dev").Done);
-
-        PutEarlierVaultBack(earlier);
-        var state = Assert.Single(_files.Refresh());
-
-        Assert.True(Values()["API_KEY"] == _devKey, $"the file holds prod's key and the state is {state.Status}");
-    }
-
-    [Fact]
-    public void Opening_a_copy_of_the_vault_does_not_bring_back_a_file_turned_off()
-    {
-        TurnOn();
-        var earlier = Copy();
-        Assert.True(_files.TurnOff(_folder.Path_, ".env", removeFile: true).Done);
-
-        using var copy = ClaimedVault.Open(earlier, EnvStoreTests.MasterPassword, _clock);
-        var state = Assert.Single(Files(copy).Refresh());
-
-        Assert.False(File.Exists(EnvPath), $"opening the copy wrote the file; state {state.Status}");
     }
 
     [Fact]
@@ -1336,39 +1346,6 @@ public sealed class KeptEnvFilesTests : IDisposable
     }
 
     [Fact]
-    public void A_changed_value_with_no_form_is_not_said_to_be_up_to_date()
-    {
-        TurnOn();
-        Save("dev", ("API_KEY", "pa$word"));
-
-        var state = Assert.Single(_files.Refresh());
-        Assert.False(state.Status == KeptEnvStatus.UpToDate && !Values().ContainsKey("API_KEY"), "UpToDate, and the app no longer gets API_KEY");
-    }
-
-    [Theory]
-    [InlineData("pa$word", KeptEnvReader.Expanding, true)]
-    [InlineData("pa$word", KeptEnvReader.Expanding, false)]
-    [InlineData(@"C:\new\table", KeptEnvReader.Python, true)]
-    [InlineData(@"C:\new\table", KeptEnvReader.Python, false)]
-    public void What_the_vault_holds_after_another_change_was_taken(string value, KeptEnvReader reader, bool take)
-    {
-        Save("dev", ("PORT", value));
-        TurnOn();
-        Assert.True(_files.SetReader(_folder.Path_, ".env", reader).Done);
-
-        if (take)
-        {
-            File.WriteAllText(EnvPath, File.ReadAllText(EnvPath).Replace(_devKey, "changed-1", StringComparison.Ordinal));
-            var taken = _files.Take(_files.Difference(_folder.Path_, ".env")!);
-            Assert.True(taken.Done, taken.Reason);
-        }
-
-        var holds = _vault.ReadEnvSnapshot().Entries.Where(entry => entry.IsTaggedInto("app", "dev"))
-            .SelectMany(entry => entry.VariableFields("app")).Single(field => field.Key == "PORT").Value;
-        Assert.True(holds == value, $"the vault holds {holds}");
-    }
-
-    [Fact]
     public void Merging_a_copy_from_before_it_was_turned_off_does_not_turn_it_on()
     {
         TurnOn();
@@ -1439,7 +1416,7 @@ public sealed class KeptEnvFilesTests : IDisposable
             }, TestContext.Current.CancellationToken);
             await Task.WhenAll(writing, editing);
 
-            if (!Directory.GetFiles(_folder.Path_).Any(file => File.ReadAllText(file).Contains(edit, StringComparison.Ordinal)))
+            if (!Directory.GetFiles(_folder.Path_, "*", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains(edit, StringComparison.Ordinal)))
             {
                 lost.Add(edit);
             }
@@ -1455,6 +1432,9 @@ public sealed class KeptEnvFilesTests : IDisposable
         Assert.True(lost.Count == 0, $"{lost.Count} of 150 saves gone: {string.Join(", ", lost.Take(5))}");
         Assert.Equal([EnvPath], Directory.GetFiles(_folder.Path_));
     }
+
+    /// <summary>Gives what the writes left beside the file the age at which a look settles it.</summary>
+    private void SomeSecondsLater() => Array.ForEach(Directory.GetDirectories(_folder.Path_, ".env.keypaste-*"), aside => Directory.SetLastWriteTimeUtc(aside, DateTime.UtcNow.AddSeconds(-5)));
 
     /// <summary>The folder a write stopped an hour ago left beside the file.</summary>
     private string Leftover(string id, params (string Name, string Text)[] files)

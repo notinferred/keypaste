@@ -2,10 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Keypaste.Core.Projects;
 
-/// <summary>What reads a folder's <c>.env</c>, where the person or the folder says, since the programs that read one disagree about <c>$</c> and <c>\</c>.</summary>
+/// <summary>What reads a folder's <c>.env</c>, where the person says, since the programs that read one disagree about <c>$</c> and <c>\</c>.</summary>
 public enum KeptEnvReader
 {
-    /// <summary>Neither the person nor the folder says, so only a form every reader takes alike is written.</summary>
+    /// <summary>The person hasn't said, so only a form every reader takes alike is written.</summary>
     Any = 0,
 
     /// <summary>One that takes <c>$</c> in single quotes as it is: dotenv, <c>node --env-file</c>, Ruby's dotenv, godotenv, Docker Compose or a shell.</summary>

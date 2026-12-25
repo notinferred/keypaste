@@ -47,10 +47,8 @@ internal sealed class KeptEnvValues
     /// <returns>What the file holds.</returns>
     internal static KeptEnvValues Of(EnvSnapshot all, EnvSnapshot snapshot, string project, string stage, DateTimeOffset now)
     {
-        var members = EnvResolution.Members(snapshot, project, stage, out _, files: true);
-        var privateKeys = members.Where(IsPrivateKey).Select(member => member.Key).ToHashSet(StringComparer.Ordinal);
+        var members = Picked(snapshot, project, stage);
         snapshot = snapshot with { Entries = [.. snapshot.Entries.Select(WithPrivateKeys)] };
-        members = EnvResolution.Members(snapshot, project, stage, out _, files: true);
         var names = members.Select(member => member.Key).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
         List<KeptEnvValue> values = [];
         List<KeptEnvLeftOut> leftOut =
@@ -67,17 +65,19 @@ internal sealed class KeptEnvValues
                 continue;
             }
 
-            var member = members.First(each => string.Equals(each.Key, name, StringComparison.Ordinal));
+            var holders = members.FindAll(each => string.Equals(each.Key, name, StringComparison.Ordinal));
+            var member = holders[0];
             var followed = member.Entry.References.GetValueOrDefault(member.Field);
             var type = followed?.Type ?? member.Entry.TypeOf(member.Field);
 
-            if (member.IsFile || FieldTypes.Of(type).Release == ReleaseForm.CurrentCode)
+            // Several that differ and nobody picked from are refused below, whatever their types.
+            if (holders.Count == 1 && (member.IsFile || FieldTypes.Of(type).Release == ReleaseForm.CurrentCode))
             {
                 leftOut.Add(new KeptEnvLeftOut(name, member.IsFile ? File : OneTimeCode));
                 continue;
             }
 
-            if (followed is null && members.TrueForAll(each => each.Value.Length == 0 || !string.Equals(each.Key, name, StringComparison.Ordinal)))
+            if (followed is null && holders.Count == 1 && member.Value.Length == 0)
             {
                 values.Add(new KeptEnvValue(name, string.Empty, IsSecret: false) { IsUnfilled = true });
                 continue;
@@ -87,7 +87,7 @@ internal sealed class KeptEnvValues
 
             if (resolved.VariableOf(name) is { } variable && resolved.Outcome == EnvOutcome.Resolved)
             {
-                values.Add(new KeptEnvValue(name, variable.Value, FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown && FieldTypeGuesser.ShowsSecret(name, variable.Value)) { IsPrivateKey = privateKeys.Contains(name) });
+                values.Add(new KeptEnvValue(name, variable.Value, FieldTypes.Of(type).Group != FieldMenuGroup.CanBeShown && FieldTypeGuesser.ShowsSecret(name, variable.Value)) { IsPrivateKey = type == FieldType.PrivateKey });
                 continue;
             }
 
@@ -106,8 +106,9 @@ internal sealed class KeptEnvValues
         return new KeptEnvValues(values, leftOut, new SortedSet<string>(elsewhere.Concat(unfilled), StringComparer.Ordinal));
     }
 
-    private static bool IsPrivateKey(EnvMember member) =>
-        (member.Entry.References.GetValueOrDefault(member.Field)?.Type ?? member.Entry.TypeOf(member.Field)) == FieldType.PrivateKey;
+    /// <summary>A stage's variables, each from the item that is used where several hold it.</summary>
+    internal static List<EnvMember> Picked(EnvSnapshot snapshot, string project, string stage) =>
+        EnvResolution.Settle(snapshot, project, stage, EnvResolution.Members(snapshot, project, stage, out _, files: true), [], []);
 
     /// <summary>The entry with its private keys as secrets, since this file alone holds them as they are, by every other rule for a value.</summary>
     private static EnvEntry WithPrivateKeys(EnvEntry entry) => entry with

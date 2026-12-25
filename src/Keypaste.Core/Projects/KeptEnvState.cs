@@ -79,7 +79,7 @@ public enum KeptEnvDoubt
     OtherFolder = 3,
 }
 
-/// <summary>What the folder's files suggest reads the file, where that isn't sure enough to go by.</summary>
+/// <summary>What the folder's files suggest reads the file, for the person to confirm.</summary>
 /// <param name="Reader">The reader to set (<see cref="KeptEnvFiles.SetReader"/>).</param>
 /// <param name="Readers">The programs found, such as Vite.</param>
 public sealed record KeptEnvSuggestion(KeptEnvReader Reader, IReadOnlyList<string> Readers);
@@ -88,11 +88,6 @@ public sealed record KeptEnvSuggestion(KeptEnvReader Reader, IReadOnlyList<strin
 /// <param name="File">Its name.</param>
 /// <param name="Names">The variables it gives another value than this file does.</param>
 public sealed record KeptEnvOverride(string File, IReadOnlyList<string> Names);
-
-/// <summary>Variables no form suits everywhere, written for the programs the folder's own files name. Another program may read them differently.</summary>
-/// <param name="Readers">The programs, such as Vite.</param>
-/// <param name="Names">The variables.</param>
-public sealed record KeptEnvGuess(IReadOnlyList<string> Readers, IReadOnlyList<string> Names);
 
 /// <summary>How one folder's file stands, for a screen to show. Never holds a value.</summary>
 /// <param name="Folder">The folder, by its canonical path.</param>
@@ -116,9 +111,6 @@ public sealed record KeptEnvState(string Folder, string Name, string? Project, s
 
     /// <summary>What to offer the person as what reads the file, when a variable is left out that it would give a form; otherwise null.</summary>
     public KeptEnvSuggestion? Suggestion { get; init; }
-
-    /// <summary>What the folder's own files say reads it and which variables were written for that, or null when none needed it or the person said.</summary>
-    public KeptEnvGuess? Guess { get; init; }
 
     /// <summary>How many variables it holds.</summary>
     public int Count { get; init; }
@@ -185,8 +177,11 @@ public sealed record KeptEnvPreview(string Folder, string Name, string Project, 
     /// <summary>Whether the stage is a protected one, such as prod.</summary>
     public bool IsProtectedStage { get; init; }
 
-    /// <summary>What the folder's own files say reads it and which variables will be written for that, or null when none needs it.</summary>
-    public KeptEnvGuess? Guess { get; init; }
+    /// <summary>
+    /// The stage's variables whose value uses another of them, such as <c>$DB_HOST</c> in an address. The folder's own line stays as it
+    /// is, but one keypaste writes, as after a switch, says the value as plain text, so a program such as Vite no longer fills it in.
+    /// </summary>
+    public IReadOnlyList<string> UsingOthers { get; init; } = [];
 
     /// <summary>The variables the file will hold.</summary>
     public IReadOnlyList<string> Names { get; init; } = [];

@@ -51,10 +51,13 @@ internal static class KeptEnvDisk
     private const string _part = "part";
     private const string _next = "next";
     private const string _before = "before";
+    private const string _replaced = "replaced";
     private const int _exchanges = 20;
 
-    private static readonly TimeSpan _writersTime = TimeSpan.FromMilliseconds(100);
-    private static readonly TimeSpan _leftoverAge = TimeSpan.FromMinutes(1);
+    /// <summary>How long a program that had the file open is given to finish its save.</summary>
+    private static readonly TimeSpan _saveTime = TimeSpan.FromSeconds(2);
+
+    private static readonly DateTime _untouched = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>Finds the file itself, following a link that stays in the folder.</summary>
     /// <param name="folder">The folder's canonical path.</param>
@@ -177,9 +180,8 @@ internal static class KeptEnvDisk
 
             File.Replace(staged, path, before, ignoreMetadataErrors: true);
 
-            if (StaysAs(before, expected))
+            if (Kept(before, expected))
             {
-                File.Delete(before);
                 return KeptEnvDiskProblem.None;
             }
 
@@ -194,7 +196,7 @@ internal static class KeptEnvDisk
         }
         finally
         {
-            Clear(aside, file => Path.GetFileName(file) != _before && (Holds(file, expected) || Holds(file, contents) || Path.GetFileName(file) == _part));
+            Clear(aside, file => Path.GetFileName(file) is not (_before or _replaced) && (Holds(file, expected) || Holds(file, contents) || Path.GetFileName(file) == _part));
         }
     }
 
@@ -205,7 +207,7 @@ internal static class KeptEnvDisk
     [UnsupportedOSPlatform("windows")]
     private static KeptEnvDiskProblem Settle(string staged, string path, byte[] expected, byte[] contents)
     {
-        if (StaysAs(staged, expected))
+        if (Kept(staged, expected))
         {
             return KeptEnvDiskProblem.None;
         }
@@ -285,23 +287,47 @@ internal static class KeptEnvDisk
         }
     }
 
-    /// <summary>Settles what a keypaste that was stopped mid-write left beside the file: the file itself goes back where it is missing, and copies of keypaste's go.</summary>
+    /// <summary>
+    /// Settles what earlier writes left beside the file. What the last one replaced goes back where a program that had it open saved it
+    /// since; the file itself goes back where a write was stopped and it is missing; and copies of keypaste's go.
+    /// </summary>
     /// <param name="path">The file.</param>
-    /// <param name="isKeypastes">Whether a copy holds only what keypaste wrote or the vault has; one that doesn't is somebody's edit, and stays.</param>
-    internal static void ClearLeftovers(string path, Func<byte[], bool> isKeypastes)
+    /// <param name="now">Whether to settle also what a program may still be saving, as when nobody looks again.</param>
+    /// <param name="isWritten">Whether bytes are what keypaste last wrote.</param>
+    /// <param name="isKeypastes">Whether a copy is one keypaste wrote or replaced; one that doesn't is somebody's edit, and stays.</param>
+    /// <param name="wentBack">Whether somebody's save went back in the file's place.</param>
+    /// <returns>Whether all of it was settled.</returns>
+    internal static bool ClearLeftovers(string path, bool now, Func<byte[], bool> isWritten, Func<byte[], bool> isKeypastes, out bool wentBack)
     {
+        wentBack = false;
+
         try
         {
-            foreach (var aside in Directory.EnumerateDirectories(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*").Where(aside => DateTime.UtcNow - Directory.GetLastWriteTimeUtc(aside) > _leftoverAge))
+            var asides = Directory.GetDirectories(Path.GetDirectoryName(path)!, Path.GetFileName(path) + _mark + "*").OrderByDescending(Directory.GetLastWriteTimeUtc).ToList();
+            var settled = now ? asides : asides.FindAll(aside => DateTime.UtcNow - Directory.GetLastWriteTimeUtc(aside) > _saveTime);
+
+            foreach (var aside in settled)
             {
+                var replaced = Path.Combine(aside, _replaced);
+
+                if (aside == asides[0] && File.Exists(replaced) && !IsUntouched(replaced) && Read(path, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && isWritten(bytes))
+                {
+                    File.Move(replaced, path, overwrite: true);
+                    wentBack = true;
+                }
+
                 PutBack(Path.Combine(aside, _before), path);
-                Clear(aside, file => Path.GetFileName(file) == _part || (Read(file, out var bytes) == KeptEnvDiskProblem.None && bytes is not null && isKeypastes(bytes)));
+                Clear(aside, file => Path.GetFileName(file) == _part || IsUntouched(file) || (Read(file, out var copy) == KeptEnvDiskProblem.None && copy is not null && isKeypastes(copy)));
             }
+
+            return settled.Count == asides.Count;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The next pass looks again.
+            return false;
         }
+
+        static bool IsUntouched(string file) => File.GetLastWriteTimeUtc(file) == _untouched;
     }
 
     /// <summary>Gives a set-aside file its name back where nothing has taken it, as after a replacement Windows stopped halfway.</summary>
@@ -389,16 +415,22 @@ internal static class KeptEnvDisk
         }
     }
 
-    /// <summary>Whether the file that came out still holds <paramref name="expected"/> once a program that had it open to save in place has had time to write.</summary>
-    private static bool StaysAs(string path, byte[] expected)
+    /// <summary>
+    /// Keeps the file that came out until <see cref="ClearLeftovers"/>, with a time of its own, so that a save by a program that still has
+    /// it open shows; false where somebody saved it before that.
+    /// </summary>
+    private static bool Kept(string file, byte[] expected)
     {
-        if (!Holds(path, expected))
+        File.SetLastWriteTimeUtc(file, _untouched);
+
+        if (Holds(file, expected))
         {
-            return false;
+            File.Move(file, Path.Combine(Path.GetDirectoryName(file)!, _replaced));
+            return true;
         }
 
-        Thread.Sleep(_writersTime);
-        return Holds(path, expected);
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
+        return false;
     }
 
     private static bool Holds(string path, byte[]? expected) =>
