@@ -23,9 +23,6 @@
   <Style Selector="Border.claim.agent">
     <Setter Property="BorderBrush" Value="{DynamicResource KpAgentLine}" />
   </Style>
-  <Style Selector=".at-top Border.claim">
-    <Setter Property="Margin" Value="{StaticResource KpCardShadowRoomAtTop}" />
-  </Style>
   <Style Selector=".opaque Border.claim">
     <Setter Property="Margin" Value="0" />
     <Setter Property="CornerRadius" Value="0" />

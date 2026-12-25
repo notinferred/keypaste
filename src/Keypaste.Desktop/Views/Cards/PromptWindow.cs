@@ -5,7 +5,6 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Keypaste.Desktop.Prompts;
 using Keypaste.Desktop.Theme.Tokens;
 using Keypaste.Desktop.ViewModels.Cards;
 using Keypaste.Desktop.ViewModels.Shell;
@@ -49,7 +48,6 @@ internal abstract class PromptWindow : Window
         OpensOn = ScreenItOpensOn;
         StartMove = BeginMoveDrag;
         Classes.Add(Class);
-        Classes.Set("at-top", !CardPlacement.AtBottom);
 
         // A security prompt keeps its layout under every culture, as ReadingDirection also holds for its text; its copy stays in English.
         FlowDirection = FlowDirection.LeftToRight;
@@ -223,7 +221,7 @@ internal abstract class PromptWindow : Window
             frame.AddNotice(new CaptureWarningView
             {
                 DataContext = warning,
-                // A card at the bottom edge can place its shadow band outside the working area.
+                // A card dragged to the bottom edge can have its shadow band outside the working area.
                 Margin = new Thickness(0, 0, 0, ShadowRoom.Bottom),
             });
         }
