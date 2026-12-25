@@ -158,11 +158,12 @@ public sealed class ProjectMemberships
     {
         ArgumentNullException.ThrowIfNull(item);
 
-        if (!_items.Value.TryGetValue(item, out var held))
-        {
-            return [];
-        }
+        return _items.Value.TryGetValue(item, out var held) ? PlacesOf(held) : [];
+    }
 
+    /// <summary>The same for one item as it was read, since another app can leave two with one UUID.</summary>
+    internal IReadOnlyList<ProjectItemPlace> PlacesOf(IdentifiedItem held)
+    {
         Dictionary<(string Project, string Stage), ProjectItemPlace> found = [];
 
         foreach (var link in held.EveryLink)

@@ -38,6 +38,7 @@ internal sealed class ProjectPlaces
     private readonly Dictionary<string, (ProjectPlace Project, StagePlace Stage)> _stages = new(StringComparer.Ordinal);
     private readonly ILookup<string, string> _followed;
     private readonly HashSet<string> _known;
+    private readonly HashSet<string> _deleted;
 
     internal ProjectPlaces(IReadOnlyList<ProjectRecord> records)
     {
@@ -53,16 +54,16 @@ internal sealed class ProjectPlaces
         }
 
         var earlier = records.SelectMany(record => record.Earlier).Distinct().ToList();
-        var deleted = earlier.Where(alias => alias.Is.Length == 0).Select(alias => KeyOf(alias.Id)).ToHashSet(StringComparer.Ordinal);
+        _deleted = earlier.Where(alias => alias.Is.Length == 0).Select(alias => KeyOf(alias.Id)).ToHashSet(StringComparer.Ordinal);
         _followed = earlier.Where(alias => alias.Is.Length > 0).ToLookup(alias => KeyOf(alias.Id), alias => KeyOf(alias.Is), StringComparer.Ordinal);
 
         foreach (var group in records.GroupBy(record => KeyOf(record.Id), StringComparer.Ordinal))
         {
-            var live = !deleted.Contains(group.Key);
+            var live = !_deleted.Contains(group.Key);
             List<StagePlace> stages =
             [
                 .. group.SelectMany(record => record.Stages).GroupBy(stage => KeyOf(stage.Id), StringComparer.Ordinal)
-                    .Select(stage => new StagePlace(stage.Key, stage.First().Id, [.. stage.Select(each => each.Name).Distinct(StringComparer.Ordinal)], live && !deleted.Contains(stage.Key))),
+                    .Select(stage => new StagePlace(stage.Key, stage.First().Id, [.. stage.Select(each => each.Name).Distinct(StringComparer.Ordinal)], live && !_deleted.Contains(stage.Key))),
             ];
             ProjectPlace project = new(group.Key, [.. group], stages, live);
             _byKey.Add(group.Key, project);
@@ -97,6 +98,9 @@ internal sealed class ProjectPlaces
 
     /// <summary>Whether a record holds the ID, as a project's, a stage's, or another or earlier one of either.</summary>
     internal bool Knows(string id) => _known.Contains(id);
+
+    /// <summary>Whether a project or stage was itself deleted, by its key; a stage of a deleted project only when it went first.</summary>
+    internal bool IsDeleted(string key) => _deleted.Contains(key);
 
     /// <summary>The project a key leads to, or null when no record holds it.</summary>
     internal ProjectPlace? Find(string key) => _byKey.GetValueOrDefault(key);

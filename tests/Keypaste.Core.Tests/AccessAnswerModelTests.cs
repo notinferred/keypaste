@@ -26,6 +26,13 @@ public sealed class AccessAnswerModelTests
         new(_items[6], new EntryName("services", "seven"), ["env:cafe\u0301", "env:Shop:live"], []),
     ];
 
+    private static readonly string[] _projects = ["shop", "Shop", "caf\u00e9", "cafe\u0301"];
+    private static readonly string[] _stages = ["dev", "prod", "prod-eu", "Prod", "live"];
+
+    private static string ProjectId(string name) => $"project{Array.IndexOf(_projects, name)}";
+
+    private static string StageId(string project, string stage) => $"stage{Array.IndexOf(_projects, project)}{Array.IndexOf(_stages, stage)}";
+
     private sealed record Asked(Who Who, AccessActions Action, string Item, string Field, RuledType Kind, KeyStage? AskedIn, MappedItem In);
 
     private static AccessRule Decide(LinkedAccess access, Asked request) =>
@@ -51,10 +58,8 @@ public sealed class AccessAnswerModelTests
         var (count, stricter) = (0, 0);
         HashSet<AccessRule> given = [];
         var stricterExample = string.Empty;
-        string[] projects = ["shop", "Shop", "caf\u00e9", "cafe\u0301"];
-        string[] stages = ["dev", "prod", "prod-eu", "Prod", "live"];
-        var records = projects.Select((name, at) => new ProjectRecord($"project{at}", name, [.. stages.Select((stage, number) => new ProjectStageId($"stage{at}{number}", stage))], [])).ToList();
-        var map = new AccessMap(_vault, records, _held, new HashSet<string> { _outer, _inner });
+        var records = _projects.Select(name => new ProjectRecord(ProjectId(name), name, [.. _stages.Select(stage => new ProjectStageId(StageId(name, stage), stage))], [])).ToList();
+        var map = AccessMaps.Of(_vault, records, _held, _outer, _inner);
 
         for (var round = 0; round < 1500; round++)
         {
@@ -109,17 +114,16 @@ public sealed class AccessAnswerModelTests
 
     private static AccessSentence Any(Random random, string id)
     {
-        string?[] projects = ["shop", "Shop", "caf\u00e9", "cafe\u0301"];
         AccessPlace place = random.Next(10) switch
         {
             0 => AccessPlace.Everywhere,
             1 => new() { Vault = _vault },
-            2 or 3 => new() { Vault = _vault, Project = projects[random.Next(4)] },
-            4 => new() { Vault = _vault, Project = "shop", Stage = random.Next(3) switch { 0 => "dev", 1 => "prod", _ => "prod-eu" } },
+            2 or 3 => new() { Vault = _vault, Project = ProjectId(_projects[random.Next(4)]) },
+            4 => new() { Vault = _vault, Project = ProjectId("shop"), Stage = StageId("shop", random.Next(3) switch { 0 => "dev", 1 => "prod", _ => "prod-eu" }) },
             5 => new() { Stages = (StageKind)random.Next(3) },
             6 => new() { Vault = _vault, Folder = random.Next(2) == 0 ? _outer : _inner },
-            7 or 8 => new() { Item = _items[random.Next(_items.Length)] },
-            _ => new() { Item = _items[random.Next(_items.Length)], Field = random.Next(2) == 0 ? "KEY" : "OTHER" },
+            7 or 8 => new() { Vault = _vault, Item = _items[random.Next(_items.Length)] },
+            _ => new() { Vault = _vault, Item = _items[random.Next(_items.Length)], Field = random.Next(2) == 0 ? "KEY" : "OTHER" },
         };
         var actions = random.Next(4) switch { 0 => AccessActions.Use, 1 => AccessActions.Read, 2 => AccessActions.Read | AccessActions.Use, _ => (AccessActions)random.Next(1, 256) };
         return new AccessSentence(id, _agents[random.Next(3)], actions, place, random.Next(3) == 0 ? _kinds[random.Next(_kinds.Length)] : null, (AccessRule)random.Next(3));
@@ -180,8 +184,8 @@ public sealed class AccessAnswerModelTests
         && (sentence.Place.Item is null || sentence.Place.Item == request.In.Id)
         && (sentence.Place.Field is null || sentence.Place.Field.Name == request.Field)
         && (sentence.Place.Folder is null || request.In.Folders.Contains(sentence.Place.Folder))
-        && (sentence.Place.Project is null || (stage is not null && sentence.Place.Project == stage.Project))
-        && (sentence.Place.Stage is null || (stage is not null && sentence.Place.Stage == stage.Stage))
+        && (sentence.Place.Project is null || (stage is not null && sentence.Place.Project == ProjectId(stage.Project)))
+        && (sentence.Place.Stage is null || (stage is not null && sentence.Place.Stage == StageId(stage.Project, stage.Stage)))
         && (sentence.Place.Stages is null || (stage is not null && (sentence.Place.Stages == StageKind.Any || (sentence.Place.Stages == StageKind.Production) == stage.Stage.StartsWith("prod", StringComparison.Ordinal))));
 
     private static bool Exacter(Fact one, Fact other, Asked request, KeyStage? stage) => AtLeast(one, other, request, stage) && !AtLeast(other, one, request, stage);

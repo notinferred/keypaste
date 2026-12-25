@@ -18,8 +18,11 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
     /// </summary>
     public static AccessSentences Defaults { get; } = new([.. DefaultsFor(Who.AllAgents, "default"), .. DefaultsFor(Who.Terminals, "default-terminals")], [DefaultSight(Who.AllAgents, "default"), DefaultSight(Who.Terminals, "default-terminals")], []);
 
-    /// <summary>Stages the person counts as production besides those named so, by name, in every project.</summary>
+    /// <summary>Stages the person counts as production besides those named so, by ID.</summary>
     public IReadOnlyList<string> ProductionStages { get; init; } = [];
+
+    /// <summary>Each vault the sentences were read in, which tells a file that was moved or copied from a new vault.</summary>
+    public IReadOnlyList<KnownVault> Vaults { get; init; } = [];
 
     /// <summary>Kinds a field is judged as besides its own: those it had when a Block on the kind was carried over, so changing its type doesn't free it.</summary>
     public IReadOnlyList<FieldKind> KeptKinds { get; init; } = [];
@@ -44,3 +47,8 @@ public sealed record AccessSentences(IReadOnlyList<AccessSentence> Access, IRead
 
     private static SightSentence DefaultSight(Who who, string id) => new($"{id}-projects", who, new AccessPlace { Stages = StageKind.Any }, Sight.Shown) { IsDefault = true };
 }
+
+/// <summary>A vault the sentences were read in.</summary>
+/// <param name="Key">The vault by its path, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
+/// <param name="Root">Its root group's UUID as hex, which a copy of its file shares and so never decides anything by itself.</param>
+public sealed record KnownVault(string Key, string Root);

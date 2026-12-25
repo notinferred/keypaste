@@ -170,6 +170,44 @@ internal sealed partial class KeePassInterop
         return 1;
     }
 
+    /// <summary>Marks every link to a project or stage being deleted as left, on items in Trash too, without a new time.</summary>
+    /// <param name="deleted">Their IDs.</param>
+    /// <returns>Whether any link changed.</returns>
+    internal bool LeavePlaces(IReadOnlySet<string> deleted)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        var places = ReadMemberships().Places;
+        var keys = deleted.Select(places.KeyOf).ToHashSet(StringComparer.Ordinal);
+        var changed = false;
+
+        foreach (var entry in ItemEntries())
+        {
+            var item = Identify(entry);
+            bool IsLeaving(ItemLink link) => link.State != LinkState.Left && (keys.Contains(places.KeyOf(link.Project)) || keys.Contains(places.KeyOf(link.Stage)));
+
+            if (item.Identity is { } held && held.Links.Any(IsLeaving))
+            {
+                WriteIdentity(entry, held with { Number = NextNumber(item), Links = [.. held.Links.Select(link => IsLeaving(link) ? link with { State = LinkState.Left } : link)] });
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    /// <summary>Has an item back from Trash join the deleted project or stage it was in, which comes back with it (<see cref="ProjectRecords.Revive"/>).</summary>
+    private void Rejoin(PwEntry entry)
+    {
+        var before = Identify(entry);
+        var back = ProjectRecords.Revive(ReadProjectRecords(), before.EveryLink.Where(link => link.Named is { } named && before.Named.Contains(named)).ToList(), WriteProjectRecord);
+
+        if (back.Count > 0)
+        {
+            WriteIdentity(entry, Linked(ReadMemberships(), before, [.. before.EveryLink.Except(back)], back.Select(link => link.Named!).Distinct(), project: null));
+        }
+    }
+
     /// <summary>Has an item's links follow an edit of its tags in keypaste: a tag taken off takes its link along, and one put on links the item, its project and stage given IDs first.</summary>
     /// <param name="entry">The item, already retagged.</param>
     /// <param name="before">The item as it was.</param>
@@ -187,7 +225,7 @@ internal sealed partial class KeePassInterop
         var founded = GivePlaces(added);
         var memberships = ReadMemberships();
         var held = memberships.Settled(before, founded) ?? before.Identity;
-        var linked = Linked(memberships, after, [.. (held?.Links ?? []).Where(link => link.Named is not { } named || !removed.Contains(named))], added, project: null);
+        var linked = Linked(memberships, after, [.. (held?.Links ?? []).Where(link => link.State == LinkState.Left || link.Named is not { } named || !removed.Contains(named))], added, project: null);
 
         if (held is not null || linked.Links.Count > 0)
         {

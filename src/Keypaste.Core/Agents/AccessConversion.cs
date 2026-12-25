@@ -12,7 +12,7 @@ public static class AccessConversion
 
     /// <summary>The sentences for one vault's rules, over the defaults: a never for each Block, and an ask wherever another rule won over one.</summary>
     /// <param name="rules">The rules, as this vault reads them.</param>
-    /// <param name="vault">The vault, as <see cref="LinkedAccess.Vault"/> gives it.</param>
+    /// <param name="vault">The vault, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
     /// <param name="fields">Each field the vault holds and its kind now, a one-time code also as its setup key.</param>
     /// <returns>The sentences; the same rules always give the same IDs.</returns>
     public static AccessSentences Convert(AgentRules rules, string vault, IReadOnlyList<FieldKind> fields)
@@ -29,14 +29,14 @@ public static class AccessConversion
             Access =
             [
                 .. AccessSentences.Defaults.Access,
-                .. Kept(rules.Rules).Select(rule => Says(rule.Agent, _ruled, new AccessPlace { Vault = rule.ThisVault ? vault : null, Project = rule.Project }, rule.Type, rule.Rule)),
+                .. Kept(rules.Rules).Select(rule => Says(rule.Agent, _ruled, In(rule, vault), rule.Type, rule.Rule)),
                 .. rules.Answers
                     .Where(answer => answer.Rule == AccessRule.Block)
-                    .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Item = answer.Item, Field = answer.Field }, null, AccessRule.Block)),
+                    .Select(answer => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, null, AccessRule.Block)),
                 .. rules.Answers
                     .Where(answer => answer.Rule == AccessRule.Allow && !rules.Answers.Any(block => IsBlockOver(block, answer)))
                     .SelectMany(answer => kinds.Where(held => SameItem(held.Item, answer.Item) && held.Field == answer.Field).Select(held => held.Kind).Distinct().Where(kind => IsUnderABlock(rules.Rules, answer.Agent, kind))
-                        .Select(kind => Says(answer.Agent, _ruled, new AccessPlace { Item = answer.Item, Field = answer.Field }, kind, AccessRule.Ask))),
+                        .Select(kind => Says(answer.Agent, _ruled, new AccessPlace { Vault = vault, Item = answer.Item, Field = answer.Field }, kind, AccessRule.Ask))),
                 .. rules.Agents
                     .Where(agent => agent.Run == false)
                     .Select(agent => Says(agent.Name, AccessActions.Commands, AccessPlace.Everywhere, null, AccessRule.Block)),
@@ -47,7 +47,7 @@ public static class AccessConversion
     /// <summary>What an agent sees of one vault where its AI tool's settings narrow it: the same patterns, or nothing.</summary>
     /// <param name="agent">The agent's name.</param>
     /// <param name="patterns">Its <c>--expose</c> patterns, none when it was given none.</param>
-    /// <param name="vault">The vault, as <see cref="LinkedAccess.Vault"/> gives it.</param>
+    /// <param name="vault">The vault, as <see cref="Home.VaultIdentity.Key"/> names it.</param>
     /// <param name="isReached">Whether those settings let it reach this vault.</param>
     /// <returns>The sentences, none where neither narrows anything; what they don't show, the agent can only ask for by describing it.</returns>
     /// <exception cref="ArgumentException">A pattern is not one, which refuses the agent today as well.</exception>
@@ -72,9 +72,20 @@ public static class AccessConversion
         return
         [
             Sees(agent, AccessPlace.Everywhere, Sight.Unlisted),
-            .. patterns.Distinct(StringComparer.Ordinal).Where(_ => isReached).Select(pattern => Sees(agent, new AccessPlace { Vault = vault, Pattern = pattern }, Sight.Shown)),
+            .. patterns.Distinct(StringComparer.Ordinal).Where(_ => isReached).Select(pattern => Sees(agent, In(pattern, vault), Sight.Shown)),
         ];
     }
+
+    /// <summary>Where a rule holds. One in a project keeps to this vault, whose project of that name <see cref="LinkedAccess.Read"/> finds; every vault holds its own copy of a rule for them all.</summary>
+    private static AccessPlace In(TypeRule rule, string vault) => new()
+    {
+        Vault = rule.ThisVault || rule.Project is not null ? vault : null,
+        Names = rule.Project is { } project ? new ProjectNames(project, null) { IsExpected = rule.ThisVault } : null,
+    };
+
+    private static AccessPlace In(string pattern, string vault) => EntryExposure.TryReadProject(pattern, out var project, out var stage, out var rest)
+        ? new() { Vault = vault, Names = new ProjectNames(project, stage), Pattern = rest }
+        : new() { Vault = vault, Pattern = pattern };
 
     /// <summary>The kinds this computer recorded for fields, where they aren't the ones the fields have now.</summary>
     private static IEnumerable<FieldKind> Recorded(AgentRules rules, IReadOnlyList<FieldKind> fields) =>
@@ -183,5 +194,5 @@ public static class AccessConversion
     private static SightSentence Sees(string agent, AccessPlace place, Sight sight) => new(IdOf(agent, "see", place, null), Who.Agent(agent), place, sight);
 
     private static string IdOf(string? agent, string about, AccessPlace place, string? kind) =>
-        System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', agent, about, place.Vault, place.Project, place.Stages, place.Item, place.Field?.Key, place.Pattern, kind))))[..16];
+        System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', agent, about, place.Vault, place.Names?.Project, place.Names?.Stage, place.Item, place.Field?.Key, place.Pattern, kind))))[..16];
 }

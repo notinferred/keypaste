@@ -3170,6 +3170,10 @@ public sealed class Vault : IDisposable
     internal bool SettleMemberships(IReadOnlySet<string>? founding = null) =>
         Change(() => _interop.SettleMemberships(founding), changed => changed ? VaultEdit.Of() : null);
 
+    /// <summary>Marks every item's links to deleted projects and stages as left (<see cref="Projects.ProjectRecords.Delete"/>). Call <see cref="Save"/> to persist it.</summary>
+    internal bool LeavePlaces(IReadOnlySet<string> deleted) =>
+        Change(() => _interop.LeavePlaces(deleted), changed => changed ? VaultEdit.Of() : null);
+
     /// <summary>Replaces an item's tags as a project or stage is renamed, its links following them. Call <see cref="Save"/> to persist it.</summary>
     /// <returns>Whether the item carried any of the tags.</returns>
     internal bool RenameTags(EntryName name, IReadOnlyList<(string From, string To)> renames) =>
@@ -3384,15 +3388,15 @@ public sealed class Vault : IDisposable
         }
     }
 
-    /// <summary>The vault's own ID, which moving its file keeps, and every live item's place, every live folder's UUID and every project record, read together, for finding what an access sentence names.</summary>
-    internal (string Id, IReadOnlyList<Agents.MappedItem> Items, IReadOnlySet<string> Folders, IReadOnlyList<Projects.StoredProjectRecord> Records) ReadAccessPlaces()
+    /// <summary>Its root group's UUID, which a copy of its file shares, every live item's place, every live folder's UUID, and what each item is to each project, read together, for finding what an access sentence names.</summary>
+    internal (string Root, IReadOnlyList<Agents.MappedItem> Items, IReadOnlySet<string> Folders, Projects.ProjectMemberships Memberships) ReadAccessPlaces()
     {
         lock (_state)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             var (items, folders) = _interop.ReadAccessPlaces();
-            return (_interop.RootGroupHex, items, folders, _interop.ReadProjectRecords());
+            return (_interop.RootGroupHex, items, folders, ReadMemberships());
         }
     }
 

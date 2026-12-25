@@ -124,6 +124,7 @@ internal sealed partial class KeePassInterop
         found.Group.Entries.Remove(found.Entry);
         found.Entry.PreviousParentGroup = PwUuid.Zero;
         MoveInto(destination, found.Entry);
+        Rejoin(found.Entry);
         restored = target;
 
         return place is null ? RestoreOutcome.RestoredToRoot : RestoreOutcome.Restored;
