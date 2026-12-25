@@ -138,6 +138,39 @@ public sealed class CommandsBehindSheetsTests
         AssertActsAgain(shell, key, onItem: false);
     });
 
+    /// <summary>A one-time code's setup is counted by the window as a sheet, and the question before a field is deleted as a form of the item's.</summary>
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public Task Code_setup_keeps_the_keys_from_the_item_behind(PhysicalKey key) =>
+        AssertItemWaits(key, "NewTotp", detail => detail.BeginSetTotpCommand.Execute(null), detail => detail.IsSettingTotp, detail => detail.CancelSetTotpCommand.Execute(null));
+
+    [Theory]
+    [MemberData(nameof(Keys))]
+    public Task Delete_question_keeps_the_keys_from_the_item_behind(PhysicalKey key) =>
+        AssertItemWaits(key, "KeepField", detail => detail.BeginRemoveField(detail.Fields.Single(row => row.Name == "API_TOKEN")), detail => detail.IsRemovingField, detail => detail.CancelRemoveFieldCommand.Execute(null));
+
+    private static Task AssertItemWaits(PhysicalKey key, string part, Action<EntryDetailViewModel> open, Func<EntryDetailViewModel, bool> isOpen, Action<EntryDetailViewModel> close) => HeadlessSession.On(() =>
+    {
+        using var shell = new RenderedShell("keypaste-item-keys-");
+        var items = shell.Show<EntriesViewModel>(DestinationKind.Entries);
+        items.Selected = items.Rows.Single(row => row.Title == "github");
+        shell.Settle();
+        var detail = items.Detail!;
+        open(detail);
+        shell.Settle();
+        Assert.True(isOpen(detail));
+
+        AssertNothingHappens(shell, key, part);
+        Assert.True(isOpen(detail));
+        Assert.Same(detail, items.Detail);
+        Assert.Single(items.Rows, row => row.Title == "github");
+
+        close(detail);
+        shell.Settle();
+        Assert.False(isOpen(detail));
+        AssertActsAgain(shell, key, onItem: true);
+    });
+
     private static void AssertNothingHappens(RenderedShell shell, PhysicalKey key, string part)
     {
         var (page, menus) = (shell.Shell.Content, 0);
