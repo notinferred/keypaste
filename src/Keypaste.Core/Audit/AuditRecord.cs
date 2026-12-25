@@ -225,7 +225,7 @@ public enum AuditMethod
     /// <remarks>The continuation is the extension's word, as the pick was, so it is never written as <see cref="Prompt"/>.</remarks>
     Continued = 50,
 
-    /// <summary>The person's own <c>keypaste run</c> released unasked under their Always allow for runs of that stage from that app in that folder.</summary>
+    /// <summary>The person's own <c>keypaste run</c> released unasked under the Allow they gave runs of that stage from that app in that folder.</summary>
     /// <remarks>Nobody was shown this run, so it is never written as <see cref="Prompt"/>.</remarks>
     OwnRun = 51,
 }

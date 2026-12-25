@@ -440,7 +440,7 @@ internal sealed record LogRow
         {
             "prompt" when entry.Actor == AuditActor.Hook => ("Allowed in this terminal", LogTone.Ok),
             "shell-grant" => ("Loaded again in that terminal", LogTone.Ok),
-            "own-run" => ("Always allowed run", LogTone.Ok),
+            "own-run" => ("Allowed run", LogTone.Ok),
             "prompt" when Is(entry.Tool, AuditTools.Save) => ("Approved by you", LogTone.Ok),
             "prompt" when entry.Reason is UntilLockedAnswers.ApprovedUntilLocked or UntilLockedAnswers.PickedUntilLocked => (AllowedUntilLock, LogTone.Ok),
             "prompt" => (entry.GrantedSeconds is > 0 and var seconds ? $"Allowed for {Lifetime(TimeSpan.FromSeconds(seconds))}" : Strings.AllowedOnce, LogTone.Ok),

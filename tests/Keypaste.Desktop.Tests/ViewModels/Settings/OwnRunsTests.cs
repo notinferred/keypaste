@@ -13,7 +13,7 @@ using Xunit;
 namespace Keypaste.Desktop.Tests.ViewModels.Settings;
 
 /// <summary>
-/// The person's own runs in the app: the card offers Always allow only where a run's app is known, and Settings lists each Yes by
+/// The person's own runs in the app: the card's Allow is kept only where a run's app is known, and Settings lists each Yes by
 /// project, stage, app and folder, removes one once confirmed, and turns them all off.
 /// </summary>
 [Trait("Level", "Integration")]
@@ -90,14 +90,16 @@ public sealed class OwnRunsTests : IDisposable
     }
 
     [Fact]
-    public Task The_card_says_what_always_allow_covers_and_offers_it_only_where_the_app_is_known()
+    public Task Allow_is_the_main_answer_and_kept_only_where_the_app_is_known()
     {
         var prompt = EnvReleasePrompt.For(new EnvPreview("acme-api", ["DATABASE_URL"]), ["npm", "start"], "/code");
-        Assert.False(new EnvApprovalViewModel(prompt).OffersAlways);
+        var asked = new EnvApprovalViewModel(prompt);
+        Assert.False(asked.OffersAlways);
+        Assert.Equal((false, "Allow once"), (asked.HasAlwaysLine, asked.OnceLabel));
 
         var offered = new EnvApprovalViewModel(prompt with { RemembersApp = "Terminal" });
         Assert.True(offered.OffersAlways);
-        Assert.Contains("dev runs from Terminal in this folder until you remove it in Settings", offered.AlwaysLine, StringComparison.Ordinal);
+        Assert.Equal("Asked once for this app and folder", offered.AlwaysLine);
 
         return HeadlessSession.On(() =>
         {
@@ -107,7 +109,9 @@ public sealed class OwnRunsTests : IDisposable
             try
             {
                 window.CaptureRenderedFrame();
-                Assert.True(window.FindControl<Button>("AlwaysAllow")!.IsVisible);
+                var (allow, once) = (window.FindControl<Button>("AlwaysAllow")!, window.FindControl<Button>("AllowOnce")!);
+                Assert.Equal(("Allow", true, true), (allow.Content as string, allow.IsVisible, allow.Classes.Contains("primary")));
+                Assert.Equal(("Only this time", false), (once.Content as string, once.Classes.Contains("primary")));
             }
             finally
             {

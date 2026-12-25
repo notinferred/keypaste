@@ -66,7 +66,7 @@ public sealed record EnvReleasePrompt
 
     private readonly RequesterIdentity? _identity;
 
-    /// <summary>The app whose later runs of this stage in this folder an Always allow lets through unasked, sanitized; null where the run is asked every time.</summary>
+    /// <summary>The app whose later runs of this stage in this folder the person's Allow lets through unasked, sanitized; null where the run is asked every time.</summary>
     public string? RemembersApp { get; init; }
 
     /// <summary>The reference file's variable names and literals, each sanitized; empty outside reference-file mode.</summary>

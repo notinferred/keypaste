@@ -5,7 +5,7 @@ namespace Keypaste.Desktop.ViewModels.Cards;
 /// <summary>A runner's request for a project's env set, in front of the person at this desktop, answered once or for every later run like it.</summary>
 internal sealed class EnvApprovalViewModel : PromptViewModel
 {
-    private readonly string? _app;
+    private readonly bool _isPersons;
 
     internal EnvApprovalViewModel(EnvReleasePrompt prompt)
         : base(prompt?.Identity)
@@ -13,7 +13,7 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
         ArgumentNullException.ThrowIfNull(prompt);
 
         Profile = prompt.Profile;
-        _app = prompt.RemembersApp;
+        _isPersons = prompt.RemembersApp is not null;
         AskedBy = prompt.Requester ?? string.Empty;
         Values = RunApprovalViewModel.CountOfValues(prompt.Keys.Count);
         Named = RunApprovalViewModel.ShortCommand(prompt.Command);
@@ -71,10 +71,16 @@ internal sealed class EnvApprovalViewModel : PromptViewModel
     internal string Warning { get; } = "keypaste can't check the command.";
 
     /// <inheritdoc/>
-    internal override bool OffersAlways => _app is not null;
+    internal override bool OffersAlways => _isPersons;
+
+    /// <summary>The person's own run is remembered by plain Allow, so <see cref="OnceLabel"/> says what the other allow keeps.</summary>
+    internal override string AlwaysLabel => "Allow";
+
+    /// <summary>The answer for this run alone.</summary>
+    internal string OnceLabel => _isPersons ? "Only this time" : "Allow once";
 
     /// <inheritdoc/>
-    internal override string AlwaysLine => _app is null ? string.Empty : $"Always allow stops asking for {Profile} runs from {_app} in this folder until you remove it in Settings.";
+    internal override string AlwaysLine => _isPersons ? "Asked once for this app and folder" : string.Empty;
 
     /// <inheritdoc/>
     internal override bool HasDetails => true;

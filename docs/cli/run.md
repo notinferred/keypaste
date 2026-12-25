@@ -69,7 +69,7 @@ With keypaste closed, `run` in a terminal opens the keypaste app installed with 
 
 While the desktop app has the vault unlocked, `keypaste run` from a terminal asks the app instead, and you type no password. The prompt names the project, the variable names, the command and the directory, never a value, and the run is logged. A refusal starts nothing. Piped input changes nothing here, so a run under `concurrently` or in a script asks the app too, and the input is left for the command.
 
-**Allow once** answers for one run. **Always allow** lets later runs start without asking, for that project and stage, in that folder, from the same app, such as Terminal or VS Code. It holds across locks and restarts until you remove it in Settings › This vault › Your own runs, where **Ask before every run** turns it off for all of them. A yes to `dev` is never a yes to `prod`. These are always asked:
+You are asked once. **Allow** also lets later runs start without asking, for that project and stage, in that folder, from the same app, such as Terminal or VS Code. **Only this time** answers for one run. The Allow holds across locks and restarts until you remove it in Settings › This vault › Your own runs, where **Ask before every run** turns it off for all of them. A yes to `dev` is never a yes to `prod`. These are always asked, with **Allow once** as the only allow:
 
 - a run started by an AI tool keypaste knows, or in a terminal such a tool opened
 - a run over SSH, or any other whose app the system doesn't name

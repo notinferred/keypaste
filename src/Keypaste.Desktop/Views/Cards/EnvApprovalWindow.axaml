@@ -20,8 +20,8 @@
     <StyleInclude Source="avares://keypaste-app/Theme/Patterns/Prompts.axaml" />
   </Window.Styles>
 
-  <!-- A claim card for keypaste run, asked once per app, folder and stage with Always allow, and every
-       time where it is not offered: under an AI tool, from a file the run names, or by the person's own setting. The command, directory and names are what the
+  <!-- A claim card for keypaste run, asked once per app, folder and stage unless the person
+       answers Only this time, and every time where Allow once is all it offers: under an AI tool, from a file the run names, or by the person's own setting. The command, directory and names are what the
        runner sent, so they sit in a block of fixed height that wraps and scrolls, and the question names the command cut to
        fit one line: none can move the question or the buttons, and no part of a command is hidden past an edge (THREATS.md
        T-2, T-30). The stage is drawn whole beside the folder.
@@ -97,7 +97,7 @@
           </Grid>
         <UniformGrid Classes="claim-answers" IsVisible="{Binding !IsExpired}">
           <Button Name="Deny" Classes="answer danger secondary" Content="Deny" Command="{Binding DenyCommand}" />
-          <Button Name="AllowOnce" Classes="answer" Classes.primary="{Binding !OffersAlways}" Content="Allow once" Command="{Binding AllowOnceCommand}" />
+          <Button Name="AllowOnce" Classes="answer" Classes.primary="{Binding !OffersAlways}" Content="{Binding OnceLabel}" Command="{Binding AllowOnceCommand}" />
           <Button Name="AlwaysAllow" Classes="answer primary" Content="{Binding AlwaysLabel}" IsVisible="{Binding OffersAlways}" Command="{Binding AlwaysAllowCommand}" />
         </UniformGrid>
         <views:PromptFoot />

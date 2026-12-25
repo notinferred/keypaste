@@ -124,7 +124,7 @@ internal abstract partial class PromptViewModel : ObservableObject
     /// <summary>Whether the prompt offers Always allow.</summary>
     internal virtual bool OffersAlways => false;
 
-    /// <summary>The lasting answer's button, always Always allow.</summary>
+    /// <summary>The lasting answer's button: Always allow for an agent.</summary>
     internal virtual string AlwaysLabel => "Always allow";
 
     /// <summary>How long until the prompt denies by itself, in words, which the time bar is named by.</summary>
