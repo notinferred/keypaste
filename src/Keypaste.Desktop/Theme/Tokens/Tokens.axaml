@@ -79,8 +79,8 @@
       <!-- A prompt window's card: a sheet's shadow while it has focus, a smaller one while another window has it. -->
       <BoxShadows x:Key="KpShadowPromptInactive">0 8 24 0 #59000000, 0 0 0 1 #12FFFFFF</BoxShadows>
       <BoxShadows x:Key="KpShadowClaim">0 22 60 0 #73000000</BoxShadows>
-      <!-- An agent's card is drawn with its ring outside its 380, so the ring is part of the shadow. -->
-      <BoxShadows x:Key="KpShadowAgentCard">0 0 0 1 #38B2A4FE, 0 24 60 0 #99000000</BoxShadows>
+      <!-- An agent's card is cut at its edge, so its ring sits inside it and takes no room from its words. -->
+      <BoxShadows x:Key="KpShadowAgentCard">inset 0 0 0 1 #38B2A4FE, 0 24 60 0 #99000000</BoxShadows>
       <BoxShadows x:Key="KpShadowClaimInactive">0 8 24 0 #40000000</BoxShadows>
 
       <!-- The parts' own colours. -->
