@@ -688,6 +688,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
 
     internal bool HasNotice => Notice is not null;
 
+    /// <summary>What the notice names where that is a machine name, which it draws in the monospace.</summary>
+    [ObservableProperty]
+    internal partial string? NoticeMachineName { get; private set; }
+
     /// <summary>Whether the last deletion can still be taken back from here.</summary>
     internal bool CanUndo => _undo is not null;
 
@@ -1211,7 +1215,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         detail.FormClosed = ShowHeldChange;
         detail.ImportAsVariables = ImportAsVariables is { } import ? item => import(item, session) : null;
         detail.OpenStage = stage => OpenStage?.Invoke(stage, session);
-        detail.OfferUndo = (notice, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice);
+        detail.OfferUndo = (notice, field, reverse) => Offer(reverse is null ? null : new Undoable(reverse, () => Reselect(name, session), Vault: session, Linked: true), notice, field);
         detail.FollowSecurity(SecurityChecks?.Invoke(session));
     }
 
@@ -1641,7 +1645,8 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
                 : null,
             outcome == DeletionOutcome.Recycled
                 ? UseText.MovedToTrash(name)
-                : $"Deleted {name}.");
+                : $"Deleted {name}.",
+            name);
     }
 
     private static bool PutBack(Vault vault, RecycledEntryId recycled) =>
@@ -1663,7 +1668,7 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
         if (write.Problem("undo this again") is { } problem)
         {
             // Trying ended the offer, as any write does, and it was taken back, so it can be tried again.
-            Offer(last, Notice);
+            Offer(last, Notice, NoticeMachineName);
             Error = problem;
             return;
         }
@@ -1804,9 +1809,10 @@ internal sealed partial class EntriesViewModel : ObservableObject, IDisposable, 
     }
 
     /// <summary>Holds the last change's undo, or drops it, with what the notice says.</summary>
-    private void Offer(Undoable? undo, string? notice)
+    private void Offer(Undoable? undo, string? notice, string? names = null)
     {
         _undo = undo;
+        NoticeMachineName = names is not null && EntryRow.IsMachineTitle(names) ? names : null;
         Notice = notice;
         NotifyUndoChanged();
     }

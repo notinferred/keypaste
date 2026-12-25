@@ -450,6 +450,15 @@
   <Style Selector="Border.item-header">
     <Setter Property="Padding" Value="{StaticResource KpItemHeaderPad}" />
   </Style>
+  <!-- Narrow, the way back stands before the tile, on its middle line. -->
+  <Style Selector="Panel.item-pane.has-back Border.item-header > Grid">
+    <Setter Property="Margin" Value="{StaticResource KpItemHeaderBackRoom}" />
+  </Style>
+  <Style Selector="Button.back-arrow">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+    <Setter Property="Margin" Value="{StaticResource KpBackArrowMargin}" />
+  </Style>
   <Style Selector="Border.item-header > Grid">
     <Setter Property="ColumnSpacing" Value="{StaticResource KpItemHeaderSpacing}" />
   </Style>
@@ -457,12 +466,32 @@
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemToolbarSpacing}" />
   </Style>
+  <!-- While a save runs its controls are off, but what is being saved reads as it did: only Save looks off. -->
+  <Style Selector="DockPanel.saving TextBox:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="DockPanel.saving Button:disabled:not(.primary) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+    <Setter Property="BoxShadow" Value="{DynamicResource KpNoButtonRing}" />
+  </Style>
+  <Style Selector="DockPanel.saving ctl|BoxedTable Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
+  <Style Selector="DockPanel.saving ctl|BoxedTable ComboBox:disabled /template/ ContentControl#ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource KpInk}" />
+  </Style>
   <!-- A save in progress beside the header's buttons, as high as they are: the spinner 8 from its words, and the words 16 from the next button, clear of its focus ring. -->
   <Style Selector="StackPanel.item-save-state">
     <Setter Property="Orientation" Value="Horizontal" />
     <Setter Property="Spacing" Value="{StaticResource KpItemSaveStateSpacing}" />
     <Setter Property="Margin" Value="{StaticResource KpItemSaveStateGap}" />
     <Setter Property="Height" Value="{StaticResource KpButtonHeight}" />
+  </Style>
+  <Style Selector="StackPanel.item-save-state > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource KpMuted}" />
+  </Style>
+  <Style Selector="StackPanel.item-save-state > TextBlock.ok">
+    <Setter Property="Foreground" Value="{DynamicResource KpSuccess}" />
   </Style>
   <!-- A read-only vault's note across the pane, above the column: its lock 10 from its words. -->
   <Style Selector="ctl|Note.read-only-note">
@@ -486,6 +515,9 @@
   <!-- A form's lines and its buttons, 8 apart. -->
   <Style Selector="StackPanel.form-body">
     <Setter Property="Spacing" Value="{StaticResource KpFormSpacing}" />
+  </Style>
+  <Style Selector="DockPanel.ask-line">
+    <Setter Property="HorizontalSpacing" Value="{StaticResource KpItemHeaderSpacing}" />
   </Style>
   <Style Selector="StackPanel.form-buttons">
     <Setter Property="Orientation" Value="Horizontal" />

@@ -505,7 +505,7 @@
           <DataTemplate DataType="itemsvm:EntriesViewModel">
             <StackPanel Classes="toast-list">
               <!-- What the last change did, and the way back while nothing has been written since. -->
-              <ctl:ToastBox Name="EntryNotice" IsVisible="{Binding HasNotice}" Message="{Binding Notice}"
+              <ctl:ToastBox Name="EntryNotice" IsVisible="{Binding HasNotice}" Message="{Binding Notice}" MessageWords="{Binding NoticeMachineName}"
                             Classes.deletion="{Binding NoticeIsDeletion}" Classes.success="{Binding !NoticeIsDeletion}"
                             ActionText="{x:Static res:Strings.Undo}" ShowsAction="{Binding OffersUndoKey}" ActionCommand="{Binding UndoCommand}"
                             ActionTip="{x:Static plat:ShortcutText.UndoHint}" KeyText="{x:Static plat:ShortcutText.UndoKey}"
@@ -743,7 +743,7 @@
       <!-- Never KpDanger: a working auto-clear is the most normal thing this feature does. -->
       <!-- What was copied, when the clipboard clears and Clear now (424). -->
       <ctl:ToastBox Name="ClipboardToast" IsVisible="{Binding Clipboard.IsVisible}"
-                    Message="{Binding Clipboard.Message}" Countdown="{Binding Clipboard.Countdown}"
+                    Message="{Binding Clipboard.Message}" MessageWords="{Binding Clipboard.MachineLabel}" Countdown="{Binding Clipboard.Countdown}"
                     ActionText="{x:Static res:Strings.ClearNow}" ShowsAction="{Binding Clipboard.IsCounting}"
                     ActionCommand="{Binding Clipboard.ClearNowCommand}" DismissCommand="{Binding Clipboard.DismissCommand}" />
 

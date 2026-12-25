@@ -43,7 +43,7 @@
                       <ctl:KpIcon Classes="chevron" Icon="chevron-down" />
                     </StackPanel>
                     <Button.Flyout>
-                      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" ItemsSource="{Binding OrderChoices}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
+                      <ctl:ButtonMenu Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="several-choices" ItemsSource="{Binding OrderChoices}" ItemContainerTheme="{StaticResource MarkedChoiceItem}" />
                     </Button.Flyout>
                   </Button>
                 </Grid>

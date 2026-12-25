@@ -247,7 +247,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
     /// The custom fields the Custom fields card lists: <see cref="Fields"/> without the ones the one-time code row already shows a
     /// code from, and without the template's own, which the item's card draws in the template's order.
     /// </summary>
-    internal IReadOnlyList<EntryFieldRow> ListedFields => [.. Shown.Where(row => Layout.Place(row.Name) is null)];
+    internal IReadOnlyList<EntryFieldRow> ListedFields => [.. Shown.Where(row => PlaceOf(row) is null)];
 
     /// <summary>Whether its hidden values' dots are the monospace's width: one item's dots are all one width, and the monospace's only where a machine name names every hidden value, as in an item of variables.</summary>
     internal bool DotsInMonospace => !HasPassword && !(Notes.Length > 0 && NotesStartHidden) && Fields.All(row => row.IsMachineName || !row.StartsHidden);
@@ -2202,10 +2202,12 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
 
     /// <summary>The header shows “Saving…” with the spinner while a save runs, then “Saved” for a moment.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSaveWords))]
+    [NotifyPropertyChangedFor(nameof(HasSaveWords), nameof(IsSavedShown))]
     internal partial string SaveWords { get; private set; } = string.Empty;
 
     internal bool HasSaveWords => SaveWords.Length > 0;
+
+    internal bool IsSavedShown => SaveWords == Strings.Saved;
 
     /// <summary>Whether a change made here is being saved, while the edit takes no more input and Cancel waits for it.</summary>
     [ObservableProperty]
@@ -2289,7 +2291,7 @@ internal sealed partial class EntryDetailViewModel : ObservableObject, IRevealSo
             RemovingField = null;
 
             // The deletion is the item's newest revision, so Undo makes the one before it current again; any later write ends the offer.
-            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), kept ? PutBackField(Name) : null);
+            OfferUndo?.Invoke(UseText.FieldDeleted(shown, kept), shown, kept ? PutBackField(Name) : null);
         }
         else if (saidKept && !kept)
         {

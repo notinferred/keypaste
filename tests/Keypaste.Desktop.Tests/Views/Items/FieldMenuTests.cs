@@ -34,7 +34,7 @@ public sealed class FieldMenuTests
         vault.AddEntry(new VaultEntry { Title = "box", Username = "ops", Password = RenderedShell.Current, Url = "https://box.example", Notes = "Rotate in June." });
         Assert.True(vault.SetTotp(box, _codeSetup));
         vault.SetFields(box, [new FieldWrite("RESEND_API_KEY", RenderedShell.FieldValue), new FieldWrite("Region", "eu-west", Protect: false, Type: FieldType.Text), new FieldWrite("Active", "true", Type: FieldType.Checkbox)]);
-        vault.AddEntry(new VaultEntry { Title = "bare" });
+        vault.AddEntry(new VaultEntry { Title = "bare", Kind = ItemKind.Login });
     }
 
     private static EntriesViewModel Open(RenderedShell shell, string title = "box")
