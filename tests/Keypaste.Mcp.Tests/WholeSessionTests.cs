@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Keypaste.Core;
 using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
@@ -70,7 +69,7 @@ public sealed class WholeSessionTests : IDisposable
         var client = await harness.StartAsync("--expose", "**", "--allow-run");
 
         // The agent learns to look here before it asks for a pasted key, within what every AI tool shows it.
-        Assert.Contains("before asking the user to paste one", client.ServerInstructions![..Math.Min(512, client.ServerInstructions.Length)], StringComparison.Ordinal);
+        Assert.Contains("before asking the user to paste one", new string([.. (client.ServerInstructions ?? string.Empty).Take(512)]), StringComparison.Ordinal);
 
         // It finds the project, and that the key it needs isn't there.
         var overview = await CallAsync(client, "find", []);

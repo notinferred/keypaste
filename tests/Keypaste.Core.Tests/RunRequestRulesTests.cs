@@ -103,6 +103,18 @@ public sealed class RunRequestRulesTests
         Assert.Null(new RunReference("A", "not-a-reference").Parsed);
     }
 
+    /// <summary>The person reads a command on one line, so a line break is named, with a way to run the same thing.</summary>
+    [Fact]
+    public void ALineBreakInACommand_IsNamed_WithTheWayAroundIt()
+    {
+        var problem = RunRequestRules.Check(Set(command: ["sh", "-c", "first\nsecond"]));
+
+        Assert.NotNull(problem);
+        Assert.Equal("command", problem.Argument);
+        Assert.Contains("line break", problem.Rule, StringComparison.Ordinal);
+        Assert.Contains("put that text in a file", problem.Rule, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ARefusal_NeverQuotesTheOffendingValue()
     {
