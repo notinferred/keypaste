@@ -5,7 +5,7 @@ using Keypaste.Core;
 
 namespace Keypaste.Mcp.Tools;
 
-/// <summary>An item a search found as this bridge shows it, and why it matched, which is null where this version cannot tell.</summary>
+/// <summary>An item a search found, and why it matched, which is null where this version cannot tell.</summary>
 internal sealed record FoundItem(FoundAccess Access, AccessMatch? Match);
 
 /// <summary>Where a search goes on in one vault.</summary>
@@ -15,11 +15,11 @@ internal readonly record struct FoundPlace(int Position, string? Handle);
 
 /// <summary>What one vault's owner sent for a search.</summary>
 /// <param name="Route">The vault.</param>
-/// <param name="Rows">One for each item it sent, in its order, null where this bridge does not show the item.</param>
+/// <param name="Rows">One for each item it sent, in its order.</param>
 /// <param name="From">The place it was asked to go on from.</param>
 /// <param name="Passed">How many of its matches come before what it sent.</param>
 /// <param name="Matched">How many matched in it in all.</param>
-internal sealed record VaultFinds(VaultRoute Route, IReadOnlyList<FoundItem?> Rows, FoundPlace From, int Passed, int Matched);
+internal sealed record VaultFinds(VaultRoute Route, IReadOnlyList<FoundItem> Rows, FoundPlace From, int Passed, int Matched);
 
 /// <summary>The items an agent is shown at once, the best of every vault's, and where the next page starts.</summary>
 /// <remarks>
@@ -49,17 +49,8 @@ internal sealed class FoundPage
 
         while (shown.Count < limit && Best() is { } best)
         {
-            shown.Add((vaults[best], vaults[best].Rows[_taken[best]]!));
+            shown.Add((vaults[best], vaults[best].Rows[_taken[best]]));
             _taken[best]++;
-        }
-
-        // Past what this bridge does not show, or the next page would start at it again.
-        for (var vault = 0; vault < vaults.Count; vault++)
-        {
-            if (Next(vaults[vault], _taken[vault]) == vaults[vault].Rows.Count)
-            {
-                _taken[vault] = vaults[vault].Rows.Count;
-            }
         }
 
         Shown = shown;
@@ -137,8 +128,6 @@ internal sealed class FoundPage
 
         for (var vault = 0; vault < _vaults.Count; vault++)
         {
-            _taken[vault] = Next(_vaults[vault], _taken[vault]);
-
             if (_taken[vault] < _vaults[vault].Rows.Count
                 && (best is not { } held || RankAt(vault).CompareTo(RankAt(held)) > 0))
             {
@@ -149,15 +138,5 @@ internal sealed class FoundPage
         return best;
     }
 
-    private static int Next(VaultFinds vault, int from)
-    {
-        while (from < vault.Rows.Count && vault.Rows[from] is null)
-        {
-            from++;
-        }
-
-        return from;
-    }
-
-    private (AccessMatchReason Reason, int Site, int Score) RankAt(int vault) => _vaults[vault].Rows[_taken[vault]]!.Match?.Rank ?? default;
+    private (AccessMatchReason Reason, int Site, int Score) RankAt(int vault) => _vaults[vault].Rows[_taken[vault]].Match?.Rank ?? default;
 }

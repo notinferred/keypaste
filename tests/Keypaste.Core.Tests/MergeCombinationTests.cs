@@ -1,6 +1,5 @@
 using KeePassLib;
 using KeePassLib.Security;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Requests;
 using Xunit;
@@ -160,7 +159,7 @@ public sealed class MergeCombinationTests : IDisposable
     {
         FakeChannel channel = new() { Answer = ApprovalAnswer.Denied };
         using ApprovalGate gate = new(channel, new ManualClock(), ApprovalLimits.Default);
-        ApproverHandler handler = new(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), gate, new FakeAgentRules { Rules = AgentRules.Defaults });
+        ApproverHandler handler = new(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), gate, new FakeAgentRules { Rules = TestRules.Open });
         var reply = await handler.RequestAsync(
             new CredentialRequest
             {

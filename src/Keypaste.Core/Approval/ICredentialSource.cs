@@ -22,6 +22,13 @@ namespace Keypaste.Core.Approval;
 /// </remarks>
 public interface ICredentialSource
 {
+    /// <summary>Finds what sentences mean in the open vault now.</summary>
+    /// <param name="sentences">The sentences.</param>
+    /// <param name="linked">What decides by them, or null.</param>
+    /// <param name="failure">Why not.</param>
+    /// <returns>Whether the vault could be read.</returns>
+    bool TryLink(Agents.AccessSentences sentences, [NotNullWhen(true)] out Agents.LinkedAccess? linked, out CredentialFailure failure);
+
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>The UUID, or null when it cannot be read, so no row covers it and none is offered.</returns>
@@ -179,12 +186,6 @@ public interface ICredentialSource
     /// <returns><see langword="true"/> for an entry in a protected environment.</returns>
     /// <remarks>The entry's own tags decide; its path never does.</remarks>
     bool RequiresLiveApproval(EntryName name);
-
-    /// <summary>The agent the person typed this field's value for in keypaste's prompt, which that agent is asked about every time, or null.</summary>
-    /// <param name="name">The entry, as returned by <see cref="TryResolve"/>.</param>
-    /// <param name="field">The field asked for.</param>
-    /// <returns>The mark, or null when nobody typed it at an agent's request or its value has changed since.</returns>
-    TypedMark? TypedFor(EntryName name, string field) => null;
 
     /// <summary>Reads one attachment of one entry as base64, for a release a person or a rule allowed.</summary>
     /// <param name="name">The entry, as <see cref="TryRead"/> takes it.</param>

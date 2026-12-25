@@ -1,6 +1,5 @@
 using System.IO.Pipes;
 using System.Text;
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Home;
@@ -357,7 +356,7 @@ public sealed class SessionAuthorityTests : IDisposable
     public async Task AnAutomaticReleaseRacingTheLock_IsRefused()
     {
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        policed.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         policed.Source.During = _lifetime!.End;
         await using var owner = StartOwner(policed.Handler);
         await using var client = await ConnectAsync(owner.PipeName);
@@ -453,7 +452,7 @@ public sealed class SessionAuthorityTests : IDisposable
     {
         using var vault = SavedVault("v1");
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        policed.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = StartOwner(Over(vault, policed));
         await using var client = await ConnectAsync(owner.PipeName);
         await client.AttachAsync(new AttachRequest(VaultPath), Token);

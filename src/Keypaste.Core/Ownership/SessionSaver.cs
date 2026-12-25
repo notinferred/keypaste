@@ -47,12 +47,14 @@ public sealed partial class SessionSaver
     /// <param name="lifetime">The unlock it was asked under.</param>
     /// <param name="record">Writes the line of a save about to be made, answering whether it was written.</param>
     /// <param name="waiting">The lifetime's <see cref="SessionLifetime.Waiting"/> as the request began.</param>
+    /// <param name="decider">Says what the agent may do, read again each time.</param>
     /// <param name="cancellationToken">Withdraws the question when the agent stops waiting, the vault is locked or it is reloaded.</param>
     /// <returns>Whether it was saved, and whether its line is already written.</returns>
     internal async ValueTask<SaveReply> DecideAsync(
         SaveRequest request,
         string connectionId,
         SessionLifetime lifetime,
+        ApproverHandler decider,
         Func<SaveReply, bool> record,
         CancellationToken waiting,
         CancellationToken cancellationToken)
@@ -60,11 +62,6 @@ public sealed partial class SessionSaver
         if (SaveRequestRules.Check(request) is { } problem)
         {
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
-        }
-
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
-        {
-            return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
         }
 
         if (_unlockedFor(lifetime) is not { } vault)
@@ -87,6 +84,11 @@ public sealed partial class SessionSaver
                 return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
         }
 
+        if (!decider.TryAccess(request.ClientLabel, out var access, out var unread))
+        {
+            return Refused(unread.Method, unread.Reason);
+        }
+
         var scene = new EditScene(_clock.GetUtcNow());
         SaveCheck check;
 
@@ -105,13 +107,13 @@ public sealed partial class SessionSaver
         }
 
         // Why the vault can't take it names what is there, so an agent that can't see all of that is told nothing of it (T-4).
-        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, sight) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
+        SaveReply Unsavable(string why) => Refused(SeesPlace(vault, request, access) ? AuditMethod.InvalidRequest : AuditMethod.OutOfScope, why);
 
         // The same check a request for the value would meet, on the item that will hold it, so an agent cannot plant a value
         // where it could not see one, nor learn by asking that a place it cannot see exists.
-        if (check.Holder is not { } holder || !sight.Permits(holder, check.HolderTags, request.Named))
+        if (check.Holder is not { } holder || !access.Permits(holder, check.HolderTags, request.Named))
         {
-            return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see through this bridge");
+            return Refused(AuditMethod.OutOfScope, "the place is outside what this agent can see");
         }
 
         if (check.Creates && SaveRequestRules.NameRefusal(holder) is { } named)
@@ -119,11 +121,24 @@ public sealed partial class SessionSaver
             return Refused(AuditMethod.InvalidRequest, named);
         }
 
+        // Whether it replaces a value is what the vault holds, whatever the agent says or leaves out.
+        var decided = decider.Decide(
+            access,
+            check.Replaces ? AskedFor.Replace : request.Supplied ? AskedFor.Save : AskedFor.Add,
+            check.Creates ? holder with { Uuid = null } : holder,
+            RequestSubject.OfField(request.Named),
+            request.ForProject ? access.Linked.PlaceNamed(request.Project, request.Environment) : null);
+
+        if (decided.Rule == AccessRule.Block)
+        {
+            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided)) with { Decided = AuditDecider.Of(decided) };
+        }
+
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
 
         if (request.Supplied)
         {
-            return await DecideSuppliedAsync(request, connectionId, lifetime, record, vault, check, holder, sight, scene, waiting, cancellationToken).ConfigureAwait(false);
+            return await DecideSuppliedAsync(request, connectionId, lifetime, decider, record, vault, check, holder, access, decided, scene, waiting, cancellationToken).ConfigureAwait(false);
         }
         var prompt = SavePrompt.For(request.ClientName, request.ClientLabel, where, request.Named, request.Reason) with
         {
@@ -203,7 +218,7 @@ public sealed partial class SessionSaver
 
         if (isOutdated)
         {
-            return await DecideAsync(request, connectionId, lifetime, record, waiting, cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken).ConfigureAwait(false);
         }
 
         if (written.Late && result?.Refusal is { } late)
@@ -234,7 +249,7 @@ public sealed partial class SessionSaver
     }
 
     /// <summary>Whether the agent can see every item a save at the request's place could concern: the ones holding the variable, or the item named.</summary>
-    private static bool SeesPlace(Vault vault, SaveRequest request, IAgentSight sight)
+    private static bool SeesPlace(Vault vault, SaveRequest request, AgentAccess sight)
     {
         List<EntryName> places = request.ForProject
             ? [.. EnvResolution.SourcesOf(vault, request.Project, request.Environment).Where(source => string.Equals(source.Key, request.Key, StringComparison.OrdinalIgnoreCase)).Select(source => source.Entry)]

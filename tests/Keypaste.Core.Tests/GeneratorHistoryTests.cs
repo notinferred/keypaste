@@ -144,7 +144,7 @@ public sealed class GeneratorHistoryTests : IDisposable
 
         Assert.DoesNotContain(_vault.ReadEntries(), entry => ReservedGroups.IsReserved(entry.GroupPath));
         Assert.Empty(_vault.Search(kept.Title));
-        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: true, out var index));
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex((_, _) => true, out var index));
         Assert.DoesNotContain(index!, entry => ReservedGroups.IsReserved(entry.Listing.Name.GroupPath));
         Assert.Equal(SavedRead.Current, _vault.ReadSavedBrowserItems(out var browserItems));
         Assert.DoesNotContain(browserItems!, item => ReservedGroups.IsReserved(item.Name.GroupPath));

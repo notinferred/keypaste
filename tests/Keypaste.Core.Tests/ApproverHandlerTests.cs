@@ -391,7 +391,7 @@ public sealed class ApproverHandlerTests
     public async Task ASearch_HidesUsernames_WhenSettingsHideThem()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Text, AccessRule.Ask);
+        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Text, AccessRule.Ask);
 
         var reply = await fixture.Handler.FindAsync(Search(kind: ItemKind.ApiKey), "conn-1", Token);
 
@@ -400,17 +400,18 @@ public sealed class ApproverHandlerTests
         Assert.Equal("https://dashboard.stripe.com:443", found.Entry.Origin?.ToString());
     }
 
+    /// <summary>A search shows a value only where the agent could read it without asking.</summary>
     [Fact]
-    public async Task ASearch_ReadsHostsAndReferences_OnlyWhileSettingsShowThem()
+    public async Task ASearch_ShowsAUsername_OnlyWhereItMayBeReadUnasked()
     {
         using var fixture = new ApproverFixture();
 
-        await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
-        Assert.False(fixture.Source.IndexedWithLinkedHosts);
+        var hidden = await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
+        var shown = await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
 
-        fixture.Rules.Rules = AgentRules.Defaults with { ShowsLinkedHosts = true };
-        await fixture.Handler.FindAsync(Search("STRIPE"), "conn-1", Token);
-        Assert.True(fixture.Source.IndexedWithLinkedHosts);
+        Assert.Null(Assert.Single(hidden.Found).Entry.Username);
+        Assert.Equal("billing@acme.test", Assert.Single(shown.Found).Entry.Username);
     }
 
     /// <summary>A project's environments and count come from the members the exposure reaches, never from one it hides.</summary>
@@ -592,8 +593,8 @@ public sealed class ApproverHandlerTests
     {
         using var fixture = new ApproverFixture();
         var stripe = new EntryName("env/dev", "STRIPE_KEY");
-        fixture.Rules.Rules = AgentRules.Defaults
-            .Allowing(FieldType.Secret)
+        fixture.Rules.Rules = TestRules.Open
+            .Letting(FieldType.Secret)
             .Remembering(new RememberedAnswer(ApproverFixture.Agent, fixture.Source.ItemId(stripe)!, "password", AccessRule.Allow), confirmed: true);
         fixture.Source.Protected.Add(stripe);
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
@@ -614,7 +615,7 @@ public sealed class ApproverHandlerTests
     public async Task AProtectedEnvironment_UnderBlock_IsRefusedUnasked()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Secret, AccessRule.Block, ApproverFixture.Agent);
+        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block, ApproverFixture.Agent);
         fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
 
         var refused = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);
@@ -694,7 +695,7 @@ public sealed class ApproverHandlerTests
     public async Task AnAutomaticValueThatCannotBeFilledIn_IsRefusedAsUnfillable_AndCoolsItsFieldDown()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         fixture.Source.Unfilled = _unfilled;
 
         var refused = await fixture.Handler.RequestAsync(Request(), "conn-1", Token);

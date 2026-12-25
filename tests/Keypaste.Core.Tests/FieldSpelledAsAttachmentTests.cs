@@ -82,7 +82,7 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     [InlineData(false, AlwaysAllowLasts.UntilRemoved)]
     public async Task An_Always_allow_for_one_releases_it_unasked_and_the_other_is_asked(bool file, AlwaysAllowLasts lasts)
     {
-        _rules.Rules = AgentRules.Defaults with { AlwaysAllowLasts = lasts };
+        _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await RequestAsync("work/github", file);
         _channel.Answer = ApprovalAnswer.Denied;
@@ -103,7 +103,7 @@ public sealed class FieldSpelledAsAttachmentTests : IDisposable
     [InlineData(false, AlwaysAllowLasts.UntilRemoved)]
     public async Task A_pick_kept_for_one_releases_it_unasked_and_the_other_is_asked(bool file, AlwaysAllowLasts lasts)
     {
-        _rules.Rules = AgentRules.Defaults with { AlwaysAllowLasts = lasts };
+        _rules.Rules = TestRules.Open with { AlwaysAllowLasts = lasts };
         _channel.Pick = prompt => prompt.Candidates.ToList().FindIndex(candidate => candidate.Username == "bob");
         _channel.Answer = ApprovalAnswer.AlwaysAllowed;
         await RequestAsync("work/Mail", file);

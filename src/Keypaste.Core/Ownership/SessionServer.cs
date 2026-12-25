@@ -170,7 +170,7 @@ public sealed class SessionServer : IDisposable
         try
         {
             var handler = new ApproverHandler(
-                new VaultCredentialSource(() => options.UnlockedFor(lifetime), options.Clock),
+                new VaultCredentialSource(() => options.UnlockedFor(lifetime), options.Clock, options.Vault),
                 new VaultEntryNameLister(() => options.UnlockedFor(lifetime)),
                 gate,
                 options.Rules,

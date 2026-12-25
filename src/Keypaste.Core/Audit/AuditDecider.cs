@@ -59,6 +59,7 @@ public sealed record AuditDecider(AuditDeciderKind By, string? Rule = null, stri
     /// <returns>The rule, the person's remembered answer for the item, or the default.</returns>
     public static AuditDecider Of(Agents.DecidedRule decided) => decided.Level switch
     {
+        Agents.RuleLevel.Rule when decided.Said is { } said => OfRule(said.Id),
         Agents.RuleLevel.Rule => OfNamedRule(decided.By!.Scope),
         Agents.RuleLevel.Item => OfNamedRule($"this item's {decided.Target.One}"),
         _ => Default,

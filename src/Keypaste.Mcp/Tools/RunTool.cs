@@ -116,10 +116,6 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
             ? (_run.Keys ?? []).Select(key => new EnvReference(project, _run.Profile ?? EnvProfileNames.Default, key))
             : (_run.References ?? []).Select(reference => reference.Parsed).OfType<EnvReference>();
 
-        // A project's key names a set whose items only the owner can find, so the owner applies the exposure to each one.
-        internal override bool IsInView(EntryExposure exposure) =>
-            Named.All(named => EntryHandle.LooksLikeHandle(BridgeVaults.PathOf(named.Entry)) || exposure.MayPermit(named.Entry, named.Field));
-
         internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
         {
             // Taken now or refused now: a second run is never queued behind one that may be waiting on a person.
@@ -180,7 +176,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
 
             if (reply.Set.Outcome != EnvOutcome.Resolved)
             {
-                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope ? await VaultNames.MissingAsync(route, [.. Keys], _asker.Options.Exposure, cancellationToken).ConfigureAwait(false) : null };
+                return answered with { Refusal = reply.Method is AuditMethod.InvalidRequest or AuditMethod.OutOfScope ? await VaultNames.MissingAsync(route, [.. Keys], cancellationToken).ConfigureAwait(false) : null };
             }
 
             // From here the owner's approved line stands whatever happens: the values reached this process.
@@ -197,7 +193,7 @@ internal sealed class RunTool(ServerOptions options, BridgeVaults vaults, AuditL
                 return (_run.References, null);
             }
 
-            var (names, refusal) = await VaultNames.NamesAsync(route, handles, _asker.Options.Exposure, cancellationToken).ConfigureAwait(false);
+            var (names, refusal) = await VaultNames.NamesAsync(route, handles, cancellationToken).ConfigureAwait(false);
 
             return refusal is not null ? (null, refusal) : (
                 [

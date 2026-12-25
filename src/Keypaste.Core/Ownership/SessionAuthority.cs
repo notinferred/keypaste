@@ -1003,7 +1003,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         var asked = AuditRequest.CurrentOrNew;
 
         AuditRecord LineOf(SaveReply reply, string? seen = null) =>
-            NamingItem(RequestRecords.Save(client, seen is null ? request : request with { Reason = seen }, reply.Decision, reply.Method, reply.Reason, request.Session, VaultNamed(request.Vault)), reply.Item) with { Request = asked };
+            NamingItem(RequestRecords.Save(client, seen is null ? request : request with { Reason = seen }, reply.Decision, reply.Method, reply.Reason, request.Session, VaultNamed(request.Vault)), reply.Item) with { Request = asked, Decided = reply.Decided };
 
         SaveReply Answer(SaveReply reply, string? seen = null) => reply.Recorded ? reply : _recorder.Recorded(reply, LineOf(reply, seen));
 
@@ -1037,7 +1037,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => _saver.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    token => _saver.DecideAsync(request, connectionId, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
                     lifetime,
                     Refused,
                     waiting,
@@ -1072,7 +1072,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         var asked = AuditRequest.CurrentOrNew;
 
         AuditRecord LineOf(SessionItemChanger.Decided decided, string? seen = null) =>
-            RequestRecords.ItemChange(client, seen is null ? request : request with { Reason = seen }, decided.Reply.Decision, decided.Reply.Method, decided.Reply.Reason, decided.Resolved, decided.Item, request.Session, VaultNamed(request.Vault)) with { Request = asked };
+            RequestRecords.ItemChange(client, seen is null ? request : request with { Reason = seen }, decided.Reply.Decision, decided.Reply.Method, decided.Reply.Reason, decided.Resolved, decided.Item, request.Session, VaultNamed(request.Vault)) with { Request = asked, Decided = decided.By };
 
         ItemChangeReply Answer(SessionItemChanger.Decided decided, string? seen = null) =>
             decided.Recorded ? decided.Reply with { Recorded = true }
@@ -1109,7 +1109,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 Withdrawals.AddOwner(waiting);
 
                 return await Decided(
-                    token => _changer.DecideAsync(request, connectionId, lifetime, made => _recorder.Recorded(LineOf(made)), waiting, token),
+                    token => _changer.DecideAsync(request, connectionId, lifetime, _inner, made => _recorder.Recorded(LineOf(made)), waiting, token),
                     lifetime,
                     Refused,
                     waiting,
@@ -1316,26 +1316,14 @@ public sealed partial class SessionAuthority : IApproverHandler
             return Refuse(EnvOutcome.Invalid, AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
+        if (!_inner.TryAccess(request.ClientLabel, out var access, out var unread))
         {
-            return Refuse(EnvOutcome.Invalid, AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
+            environments.Narrate?.Invoke($"refused a run: {unread.Reason}");
+            return Refuse(unread.Method == AuditMethod.VaultLocked ? EnvOutcome.NoSession : EnvOutcome.Unreadable, unread.Method, unread.Reason);
         }
 
-        if (!_inner.TryRules(out var rules, out var rulesProblem))
-        {
-            environments.Narrate?.Invoke($"refused a run: agent rules are not usable: {rulesProblem}");
-            return Refuse(EnvOutcome.Unreadable, AuditMethod.Failed, $"agent rules are not usable: {rulesProblem}");
-        }
-
-        // Before anything is resolved, so an agent that may not run commands learns nothing of the vault from a run.
-        if (!ApproverHandler.MayRun(rules, request.ClientLabel, out var runOff))
-        {
-            environments.Narrate?.Invoke($"refused a run for {ConnectedClient.Named(request.ClientLabel, request.ClientName)}: run is off for it on this computer");
-            return Refuse(EnvOutcome.Unauthorized, AuditMethod.RunOff, "run is off for this agent; a person turns it on in the app's Agents, or with keypaste agents set") with
-            {
-                Decided = runOff,
-            };
-        }
+        // Each key is judged in the environment the run is for; a run of references names none.
+        var place = request.Project is { } project && request.References is null ? access.Linked.PlaceNamed(project, request.Profile) : null;
 
         EnvReferenceDocument? document = null;
 
@@ -1362,6 +1350,7 @@ public sealed partial class SessionAuthority : IApproverHandler
         AuditDecider? decider = null;
         string? refused = null;
         var refusedMethod = AuditMethod.InvalidRequest;
+        DecidedRule? allowedBy = null;
 
         // A value the person typed with Use once for this agent's request is taken by its first run of that stage, whatever the run's
         // answer, so it goes into one command at most; one the run does not name stays out and is gone. While that run's question stays
@@ -1407,9 +1396,9 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             // What the agent can see first, so a set outside it is refused as out of scope whatever its size (T-4).
             // A File variable is reached as its project's variable is, by its own name.
-            if (entries.Any(entry => !sight.Permits(entry.Name, _inner.Tags(entry.Name), RequestSubject.Parse(entry.Field).Name)))
+            if (entries.Any(entry => !access.Permits(entry.Name, _inner.Tags(entry.Name), RequestSubject.Parse(entry.Field).Name)))
             {
-                (refused, refusedMethod) = ("a variable's item or field is outside what this agent can see through this bridge", AuditMethod.OutOfScope);
+                (refused, refusedMethod) = ("a variable's item or field is outside what this agent can see", AuditMethod.OutOfScope);
                 return false;
             }
 
@@ -1436,7 +1425,7 @@ public sealed partial class SessionAuthority : IApproverHandler
                 if (RequestSubject.Parse(field) is { IsAttachment: true } file)
                 {
                     referred.Add(null);
-                    decisions.Add((field, _inner.Decide(rules, request.ClientLabel, name, file)));
+                    decisions.Add((field, _inner.Decide(access, AskedFor.Command, name, file, place)));
                     continue;
                 }
 
@@ -1448,16 +1437,16 @@ public sealed partial class SessionAuthority : IApproverHandler
                     return false;
                 }
 
-                if (source is not null && !sight.Permits(source.Item, _inner.Tags(source.Item), source.Field))
+                if (source is not null && !access.Permits(source.Item, _inner.Tags(source.Item), source.Field))
                 {
-                    (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach through this bridge", AuditMethod.OutOfScope);
+                    (refused, refusedMethod) = ($"{EntryNameSanitizer.Sanitize(field).Text} is a reference to {source.Shown}, which this agent can't reach", AuditMethod.OutOfScope);
                     return false;
                 }
 
                 referred.Add(source?.Shown);
                 decisions.Add(source is null
-                    ? (field, _inner.DecideVariable(rules, request.ClientLabel, name, field))
-                    : ($"{field} → {source.Shown}", _inner.Decide(rules, request.ClientLabel, source.Item, source.Field)));
+                    ? (field, _inner.DecideVariable(access, name, field, place))
+                    : ($"{field} → {source.Shown}", _inner.Decide(access, AskedFor.Command, source.Item, source.Field)));
             }
 
             typedLine = string.Join("; ", decisions.Select(entry => $"{entry.Field} {entry.Decided.Named}").Distinct(StringComparer.Ordinal));
@@ -1486,7 +1475,22 @@ public sealed partial class SessionAuthority : IApproverHandler
                 .. entries.Select((entry, i) => _inner.CooldownKey(HeldBy(preview, preview.Keys[i]) ?? entry.Name, RequestSubject.Parse(entry.Field))).Distinct(StringComparer.Ordinal),
             ];
 
-            // Every run is asked, whatever any rule says of its values: a rule approves nothing about what a command does (T-35).
+            // A key typed for this run is decided as one the environment doesn't hold yet, by what using that environment's keys is.
+            List<DecidedRule> all = [.. decisions.Select(entry => entry.Decided), .. typed.Where(value => !preview.Keys.Contains(value.Key, StringComparer.Ordinal)).Select(value => access.Decide(AskedFor.Command, new AskedKey(value.Key, value.Key, null, RequestSubject.OfField(value.Key), new RuledType(FieldType.Secret)), place))];
+
+            if (all.FirstOrDefault(each => each.Rule == AccessRule.Block) is { Rule: AccessRule.Block } never)
+            {
+                (refused, refusedMethod, decider) = ($"a key typed for this run is blocked: {ApproverHandler.Blocked(never)}", AuditMethod.Blocked, AuditDecider.Of(never));
+                return false;
+            }
+
+            // Without a key to decide by, the command itself is still the person's to allow. One refused a moment ago is, too.
+            if (all.Count > 0 && all.TrueForAll(each => each.Rule == AccessRule.Allow) && !cooldownKeys.Any(environments.Gate.IsInCooldown))
+            {
+                allowedBy = all[0];
+                return true;
+            }
+
             var prompt = RunPrompt.For(
                 request,
                 preview.Project,
@@ -1548,7 +1552,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             [.. EnvResolution.SourcesOf(holding, request.Project!, request.Profile).Where(source => request.Keys is not { } chosen || chosen.Contains(source.Key, StringComparer.Ordinal))];
 
         bool IsInView(EnvSource variable) =>
-            sight.Permits(variable.Entry, _inner.Tags(variable.Entry), RequestSubject.Parse(variable.Field).Name);
+            access.Permits(variable.Entry, _inner.Tags(variable.Entry), RequestSubject.Parse(variable.Field).Name);
 
         // A variable the bridge doesn't reach is left in, so the run is refused as out of scope and names nothing to the agent (T-4).
         bool IsWithheld(EnvSource variable)
@@ -1562,14 +1566,14 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (subject.IsAttachment)
             {
-                return _inner.Decide(rules, request.ClientLabel, variable.Entry, subject).Rule == AccessRule.Block;
+                return _inner.Decide(access, AskedFor.Command, variable.Entry, subject, place).Rule == AccessRule.Block;
             }
 
             _inner.Follow(variable.Entry, variable.Field, out var source, out var broken);
 
             return broken is null && (source is null
-                ? _inner.DecideVariable(rules, request.ClientLabel, variable.Entry, variable.Field)
-                : _inner.Decide(rules, request.ClientLabel, source.Item, source.Field)).Rule == AccessRule.Block;
+                ? _inner.DecideVariable(access, variable.Entry, variable.Field, place)
+                : _inner.Decide(access, AskedFor.Command, source.Item, source.Field)).Rule == AccessRule.Block;
         }
 
         EnvResolved resolved;
@@ -1614,7 +1618,7 @@ public sealed partial class SessionAuthority : IApproverHandler
             // What the agent can see first, as for a run that is asked, so neither the person nor the agent is told of anything else (T-4).
             if (!resolved.Clashes.SelectMany(clash => clash.Holders).Select(holder => holder.Source).Concat(document is null ? SourcesOf(clashing) : []).All(IsInView))
             {
-                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see through this bridge");
+                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see");
             }
 
             if (await AskClashesAsync(
@@ -1648,11 +1652,12 @@ public sealed partial class SessionAuthority : IApproverHandler
         {
             var without = leftOut.Count == 0 ? string.Empty : $", without {string.Join(", ", leftOut)}, which agents may not use";
 
-            return new RunReply(resolved, AuditMethod.Prompt, (typed.Count == 0
-                ? "a person approved this one run"
+            return new RunReply(resolved, allowedBy is null ? AuditMethod.Prompt : AuditMethod.Allowed, (allowedBy is { } by ? $"run without asking: the person {SettingWords.Decided(by)}"
+                : typed.Count == 0 ? "a person approved this one run"
                 : $"a person approved this one run, with {string.Join(", ", typed.Select(value => value.Key))} typed by the person for it") + without)
             {
                 LeftOut = leftOut,
+                Decided = allowedBy is { } settled ? AuditDecider.Of(settled) : null,
                 Expired = [.. resolved.Preview.Sources.Where(source => source.Expired is not null).Select(source => source.Key)],
                 Entries = shown,
                 Items = items,
@@ -1672,7 +1677,7 @@ public sealed partial class SessionAuthority : IApproverHandler
 
             if (!sources.All(IsInView))
             {
-                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see through this bridge");
+                return Refuse(EnvOutcome.Declined, AuditMethod.OutOfScope, "a variable's item or field is outside what this agent can see");
             }
 
             if (sources.Any(IsWithheld))

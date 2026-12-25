@@ -204,7 +204,7 @@ public sealed class ItemPickerTests : IDisposable
         _vault.Save();
 
         var empty = await AskAsync("services/Forum", "EMPTY_KEY");
-        _fixture.Rules.Rules = AgentRules.Defaults.Setting(new TypeRule(new RuledType(FieldType.Secret), null, ThisVault: false, Project: null, AccessRule.Ask), AccessRule.Block, confirmed: true);
+        _fixture.Rules.Rules = TestRules.Open.Setting(new TypeRule(new RuledType(FieldType.Secret), null, ThisVault: false, Project: null, AccessRule.Ask), AccessRule.Block, confirmed: true);
         var held = await AskAsync("services/Forum", "API_KEY");
         var missing = await AskAsync("services/Forum", "API_TOKEN");
         var several = await AskAsync("services/Mail");

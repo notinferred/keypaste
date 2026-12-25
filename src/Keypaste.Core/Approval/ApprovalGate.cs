@@ -72,6 +72,9 @@ public sealed partial class ApprovalGate : IDisposable
 
     private readonly IApprovalChannel _channel;
     private readonly TimeProvider _clock;
+
+    /// <summary>The time, as every window and cooldown goes by.</summary>
+    internal DateTimeOffset Now => _clock.GetUtcNow();
     private readonly PromptTurns _turns;
     private readonly ConcurrentDictionary<string, Deadline> _cooldowns = new(StringComparer.Ordinal);
     private volatile Asking? _asking;

@@ -164,7 +164,7 @@ public sealed class ReferenceReleaseTests : IDisposable
         var region = await RequestAsync("work/demo", "REGION");
         var code = await RequestAsync("work/demo", "CODE");
         var signing = await RequestAsync("work/demo", "SIGNING");
-        _rules.Rules = AgentRules.Defaults.Ruling(FieldType.Secret, AccessRule.Block);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
         var blocked = await RequestAsync("work/demo", "STRIPE_KEY");
 
         Assert.Equal((AuditMethod.Allowed, "eu-west-1"), (region.Method, region.Value));
@@ -412,7 +412,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     public async Task A_placeholder_reaching_another_item_through_a_reference_is_refused_to_agents_and_runs(string field)
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true);
+        _rules.Rules = TestRules.Open.WithRun(_agent, run: true);
 
         var reply = await RequestAsync("work/acme-api variables", field, ["work/acme-api variables"]);
         var run = await RunAsync([field]);
@@ -430,7 +430,7 @@ public sealed class ReferenceReleaseTests : IDisposable
     public async Task An_agents_run_is_decided_by_each_source_and_its_line_names_both_fields()
     {
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _rules.Rules = AgentRules.Defaults.WithRun(_agent, run: true);
+        _rules.Rules = TestRules.Open.WithRun(_agent, run: true);
 
         var run = await RunAsync(["STRIPE_KEY", "STRIPE_CODE"]);
         var signing = await RunAsync(["SIGNING_KEY"]);

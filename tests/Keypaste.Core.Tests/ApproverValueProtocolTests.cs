@@ -27,7 +27,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     private readonly string _directory = Directory.CreateTempSubdirectory("keypaste-value-request-").FullName;
     private readonly ManualClock _clock = new();
     private readonly FakeChannel _channel = new();
-    private readonly FakeAgentRules _rules = new() { Rules = AgentRules.Defaults with { EveryAgentRuns = true } };
+    private readonly FakeAgentRules _rules = new() { Rules = TestRules.Open with { EveryAgentRuns = true } };
     private readonly ApprovalGate _gate;
     private readonly Vault _vault;
     private readonly OwnerLog _log;
@@ -134,7 +134,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     [Fact]
     public async Task Use_once_is_not_offered_to_an_agent_that_may_not_run_commands()
     {
-        _rules.Rules = AgentRules.Defaults;
+        _rules.Rules = TestRules.Open;
         _channel.Answer = ApprovalAnswer.Denied;
 
         await AskAsync("acme", "dev", "STRIPE_KEY");
@@ -371,7 +371,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
         AddGitHub();
         _channel.Answer = ApprovalAnswer.ApprovedOnce;
         _channel.AnswerValue = _ => (ValueAction.UseExisting, null, 0);
-        _channel.WhileAsking = () => _rules.Rules = _rules.Rules.Ruling(FieldType.Secret, AccessRule.Block);
+        _channel.WhileAsking = () => _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
 
         var used = await AskAsync("acme", "dev", "GITHUB_TOKEN");
 
@@ -413,9 +413,9 @@ public sealed class ApproverValueProtocolTests : IDisposable
     {
         _channel.Answer = ApprovalAnswer.Denied;
         AddToken(new EntryName("work", "GitHub (ci)"), _gitHubToken);
-        _rules.Rules = _rules.Rules.Ruling(FieldType.Secret, AccessRule.Block);
+        _rules.Rules = _rules.Rules.Saying(FieldType.Secret, AccessRule.Block);
         await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "d");
-        _rules.Rules = AgentRules.Defaults with { EveryAgentRuns = true };
+        _rules.Rules = TestRules.Open with { EveryAgentRuns = true };
         await AskAsync("acme", "dev", "GITHUB_TOKEN", label: "e", exposure: ["env/**"]);
 
         Assert.All(_channel.ValuePrompts, prompt => Assert.Empty(prompt.Suggestions));
@@ -550,7 +550,7 @@ public sealed class ApproverValueProtocolTests : IDisposable
     [Fact]
     public async Task A_blocked_project_variable_category_refuses_without_a_prompt()
     {
-        _rules.Rules = AgentRules.Defaults.Ruling(FieldType.Secret, AccessRule.Block);
+        _rules.Rules = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block);
 
         var reply = await AskAsync("acme", "dev", "STRIPE_KEY");
 
@@ -608,12 +608,10 @@ public sealed class ApproverValueProtocolTests : IDisposable
         _channel.AnswerValue = _ => (action, _typed, target);
     }
 
-    // Both ways a field is released unasked: an Allow rule for project variables, and an Always allow held until the vault locks.
     private void AllowUnasked(string field)
     {
-        _rules.Rules = _rules.Rules.Allowing(FieldType.Secret);
         var item = _vault.EntryUuid(EnvStore.VariableItem("acme", field))!;
-        Assert.Null(_handler.Hold(new UntilLockedAnswer(_agent, item, field), "acme/dev"));
+        _rules.Rules = _rules.Rules.Saying(AccessActions.Read, AccessRule.Allow, new AccessPlace { Item = item, Field = field }, agent: _agent);
     }
 
     private void LogHoldsNo(string value)

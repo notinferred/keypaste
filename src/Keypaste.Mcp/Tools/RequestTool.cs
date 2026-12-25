@@ -5,8 +5,8 @@ using ModelContextProtocol.Server;
 namespace Keypaste.Mcp.Tools;
 
 /// <summary>
-/// A tool that asks the person for something: it checks the request, checks it against what this bridge was configured to expose,
-/// forwards it to the vault's owner, and answers the agent (SECURITY.md law 2).
+/// A tool that asks the person for something: it checks the request, forwards it to
+/// the vault's owner, and answers the agent (SECURITY.md law 2).
 /// </summary>
 /// <remarks>
 /// <b>Log first, answer second, always, and once.</b> The owner records every request it answers and says so in its reply. This class
@@ -90,17 +90,12 @@ internal abstract class RequestTool(ServerOptions options, BridgeVaults vaults, 
         return ToolResults.Denied(verdict, vaults.Several && verdict.Route?.Vault is { } named ? ToolText.InVault(named.Name, refusal) : refusal);
     }
 
-    /// <summary>The arguments, then what this bridge exposes, then the vault's owner, so nothing malformed or out of view ever reaches a person.</summary>
+    /// <summary>The arguments, then the vault's owner, so nothing malformed ever reaches a person.</summary>
     private async ValueTask<Verdict> DecideAsync(AgentRequest asked, string vault, CancellationToken cancellationToken)
     {
         if (asked.Problem is { } problem)
         {
             return Verdict.Invalid(problem.Argument, problem.Rule);
-        }
-
-        if (!asked.IsInView(options.Exposure))
-        {
-            return new Verdict(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
         }
 
         var routing = await vaults.RouteAsync(vault, asked.Items, asked.Projects, cancellationToken).ConfigureAwait(false);

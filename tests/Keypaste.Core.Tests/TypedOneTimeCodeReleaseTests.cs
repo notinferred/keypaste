@@ -76,7 +76,7 @@ public sealed class TypedOneTimeCodeReleaseTests : IDisposable
     [Fact]
     public async Task Custom_fields_allowed_release_the_current_code_unasked_never_the_setup_key()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.OneTimeCode));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.OneTimeCode));
 
         var reply = await approver.Handler.RequestAsync(Request(), "conn-1", Token);
 
@@ -100,7 +100,7 @@ public sealed class TypedOneTimeCodeReleaseTests : IDisposable
     {
         internal Approver(Vault vault, AgentRules? rules = null)
         {
-            Rules.Rules = rules ?? AgentRules.Defaults;
+            Rules.Rules = rules ?? TestRules.Open;
             Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
             Handler = new ApproverHandler(
                 new VaultCredentialSource(() => vault, Clock),

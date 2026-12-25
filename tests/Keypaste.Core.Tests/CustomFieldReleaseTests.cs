@@ -106,7 +106,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Fact]
     public async Task AnAllowedCategory_ReleasesTheField_WithNobodyAsked()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.Secret));
         approver.Channel.Answer = ApprovalAnswer.Denied;
 
         var released = await approver.Handler.RequestAsync(Request("OPENAI_API_KEY"), "conn-1", Token);
@@ -120,7 +120,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     [Fact]
     public async Task AnAllowedCategory_ReleasesACustomFieldOfAnyName()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.Secret));
 
         var released = await approver.Handler.RequestAsync(Request("Recovery codes"), "conn-1", Token);
 
@@ -213,7 +213,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     public async Task AnAllowedRelease_IsFilledIn()
     {
         Plant("DATABASE_URL", _databaseUrl);
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.Secret));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.Secret));
 
         var released = await approver.Handler.RequestAsync(Request("DATABASE_URL"), "conn-1", Token);
 
@@ -395,7 +395,7 @@ public sealed class CustomFieldReleaseTests : IDisposable
     {
         internal Approver(Vault vault, AgentRules? rules = null)
         {
-            Rules.Rules = rules ?? AgentRules.Defaults;
+            Rules.Rules = rules ?? TestRules.Open;
             Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
             Handler = new ApproverHandler(
                 new VaultCredentialSource(() => vault),

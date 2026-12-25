@@ -101,7 +101,7 @@ public sealed class SessionServerTests : IDisposable
         CurrentLifetime = () => lifetime,
         UnlockedFor = _ => null,
         Channel = new FakeChannel(),
-        Rules = IAgentRules.Defaults,
+        Rules = IAgentRules.Of(TestRules.Open),
         Audit = () => null,
     };
 

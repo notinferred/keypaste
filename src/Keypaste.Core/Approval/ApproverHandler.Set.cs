@@ -8,7 +8,9 @@ namespace Keypaste.Core.Approval;
 // A linked set: fields of one item and of the items find_access links to it, asked about whole and released whole or not at all.
 public sealed partial class ApproverHandler
 {
-    private const string _outside = "the item is outside what this agent can see through this bridge";
+    private const string _outside = "the item is outside what this agent can see";
+
+    private const string _onlyPart = "this agent sees only some of the item's fields, and not this one";
 
     /// <summary>Decides an agent's linked set, always asking a person, and releases every field or none.</summary>
     /// <param name="request">What the agent asked for, its anchor first.</param>
@@ -39,15 +41,9 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}", []);
         }
 
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
+        if (!TryAccess(request.ClientLabel, out var sight, out var unread))
         {
-            return SetRefused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}", []);
-        }
-
-        if (!_rules.TryRead(out var rules, out var unusable))
-        {
-            _narrate?.Invoke($"refused a set: {Unusable(unusable)}");
-            return SetRefused(AuditMethod.Failed, Unusable(unusable), []);
+            return SetRefused(unread.Method, unread.Reason, []);
         }
 
         List<(EntryName Entry, string Field)> asked = [];
@@ -97,17 +93,16 @@ public sealed partial class ApproverHandler
             return SetRefused(AuditMethod.InvalidRequest, "the request's items must name each field once", shown);
         }
 
-        if (Unlinked(sight, rules, asked, shown) is { } unlinked)
+        if (Unlinked(sight, asked, shown) is { } unlinked)
         {
             return unlinked;
         }
 
-        var agent = Named(request.ClientLabel);
         List<DecidedRule> decisions = [];
 
         foreach (var (entry, field) in asked)
         {
-            var decided = Decide(rules, agent, entry, field);
+            var decided = Decide(sight, AskedFor.Read, entry, field);
 
             if (decided.Rule == AccessRule.Block)
             {
@@ -151,12 +146,12 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>Why the bridge does not let the agent name this field of this item, or null when it does.</summary>
-    private string? Within(IAgentSight sight, EntryName name, string field)
+    private string? Within(AgentAccess sight, EntryName name, string field)
     {
         var reach = sight.Reach(name, _source.Tags(name));
 
         return reach == ExposureReach.None ? _outside
-            : !sight.Permits(name, _source.Tags(name), field) ? "this agent reaches the item through an environment tag, which lets it see only the item's environment variables"
+            : !sight.Permits(name, _source.Tags(name), field) ? _onlyPart
             : null;
     }
 
@@ -164,9 +159,9 @@ public sealed partial class ApproverHandler
     /// Refuses a set naming an item that is neither its anchor nor one a search that found the anchor links to it, among the items the
     /// exposure admits and under the Settings that decide what a search shows; null when every item is one of those.
     /// </summary>
-    private SetReply? Unlinked(IAgentSight sight, AgentRules rules, List<(EntryName Entry, string Field)> asked, List<string> shown)
+    private SetReply? Unlinked(AgentAccess sight, List<(EntryName Entry, string Field)> asked, List<string> shown)
     {
-        if (!_lister.TryIndex(sight, rules.Shows(null, FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
+        if (!_lister.TryIndex(sight, Shown(sight), out var index, out var failure))
         {
             return IsStale(failure)
                 ? SetRefused(AuditMethod.VaultChanged, Stale(failure, "a set"), shown)

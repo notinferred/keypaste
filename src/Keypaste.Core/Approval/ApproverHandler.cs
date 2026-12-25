@@ -43,7 +43,6 @@ public sealed partial class ApproverHandler
     private readonly ApprovalGate _gate;
     private readonly IAgentRules _rules;
     private readonly Action<string>? _narrate;
-    private readonly Func<EntryName, bool> _requiresLiveApproval;
     private readonly UntilLockedAnswers _untilLocked = new();
 
     // The type each field was asked about under, so a refusal given for one type does not hold back the field once its type changes.
@@ -55,18 +54,13 @@ public sealed partial class ApproverHandler
     /// <param name="gate">Where a human is asked, and where the deadline lives.</param>
     /// <param name="rules">The rules every agent's request is decided by; <see cref="IAgentRules.Defaults"/> asks about every value.</param>
     /// <param name="narrate">Optional: a line of running commentary for the operator's terminal.</param>
-    /// <param name="requiresLiveApproval">
-    /// Which entries are asked about every time, a protected environment's; null means the
-    /// source's own answer (<see cref="ICredentialSource.RequiresLiveApproval"/>).
-    /// </param>
     /// <exception cref="ArgumentNullException">Any of the four seams is null.</exception>
     public ApproverHandler(
         ICredentialSource source,
         IEntryNameLister lister,
         ApprovalGate gate,
         IAgentRules rules,
-        Action<string>? narrate = null,
-        Func<EntryName, bool>? requiresLiveApproval = null)
+        Action<string>? narrate = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(lister);
@@ -78,7 +72,6 @@ public sealed partial class ApproverHandler
         _gate = gate;
         _rules = rules;
         _narrate = narrate;
-        _requiresLiveApproval = requiresLiveApproval ?? source.RequiresLiveApproval;
     }
 
     /// <summary>Raised as Always allows that last until the vault locks end, naming each and why.</summary>
@@ -121,11 +114,6 @@ public sealed partial class ApproverHandler
     /// <param name="lifetime">The unlock now served.</param>
     public void ServeUntilLocked(SessionLifetime lifetime) => _untilLocked.Serve(lifetime);
 
-    /// <summary>Whether a release of this entry is asked about live every time, as a protected environment's is.</summary>
-    /// <param name="name">The entry.</param>
-    /// <returns><see langword="true"/> when every release of it is asked about.</returns>
-    public bool RequiresLiveApproval(EntryName name) => _requiresLiveApproval(name);
-
     /// <summary>An entry's UUID as hex, which a line names it by.</summary>
     /// <param name="name">The entry.</param>
     /// <returns>The UUID, or null when it cannot be read.</returns>
@@ -155,7 +143,7 @@ public sealed partial class ApproverHandler
     /// <param name="problem">Why nothing changed, otherwise empty.</param>
     /// <returns>Whether the rules now hold the change.</returns>
     /// <remarks>
-    /// A refusal a person gave for a field whose rule the change moves ends with it, so the field is decided by the new rule; an
+    /// Each refusal a person gave for a field ends with a change to what agents may do, so the field is decided by what holds now; an
     /// Always allow that lasts until the vault locks ends with any change to its agent's rules, every agent's included.
     /// </remarks>
     public bool TryChangeRules(Func<AgentRules, AgentRules> change, out string problem) => TryChangeRules(change, null, out problem);
@@ -179,8 +167,12 @@ public sealed partial class ApproverHandler
 
         if (_rules.TryRead(out var after, out _))
         {
-            // An expired refusal holds nothing back and IsInCooldown drops it, so only a standing one has its entry resolved.
-            _gate.ClearCooldowns(key => _gate.IsInCooldown(key) && Moved(before, after, key));
+            // A key naming no field, such as a run's, is held back whatever a sentence says.
+            if (before?.Sentences != after.Sentences)
+            {
+                _gate.ClearCooldowns(key => key.Contains('|', StringComparison.Ordinal));
+            }
+
             _untilLocked.EndMoved(after);
         }
 
@@ -211,26 +203,6 @@ public sealed partial class ApproverHandler
         return true;
     }
 
-    /// <summary>Whether a change to the rules moved how a cooldown key's field is decided, for any agent; never for a key naming no field, such as a run's.</summary>
-    private bool Moved(AgentRules? before, AgentRules after, string cooldownKey)
-    {
-        var bar = cooldownKey.IndexOf('|', StringComparison.Ordinal);
-
-        if (bar < 0)
-        {
-            return false;
-        }
-
-        var subject = RequestSubject.Parse(cooldownKey[(bar + 1)..]);
-        var resolved = _source.TryResolve(cooldownKey[..bar], out var name, out _);
-        var item = resolved ? _source.ItemId(name!) : null;
-        FieldType? type = !resolved ? null
-            : !subject.IsAttachment && string.Equals(subject.Name, CredentialFields.Attachment, StringComparison.Ordinal) ? HeldType(name!, subject.Name)
-            : TypeOf(name!, subject);
-
-        return before is null || !string.Equals(before.Governing(item, subject, type), after.Governing(item, subject, type), StringComparison.Ordinal);
-    }
-
     /// <summary>The type that decides one field of an entry, read without reading the field's value.</summary>
     /// <param name="name">The entry.</param>
     /// <param name="field">The field as a request names it.</param>
@@ -256,68 +228,117 @@ public sealed partial class ApproverHandler
     private FieldType Filling(EntryName name, string field, FieldType type) =>
         _source.FilledType(name, field) is { } filled ? FieldTypes.Stricter(type, filled) : type;
 
-    /// <summary>How the rules decide one agent's request for one field or attachment of an entry, and what a release of it carries.</summary>
-    /// <param name="rules">The rules now.</param>
-    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <summary>What one agent sees of the open vault and may do in it, read now.</summary>
+    /// <param name="label">The bridge's label, or null for an agent without a name.</param>
+    /// <param name="access">What decides its request, when it could be read.</param>
+    /// <param name="refusal">Why not, otherwise null.</param>
+    /// <returns>False when the rules or the vault can't be read, which refuses the request.</returns>
+    public bool TryAccess(string? label, [NotNullWhen(true)] out AgentAccess? access, [NotNullWhen(false)] out CredentialReply? refusal)
+    {
+        (access, refusal) = (null, null);
+
+        if (!_rules.TryRead(out var rules, out var unusable))
+        {
+            _narrate?.Invoke($"refused a request: {Unusable(unusable)}");
+            refusal = Refused(AuditMethod.Failed, Unusable(unusable));
+            return false;
+        }
+
+        if (!_source.TryLink(rules.Sentences, out var linked, out var failure))
+        {
+            refusal = Unresolved(failure);
+            return false;
+        }
+
+        access = new AgentAccess(linked, rules, label, _gate.Now);
+        return true;
+    }
+
+    /// <summary>How an agent's request for one field or attachment of an entry is decided, and what a release of it carries.</summary>
+    /// <param name="access">What decides.</param>
+    /// <param name="asked">What it asks to do with it.</param>
     /// <param name="name">The entry.</param>
     /// <param name="subject">The field as a request names it, or the attachment.</param>
+    /// <param name="place">The environment it is asked for in, or null when none was named.</param>
     /// <returns>The decision.</returns>
-    public DecidedRule Decide(AgentRules rules, string? agent, EntryName name, RequestSubject subject)
+    /// <remarks>
+    /// A type this computer recorded and that is stricter than the one the vault stores now is weighed too, and the stricter answer and the
+    /// stricter release form are taken apart, so neither type's looser half decides (T-77).
+    /// </remarks>
+    public DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, AskedPlace? place = null)
     {
-        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(access);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(subject);
 
-        var decided = rules.Decide(agent, _source.ItemId(name), subject, TypeOf(name, subject), ProjectTag.ProjectsOf(_source.Tags(name)));
-        return !subject.IsAttachment && !CredentialFields.IsRequestWord(subject.Name) && _source.IsNotSecret(name, subject.Name) ? decided.ForNotSecret() : decided;
+        return Decide(access, asked, name, subject, TypeOf(name, subject), subject.IsAttachment || CredentialFields.IsRequestWord(subject.Name), place);
     }
 
-    /// <summary>How the rules decide one text variable of a run's set for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
-    /// <param name="rules">The rules now.</param>
-    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <summary>How one text variable of a run's set is decided for one agent: its own field, even one called <c>totp</c> or <c>attachment</c>.</summary>
+    /// <param name="access">What decides.</param>
     /// <param name="name">The entry holding it.</param>
     /// <param name="field">A standard field, or a custom field by its name.</param>
+    /// <param name="place">The environment it is asked for in, or null when none was named.</param>
     /// <returns>The decision.</returns>
-    public DecidedRule DecideVariable(AgentRules rules, string? agent, EntryName name, string field)
+    public DecidedRule DecideVariable(AgentAccess access, EntryName name, string field, AskedPlace? place)
     {
-        ArgumentNullException.ThrowIfNull(rules);
-        ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(field);
 
-        if (CredentialFields.IsStandard(field))
+        return CredentialFields.IsStandard(field)
+            ? Decide(access, AskedFor.Command, name, field, place)
+            : Decide(access, AskedFor.Command, name, field, HeldType(name, field), isWord: false, place);
+    }
+
+    private DecidedRule Decide(AgentAccess access, AskedFor asked, EntryName name, RequestSubject subject, FieldType type, bool isWord, AskedPlace? place)
+    {
+        var item = _source.ItemId(name);
+        var decided = As(type);
+        var recorded = item is null || subject.IsAttachment || isWord ? null : access.Rules.ConfirmedFor(item, subject.Name);
+
+        if (recorded is { } confirmed && confirmed != type)
         {
-            return Decide(rules, agent, name, field);
+            var held = As(confirmed);
+            var stricter = DecidedRule.Strictness(held.Rule) > DecidedRule.Strictness(decided.Rule) ? held : decided;
+            var release = FieldTypes.Strictness(held.Release) > FieldTypes.Strictness(decided.Release) ? held.Release : decided.Release;
+
+            if (stricter.Rule != decided.Rule || release != decided.Release)
+            {
+                decided = stricter with { Release = release, Unconfirmed = true, Type = type };
+            }
         }
 
-        var decided = rules.DecideHeld(agent, _source.ItemId(name), field, HeldType(name, field), ProjectTag.ProjectsOf(_source.Tags(name)));
-        return _source.IsNotSecret(name, field) ? decided.ForNotSecret() : decided;
+        if (access.Rules.AsksUnlessBlocked)
+        {
+            decided = decided with { Unconfirmed = true };
+        }
+
+        return asked == AskedFor.Read && !isWord && !subject.IsAttachment && _source.IsNotSecret(name, subject.Name) ? decided.ForNotSecret() : decided;
+
+        DecidedRule As(FieldType kind)
+        {
+            // A command never gets a setup key, only the code it makes now.
+            if (kind == FieldType.OneTimeCode && asked == AskedFor.Read && Of(new RuledType(kind, SetupKey: true)) is { Rule: not AccessRule.Block } setupKey)
+            {
+                return setupKey;
+            }
+
+            return Of(new RuledType(kind));
+        }
+
+        DecidedRule Of(RuledType kind) => access.Decide(asked, new AskedKey(subject.Name, name.Title, item, subject, kind), place);
     }
 
-    /// <summary>How the rules decide a value the vault does not hold: as a Secret, never looser, since it has no type yet.</summary>
-    /// <param name="rules">The rules now.</param>
-    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
+    /// <summary>How a value the vault does not hold is decided: as a Secret, never looser, since it has no type yet.</summary>
+    /// <param name="access">What decides.</param>
     /// <param name="field">The field it is to be kept in.</param>
-    /// <param name="projects">The projects it is for.</param>
+    /// <param name="place">The environment it is for, or null for a field of an item.</param>
     /// <returns>The decision.</returns>
-    public static DecidedRule DecideMissing(AgentRules rules, string? agent, RequestSubject field, IReadOnlyList<string> projects)
+    public static DecidedRule DecideMissing(AgentAccess access, RequestSubject field, AskedPlace? place)
     {
-        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(access);
+        ArgumentNullException.ThrowIfNull(field);
 
-        return rules.Decide(agent, null, field, FieldType.Secret, projects);
-    }
-
-    /// <summary>Whether an agent may ask to run a command at all, and what says it may not.</summary>
-    /// <param name="rules">The rules now.</param>
-    /// <param name="agent">The agent's name, or null for an unnamed one.</param>
-    /// <param name="decider">What decided a refusal, otherwise null.</param>
-    /// <returns><see langword="true"/> when it may; each command is still asked about.</returns>
-    public static bool MayRun(AgentRules rules, string? agent, [NotNullWhen(false)] out AuditDecider? decider)
-    {
-        ArgumentNullException.ThrowIfNull(rules);
-
-        decider = rules.Runs(agent) ? null
-            : agent is not null && rules.RunFor(agent) is false ? AuditDecider.OfNamedRule($"runs for {agent}") : AuditDecider.Default;
-        return decider is null;
+        return access.Decide(AskedFor.Add, new AskedKey(field.Name, field.Name, null, field, new RuledType(FieldType.Secret)), place);
     }
 
     /// <summary>Where a field whose whole value is a reference leads, as a run's set decides it: the source, or why it leads nowhere.</summary>
@@ -349,16 +370,9 @@ public sealed partial class ApproverHandler
         // Complete on all three paths: this handler hands on every name the lister gave it, and a
         // refusal that names nothing has left nothing out. What one frame can carry is decided in
         // ApproverProtocol, which is the only place that knows what a name costs to encode.
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
+        if (!TryAccess(request.ClientLabel, out var sight, out var unread))
         {
-            return ValueTask.FromResult(
-                new NamesReply(false, [], "this bridge's --expose is not usable", true) { Refusal = AuditMethod.Failed });
-        }
-
-        if (!_rules.TryRead(out _, out var problem))
-        {
-            _narrate?.Invoke($"refused a listing: {Unusable(problem)}");
-            return ValueTask.FromResult(new NamesReply(false, [], Unusable(problem), true) { Refusal = AuditMethod.Failed });
+            return ValueTask.FromResult(new NamesReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
 
         if (!_lister.TryList(sight, out var names, out var failure))
@@ -389,16 +403,9 @@ public sealed partial class ApproverHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
+        if (!TryAccess(request.ClientLabel, out var sight, out var unread))
         {
-            return ValueTask.FromResult(
-                new FindReply(false, [], "this bridge's --expose is not usable", true) { Refusal = AuditMethod.Failed });
-        }
-
-        if (!_rules.TryRead(out var rules, out var problem))
-        {
-            _narrate?.Invoke($"refused a search: {Unusable(problem)}");
-            return ValueTask.FromResult(new FindReply(false, [], Unusable(problem), true) { Refusal = AuditMethod.Failed });
+            return ValueTask.FromResult(new FindReply(false, [], unread.Reason, true) { Refusal = unread.Method });
         }
 
         var query = request.Query;
@@ -409,7 +416,7 @@ public sealed partial class ApproverHandler
                 new FindReply(false, [], "a search names text, a host, a kind, a related item or a project", true) { Refusal = AuditMethod.InvalidRequest });
         }
 
-        if (!_lister.TryIndex(sight, rules.Shows(Named(request.ClientLabel), FieldType.Text), rules.ShowsLinkedHosts, out var index, out var failure))
+        if (!_lister.TryIndex(sight, Shown(sight), out var index, out var failure))
         {
             return ValueTask.FromResult(
                 IsStale(failure)
@@ -429,6 +436,12 @@ public sealed partial class ApproverHandler
         });
     }
 
+    /// <summary>Which values a search shows this agent: those it could read without asking.</summary>
+    internal Func<EntryName, string, bool> Shown(AgentAccess access) => (name, field) =>
+        string.Equals(field, "username", StringComparison.Ordinal)
+            ? access.Decide(AskedFor.Read, new AskedKey(field, name.Title, name.Uuid, field, new RuledType(FieldType.Text)), null).Rule == AccessRule.Allow
+            : Decide(access, AskedFor.Read, name, field).Rule == AccessRule.Allow;
+
     /// <summary>Decides one credential request, asking a human if its field's type and the rules say to.</summary>
     /// <param name="request">What the agent asked for.</param>
     /// <param name="connectionId">Who is asking.</param>
@@ -447,40 +460,33 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
+        if (!TryAccess(request.ClientLabel, out var access, out var unread))
         {
-            return Refused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
-        }
-
-        if (!_rules.TryRead(out var rules, out var unusable))
-        {
-            _narrate?.Invoke($"refused a request: {Unusable(unusable)}");
-            return Refused(AuditMethod.Failed, Unusable(unusable));
+            return unread;
         }
 
         if (!_source.TryResolve(request.Entry, out var name, out var failure))
         {
             if (failure == CredentialFailure.Ambiguous && _source.TryChoose(request.Entry, out var items, out failure))
             {
-                return await PickAsync(request, rules, sight, items, connectionId, cancellationToken).ConfigureAwait(false);
+                return await PickAsync(request, access, items, connectionId, cancellationToken).ConfigureAwait(false);
             }
 
             return Unresolved(failure);
         }
 
-        return await DecideAsync(request, rules, sight, name, connectionId, cancellationToken).ConfigureAwait(false);
+        return await DecideAsync(request, access, name, connectionId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Releases the item's field a person chose among a value prompt's suggestions with Use this, as an approved request for it is released:
     /// the person's click is the answer, so nobody is asked again, but everything else is checked again now, after it. The item is found
-    /// by its ID, never its path; the field must be one an agent may ever be given; a protected stage's item is refused, being asked only in
-    /// its own prompt; for an agent, the bridge must reach the field and no Block may cover it; and the read is of the saved file, with
+    /// by its ID, never its path; the field must be one an agent may ever be given; an agent must see it and no never may cover it; and the read is of the saved file, with
     /// placeholders filled as any release fills them.
     /// </summary>
-    /// <param name="request">The field as a request for it, with the asking agent's bridge, or none for a run or the hook.</param>
+    /// <param name="request">The field as a request for it, with the asking agent's label, or none for a run or the hook.</param>
     /// <param name="item">The item's UUID as hex.</param>
-    /// <param name="forAgent">Whether an agent asked, whose bridge and rules apply; a run or the hook is the person's own terminal.</param>
+    /// <param name="forAgent">Whether an agent asked, whose sentences apply; a run or the hook is the person's own terminal.</param>
     /// <param name="cancellationToken">Withdraws it.</param>
     /// <returns>The release, or why not.</returns>
     public CredentialReply ReleaseChosen(CredentialRequest request, string item, bool forAgent, CancellationToken cancellationToken)
@@ -493,14 +499,9 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.InvalidRequest, "that field is never given to an agent or a command");
         }
 
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out var globError))
+        if (!TryAccess(request.ClientLabel, out var access, out var unread))
         {
-            return Refused(AuditMethod.Failed, $"this bridge's --expose is not usable: {globError}");
-        }
-
-        if (!_rules.TryRead(out var rules, out var unusable))
-        {
-            return Refused(AuditMethod.Failed, Unusable(unusable));
+            return unread;
         }
 
         if (_source.ItemNamed(item) is not { } name)
@@ -510,32 +511,22 @@ public sealed partial class ApproverHandler
 
         var display = EntryName.Shown(name);
 
-        if (RequiresLiveApproval(name))
+        if (!forAgent && _source.RequiresLiveApproval(name))
         {
             return Refused(AuditMethod.VaultChanged, "the item the person chose is now in a protected stage, which is asked about only in its own prompt", display) with { Item = item };
         }
 
-        // A person's own run or hook is decided as Every agent is for the release form: a rule naming a type gives no more to a terminal than to an agent.
-        var decided = Decide(rules, null, name, Subject(request));
-
-        if (!forAgent && decided.Rule == AccessRule.Block && decided.Target.NamedOnly)
+        if (forAgent && !access.Permits(name, _source.Tags(name), request.Field))
         {
-            return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
+            return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see") with { Item = item };
         }
 
-        if (forAgent)
+        // A person's own run or hook has no agent's sentences, and still gets no private key or passkey.
+        var decided = Decide(access, AskedFor.Read, name, Subject(request));
+
+        if (decided.Rule == AccessRule.Block && (forAgent || decided.Target.NamedOnly))
         {
-            if (!Reaches(sight, name, request.Field))
-            {
-                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge") with { Item = item };
-            }
-
-            decided = Decide(rules, Named(request), name, Subject(request));
-
-            if (decided.Rule == AccessRule.Block)
-            {
-                return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
-            }
+            return Refused(AuditMethod.Blocked, Blocked(decided), display) with { Item = item, Typed = decided.Named, Decided = AuditDecider.Of(decided) };
         }
 
         var client = ApprovalPrompt.For(request.ClientName, name, Subject(request).Shown, request.Reason, request.ClientLabel).Client;
@@ -574,11 +565,11 @@ public sealed partial class ApproverHandler
     private static string PathKey(EntryName name) => TerminalEdit.PathOf(name).Replace('|', '/');
 
     /// <summary>Whether the bridge lets the agent name this field of this item.</summary>
-    private bool Reaches(IAgentSight sight, EntryName name, string field) =>
+    private bool Reaches(AgentAccess sight, EntryName name, string field) =>
         sight.Permits(name, _source.Tags(name), field);
 
     /// <summary>Why a request for a field none of these items holds is refused before a person is asked, naming the fields the agent may ask for instead; null when one holds it.</summary>
-    private string? Lacking(IAgentSight sight, IReadOnlyList<EntryName> names, string field)
+    private string? Lacking(AgentAccess sight, IReadOnlyList<EntryName> names, string field)
     {
         List<string> others = [];
 
@@ -609,8 +600,7 @@ public sealed partial class ApproverHandler
     /// </remarks>
     private async ValueTask<CredentialReply> DecideAsync(
         CredentialRequest request,
-        AgentRules rules,
-        IAgentSight sight,
+        AgentAccess sight,
         EntryName name,
         string connectionId,
         CancellationToken cancellationToken,
@@ -623,12 +613,12 @@ public sealed partial class ApproverHandler
 
         if (reach == ExposureReach.None)
         {
-            return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
+            return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
         }
 
         if (!sight.Permits(name, _source.Tags(name), request.Field))
         {
-            return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which lets it see only the item's environment variables");
+            return Refused(AuditMethod.OutOfScope, _onlyPart);
         }
 
         // The current code is no field, so a text field called totp that holds a reference never answers for it.
@@ -654,14 +644,14 @@ public sealed partial class ApproverHandler
 
             if (source is not null)
             {
-                var through = new Referred(name, request.Field, source.Shown, RequiresLiveApproval(name));
+                var through = new Referred(name, request.Field, source.Shown);
 
                 if (!sight.Permits(source.Item, _source.Tags(source.Item), source.Field))
                 {
-                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach through this bridge", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
+                    return Refused(AuditMethod.OutOfScope, $"the field is a reference to {source.Shown}, which this agent can't reach", EntryName.Shown(name)) with { Item = _source.ItemId(name) };
                 }
 
-                var reply = await DecideAsync(request with { Field = source.Field }, rules, sight, source.Item, connectionId, cancellationToken, through).ConfigureAwait(false);
+                var reply = await DecideAsync(request with { Field = source.Field }, sight, source.Item, connectionId, cancellationToken, through).ConfigureAwait(false);
 
                 // The line names the field asked for, and in its reason the source that decided it.
                 return reply with { Entry = EntryName.Shown(name), Item = _source.ItemId(name), Typed = through.Naming(reply.Typed) };
@@ -672,8 +662,7 @@ public sealed partial class ApproverHandler
         var itemId = _source.ItemId(name);
 
         var subject = Subject(request);
-        var agent = Named(request);
-        var decided = Decide(rules, agent, name, subject);
+        var decided = Decide(sight, AskedFor.Read, name, subject);
 
         if (referred is not null)
         {
@@ -710,54 +699,23 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display) with { Item = itemId, Typed = decided.Named };
         }
 
-        // A protected environment's value is asked about every time, as a run of its set is: no rule or always answer releases it.
-        var live = RequiresLiveApproval(name) || referred?.Live == true;
-
-        // So is a value the person typed at this agent's request, which a rule or an always answer would otherwise hand back to it (T-77).
-        var typed = TypedForThis(name, request.Field, agent);
-        var everyTime = live || typed is not null;
-
-        if (decided.Rule == AccessRule.Allow && !everyTime)
+        if (decided.Rule == AccessRule.Allow)
         {
             return Unasked(request, name, itemId, display, cooldownKey, Allowed(decided), AllowedBy(decided), AuditDecider.Of(decided), decided, cancellationToken);
         }
 
-        // After a Block, a protected item and every rule that allows: an answer that lasts until the vault locks only spares a question.
-        if (!everyTime && agent is not null && itemId is not null && !decided.Target.NamedOnly && _untilLocked.Holds(new UntilLockedAnswer(agent, itemId, subject), rules, decided.Target.Type))
-        {
-            return Unasked(
-                request,
-                name,
-                itemId,
-                display,
-                cooldownKey,
-                $"released without asking: the person allows this item's {decided.Target.One} to this agent until the vault locks",
-                $"this item's {decided.Target.One} allowed until the vault locks",
-                AuditDecider.OfNamedRule($"this item's {decided.Target.One}, until the vault locks"),
-                decided,
-                cancellationToken,
-                AuditMethod.UntilLocked);
-        }
-
-        var lasts = rules.AlwaysAllowLasts;
-        var offersAlways = !everyTime && agent is not null && itemId is not null && HasRoom(rules);
+        var lasts = sight.Rules.AlwaysAllowLasts;
+        var offersAlways = MayAlways(sight, itemId, decided);
         var prompt = ApprovalPrompt.For(request.ClientName, referred?.Name ?? name, referred?.Asked ?? Subject(request).Shown, request.Reason, request.ClientLabel) with
         {
             Item = itemId,
-            Protected = live,
-            TypedFor = typed,
             OffersAlways = offersAlways,
             AlwaysLasts = lasts,
             Typed = decided.Named,
         };
         _askedAs[cooldownKey] = decided.Type;
         var answer = await _gate.AskAsync(cooldownKey, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
-        var unremembered = answer switch
-        {
-            ApprovalAnswer.AlwaysAllowed when lasts == AlwaysAllowLasts.UntilLocked => Hold(new UntilLockedAnswer(agent!, itemId!, subject), display, decided.Target.Type),
-            ApprovalAnswer.AlwaysAllowed => Remember(held => held.Remembering(new RememberedAnswer(agent!, itemId!, subject, AccessRule.Allow), confirmed: true)),
-            _ => null,
-        };
+        var unremembered = answer == ApprovalAnswer.AlwaysAllowed ? Keep(sight, itemId!, subject, lasts) : null;
         SayNotKept(unremembered);
         var approved = (answer, lasts, unremembered) switch
         {
@@ -770,30 +728,25 @@ public sealed partial class ApproverHandler
         return Answered(request, name, itemId, display, cooldownKey, prompt.Client, answer, Lasting(answer, lasts, unremembered), approved, decided, cancellationToken);
     }
 
-    /// <summary>The mark of a value the person typed at this agent's request, or null when they typed it for another agent or for none.</summary>
-    private TypedMark? TypedForThis(EntryName name, string field, string? agent) =>
-        _source.TypedFor(name, field) is { } mark && string.Equals(mark.Agent, agent ?? string.Empty, StringComparison.Ordinal) ? mark : null;
+    /// <summary>Whether the card may offer Always allow: for an agent with a name, in a vault the person has said which it is, and never for a kind a yes must name.</summary>
+    private static bool MayAlways(AgentAccess access, string? item, DecidedRule decided) =>
+        access.Who.Name is not null && item is not null && !decided.Target.NamedOnly && access.Linked.Vault is not null;
 
-    /// <summary>Whether this agent's request for this field is asked every time: a protected environment's, or a value the person typed at its request.</summary>
-    private bool AskedEveryTime(EntryName name, string field, string? agent) => RequiresLiveApproval(name) || TypedForThis(name, field, agent) is not null;
-
-    /// <summary>Whether a new Always allow has room where the setting keeps it: in memory until the vault locks, or in the rules file.</summary>
-    private bool HasRoom(AgentRules rules) =>
-        rules.AlwaysAllowLasts == AlwaysAllowLasts.UntilLocked ? _untilLocked.HasRoom : rules.HasRoom;
-
-    /// <summary>Holds a person's Always allow in memory until the vault locks, under the agent's rules now.</summary>
+    /// <summary>Keeps a person's Always allow as a sentence for this agent and this field.</summary>
     /// <returns>Null once it holds, otherwise why it does not.</returns>
-    internal string? Hold(UntilLockedAnswer answer, string shown, FieldType? type = null)
+    private string? Keep(AgentAccess access, string item, RequestSubject field, AlwaysAllowLasts lasts) => Remember(held =>
     {
-        if (!_rules.TryRead(out var now, out var problem))
+        if (!_source.TryLink(held.Sentences, out var linked, out var failure))
         {
-            return Unusable(problem);
+            throw new InvalidOperationException(Explain(failure));
         }
 
-        return _untilLocked.Keep(answer, now.GoverningAgent(answer.Agent), shown, type)
-            ? null
-            : $"the vault locked, or keypaste already holds {AgentRules.MaximumRemembered} answers until the vault locks";
-    }
+        AccessPlace place = new() { Vault = linked.Vault, Item = item, Field = field };
+        return held with
+        {
+            Sentences = linked.With(new AccessSentence(AccessStatement.NewId(), access.Who, AccessActions.Read, place, null, AccessRule.Allow) { End = lasts == AlwaysAllowLasts.UntilLocked ? AccessEnd.AtLock : null }),
+        };
+    });
 
     /// <summary>How the operator's terminal says a prompted release lasts.</summary>
     private static string Lasting(ApprovalAnswer answer, AlwaysAllowLasts lasts, string? unremembered) => (answer, lasts, unremembered) switch
@@ -802,11 +755,6 @@ public sealed partial class ApproverHandler
         (ApprovalAnswer.AlwaysAllowed, _, null) => ", and always from now on",
         _ => " once",
     };
-
-    /// <summary>The agent a request's answers are remembered for: its bridge's label when it names one, otherwise null, which Settings alone decides.</summary>
-    private static string? Named(CredentialRequest request) => Named(request.ClientLabel);
-
-    private static string? Named(string? label) => AgentNames.IsNamed(label) ? label : null;
 
     private void SayNotKept(string? unremembered)
     {
@@ -841,27 +789,26 @@ public sealed partial class ApproverHandler
     /// </remarks>
     private async ValueTask<CredentialReply> PickAsync(
         CredentialRequest request,
-        AgentRules rules,
-        IAgentSight sight,
+        AgentAccess sight,
         IReadOnlyList<AnsweringItem> items,
         string connectionId,
         CancellationToken cancellationToken)
     {
-        var agent = Named(request);
         var subject = Subject(request);
 
         List<AnsweringItem> seen = [.. items.Where(item => Reaches(sight, item.Name, request.Field))];
 
-        List<AnsweringItem> offered = [.. seen.Where(item => Decide(rules, agent, item.Name, subject).Rule != AccessRule.Block)];
+        List<AnsweringItem> offered = [.. seen.Where(item => Decide(sight, AskedFor.Read, item.Name, subject).Rule != AccessRule.Block)];
 
         switch (offered.Count)
         {
             case 0 when seen.Count > 0:
-                return Refused(AuditMethod.Blocked, "every item answering to that name holds the field as a type blocked for this agent") with { Decided = AuditDecider.Of(Decide(rules, agent, seen[0].Name, subject)) };
+                var never = Decide(sight, AskedFor.Read, seen[0].Name, subject);
+                return Refused(AuditMethod.Blocked, $"every item answering to that name is refused; for the first, {Blocked(never)}") with { Decided = AuditDecider.Of(never) };
             case 0:
-                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
+                return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see");
             case 1:
-                return await DecideAsync(request, rules, sight, offered[0].Name, connectionId, cancellationToken).ConfigureAwait(false);
+                return await DecideAsync(request, sight, offered[0].Name, connectionId, cancellationToken).ConfigureAwait(false);
         }
 
         if (request.Attachment is null)
@@ -891,74 +838,25 @@ public sealed partial class ApproverHandler
             return Refused(AuditMethod.Cooldown, Explain(ApprovalAnswer.Cooldown), display);
         }
 
-        // The pick answers what an Ask would put, among the items offered now, so a field edited into a Blocked type is never released by it,
-        // and a target only a named rule loosens is never released by a pick.
-        if (agent is not null
-            && rules.PickFor(agent, request.Entry, subject) is { } kept
-            && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, kept, StringComparison.OrdinalIgnoreCase)) is { } always
-            && Decide(rules, agent, always.Name, subject) is { Target.NamedOnly: false } pickedRule
-            && rules.DecidePicked(agent, kept, subject, TypeOf(always.Name, subject), ProjectTag.ProjectsOf(_source.Tags(always.Name))) == AccessRule.Allow
-            && !AskedEveryTime(always.Name, request.Field, agent))
-        {
-            return Unasked(
-                request,
-                always.Name,
-                always.Name.Uuid,
-                display,
-                CooldownKey(always.Name, subject),
-                "released without asking: the person always picks this item for that name for this agent",
-                "this pick always allowed",
-                AuditDecider.OfNamedRule("this item for that name"),
-                pickedRule,
-                cancellationToken);
-        }
-
-        if (agent is not null
-            && _untilLocked.PickFor(agent, request.Entry, subject) is { } heldPick
-            && offered.FirstOrDefault(item => string.Equals(item.Name.Uuid, heldPick.Item, StringComparison.OrdinalIgnoreCase)) is { } chosen
-            && Decide(rules, agent, chosen.Name, subject) is { Target.NamedOnly: false } chosenRule
-            && rules.DecidePicked(agent, heldPick.Item, subject, TypeOf(chosen.Name, subject), ProjectTag.ProjectsOf(_source.Tags(chosen.Name))) == AccessRule.Allow
-            && !AskedEveryTime(chosen.Name, request.Field, agent)
-            && _untilLocked.Holds(heldPick, rules, chosenRule.Target.Type))
-        {
-            return Unasked(
-                request,
-                chosen.Name,
-                chosen.Name.Uuid,
-                display,
-                CooldownKey(chosen.Name, subject),
-                "released without asking: the person picks this item for that name for this agent until the vault locks",
-                "this pick allowed until the vault locks",
-                AuditDecider.OfNamedRule("this item for that name, until the vault locks"),
-                chosenRule,
-                cancellationToken,
-                AuditMethod.UntilLocked);
-        }
-
-        var lasts = rules.AlwaysAllowLasts;
-        List<ItemCandidate> candidates = [.. offered.Select(item => Candidate(item) with { Protected = RequiresLiveApproval(item.Name) })];
-        var offersAlways = agent is not null && HasRoom(rules) && !offered.Any(item => AskedEveryTime(item.Name, request.Field, agent));
+        var lasts = sight.Rules.AlwaysAllowLasts;
+        List<ItemCandidate> candidates = [.. offered.Select(item => Candidate(item))];
+        List<DecidedRule> decisions = [.. offered.Select(item => Decide(sight, AskedFor.Read, item.Name, subject))];
         var prompt = ApprovalPrompt.For(request.ClientName, shared, Subject(request).Shown, request.Reason, request.ClientLabel) with
         {
             Candidates = candidates,
-            OffersAlways = offersAlways,
+            OffersAlways = offered.Zip(decisions).All(each => MayAlways(sight, each.First.Name.Uuid, each.Second)),
             AlwaysLasts = lasts,
-            Typed = string.Join(", ", offered.Select(item => Decide(rules, agent, item.Name, subject).Named).Distinct(StringComparer.Ordinal)),
+            Typed = string.Join(", ", decisions.Select(decided => decided.Named).Distinct(StringComparer.Ordinal)),
         };
         var pick = await _gate.AskPickingAsync(cooldownKeys, prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
         var picked = pick.Picked is { } index ? candidates[index] : null;
-        var unremembered = (pick.Answer, picked, lasts) switch
-        {
-            (ApprovalAnswer.AlwaysAllowed, not null, AlwaysAllowLasts.UntilLocked) => Hold(new UntilLockedAnswer(agent!, picked.Item, subject, request.Entry), EntryName.Shown(picked.Name), TypeOf(picked.Name, subject)),
-            (ApprovalAnswer.AlwaysAllowed, not null, _) => Remember(held => held.Remembering(new RememberedPick(agent!, request.Entry, subject, picked.Item), confirmed: true)),
-            _ => null,
-        };
+        var unremembered = (pick.Answer, picked) is (ApprovalAnswer.AlwaysAllowed, not null) ? Keep(sight, picked.Item, subject, lasts) : null;
         SayNotKept(unremembered);
         var approved = (pick.Answer, lasts, unremembered) switch
         {
             (not ApprovalAnswer.AlwaysAllowed, _, _) => "a person picked this item and approved this one request",
             (_, AlwaysAllowLasts.UntilLocked, null) => UntilLockedAnswers.PickedUntilLocked,
-            (_, _, null) => "a person picked this item and always gives it to this agent for that name",
+            (_, _, null) => "a person picked this item and always allows its field to this agent",
             _ => $"a person picked this item and approved this one request; keypaste could not keep Always allow: {unremembered}",
         };
 
@@ -972,7 +870,7 @@ public sealed partial class ApproverHandler
             pick.Answer,
             Lasting(pick.Answer, lasts, unremembered),
             approved,
-            Decide(rules, agent, picked?.Name ?? shared, subject),
+            Decide(sight, AskedFor.Read, picked?.Name ?? shared, subject),
             cancellationToken);
     }
 
@@ -1105,20 +1003,12 @@ public sealed partial class ApproverHandler
     }
 
     /// <summary>Why a field an Allow decides was released, naming the answer that allowed it.</summary>
-    private static string Allowed(DecidedRule decided) => decided.Level switch
-    {
-        RuleLevel.Item => $"released without asking: the person always allows this item's {decided.Target.One} to this agent",
-        RuleLevel.Rule => $"released without asking: the person allows {decided.By!.Scope}",
-        _ => $"released without asking: agents get {decided.Target.Shown} without asking unless the person sets a rule",
-    };
+    private static string Allowed(DecidedRule decided) => decided.Level == RuleLevel.Rule
+        ? $"released without asking: the person {SettingWords.Decided(decided)}"
+        : "released without asking: the person marked its key not secret";
 
     /// <summary>The answer that allowed a release, as the operator's terminal names it.</summary>
-    private static string AllowedBy(DecidedRule decided) => decided.Level switch
-    {
-        RuleLevel.Item => $"this item's {decided.Target.One} always allowed",
-        RuleLevel.Rule => $"{decided.By!.Scope} allowed",
-        _ => $"{decided.Target.Shown} allowed by default",
-    };
+    private static string AllowedBy(DecidedRule decided) => decided.Level == RuleLevel.Rule ? SettingWords.Decided(decided) : "marked not secret";
 
     /// <summary>Refuses a release whose field's type changed after it was decided, since its rule and release form were the old type's; null when it did not.</summary>
     private CredentialReply? Retyped(EntryName name, string field, DecidedRule decided, string display) =>
@@ -1146,13 +1036,9 @@ public sealed partial class ApproverHandler
     /// <summary>Why a request a Block decides was refused.</summary>
     /// <param name="decided">The decision.</param>
     /// <returns>The reason.</returns>
-    public static string Blocked(DecidedRule decided) => decided.Level switch
-    {
-        RuleLevel.Item => $"the person always refuses this item's {decided.Target.One} to this agent",
-        RuleLevel.Rule => $"the person blocks {decided.By!.Scope}",
-        _ when decided.Target.NamedOnly => $"{decided.Target.Shown} are never released unless the person allows them by name in the app",
-        _ => $"{decided.Target.Shown} are blocked for agents",
-    };
+    public static string Blocked(DecidedRule decided) => decided.Level == RuleLevel.Rule
+        ? $"the person {SettingWords.Decided(decided)}"
+        : $"{decided.Target.Shown} are never released unless the person allows them by name in the app";
 
     /// <summary>Why an agent request was refused when the rules could not be read.</summary>
     private static string Unusable(string problem) => $"agent rules are not usable: {problem}";
@@ -1310,8 +1196,7 @@ public sealed partial class ApproverHandler
     /// <param name="Name">The item holding the reference.</param>
     /// <param name="Field">The field holding it, as the request named it.</param>
     /// <param name="Source">The source, as <see cref="ReferenceSource.Shown"/> names it.</param>
-    /// <param name="Live">Whether the referring item is asked about every time, as a protected environment's is.</param>
-    private sealed record Referred(EntryName Name, string Field, string Source, bool Live)
+    private sealed record Referred(EntryName Name, string Field, string Source)
     {
         /// <summary>What a prompt says is asked for: the field, then the source, such as <c>STRIPE_KEY → work/Stripe › password</c>.</summary>
         internal string Asked => $"{EntryNameSanitizer.Sanitize(Field).Text} → {Source}";

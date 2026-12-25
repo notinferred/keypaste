@@ -1,4 +1,3 @@
-using Keypaste.Core;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Ipc;
 using Keypaste.Core.Requests;
@@ -19,9 +18,6 @@ internal abstract class AgentRequest
 
     /// <summary>The projects it names, which choose the vault it goes to.</summary>
     internal virtual IReadOnlyList<string> Projects => [];
-
-    /// <summary>Whether every path it names is one this bridge may ask about; a handle or a tag only the owner can check, and it does.</summary>
-    internal virtual bool IsInView(EntryExposure exposure) => true;
 
     /// <summary>Asks the owner of the vault it went to.</summary>
     internal abstract ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken);

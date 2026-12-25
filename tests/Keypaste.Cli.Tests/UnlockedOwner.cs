@@ -46,7 +46,7 @@ internal sealed class UnlockedOwner : IAsyncDisposable
             new SessionAuthority(
                 VaultIdentity.Of(harness.Directory, harness.VaultPath),
                 () => Lifetime,
-                ServedOwner.VaultHandler(() => _vault, _gate, IAgentRules.Defaults),
+                ServedOwner.VaultHandler(() => _vault, _gate, IAgentRules.Of(TestRules.Open)),
                 () => _audit,
                 new SessionEnvironments(
                     _gate,

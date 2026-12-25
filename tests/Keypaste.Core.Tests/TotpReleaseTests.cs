@@ -99,7 +99,7 @@ public sealed class TotpReleaseTests : IDisposable
     [Fact]
     public async Task An_allowed_TOTP_category_releases_the_code_unasked_for_its_seconds()
     {
-        using var approver = new Approver(_vault, AgentRules.Defaults.Allowing(FieldType.OneTimeCode));
+        using var approver = new Approver(_vault, TestRules.Open.Letting(FieldType.OneTimeCode));
 
         var reply = await approver.Handler.RequestAsync(Request(_github), "conn-1", Token);
 
@@ -249,7 +249,7 @@ public sealed class TotpReleaseTests : IDisposable
     {
         internal Approver(Vault vault, AgentRules? rules = null)
         {
-            Rules.Rules = rules ?? AgentRules.Defaults;
+            Rules.Rules = rules ?? TestRules.Open;
             Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
             Handler = new ApproverHandler(
                 new VaultCredentialSource(() => vault, Clock),

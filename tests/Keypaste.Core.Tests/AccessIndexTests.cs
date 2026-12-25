@@ -449,7 +449,7 @@ public sealed class AccessIndexTests : IDisposable
         }
 
         vault.Save();
-        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername, showsLinkedHosts: false, out var index));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex((_, field) => showsUsername && field == "username", out var index));
         return index!;
     }
 }

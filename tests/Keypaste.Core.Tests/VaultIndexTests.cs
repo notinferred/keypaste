@@ -141,13 +141,13 @@ public sealed class VaultIndexTests : IDisposable
         using var vault = Saved(new VaultEntry { Title = "GitHub", GroupPath = "Web", Password = "pw" });
         vault.AddEntry(new VaultEntry { Title = "Unsaved", GroupPath = "Web", Password = "pw" });
 
-        Assert.NotEqual(SavedRead.Current, vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: false, out var index));
+        Assert.NotEqual(SavedRead.Current, vault.ReadSavedIndex((_, field) => field == "username", out var index));
         Assert.Null(index);
     }
 
     private static IReadOnlyList<IndexedEntry> Index(Vault vault, bool showsUsername, bool showsLinkedHosts = false)
     {
-        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername, showsLinkedHosts, out var index));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex((_, field) => field == "username" ? showsUsername : showsLinkedHosts, out var index));
         return index!;
     }
 

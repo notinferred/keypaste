@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Agents;
+using Keypaste.Core.Home;
 using Keypaste.Core.Totp;
 
 namespace Keypaste.Core.Approval;
@@ -26,7 +28,8 @@ namespace Keypaste.Core.Approval;
 /// The vault currently unlocked in this process, or <see langword="null"/> when none is.
 /// </param>
 /// <param name="clock">What a TOTP code is computed for; null is the system clock.</param>
-public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvider? clock = null) : ICredentialSource
+/// <param name="identity">The vault as its agent rules name it; without it, sentences kept for a vault hold here as for one that may be a copy.</param>
+public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvider? clock = null, VaultIdentity? identity = null) : ICredentialSource
 {
     private readonly Func<Vault?> _unlockedVault =
         unlockedVault ?? throw new ArgumentNullException(nameof(unlockedVault));
@@ -85,19 +88,28 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
     }
 
     /// <inheritdoc/>
-    /// <remarks>Read from the open vault; with none, or no single such entry, nobody typed it.</remarks>
-    public TypedMark? TypedFor(EntryName name, string field)
+    public bool TryLink(AccessSentences sentences, [NotNullWhen(true)] out LinkedAccess? linked, out CredentialFailure failure)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(field);
+        ArgumentNullException.ThrowIfNull(sentences);
+
+        linked = null;
 
         try
         {
-            return _unlockedVault()?.TypedFor(name, field);
+            if (_unlockedVault() is not { } vault)
+            {
+                failure = CredentialFailure.VaultLocked;
+                return false;
+            }
+
+            linked = LinkedAccess.Read(vault, identity ?? VaultIdentity.Of(Path.GetDirectoryName(vault.Path) ?? vault.Path, vault.Path), sentences);
+            failure = CredentialFailure.None;
+            return true;
         }
-        catch (Exception failure) when (failure is VaultException or ObjectDisposedException)
+        catch (Exception problem) when (problem is VaultException or ObjectDisposedException or ArgumentException)
         {
-            return null;
+            failure = problem is ObjectDisposedException ? CredentialFailure.VaultLocked : CredentialFailure.Failed;
+            return false;
         }
     }
 
@@ -325,7 +337,7 @@ public sealed class VaultCredentialSource(Func<Vault?> unlockedVault, TimeProvid
                 return true;
             }
 
-            vault.ReadSavedIndex(showsUsername: false, showsLinkedHosts: false, out var index);
+            vault.ReadSavedIndex((_, _) => false, out var index);
             var listed = index?.FirstOrDefault(entry => entry.Listing.Name.IsSameItem(name))?.Listing;
 
             if (listed is null)

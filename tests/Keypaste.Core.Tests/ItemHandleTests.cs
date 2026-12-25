@@ -1,4 +1,3 @@
-using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Audit;
 using Keypaste.Core.Requests;
@@ -29,7 +28,7 @@ public sealed class ItemHandleTests : IDisposable
 
         _handler = new ApproverHandler(new VaultCredentialSource(() => _vault), new VaultEntryNameLister(() => _vault), _fixture.Gate, _fixture.Rules);
         _fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        _fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Text);
+        _fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Text);
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;

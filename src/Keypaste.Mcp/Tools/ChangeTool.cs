@@ -64,9 +64,6 @@ internal sealed class ChangeTool(ServerOptions options, BridgeVaults vaults, Aud
         internal override IReadOnlyList<string> Items => [asked.Entry];
 
         // Changing an item takes a reach of the whole item, which a project tag never gives.
-        internal override bool IsInView(EntryExposure exposure) =>
-            EntryHandle.Classify(asked.Entry) != EntryAddressKind.Path || exposure.Reach(EntryName.Parse(asked.Entry), []) == ExposureReach.Entry;
-
         internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
         {
             var (reply, outcome, refusal) = await route.Connection.ChangeItemAsync(asked, cancellationToken).ConfigureAwait(false);

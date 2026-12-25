@@ -73,7 +73,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     }
 
     /// <summary>The rules the test's agent is held to: every category asked, and run on for it.</summary>
-    private static AgentRules Runs { get; } = AgentRules.Defaults.WithRun(_label, run: true);
+    private static AgentRules Runs { get; } = TestRules.Open.WithRun(_label, run: true);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -149,7 +149,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var client = await AttachedAsync(owner);
 
         var asked = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
-        _fixture.Rules.Rules = Runs.Ruling(FieldType.File, AccessRule.Block);
+        _fixture.Rules.Rules = Runs.Saying(FieldType.File, AccessRule.Block);
         var blocked = await client.ReleaseRunAsync(Run(project: "acme-files"), Token);
 
         Assert.NotNull(asked);
@@ -233,9 +233,9 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var owner = StartOwner(vaultSource: true);
         await using var client = await AttachedAsync(owner);
 
-        _fixture.Rules.Rules = Runs.Ruling(meant, AccessRule.Block);
+        _fixture.Rules.Rules = Runs.Saying(meant, AccessRule.Block);
         var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
-        _fixture.Rules.Rules = Runs.Ruling(FieldType.Secret, AccessRule.Block);
+        _fixture.Rules.Rules = Runs.Saying(FieldType.Secret, AccessRule.Block);
         var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);
 
         Assert.Equal([new EnvVariable(word, text)], released!.Set.Variables);
@@ -256,7 +256,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
         await using var client = await AttachedAsync(owner);
         AgentRules Answered(AgentRules rules, AccessRule rule) => rules.Remembering(new RememberedAnswer(_label, _vault.EntryUuid(item)!, CredentialFields.Totp, rule), confirmed: true);
 
-        _fixture.Rules.Rules = Answered(Runs.Ruling(FieldType.Secret, AccessRule.Block), AccessRule.Allow);
+        _fixture.Rules.Rules = Answered(Runs.Saying(FieldType.Secret, AccessRule.Block), AccessRule.Allow);
         var blocked = await client.ReleaseRunAsync(Run(project: "words"), Token);
         _fixture.Rules.Rules = Answered(Runs, AccessRule.Block);
         var released = await client.ReleaseRunAsync(Run(project: "words"), Token);
@@ -775,7 +775,7 @@ public sealed class SessionAuthorityRunTests : IDisposable
     public async Task RunOff_IsRefusedUnasked_AndSoIsAnUnnamedBridge()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults;
+        fixture.Rules.Rules = TestRules.Open;
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner(fixture);
         await using var client = await AttachedAsync(owner);

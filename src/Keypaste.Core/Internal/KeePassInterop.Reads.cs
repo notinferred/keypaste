@@ -175,16 +175,15 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>
-    /// Every live entry outside keypaste's own groups as a search names it, by the traversal <see cref="Collect"/> uses; only its URL,
-    /// when <paramref name="showsUsername"/>, its username, and when <paramref name="showsLinkedHosts"/>, its host field and every
-    /// field's references, are read.
+    /// Every live entry outside keypaste's own groups as a search names it, by the traversal <see cref="Collect"/> uses; only its URL and,
+    /// where <paramref name="shows"/> says so, its username, its host field and each field's references are read.
     /// </summary>
-    internal IReadOnlyList<IndexedEntry> ReadIndex(bool showsUsername, bool showsLinkedHosts)
+    internal IReadOnlyList<IndexedEntry> ReadIndex(Func<EntryName, string, bool> shows)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         List<IndexedEntry> indexed = [];
-        CollectIndex(_database.RootGroup, string.Empty, indexed, Bin(), showsUsername, showsLinkedHosts);
+        CollectIndex(_database.RootGroup, string.Empty, indexed, Bin(), shows);
         return indexed;
     }
 
@@ -347,7 +346,7 @@ internal sealed partial class KeePassInterop
         }
     }
 
-    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, bool showsUsername, bool showsLinkedHosts)
+    private void CollectIndex(PwGroup group, string groupPath, List<IndexedEntry> indexed, PwGroup? bin, Func<EntryName, string, bool> shows)
     {
         if (ReservedGroups.IsReserved(groupPath))
         {
@@ -357,13 +356,13 @@ internal sealed partial class KeePassInterop
         foreach (PwEntry entry in group.Entries)
         {
             var name = new EntryName(groupPath, ReadField(entry, PwDefs.TitleField)) { Uuid = entry.Uuid.ToHexString() };
-            var username = showsUsername ? ReadField(entry, PwDefs.UserNameField) : string.Empty;
+            var username = shows(name, "username") ? ReadField(entry, PwDefs.UserNameField) : string.Empty;
             var origin = OriginOf(ReadField(entry, PwDefs.UrlField))
-                ?? (showsLinkedHosts && entry.Strings.Get(IndexedEntry.HostField) is { } host ? OriginOf(Uncached(host)) : null);
+                ?? (entry.Strings.Get(IndexedEntry.HostField) is { } host && shows(name, IndexedEntry.HostField) ? OriginOf(Uncached(host)) : null);
 
             indexed.Add(new IndexedEntry(Listed(entry, name), KindOf(entry), origin, username.Length > 0 ? username : null)
             {
-                References = showsLinkedHosts ? ReferencesOf(entry) : [],
+                References = ReferencesOf(entry, field => shows(name, field)),
             });
         }
 
@@ -371,7 +370,7 @@ internal sealed partial class KeePassInterop
         {
             if (!ReferenceEquals(child, bin))
             {
-                CollectIndex(child, ChildPath(groupPath, child.Name), indexed, bin, showsUsername, showsLinkedHosts);
+                CollectIndex(child, ChildPath(groupPath, child.Name), indexed, bin, shows);
             }
         }
     }
@@ -496,12 +495,17 @@ internal sealed partial class KeePassInterop
     }
 
     /// <summary>The other items an entry's fields reference by UUID, each value read and cleared in place, never kept.</summary>
-    private static List<string> ReferencesOf(PwEntry entry)
+    private static List<string> ReferencesOf(PwEntry entry, Func<string, bool>? isRead = null)
     {
         HashSet<string> uuids = new(StringComparer.Ordinal);
 
         foreach (var field in entry.Strings)
         {
+            if (isRead is not null && (Requested(field.Key) is not { } name || !isRead(name)))
+            {
+                continue;
+            }
+
             char[] chars = field.Value.ReadChars();
 
             try

@@ -63,6 +63,12 @@ public readonly record struct DecidedRule(AccessRule Rule, RuleLevel Level, Rule
     /// <summary>The rule that decided it at <see cref="RuleLevel.Rule"/>, otherwise null.</summary>
     public TypeRule? By { get; init; }
 
+    /// <summary>The sentence that decided it, a default's included, or null when none did.</summary>
+    public AccessStatement? Said { get; init; }
+
+    /// <summary>What within the item was asked for, which tells a sentence about it from one about what it was called before.</summary>
+    internal RequestSubject? Asked { get; init; }
+
     /// <summary>Whether a type confirmed in this computer's app decided it, stricter than the type the vault now stores, or the rules a person set can't be followed.</summary>
     public bool Unconfirmed { get; init; }
 

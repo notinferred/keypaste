@@ -332,6 +332,22 @@ public sealed class LinkedAccess
         return _map.Find(item) is { Count: > 0 } found ? new AccessRequest(this, who, action, Judged(found, askedIn), field, kind) : null;
     }
 
+    /// <summary>The items an agent's request for a name is about: the one of its UUID, every one of its path, or one to be made there.</summary>
+    internal IReadOnlyList<MappedItem> Named(EntryName name, IEnumerable<string> tags) =>
+        (name.Uuid is { } item ? _map.Find(item) : [.. _map.Items.Where(held => held.Name is { } known && known.Equals(name))]) is { Count: > 0 } found
+            ? found
+            : [new MappedItem(string.Empty, null, [.. tags], _map.FoldersNamed(name.GroupPath))];
+
+    internal AccessRequest RequestFor(Who who, AccessActions action, MappedItem item, RequestSubject field, RuledType kind) =>
+        new(this, who, action, Judged([item], null), field, kind);
+
+    /// <summary>The environment a project's and a stage's names lead to; one without an ID yet has none until a yes is kept for it.</summary>
+    internal AskedPlace PlaceNamed(string project, string stage) => _map.PlaceNamed(project, stage);
+
+    /// <summary>The sentence with an ID, or null.</summary>
+    internal AccessStatement? Sentence(string? id) =>
+        id is null ? null : Sentences.Access.Concat<AccessStatement>(Sentences.Seen).FirstOrDefault(sentence => string.Equals(sentence.Id, id, StringComparison.Ordinal));
+
     /// <summary>A request about an item that isn't made yet.</summary>
     /// <param name="who">Who asks: an agent, or terminals.</param>
     /// <param name="action">The one thing asked for.</param>

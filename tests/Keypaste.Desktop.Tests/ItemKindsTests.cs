@@ -104,7 +104,7 @@ public sealed class ItemKindsTests : IDisposable
     private static void AssertEveryReaderGivesTheTablesKind(Vault vault)
     {
         var source = new VaultCredentialSource(() => vault);
-        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex(showsUsername: true, showsLinkedHosts: false, out var index));
+        Assert.Equal(SavedRead.Current, vault.ReadSavedIndex((_, field) => field == "username", out var index));
         var smart = SmartGroups.ItemsOf(vault);
 
         foreach (var written in _table)

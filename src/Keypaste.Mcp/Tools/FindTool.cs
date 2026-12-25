@@ -119,22 +119,13 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
                 continue;
             }
 
-            // The exposure is applied here as well as by the owner: two things enforcing one rule that cannot disagree (T-4).
-            List<ListedEntry> visible =
-            [
-                .. listing.Names
-                    .Select(entry => (Entry: entry, Reach: options.Exposure.Reach(entry.Name, entry.Tags)))
-                    .Where(each => each.Reach != ExposureReach.None)
-                    .Select(each => each.Entry.Within(each.Reach)),
-            ];
-
-            if (!listing.Recorded && !Recorded(RequestRecords.Listed(client, visible.Count, options.Exposure.Globs, listing.Session, route.Key)))
+            if (!listing.Recorded && !Recorded(RequestRecords.Listed(client, listing.Names.Count, options.Exposure.Globs, listing.Session, route.Key)))
             {
                 return ToolResults.Refuse(ToolText.AuditUnavailable);
             }
 
-            vaults.Saw(route, visible.Select(entry => entry.Name), visible.SelectMany(entry => ProjectTag.ProjectsOf(entry.Tags)));
-            shown.Add((route, visible, listing.Complete));
+            vaults.Saw(route, listing.Names.Select(entry => entry.Name), listing.Names.SelectMany(entry => ProjectTag.ProjectsOf(entry.Tags)));
+            shown.Add((route, [.. listing.Names], listing.Complete));
         }
 
         if (Unread(answers, shown.Count, cancellationToken) is { } unread)
@@ -237,16 +228,14 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
                 continue;
             }
 
-            List<FoundAccess?> visible = [.. search.Found.Select(Visible)];
-
-            if (!search.Recorded && !Recorded(RequestRecords.Found(client, query, [.. visible.OfType<FoundAccess>()], options.Exposure.Globs, search.Session, route.Key)))
+            if (!search.Recorded && !Recorded(RequestRecords.Found(client, query, search.Found, options.Exposure.Globs, search.Session, route.Key)))
             {
                 return Refused(ToolText.AuditUnavailable);
             }
 
             finds.Add(new VaultFinds(
                 route,
-                [.. visible.Select(item => item is null ? null : new FoundItem(item, item.IsTooLarge ? null : matcher.Match(item.Entry)))],
+                [.. search.Found.Select(item => new FoundItem(item, item.IsTooLarge ? null : matcher.Match(item.Entry)))],
                 places[route],
                 search.Passed,
                 search.Matched));
@@ -504,13 +493,6 @@ internal sealed class FindTool(BridgeVaults vaults, BridgeVaults overview, Serve
     /// <summary>Whether an item has something its projects' keys don't already say.</summary>
     private static bool HasMoreThanKeys(ListedEntry entry) =>
         ProjectTag.ProjectsOf(entry.Tags).Count == 0 || entry.Fields.Any(field => !VaultNames.IsKey(field) || CredentialFields.All.Contains(field, StringComparer.Ordinal));
-
-    private FoundAccess? Visible(FoundAccess item)
-    {
-        var reach = item.IsTooLarge ? ExposureReach.Entry : options.Exposure.Reach(item.Entry.Listing.Name, item.Entry.Listing.Tags);
-
-        return reach == ExposureReach.None ? null : item with { Entry = item.Entry.Within(reach) };
-    }
 
     /// <summary>Why nothing is shown when no vault answered, or when the agent left before several did; null when there is something to show.</summary>
     private CallToolResult? Unread(IReadOnlyList<VaultAnswer> answers, int read, CancellationToken cancellationToken) =>

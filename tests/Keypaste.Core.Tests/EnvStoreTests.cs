@@ -104,7 +104,7 @@ public sealed class EnvStoreTests : IDisposable
         var item = EnvStore.VariableItem("billing", "DEBUG");
 
         // As the app records the person's mark on this computer.
-        vault.Types.Written(AgentRules.Defaults.Seeing(vault.Types.Seen).Confirming(new ConfirmedType(vault.EntryUuid(item)!, "DEBUG", FieldType.Text)).Records, full: false);
+        vault.Types.Written(TestRules.Open.Seeing(vault.Types.Seen).Confirming(new ConfirmedType(vault.EntryUuid(item)!, "DEBUG", FieldType.Text)).Records, full: false);
 
         var plan = store.Set("billing", "dev", "DEBUG", "true", type: FieldType.Checkbox);
 

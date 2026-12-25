@@ -142,15 +142,15 @@ public sealed class NotSecretKeyTests : IDisposable
         Apply(vault, Set("PORT", "dev", "3000"), Set("HOST", "dev", "localhost"));
         NotSecretKeys.Mark(vault, _project, "PORT");
         var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
-        var rules = set is { } rule ? AgentRules.Defaults.Setting(new TypeRule(null, "claude-code", false, null, rule), rule, confirmed: true) : AgentRules.Defaults;
+        var rules = set is { } rule ? TestRules.Open.Saying(AccessActions.Read, rule, agent: "claude-code") : TestRules.Open;
 
-        Assert.Equal(marked, handler.DecideVariable(rules, "claude-code", EnvStore.VariableItem(_project, "PORT"), "PORT").Rule);
-        Assert.Equal(set ?? AccessRule.Ask, handler.DecideVariable(rules, "claude-code", EnvStore.VariableItem(_project, "HOST"), "HOST").Rule);
-        Assert.Equal(marked, handler.Decide(rules, "claude-code", EnvStore.VariableItem(_project, "PORT"), RequestSubject.OfField("PORT")).Rule);
+        Assert.Equal(marked, Read(fixture, handler, rules, EnvStore.VariableItem(_project, "PORT"), "PORT"));
+        Assert.Equal(set ?? AccessRule.Ask, Read(fixture, handler, rules, EnvStore.VariableItem(_project, "HOST"), "HOST"));
+        Assert.Equal(marked, Read(fixture, handler, rules, EnvStore.VariableItem(_project, "PORT"), RequestSubject.OfField("PORT")));
 
         // A rule for one type the value isn't leaves the mark's answer.
-        var secrets = AgentRules.Defaults.Setting(new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, AccessRule.Block), AccessRule.Block, confirmed: true);
-        Assert.Equal(AccessRule.Allow, handler.DecideVariable(secrets, "claude-code", EnvStore.VariableItem(_project, "PORT"), "PORT").Rule);
+        var secrets = TestRules.Open.Saying(FieldType.Secret, AccessRule.Block, "claude-code");
+        Assert.Equal(AccessRule.Allow, Read(fixture, handler, secrets, EnvStore.VariableItem(_project, "PORT"), "PORT"));
     }
 
     [Fact]
@@ -165,11 +165,18 @@ public sealed class NotSecretKeyTests : IDisposable
         // Until the app records the person's choice on this computer, the type it first saw decides.
         Assert.Equal(AccessRule.Ask, Decided("PORT"));
         var shown = Assert.Single(NotSecretKeys.Shown(vault, _project, new HashSet<string>(StringComparer.Ordinal) { "PORT" }));
-        vault.Types.Written(AgentRules.Defaults.Seeing(vault.Types.Seen).Confirming(new ConfirmedType(shown.Item.Uuid!, shown.Field, shown.Type)).Records, full: false);
+        vault.Types.Written(TestRules.Open.Seeing(vault.Types.Seen).Confirming(new ConfirmedType(shown.Item.Uuid!, shown.Field, shown.Type)).Records, full: false);
         Assert.Equal(AccessRule.Allow, Decided("PORT"));
         Assert.Equal(AccessRule.Ask, Decided("SUPPORT_EMAIL"));
 
         AccessRule Decided(string key) => AgentRules.Defaults.Decide("claude-code", null, key, vault.TypeOfCustom(EnvStore.VariableItem(_project, key), key), []).Rule;
+    }
+
+    private static AccessRule Read(ApproverFixture fixture, ApproverHandler handler, AgentRules rules, EntryName name, RequestSubject field)
+    {
+        fixture.Rules.Rules = rules;
+        Assert.True(handler.TryAccess("claude-code", out var access, out _));
+        return handler.Decide(access, AskedFor.Read, name, field).Rule;
     }
 
     /// <summary>An address built from a hidden value is decided as that value is, though its own key is marked or its type is one agents get.</summary>
@@ -189,15 +196,15 @@ public sealed class NotSecretKeyTests : IDisposable
         vault.EditItem(host, new ItemEdit { Password = "made-up" });
         vault.SetFields(host, [new FieldWrite("HOST", "x/{PASSWORD}")]);
         var handler = new ApproverHandler(new VaultCredentialSource(() => vault), new VaultEntryNameLister(() => vault), fixture.Gate, fixture.Rules);
-        var rules = secrets is { } rule ? AgentRules.Defaults.Setting(new TypeRule(new RuledType(FieldType.Secret), "claude-code", false, null, rule), rule, confirmed: true) : AgentRules.Defaults;
+        var rules = secrets is { } rule ? TestRules.Open.Saying(FieldType.Secret, rule, "claude-code") : TestRules.Open;
 
-        Assert.Equal(given, handler.DecideVariable(rules, "claude-code", host, "HOST").Rule);
-        Assert.Equal(given, handler.Decide(rules, "claude-code", _login, RequestSubject.OfField("Link")).Rule);
-        Assert.Equal(AccessRule.Allow, handler.Decide(rules, "claude-code", _login, RequestSubject.OfField("Mail")).Rule);
-        Assert.Equal(AccessRule.Allow, handler.DecideVariable(rules, "claude-code", EnvStore.VariableItem(_project, "PORT"), "PORT").Rule);
+        Assert.Equal(given, Read(fixture, handler, rules, host, "HOST"));
+        Assert.Equal(given, Read(fixture, handler, rules, _login, RequestSubject.OfField("Link")));
+        Assert.Equal(AccessRule.Allow, Read(fixture, handler, rules, _login, RequestSubject.OfField("Mail")));
+        Assert.Equal(AccessRule.Allow, Read(fixture, handler, rules, EnvStore.VariableItem(_project, "PORT"), "PORT"));
 
         vault.EditItem(_login, new ItemEdit { Url = "https://acme.test/{S:API_TOKEN}" });
-        Assert.Equal(given, handler.Decide(rules, "claude-code", _login, "url").Rule);
+        Assert.Equal(given, Read(fixture, handler, rules, _login, "url"));
     }
 
     /// <summary>A mark synced from another computer doesn't open what this one knew as a secret until the person confirms it here; a key new here counts at once.</summary>
@@ -206,7 +213,7 @@ public sealed class NotSecretKeyTests : IDisposable
     [InlineData(false, AccessRule.Allow)]
     public void A_mark_from_another_computer_waits_only_for_a_key_this_one_knew_as_a_secret(bool wasKnown, AccessRule given)
     {
-        var known = AgentRules.Defaults;
+        var known = TestRules.Open;
 
         using (var here = ClaimedVault.Create(VaultPath, _master))
         {
@@ -230,7 +237,7 @@ public sealed class NotSecretKeyTests : IDisposable
 
         using var fixture = new ApproverFixture();
         var handler = new ApproverHandler(new VaultCredentialSource(() => synced), new VaultEntryNameLister(() => synced), fixture.Gate, fixture.Rules);
-        Assert.Equal(given, handler.DecideVariable(known.Seeing(synced.Types.Seen), "claude-code", EnvStore.VariableItem(_project, "PORT"), "PORT").Rule);
+        Assert.Equal(given, Read(fixture, handler, known.Seeing(synced.Types.Seen), EnvStore.VariableItem(_project, "PORT"), "PORT"));
     }
 
     /// <summary>A mark is on the key, so one environment holding a kind that never shows stays hidden while the others show.</summary>

@@ -27,10 +27,8 @@ internal sealed class SuppliedValueOwner : IDisposable
         Vault.Save();
         Log = new OwnerLog(_directory);
         Gate = new ApprovalGate(Channel, Clock, ApprovalLimits.Default);
-        Rules.Rules = AgentRules.Defaults
-            .Allowing(FieldType.Secret)
-            .Allowing(FieldType.Secret)
-            .Allowing(FieldType.Secret);
+        Rules.Rules = TestRules.Open
+            .Letting(FieldType.Secret);
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
@@ -53,6 +51,9 @@ internal sealed class SuppliedValueOwner : IDisposable
     internal OwnerLog Log { get; }
 
     internal string VaultPath => Path.Combine(_directory, "vault.kdbx");
+
+    /// <summary>Run once, as a save is about to be written, for what happens after it was decided.</summary>
+    internal Action? BeforeWrite { get; set; }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -89,6 +90,9 @@ internal sealed class SuppliedValueOwner : IDisposable
             return new AgentSave(AgentSaveOutcome.Locked, "the vault is locked");
         }
 
+        var before = BeforeWrite;
+        BeforeWrite = null;
+        before?.Invoke();
         return OwnersWrite.To(Vault, apply);
     }
 }

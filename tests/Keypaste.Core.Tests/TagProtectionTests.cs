@@ -48,7 +48,7 @@ public sealed class TagProtectionTests : IDisposable
     }
 
     [Fact]
-    public async Task A_handler_asks_every_time_for_a_protected_entry()
+    public async Task A_production_item_is_decided_as_any_other()
     {
         using var vault = Seeded();
         using var fixture = new ApproverFixture();
@@ -59,9 +59,10 @@ public sealed class TagProtectionTests : IDisposable
         var first = await handler.RequestAsync(Request("services/Database"), "conn-1", _token);
         var second = await handler.RequestAsync(Request("services/Database"), "conn-1", _token);
 
-        Assert.Equal(AuditMethod.Prompt, second.Method);
-        Assert.True(handler.RequiresLiveApproval(new EntryName("services", "Odd")));
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
+        var third = await handler.RequestAsync(Request("services/Database"), "conn-1", _token);
 
+        Assert.Equal([AuditMethod.Prompt, AuditMethod.Prompt, AuditMethod.Allowed], [first.Method, second.Method, third.Method]);
         Assert.Equal(2, fixture.Channel.Asked);
     }
 

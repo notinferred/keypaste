@@ -33,6 +33,42 @@ public static class SettingWords
         _ => "Asks",
     };
 
+    /// <summary>The setting that decided a request, after who set it, such as <c>set Read values to Never for this item's project</c>. It names no place, which the agent told of it may not see.</summary>
+    /// <param name="decided">A decision a sentence of the person's made.</param>
+    /// <returns>The words.</returns>
+    internal static string Decided(DecidedRule decided)
+    {
+        var said = decided.Said ?? throw new ArgumentException("no sentence decided it", nameof(decided));
+        var row = said switch
+        {
+            AccessSentence { Kind: { NamedOnly: true } } => PrivateKeys,
+            AccessSentence { Actions: var actions } => Rows(actions),
+            _ => "Can see",
+        };
+
+        return $"set {row} to {Answer(PlacedSentence.AnswerOf(said))} for {(said.Who.Kind == AskerKind.AllAgents ? "all agents" : "this agent")}, for {About(said.Place, decided.Asked)}";
+    }
+
+    // Rows that say one thing of several actions, such as Use, are named once.
+    private static string Rows(AccessActions actions) =>
+        string.Join(", ", Enum.GetValues<AccessActions>().Where(action => System.Numerics.BitOperations.IsPow2((int)action) && (actions & action) != 0).Select(Action).Distinct(StringComparer.Ordinal));
+
+    private static string About(AccessPlace place, RequestSubject? asked) => place switch
+    {
+        { Field: { } field } when field != asked => "a field of this item that this one may have been called before",
+        { Field: not null } => "this field",
+        { Item: not null } => "this item",
+        { Stage: not null } or { Names.Stage: not null } => "this item's environment",
+        { Project: not null } or { Names: not null } => "this item's project",
+        { Stages: StageKind.Production } => "production",
+        { Stages: StageKind.Development } => "development",
+        { Stages: StageKind.Any } => "every project",
+        { Stages: StageKind.None } => "what is in no project",
+        { Folder: not null } => "a folder this item is in",
+        { Pattern: not null } => "a group of names this item is in",
+        _ => "everything",
+    };
+
     /// <summary>What a sentence is about, such as <c>shopfront dev</c>.</summary>
     /// <param name="place">The place.</param>
     /// <param name="itemName">An item's name by its UUID, or null where it isn't known.</param>

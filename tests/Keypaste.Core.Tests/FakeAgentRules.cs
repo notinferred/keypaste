@@ -6,7 +6,7 @@ namespace Keypaste.Core.Tests;
 /// <summary>This computer's agent rules as a test sets them, or a file that cannot be read.</summary>
 internal sealed class FakeAgentRules : IAgentRules
 {
-    internal AgentRules Rules { get; set; } = AgentRules.Defaults;
+    internal AgentRules Rules { get; set; } = TestRules.Open;
 
     /// <summary>When set, the rules cannot be read, for this reason.</summary>
     internal string? Unreadable { get; set; }
@@ -26,7 +26,7 @@ internal sealed class FakeAgentRules : IAgentRules
 
     public bool TryStartOver(string? said, out string problem)
     {
-        (Rules, Ignored, problem) = (AgentRules.Defaults, null, string.Empty);
+        (Rules, Ignored, problem) = (TestRules.Open, null, string.Empty);
         return true;
     }
 

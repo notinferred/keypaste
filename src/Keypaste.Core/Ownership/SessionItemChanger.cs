@@ -48,6 +48,7 @@ public sealed class SessionItemChanger
     /// <param name="request">The request, already admitted to <paramref name="lifetime"/>.</param>
     /// <param name="connectionId">The connection it came on, which an unlabelled agent waits its turn as.</param>
     /// <param name="lifetime">The unlock it was asked under.</param>
+    /// <param name="decider">Says what the agent may do, read again each time.</param>
     /// <param name="record">Writes the line of a change about to be saved, answering whether it was written.</param>
     /// <param name="waiting">The lifetime's <see cref="SessionLifetime.Waiting"/> as the request began.</param>
     /// <param name="cancellationToken">Withdraws the question when the agent stops waiting, the vault is locked or it is reloaded.</param>
@@ -56,6 +57,7 @@ public sealed class SessionItemChanger
         ItemChangeRequest request,
         string connectionId,
         SessionLifetime lifetime,
+        ApproverHandler decider,
         Func<Decided, bool> record,
         CancellationToken waiting,
         CancellationToken cancellationToken)
@@ -63,11 +65,6 @@ public sealed class SessionItemChanger
         if (ItemChangeRules.Check(request, out var change) is { } problem)
         {
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
-        }
-
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
-        {
-            return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
         }
 
         if (_unlockedFor(lifetime) is not { } vault)
@@ -90,11 +87,16 @@ public sealed class SessionItemChanger
                 return Refused(AuditMethod.Failed, "the vault's file could not be read to compare");
         }
 
+        if (!decider.TryAccess(request.ClientLabel, out var access, out var unread))
+        {
+            return Refused(unread.Method, unread.Reason);
+        }
+
         var source = new VaultCredentialSource(() => vault, _clock);
 
         if (!source.TryResolve(request.Entry, out var name, out var failure))
         {
-            IReadOnlyList<EntryName> seen = failure == CredentialFailure.Ambiguous ? ((ICredentialSource)source).Seen(request.Entry, sight) : [];
+            IReadOnlyList<EntryName> seen = failure == CredentialFailure.Ambiguous ? ((ICredentialSource)source).Seen(request.Entry, access) : [];
 
             if (seen is [var only])
             {
@@ -115,12 +117,12 @@ public sealed class SessionItemChanger
 
         // The re-check that makes a handle safe, and stricter than a request for a value: a reach through a project tag
         // shows only an item's project variables, which is not the item, so it changes nothing.
-        switch (sight.Reach(name, vault.Tags(name) ?? []))
+        switch (access.Reach(name, vault.Tags(name) ?? []))
         {
             case ExposureReach.None:
                 return Refused(AuditMethod.OutOfScope, "the item is outside what this agent can see through this bridge");
             case ExposureReach.ProjectFields:
-                return Refused(AuditMethod.OutOfScope, "this agent reaches the item through an environment tag, which shows it only the item's environment variables and lets it change nothing");
+                return Refused(AuditMethod.OutOfScope, "this agent sees only some of the item's fields, so it can change nothing of it");
         }
 
         var zone = _clock.LocalTimeZone;
@@ -142,10 +144,23 @@ public sealed class SessionItemChanger
             return Refused(AuditMethod.InvalidRequest, check.Refusal ?? "no item answers to that name", where);
         }
 
+        // The mark that an item needs updating is only recorded, and still not made where the person refuses changes.
+        var decided = access.DecideItem(change.Kind switch { ItemChangeKind.MoveToTrash => AskedFor.Trash, ItemChangeKind.Delete => AskedFor.DeleteForever, _ => AskedFor.Edit }, name, item.Uuid!);
+
+        if (decided.Rule == AccessRule.Block)
+        {
+            return Refused(AuditMethod.Blocked, ApproverHandler.Blocked(decided), where, item.Uuid) with { By = AuditDecider.Of(decided) };
+        }
+
         string says;
         Decided made;
 
-        if (change.Asks)
+        if (change.Asks && decided.Rule == AccessRule.Allow)
+        {
+            says = $"{ItemChangePrompt.For(request.ClientName, request.ClientLabel, item, change, request.Reason).Says} for {request.ClientLabel}, unasked";
+            made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"done without asking: the person {SettingWords.Decided(decided)}") { Item = where }, where, item.Uuid) { By = AuditDecider.Of(decided) };
+        }
+        else if (change.Asks)
         {
             var prompt = ItemChangePrompt.For(request.ClientName, request.ClientLabel, item, change, request.Reason) with { Created = check.Created };
             var said = await _gate.AskAsync($"change\0{EntryHandle.For(item)}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
@@ -196,15 +211,15 @@ public sealed class SessionItemChanger
             made = new Decided(new ItemChangeReply(AuditDecision.Granted, AuditMethod.Allowed, $"an agent may do this without asking: {tag} {shown.Entry} {ItemChangeRules.NeedsUpdateTag}") { Item = where }, where, item.Uuid);
         }
 
-        Decided? decided = null;
+        Decided? done = null;
 
         try
         {
-            return decided = Commit();
+            return done = Commit();
         }
         finally
         {
-            if (!change.Asks && decided?.Recorded != true)
+            if (!change.Asks && done?.Recorded != true)
             {
                 GiveBackTagTurn(EntryHandle.For(item));
             }
@@ -223,7 +238,7 @@ public sealed class SessionItemChanger
                 lifetime,
                 open => (late = ItemChanges.Apply(open, change, request.ClientLabel, check, _clock.GetUtcNow(), zone)) is null,
                 () => record(made));
-            var allowed = change.Asks ? "a person allowed the change" : "the change was checked";
+            var allowed = made.By is null && change.Asks ? "a person allowed the change" : "the change was checked";
 
             if (written.Late)
             {
@@ -314,6 +329,9 @@ public sealed class SessionItemChanger
     {
         /// <summary>Whether its line was written before the save it records, so no other is written for it.</summary>
         public bool Recorded { get; init; }
+
+        /// <summary>What settled it where no person did, or null.</summary>
+        public AuditDecider? By { get; init; }
 
         /// <summary>Whether no line is written for it, as for a tag refusal repeated within the minute of the one recorded.</summary>
         public bool Unrecorded { get; init; }

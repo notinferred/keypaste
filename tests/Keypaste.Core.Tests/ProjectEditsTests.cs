@@ -325,7 +325,7 @@ public sealed class ProjectEditsTests : IDisposable
         var kept = _vault.ReadTags().Select(tagged => tagged.Name).Single(entry => entry == home);
         _vault.AddEntry(new VaultEntry { GroupPath = home.GroupPath, Title = home.Title });
         _vault.Save();
-        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex(showsUsername: false, showsLinkedHosts: false, out var index));
+        Assert.Equal(SavedRead.Current, _vault.ReadSavedIndex((_, _) => false, out var index));
         var twin = index!.Select(item => item.Listing.Name).Single(entry => entry == home && entry.Uuid != kept.Uuid);
         Assert.True(_vault.AddTag(twin, "env:acme:prod"));
         Refer(FieldReferences.To(kept, "API_KEY"));

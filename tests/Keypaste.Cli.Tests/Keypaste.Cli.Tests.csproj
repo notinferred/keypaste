@@ -28,6 +28,7 @@
     <Compile Include="../Keypaste.Core.Tests/TestAccount.cs" Link="TestAccount.cs" />
     <!-- Agents' settings in memory, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestRules.cs" Link="TestRules.cs" />
     <!-- The core's owner on a real pipe, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/ServedOwner.cs" Link="ServedOwner.cs" />
     <!-- A pipe this process may not connect to, for what a command says when the app turns it away. -->

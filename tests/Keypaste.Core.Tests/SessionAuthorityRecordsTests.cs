@@ -48,7 +48,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     private const string _agent = "billing-bot";
 
     /// <summary>What the test's agent may do: see as far as its bridge exposes, and run commands.</summary>
-    private static AgentRules Sees { get; } = AgentRules.Defaults.WithRun(_agent, run: true);
+    private static AgentRules Sees { get; } = TestRules.Open.WithRun(_agent, run: true);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -458,7 +458,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task AnAllowedRelease_IsRecordedAsAllowed()
     {
         using var automatic = new ApproverFixture();
-        automatic.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        automatic.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         await using var owner = StartOwner(automatic);
         await using var client = await AttachedAsync(owner);
 
@@ -567,7 +567,7 @@ public sealed class SessionAuthorityRecordsTests : IDisposable
     public async Task AReleaseTheOwnerCannotRecord_IsRefusedWithNothingInIt()
     {
         using var policed = new ApproverFixture();
-        policed.Rules.Rules = Sees.Allowing(FieldType.Secret);
+        policed.Rules.Rules = Sees.Letting(FieldType.Secret);
         policed.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         await using var owner = StartOwner(policed);
         await using var client = await AttachedAsync(owner);

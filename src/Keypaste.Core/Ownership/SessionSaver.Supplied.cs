@@ -16,16 +16,21 @@ public sealed partial class SessionSaver
     /// Puts a value the agent supplied to the person and, when they save it, writes it where they chose, records on the field that the
     /// agent supplied it, and writes its line before the vault is saved.
     /// </summary>
-    /// <remarks>Asked every time: no rule and no Always allow answers it (THREATS.md T-79).</remarks>
+    /// <remarks>
+    /// Where the person lets the agent save without asking, it goes to the place the request names. A value that is there is never replaced
+    /// by that: one that appeared since is asked about (THREATS.md T-79).
+    /// </remarks>
     private async ValueTask<SaveReply> DecideSuppliedAsync(
         SaveRequest request,
         string connectionId,
         SessionLifetime lifetime,
+        ApproverHandler decider,
         Func<SaveReply, bool> record,
         Vault vault,
         SaveCheck check,
         EntryName holder,
-        IAgentSight sight,
+        AgentAccess sight,
+        DecidedRule decided,
         EditScene scene,
         CancellationToken waiting,
         CancellationToken cancellationToken)
@@ -34,7 +39,10 @@ public sealed partial class SessionSaver
         var targets = Targets(request, vault, check, holder, sight);
         var prompt = SuppliedValuePrompt.For(request.ClientName, request.ClientLabel, request.Named, request.Project, request.Environment, request.Reason, value, [.. targets.Select(target => target.Shown)]);
         var where = request.ForProject ? request.Where : TerminalEdit.PathOf(holder);
-        var said = await _gate.AskAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
+        var isAsked = decided.Rule != AccessRule.Allow || check.Replaces;
+        var said = !isAsked
+            ? new SuppliedAnswer(ApprovalAnswer.ApprovedOnce, 0, false)
+            : await _gate.AskAsync($"save\0{where}\0{request.Named}", prompt, cancellationToken, ApprovalGate.Asker(request.ClientLabel, connectionId)).ConfigureAwait(false);
 
         SaveReply Ended(SaveReply reply, string? problem)
         {
@@ -75,7 +83,9 @@ public sealed partial class SessionSaver
         var chosen = targets[index];
         string? refusal = null;
         var isOutdated = false;
-        var made = new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back");
+        var made = isAsked
+            ? new SaveReply(AuditDecision.Granted, AuditMethod.Prompt, "a person saved the value the agent supplied, marked as supplied by it; it was not sent back")
+            : new SaveReply(AuditDecision.Granted, AuditMethod.Allowed, $"saved without asking, marked as supplied by the agent: the person {SettingWords.Decided(decided)}") { Decided = AuditDecider.Of(decided) };
 
         var written = LoggedWrite.Run(
             _write,
@@ -91,7 +101,8 @@ public sealed partial class SessionSaver
                         return false;
                     }
 
-                    if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene))
+                    // Nobody was asked about replacing a value, so one that is there by now is asked about.
+                    if (isOutdated = ValueSaves.HasChangedSince(open, request, check, scene) || (!isAsked && ValueSaves.Check(open, request, scene).Replaces))
                     {
                         return false;
                     }
@@ -126,13 +137,13 @@ public sealed partial class SessionSaver
 
         if (isOutdated)
         {
-            return await DecideAsync(request, connectionId, lifetime, record, waiting, cancellationToken).ConfigureAwait(false);
+            return await DecideAsync(request, connectionId, lifetime, decider, record, waiting, cancellationToken).ConfigureAwait(false);
         }
 
         if (refusal is not null || written.Late)
         {
             var changed = refusal ?? "the vault changed while they were asked";
-            return Ended(Refused(AuditMethod.VaultChanged, $"a person chose to save the value, and then: {changed}"), refusal ?? "the vault changed while you were asked");
+            return Ended(Refused(AuditMethod.VaultChanged, isAsked ? $"a person chose to save the value, and then: {changed}" : $"it wasn't saved: {refusal ?? "the vault changed"}"), refusal ?? "the vault changed while you were asked");
         }
 
         if (written.Unrecorded)
@@ -144,7 +155,8 @@ public sealed partial class SessionSaver
         if (!written.Made)
         {
             _narrate?.Invoke($"saved nothing at {where}: {written.SaveReason}");
-            var after = written.Recorded ? "a person chose to save the value, and it was recorded and then not saved, so it was not made" : "a person chose to save the value, and the vault was not saved";
+            var chose = isAsked ? "a person chose to save the value" : "the value was to be saved without asking";
+            var after = written.Recorded ? $"{chose}, and it was recorded and then not saved, so it was not made" : $"{chose}, and the vault was not saved";
             return Ended(Refused(written.SaveMethod, $"{after}: {written.SaveReason}"), written.SaveReason);
         }
 
@@ -156,7 +168,7 @@ public sealed partial class SessionSaver
     /// Where the value may go: the place the request names first, as a save there is checked, then, for a project's variable the stage
     /// holds nowhere yet, the stage's other items the agent can see that have no field of that name.
     /// </summary>
-    private static List<(SuppliedTarget Shown, EntryName? Member)> Targets(SaveRequest request, Vault vault, SaveCheck check, EntryName holder, IAgentSight sight)
+    private static List<(SuppliedTarget Shown, EntryName? Member)> Targets(SaveRequest request, Vault vault, SaveCheck check, EntryName holder, AgentAccess sight)
     {
         List<(SuppliedTarget Shown, EntryName? Member)> targets =
         [

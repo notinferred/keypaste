@@ -24,6 +24,7 @@
     <Compile Include="../Keypaste.Core.Tests/OwnerLog.cs" Link="OwnerLog.cs" />
     <!-- Agents' settings in memory, for the owners these tests start. -->
     <Compile Include="../Keypaste.Core.Tests/FakeAgentRules.cs" Link="FakeAgentRules.cs" />
+    <Compile Include="../Keypaste.Core.Tests/TestRules.cs" Link="TestRules.cs" />
     <!-- The identities the fake owners' items carry. -->
     <Compile Include="../Keypaste.Core.Tests/TestItems.cs" Link="TestItems.cs" />
     <Compile Include="../Keypaste.Core.Tests/OwnersWrite.cs" Link="OwnersWrite.cs" />

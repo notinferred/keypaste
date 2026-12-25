@@ -55,7 +55,7 @@ public sealed class ItemChangeRequestTests : IDisposable
         _authority = new SessionAuthority(
             VaultIdentity.Of(_directory, VaultPath),
             () => _lifetime,
-            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, IAgentRules.Defaults),
+            new ApproverHandler(new VaultCredentialSource(() => _lifetime.IsLive ? _vault : null, _clock), new VaultEntryNameLister(() => _vault), _gate, IAgentRules.Of(TestRules.Open)),
             () => _logOpens ? _log.Log : null,
             clock: _clock,
             saver: new SessionSaver(_gate, unlockedFor, Write, _clock, narrate: null),

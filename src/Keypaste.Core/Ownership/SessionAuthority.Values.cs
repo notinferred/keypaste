@@ -120,14 +120,9 @@ public sealed partial class SessionAuthority
             return Refused(AuditMethod.InvalidRequest, $"the request's {problem.Argument} {problem.Rule}");
         }
 
-        if (!AgentSight.TryRead(request.Exposure, out var sight, out _))
+        if (!_inner.TryAccess(request.ClientLabel, out var access, out var unread))
         {
-            return Refused(AuditMethod.Failed, "this bridge's --expose is not usable");
-        }
-
-        if (!_inner.TryRules(out var rules, out var rulesProblem))
-        {
-            return Refused(AuditMethod.Failed, $"agent rules are not usable: {rulesProblem}");
+            return Refused(unread.Method, unread.Reason);
         }
 
         if (environments.VaultFor(lifetime) is not { } vault)
@@ -138,30 +133,29 @@ public sealed partial class SessionAuthority
         ValueSurvey survey;
         IReadOnlyList<ValueSuggestion> suggestions;
 
-        // Offered as an approved read of it would be: what this bridge may see, never a type blocked for this agent or released as anything
-        // but its value, never a protected stage's item, which is asked every time and never offered elsewhere.
+        // Offered as an approved read of it would be: what this agent may see, never one blocked for this agent or released as anything
+        // but its value.
         bool MayOffer(EntryName item, string field)
         {
             var tags = vault.Tags(item) ?? [];
-            return !EnvProfileNames.RequiresLiveApproval(tags)
-                && sight.Permits(item, tags, field)
-                && _inner.Decide(rules, request.ClientLabel, item, field) is { Rule: not AccessRule.Block, Release: ReleaseForm.Value } decided
+            return access.Permits(item, tags, field)
+                && _inner.Decide(access, AskedFor.Read, item, field) is { Rule: not AccessRule.Block, Release: ReleaseForm.Value } decided
                 && FieldRelease.Reaches(decided.Type);
         }
 
         try
         {
             survey = request.ForProject
-                ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, sight)
-                : SessionValues.SurveyField(vault, request.Item, request.Field, sight);
-            suggestions = survey.Holding == ValueHolding.Held || (request.ForProject && EnvProfileNames.IsProtected(survey.Stage))
+                ? SessionValues.SurveyVariable(vault, request.Project, request.Stage, request.Variable, request.VariableId, access)
+                : SessionValues.SurveyField(vault, request.Item, request.Field, access);
+            suggestions = survey.Holding == ValueHolding.Held
                 ? []
                 : ExistingValues.Matching(vault, survey.Variable, MayOffer);
         }
         catch (VaultException failure)
         {
             // Only the item the agent named itself, where it can see that path, may be told more than one answers to it (T-4).
-            return !request.ForProject && EntryExposure.Permits(sight.Reach(EntryName.Parse(request.Item), []), request.Field)
+            return !request.ForProject && access.Permits(EntryName.Parse(request.Item), [], request.Field)
                 ? Refused(AuditMethod.InvalidRequest, failure.Message)
                 : Refused(AuditMethod.OutOfScope, failure.Message);
         }
@@ -219,19 +213,20 @@ public sealed partial class SessionAuthority
         var label = request.ClientLabel;
         var asker = ApprovalGate.Asker(label, connectionId);
         var deniedKey = ValueRequestRules.DeniedKey(asker, request.ForProject ? $"{survey.Project}/{survey.Stage}" : survey.Item, survey.Variable);
-        var ruled = ApproverHandler.DecideMissing(rules, label, survey.Variable, request.ForProject ? [survey.Project] : []);
+        var place = request.ForProject ? access.Linked.PlaceNamed(survey.Project, survey.Stage) : null;
+        var ruled = ApproverHandler.DecideMissing(access, survey.Variable, place);
         var plan = ValueRequestRules.Plan(
             !request.ForProject,
             survey.Stage,
             survey.Holding,
             ruled.Rule,
-            runs: request.AllowRun && AgentNames.IsNamed(label) && ApproverHandler.MayRun(rules, label, out _),
+            runs: request.AllowRun && AgentNames.IsNamed(label) && access.Decide(AskedFor.Command, new AskedKey(survey.Variable, survey.Variable, null, survey.Variable, new RuledType(FieldType.Secret)), place).Rule != AccessRule.Block,
             values.DeniedAt(deniedKey, lifetime.Id));
 
         if (plan.Step == ValueStep.Refuse)
         {
             environments.Narrate?.Invoke($"refused {survey.Variable} for {ConnectedClient.Named(label, request.ClientName)} without asking: {plan.Refusal}");
-            return Refused(plan.Method, plan.Refusal ?? "refused") with { Decided = plan.Method == AuditMethod.Blocked ? AuditDecider.Of(ruled) : null };
+            return Refused(plan.Method, plan.Method == AuditMethod.Blocked ? ApproverHandler.Blocked(ruled) : plan.Refusal ?? "refused") with { Decided = plan.Method == AuditMethod.Blocked ? AuditDecider.Of(ruled) : null };
         }
 
         if (plan.UseOnce != UseOnceOffer.Offered && suggestions.Count == 0 && vault.WriteBlock is { } block)

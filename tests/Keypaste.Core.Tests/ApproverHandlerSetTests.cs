@@ -67,7 +67,7 @@ public sealed class ApproverHandlerSetTests
     public async Task EveryFieldAllowed_StillAsksThePerson()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
 
         var refused = await fixture.Handler.RequestSetAsync(Set(), "conn-1", Token);
 
@@ -80,7 +80,7 @@ public sealed class ApproverHandlerSetTests
     public async Task ASetHoldingAProtectedEnvironment_IsAskedUnderAnAllow()
     {
         using var fixture = new ApproverFixture();
-        fixture.Rules.Rules = AgentRules.Defaults.Allowing(FieldType.Secret);
+        fixture.Rules.Rules = TestRules.Open.Letting(FieldType.Secret);
         fixture.Source.Protected.Add(new EntryName("env/dev", "STRIPE_KEY"));
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
 
@@ -130,7 +130,7 @@ public sealed class ApproverHandlerSetTests
     {
         using var fixture = new ApproverFixture();
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
-        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Note, AccessRule.Block);
+        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Note, AccessRule.Block);
 
         var reply = await fixture.Handler.RequestSetAsync(Set(new(_stripe, "password"), new(_bank, "notes")), "conn-1", Token);
 
@@ -233,7 +233,7 @@ public sealed class ApproverHandlerSetTests
         using var fixture = new ApproverFixture();
         fixture.Source.Added.Add(Item("ops", "db", "https://db.example.org", username: "deploy"));
         fixture.Source.Added.Add(Item("ops", "cache", "https://cache.example.net", username: "deploy"));
-        fixture.Rules.Rules = AgentRules.Defaults.Ruling(FieldType.Text, AccessRule.Ask);
+        fixture.Rules.Rules = TestRules.Open.Saying(FieldType.Text, AccessRule.Ask);
         var set = Set(new("ops/db", "password"), new("ops/cache", "password"));
 
         var hidden = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
@@ -241,7 +241,7 @@ public sealed class ApproverHandlerSetTests
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
         Assert.Equal(0, fixture.Channel.Asked);
 
-        fixture.Rules.Rules = AgentRules.Defaults;
+        fixture.Rules.Rules = TestRules.Open;
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 
@@ -262,7 +262,7 @@ public sealed class ApproverHandlerSetTests
 
         Assert.Equal(AuditMethod.OutOfScope, hidden.Method);
 
-        fixture.Rules.Rules = AgentRules.Defaults with { ShowsLinkedHosts = true };
+        fixture.Rules.Rules = TestRules.Open with { ShowsLinkedHosts = true };
         fixture.Channel.Answer = ApprovalAnswer.ApprovedOnce;
         var shown = await fixture.Handler.RequestSetAsync(set, "conn-1", Token);
 

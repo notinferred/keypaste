@@ -6,13 +6,13 @@ namespace Keypaste.Mcp;
 
 /// <summary>
 /// The questions a request answers from a vault's names before or after it asks: which keys are close to a mistyped one, which item holds a
-/// key, and where the item under a handle is now. Each reads names within the bridge's exposure and never a value.
+/// key, and where the item under a handle is now. Each reads the names the vault's owner shows this agent and never a value.
 /// </summary>
 internal static class VaultNames
 {
     /// <summary>The visible keys close to one its project's environment does not have, as ids; empty when it has it, or nothing is close.</summary>
     internal static async ValueTask<(IReadOnlyList<string> Near, Verdict? Refusal)> NearestAsync(
-        this BridgeVaults vaults, VaultRoute route, EnvReference key, EntryExposure exposure, CancellationToken cancellationToken)
+        this BridgeVaults vaults, VaultRoute route, EnvReference key, CancellationToken cancellationToken)
     {
         // A key find has just shown needs no second look.
         if (vaults.HasSeen(route, key))
@@ -20,16 +20,16 @@ internal static class VaultNames
             return ([], null);
         }
 
-        var (entries, refusal) = await ReadAsync(route, exposure, cancellationToken).ConfigureAwait(false);
+        var (entries, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
 
         return entries is null ? ([], refusal) : (Near(key, entries), null);
     }
 
     /// <summary>What to tell an agent whose command could not run for want of a key: the closest names, or that the person can type it; null when no key is at fault.</summary>
     internal static async ValueTask<string?> MissingAsync(
-        VaultRoute route, IReadOnlyList<EnvReference> keys, EntryExposure exposure, CancellationToken cancellationToken)
+        VaultRoute route, IReadOnlyList<EnvReference> keys, CancellationToken cancellationToken)
     {
-        if (keys.Count == 0 || (await ReadAsync(route, exposure, cancellationToken).ConfigureAwait(false)).Entries is not { } entries)
+        if (keys.Count == 0 || (await ReadAsync(route, cancellationToken).ConfigureAwait(false)).Entries is not { } entries)
         {
             return null;
         }
@@ -41,10 +41,10 @@ internal static class VaultNames
 
     /// <summary>The handle of the one item that holds each key, or why the keys cannot be asked for together.</summary>
     internal static async ValueTask<(IReadOnlyDictionary<EnvReference, string> Handles, Verdict? Refusal)> HoldersAsync(
-        VaultRoute route, IReadOnlyList<EnvReference> keys, EntryExposure exposure, CancellationToken cancellationToken)
+        VaultRoute route, IReadOnlyList<EnvReference> keys, CancellationToken cancellationToken)
     {
         Dictionary<EnvReference, string> handles = [];
-        var (entries, refusal) = await ReadAsync(route, exposure, cancellationToken).ConfigureAwait(false);
+        var (entries, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
 
         if (entries is null)
         {
@@ -70,9 +70,9 @@ internal static class VaultNames
 
     /// <summary>What the item under each handle is called now, so that a rename since the search never sends a request to another item.</summary>
     internal static async ValueTask<(IReadOnlyDictionary<string, EntryName> Names, Verdict? Refusal)> NamesAsync(
-        VaultRoute route, IReadOnlyList<string> handles, EntryExposure exposure, CancellationToken cancellationToken)
+        VaultRoute route, IReadOnlyList<string> handles, CancellationToken cancellationToken)
     {
-        var (entries, refusal) = await ReadAsync(route, exposure, cancellationToken).ConfigureAwait(false);
+        var (entries, refusal) = await ReadAsync(route, cancellationToken).ConfigureAwait(false);
         Dictionary<string, EntryName> names = new(StringComparer.Ordinal);
 
         if (entries is null)
@@ -126,7 +126,7 @@ internal static class VaultNames
         ];
     }
 
-    private static async ValueTask<(IReadOnlyList<ListedEntry>? Entries, Verdict? Refusal)> ReadAsync(VaultRoute route, EntryExposure exposure, CancellationToken cancellationToken)
+    private static async ValueTask<(IReadOnlyList<ListedEntry>? Entries, Verdict? Refusal)> ReadAsync(VaultRoute route, CancellationToken cancellationToken)
     {
         var names = route.Names is ApproverEntryNameSource source ? source.Waiting() : route.Names;
         var listing = await names.ListAsync(cancellationToken, locates: true).ConfigureAwait(false);
@@ -138,13 +138,6 @@ internal static class VaultNames
                 : new Verdict(listing.RefusalMethod, listing.AuditReason ?? listing.Reason, listing.Reason, listing.Session) { AppOwnsLine = listing.Recorded || listing.Recording });
         }
 
-        // The exposure is applied here as well as by the owner: two things enforcing one rule that cannot disagree (T-4).
-        return (
-            [
-                .. listing.Names
-                    .Select(entry => (Entry: entry, Reach: exposure.Reach(entry.Name, entry.Tags)))
-                    .Where(each => each.Reach != ExposureReach.None)
-                    .Select(each => each.Entry.Within(each.Reach)),
-            ], null);
+        return (listing.Names, null);
     }
 }

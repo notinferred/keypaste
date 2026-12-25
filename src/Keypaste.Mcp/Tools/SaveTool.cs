@@ -49,8 +49,6 @@ internal sealed class SaveTool(ServerOptions options, BridgeVaults vaults, Audit
 
         internal override IReadOnlyList<string> Projects => asked.ForProject ? [asked.Project] : [];
 
-        internal override bool IsInView(EntryExposure exposure) => asked.ForProject || exposure.MayPermit(EntryName.Parse(asked.Item), asked.Field);
-
         internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
         {
             var (reply, outcome, refusal) = await route.Connection.SaveAsync(asked, cancellationToken).ConfigureAwait(false);

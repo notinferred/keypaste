@@ -35,9 +35,6 @@ internal sealed class FieldAsk(Asker asker, KeyAddress address, string reason) :
 
     internal override IReadOnlyList<string> Items => [address.Item];
 
-    internal override bool IsInView(EntryExposure exposure) =>
-        EntryHandle.Classify(address.Item) != EntryAddressKind.Path || exposure.MayPermit(EntryName.Parse(address.Item), address.RequestedField);
-
     internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
     {
         var (reply, outcome, refusal) = await route.Connection.RequestAsync(
@@ -109,7 +106,7 @@ internal sealed class KeyAsk(Asker asker, KeyAddress address, EnvReference key, 
         // A mistyped name must not open a card that asks the person to type a value for it.
         if (key.Id is null)
         {
-            var (near, unread) = await vaults.NearestAsync(route, key, asker.Options.Exposure, cancellationToken).ConfigureAwait(false);
+            var (near, unread) = await vaults.NearestAsync(route, key, cancellationToken).ConfigureAwait(false);
 
             if (unread is not null)
             {
@@ -162,15 +159,11 @@ internal sealed class SetAsk(Asker asker, IReadOnlyList<KeyAddress> addresses, s
 
     internal override IReadOnlyList<string> Projects => [.. addresses.Select(address => address.Key?.Project).OfType<string>().Distinct(StringComparer.Ordinal)];
 
-    internal override bool IsInView(EntryExposure exposure) =>
-        addresses.Where(address => address.Key is null && EntryHandle.Classify(address.Item) == EntryAddressKind.Path)
-            .All(address => exposure.MayPermit(EntryName.Parse(address.Item), address.Field));
-
     internal override async ValueTask<Verdict> SendAsync(VaultRoute route, CancellationToken cancellationToken)
     {
         if (addresses.Any(address => address.Key is not null))
         {
-            var held = await VaultNames.HoldersAsync(route, [.. addresses.Select(address => address.Key).OfType<EnvReference>()], asker.Options.Exposure, cancellationToken).ConfigureAwait(false);
+            var held = await VaultNames.HoldersAsync(route, [.. addresses.Select(address => address.Key).OfType<EnvReference>()], cancellationToken).ConfigureAwait(false);
 
             if (held.Refusal is { } refused)
             {

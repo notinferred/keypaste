@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Keypaste.Core.Agents;
 using Keypaste.Core.Approval;
 using Keypaste.Core.Web;
 
@@ -87,7 +88,23 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
     /// <summary>The entries asked about live every time, as a protecting tag would make them.</summary>
     internal HashSet<EntryName> Protected { get; } = [];
 
-    /// <summary>Each entry's own tags, which a <c>tag:</c> exposure reads.</summary>
+    /// <summary>The two entries and those a test added, each in a folder of its group's name, as sentences are read against them.</summary>
+    public bool TryLink(AccessSentences sentences, [NotNullWhen(true)] out LinkedAccess? linked, out CredentialFailure failure)
+    {
+        List<EntryName> names = [.. _entries, .. Added.Select(added => added.Listing.Name.WithId())];
+        linked = Locked ? null : AccessMaps.Of(
+            Vault,
+            [],
+            [.. names.Select(name => new MappedItem(name.Uuid!.ToLowerInvariant(), name, Tags(name), [name.GroupPath]))],
+            [.. names.Select(name => name.GroupPath).Distinct()]).Follow(sentences);
+        failure = Locked ? CredentialFailure.VaultLocked : CredentialFailure.None;
+        return linked is not null;
+    }
+
+    /// <summary>The ID sentences know its vault by.</summary>
+    internal const string Vault = "fake";
+
+    /// <summary>Each entry's own tags, by which it is in a project.</summary>
     internal Dictionary<EntryName, string[]> Tagged { get; } = [];
 
     public bool RequiresLiveApproval(EntryName name) => Protected.Contains(name);
@@ -197,14 +214,10 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
     /// <summary>When set, a search's read of the vault fails this way, as a vault that no longer matches its file does.</summary>
     internal CredentialFailure? IndexFailure { get; set; }
 
-    /// <summary>Whether the last search was read with hosts and references shown, or null before any.</summary>
-    internal bool? IndexedWithLinkedHosts { get; private set; }
-
     /// <summary>Both entries are on stripe.com's site, so each links to the other wherever both are exposed.</summary>
-    public bool TryIndex(IAgentSight sight, bool showsUsername, bool showsLinkedHosts, [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index, out CredentialFailure failure)
+    public bool TryIndex(IAgentSight sight, Func<EntryName, string, bool> shows, [NotNullWhen(true)] out IReadOnlyList<IndexedEntry>? index, out CredentialFailure failure)
     {
         index = null;
-        IndexedWithLinkedHosts = showsLinkedHosts;
 
         if (Locked || IndexFailure is not null)
         {
@@ -213,7 +226,7 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
         }
 
         IndexedEntry Indexed(EntryName name, ItemKind kind, string url, string username) =>
-            new(new ListedEntry(name, ["password", "STRIPE_SECRET_KEY"], Tags(name)), kind, Origin(url), showsUsername ? username : null);
+            new(new ListedEntry(name, ["password", "STRIPE_SECRET_KEY"], Tags(name)), kind, Origin(url), shows(name, "username") ? username : null);
 
         index = AccessIndex.Admitted(
             [
@@ -222,8 +235,8 @@ internal sealed class FakeSource : ICredentialSource, IEntryNameLister
                 .. Added.Select(added => added with
                 {
                     Listing = added.Listing with { Name = added.Listing.Name.WithId(), Tags = [.. added.Listing.Tags, .. Tags(added.Listing.Name)] },
-                    Username = showsUsername ? added.Username : null,
-                    References = showsLinkedHosts ? added.References : [],
+                    Username = shows(added.Listing.Name.WithId(), "username") ? added.Username : null,
+                    References = shows(added.Listing.Name.WithId(), "notes") ? added.References : [],
                 }),
             ],
             sight);

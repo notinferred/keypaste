@@ -76,6 +76,17 @@ internal sealed class AccessMap(KnownVault here, ProjectMemberships memberships,
             : projects.Select(project => new ItemPlace(named, KeyOf(project), KeyOf(memberships.StageIdsOf(project, named.Stage) is [var stage, ..] ? stage : null), projects.Count == 1 ? StageMembership.Member : StageMembership.Asks));
     }
 
+    /// <summary>The UUIDs of the folders of a path, the innermost first; none for one not made yet.</summary>
+    internal IReadOnlyList<string> FoldersNamed(string path) =>
+        folders.Where(folder => string.Equals(folder.Value.Name, path, StringComparison.Ordinal)).Select(folder => (IReadOnlyList<string>)[folder.Key, .. folder.Value.Within]).FirstOrDefault() ?? [];
+
+    /// <summary>A stage by its project's name and its own, with the IDs they have.</summary>
+    internal AskedPlace PlaceNamed(string project, string stage)
+    {
+        var id = memberships.IdsOf(project) is [var only] ? only : string.Empty;
+        return new AskedPlace(project, stage, id, id.Length > 0 && memberships.StageIdsOf(id, stage) is [var own, ..] ? own : string.Empty);
+    }
+
     /// <summary>Whether a place, or its project, was deleted.</summary>
     internal bool IsGone(ItemPlace place) => new[] { place.Project, place.Stage }.Any(id => id is not null && memberships.Places.IsDeleted(id));
 
